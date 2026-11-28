@@ -13,6 +13,7 @@ import type { UISlotManager } from '../../src/hooks/useUISlots';
 import { UISlotComponent } from '../../src/components/core/organisms/UISlotRenderer';
 import { SlotContainedContext } from '../../src/lib/slotContained';
 import { Modal } from '../../src/components/core/molecules/Modal';
+import { Drawer } from '../../src/components/core/molecules/Drawer';
 
 function ManagerGrabber({ onReady }: { onReady: (manager: UISlotManager) => void }): null {
   onReady(useUISlots());
@@ -96,6 +97,43 @@ describe.each([true, false])('self-overlay modal content (contained=%s)', (conta
     expect(dialog.className).toContain('animate-modal-out');
     act(() => { fireEvent.animationEnd(dialog); });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe.each([true, false])('self-overlay drawer content (contained=%s)', (contained) => {
+  it('a drawer-pattern slot paints one drawer with its title and body, plays its own exit, then unmounts', () => {
+    const h = harness(<UISlotComponent slot="drawer" portal />, contained);
+    act(() => {
+      h.manager().render({ target: 'drawer', pattern: 'drawer', props: { title: 'Ask', children: [{ type: 'typography', content: 'ask body' }] } });
+    });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Ask');
+    expect(screen.getByRole('dialog')).toHaveTextContent('ask body');
+    act(() => h.manager().clear('drawer'));
+    const panel = screen.getByRole('dialog');
+    expect(panel.className).toContain('animate-drawer-out');
+    act(() => { fireEvent.animationEnd(panel); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('control: plain drawer-slot content gets exactly one drawer shell', () => {
+    const h = harness(<UISlotComponent slot="drawer" portal />, contained);
+    fill(h.manager(), 'drawer', 'Details');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toHaveTextContent('drawer body');
+  });
+});
+
+describe('compiled self-overlay drawer', () => {
+  it('a compiled drawer pattern in the drawer slot paints one drawer', () => {
+    harness(
+      <UISlotComponent slot="drawer" pattern="drawer" sourceTrait="T">
+        {(presence) => <Drawer title="Ask" isOpen={presence.open} onExited={presence.onExited}>compiled ask</Drawer>}
+      </UISlotComponent>,
+      false,
+    );
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toHaveTextContent('compiled ask');
   });
 });
 

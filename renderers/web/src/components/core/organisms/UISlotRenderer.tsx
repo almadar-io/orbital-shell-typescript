@@ -398,6 +398,9 @@ function renderContainedPortal(
       );
 
     case "drawer":
+      if (SELF_OVERLAY_PATTERN_TYPES.has(content.pattern)) {
+        return <Box id={slotId} className="contents">{slotContent}</Box>;
+      }
       // A slide-over DetailPanel brings its own full-height chrome (header,
       // actions, X) — the w-80 shell would double the header and clamp its
       // width. Same self-overlay rationale as the modal case above.
@@ -1028,7 +1031,16 @@ function CompiledPortal({ slot, className, pattern, sourceTrait, children, open,
     }
 
     case "drawer":
-      wrapper = (
+      wrapper = pattern !== undefined && SELF_OVERLAY_PATTERN_TYPES.has(pattern) ? (
+        <Box
+          id={slotId}
+          className={cn("ui-slot", `ui-slot-${slot}`, className)}
+          data-pattern={pattern}
+          data-source-trait={sourceTrait}
+        >
+          {children}
+        </Box>
+      ) : (
         <Drawer isOpen={open} onExited={onExited} onClose={handleDismiss} position="right">
           <Box
             id={slotId}
@@ -1158,7 +1170,9 @@ function SlotPortal({
       break;
 
     case "drawer":
-      wrapper = (
+      wrapper = SELF_OVERLAY_PATTERN_TYPES.has(content.pattern) ? (
+        <Box id={slotId}>{slotContent}</Box>
+      ) : (
         <Drawer
           isOpen={open}
           onExited={onExited}
