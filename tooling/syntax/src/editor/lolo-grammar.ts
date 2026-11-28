@@ -288,6 +288,7 @@ export function generateLoloZedHighlights(): string {
   "as"
   "when"
   "every"
+  "at"
   "@rebindable"
 ] @keyword
 

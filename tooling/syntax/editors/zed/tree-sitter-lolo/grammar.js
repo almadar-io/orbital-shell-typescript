@@ -325,15 +325,17 @@ module.exports = grammar({
       repeat($.annotation),
     ),
 
-    // `ticks { <name> every <interval> [when <guard>]\n  (effect)... }` —
+    // `ticks { <name> every <interval> | at <expr> [when <guard>]\n  (effect)... }` —
     // the name is mandatory in the real grammar (parser/trait.rs
     // `parse_ticks_block`); `when` guard is optional. Comma-less,
     // newline-separated like everything else.
     ticks_block: $ => seq('ticks', '{', repeat($.tick_decl), '}'),
     tick_decl: $ => seq(
       field('name', $.identifier),
-      'every',
-      choice($.duration, $.string),
+      choice(
+        seq('every', choice($.duration, $.string)),
+        seq('at', $._sexpr_arg),
+      ),
       optional(seq('when', $._sexpr_arg)),
       repeat($.sexpr),
     ),

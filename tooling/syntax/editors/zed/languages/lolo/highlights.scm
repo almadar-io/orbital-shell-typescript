@@ -24,6 +24,7 @@
   "as"
   "when"
   "every"
+  "at"
   "@rebindable"
 ] @keyword
 

@@ -176,7 +176,7 @@ export function generateLoloNvimHighlights(): string {
     // Only literals the parser really has — see the module doc.
     const declarationKeywords = tokens.loloKeywords.filter((k) => anonymous.has(k));
     // Grammar-only keywords the token registry does not carry as `loloKeywords`.
-    const extraKeywords = ['as', 'when', 'every', 'events', 'fields', 'emitsScope']
+    const extraKeywords = ['as', 'when', 'every', 'at', 'events', 'fields', 'emitsScope']
         .filter((k) => anonymous.has(k));
     const typeConstructors = ['Map', 'Entity', 'Event', 'Orbital', 'Page', 'Trait']
         .filter((k) => anonymous.has(k));
