@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import type { KernelMemoryStoreExports, EmittedEvent, EntityRow, EventPayload, InboundAnswer, InboundDelivery, OrbitalSchema, TransitionRejection, UserContext } from '@almadar/core';
 import { dispatchInbound, KernelEngine, NativeMemoryPersistenceAdapter, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort } from '@almadar/shell-runtime';
 import { resolveOrbBinary } from '@almadar/core/behavior-package';
+import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import { tickEventKey } from '@almadar/core';
 import { installNodeHostPorts } from './host-ports.js';
 import { nativeOsHost } from './os-native.js';
@@ -71,7 +72,7 @@ export async function resolveProgramFile(path: string, cwd: string = dirname(res
         return;
       }
       const text = Buffer.concat(out).toString('utf8');
-      done(JSON.parse(text.slice(text.indexOf('{'))));
+      done(readDefsJson<OrbitalSchema>(text.slice(text.indexOf('{'))));
     });
   });
 }

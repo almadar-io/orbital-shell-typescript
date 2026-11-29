@@ -60,6 +60,7 @@ import {
 } from '@almadar/core';
 import type { LayoutStrategy } from '@almadar/core/builders';
 import type { ServiceCallContext } from '@almadar/shell-runtime';
+import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { PlayedStep, ProgramEffectName, ProgramEffectOutcome, ProgramValidationReport, StepRequest } from '@almadar/shell-runtime';
 import { installedWorkspaceHost, workspaceOwnerSegment } from './workspace-host.js';
 
@@ -120,7 +121,7 @@ const ProgramParser: SafeParser<OrbitalSchema> = {
 
 function parseJson<T>(schema: SafeParser<T>, run: OrbRun, what: string): T {
   if (run.code !== 0) throw new Error(`${what}: orb exited ${run.code}: ${run.stderr.trim()}`);
-  const parsed = schema.safeParse(JSON.parse(run.stdout));
+  const parsed = schema.safeParse(readDefsJson(run.stdout));
   if (!parsed.success) throw new Error(`${what}: unexpected orb output: ${parsed.error.message}`);
   return parsed.data;
 }
