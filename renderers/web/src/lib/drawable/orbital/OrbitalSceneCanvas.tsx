@@ -596,7 +596,7 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
             const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1;
             const dx = e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? e.deltaX * box.width : e.deltaX * unit;
             const dy = e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? e.deltaY * box.height : e.deltaY * unit;
-            if (guardRef.current.call(() => view.wheel(e.clientX - box.left, e.clientY - box.top, dx, dy), setError)) {
+            if (guardRef.current.call(() => view.wheel(e.clientX - box.left, e.clientY - box.top, dx, dy, e.ctrlKey || e.metaKey), setError)) {
                 e.preventDefault();
                 flushRef.current();
                 drawRef.current();
