@@ -24,7 +24,9 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 
 
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-207`
+- **G-ORBITAL-SHELL-TYPESCRIPT-207** [mechanical] — `renderers/web/test/ui/hardcoded-text.test.ts` fails: `components/core/organisms/Form.tsx` shows the literal placeholder `HH:MM` (line 504), not a passed-in or translated string (committed in f9aae13, 2026-11-27). Seen 2026-11-30 running `vitest test/ui` (1 failed, 1221 passed). Owner: renderers/web Form. Prevention rung: the hardcoded-text component test (it caught it; nothing gates the suite). Severity: low. Root cause: one-off.
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-208`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-201** [mechanical] — A canvas image (`std-rasm-image` → `draw-sprite` asset) from a host that sends no `Access-Control-Allow-Origin` cannot become a texture, and the web canvas drops it with no log or refusal, so the image cell paints nothing (found 2026-11-17: std-subscription-landing's five images.metmuseum.org gallery images were blank at every width; replaced with public-domain Wikimedia Commons files, which send `*`). Reproduce: point any std-rasm-image `url` at images.metmuseum.org and open the twin; the cell is empty and the console is quiet. Prevention rung: (3) the verifiers (the render probe should report an asset that failed to load). Fix: log the failed asset load (url and reason) through the package logger and report it to the kernel's asset port so the probe and runtime-verify see it. Severity: medium. Root cause: one-off.
 
