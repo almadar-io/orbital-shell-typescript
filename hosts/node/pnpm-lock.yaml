@@ -9,20 +9,20 @@ importers:
   .:
     dependencies:
       '@almadar/core':
-        specifier: ^11.6.1
-        version: 11.6.1
+        specifier: ^11.7.0
+        version: 11.7.0
       '@almadar/kernel':
-        specifier: ^19.4.0
-        version: 19.4.0
+        specifier: ^19.5.0
+        version: 19.5.0
       '@almadar/logger':
-        specifier: ^2.6.1
-        version: 2.6.1
+        specifier: ^2.7.0
+        version: 2.7.0
       '@almadar/shell-runtime':
-        specifier: ^1.4.1
-        version: 1.4.1
+        specifier: ^1.5.0
+        version: 1.5.0
       '@almadar/std':
-        specifier: ^17.4.1
-        version: 17.4.1
+        specifier: ^17.5.0
+        version: 17.5.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -42,23 +42,23 @@ importers:
 
 packages:
 
-  '@almadar/core@11.6.1':
-    resolution: {integrity: sha512-Wpi4QR6yl5w9XJk3NVh7Iclb4GG3gT3RpzwHmbOqzcKVU1MgoWFTykyz0IbK2hv1aD8XDWSczzTG04+Qk28ExA==}
+  '@almadar/core@11.7.0':
+    resolution: {integrity: sha512-8Yb5GhFzzZZK9wjK1yiP28dgF8CEw/d06mkGkE20nU37mpkmN2mxz9aIzu/I5YhY2hAmGyTUKzQXIR8IigODWQ==}
     engines: {node: '>=22'}
 
-  '@almadar/kernel@19.4.0':
-    resolution: {integrity: sha512-Ykjtn4020lGcTR6K2PMEsTmxMlJ3C2XiY/BUc0C4TSeLtl1sR3CJwmsSbkATWhpPTw/6Sb8o5stvgg8wkbHhHg==}
+  '@almadar/kernel@19.5.0':
+    resolution: {integrity: sha512-LwMJzPft3YtC0A+MFhcTNUbQn4po0SmyYvA4WfYrnjsxj7j2ttkmJn6pIEG2PRGf9wvoQrnQ6lEBtQLcG81lmw==}
     engines: {node: '>=22'}
 
-  '@almadar/logger@2.6.1':
-    resolution: {integrity: sha512-Is9VjChnqcge3QbPEFSytOK4yb6jcjb9HkFsWQ6qzm3XFMv953sUT3B73rystxD9Zl4a144QwdOi9J7Wgh87Wg==}
+  '@almadar/logger@2.7.0':
+    resolution: {integrity: sha512-N5PcYJfIIP8out15opud62dc3v37/rQQn3DVRsCWyoGpLcufML25AV/TXexnVd9gG4W3PpfqaiNbv/Dxpgk1Pw==}
     engines: {node: '>=22'}
 
-  '@almadar/shell-runtime@1.4.1':
-    resolution: {integrity: sha512-UcIuS2ogWAxTasou7UjEi+VxlAuQrGJ9o8lrKrL819ydDm8jKnf3e5I2ANVF3ji406PxIGcv1oRkgASe/g1YPQ==}
+  '@almadar/shell-runtime@1.5.0':
+    resolution: {integrity: sha512-EYWKCTlfa75iG7ocRpW0ZEWegGAl904A5TcAeKuYMi1Z9EpCvHNil7EN5gYgXqHILDU3b7csJTnBDr89U4WOZw==}
 
-  '@almadar/std@17.4.1':
-    resolution: {integrity: sha512-nTgy2odLaUfnDoVfGZvHgHvLzBdZnas84AEbzLk8N2DAFIczB+JiSHrumTRfj8Tme0luNeLKZSyoHDDuCQ+Kyw==}
+  '@almadar/std@17.5.0':
+    resolution: {integrity: sha512-a+1bqH8DtJ5ent2v8GIc9R/W5EbPoR8jclRuR0JE9EV/On+GnLNuzi1ZQ4lUfywr/F0FBnz507pwz+wfnQKXlg==}
     engines: {node: '>=22'}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -957,27 +957,27 @@ packages:
 
 snapshots:
 
-  '@almadar/core@11.6.1':
+  '@almadar/core@11.7.0':
     dependencies:
       '@noble/hashes': 1.8.0
       zod: 4.6.7
 
-  '@almadar/kernel@19.4.0': {}
+  '@almadar/kernel@19.5.0': {}
 
-  '@almadar/logger@2.6.1':
+  '@almadar/logger@2.7.0':
     dependencies:
-      '@almadar/core': 11.6.1
+      '@almadar/core': 11.7.0
 
-  '@almadar/shell-runtime@1.4.1':
+  '@almadar/shell-runtime@1.5.0':
     dependencies:
-      '@almadar/core': 11.6.1
-      '@almadar/kernel': 19.4.0
-      '@almadar/logger': 2.6.1
-      '@almadar/std': 17.4.1
+      '@almadar/core': 11.7.0
+      '@almadar/kernel': 19.5.0
+      '@almadar/logger': 2.7.0
+      '@almadar/std': 17.5.0
 
-  '@almadar/std@17.4.1':
+  '@almadar/std@17.5.0':
     dependencies:
-      '@almadar/core': 11.6.1
+      '@almadar/core': 11.7.0
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
