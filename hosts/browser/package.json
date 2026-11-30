@@ -44,8 +44,8 @@
   },
   "dependencies": {
     "@almadar/core": "^11.7.0",
-    "@firebase/app": "^0.13.2",
-    "@firebase/auth": "^1.10.8",
+    "@firebase/app": "~0.13.2",
+    "@firebase/auth": "~1.10.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {

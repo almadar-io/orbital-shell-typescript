@@ -40,6 +40,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ROW_HEIGHT = 36;
 const HEADER_HEIGHT = 44;
 const LABEL_WIDTH = 192;
+const MONTH_LABEL_WIDTH = 72;
+
+function daysLeftInMonth(day: Date): number {
+  return new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate() - day.getDate() + 1;
+}
 
 /** Bar treatment per declared colour; an unmapped status is a primary bar. */
 const BAR_CLASS: Record<BadgeVariant, string> = {
@@ -206,14 +211,16 @@ export function Gantt({
 
   const displayItems = useMemo<DisplayItem[]>(() => {
     if (!groupField) return placed.map((task) => ({ kind: 'task' as const, task }));
-    const items: DisplayItem[] = [];
-    const seen = new Set<string>();
+    const byGroup = new Map<string, typeof placed>();
     for (const task of placed) {
-      if (!seen.has(task.group)) {
-        seen.add(task.group);
-        items.push({ kind: 'group', label: task.group || '—' });
-      }
-      items.push({ kind: 'task', task });
+      const rows = byGroup.get(task.group);
+      if (rows) rows.push(task);
+      else byGroup.set(task.group, [task]);
+    }
+    const items: DisplayItem[] = [];
+    for (const [group, rows] of byGroup) {
+      items.push({ kind: 'group', label: group || '—' });
+      for (const task of rows) items.push({ kind: 'task', task });
     }
     return items;
   }, [placed, groupField]);
@@ -286,7 +293,7 @@ export function Gantt({
                 )}
                 style={{ left: i * dayWidth, width: dayWidth }}
               >
-                {(i === 0 || day.getDate() === 1) && (
+                {(day.getDate() === 1 || (i === 0 && daysLeftInMonth(day) * dayWidth >= MONTH_LABEL_WIDTH)) && (
                   <Typography variant="caption" weight="semibold" className="absolute top-1 left-1 whitespace-nowrap">
                     {day.toLocaleDateString(formatLocale, { month: 'short', year: 'numeric' })}
                   </Typography>

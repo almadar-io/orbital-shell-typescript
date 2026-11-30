@@ -68,6 +68,8 @@ export interface FilterDefinition {
     | "number-range";
   /** Options for select/toggle filters */
   options?: readonly string[];
+  /** Text shown for an option value; a value with no entry shows itself */
+  optionLabels?: Readonly<Record<string, string>>;
   /** Lower bound for numberrange filters */
   min?: number;
   /** Upper bound for numberrange filters */
@@ -291,7 +293,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
                       : "bg-card text-muted-foreground hover:bg-muted",
                   )}
                 >
-                  {option}
+                  {filter.optionLabels?.[option] ?? option}
                 </button>
               ))}
             </HStack>
@@ -423,7 +425,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
                   { value: "all", label: t('filterGroup.all') },
                   ...(filter.options?.map((opt) => ({
                     value: opt,
-                    label: opt,
+                    label: filter.optionLabels?.[opt] ?? opt,
                   })) || []),
                 ]}
               />
@@ -550,7 +552,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
                   { value: "all", label: t('filterGroup.allOf', { label: filter.label }) },
                   ...(filter.options?.map((opt) => ({
                     value: opt,
-                    label: opt,
+                    label: filter.optionLabels?.[opt] ?? opt,
                   })) || []),
                 ]}
                 className="text-sm"
@@ -717,7 +719,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
                   { value: "all", label: t('filterGroup.all') },
                   ...(filter.options?.map((opt) => ({
                     value: opt,
-                    label: opt,
+                    label: filter.optionLabels?.[opt] ?? opt,
                   })) || []),
                 ]}
                 className="min-w-[140px]"

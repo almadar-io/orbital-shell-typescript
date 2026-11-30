@@ -1,0 +1,19 @@
+/**
+ * A drop zone can declare what it stands for (`dropTarget`, e.g. a person and a day in a weekly plan), and a
+ * cross-container drop hands it back on the drop event as `target`, so a trait reads the cell it landed in
+ * instead of decoding a group name (Project Friday workload: tasks dragged between people and days).
+ */
+import { describe, it, expect } from 'vitest';
+import { crossDropPayload } from '../useDataDnd';
+
+describe('cross-container drop payload', () => {
+  it('carries the target zone\'s declared drop target', () => {
+    const payload = crossDropPayload('t1', 'mon-ana', { group: 'tue-bor', dropTarget: { assignee: 'bor', dueDate: '2026-12-01' } }, 0);
+    expect(payload).toEqual({ id: 't1', sourceGroup: 'mon-ana', targetGroup: 'tue-bor', newIndex: 0, target: { assignee: 'bor', dueDate: '2026-12-01' } });
+  });
+
+  it('control: a zone that declares none sends the plain payload', () => {
+    const payload = crossDropPayload('t1', 'todo', { group: 'done' }, 2);
+    expect(payload).toEqual({ id: 't1', sourceGroup: 'todo', targetGroup: 'done', newIndex: 2 });
+  });
+});

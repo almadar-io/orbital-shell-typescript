@@ -6,7 +6,8 @@
  *   - dragGroup?:      string   items in this container announce this group when picked up
  *   - accepts?:        string   this container accepts drops whose dragGroup matches (or "*" for any)
  *   - sortable?:       boolean  enable in-container reorder
- *   - dropEvent?:      EventKey bus event on cross-container drop: { id, sourceGroup, targetGroup, newIndex }
+ *   - dropEvent?:      EventKey bus event on cross-container drop: { id, sourceGroup, targetGroup, newIndex, target? }
+ *   - dropTarget?:     EntityRow what this zone stands for (e.g. a person and a day), handed back as `target` on a drop into it
  *   - reorderEvent?:   EventKey bus event on in-container reorder: { id, oldIndex, newIndex }
  *   - dndItemIdField?: string   row field used as the @dnd-kit draggable id (default "id")
  *
@@ -57,6 +58,7 @@ export interface DataDndProps {
   accepts?: string;
   sortable?: boolean;
   dropEvent?: EventKey;
+  dropTarget?: EntityRow;
   reorderEvent?: EventKey;
   dndItemIdField?: string;
   /**
@@ -73,6 +75,7 @@ export interface DataDndProps {
 interface ZoneMeta {
   group: string;
   dropEvent?: EventKey;
+  dropTarget?: EntityRow;
   reorderEvent?: EventKey;
   /** Per-item position-update event. Emitted once per item in this zone after
    *  every drop so the trait can persist new positions for the WHOLE zone. */
@@ -84,6 +87,24 @@ interface ZoneMeta {
   rawItems: readonly EntityRow[];
   /** Field name to use for item id lookups (same as dndItemIdField on the consumer). */
   idField: string;
+}
+
+export type CrossDropPayload = {
+  id: string;
+  sourceGroup: string;
+  targetGroup: string;
+  newIndex: number;
+  target?: EntityRow;
+};
+
+export function crossDropPayload(
+  id: string,
+  sourceGroup: string,
+  target: Pick<ZoneMeta, 'group' | 'dropTarget'>,
+  newIndex: number,
+): CrossDropPayload {
+  const base = { id, sourceGroup, targetGroup: target.group, newIndex };
+  return target.dropTarget ? { ...base, target: target.dropTarget } : base;
 }
 
 interface ActiveDrag {
@@ -133,6 +154,7 @@ export function useDataDnd(
     accepts,
     sortable,
     dropEvent,
+    dropTarget,
     reorderEvent,
     positionEvent,
     dndItemIdField = 'id',
@@ -244,8 +266,8 @@ export function useDataDnd(
   const [overZoneGroup, setOverZoneGroup] = React.useState<string | null>(null);
 
   const meta: ZoneMeta = React.useMemo(
-    () => ({ group: ownGroup, dropEvent, reorderEvent, positionEvent, itemIds, rawItems: items as readonly EntityRow[], idField: dndItemIdField }),
-    [ownGroup, dropEvent, reorderEvent, positionEvent, itemIds, items, dndItemIdField],
+    () => ({ group: ownGroup, dropEvent, dropTarget, reorderEvent, positionEvent, itemIds, rawItems: items as readonly EntityRow[], idField: dndItemIdField }),
+    [ownGroup, dropEvent, dropTarget, reorderEvent, positionEvent, itemIds, items, dndItemIdField],
   );
 
   React.useEffect(() => {
@@ -357,12 +379,7 @@ export function useDataDnd(
             targetGroup: targetMeta.group,
             newIndex,
           });
-          eventBus.emit(evt, {
-            id: activeIdStr,
-            sourceGroup: sourceMeta.group,
-            targetGroup: targetMeta.group,
-            newIndex,
-          });
+          eventBus.emit(evt, crossDropPayload(activeIdStr, sourceMeta.group, targetMeta, newIndex));
         } else {
           dndLog.warn('dragEnd:cross-container:no-dropEvent-on-target', { targetGroup: targetMeta.group });
         }

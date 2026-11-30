@@ -161,7 +161,7 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   }, [isExpanded, actions]);
 
   const positionClasses: Record<string, string> = {
-    "bottom-right": "bottom-6 right-6",
+    "bottom-right": "bottom-3 right-3 sm:bottom-6 sm:right-6",
     "bottom-left": "bottom-6 left-6",
     "bottom-center": "bottom-6 left-1/2 -translate-x-1/2",
     "top-right": "top-6 right-6",
@@ -179,7 +179,7 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
           size="lg"
           icon={resolvedAction.icon}
           onClick={resolvedAction.onClick}
-          className="rounded-full shadow-elevation-popover"
+          className="rounded-full shadow-elevation-popover max-sm:size-11"
           aria-label={rest['aria-label'] ?? (resolvedAction.label || t('fab.action'))}
         >
           {resolvedAction.label && (

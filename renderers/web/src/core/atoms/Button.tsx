@@ -34,6 +34,8 @@ export type ButtonSize = "sm" | "md" | "lg";
 export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, keyof A11yProps | 'onClick'>, A11yProps {
   /** Additional CSS classes applied to the root element. */
   className?: string;
+  /** Tooltip text shown on hover; give an icon-only button the same words as its aria-label so sighted users can learn what it does. */
+  title?: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
   isLoading?: boolean;
