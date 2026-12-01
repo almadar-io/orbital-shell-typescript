@@ -600,6 +600,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
 
   /** The painters of the running frame clocks (`startFrames`): a dispatch no view started is painted as a frame is. */
   const framePainters = new Set<(outcomes: ClientKernelOutcome[]) => void>();
+  // The running clocks: a page that enters or mounts later brings ticks, and a clock that found none must start then.
+  const tickDrivers = new Set<TickDriver>();
+  const startTickDrivers = (): void => { tickDrivers.forEach((driver) => driver.start()); };
 
   /** A held gpu ask finished in the kernel: its route event runs as a dispatch of its own, with the payload the kernel holds, painted as a frame. */
   const deliverGpuCompletion = (k: KernelInstance, json: string): void => {
@@ -807,6 +810,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       await scopeTail;
       const baseRequest = base ?? {};
       k.mount(JSON.stringify(seeds.map((s) => s.trait)));
+      startTickDrivers();
       const mount = readAnswer<MountWire>(k, k.dispatchMount(JSON.stringify(seeds), baseRequest.entityId, payloadJson(baseRequest.payload), baseRequest.route, baseRequest.crumb));
       try {
         return await settleMount(k, mount, seeds, hooks, baseRequest);
@@ -823,6 +827,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       const entered = scopeTail.then(() => ready).then((k) => readAnswer<Entered>(k, k.enter(routePath, key, JSON.stringify(traits))));
       scopeTail = entered.then(() => undefined, () => undefined);
       return entered.then((answer) => {
+        startTickDrivers();
         void release(answer.left);
         return { seeds: answer.seeds, left: answer.left.flatMap((l) => l.traits) };
       });
@@ -886,11 +891,13 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           },
           onError: (error) => log.error('kernel-frame-failed', { error: error.message }),
         });
+        tickDrivers.add(driver);
         driver.start();
       }).catch((error: Error) => log.error('kernel-frame-failed', { error: error.message }));
       return () => {
         stopped = true;
         framePainters.delete(onFrame);
+        if (driver !== undefined) tickDrivers.delete(driver);
         driver?.stop();
         releases.forEach((release) => release());
       };

@@ -20,7 +20,7 @@ export interface LoadingStateProps extends A11yProps {
   messages?: string[];
   /** How long each of `messages` stays up, in ms. */
   messageMs?: number;
-  /** The page's boot loader: covers the viewport until every scene canvas reports data-orb-ready, then fades. It shows `messages`, then CSS dots and `message` as its visible status. It carries no loading-state marker (and so no Spinner), so a prerendered page keeps it. */
+  /** The page's boot loader: covers the viewport until every scene canvas reports data-orb-ready (or, on a page with no scene canvas, until its content has settled), then fades. It shows `messages`, then CSS dots and `message` as its visible status. It carries no loading-state marker (and so no Spinner), so a prerendered page keeps it. */
   untilReady?: boolean;
   /** The boot loader's background colour. */
   background?: string;
@@ -29,9 +29,11 @@ export interface LoadingStateProps extends A11yProps {
 }
 
 const READY = 'body:has(.orbital-scene-canvas[data-orb-ready="true"]):not(:has(.orbital-scene-canvas:not([data-orb-ready="true"])))';
+// A settled page that draws no scene canvas: a loader kept across an in-app switch must not cover it.
+const SETTLED_WITHOUT_CANVAS = 'body:not(:has(.orbital-scene-canvas)):has([data-slot-mode="content"])';
 
 function bootCss(count: number, messageMs: number): string {
-  const hide = `${READY} [data-orb-loader]{opacity:0;visibility:hidden;pointer-events:none}`;
+  const hide = `${READY} [data-orb-loader]{opacity:0;visibility:hidden;pointer-events:none}${SETTLED_WITHOUT_CANVAS} [data-orb-loader]{opacity:0;visibility:hidden;pointer-events:none}`;
   const dots = '[data-orb-loader-dots]{display:flex;gap:8px;justify-content:center}[data-orb-loader-dots] i{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.35;animation:orbLoaderDot 1.2s ease-in-out infinite}[data-orb-loader-dots] i:nth-child(2){animation-delay:.2s}[data-orb-loader-dots] i:nth-child(3){animation-delay:.4s}@keyframes orbLoaderDot{0%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}@media (prefers-reduced-motion:reduce){[data-orb-loader-dots] i{animation:none;opacity:.8}}';
   const base = '[data-orb-loader]{transition:opacity .32s ease,visibility 0s linear .32s}[data-orb-loader-lines]{display:grid}[data-orb-loader-line]{grid-area:1/1}' + dots;
   if (count < 2) return base + hide;

@@ -13,6 +13,7 @@ import { parseClientManifest, type JsonValue } from '@almadar/core';
 import { App } from './App';
 import { loadProgram } from './client-program';
 import { loadKernel } from './kernel-host';
+import { bridgeBootLoader } from './loader-bridge';
 import './index.css';
 
 async function fetchJson(file: string): Promise<JsonValue> {
@@ -29,6 +30,7 @@ async function boot(): Promise<void> {
   void loadProgram(manifest.program).catch(() => undefined);
   void loadKernel(manifest.language).catch(() => undefined);
   await themes;
+  bridgeBootLoader(document.body);
   mount(<App manifest={manifest} />);
 }
 
