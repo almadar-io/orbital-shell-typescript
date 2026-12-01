@@ -59,7 +59,6 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     endFlight: () => true,
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
-    foldBase: () => undefined,
     statefulLeg: (legJson: string) => legJson,
     reseedLeg: (seedsJson: string) => {
       reseeded.push(seedsJson);

@@ -24,7 +24,7 @@ export interface KernelInstance {
   /** A flight for work the kernel did not wire (a dispatch the host ran on its own, a frame's browser leg). */
   openFlight(): number;
   /** `applyServerResponse` in flight order (EXEC-CONC-8): a `FoldProgressWire` as JSON, folded now or queued behind an older flight. The answer's JSON arrives as UTF-8 bytes, which the kernel copies at their size (a string is reserved at three times its length). */
-  foldInOrder(flight: number, responseJson: Uint8Array, alreadyDeliveredJson?: string, baseJson?: string, blobsJson?: string): string;
+  foldInOrder(flight: number, responseJson: Uint8Array, alreadyDeliveredJson?: string, blobsJson?: string): string;
   /** `foldInOrder` for an emit that entered from outside the kernel (another client's push): delivered to its declared listeners only, a `FoldProgressWire` as JSON. */
   deliverEmitToListeners(flight: number, emittedJson: string): string;
   /** `deliverEmitToListeners` for a live message of this client's own running call, whose emitter ran its own arm as that call's progress dispatch: the emitter is not delivered its own emit a second time. */
@@ -37,12 +37,10 @@ export interface KernelInstance {
   blobsReleased(): string;
   /** The flight is done: its answers are folded, or the host gave up on them. */
   endFlight(flight: number): boolean;
-  /** The rows a posted leg's answer is folded against; `undefined` when the leg carried none. */
   /** The leg as a host that holds the circuit state takes it: only the `[shared]` frame rows its traits read. */
   statefulLeg(legJson: string): string;
   /** The mount a reconnecting client posts to rebuild its session: the seeds with the state and frame this client holds for each. */
   reseedLeg(seedsJson: string, entityId?: string): string;
-  foldBase(carriedJson: string | undefined, seededJson: string, entityId?: string): string | undefined;
   dispatchMount(seedsJson: string, entityId?: string, payloadJson?: string, route?: string, crumb?: string): string;
   /** The frame delta a painter at version `since` of this kernel's frames needs (`FrameDelta` JSON): empty when current, else a snapshot. */
   framesSince(since: number): string;

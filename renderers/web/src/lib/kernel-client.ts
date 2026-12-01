@@ -227,8 +227,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   };
 
   const utf8 = new TextEncoder();
-  const foldInOrder = (k: KernelInstance, flight: number, answer: EventResponse, alreadyDeliveredJson: string, baseJson: string | undefined): Promise<AppliedWire> => {
-    const progress = readAnswer<FoldProgressWire>(k, k.foldInOrder(flight, utf8.encode(JSON.stringify(answer)), alreadyDeliveredJson, baseJson, handedJson(answer)));
+  const foldInOrder = (k: KernelInstance, flight: number, answer: EventResponse, alreadyDeliveredJson: string): Promise<AppliedWire> => {
+    const progress = readAnswer<FoldProgressWire>(k, k.foldInOrder(flight, utf8.encode(JSON.stringify(answer)), alreadyDeliveredJson, handedJson(answer)));
     void keepIdentity?.();
     return settleProgress(k, progress);
   };
@@ -375,7 +375,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
 
   /** Fold a host answer through the kernel and paint what the kernel reports: its own frame delta, then the states it holds (EXEC-DIST-4: a client trait's state is never the host's report). */
   const foldAnswer = async (k: KernelInstance, flight: number, answer: EventResponse): Promise<AppliedWire> => {
-    const applied = await foldInOrder(k, flight, answer, '[]', undefined);
+    const applied = await foldInOrder(k, flight, answer, '[]');
     mirror(applied.response);
     syncStates(k, Object.keys(answer.states));
     return applied;
@@ -477,7 +477,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     for (let planned = queue.shift(); planned !== undefined; planned = queue.shift()) {
       const shaped: EventRequest = planned.keepsState ? planned.leg : readAnswer<EventRequest>(k, k.statefulLeg(JSON.stringify(planned.leg)));
       const sent: EventRequest = request.locale !== undefined ? { ...shaped, locale: request.locale } : shaped;
-      const base = k.foldBase(sent.entityByTrait !== undefined ? JSON.stringify(sent.entityByTrait) : undefined, JSON.stringify(planned.foldSeeded), sent.entityId);
       let posted: EventResponse;
       try {
         posted = await sendReseeding(k, planned.flight, planned.orbital, sent, request);
@@ -492,7 +491,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         }
         if (flags.mount) for (const wire of optimistic) restore(k, wire, request.entityId);
       }
-      const applied = await foldInOrder(k, planned.flight, posted, JSON.stringify(planned.alreadyDelivered), base);
+      const applied = await foldInOrder(k, planned.flight, posted, JSON.stringify(planned.alreadyDelivered));
       // The kernel reconciles the server's states and rows but hands back only the cascade it ran: the
       // server's own renders and emits are the host's to carry, and the states are read back from the kernel.
       log.debug('fold', { orbital: planned.orbital, event: sent.event, posted: { success: posted.success, states: posted.states, emitted: posted.emittedEvents.map((e) => e.event) }, applied: applied.applied, cascadeEmitted: applied.response.emittedEvents.map((e) => e.event) });
@@ -788,7 +787,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       if (!response.success) return { response: { ...response, clientEffectsByTrait: [] }, mode };
       const flight = k.openFlight();
       try {
-        const applied = await foldInOrder(k, flight, response, '[]', undefined);
+        const applied = await foldInOrder(k, flight, response, '[]');
         trace(k, applied.response);
         mirror(applied.response);
         syncStates(k, [...Object.keys(response.states), ...applied.applied.map(([trait]) => trait)]);
@@ -812,7 +811,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         endFlight(k, flight);
       }
     },
-    deliverEmit: (emitted: EmittedEvent, hostRan?: EventResponse['transitions']) => deliver(emitted, (k, flight) => foldInOrder(k, flight, { success: true, transitioned: false, states: {}, emittedEvents: [emitted], ...(hostRan !== undefined ? { transitions: hostRan } : {}) }, '[]', undefined)),
+    deliverEmit: (emitted: EmittedEvent, hostRan?: EventResponse['transitions']) => deliver(emitted, (k, flight) => foldInOrder(k, flight, { success: true, transitioned: false, states: {}, emittedEvents: [emitted], ...(hostRan !== undefined ? { transitions: hostRan } : {}) }, '[]')),
     deliverToListeners: (emitted: EmittedEvent) => deliver(emitted, (k, flight) => deliverInOrder(k, flight, emitted)),
     deliverOriginEmit: (emitted: EmittedEvent) => deliver(emitted, (k, flight) => deliverOriginInOrder(k, flight, emitted)),
     dispatchMount: async (seeds, hooks?: MountHooks, base?: MountBase): Promise<MountOutcome> => {

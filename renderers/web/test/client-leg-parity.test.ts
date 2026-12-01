@@ -64,7 +64,6 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
     nextFold: () => undefined,
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
-    foldBase: () => undefined,
     mount: () => undefined,
     getState: () => '',
     dispatchMode: () => JSON.stringify('persistedAwaited'),
