@@ -1,7 +1,8 @@
 'use client';
 import React from 'react';
 import type { A11yProps, AssetUrl, EventEmit } from '@almadar/core';
-import { cn, domPassthrough, useEventBus, useTranslate } from '../../../core';
+import { cn, domPassthrough, getTraitPresence, useEventBus, useTranslate } from '../../../core';
+import { outputRect, traitOutputAt, type InspectedTrait } from '../../../hooks/useTraitInspector';
 
 export type AnnotatedMediaType = 'image' | 'video' | 'content';
 
@@ -20,7 +21,7 @@ export interface AnnotatedPin {
   resolved?: boolean;
 }
 
-export type AnnotatedPlacePayload = { x: number; y: number; time: number };
+export type AnnotatedPlacePayload = { x: number; y: number; time: number; trait?: string; pattern?: string; text?: string };
 export type AnnotatedPinPayload = { id: string };
 
 /**
@@ -43,6 +44,8 @@ export interface AnnotatedMediaProps extends A11yProps {
   placing?: boolean;
   /** Event fired when the media is clicked to place a pin; the payload carries x and y as percentages and the playback second (0 for an image) */
   placeEvent?: EventEmit<AnnotatedPlacePayload>;
+  /** Traits whose output the inspector outlines while a pin is placed on content; the click then names the trait under it, its pattern and the clicked text */
+  inspectTraits?: string[];
   /** Event fired when a pin is clicked; the payload names the pin's id */
   pinSelectEvent?: EventEmit<AnnotatedPinPayload>;
   /** Additional class names */
@@ -63,6 +66,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
   placing = true,
   placeEvent,
   pinSelectEvent,
+  inspectTraits,
   className,
   children,
   ...rest
@@ -73,6 +77,41 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
   const [duration, setDuration] = React.useState(0);
 
   const content = mediaType === 'content';
+  const regionRef = React.useRef<HTMLDivElement>(null);
+  const [inspected, setInspected] = React.useState<InspectedTrait | null>(null);
+  const traitKey = (inspectTraits ?? []).join('\u0000');
+  const inspecting = content && placing && placeEvent !== undefined && traitKey !== '';
+
+  React.useEffect(() => {
+    if (!inspecting) {
+      setInspected(null);
+      return undefined;
+    }
+    return getTraitPresence().watch(traitKey.split('\u0000'));
+  }, [inspecting, traitKey]);
+
+  const underPointer = React.useCallback(
+    (clientX: number, clientY: number): { output: Element; target: Element } | null => {
+      const region = regionRef.current;
+      if (!inspecting || region === null || typeof document.elementsFromPoint !== 'function') return null;
+      const picks = new Set(traitKey.split('\u0000'));
+      const target = document.elementsFromPoint(clientX, clientY).find((el) => !el.hasAttribute('data-annotated-overlay') && !el.hasAttribute('data-annotated-inspect') && region.contains(el));
+      if (target === undefined) return null;
+      const output = traitOutputAt(target, picks);
+      return output === null ? null : { output, target };
+    },
+    [inspecting, traitKey],
+  );
+
+  const inspect = React.useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      const hit = underPointer(event.clientX, event.clientY);
+      const trait = hit?.output.getAttribute('data-trait-presence');
+      const rect = hit === null ? null : outputRect(hit.output);
+      setInspected(hit === null || trait == null || rect === null ? null : { trait, rect });
+    },
+    [underPointer],
+  );
 
   const place = React.useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
@@ -84,13 +123,22 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
       if (width === 0 || height === 0) return;
       const video = videoRef.current;
       if (video) video.pause();
-      eventBus.emit(`UI:${placeEvent}`, {
+      const spot = {
         x: round1(clamp(((event.clientX - box.left) / width) * 100)),
         y: round1(clamp(((event.clientY - box.top) / height) * 100)),
         time: video ? round1(video.currentTime) : 0,
-      });
+      };
+      const hit = underPointer(event.clientX, event.clientY);
+      const trait = hit?.output.getAttribute('data-trait-presence');
+      eventBus.emit(
+        `UI:${placeEvent}`,
+        hit === null || trait == null
+          ? spot
+          : { ...spot, trait, pattern: hit.target.closest('[data-pattern]')?.getAttribute('data-pattern') ?? '', text: (hit.target.textContent ?? '').trim() },
+      );
+      setInspected(null);
     },
-    [placing, placeEvent, eventBus, content],
+    [placing, placeEvent, eventBus, content, underPointer],
   );
 
   const select = React.useCallback(
@@ -119,6 +167,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
   return (
     <div {...domPassthrough(rest)} className={cn('flex w-full flex-col gap-2', className)} data-pattern="annotated-media">
       <div
+        ref={regionRef}
         className={cn('relative w-full', content ? '' : 'overflow-hidden rounded-md bg-muted', placing && placeEvent && 'cursor-crosshair')}
         onClick={place}
         role="region"
@@ -138,7 +187,19 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
         ) : (
           <img src={src} alt={title || ''} className="block w-full select-none" draggable={false} />
         )}
-        {content && placing && placeEvent ? <div className="absolute inset-0 z-10 cursor-crosshair" data-annotated-overlay="" /> : null}
+        {content && placing && placeEvent ? (
+          <div className="absolute inset-0 z-10 cursor-crosshair" data-annotated-overlay="" onMouseMove={inspecting ? inspect : undefined} onMouseLeave={() => setInspected(null)} />
+        ) : null}
+        {inspected !== null ? (
+          <div
+            className="pointer-events-none fixed z-30 rounded-sm border-2 border-primary bg-primary/10"
+            style={{ left: inspected.rect.left, top: inspected.rect.top, width: inspected.rect.width, height: inspected.rect.height }}
+          >
+            <span className="absolute -top-6 left-0 rounded-sm bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground" data-annotated-inspect="">
+              {inspected.trait}
+            </span>
+          </div>
+        ) : null}
         {placed.map((pin) => (
           <button
             key={pin.id}

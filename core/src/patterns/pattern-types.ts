@@ -657,6 +657,7 @@ export interface PatternPropsMap {
     activePinId?: string | SExpr;
     placing?: boolean | string | SExpr;
     placeEvent?: string | SExpr;
+    inspectTraits?: string[] | string | SExpr;
     pinSelectEvent?: string | SExpr;
     className?: string | SExpr;
     children?: unknown | string | SExpr;

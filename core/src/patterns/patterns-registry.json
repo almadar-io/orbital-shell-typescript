@@ -141943,8 +141943,34 @@
               "name": "time",
               "type": "number",
               "required": true
+            },
+            {
+              "name": "trait",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "pattern",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "required": false
             }
           ]
+        },
+        "inspectTraits": {
+          "types": [
+            "array"
+          ],
+          "description": "Traits whose output the inspector outlines while a pin is placed on content; the click then names the trait under it, its pattern and the clicked text",
+          "items": {
+            "types": [
+              "string"
+            ]
+          }
         },
         "pinSelectEvent": {
           "types": [

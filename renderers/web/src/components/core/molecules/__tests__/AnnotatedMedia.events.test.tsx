@@ -101,3 +101,63 @@ describe('AnnotatedMedia (content)', () => {
     expect(screen.getByRole('button', { name: '1' }).textContent).toBe('1');
   });
 });
+
+describe('AnnotatedMedia (content inspector)', () => {
+  const page = (
+    <div data-trait-presence="AppLayout">
+      <nav data-pattern="nav-menu">
+        <button type="button">Bonus</button>
+      </nav>
+    </div>
+  );
+
+  function pointAt(target: Element | null): void {
+    const overlay = document.querySelector('[data-annotated-overlay]');
+    document.elementsFromPoint = () => [overlay, target].filter((el): el is Element => el !== null);
+  }
+
+  it('a click names the listed trait under it, its pattern and the clicked text', () => {
+    const seen: Seen = [];
+    mount(<AnnotatedMedia mediaType="content" placing placeEvent="PLACE" inspectTraits={['AppLayout']}>{page}</AnnotatedMedia>, seen);
+    const region = sizeRegion();
+    pointAt(screen.getByRole('button', { name: 'Bonus' }));
+    fireEvent.click(region, { clientX: 200, clientY: 100 });
+    expect(seen).toEqual([{ name: 'UI:PLACE', payload: { x: 25, y: 25, time: 0, trait: 'AppLayout', pattern: 'nav-menu', text: 'Bonus' } }]);
+  });
+
+  it('control: a click on output of a trait that is not listed sends only the spot', () => {
+    const seen: Seen = [];
+    mount(<AnnotatedMedia mediaType="content" placing placeEvent="PLACE" inspectTraits={['PeopleCatalog']}>{page}</AnnotatedMedia>, seen);
+    const region = sizeRegion();
+    pointAt(screen.getByRole('button', { name: 'Bonus' }));
+    fireEvent.click(region, { clientX: 200, clientY: 100 });
+    expect(seen).toEqual([{ name: 'UI:PLACE', payload: { x: 25, y: 25, time: 0 } }]);
+  });
+
+  it('control: without inspectTraits a click sends only the spot', () => {
+    const seen: Seen = [];
+    mount(<AnnotatedMedia mediaType="content" placing placeEvent="PLACE">{page}</AnnotatedMedia>, seen);
+    const region = sizeRegion();
+    pointAt(screen.getByRole('button', { name: 'Bonus' }));
+    fireEvent.click(region, { clientX: 200, clientY: 100 });
+    expect(seen).toEqual([{ name: 'UI:PLACE', payload: { x: 25, y: 25, time: 0 } }]);
+  });
+
+  it('hovering outlines the listed trait under the pointer and names it', () => {
+    mount(<AnnotatedMedia mediaType="content" placing placeEvent="PLACE" inspectTraits={['AppLayout']}>{page}</AnnotatedMedia>, []);
+    sizeRegion();
+    const nav = document.querySelector('nav') as HTMLElement;
+    nav.getBoundingClientRect = () => ({ left: 110, top: 60, width: 120, height: 40, right: 230, bottom: 100, x: 110, y: 60, toJSON: () => ({}) });
+    pointAt(screen.getByRole('button', { name: 'Bonus' }));
+    fireEvent.mouseMove(document.querySelector('[data-annotated-overlay]') as Element, { clientX: 200, clientY: 100 });
+    expect(document.querySelector('[data-annotated-inspect]')?.textContent).toBe('AppLayout');
+  });
+
+  it('control: hovering where no listed trait drew draws no outline', () => {
+    mount(<AnnotatedMedia mediaType="content" placing placeEvent="PLACE" inspectTraits={['AppLayout']}><div>Plain</div></AnnotatedMedia>, []);
+    sizeRegion();
+    pointAt(screen.getByText('Plain'));
+    fireEvent.mouseMove(document.querySelector('[data-annotated-overlay]') as Element, { clientX: 200, clientY: 100 });
+    expect(document.querySelector('[data-annotated-inspect]')).toBeNull();
+  });
+});
