@@ -370,6 +370,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   const mountedSeeds = new Map<string, MountSeed[]>();
   /** The latest mount each orbital took (its payload, route and crumb): a re-mount after the session ended opens the same page with the same parameters. */
   const mountedBase = new Map<string, NonNullable<MountBase>>();
+  /** The route this client last opened and its crumb, for the empty mount that sets its session up when it holds nothing to mount (G-CROSS-706). */
+  let openedRoute: { route: string; crumb?: string } | undefined;
 
   /** Fold a host answer through the kernel and paint what the kernel reports: its own frame delta, then the states it holds (EXEC-DIST-4: a client trait's state is never the host's report). */
   const foldAnswer = async (k: KernelInstance, flight: number, answer: EventResponse): Promise<AppliedWire> => {
@@ -410,7 +412,28 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     store.notify();
   };
 
-  /** Send `sent`; when the host freed this client's session, mount again with the frames the client holds, then send it once more. */
+  /** Set the session up on `orbital` when this client holds nothing to mount (G-CROSS-706): a `$MOUNT` of no traits naming the route it last opened. */
+  const mountOpenedRoute = async (k: KernelInstance, flight: number, orbital: string, clientId: string | undefined, request: Pick<EventRequest, 'locale' | 'entityId'>): Promise<void> => {
+    if (transport === undefined) throw new Error('no transport');
+    const empty: EventRequest = {
+      event: '$MOUNT',
+      mount: [],
+      ...(clientId !== undefined ? { clientId } : {}),
+      ...(openedRoute !== undefined ? { route: openedRoute.route } : {}),
+      ...(openedRoute?.crumb !== undefined ? { crumb: openedRoute.crumb } : {}),
+      ...(request.locale !== undefined ? { locale: request.locale } : {}),
+    };
+    const mounted = await transport.send(orbital, empty);
+    if (!mounted.success) return;
+    await foldAnswer(k, flight, mounted);
+    store.notify();
+  };
+
+  /**
+   * Send `sent`; when the host refuses it because this client's session ended or was never set up there (EXEC-DIST-9,
+   * G-CROSS-706), mount again and send it once more: the seeds mounted on `orbital` with the frames the client holds, else
+   * those of every orbital it mounted, else an empty mount of the route it last opened. A second refusal is thrown.
+   */
   const sendReseeding = async (
     k: KernelInstance,
     flight: number,
@@ -424,21 +447,11 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     } catch (err) {
       if (!(err instanceof SessionEndedError)) throw err;
       const seeds = mountedSeeds.get(orbital);
-      if (seeds !== undefined && seeds.length > 0) {
-        await remount(k, flight, orbital, seeds, request);
-        return transport.send(orbital, sent);
-      }
-      // A host that never held this client's session (a fresh hosted guest) refuses once; with nothing to mount there, send again.
-      try {
-        return await transport.send(orbital, sent);
-      } catch (again) {
-        if (!(again instanceof SessionEndedError)) throw again;
-        // The session itself ended and this page never mounted `orbital`: the orbitals it did mount revive the session.
-        const held = [...mountedSeeds].filter(([, kept]) => kept.length > 0);
-        if (held.length === 0) throw again;
-        for (const [mountedOrbital, kept] of held) await remount(k, flight, mountedOrbital, kept, request);
-        return transport.send(orbital, sent);
-      }
+      const held = [...mountedSeeds].filter(([, kept]) => kept.length > 0);
+      if (seeds !== undefined && seeds.length > 0) await remount(k, flight, orbital, seeds, request);
+      else if (held.length > 0) for (const [mountedOrbital, kept] of held) await remount(k, flight, mountedOrbital, kept, request);
+      else await mountOpenedRoute(k, flight, orbital, sent.clientId, request);
+      return transport.send(orbital, sent);
     }
   };
 
@@ -806,6 +819,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       const k = await ready;
       await scopeTail;
       const baseRequest = base ?? {};
+      if (baseRequest.route !== undefined) openedRoute = { route: baseRequest.route, ...(baseRequest.crumb !== undefined ? { crumb: baseRequest.crumb } : {}) };
       k.mount(JSON.stringify(seeds.map((s) => s.trait)));
       const mount = readAnswer<MountWire>(k, k.dispatchMount(JSON.stringify(seeds), baseRequest.entityId, payloadJson(baseRequest.payload), baseRequest.route, baseRequest.crumb));
       try {
@@ -820,6 +834,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     enter: (routePath, mountKey, traits) => {
       const key = `${clientSerial}\u0000${mountKey}`;
       enteredKey = key;
+      if (routePath !== undefined && openedRoute?.route !== routePath) openedRoute = { route: routePath };
       const entered = scopeTail.then(() => ready).then((k) => readAnswer<Entered>(k, k.enter(routePath, key, JSON.stringify(traits))));
       scopeTail = entered.then(() => undefined, () => undefined);
       return entered.then((answer) => {

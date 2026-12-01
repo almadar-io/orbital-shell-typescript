@@ -147,13 +147,39 @@ describe('kernel client — a host that freed this client session', () => {
     expect(sent[1]?.payload).toBeUndefined();
   });
 
-  it('with no seeds mounted on that host, sends the refused event once more and mounts nothing (a fresh hosted guest)', async () => {
+  it('G-CROSS-706: holding nothing to mount, sets the session up with an empty $MOUNT, then sends the refused event once more', async () => {
     const sent: EventRequest[] = [];
     const reseeded: string[] = [];
     const client = clientOver(sent, true, reseeded);
     await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
     expect(reseeded).toHaveLength(0);
-    expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'READ_BACK']);
+    expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'mount', 'READ_BACK']);
+    expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a' });
+  });
+
+  it('G-CROSS-706: the empty $MOUNT names the route the client last opened, with its crumb', async () => {
+    const sent: EventRequest[] = [];
+    const kernel: KernelInstance = { ...fakeKernel([]), dispatchMount: () => JSON.stringify({ ...mountWire, seeds: [] }) };
+    let refusals = 0;
+    const transport: EventTransport = {
+      register: async () => ({ success: true, carriesCircuitState: false }),
+      unregister: async () => undefined,
+      send: async (_orbital, request) => {
+        sent.push(request);
+        if (request.mount === undefined && refusals > 0) {
+          refusals -= 1;
+          throw new SessionEndedError('the session was never set up');
+        }
+        return response();
+      },
+    };
+    const client = createKernelClient({ instance: Promise.resolve(kernel), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
+    await client.dispatchMount([], undefined, { route: '/live/set-1', crumb: 'Set' });
+    sent.length = 0;
+    refusals = 1;
+    await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
+    expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'mount', 'READ_BACK']);
+    expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a', route: '/live/set-1', crumb: 'Set' });
   });
 
   describe('G-CROSS-794: an event to an orbital this page never mounted', () => {
@@ -174,7 +200,7 @@ describe('kernel client — a host that freed this client session', () => {
     };
     const shape = (sent: { orbital: string; request: EventRequest }[]): string[] => sent.map((s) => `${s.orbital}:${s.request.mount !== undefined ? 'mount' : s.request.event}`);
 
-    it('refused twice, mounts again the orbitals the page did mount, then sends the event a third time', async () => {
+    it('refused, mounts again the orbitals the page did mount, then sends the event once more', async () => {
       const sent: { orbital: string; request: EventRequest }[] = [];
       const reseeded: string[] = [];
       let ended = false;
@@ -183,13 +209,13 @@ describe('kernel client — a host that freed this client session', () => {
       sent.length = 0;
       ended = true;
       await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:READ_BACK', 'Main:mount', 'Room:READ_BACK']);
+      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Main:mount', 'Room:READ_BACK']);
       expect(reseeded).toHaveLength(1);
-      expect(sent[2]?.request.route).toBe('/live/set-1');
-      expect(sent[2]?.request.entityByTrait).toEqual({ Viewer: { topic: 'app' } });
+      expect(sent[1]?.request.route).toBe('/live/set-1');
+      expect(sent[1]?.request.entityByTrait).toEqual({ Viewer: { topic: 'app' } });
     });
 
-    it('control: refused once (a host that never held the session), the second send lands and nothing is mounted', async () => {
+    it('G-CROSS-706: a host that never held the session is answered the same way: the page\'s orbitals mount, the event is sent once more', async () => {
       const sent: { orbital: string; request: EventRequest }[] = [];
       const reseeded: string[] = [];
       let refusals = 0;
@@ -198,15 +224,16 @@ describe('kernel client — a host that freed this client session', () => {
       sent.length = 0;
       refusals = 1;
       await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:READ_BACK']);
-      expect(reseeded).toHaveLength(0);
+      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Main:mount', 'Room:READ_BACK']);
+      expect(reseeded).toHaveLength(1);
     });
 
-    it('control: a page that mounted nothing anywhere still fails with the refusal', async () => {
+    it('G-CROSS-706: a page that mounted nothing sends one empty mount and throws the second refusal, never looping', async () => {
       const sent: { orbital: string; request: EventRequest }[] = [];
       const client = roomClient(sent, [], () => true, () => undefined);
       await expect(client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' })).rejects.toBeInstanceOf(SessionEndedError);
-      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:READ_BACK']);
+      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:mount', 'Room:READ_BACK']);
+      expect(sent[1]?.request.mount).toEqual([]);
     });
   });
 
