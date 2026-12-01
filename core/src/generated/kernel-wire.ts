@@ -971,7 +971,12 @@ email?: string | null, name?: string | null,
 /**
  * Compared against a policy's allowed roles.
  */
-role?: string, permissions?: Array<string>, claims: Array<Claim>, };
+role?: string, permissions?: Array<string>, 
+/**
+ * Whether the program keeps an `[identity]` roster; the kernel sets it, so a substrate rule can stay open in a
+ * program that signs no one in and scope rows where it does.
+ */
+roster?: boolean, claims: Array<Claim>, };
 
 export type WriteCapabilities = { guards: GuardCapabilities, conditional: boolean, returnsRow: boolean, stopRuns: boolean, atomicBatch: boolean, rekey?: boolean, 
 /**
