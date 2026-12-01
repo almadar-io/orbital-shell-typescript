@@ -658,6 +658,10 @@ export interface PatternPropsMap {
     placing?: boolean | string | SExpr;
     placeEvent?: string | SExpr;
     inspectTraits?: string[] | string | SExpr;
+    selectable?: boolean | string | SExpr;
+    selectionEvent?: string | SExpr;
+    draftContent?: unknown | string | SExpr;
+    draftPinId?: string | SExpr;
     pinSelectEvent?: string | SExpr;
     className?: string | SExpr;
     children?: unknown | string | SExpr;

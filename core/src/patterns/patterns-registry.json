@@ -141901,6 +141901,16 @@
                 "types": [
                   "boolean"
                 ]
+              },
+              "status": {
+                "types": [
+                  "string"
+                ]
+              },
+              "selected": {
+                "types": [
+                  "boolean"
+                ]
               }
             },
             "required": [
@@ -141971,6 +141981,40 @@
               "string"
             ]
           }
+        },
+        "selectable": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Whether pins can be selected: each placed pin gets a checkbox and shift-click toggles it",
+          "default": false
+        },
+        "selectionEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Event fired when the selection changes; the payload lists the selected pins' ids (the data grid's selection contract)",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "selectedIds",
+              "type": "array",
+              "required": true
+            }
+          ]
+        },
+        "draftContent": {
+          "types": [
+            "node"
+          ],
+          "description": "Content shown in a card anchored at the draft pin, for example the comment form of a pin just placed"
+        },
+        "draftPinId": {
+          "types": [
+            "string"
+          ],
+          "description": "The id of the pin the draft card is anchored to",
+          "default": "draft"
         },
         "pinSelectEvent": {
           "types": [

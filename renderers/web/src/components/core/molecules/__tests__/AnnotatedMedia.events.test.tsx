@@ -10,7 +10,7 @@ type Seen = { name: string; payload: EventPayload }[];
 function Recorder({ into }: { into: Seen }): null {
   const { on } = useEventBus();
   React.useEffect(() => {
-    const offs = ['UI:PLACE', 'UI:PICK'].map((name) => on(name, (e) => { into.push({ name, payload: e.payload ?? {} }); }));
+    const offs = ['UI:PLACE', 'UI:PICK', 'UI:SELECTED'].map((name) => on(name, (e) => { into.push({ name, payload: e.payload ?? {} }); }));
     return () => offs.forEach((off) => off());
   }, [on, into]);
   return null;
@@ -159,5 +159,71 @@ describe('AnnotatedMedia (content inspector)', () => {
     pointAt(screen.getByText('Plain'));
     fireEvent.mouseMove(document.querySelector('[data-annotated-overlay]') as Element, { clientX: 200, clientY: 100 });
     expect(document.querySelector('[data-annotated-inspect]')).toBeNull();
+  });
+});
+
+describe('AnnotatedMedia (selection, status, draft card)', () => {
+  const pins = [{ id: 'a', x: 10, y: 20, label: 'Rename Workload', selected: true }, { id: 'b', x: 60, y: 40, label: 'Hide Bonus', status: 'queued · 2nd' }];
+
+  it('a pin shows its status chip next to it', () => {
+    mount(<AnnotatedMedia mediaType="content" placing={false} pins={pins}><div>Page</div></AnnotatedMedia>, []);
+    expect(screen.getByText('queued · 2nd')).toBeTruthy();
+  });
+
+  it('a selectable pin has a checkbox, and ticking one adds it to the selection', () => {
+    const seen: Seen = [];
+    mount(<AnnotatedMedia mediaType="content" placing={false} selectable selectionEvent="SELECTED" pinSelectEvent="PICK" pins={pins}><div>Page</div></AnnotatedMedia>, seen);
+    const boxes = screen.getAllByRole('checkbox');
+    expect(boxes.length).toBe(2);
+    expect((boxes[0] as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(boxes[1]);
+    expect(seen).toEqual([{ name: 'UI:SELECTED', payload: { selectedIds: ['a', 'b'] } }]);
+  });
+
+  it('unticking a selected pin removes it from the selection', () => {
+    const seen: Seen = [];
+    mount(<AnnotatedMedia mediaType="content" placing={false} selectable selectionEvent="SELECTED" pins={pins}><div>Page</div></AnnotatedMedia>, seen);
+    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    expect(seen).toEqual([{ name: 'UI:SELECTED', payload: { selectedIds: [] } }]);
+  });
+
+  it('shift-click on a pin toggles its selection instead of opening it', () => {
+    const seen: Seen = [];
+    mount(<AnnotatedMedia mediaType="content" placing={false} selectable selectionEvent="SELECTED" pinSelectEvent="PICK" pins={pins}><div>Page</div></AnnotatedMedia>, seen);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Bonus' }), { shiftKey: true });
+    expect(seen).toEqual([{ name: 'UI:SELECTED', payload: { selectedIds: ['a', 'b'] } }]);
+  });
+
+  it('control: a plain click on a pin still opens it', () => {
+    const seen: Seen = [];
+    mount(<AnnotatedMedia mediaType="content" placing={false} selectable selectionEvent="SELECTED" pinSelectEvent="PICK" pins={pins}><div>Page</div></AnnotatedMedia>, seen);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Bonus' }));
+    expect(seen).toEqual([{ name: 'UI:PICK', payload: { id: 'b' } }]);
+  });
+
+  it('control: without selectable no pin has a checkbox', () => {
+    mount(<AnnotatedMedia mediaType="content" placing={false} pins={pins}><div>Page</div></AnnotatedMedia>, []);
+    expect(screen.queryAllByRole('checkbox').length).toBe(0);
+  });
+
+  it('the draft card sits at the draft pin and a click inside it drops no new pin', () => {
+    const seen: Seen = [];
+    mount(
+      <AnnotatedMedia mediaType="content" placing placeEvent="PLACE" pins={[{ id: 'draft', x: 30, y: 30 }]} draftContent={<button type="button">Save</button>}>
+        <div>Page</div>
+      </AnnotatedMedia>,
+      seen,
+    );
+    sizeRegion();
+    const card = document.querySelector('[data-annotated-draft]') as HTMLElement;
+    expect(card).toBeTruthy();
+    expect(card.style.left).toBe('30%');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(seen).toEqual([]);
+  });
+
+  it('control: draft content without a draft pin is not shown', () => {
+    mount(<AnnotatedMedia mediaType="content" placing={false} pins={[]} draftContent={<button type="button">Save</button>}><div>Page</div></AnnotatedMedia>, []);
+    expect(document.querySelector('[data-annotated-draft]')).toBeNull();
   });
 });

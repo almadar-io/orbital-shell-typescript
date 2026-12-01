@@ -712,11 +712,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             // Reserve space for the fixed bottom nav so content isn't
             // hidden under the tab bar.
             showBottomNav && "pb-[calc(5rem+env(safe-area-inset-bottom))]",
-            // Room under the last row for a floating action button, so pagination scrolls clear of it.
-            !showBottomNav && "[:root:has([data-pattern=floating-action-button])_&]:pb-24",
+            // The end of main reserves the floating action button's footprint on every page length (main stretches to the window, so a short page keeps the strip too); with a bottom nav the button also clears the tab bar.
+            "[:root:has([data-pattern=floating-action-button])_&]:pb-24",
+            showBottomNav && "[:root:has([data-pattern=floating-action-button])_&]:pb-[calc(9rem+env(safe-area-inset-bottom))]",
           )}
         >
-          <PageTransition locationKey={activePath} className={fullBleed ? "w-full flex-1 min-h-0" : "mx-auto w-full max-w-[1440px]"}>{children}</PageTransition>
+          <PageTransition locationKey={activePath} className={fullBleed ? "w-full flex-1 min-h-0 flex flex-col" : "mx-auto w-full max-w-[1440px]"}>{children}</PageTransition>
         </Box>
 
         {/* Bottom nav — only in bottomnav mode. Fixed to viewport bottom

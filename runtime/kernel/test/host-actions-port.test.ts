@@ -352,3 +352,30 @@ describe('browser/push-subscribe: the platform push service answers this device 
     expect(await performHostAnswer({}, 'browser/push-subscribe', [])).toMatchObject({ kind: 'unavailable' });
   });
 });
+
+describe('a client kernel host-asks its page and its fetch (twin of exec_dist client_browser_host_ask)', () => {
+  const facts = { available: true, hostname: 'orb.almadar.io', referrer: '', screenWidth: 1280, href: 'https://orb.almadar.io/' };
+
+  it('answers page facts in the order asked from the page reader', async () => {
+    const asked: string[][] = [];
+    const outcome = await performHostAnswer({ pageFacts: (fields) => { asked.push([...fields]); return facts; } }, 'browser/page-facts', [['screenWidth', 'hostname']]);
+    expect(asked).toEqual([['screenWidth', 'hostname']]);
+    expect(outcome).toEqual({ ok: facts });
+  });
+
+  it('control: page facts with no page reader are unavailable, and a name outside the set is invalid', async () => {
+    expect(await performHostAnswer({}, 'browser/page-facts', [['hostname']])).toMatchObject({ kind: 'unavailable' });
+    expect(await performHostAnswer({ pageFacts: () => facts }, 'browser/page-facts', [['cookie']])).toMatchObject({ kind: 'invalid' });
+  });
+
+  it('runs os/fetch through the host fetch and answers its record', async () => {
+    const seen: JsonValue[][] = [];
+    const outcome = await performHostAnswer({ osFetch: async (args) => { seen.push([...args]); return { ok: { status: 202, headers: [], body: '' } }; } }, 'os/fetch', ['POST', 'https://collector.example.test/e', { headers: [], body: '' }]);
+    expect(seen).toEqual([['POST', 'https://collector.example.test/e', { headers: [], body: '' }]]);
+    expect(outcome).toEqual({ ok: { status: 202, headers: [], body: '' } });
+  });
+
+  it('control: os/fetch with no host fetch is unavailable', async () => {
+    expect(await performHostAnswer({}, 'os/fetch', ['GET', 'https://collector.example.test/e', {}])).toMatchObject({ kind: 'unavailable' });
+  });
+});

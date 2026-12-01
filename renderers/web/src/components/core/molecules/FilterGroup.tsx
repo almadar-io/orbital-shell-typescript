@@ -574,7 +574,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
                   className="cursor-pointer"
                   onClick={() => handleFilterSelect(field, null)}
                 >
-                  {filterDef?.label}: {value}
+                  {filterDef?.label}: {filterDef?.optionLabels?.[value] ?? value}
                   <Icon name="x" className="ml-1 h-3 w-3" />
                 </Badge>
               );
@@ -733,17 +733,19 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
       {activeFilterCount > 0 && (
         <HStack gap="sm" align="center" className="flex-wrap mt-2" data-testid="active-filter-pills">
           {Object.entries(selectedValues).map(([field, value]) => {
-            const label = filters.find((f) => f.field === field)?.label ?? field;
+            const def = filters.find((f) => f.field === field);
+            const label = def?.label ?? field;
+            const shown = def?.optionLabels?.[String(value)] ?? String(value);
             return (
               <button
                 key={field}
                 type="button"
                 onClick={() => handleFilterSelect(field, null)}
-                aria-label={t('filterGroup.remove', { label, value: String(value) })}
+                aria-label={t('filterGroup.remove', { label, value: shown })}
                 className="inline-flex items-center gap-1 rounded-pill border-[length:var(--border-width)] border-border bg-muted px-3 py-1 text-sm hover:bg-muted/70"
               >
                 <span className="text-muted-foreground">{label}:</span>
-                <span className="font-medium">{String(value)}</span>
+                <span className="font-medium">{shown}</span>
                 <Icon name="x" className="h-3.5 w-3.5 text-muted-foreground" />
               </button>
             );

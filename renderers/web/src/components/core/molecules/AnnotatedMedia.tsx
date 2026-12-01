@@ -19,10 +19,15 @@ export interface AnnotatedPin {
   label?: string;
   /** A resolved pin is drawn muted */
   resolved?: boolean;
+  /** A short state shown as a chip beside the pin (for example "queued · 2nd" or "ready") */
+  status?: string;
+  /** Whether the pin is in the selection (with selectable) */
+  selected?: boolean;
 }
 
 export type AnnotatedPlacePayload = { x: number; y: number; time: number; trait?: string; pattern?: string; text?: string };
 export type AnnotatedPinPayload = { id: string };
+export type AnnotatedSelectionPayload = { selectedIds: string[] };
 
 /**
  * An image, a video or a live piece of content reviewers comment on in place: numbered pins sit where each comment was left, and a click on the media asks for a new one at that spot (and, for video, at that second).
@@ -48,6 +53,14 @@ export interface AnnotatedMediaProps extends A11yProps {
   inspectTraits?: string[];
   /** Event fired when a pin is clicked; the payload names the pin's id */
   pinSelectEvent?: EventEmit<AnnotatedPinPayload>;
+  /** Whether pins can be selected: each placed pin gets a checkbox and shift-click toggles it */
+  selectable?: boolean;
+  /** Event fired when the selection changes; the payload lists the selected pins' ids (the data grid's selection contract) */
+  selectionEvent?: EventEmit<AnnotatedSelectionPayload>;
+  /** Content shown in a card anchored at the draft pin, for example the comment form of a pin just placed */
+  draftContent?: React.ReactNode;
+  /** The id of the pin the draft card is anchored to */
+  draftPinId?: string;
   /** Additional class names */
   className?: string;
   /** The live content to annotate when mediaType is content */
@@ -67,6 +80,10 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
   placeEvent,
   pinSelectEvent,
   inspectTraits,
+  selectable = false,
+  selectionEvent,
+  draftContent,
+  draftPinId = 'draft',
   className,
   children,
   ...rest
@@ -141,9 +158,23 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
     [placing, placeEvent, eventBus, content, underPointer],
   );
 
+  const toggle = React.useCallback(
+    (pin: AnnotatedPin) => {
+      if (!selectionEvent) return;
+      const selected = pins.filter((p) => p.selected === true).map((p) => p.id);
+      const selectedIds = pin.selected === true ? selected.filter((id) => id !== pin.id) : pins.filter((p) => p.selected === true || p.id === pin.id).map((p) => p.id);
+      eventBus.emit(`UI:${selectionEvent}`, { selectedIds });
+    },
+    [pins, selectionEvent, eventBus],
+  );
+
   const select = React.useCallback(
     (pin: AnnotatedPin) => (event: React.MouseEvent<HTMLButtonElement>) => {
       event.stopPropagation();
+      if (selectable && event.shiftKey) {
+        toggle(pin);
+        return;
+      }
       const video = videoRef.current;
       if (video && pin.time !== undefined) {
         video.currentTime = pin.time;
@@ -151,17 +182,18 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
       }
       if (pinSelectEvent) eventBus.emit(`UI:${pinSelectEvent}`, { id: pin.id });
     },
-    [pinSelectEvent, eventBus],
+    [pinSelectEvent, eventBus, selectable, toggle],
   );
 
   const pinClass = (pin: AnnotatedPin): string =>
     cn(
       'flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[length:var(--border-width)] border-background text-xs font-semibold shadow-elevation-interactive focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       pin.resolved ? 'bg-muted text-muted-foreground' : 'bg-primary text-primary-foreground',
-      pin.id === activePinId && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
+      (pin.id === activePinId || pin.selected === true) && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
     );
 
   const placed = pins.filter((pin) => pin.x !== undefined && pin.y !== undefined);
+  const draftPin = draftContent === undefined || draftContent === null ? undefined : placed.find((pin) => pin.id === draftPinId);
   const timed = mediaType === 'video' ? pins.filter((pin) => pin.time !== undefined) : [];
 
   return (
@@ -201,19 +233,53 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
           </div>
         ) : null}
         {placed.map((pin) => (
-          <button
-            key={pin.id}
-            type="button"
-            className={cn('absolute', content && 'z-20', pinClass(pin))}
-            style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
-            onClick={select(pin)}
-            title={pin.label}
-            aria-label={pin.label || String(pins.indexOf(pin) + 1)}
-            aria-pressed={pin.id === activePinId}
-          >
-            {pins.indexOf(pin) + 1}
-          </button>
+          <React.Fragment key={pin.id}>
+            <button
+              type="button"
+              className={cn('absolute', content && 'z-20', pinClass(pin))}
+              style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
+              onClick={select(pin)}
+              title={pin.label}
+              aria-label={pin.label || String(pins.indexOf(pin) + 1)}
+              aria-pressed={pin.id === activePinId}
+            >
+              {pins.indexOf(pin) + 1}
+            </button>
+            {selectable && pin.id !== draftPinId ? (
+              <input
+                type="checkbox"
+                className={cn('absolute h-4 w-4 -translate-y-1/2 cursor-pointer accent-primary', content && 'z-20')}
+                style={{ left: `calc(${pin.x}% + 1.25rem)`, top: `${pin.y}%` }}
+                checked={pin.selected === true}
+                aria-label={t('aria.selectComment', { n: pins.indexOf(pin) + 1 })}
+                onClick={(event) => event.stopPropagation()}
+                onChange={() => toggle(pin)}
+              />
+            ) : null}
+            {pin.status ? (
+              <span
+                className={cn('pointer-events-none absolute -translate-y-1/2 whitespace-nowrap rounded-full bg-card px-2 py-0.5 text-xs text-foreground shadow-elevation-card', content && 'z-20')}
+                style={{ left: selectable && pin.id !== draftPinId ? `calc(${pin.x}% + 2.75rem)` : `calc(${pin.x}% + 1.25rem)`, top: `${pin.y}%` }}
+              >
+                {pin.status}
+              </span>
+            ) : null}
+          </React.Fragment>
         ))}
+        {draftPin !== undefined ? (
+          <div
+            className={cn(
+              'absolute z-30 w-80 max-w-[90%] rounded-lg border bg-card p-3 text-card-foreground shadow-elevation-popover',
+              (draftPin.x ?? 0) > 55 ? '-translate-x-full -ml-5' : 'ml-5',
+              (draftPin.y ?? 0) > 60 ? '-translate-y-full' : '',
+            )}
+            style={{ left: `${draftPin.x}%`, top: `${draftPin.y}%` }}
+            onClick={(event) => event.stopPropagation()}
+            data-annotated-draft=""
+          >
+            {draftContent}
+          </div>
+        ) : null}
       </div>
       {timed.length > 0 && duration > 0 ? (
         <div className="relative h-8 w-full rounded-md bg-muted" aria-label={t('aria.annotatedTimeline')}>

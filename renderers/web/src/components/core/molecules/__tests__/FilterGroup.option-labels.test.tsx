@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, fireEvent } from '@testing-library/react';
 import { FilterGroup } from '../FilterGroup';
 import { EventBusProvider } from '../../../../core';
 
@@ -30,5 +30,16 @@ describe('FilterGroup option labels', () => {
       </EventBusProvider>,
     );
     expect(optionsOf(container)).toEqual(expect.arrayContaining([['active', 'active']]));
+  });
+
+  it('names the picked option by its label on the active filter chip', () => {
+    const { container } = render(
+      <EventBusProvider debug={false}>
+        <FilterGroup entity="Task" filters={[{ field: 'assignee', label: 'Person', options: ['u-17'], optionLabels: { 'u-17': 'Ana Novak' } }]} />
+      </EventBusProvider>,
+    );
+    fireEvent.change(container.querySelector('select')!, { target: { value: 'u-17' } });
+    expect(container.textContent).toContain('Person:Ana Novak');
+    expect(container.textContent).not.toContain('Person:u-17');
   });
 });
