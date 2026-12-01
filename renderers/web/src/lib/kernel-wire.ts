@@ -56,6 +56,8 @@ export interface KernelInstance {
   sessionTheme(): string | undefined;
   /** The locale the server bound to this client's session with `locale/set` (mirrored from its frames); `undefined` when none is. */
   sessionLocale(): string | undefined;
+  /** Seed the locale the browser kept while this client holds none; `false` when it holds one or the program does not declare it. */
+  seedLocale(code: string): boolean;
   /** Seed the identity the browser kept (`FrameIdentity` JSON) while no server frame has set one; `false` when one has. */
   seedIdentity(identityJson: string): boolean;
   /** The identity this client holds (`FrameIdentity` JSON), `undefined` while none is. */
