@@ -72,7 +72,7 @@ export interface TableViewColumn {
   /** Render the cell value with the given font weight. */
   weight?: 'normal' | 'medium' | 'semibold';
   /** Value formatting hint. `badge` renders a status Badge. */
-  format?: 'badge' | 'date' | 'currency' | 'number' | 'percent' | 'boolean';
+  format?: 'badge' | 'date' | 'datetime' | 'currency' | 'number' | 'percent' | 'boolean';
   /** Badge colour per exact value (for `format: 'badge'`); unmapped values are neutral. */
   colorMap?: Readonly<Record<string, BadgeColor>>;
   /** Display text per exact value (for `format: 'badge'`); unmapped values show as stored */
@@ -227,6 +227,9 @@ const MAX_MEASURED_COL_CH = 32;
 
 /** Horizontal padding a Badge adds around its label, in approximate `ch`. */
 const BADGE_CHROME_CH = 4;
+// Columns share the width instead of overflowing it: a capped floor, and a share of the free width that follows
+// the longest value.
+const FIT_FLOOR_CH = 8;
 
 // Alignment applies to the column layout only; a stacked (narrow) row lays
 // each cell out as label ⟷ value instead.
@@ -462,7 +465,7 @@ export function TableView({
   const actionsTrack = hasActions ? '3rem' : null;
   const gridTemplateColumns = [
     selectable ? 'auto' : null,
-    ...colDefs.map((c, i) => c.width ?? `minmax(${colFloors[i]}ch, 1fr)`),
+    ...colDefs.map((c, i) => c.width ?? `minmax(${Math.min(colFloors[i], FIT_FLOOR_CH)}ch, ${colFloors[i]}fr)`),
     actionsTrack,
   ].filter(Boolean).join(' ');
 

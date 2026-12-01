@@ -140,7 +140,7 @@ function substituteLambdaBindings(
     if (itemName && body === `@${itemName}`) return asData(item as EventPayloadValue);
     if (itemPrefix && body.startsWith(itemPrefix)) {
       const v = lookup(body.slice(itemPrefix.length));
-      return v === undefined || v === null ? "" : asData(v);
+      return v === undefined || v === null ? null : asData(v);
     }
     return body;
   }

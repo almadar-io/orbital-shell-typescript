@@ -64,6 +64,19 @@ describe('LoadingState boot loader (untilReady)', () => {
     expect(css).toContain(':not(:has(.orbital-scene-canvas:not([data-orb-ready="true"])))');
   });
 
+  it('also hides on a settled page with no scene canvas, so a loader kept across an in-app switch never covers such a page', () => {
+    const { container } = render(<LoadingState untilReady messages={['a']} />);
+    const css = container.querySelector('style')?.textContent ?? '';
+    expect(css).toContain('body:not(:has(.orbital-scene-canvas)):has([data-slot-mode="content"]) [data-orb-loader]{opacity:0;visibility:hidden;pointer-events:none}');
+  });
+
+  it('control: with no settled content and no canvas (a page still opening) no rule hides it', () => {
+    const { container } = render(<LoadingState untilReady messages={['a', 'b']} />);
+    const css = container.querySelector('style')?.textContent ?? '';
+    const hides = css.split('}').filter((rule) => rule.includes('[data-orb-loader]{opacity:0'));
+    expect(hides.every((rule) => rule.includes('data-orb-ready="true"') || rule.includes('[data-slot-mode="content"]'))).toBe(true);
+  });
+
   it('paints the declared background and foreground', () => {
     const { container } = render(<LoadingState untilReady messages={['a']} background="#112233" foreground="#ffeedd" />);
     const el = container.querySelector('[data-orb-loader]');

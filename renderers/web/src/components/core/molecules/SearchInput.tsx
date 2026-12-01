@@ -19,25 +19,14 @@ import { useEventBus } from '../../../core';
 import { useQuerySingleton } from '../../../hooks/useQuerySingleton';
 import { useTranslate } from '../../../core';
 import { Typography } from '../../../core';
-import { Badge, type BadgeVariant } from '../../../core';
 import { Button } from '../../../core';
+import { SuggestionListbox, type InputSuggestion } from '../../../core/lib/suggestionList';
 import { HStack } from '../../../core';
 import { useMediaQuery, MOBILE_MEDIA_QUERY } from '../../../core';
 import { Modal } from './Modal';
 
 /** One suggestion a search box offers while the viewer types. */
-export interface SearchSuggestion {
-  /** What the viewer reads. */
-  label: string;
-  /** What a pick carries to the program. */
-  value: string;
-  /** A quieter second line. */
-  description?: string;
-  /** A short tag beside the label, such as the kind of record. */
-  badge?: string;
-  /** The badge colour. */
-  badgeVariant?: BadgeVariant;
-}
+export type SearchSuggestion = InputSuggestion;
 
 /**
  * @minWidth 160
@@ -105,6 +94,8 @@ export interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
 
   /** Emitted as UI:{suggestionEvent} with `{ value, label }` when the viewer picks a suggestion. */
   suggestionEvent?: EventEmit<{ value: string; label: string }>;
+  /** Emitted as UI:{submitEvent} with `{ searchTerm }` when the viewer presses Enter with text typed and no suggestion highlighted. */
+  submitEvent?: EventEmit<{ searchTerm: string }>;
 
   /**
    * On a phone-width screen, draw a search button that opens the box full screen with its suggestions listed under it.
@@ -126,6 +117,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   query,
   suggestions,
   suggestionEvent,
+  submitEvent,
   expandOnCompact = false,
   ...props
 }) => {
@@ -235,8 +227,11 @@ export const SearchInput: React.FC<SearchInputProps> = ({
       }
       setListOpen(false);
       submit(searchValue);
+      if (submitEvent && searchValue.trim() !== '') {
+        eventBus.emit(`UI:${submitEvent}`, { searchTerm: searchValue.trim() });
+      }
     }
-  }, [listVisible, shown, active, pick, debounceTimer, submit, searchValue]);
+  }, [listVisible, shown, active, pick, debounceTimer, submit, searchValue, submitEvent, eventBus]);
 
   // Sync with controlled value prop
   useEffect(() => {
@@ -290,40 +285,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
         }}
       />
       {listVisible && (
-        <Box
-          as="ul"
-          id={listId}
-          role="listbox"
-          className={fullScreen ? 'mt-2 py-1' : 'absolute inset-x-0 top-full mt-1 z-30 max-h-72 overflow-y-auto rounded-container border-[length:var(--border-width)] border-border bg-card shadow-elevation-popover py-1'}
-        >
-          {shown.map((suggestion, index) => (
-            <Box
-              as="li"
-              key={suggestion.value}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === active}
-              onMouseDown={(e: React.MouseEvent) => {
-                e.preventDefault();
-                pick(suggestion);
-              }}
-              onMouseEnter={() => setActive(index)}
-              className={cn('cursor-pointer px-3', fullScreen ? 'py-3' : 'py-2', index === active ? 'bg-muted' : undefined)}
-            >
-              <HStack align="center" justify="between" gap="sm">
-                <Typography variant="small" weight="medium" className="min-w-0 truncate" data-suggestion-label="">{suggestion.label}</Typography>
-                {suggestion.badge ? (
-                  <Badge size="sm" variant={suggestion.badgeVariant ?? 'neutral'} data-variant={suggestion.badgeVariant ?? 'neutral'} className="shrink-0">
-                    {suggestion.badge}
-                  </Badge>
-                ) : null}
-              </HStack>
-              {suggestion.description ? (
-                <Typography variant="caption" color="muted" className="line-clamp-1">{suggestion.description}</Typography>
-              ) : null}
-            </Box>
-          ))}
-        </Box>
+        <SuggestionListbox id={listId} suggestions={shown} active={active} placement={fullScreen ? 'inline' : 'bottom'} onPick={pick} onHover={setActive} />
       )}
       {isLoading && (
         <Box className="absolute right-3 top-1/2 -translate-y-1/2">

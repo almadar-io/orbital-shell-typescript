@@ -1,6 +1,6 @@
 import { isJsonObject, type EventPayload, type HostAskCompletion, type JsonObject, type JsonValue } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
-import { HostAskError, hostAskReturn, performHostAnswer, type HostAskFailureKind, type HostConsentAnswer, type HostConsentRequest, type HostSignInAnswer, type HostSignInRequest, type KernelHostActions } from '@almadar/shell-runtime/kernel/host';
+import { HostAskError, hostAskReturn, performHostAnswer, type HostAskFailureKind, type HostConsentAnswer, type HostConsentRequest, type HostSignInAnswer, type HostSignInRequest, type HostAskOutcome, type KernelHostActions } from '@almadar/shell-runtime/kernel/host';
 
 import { readAudioClock, scheduleAudio } from '../providers/audio-scheduler';
 import { browserConsentEnv, consentByPopup } from './consent-popup';
@@ -9,6 +9,8 @@ import { openAudioIn } from './audio-in';
 import { answerAudioAsk } from './audio-out';
 import { openVideoDecode, type VideoDecodeStream } from './video-decode';
 import type { KvHostPort } from '@almadar/shell-browser/kv';
+import { readPageFacts } from '@almadar/shell-browser/page-facts';
+import { createFetchOsHost } from '@almadar/shell-runtime/kernel/os-fetch-port';
 import type { OsErrorKind } from '@almadar/core/kernel-wire';
 
 const log = createLogger('almadar:ui:host-actions');
@@ -71,8 +73,19 @@ export function registerHostConsent(host: (request: HostConsentRequest) => Promi
 }
 
 /** What the web shell answers host asks with: its own audio, and the sign-in and sign-out installed above, read per ask. */
+const browserFetch = createFetchOsHost((input, init) => fetch(input, init));
+
+/** A client kernel's `os/fetch` host ask run by the browser's fetch: its answer, or its error with the failure kind. */
+async function fetchHostAction(args: readonly JsonValue[]): Promise<HostAskOutcome> {
+  const settled = await browserFetch.answer('os/fetch', [...args]);
+  if ('error' in settled) return { error: settled.error.message, kind: KV_FAILURE[settled.error.kind] };
+  return isJsonObject(settled.ok) ? { ok: settled.ok } : { error: 'os/fetch answered a non-record', kind: 'invalid' };
+}
+
 export const webHostActions: KernelHostActions = {
   audio: answerAudioAsk,
+  pageFacts: readPageFacts,
+  osFetch: fetchHostAction,
   get signOut() {
     return signOutHost;
   },

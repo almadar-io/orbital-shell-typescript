@@ -13,13 +13,13 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@almadar/core": "^11.3.0",
-    "@almadar/shell-node": "^1.1.0",
-    "@almadar/std": "^17.1.0",
+    "@almadar/core": "^11.7.0",
+    "@almadar/shell-node": "^1.5.0",
+    "@almadar/std": "^17.5.0",
     "dotenv": "^16.4.7"
   },
   "devDependencies": {
-    "@almadar/eslint-plugin": "^3.0.0",
+    "@almadar/eslint-plugin": "^3.2.0",
     "@types/node": "^20.17.19",
     "@typescript-eslint/parser": "8.56.0",
     "esbuild": "^0.25.0",

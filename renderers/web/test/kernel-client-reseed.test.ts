@@ -499,3 +499,44 @@ describe('kernel client — host answers paint as they land', () => {
     expect(outcome.serverPainted).toBeUndefined();
   });
 });
+
+describe('G-CROSS-937: a route-only mount leg (EXEC-SEED-7) folds under a flight of its own', () => {
+  const routeOnly = (seeded: boolean): MountWire => ({
+    ...mountWire,
+    seeds: seeded ? mountWire.seeds.map((w) => ({ ...w, flight: 1 })) : [],
+    statefulLegs: [{ orbital: 'Main', seeds: seeded ? [{ trait: 'Viewer', event: 'INIT' }] : [], leg: { event: seeded ? 'INIT' : '', mount: [], route: '/not-found', clientId: 'tab-a' }, alreadyDelivered: [], awaiting: [] }],
+  });
+  const run = async (seeded: boolean) => {
+    const folded: number[] = [];
+    const ended: number[] = [];
+    const sent: EventRequest[] = [];
+    const kernel: KernelInstance = {
+      ...fakeKernel([]),
+      dispatchMount: () => JSON.stringify(routeOnly(seeded)),
+      openFlight: () => 7,
+      foldInOrder: (flight: number) => { folded.push(flight); return applied(); },
+      endFlight: (flight: number) => { ended.push(flight); return true; },
+    };
+    const transport: EventTransport = {
+      register: async () => ({ success: true, carriesCircuitState: false }),
+      unregister: async () => undefined,
+      send: async (_orbital, request) => { sent.push(request); return response(); },
+    };
+    const client = createKernelClient({ instance: Promise.resolve(kernel), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
+    const outcome = await client.dispatchMount(seeded ? [{ trait: 'Viewer', event: 'INIT' }] : [], undefined, { route: '/not-found' });
+    return { folded, ended, sent, outcome };
+  };
+
+  it('a page that mounts no seeds posts the leg, folds its answer under a new flight and ends it', async () => {
+    const { folded, ended, sent, outcome } = await run(false);
+    expect(sent.map((r) => r.route)).toEqual(['/not-found']);
+    expect(folded).toEqual([7]);
+    expect(ended).toContain(7);
+    expect(outcome.success).toBe(true);
+  });
+
+  it('control: a leg that answers a seed folds under that seed\'s flight and opens none', async () => {
+    const { folded } = await run(true);
+    expect(folded).toEqual([1]);
+  });
+});

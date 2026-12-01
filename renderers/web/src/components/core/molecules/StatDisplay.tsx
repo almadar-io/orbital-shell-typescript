@@ -109,7 +109,7 @@ function composeDisplayValue(
 
 const variantColor: Record<string, string> = {
   default: 'text-foreground',
-  primary: 'text-primary',
+  primary: 'text-foreground',
   success: 'text-success',
   warning: 'text-warning',
   error: 'text-error',

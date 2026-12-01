@@ -46,6 +46,7 @@ export const ViewerSchema: z.ZodType<Viewer> = z.object({
   name: z.string().nullish(),
   role: z.string().optional(),
   permissions: z.array(z.string()).optional(),
+  roster: z.boolean().optional(),
   claims: z.array(ClaimSchema),
 });
 

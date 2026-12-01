@@ -492,7 +492,7 @@ export function CalendarGrid({
                 const dayEvents = evs.filter((ev) => eventStartDate(ev, startField).toDateString() === day.toDateString());
                 return (
                   <Box key={day.toISOString()} className="bg-card min-h-[4.5rem] p-1 flex flex-col gap-1 min-w-0" data-calendar-day={day.getDate()}>
-                    <Typography variant="caption" className={cn(day.toDateString() === today && 'font-bold text-primary')}>{day.getDate()}</Typography>
+                    <Typography variant="caption" className={cn(day.toDateString() === today && 'font-bold bg-primary text-primary-foreground rounded-full px-1.5')}>{day.getDate()}</Typography>
                     {dayEvents.slice(0, CHIPS_PER_DAY).map((ev) => renderEvent(ev))}
                     {dayEvents.length > CHIPS_PER_DAY && (
                       <Typography variant="caption" color="muted">{`+${dayEvents.length - CHIPS_PER_DAY}`}</Typography>

@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-11-19T15:24:18.055Z",
+  "exportedAt": "2026-11-30T10:47:53.457Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -941,6 +941,7 @@
                 "enumValues": [
                   "badge",
                   "date",
+                  "datetime",
                   "currency",
                   "number",
                   "percent",
@@ -4693,14 +4694,13 @@
               "badge": {
                 "types": [
                   "string"
-                ],
-                "description": "A short tag drawn beside the label, such as the kind of record."
+                ]
               },
               "badgeVariant": {
                 "types": [
                   "string"
                 ],
-                "enum": [
+                "enumValues": [
                   "default",
                   "primary",
                   "secondary",
@@ -4710,8 +4710,7 @@
                   "error",
                   "info",
                   "neutral"
-                ],
-                "description": "The badge colour."
+                ]
               }
             },
             "required": [
@@ -4738,6 +4737,27 @@
               "required": true
             }
           ]
+        },
+        "submitEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emitted as UI:{submitEvent} with `{ searchTerm }` when the viewer presses Enter with text typed and no suggestion highlighted.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "searchTerm",
+              "type": "string",
+              "required": true
+            }
+          ]
+        },
+        "expandOnCompact": {
+          "types": [
+            "boolean"
+          ],
+          "description": "On a phone-width screen, draw a search button that opens the box full screen with its suggestions listed under it.",
+          "default": false
         },
         "enter": {
           "types": [
@@ -5021,13 +5041,6 @@
             -1,
             0
           ]
-        },
-        "expandOnCompact": {
-          "types": [
-            "boolean"
-          ],
-          "default": false,
-          "description": "On a phone-width screen, draw a search button that opens the box full screen with its suggestions listed under it."
         }
       }
     },
@@ -9455,7 +9468,7 @@
           "types": [
             "boolean"
           ],
-          "description": "The page's boot loader: covers the viewport until every scene canvas reports data-orb-ready, then fades. It shows `messages`, then CSS dots and `message` as its visible status. It carries no loading-state marker, so a prerendered page keeps it.",
+          "description": "The page's boot loader: covers the viewport until every scene canvas reports data-orb-ready, then fades. It shows `messages`, then CSS dots and `message` as its visible status. It carries no loading-state marker (and so no Spinner), so a prerendered page keeps it.",
           "default": false
         },
         "background": {
@@ -14386,6 +14399,12 @@
           ],
           "description": "Additional CSS classes applied to the root element."
         },
+        "title": {
+          "types": [
+            "string"
+          ],
+          "description": "Tooltip text shown on hover; give an icon-only button the same words as its aria-label so sighted users can learn what it does."
+        },
         "variant": {
           "types": [
             "string"
@@ -14707,12 +14726,6 @@
             "string"
           ],
           "description": "Accessible name read by screen readers when the visible text is missing or not descriptive (e.g. an icon-only control)."
-        },
-        "title": {
-          "types": [
-            "string"
-          ],
-          "description": "Tooltip text shown on hover; give an icon-only button the same words as its aria-label so sighted users can learn what it does."
         },
         "aria-labelledby": {
           "types": [
@@ -27987,6 +28000,89 @@
             "icon"
           ],
           "description": "Right addon (icon, button, or text)"
+        },
+        "suggestions": {
+          "types": [
+            "array"
+          ],
+          "description": "Suggestions to offer while the viewer types, such as the people an @ in a message box can name; the program narrows them to what was typed. While the list shows, the first one is highlighted, arrows move the highlight, Enter or a click picks it, and Escape closes the list until the text changes.",
+          "items": {
+            "types": [
+              "object"
+            ],
+            "properties": {
+              "label": {
+                "types": [
+                  "string"
+                ]
+              },
+              "value": {
+                "types": [
+                  "string"
+                ]
+              },
+              "description": {
+                "types": [
+                  "string"
+                ]
+              },
+              "badge": {
+                "types": [
+                  "string"
+                ]
+              },
+              "badgeVariant": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "default",
+                  "primary",
+                  "secondary",
+                  "success",
+                  "warning",
+                  "danger",
+                  "error",
+                  "info",
+                  "neutral"
+                ]
+              }
+            },
+            "required": [
+              "label",
+              "value"
+            ]
+          }
+        },
+        "suggestionEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emitted as UI:{suggestionEvent} with `{ value, label }` when the viewer picks a suggestion.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "value",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "required": true
+            }
+          ]
+        },
+        "suggestionsPlacement": {
+          "types": [
+            "string"
+          ],
+          "description": "Where the suggestion list opens: under the box, or above it for a box at the bottom of the screen.",
+          "enumValues": [
+            "bottom",
+            "top"
+          ],
+          "default": "bottom"
         },
         "enter": {
           "types": [
@@ -87498,6 +87594,7 @@
                 "enumValues": [
                   "badge",
                   "date",
+                  "datetime",
                   "currency",
                   "number",
                   "percent",
@@ -87646,6 +87743,7 @@
                 "enumValues": [
                   "badge",
                   "date",
+                  "datetime",
                   "currency",
                   "number",
                   "percent",
@@ -112895,7 +112993,7 @@
           "types": [
             "boolean"
           ],
-          "description": "The program says the scene is laid out: the orbital painter marks its container data-orb-ready once it has drawn a frame with this set, the signal prerender and page posters wait for."
+          "description": "The program says the scene is laid out; the orbital painter marks its container `data-orb-ready` once it has drawn it."
         },
         "wheelEvent": {
           "types": [
@@ -112935,7 +113033,7 @@
           "types": [
             "object"
           ],
-          "description": "The page scrolls inside the canvas (orbital painter): `height` is the content height, `event` names the event that reports `{ offset, max }` at most once per `reportMs` while the page moves and when it rests. A drawable with `fixed` stays put; one with `wheel` or `drag` keeps its own gestures. `to: { y, n }` moves the page to `y` whenever `n` changes (a contents link, a tab).",
+          "description": "The page scrolls inside the canvas (orbital painter): `height` is the content height, `event` names the event that reports `{ offset, max }` at most once per `reportMs` while the page moves and when it rests. A drawable with `fixed` stays put; one with `wheel` or `drag` keeps its own gestures.",
           "properties": {
             "height": {
               "types": [
@@ -112956,7 +113054,6 @@
               "types": [
                 "object"
               ],
-              "description": "A scroll-to request: the page moves to `y` (clamped to the content) each time `n` changes.",
               "properties": {
                 "y": {
                   "types": [
@@ -112969,7 +113066,7 @@
                   ]
                 }
               },
-              "propertyRequired": [
+              "required": [
                 "y",
                 "n"
               ]
@@ -113007,11 +113104,25 @@
             }
           ]
         },
+        "motionEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "The viewer's reduced-motion preference, reported by the painter once and on change (orbital painter).",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "reduced",
+              "type": "boolean",
+              "required": true
+            }
+          ]
+        },
         "themeLayer": {
           "types": [
             "object"
           ],
-          "description": "The program's own theme layer (a design system's palette and fonts), laid over the host's canvas theme key by key before colour and font references resolve: palette maps a colour name to a colour, fonts maps a role (display, body, mono) to { family, file, generic }.",
+          "description": "The program's theme layer (palette and fonts), laid over the host theme by the painter (orbital painter).",
           "properties": {
             "palette": {
               "types": [
@@ -113056,52 +113167,6 @@
               }
             }
           }
-        },
-        "origins": {
-          "types": [
-            "object"
-          ],
-          "description": "Frame origins: by id, an origin's position (x, y) in the origin it names (`origin`, none for the page). A drawable that names an origin is drawn in that origin's space, so moving an origin moves everything drawn in it without re-sending those drawables.",
-          "mapValue": {
-            "types": [
-              "object"
-            ],
-            "properties": {
-              "x": {
-                "types": [
-                  "number"
-                ]
-              },
-              "y": {
-                "types": [
-                  "number"
-                ]
-              },
-              "origin": {
-                "types": [
-                  "string"
-                ]
-              }
-            },
-            "required": [
-              "x",
-              "y"
-            ]
-          }
-        },
-        "motionEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "The viewer's reduced-motion preference (the OS or browser setting), sent once and again whenever it changes, so logic-side motion (a tween, a count-up) can follow it.",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "reduced",
-              "type": "boolean",
-              "required": true
-            }
-          ]
         },
         "measureEvent": {
           "types": [
@@ -113155,11 +113220,43 @@
             }
           ]
         },
+        "origins": {
+          "types": [
+            "object"
+          ],
+          "description": "Frame origins by id: a drawable that names one is drawn in its space (orbital painter).",
+          "mapValue": {
+            "types": [
+              "object"
+            ],
+            "properties": {
+              "x": {
+                "types": [
+                  "number"
+                ]
+              },
+              "y": {
+                "types": [
+                  "number"
+                ]
+              },
+              "origin": {
+                "types": [
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ]
+          }
+        },
         "originsEvent": {
           "types": [
             "string"
           ],
-          "description": "Event the canvas emits with `{ offsets: { <origin id>: { x, y } } }`, every frame origin resolved to its page offset, once on load and whenever one changes: the program reads a rect placed in an origin at its page position from it.",
+          "description": "Every frame origin resolved to its page offset, sent once and whenever one changes (orbital painter).",
           "kind": "event-ref",
           "emitPayloadSchema": [
             {
@@ -115778,12 +115875,6 @@
           ],
           "description": "On a canvas that declares `scroll`, the drawable (and everything a group holds) stays where it is drawn while the page scrolls: a header, a rail, a backdrop."
         },
-        "origin": {
-          "types": [
-            "string"
-          ],
-          "description": "The frame origin (a key of the canvas `origins`) this top-level drawable is drawn in: it is placed as if inside a group at that origin's resolved position, and a press on it reports the origin's offset (originX, originY)."
-        },
         "drag": {
           "types": [
             "boolean"
@@ -115828,6 +115919,12 @@
             "y"
           ],
           "scenePos": true
+        },
+        "origin": {
+          "types": [
+            "string"
+          ],
+          "description": "The frame origin (a key of the canvas `origins`) this top-level drawable is drawn in: it is placed as if inside a group at that origin's resolved position, and a press on it reports the origin's offset (originX, originY)."
         },
         "scale": {
           "types": [
@@ -123943,6 +124040,12 @@
             "string"
           ],
           "description": "Additional CSS classes applied to the root element."
+        },
+        "title": {
+          "types": [
+            "string"
+          ],
+          "description": "Tooltip text shown on hover; give an icon-only button the same words as its aria-label so sighted users can learn what it does."
         },
         "variant": {
           "types": [
@@ -137936,6 +138039,11 @@
                         "string"
                       ]
                     },
+                    "primaryText": {
+                      "types": [
+                        "string"
+                      ]
+                    },
                     "secondary": {
                       "types": [
                         "string"
@@ -139721,6 +139829,11 @@
                         ]
                       },
                       "primaryForeground": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "primaryText": {
                         "types": [
                           "string"
                         ]
@@ -141788,6 +141901,16 @@
                 "types": [
                   "boolean"
                 ]
+              },
+              "status": {
+                "types": [
+                  "string"
+                ]
+              },
+              "selected": {
+                "types": [
+                  "boolean"
+                ]
               }
             },
             "required": [
@@ -141830,8 +141953,68 @@
               "name": "time",
               "type": "number",
               "required": true
+            },
+            {
+              "name": "trait",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "pattern",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "required": false
             }
           ]
+        },
+        "inspectTraits": {
+          "types": [
+            "array"
+          ],
+          "description": "Traits whose output the inspector outlines while a pin is placed on content; the click then names the trait under it, its pattern and the clicked text",
+          "items": {
+            "types": [
+              "string"
+            ]
+          }
+        },
+        "selectable": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Whether pins can be selected: each placed pin gets a checkbox and shift-click toggles it",
+          "default": false
+        },
+        "selectionEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Event fired when the selection changes; the payload lists the selected pins' ids (the data grid's selection contract)",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "selectedIds",
+              "type": "array",
+              "required": true
+            }
+          ]
+        },
+        "draftContent": {
+          "types": [
+            "node"
+          ],
+          "description": "Content shown in a card anchored at the draft pin, for example the comment form of a pin just placed"
+        },
+        "draftPinId": {
+          "types": [
+            "string"
+          ],
+          "description": "The id of the pin the draft card is anchored to",
+          "default": "draft"
         },
         "pinSelectEvent": {
           "types": [

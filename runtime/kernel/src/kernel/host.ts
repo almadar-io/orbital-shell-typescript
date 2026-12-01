@@ -205,6 +205,10 @@ export interface KernelHostActions {
   pushSubscribe?: () => Promise<HostPushSubscription>;
   /** The browser's kv store (IndexedDB) a client kernel's `kv/` host asks are answered from. */
   kv?: (op: KvHostOp, args: readonly JsonValue[]) => Promise<HostAskOutcome>;
+  /** The page a client kernel's `browser/page-facts` host asks read, the names already checked by the kernel. */
+  pageFacts?: (fields: readonly PageFactField[]) => BrowserPageFacts;
+  /** The browser fetch a client kernel's `os/fetch` host asks run (`method, url, request`), its egress already checked by the kernel. */
+  osFetch?: (args: readonly JsonValue[]) => Promise<HostAskOutcome>;
 }
 
 /** The `kv/` operators a client kernel hands its host as host asks. */
@@ -676,6 +680,19 @@ async function performRelayedAsk(actions: KernelHostActions | undefined, args: r
   return { ok: { answer: JSON.stringify(answer) } };
 }
 
+const PAGE_FACT_FIELDS: readonly PageFactField[] = ['hostname', 'referrer', 'screenWidth', 'href'];
+
+function performPageFacts(actions: KernelHostActions | undefined, args: readonly JsonValue[]): HostAskOutcome {
+  if (actions?.pageFacts === undefined) return { error: 'no page answers browser/page-facts on this host', kind: 'unavailable' };
+  const words = args[0];
+  if (!Array.isArray(words)) return { error: 'browser/page-facts: the fields must be a list', kind: 'invalid' };
+  const fields = PAGE_FACT_FIELDS.filter((field) => words.includes(field));
+  if (fields.length !== words.length) return { error: 'browser/page-facts: the fields must be hostname, referrer, screenWidth or href, each once', kind: 'invalid' };
+  const ordered = words.flatMap((word) => fields.filter((field) => field === word));
+  const facts = actions.pageFacts(ordered);
+  return { ok: { available: facts.available, hostname: facts.hostname, referrer: facts.referrer, screenWidth: facts.screenWidth, href: facts.href } };
+}
+
 export async function performHostAnswer(actions: KernelHostActions | undefined, op: string, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   if (op === 'program/host-ask') return performRelayedAsk(actions, args);
   if (isKvHostOp(op)) return actions?.kv === undefined ? { error: `no browser kv store answers ${op} on this host`, kind: 'unavailable' } : actions.kv(op, args);
@@ -685,6 +702,8 @@ export async function performHostAnswer(actions: KernelHostActions | undefined, 
   if (op === 'browser/read-file') return performReadFile(args);
   if (op === 'browser/open-file-picker') return performOpenFilePicker(actions, args);
   if (op === 'browser/push-subscribe') return performPushSubscribe(actions, args);
+  if (op === 'browser/page-facts') return performPageFacts(actions, args);
+  if (op === 'os/fetch') return actions?.osFetch === undefined ? { error: 'no browser fetch answers os/fetch on this host', kind: 'unavailable' } : actions.osFetch(args);
   if (op !== 'auth/sign-in') {
     const outcome = await performHostAsk(actions, op, args);
     return 'error' in outcome ? { error: outcome.error, kind: 'unavailable' } : { ok: {} };
