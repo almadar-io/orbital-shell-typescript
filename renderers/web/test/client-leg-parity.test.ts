@@ -75,7 +75,7 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
     framesResync: () => undefined,
     deliverEmitToListeners: refuse, deliverOriginEmit: refuse, framesSince: refuse, restore: refuse,
     tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse,
-    sessionTheme: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
+    sessionTheme: () => undefined, sessionLocale: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
     setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse,
     setTraceOn: refuse, takeTrace: refuse, setTraceCost: refuse, takeTraceViews: refuse, setFrameEffectResults: refuse,
     bootMounts: refuse, routeMounts: refuse, pageCircuit: refuse, contractQuery: refuse,

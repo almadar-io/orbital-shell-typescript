@@ -75,6 +75,8 @@ export interface TraitStateMachineResult {
   circuit: CircuitState;
   /** The theme key the server bound to this session with `theme/set`; `undefined` when none is and the declared themes apply. */
   sessionTheme: string | undefined;
+  /** The locale bound to this session with `locale/set`; `undefined` while the address's locale applies. */
+  sessionLocale: string | undefined;
 }
 
 export interface UseTraitStateMachineOptions {
@@ -530,6 +532,7 @@ export function useTraitStateMachine(
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
   const traitStates = useMemo(() => store.states.getAllStates(), [store, store.getVersion()]);
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
+  const sessionLocale = useSyncExternalStore(store.subscribe, () => kernelClient.sessionLocale(), () => undefined);
 
-  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme };
+  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale };
 }

@@ -83,6 +83,8 @@ export interface TopBarAction {
    *  `navigatesTo`. At least one of the two should be set; an entry with
    *  neither renders an inert button. */
   event?: EventKey;
+  /** Sent with `event` as `{ id }`, so one event serves several buttons (a language button sends its locale code). */
+  id?: string;
   /** Destination URL. Navigates through the nav stack on click, the same mechanism
    *  `ButtonGroup` / `PageHeader` / `DocumentViewer` already use for their
    *  action descriptors — the top bar was the odd one out, which forced a
@@ -228,7 +230,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   // Mirrors ButtonGroup.handleActionClick: dispatch and/or navigate, each
   // independently optional, so one descriptor can do either or both.
   const handleTopBarActionClick = (action: TopBarAction) => {
-    if (action.event) eventBus.emit(`UI:${action.event}`, {});
+    if (action.event) eventBus.emit(`UI:${action.event}`, action.id !== undefined ? { id: action.id } : {});
     if (action.navigatesTo) navStack.goTo(action.navigatesTo);
   };
   const [sidebarOpen, setSidebarOpen] = useState(false);

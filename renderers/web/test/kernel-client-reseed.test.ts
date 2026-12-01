@@ -75,7 +75,7 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     getState: () => 'idle',
     dispatchMode: () => JSON.stringify('persistedAwaited'),
     hostDispatchMode: refuse,
-    restore: refuse, framesSince: refuse, framesSinceLeg: (since: number) => JSON.stringify({ event: '$FRAMES', clientId: 'tab-a', framesSince: since, framesProtocol: 2 }), framesResync: () => undefined, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse, sessionTheme: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
+    restore: refuse, framesSince: refuse, framesSinceLeg: (since: number) => JSON.stringify({ event: '$FRAMES', clientId: 'tab-a', framesSince: since, framesProtocol: 2 }), framesResync: () => undefined, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse, sessionTheme: () => undefined, sessionLocale: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
     setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: refuse, takeTrace: refuse, setTraceCost: refuse, takeTraceViews: refuse, setFrameEffectResults: refuse, bootMounts: refuse, routeMounts: refuse, pageCircuit: pageCircuitStub, contractQuery: refuse,
     setTraitOnScreen: refuse, seed: refuse, free: refuse,
   };

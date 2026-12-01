@@ -79,6 +79,8 @@ export interface KernelClient extends ClientKernel {
   traitState(traitName: string): string | undefined;
   /** The theme key the server bound to this session with `theme/set`; `undefined` when none is, or until the WebAssembly is loaded. */
   sessionTheme(): string | undefined;
+  /** The locale bound to this session with `locale/set`; `undefined` when none is, or until the WebAssembly is loaded. */
+  sessionLocale(): string | undefined;
   /** The config the kernel binds as `@config` for a trait (render markers resolve against it); `undefined` until the WebAssembly is loaded. */
   traitConfig(traitName: string): TraitConfig | undefined;
   /** One trait's whole surface, its transitions' guards included (the program surface leaves them out); `undefined` until the WebAssembly is loaded. */
@@ -948,6 +950,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     },
     traitState: (traitName) => loaded?.getState(traitName),
     sessionTheme: () => loaded?.sessionTheme(),
+    sessionLocale: () => loaded?.sessionLocale(),
     traitConfig: (traitName) => {
       if (loaded === undefined) return undefined;
       const held = configs.get(traitName);

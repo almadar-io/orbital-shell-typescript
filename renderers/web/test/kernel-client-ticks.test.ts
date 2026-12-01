@@ -14,15 +14,15 @@ function tickingKernel(ticks: Ticks, mountsTicks: number): KernelInstance {
   const refuse = (): never => { throw new Error('not used by this test'); };
   return {
     dispatch: refuse, installGpu: refuse, dispatchHeld: refuse, dropHeldPayload: refuse,
-    dispatchMount: refuse, openFlight: refuse, foldInOrder: refuse, nextFold: () => undefined, endFlight: () => true, heldReleased: () => '[]', blobsReleased: () => '[]', foldBase: refuse,
+    dispatchMount: refuse, openFlight: refuse, foldInOrder: refuse, nextFold: () => undefined, endFlight: () => true, heldReleased: () => '[]', blobsReleased: () => '[]',
     statefulLeg: refuse, reseedLeg: refuse, mount: refuse,
     enter: () => { ticks.count = mountsTicks; return JSON.stringify({ seeds: [], left: [] }); },
     leave: refuse, leaveMount: refuse, registerLazy: refuse, deliverEmitToListeners: refuse, deliverOriginEmit: refuse,
     getState: () => 'idle', dispatchMode: () => JSON.stringify('hybridClientOnly'), hostDispatchMode: refuse,
-    restore: refuse, framesSince: () => JSON.stringify({ from: 0, to: 0, ops: [] }), tick: refuse,
+    restore: refuse, framesSince: () => JSON.stringify({ from: 0, to: 0, ops: [] }), framesSinceLeg: refuse, framesResync: () => undefined, tick: refuse,
     frame: () => { ticks.frames += 1; return undefined; },
     framePause: () => undefined, frameResume: () => undefined, tickCount: () => ticks.count,
-    sessionTheme: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse, setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: () => undefined,
+    sessionTheme: () => undefined, sessionLocale: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse, setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: () => undefined,
     takeTrace: () => '[]', setTraceCost: () => undefined, takeTraceViews: () => '[]', setFrameEffectResults: refuse, bootMounts: refuse, routeMounts: refuse, pageCircuit: refuse, contractQuery: refuse,
     setTraitOnScreen: refuse, seed: refuse, free: refuse,
   };

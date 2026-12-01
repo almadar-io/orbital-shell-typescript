@@ -28,10 +28,10 @@ import { VerificationProvider } from '../providers/VerificationProvider';
 import { UISlotProvider, useUISlots } from '../providers/UISlotContext';
 import { UISlotRenderer } from '../components/core/organisms/UISlotRenderer';
 import { useTranslate } from '../core';
-import { FormatLocale, I18nProvider } from '../core/hooks/useTranslate';
+import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTranslate';
 import { routeLocaleValue } from './routeLocale';
 import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, LazyPage, ViewerAuthority, SchemaMetadata } from '@almadar/core';
-import { orbitalInlineEntities, storesRowsInBrowser, isHostSignInRoute, notFoundPage } from '@almadar/core';
+import { orbitalInlineEntities, storesRowsInBrowser, isHostSignInRoute, notFoundPage, localeDirection } from '@almadar/core';
 import { isAbsoluteHref, matchPathAmong } from '../core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
@@ -109,7 +109,7 @@ function NavStackRefBridge({ apiRef }: { apiRef: React.MutableRefObject<NavStack
  * its own `sendEvent`/mount-time dispatch resolves — this component only
  * decides WHICH transport (or none) the kernel dispatches through.
  */
-function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, orbitals, metadata, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
+function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, orbitals, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
   /** The page the kernel answers the circuit of; absent: the initial page. */
   pageName?: string;
   /** The concrete path the page is opened at: `$MOUNT.route` and the declared ancestors derive from it. */
@@ -124,6 +124,8 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
   orbitals: readonly OrbitalDefinition[];
   /** The program's `_metadata`: a compiled client program's operator sites and dispatch facts ride it into the kernel. */
   metadata?: SchemaMetadata;
+  /** The program's message catalogs by locale: the page paints in the session's bound locale (`locale/set`) from them. */
+  messages?: OrbitalSchema['messages'];
   /** The program's type-contract stamp: the kernel refuses to register a program without it. */
   stamp?: ProgramStamp;
   onNavigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
@@ -172,7 +174,7 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
     return () => clearTimeout(timer);
   }, [hasBridge, bridge.connected, onLocalFallback, localFallbackTimeoutMs]);
 
-  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme } = useTraitStateMachine(uiSlots, {
+  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale } = useTraitStateMachine(uiSlots, {
     orbitals,
     ...(pageName !== undefined ? { page: pageName } : {}),
     ...(routePath !== undefined ? { routePath } : {}),
@@ -204,6 +206,13 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
     [sessionTheme, parentScope, availableThemes],
   );
 
+  // The kernel's session locale (`locale/set`) is painted ahead of the address's locale (G-CROSS-941).
+  const sessionI18n = useMemo(() => {
+    if (sessionLocale === undefined) return undefined;
+    const catalog = messages?.[sessionLocale] ?? {};
+    return { locale: sessionLocale, direction: localeDirection(sessionLocale), messages: catalog, t: createTranslate(catalog, sessionLocale) };
+  }, [sessionLocale, messages]);
+
   if (circuit.status === 'pending') return <PageOpening />;
   if (circuit.status === 'failed') return <ErrorState data-testid="page-circuit-error" message={circuit.error.message} />;
 
@@ -214,7 +223,8 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
       </AwaitingSkeletonContext.Provider>
     </EntityBindingContext.Provider>
   );
-  return themeScope === undefined ? page : <ThemeScopeContext.Provider value={themeScope}>{page}</ThemeScopeContext.Provider>;
+  const localized = sessionI18n === undefined ? page : <I18nProvider value={sessionI18n}>{page}</I18nProvider>;
+  return themeScope === undefined ? localized : <ThemeScopeContext.Provider value={themeScope}>{localized}</ThemeScopeContext.Provider>;
 }
 
 /**
@@ -384,6 +394,7 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, 
           mountKey={pageName}
           orbitals={schema.orbitals}
           {...(schema._metadata !== undefined ? { metadata: schema._metadata } : {})}
+          {...(schema.messages !== undefined ? { messages: schema.messages } : {})}
           stamp={stamp}
           hasBridge={Boolean(serverUrl || transport)}
           onNavigate={onNavigate}
