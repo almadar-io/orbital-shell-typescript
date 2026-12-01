@@ -694,21 +694,26 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           const answered = wires.filter((w) => group.seeds.some((s) => s.trait === w.seed.trait && s.event === w.seed.event));
           // A client-only seed the host replays for a held emit (EXEC-SEED-2) owed nothing when it ran, so it opened no flight.
           const flown = answered.filter((w) => w.flight !== null && w.flight !== undefined);
-          return { group, answered, flight: Math.min(...(flown.length > 0 ? flown : answered).map(flightOf)) };
+          const owners = flown.length > 0 ? flown : answered;
+          // A route-only leg (EXEC-SEED-7) answers no seed: it folds under a flight of its own, opened when it is posted.
+          return { group, answered, flight: owners.length > 0 ? Math.min(...owners.map(flightOf)) : undefined };
         })
-        .sort((a, b) => a.flight - b.flight);
+        .sort((a, b) => (a.flight ?? Infinity) - (b.flight ?? Infinity));
       // A seed this topology posts in no group owes the host nothing: its flight ends before the posts, or the groups' folds
       // queue behind it while `dispatchMount` only ends it once they settle.
       for (const wire of wires) if (!groups.some(({ answered }) => answered.includes(wire))) endFlight(k, wire.flight);
-      for (const { group, answered, flight } of groups) {
+      for (const { group, answered, flight: answeredFlight } of groups) {
+        const flight = answeredFlight ?? k.openFlight();
         const planned: PlannedLeg = { orbital: group.orbital, leg: group.leg, keepsState: true, alreadyDelivered: group.alreadyDelivered, foldSeeded: group.foldSeeded, wires: answered, flight };
         store.awaiting.begin(group.awaiting);
         let posted: Posted;
         try {
-          posted = await sendLegs(k, [planned], baseRequest, { rollback: false, mount: true }, answered[0]?.response ?? outcome.seeds[0]!.local, hooks?.onServer);
+          const initial = answered[0]?.response ?? outcome.seeds[0]?.local ?? { success: true, transitioned: false, states: {}, emittedEvents: [] };
+          posted = await sendLegs(k, [planned], baseRequest, { rollback: false, mount: true }, initial, hooks?.onServer);
         } finally {
           store.awaiting.end(group.awaiting.map((a) => a.trait));
           for (const wire of answered) endFlight(k, wire.flight);
+          if (answeredFlight === undefined) endFlight(k, flight);
         }
         outcome.posted = true;
         outcome.success = outcome.success && posted.success;
