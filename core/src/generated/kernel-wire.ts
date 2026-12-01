@@ -323,7 +323,12 @@ identity?: FrameIdentity,
  * The session's bound theme (G-CROSS-395), present when it changed since the last delta of this record (a snapshot
  * always carries it); absent leaves the client's mirror as it is.
  */
-theme?: FrameTheme, };
+theme?: FrameTheme, 
+/**
+ * The session's bound locale (G-CROSS-941), present when it changed since the last delta of this record (a
+ * snapshot always carries it); absent leaves the client's mirror as it is.
+ */
+locale?: FrameLocale, };
 
 export type FrameDispatch = { trait: string, orbital: string, 
 /**
@@ -341,6 +346,8 @@ statefulLeg: StatefulLegWire | null,
 foldSeeded: Array<string>, };
 
 export type FrameIdentity = { user?: JsonValue, };
+
+export type FrameLocale = { code?: string, };
 
 export type FrameOp = ["put", string, EntityRow] | ["set", { [key in string]: EntityRow }] | ["del", string] | ["clear"]
 
@@ -1314,7 +1321,7 @@ function checkFoldedNextWire(v: JsonValue | undefined): boolean {
 }
 
 function checkFrameDelta(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["session"] === undefined || typeof v["session"] === 'string') && typeof v["from"] === 'number' && typeof v["to"] === 'number' && (Array.isArray(v["ops"]) && v["ops"].every((e) => checkFrameOp(e))) && (v["identity"] === undefined || checkFrameIdentity(v["identity"])) && (v["theme"] === undefined || checkFrameTheme(v["theme"])));
+  return (isRecord(v) && (v["session"] === undefined || typeof v["session"] === 'string') && typeof v["from"] === 'number' && typeof v["to"] === 'number' && (Array.isArray(v["ops"]) && v["ops"].every((e) => checkFrameOp(e))) && (v["identity"] === undefined || checkFrameIdentity(v["identity"])) && (v["theme"] === undefined || checkFrameTheme(v["theme"])) && (v["locale"] === undefined || checkFrameLocale(v["locale"])));
 }
 
 function checkFrameDispatch(v: JsonValue | undefined): boolean {
@@ -1323,6 +1330,10 @@ function checkFrameDispatch(v: JsonValue | undefined): boolean {
 
 function checkFrameIdentity(v: JsonValue | undefined): boolean {
   return (isRecord(v) && (v["user"] === undefined || accepts((x, q) => any(x, q), v["user"])));
+}
+
+function checkFrameLocale(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && (v["code"] === undefined || typeof v["code"] === 'string'));
 }
 
 function checkFrameOp(v: JsonValue | undefined): boolean {
@@ -2062,7 +2073,7 @@ function buildFoldedNextWire(v: JsonValue | undefined, p: string): FoldedNextWir
 }
 
 function buildFrameDelta(v: JsonValue | undefined, p: string): FrameDelta {
-  return obj(v, p, null, (r0) => ({ ...(r0["session"] === undefined || r0["session"] === null ? {} : { "session": str(r0["session"], p + '.session') }), "from": int(r0["from"], p + '.from', 0, Number.MAX_SAFE_INTEGER, "u64"), "to": int(r0["to"], p + '.to', 0, Number.MAX_SAFE_INTEGER, "u64"), "ops": list(r0["ops"], p + '.ops', (e1, q1) => buildFrameOp(e1, q1)), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }), ...(r0["theme"] === undefined || r0["theme"] === null ? {} : { "theme": buildFrameTheme(r0["theme"], p + '.theme') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["session"] === undefined || r0["session"] === null ? {} : { "session": str(r0["session"], p + '.session') }), "from": int(r0["from"], p + '.from', 0, Number.MAX_SAFE_INTEGER, "u64"), "to": int(r0["to"], p + '.to', 0, Number.MAX_SAFE_INTEGER, "u64"), "ops": list(r0["ops"], p + '.ops', (e1, q1) => buildFrameOp(e1, q1)), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }), ...(r0["theme"] === undefined || r0["theme"] === null ? {} : { "theme": buildFrameTheme(r0["theme"], p + '.theme') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": buildFrameLocale(r0["locale"], p + '.locale') }) }));
 }
 
 function buildFrameDispatch(v: JsonValue | undefined, p: string): FrameDispatch {
@@ -2071,6 +2082,10 @@ function buildFrameDispatch(v: JsonValue | undefined, p: string): FrameDispatch 
 
 function buildFrameIdentity(v: JsonValue | undefined, p: string): FrameIdentity {
   return obj(v, p, null, (r0) => ({ ...(r0["user"] === undefined || r0["user"] === null ? {} : { "user": any(r0["user"], p + '.user') }) }));
+}
+
+function buildFrameLocale(v: JsonValue | undefined, p: string): FrameLocale {
+  return obj(v, p, null, (r0) => ({ ...(r0["code"] === undefined || r0["code"] === null ? {} : { "code": str(r0["code"], p + '.code') }) }));
 }
 
 function buildFrameOp(v: JsonValue | undefined, p: string): FrameOp {
