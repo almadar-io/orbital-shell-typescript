@@ -12,7 +12,7 @@ import type { KernelInstance } from '../src/lib/kernel-wire';
 const response = (): EventResponse => ({ success: true, transitioned: true, states: { Sim: 'idle' }, emittedEvents: [] });
 const wire = (event: string): DispatchWire => ({
   orbital: 'Main', seed: { trait: 'Sim', event }, response: response(), serverLegs: [], mode: 'hybridClientOnly', snapshot: null,
-  alreadyDelivered: [], awaiting: [], foldSeeded: [], statefulLeg: null, flight: null,
+  alreadyDelivered: [], awaiting: [], statefulLeg: null, flight: null,
 });
 
 interface Seen {
@@ -36,8 +36,8 @@ function fakeKernel(seen: Seen, heldFails = false): KernelInstance {
     dropHeldPayload: (ticket: number) => { seen.dropped.push(ticket); return true; },
     dispatchMount: refuse, openFlight: refuse, foldInOrder: refuse, nextFold: () => undefined, endFlight: () => true, heldReleased: () => '[]', blobsReleased: () => '[]',
     statefulLeg: refuse, reseedLeg: refuse, mount: refuse, enter: refuse, leave: refuse, leaveMount: refuse, registerLazy: refuse, deliverEmitToListeners: refuse, deliverOriginEmit: refuse,
-    getState: () => 'idle', dispatchMode: () => JSON.stringify('hybridClientOnly'),
-    restore: refuse, framesSince: () => JSON.stringify({ from: 0, to: 0, ops: [] }), tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse,
+    getState: () => 'idle', dispatchMode: () => JSON.stringify('hybridClientOnly'), hostDispatchMode: refuse,
+    restore: refuse, framesSince: () => JSON.stringify({ from: 0, to: 0, ops: [] }), framesSinceLeg: refuse, framesResync: () => undefined, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse,
     sessionTheme: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse, setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: refuse,
     takeTrace: () => '[]', setTraceCost: refuse, takeTraceViews: () => '[]', setFrameEffectResults: refuse, bootMounts: refuse, routeMounts: refuse, pageCircuit: refuse, contractQuery: refuse,
     setTraitOnScreen: refuse, seed: refuse, free: refuse,

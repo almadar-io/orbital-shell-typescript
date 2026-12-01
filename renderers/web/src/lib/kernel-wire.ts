@@ -44,6 +44,10 @@ export interface KernelInstance {
   dispatchMount(seedsJson: string, entityId?: string, payloadJson?: string, route?: string, crumb?: string): string;
   /** The frame delta a painter at version `since` of this kernel's frames needs (`FrameDelta` JSON): empty when current, else a snapshot. */
   framesSince(since: number): string;
+  /** The `$FRAMES` request a resync posts (`EventRequest` JSON): this client's frames of its session from version `since`. */
+  framesSinceLeg(since: number): string;
+  /** The resync this client owes now (`FramesResync` JSON), `undefined` when none: asked after each `endFlight`. */
+  framesResync(): string | undefined;
   restore(traitName: string, entityId: string | undefined, snapshotJson: string): string;
   tick(traitName: string, tickName: string, entityId?: string): string;
   frame(nowMs: number): string | undefined;

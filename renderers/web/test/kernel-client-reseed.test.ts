@@ -16,7 +16,7 @@ const mountWire: MountWire = {
   announced: null,
   seeds: [{
     orbital: 'Main', seed: { trait: 'Viewer', event: 'INIT' }, response: response(), serverLegs: [], mode: 'persistedAwaited', snapshot: null,
-    alreadyDelivered: [], awaiting: [], statefulLeg: null, foldSeeded: [],
+    alreadyDelivered: [], awaiting: [], statefulLeg: null,
   } satisfies DispatchWire],
   legs: [],
   statefulLegs: [],
@@ -26,7 +26,7 @@ const mountWire: MountWire = {
 
 const dispatchWire: DispatchWire = {
   orbital: 'Main', seed: { trait: 'Viewer', event: 'READ_BACK' }, response: response(), serverLegs: [], mode: 'persistedAwaited', snapshot: null,
-  alreadyDelivered: [], awaiting: [], foldSeeded: [], flight: 1,
+  alreadyDelivered: [], awaiting: [], flight: 1,
   statefulLeg: { orbital: 'Main', leg: leg('READ_BACK'), awaiting: [] },
 };
 
@@ -62,6 +62,7 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     statefulLeg: (legJson: string) => legJson,
     reseedLeg: (seedsJson: string) => {
       reseeded.push(seedsJson);
+      if (seedsJson === '[]') return JSON.stringify({ event: '', mount: [], clientId: 'tab-a', framesProtocol: 2 });
       return JSON.stringify({ event: 'INIT', mount: JSON.parse(seedsJson), clientId: 'tab-a', traits: [{ trait: 'Viewer', from: 'idle' }], entityByTrait: { Viewer: { topic: 'app' } } });
     },
     mount: () => undefined,
@@ -73,7 +74,8 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     deliverOriginEmit: refuse,
     getState: () => 'idle',
     dispatchMode: () => JSON.stringify('persistedAwaited'),
-    restore: refuse, framesSince: refuse, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse, sessionTheme: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
+    hostDispatchMode: refuse,
+    restore: refuse, framesSince: refuse, framesSinceLeg: (since: number) => JSON.stringify({ event: '$FRAMES', clientId: 'tab-a', framesSince: since, framesProtocol: 2 }), framesResync: () => undefined, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse, sessionTheme: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
     setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: refuse, takeTrace: refuse, setTraceCost: refuse, takeTraceViews: refuse, setFrameEffectResults: refuse, bootMounts: refuse, routeMounts: refuse, pageCircuit: pageCircuitStub, contractQuery: refuse,
     setTraitOnScreen: refuse, seed: refuse, free: refuse,
   };
@@ -151,9 +153,9 @@ describe('kernel client — a host that freed this client session', () => {
     const reseeded: string[] = [];
     const client = clientOver(sent, true, reseeded);
     await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-    expect(reseeded).toHaveLength(0);
+    expect(reseeded).toEqual(['[]']);
     expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'mount', 'READ_BACK']);
-    expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a' });
+    expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a', framesProtocol: 2 });
   });
 
   it('G-CROSS-706: the empty $MOUNT names the route the client last opened, with its crumb', async () => {
@@ -178,7 +180,7 @@ describe('kernel client — a host that freed this client session', () => {
     refusals = 1;
     await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
     expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'mount', 'READ_BACK']);
-    expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a', route: '/live/set-1', crumb: 'Set' });
+    expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a', framesProtocol: 2, route: '/live/set-1', crumb: 'Set' });
   });
 
   describe('G-CROSS-794: an event to an orbital this page never mounted', () => {
@@ -251,14 +253,14 @@ describe('kernel client — a host that freed this client session', () => {
 describe('kernel client — a mount group with a client-only seed', () => {
   const seedWire = (trait: string, mode: DispatchWire['mode'], flight: number | null): DispatchWire => ({
     orbital: 'Main', seed: { trait, event: 'INIT' }, response: response(), serverLegs: [], mode, snapshot: null,
-    alreadyDelivered: [], awaiting: [], statefulLeg: null, foldSeeded: [], flight,
+    alreadyDelivered: [], awaiting: [], statefulLeg: null, flight,
   });
   const mountOf = (seeds: DispatchWire[], announced: DispatchWire | null = null): MountWire => ({
     announced,
     seeds,
     legs: [],
     statefulLegs: [{
-      orbital: 'Main', seeds: seeds.map((s) => s.seed), alreadyDelivered: [], awaiting: [], foldSeeded: [],
+      orbital: 'Main', seeds: seeds.map((s) => s.seed), alreadyDelivered: [], awaiting: [],
       leg: { event: 'INIT', mount: seeds.map((s): MountSeed => ({ trait: s.seed.trait, event: 'INIT' })), clientId: 'tab-a' },
     }],
     hops: [],
@@ -321,7 +323,7 @@ describe('kernel client — a server answer never rewrites a client trait\'s sta
   const boardWire: DispatchWire = {
     orbital: 'Main', seed: { trait: 'Board', event: 'LOAD' }, response: response({ states: { Board: 'loading' } }), mode: 'hybridClientOnly', snapshot: null,
     serverLegs: [{ orbital: 'Main', leg: { event: 'RUN', targetTrait: 'Retry', sourceTrait: 'Board', clientId: 'tab-a' } }],
-    alreadyDelivered: [], awaiting: [], foldSeeded: [], statefulLeg: null, flight: 1,
+    alreadyDelivered: [], awaiting: [], statefulLeg: null, flight: 1,
   };
   const over = (answer: Partial<EventResponse>) => {
     const held: Record<string, string> = { Board: 'loading', Retry: 'running' };
@@ -346,10 +348,10 @@ describe('kernel client — a server answer never rewrites a client trait\'s sta
 describe('kernel client — a mount seed its topology posts in no group', () => {
   const seedWire = (trait: string, flight: number): DispatchWire => ({
     orbital: 'Main', seed: { trait, event: 'INIT' }, response: response(), serverLegs: [], mode: 'persistedAwaited', snapshot: null,
-    alreadyDelivered: [], awaiting: [], statefulLeg: null, foldSeeded: [], flight,
+    alreadyDelivered: [], awaiting: [], statefulLeg: null, flight,
   });
   const group = (seeds: DispatchWire[]) => ({
-    orbital: 'Main', seeds: seeds.map((s) => s.seed), alreadyDelivered: [], awaiting: [], foldSeeded: [],
+    orbital: 'Main', seeds: seeds.map((s) => s.seed), alreadyDelivered: [], awaiting: [],
     leg: { event: 'INIT', mount: seeds.map((s): MountSeed => ({ trait: s.seed.trait, event: 'INIT' })), clientId: 'tab-a' },
   });
   // `Match` holds a stateful leg only (flight 0); `Sources` delegated (flight 1): a carried-state host is posted Sources alone.

@@ -46,7 +46,7 @@ describe('local fold', () => {
       fired: {}, response, droppedServerEffects: 0, errors: [], browserLegs: [],
       dispatches: [1, 2].map(() => ({
         trait: 'T', orbital: 'Main', seed: { trait: 'T', event: 'GO' }, response, serverLegs: [],
-        mode: 'hybridClientOnly' as const, snapshot: null, alreadyDelivered: [], awaiting: [], statefulLeg: null, foldSeeded: [],
+        mode: 'hybridClientOnly' as const, snapshot: null, alreadyDelivered: [], awaiting: [], statefulLeg: null,
       })),
     };
     await applyFrame(JSON.stringify(frame), fold, undefined, new HeldValues());

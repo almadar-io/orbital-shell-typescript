@@ -69,7 +69,10 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
     dispatchMode: () => JSON.stringify('persistedAwaited'),
     hostDispatchMode: () => JSON.stringify('persistedAwaited'),
     registerLazy: refuse, leaveMount: refuse, installGpu: refuse, dispatchHeld: refuse, dropHeldPayload: refuse,
-    reseedLeg: () => JSON.stringify(take(reseeds, 'reseed legs')),
+    // The transcription records the legs `remount` reseeds; the empty `$MOUNT` and the `$FRAMES` leg are the kernel's fixed shape.
+    reseedLeg: (seedsJson: string) => (seedsJson === '[]' ? JSON.stringify({ event: '', mount: [], framesProtocol: 2 }) : JSON.stringify(take(reseeds, 'reseed legs'))),
+    framesSinceLeg: (since: number) => JSON.stringify({ event: '$FRAMES', framesSince: since, framesProtocol: 2 }),
+    framesResync: () => undefined,
     deliverEmitToListeners: refuse, deliverOriginEmit: refuse, framesSince: refuse, restore: refuse,
     tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse,
     sessionTheme: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,

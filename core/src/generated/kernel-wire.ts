@@ -148,11 +148,7 @@ flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Arr
 /**
  * The plain leg a stateful host is posted when the dispatch delegated no effect.
  */
-statefulLeg: StatefulLegWire | null, 
-/**
- * The traits whose pre-dispatch frame is the base a posted answer is folded against (`foldBase`).
- */
-foldSeeded: Array<string>, };
+statefulLeg: StatefulLegWire | null, };
 
 export type EffectStatusWire = "executed" | "failed" | "skipped";
 
@@ -210,7 +206,15 @@ messages?: { [key in string]: string },
 /**
  * Local bindings (`@name`), as a `let` would bind them.
  */
-locals?: JsonObject, };
+locals?: JsonObject, 
+/**
+ * No identity is bound for the step: `@user` is the anonymous viewer the kernel binds, whatever `user` says.
+ */
+unbound: boolean, 
+/**
+ * The write rule of the entity a mutation check is asked for (EXEC-FIELD-4); absent, no anonymous-viewer rule.
+ */
+writeRule?: WriteRuleWire, };
 
 export type EvalOutcomeWire = { "kind": "value", value: JsonValue, } | { "kind": "error", message: string, };
 
@@ -269,6 +273,12 @@ residence?: LegResidence,
  */
 framesSince?: number, 
 /**
+ * The frame protocol the client folds (EXEC-DIST-7): `2` declares it reads a delta's `epoch` and takes a
+ * `framesSince` answer merged from the record's log; 0 (absent) or 1 is protocol 1, sent exactly what it was
+ * before epochs.
+ */
+framesProtocol: number, 
+/**
  * The payload is one the server holds under this ticket: a deferred `gpu/` completion whose bytes never left the
  * kernel's memory (`answerGpu`). The server puts it in place of `payload` when the request starts.
  */
@@ -313,7 +323,12 @@ export type FoldProgressWire = { "status": "applied", fold: AppliedWire, } | { "
 
 export type FoldedNextWire = { "outcome": "applied", ticket: number, fold: AppliedWire, } | { "outcome": "failed", ticket: number, error: string, };
 
-export type FrameDelta = { session?: string, from: number, to: number, ops: Array<FrameOp>, 
+export type FrameDelta = { session?: string, 
+/**
+ * The incarnation of `session`'s record the versions count in; `None` with no `session`. A client that holds
+ * another epoch's versions takes only a snapshot from this one.
+ */
+epoch?: FrameEpoch, from: number, to: number, ops: Array<FrameOp>, 
 /**
  * The session's bound identity (EXEC-IDENTITY-4), present when it changed since the last delta of this record (a
  * snapshot always carries it); absent leaves the client's mirror as it is.
@@ -334,11 +349,9 @@ flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Arr
 /**
  * The plain leg a stateful host is posted when the dispatch delegated no effect.
  */
-statefulLeg: StatefulLegWire | null, 
-/**
- * The traits whose pre-dispatch frame is the base a posted answer is folded against (`foldBase`).
- */
-foldSeeded: Array<string>, };
+statefulLeg: StatefulLegWire | null, };
+
+export type FrameEpoch = { boot: number, life: number, };
 
 export type FrameIdentity = { user?: JsonValue, };
 
@@ -430,11 +443,7 @@ export type MountLegWire = { orbital: string, seeds: Array<SeedWire>, leg: Event
 /**
  * The union of the seeds' already-realized `(trait, event)` pairs.
  */
-alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
-/**
- * The seeds whose pre-dispatch frame is the fold base (`foldBase`).
- */
-foldSeeded: Array<string>, };
+alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, };
 
 export type MountSeed = { trait: string, event: LifecycleEvent, };
 
@@ -971,7 +980,12 @@ email?: string | null, name?: string | null,
 /**
  * Compared against a policy's allowed roles.
  */
-role?: string, permissions?: Array<string>, claims: Array<Claim>, };
+role?: string, permissions?: Array<string>, 
+/**
+ * Whether the program keeps an `[identity]` roster; the kernel sets it, so a substrate rule can stay open in a
+ * program that signs no one in and scope rows where it does.
+ */
+roster?: boolean, claims: Array<Claim>, };
 
 export type WriteCapabilities = { guards: GuardCapabilities, conditional: boolean, returnsRow: boolean, stopRuns: boolean, atomicBatch: boolean, rekey?: boolean, 
 /**
@@ -979,6 +993,8 @@ export type WriteCapabilities = { guards: GuardCapabilities, conditional: boolea
  * holds no write semantics and the kernel runs every write form itself.
  */
 commitRows?: boolean, };
+
+export type WriteRuleWire = { openToAnyone: boolean, roster: boolean, };
 
 const isRecord = (v: JsonValue | undefined): v is JsonObject => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -1237,7 +1253,7 @@ function checkDispatchMode(v: JsonValue | undefined): boolean {
 }
 
 function checkDispatchWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (checkTraitSnapshot(v["snapshot"]) || v["snapshot"] === null) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null) && (Array.isArray(v["foldSeeded"]) && v["foldSeeded"].every((e) => typeof e === 'string')));
+  return (isRecord(v) && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (checkTraitSnapshot(v["snapshot"]) || v["snapshot"] === null) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null));
 }
 
 function checkEmittedEvent(v: JsonValue | undefined): boolean {
@@ -1285,7 +1301,7 @@ function checkEvalStepWire(v: JsonValue | undefined): boolean {
 }
 
 function checkEventRequest(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["targetTrait"] === undefined || typeof v["targetTrait"] === 'string') && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["sourceTrait"] === undefined || typeof v["sourceTrait"] === 'string') && (v["runTick"] === undefined || checkRunTick(v["runTick"])) && (v["traits"] === undefined || (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitFrom(e)))) && (v["entityByTrait"] === undefined || (isRecord(v["entityByTrait"]) && Object.values(v["entityByTrait"]).every((e) => accepts((x, q) => entityRow(x, q), e)))) && (v["behavior"] === undefined || typeof v["behavior"] === 'string') && (v["delivery"] === undefined || checkDeliveryRecord(v["delivery"])) && (v["dispatchLog"] === undefined || checkDispatchLog(v["dispatchLog"])) && (v["mount"] === undefined || (Array.isArray(v["mount"]) && v["mount"].every((e) => checkMountSeed(e)))) && (v["unmount"] === undefined || (Array.isArray(v["unmount"]) && v["unmount"].every((e) => typeof e === 'string'))) && (v["route"] === undefined || typeof v["route"] === 'string') && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["residence"] === undefined || checkLegResidence(v["residence"])) && (v["framesSince"] === undefined || typeof v["framesSince"] === 'number') && (v["heldPayload"] === undefined || typeof v["heldPayload"] === 'number'));
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["targetTrait"] === undefined || typeof v["targetTrait"] === 'string') && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["sourceTrait"] === undefined || typeof v["sourceTrait"] === 'string') && (v["runTick"] === undefined || checkRunTick(v["runTick"])) && (v["traits"] === undefined || (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitFrom(e)))) && (v["entityByTrait"] === undefined || (isRecord(v["entityByTrait"]) && Object.values(v["entityByTrait"]).every((e) => accepts((x, q) => entityRow(x, q), e)))) && (v["behavior"] === undefined || typeof v["behavior"] === 'string') && (v["delivery"] === undefined || checkDeliveryRecord(v["delivery"])) && (v["dispatchLog"] === undefined || checkDispatchLog(v["dispatchLog"])) && (v["mount"] === undefined || (Array.isArray(v["mount"]) && v["mount"].every((e) => checkMountSeed(e)))) && (v["unmount"] === undefined || (Array.isArray(v["unmount"]) && v["unmount"].every((e) => typeof e === 'string'))) && (v["route"] === undefined || typeof v["route"] === 'string') && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["residence"] === undefined || checkLegResidence(v["residence"])) && (v["framesSince"] === undefined || typeof v["framesSince"] === 'number') && typeof v["framesProtocol"] === 'number' && (v["heldPayload"] === undefined || typeof v["heldPayload"] === 'number'));
 }
 
 function checkEventResponse(v: JsonValue | undefined): boolean {
@@ -1309,11 +1325,15 @@ function checkFoldedNextWire(v: JsonValue | undefined): boolean {
 }
 
 function checkFrameDelta(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["session"] === undefined || typeof v["session"] === 'string') && typeof v["from"] === 'number' && typeof v["to"] === 'number' && (Array.isArray(v["ops"]) && v["ops"].every((e) => checkFrameOp(e))) && (v["identity"] === undefined || checkFrameIdentity(v["identity"])) && (v["theme"] === undefined || checkFrameTheme(v["theme"])));
+  return (isRecord(v) && (v["session"] === undefined || typeof v["session"] === 'string') && (v["epoch"] === undefined || checkFrameEpoch(v["epoch"])) && typeof v["from"] === 'number' && typeof v["to"] === 'number' && (Array.isArray(v["ops"]) && v["ops"].every((e) => checkFrameOp(e))) && (v["identity"] === undefined || checkFrameIdentity(v["identity"])) && (v["theme"] === undefined || checkFrameTheme(v["theme"])));
 }
 
 function checkFrameDispatch(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (checkTraitSnapshot(v["snapshot"]) || v["snapshot"] === null) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null) && (Array.isArray(v["foldSeeded"]) && v["foldSeeded"].every((e) => typeof e === 'string')));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (checkTraitSnapshot(v["snapshot"]) || v["snapshot"] === null) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null));
+}
+
+function checkFrameEpoch(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["boot"] === 'number' && typeof v["life"] === 'number');
 }
 
 function checkFrameIdentity(v: JsonValue | undefined): boolean {
@@ -1449,7 +1469,7 @@ function checkMountFailure(v: JsonValue | undefined): boolean {
 }
 
 function checkMountLegWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["orbital"] === 'string' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkSeedWire(e))) && checkEventRequest(v["leg"]) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (Array.isArray(v["foldSeeded"]) && v["foldSeeded"].every((e) => typeof e === 'string')));
+  return (isRecord(v) && typeof v["orbital"] === 'string' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkSeedWire(e))) && checkEventRequest(v["leg"]) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))));
 }
 
 function checkMountSeed(v: JsonValue | undefined): boolean {
@@ -1985,7 +2005,7 @@ function buildDispatchMode(v: JsonValue | undefined, p: string): DispatchMode {
 }
 
 function buildDispatchWire(v: JsonValue | undefined, p: string): DispatchWire {
-  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : int(r0["flight"], p + '.flight', 0, Number.MAX_SAFE_INTEGER, "u64")) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "snapshot": r0["snapshot"] === undefined ? null : (r0["snapshot"] === null ? null : buildTraitSnapshot(r0["snapshot"], p + '.snapshot')), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": r0["statefulLeg"] === undefined ? null : (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')), "foldSeeded": list(r0["foldSeeded"], p + '.foldSeeded', (e1, q1) => str(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : int(r0["flight"], p + '.flight', 0, Number.MAX_SAFE_INTEGER, "u64")) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "snapshot": r0["snapshot"] === undefined ? null : (r0["snapshot"] === null ? null : buildTraitSnapshot(r0["snapshot"], p + '.snapshot')), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": r0["statefulLeg"] === undefined ? null : (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')) }));
 }
 
 function buildEmittedEvent(v: JsonValue | undefined, p: string): EmittedEvent {
@@ -2033,7 +2053,7 @@ function buildEvalStepWire(v: JsonValue | undefined, p: string): EvalStepWire {
 }
 
 function buildEventRequest(v: JsonValue | undefined, p: string): EventRequest {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["targetTrait"] === undefined || r0["targetTrait"] === null ? {} : { "targetTrait": str(r0["targetTrait"], p + '.targetTrait') }), ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["sourceTrait"] === undefined || r0["sourceTrait"] === null ? {} : { "sourceTrait": str(r0["sourceTrait"], p + '.sourceTrait') }), ...(r0["runTick"] === undefined || r0["runTick"] === null ? {} : { "runTick": buildRunTick(r0["runTick"], p + '.runTick') }), ...(r0["traits"] === undefined || r0["traits"] === null ? {} : { "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitFrom(e1, q1)) }), ...(r0["entityByTrait"] === undefined || r0["entityByTrait"] === null ? {} : { "entityByTrait": dict(r0["entityByTrait"], p + '.entityByTrait', (e1, q1) => entityRow(e1, q1)) }), ...(r0["behavior"] === undefined || r0["behavior"] === null ? {} : { "behavior": str(r0["behavior"], p + '.behavior') }), ...(r0["delivery"] === undefined || r0["delivery"] === null ? {} : { "delivery": buildDeliveryRecord(r0["delivery"], p + '.delivery') }), ...(r0["dispatchLog"] === undefined || r0["dispatchLog"] === null ? {} : { "dispatchLog": buildDispatchLog(r0["dispatchLog"], p + '.dispatchLog') }), ...(r0["mount"] === undefined || r0["mount"] === null ? {} : { "mount": list(r0["mount"], p + '.mount', (e1, q1) => buildMountSeed(e1, q1)) }), ...(r0["unmount"] === undefined || r0["unmount"] === null ? {} : { "unmount": list(r0["unmount"], p + '.unmount', (e1, q1) => str(e1, q1)) }), ...(r0["route"] === undefined || r0["route"] === null ? {} : { "route": str(r0["route"], p + '.route') }), ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["residence"] === undefined || r0["residence"] === null ? {} : { "residence": buildLegResidence(r0["residence"], p + '.residence') }), ...(r0["framesSince"] === undefined || r0["framesSince"] === null ? {} : { "framesSince": int(r0["framesSince"], p + '.framesSince', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["heldPayload"] === undefined || r0["heldPayload"] === null ? {} : { "heldPayload": int(r0["heldPayload"], p + '.heldPayload', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["targetTrait"] === undefined || r0["targetTrait"] === null ? {} : { "targetTrait": str(r0["targetTrait"], p + '.targetTrait') }), ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["sourceTrait"] === undefined || r0["sourceTrait"] === null ? {} : { "sourceTrait": str(r0["sourceTrait"], p + '.sourceTrait') }), ...(r0["runTick"] === undefined || r0["runTick"] === null ? {} : { "runTick": buildRunTick(r0["runTick"], p + '.runTick') }), ...(r0["traits"] === undefined || r0["traits"] === null ? {} : { "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitFrom(e1, q1)) }), ...(r0["entityByTrait"] === undefined || r0["entityByTrait"] === null ? {} : { "entityByTrait": dict(r0["entityByTrait"], p + '.entityByTrait', (e1, q1) => entityRow(e1, q1)) }), ...(r0["behavior"] === undefined || r0["behavior"] === null ? {} : { "behavior": str(r0["behavior"], p + '.behavior') }), ...(r0["delivery"] === undefined || r0["delivery"] === null ? {} : { "delivery": buildDeliveryRecord(r0["delivery"], p + '.delivery') }), ...(r0["dispatchLog"] === undefined || r0["dispatchLog"] === null ? {} : { "dispatchLog": buildDispatchLog(r0["dispatchLog"], p + '.dispatchLog') }), ...(r0["mount"] === undefined || r0["mount"] === null ? {} : { "mount": list(r0["mount"], p + '.mount', (e1, q1) => buildMountSeed(e1, q1)) }), ...(r0["unmount"] === undefined || r0["unmount"] === null ? {} : { "unmount": list(r0["unmount"], p + '.unmount', (e1, q1) => str(e1, q1)) }), ...(r0["route"] === undefined || r0["route"] === null ? {} : { "route": str(r0["route"], p + '.route') }), ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["residence"] === undefined || r0["residence"] === null ? {} : { "residence": buildLegResidence(r0["residence"], p + '.residence') }), ...(r0["framesSince"] === undefined || r0["framesSince"] === null ? {} : { "framesSince": int(r0["framesSince"], p + '.framesSince', 0, Number.MAX_SAFE_INTEGER, "u64") }), "framesProtocol": r0["framesProtocol"] === undefined ? 0 : int(r0["framesProtocol"], p + '.framesProtocol', 0, 255, "u8"), ...(r0["heldPayload"] === undefined || r0["heldPayload"] === null ? {} : { "heldPayload": int(r0["heldPayload"], p + '.heldPayload', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
 }
 
 function buildEventResponse(v: JsonValue | undefined, p: string): EventResponse {
@@ -2057,11 +2077,15 @@ function buildFoldedNextWire(v: JsonValue | undefined, p: string): FoldedNextWir
 }
 
 function buildFrameDelta(v: JsonValue | undefined, p: string): FrameDelta {
-  return obj(v, p, null, (r0) => ({ ...(r0["session"] === undefined || r0["session"] === null ? {} : { "session": str(r0["session"], p + '.session') }), "from": int(r0["from"], p + '.from', 0, Number.MAX_SAFE_INTEGER, "u64"), "to": int(r0["to"], p + '.to', 0, Number.MAX_SAFE_INTEGER, "u64"), "ops": list(r0["ops"], p + '.ops', (e1, q1) => buildFrameOp(e1, q1)), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }), ...(r0["theme"] === undefined || r0["theme"] === null ? {} : { "theme": buildFrameTheme(r0["theme"], p + '.theme') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["session"] === undefined || r0["session"] === null ? {} : { "session": str(r0["session"], p + '.session') }), ...(r0["epoch"] === undefined || r0["epoch"] === null ? {} : { "epoch": buildFrameEpoch(r0["epoch"], p + '.epoch') }), "from": int(r0["from"], p + '.from', 0, Number.MAX_SAFE_INTEGER, "u64"), "to": int(r0["to"], p + '.to', 0, Number.MAX_SAFE_INTEGER, "u64"), "ops": list(r0["ops"], p + '.ops', (e1, q1) => buildFrameOp(e1, q1)), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }), ...(r0["theme"] === undefined || r0["theme"] === null ? {} : { "theme": buildFrameTheme(r0["theme"], p + '.theme') }) }));
 }
 
 function buildFrameDispatch(v: JsonValue | undefined, p: string): FrameDispatch {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : num(r0["flight"], p + '.flight')) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "snapshot": (r0["snapshot"] === null ? null : buildTraitSnapshot(r0["snapshot"], p + '.snapshot')), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')), "foldSeeded": list(r0["foldSeeded"], p + '.foldSeeded', (e1, q1) => str(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : num(r0["flight"], p + '.flight')) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "snapshot": (r0["snapshot"] === null ? null : buildTraitSnapshot(r0["snapshot"], p + '.snapshot')), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')) }));
+}
+
+function buildFrameEpoch(v: JsonValue | undefined, p: string): FrameEpoch {
+  return obj(v, p, null, (r0) => ({ "boot": int(r0["boot"], p + '.boot', 0, Number.MAX_SAFE_INTEGER, "u64"), "life": int(r0["life"], p + '.life', 0, 4294967295, "u32") }));
 }
 
 function buildFrameIdentity(v: JsonValue | undefined, p: string): FrameIdentity {
@@ -2197,7 +2221,7 @@ function buildMountFailure(v: JsonValue | undefined, p: string): MountFailure {
 }
 
 function buildMountLegWire(v: JsonValue | undefined, p: string): MountLegWire {
-  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildSeedWire(e1, q1)), "leg": buildEventRequest(r0["leg"], p + '.leg'), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "foldSeeded": list(r0["foldSeeded"], p + '.foldSeeded', (e1, q1) => str(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildSeedWire(e1, q1)), "leg": buildEventRequest(r0["leg"], p + '.leg'), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) }));
 }
 
 function buildMountSeed(v: JsonValue | undefined, p: string): MountSeed {

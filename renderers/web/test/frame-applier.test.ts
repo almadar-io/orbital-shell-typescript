@@ -30,7 +30,6 @@ const withLeg: FrameWire = {
     alreadyDelivered: [],
     awaiting: [],
     statefulLeg: null,
-    foldSeeded: [],
   }],
   browserLegs: [leg],
   droppedServerEffects: 2,
