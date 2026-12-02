@@ -16,6 +16,7 @@ import {
   signInWithPopup,
   signOut,
   updateProfile,
+  AuthErrorCodes,
   type Auth,
   type User,
 } from '@firebase/auth';
@@ -65,6 +66,10 @@ export interface BrowserAuth {
   sendSignInLinkToEmail(email: string, returnUrl: string): Promise<void>;
   isSignInWithEmailLink(link: string): boolean;
   signInWithEmailLink(email: string, link: string): Promise<SignedInUser>;
+  /** A set-password link (`authCode`, `email`, `set=1`): our issuer mails one to an account that must choose a new password. */
+  isSetPasswordLink(link: string): boolean;
+  /** Sets the account's new password from a set-password link and signs it in, keeping its uid. */
+  completePasswordSet(email: string, link: string, password: string): Promise<SignedInUser>;
   /** The current user's ID token (refreshed when near expiry), or undefined when signed out. */
   idToken(): Promise<string | undefined>;
   /** Each change of the signed-in user. `onError` receives a failure to resolve a user's claims. */
@@ -166,6 +171,12 @@ export async function connectAuth(config: BrowserAuthConfig): Promise<BrowserAut
     },
     async signInWithEmailLink(email, link) {
       return signedIn((await signInWithEmailLink(auth, email, link)).user);
+    },
+    isSetPasswordLink() {
+      return false;
+    },
+    async completePasswordSet() {
+      throw Object.assign(new Error('Firebase mails no set-password links'), { code: AuthErrorCodes.OPERATION_NOT_ALLOWED });
     },
     idToken: () => idTokenOf(auth),
     onUserChanged(listener, onError) {

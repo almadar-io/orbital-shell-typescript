@@ -21,6 +21,8 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
   const [displayName, setDisplayName] = useState('');
   const [completingEmailLink, setCompletingEmailLink] = useState(false);
   const [emailForLinkCompletion, setEmailForLinkCompletion] = useState('');
+  const [settingPassword, setSettingPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
 
   const {
     loading,
@@ -30,6 +32,8 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
     signUpWithEmail,
     signInWithEmailLink,
     isSignInWithEmailLink,
+    isSetPasswordLink,
+    completePasswordSet,
     clearError,
   } = useAuthContext();
   const navigate = useNavigate();
@@ -43,6 +47,13 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
       navigate(parsed.success ? parsed.data.returnTo : '/', { replace: true });
     }
   }, [user, navigate, navState]);
+
+  useEffect(() => {
+    if (!settingPassword && isSetPasswordLink(window.location.href)) {
+      setSettingPassword(true);
+      setEmailForLinkCompletion(window.localStorage.getItem(EMAIL_FOR_SIGN_IN_KEY) ?? '');
+    }
+  }, [isSetPasswordLink, settingPassword]);
 
   // Check if user is returning from email link
   useEffect(() => {
@@ -93,6 +104,61 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
     setCompletingEmailLink(false);
     setEmailForLinkCompletion('');
   };
+
+  const handleSetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailForLinkCompletion.trim() || !newPassword) return;
+    await completePasswordSet(emailForLinkCompletion, window.location.href, newPassword);
+    window.localStorage.removeItem(EMAIL_FOR_SIGN_IN_KEY);
+  };
+
+  const fieldClass = 'appearance-none rounded-md relative block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm';
+  const errorBox = error && (
+    <div className="text-red-600 dark:text-red-300 text-sm text-center bg-red-50 dark:bg-red-900/20 p-3 rounded-md border border-red-200 dark:border-red-800">
+      {error}
+    </div>
+  );
+
+  if (settingPassword) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-8 shadow-lg">
+          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-gray-100">Set a new password</h2>
+          <form onSubmit={handleSetPassword} className="mt-8 space-y-4">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Enter the email this link was sent to and choose a new password.
+            </p>
+            <input
+              type="email"
+              autoComplete="email"
+              required
+              value={emailForLinkCompletion}
+              onChange={(e) => setEmailForLinkCompletion(e.target.value)}
+              className={fieldClass}
+              placeholder="Enter your email"
+            />
+            <input
+              type="password"
+              autoComplete="new-password"
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className={fieldClass}
+              placeholder="New password"
+            />
+            {errorBox}
+            <button
+              type="submit"
+              disabled={loading || !emailForLinkCompletion.trim() || !newPassword}
+              className="w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+            >
+              {loading ? 'Saving...' : 'Set password and sign in'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">

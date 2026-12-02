@@ -4,13 +4,13 @@
  * once with ALMADAR_GENERIC_CLIENT=1 into `templates/almadar-web-client/` (shipped beside the shell binary by
  * `package-program.mjs`). Each program's files (`client.json`, `themes.css`, `locales/`, and the content-named
  * program and language data under `assets/` that `client.json` names) are served next to it at run time.
+ * Its asset base is relative (`./`), so its assets, the wasm included, resolve relative to the shell: `orb compile --web-client`
+ * roots its pages at `/` when it copies the whole shell, and names the shell's published build with `--shell-origin`.
  *
  *   node tooling/scripts/build-web-client.mjs                       released @almadar/* from the template's lockfile
  *   node tooling/scripts/build-web-client.mjs --workspace <root>    the monorepo's @almadar/* sources, linked
  *   ... --profiling --out <dir>                                       a production build left unminified, so a browser
  *                                                                      profile names its functions; never shipped
- *   ... --base ./ --out <dir>                                         a shell any origin or prefix can serve: its assets, the wasm included,
- *                                                                      resolve relative to the shell (`orb compile --web-client --shell-origin`)
  *
  * With --workspace, `orb tailwind-content` first rewrites the template's tailwind-content.txt from the behaviors resolved
  * from <root>, so the bundled CSS carries their classes. A release build uses the committed list: the private behaviors
@@ -31,7 +31,6 @@ const flag = (name) => {
 const out = path.resolve(flag('--out') ?? path.join(repo, 'templates', 'almadar-web-client'));
 const workspace = flag('--workspace');
 const profiling = args.includes('--profiling');
-const base = flag('--base');
 if (profiling && flag('--out') === undefined) throw new Error('--profiling builds a client that is never shipped: name its --out');
 
 /** The monorepo folder of each @almadar package the client depends on. */
@@ -85,7 +84,7 @@ try {
   // Readers (the launchpad service) serve `out` while this runs: build beside it, then swap by rename so they
   // only ever see a complete directory. rename(2) cannot replace a non-empty directory, so the old one moves aside first.
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  run('pnpm', ['exec', 'vite', 'build', '--outDir', staging, '--emptyOutDir', ...(profiling ? ['--minify', 'false'] : [])], client, { ALMADAR_GENERIC_CLIENT: '1', ...(base === undefined ? {} : { ALMADAR_SHELL_BASE: base }), NODE_OPTIONS: '--max-old-space-size=6144' });
+  run('pnpm', ['exec', 'vite', 'build', '--outDir', staging, '--emptyOutDir', ...(profiling ? ['--minify', 'false'] : [])], client, { ALMADAR_GENERIC_CLIENT: '1', ALMADAR_SHELL_BASE: './', NODE_OPTIONS: '--max-old-space-size=6144' });
   if (fs.existsSync(out)) fs.renameSync(out, retired);
   fs.renameSync(staging, out);
 } finally {

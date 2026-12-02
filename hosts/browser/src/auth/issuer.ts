@@ -15,12 +15,8 @@ export interface IssuerAuthConfig extends IssuerDeclaration {
   persistence?: 'local' | 'memory';
 }
 
-/** A sign-in surface on our issuer: `BrowserAuth` plus the set-password completion a password-reset-required account needs. */
-export interface IssuerAuth extends BrowserAuth {
-  /** A set-password link: `authCode`, `email` and `set=1`. */
-  isSetPasswordLink(link: string): boolean;
-  completePasswordSet(email: string, link: string, password: string): Promise<SignedInUser>;
-}
+/** A sign-in surface on our issuer. */
+export type IssuerAuth = BrowserAuth;
 
 /** The Google Identity Services call the sign-in needs: resolves a Google ID token or rejects with an `IssuerAuthError`. */
 export type GoogleIdTokenSource = (clientId: string) => Promise<string>;
@@ -190,7 +186,7 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
       const name = parsed.success ? parsed.data.error : `status-${res.status}`;
       const linkStep = path === '/v1/link/complete' || path === '/v1/password/set';
       const code = ERROR_CODES[name] ?? (linkStep && res.status < 500 ? 'auth/invalid-action-code' : res.status >= 500 ? 'auth/internal-error' : `auth/${name}`);
-      throw new IssuerAuthError(code, `${path} answered ${res.status}: ${name}`, res.status);
+      throw new IssuerAuthError(code, name === 'password-reset-required' ? 'This account needs a new password: we emailed you a link to set one.' : `${path} answered ${res.status}: ${name}`, res.status);
     }
     return schema.parse(await res.json());
   };

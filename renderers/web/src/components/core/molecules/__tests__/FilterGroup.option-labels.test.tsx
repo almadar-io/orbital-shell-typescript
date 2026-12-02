@@ -17,7 +17,7 @@ describe('FilterGroup option labels', () => {
   it('shows each declared label and keeps the value', () => {
     const { container } = render(
       <EventBusProvider debug={false}>
-        <FilterGroup entity="Project" filters={[{ field: 'status', label: 'Status', options: ['on-hold', 'completed'], optionLabels: { 'on-hold': 'On hold', completed: 'Completed' } }]} />
+        <FilterGroup entity="Project" filters={[{ primary: true, field: 'status', label: 'Status', options: ['on-hold', 'completed'], optionLabels: { 'on-hold': 'On hold', completed: 'Completed' } }]} />
       </EventBusProvider>,
     );
     expect(optionsOf(container)).toEqual(expect.arrayContaining([['on-hold', 'On hold'], ['completed', 'Completed']]));
@@ -26,7 +26,7 @@ describe('FilterGroup option labels', () => {
   it('control: an option with no declared label shows its value', () => {
     const { container } = render(
       <EventBusProvider debug={false}>
-        <FilterGroup entity="Project" filters={[{ field: 'status', label: 'Status', options: ['active'] }]} />
+        <FilterGroup entity="Project" filters={[{ primary: true, field: 'status', label: 'Status', options: ['active'] }]} />
       </EventBusProvider>,
     );
     expect(optionsOf(container)).toEqual(expect.arrayContaining([['active', 'active']]));
@@ -35,7 +35,7 @@ describe('FilterGroup option labels', () => {
   it('names the picked option by its label on the active filter chip', () => {
     const { container } = render(
       <EventBusProvider debug={false}>
-        <FilterGroup entity="Task" filters={[{ field: 'assignee', label: 'Person', options: ['u-17'], optionLabels: { 'u-17': 'Ana Novak' } }]} />
+        <FilterGroup entity="Task" filters={[{ primary: true, field: 'assignee', label: 'Person', options: ['u-17'], optionLabels: { 'u-17': 'Ana Novak' } }]} />
       </EventBusProvider>,
     );
     fireEvent.change(container.querySelector('select')!, { target: { value: 'u-17' } });

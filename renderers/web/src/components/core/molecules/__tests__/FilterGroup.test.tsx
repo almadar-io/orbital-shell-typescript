@@ -27,7 +27,7 @@ describe('FilterGroup', () => {
     });
 
     it.each(['default', 'compact', 'vertical'] as const)('names each option select by its filter label (%s variant)', (variant) => {
-        const filters: FilterDefinition[] = [{ field: 'category', label: 'Category', options: ['home', 'sports'] }];
+        const filters: FilterDefinition[] = [{ primary: true, field: 'category', label: 'Category', options: ['home', 'sports'] }];
         renderWithProvider(
             <FilterGroup entity="Product" filters={filters} variant={variant} onFilterChange={mockOnFilterChange} onClearAll={mockOnClearAll} />
         );
@@ -36,7 +36,7 @@ describe('FilterGroup', () => {
 
     it('renders select filters with options', () => {
         const filters: FilterDefinition[] = [
-            { field: 'status', label: 'Status', options: ['active', 'dormant', 'terminated'] },
+            { primary: true, field: 'status', label: 'Status', options: ['active', 'dormant', 'terminated'] },
         ];
 
         renderWithProvider(
@@ -58,7 +58,7 @@ describe('FilterGroup', () => {
 
     it('renders date filter as date input when filterType is "date"', () => {
         const filters: FilterDefinition[] = [
-            { field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
+            { primary: true, field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
         ];
 
         renderWithProvider(
@@ -80,7 +80,7 @@ describe('FilterGroup', () => {
 
     it('calls onFilterChange when date filter value changes', () => {
         const filters: FilterDefinition[] = [
-            { field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
+            { primary: true, field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
         ];
 
         renderWithProvider(
@@ -100,7 +100,7 @@ describe('FilterGroup', () => {
 
     it('calls onFilterChange with null when date is cleared', () => {
         const filters: FilterDefinition[] = [
-            { field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
+            { primary: true, field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
         ];
 
         renderWithProvider(
@@ -125,9 +125,9 @@ describe('FilterGroup', () => {
 
     it('renders mixed filter types correctly', () => {
         const filters: FilterDefinition[] = [
-            { field: 'status', label: 'Status', options: ['active', 'dormant'] },
-            { field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
-            { field: 'category', label: 'Category', options: ['A', 'B', 'C'] },
+            { primary: true, field: 'status', label: 'Status', options: ['active', 'dormant'] },
+            { primary: true, field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
+            { primary: true, field: 'category', label: 'Category', options: ['A', 'B', 'C'] },
         ];
 
         renderWithProvider(
@@ -153,80 +153,37 @@ describe('FilterGroup', () => {
         expect(selects).toHaveLength(2);
     });
 
-    it('renders daterange filter with two date inputs', () => {
+    it.each(['daterange', 'date-range'] as const)('draws a %s filter as one range control that opens From and To', (filterType) => {
         const filters: FilterDefinition[] = [
-            { field: 'createdAt', label: 'Created Date', filterType: 'daterange' },
+            { primary: true, field: 'createdAt', label: 'Created Date', filterType },
         ];
-
         renderWithProvider(
-            <FilterGroup
-                entity="Assessment"
-                filters={filters}
-                onFilterChange={mockOnFilterChange}
-                onClearAll={mockOnClearAll}
-            />
+            <FilterGroup entity="Assessment" filters={filters} onFilterChange={mockOnFilterChange} onClearAll={mockOnClearAll} />
         );
-
-        // Should render the filter label
         expect(screen.getByText('Created Date')).toBeInTheDocument();
-
-        // Should render two date inputs (from and to)
-        const dateInputs = document.querySelectorAll('input[type="date"]');
-        expect(dateInputs).toHaveLength(2);
-    });
-
-    it('renders date-range filter (with hyphen) with two date inputs', () => {
-        const filters: FilterDefinition[] = [
-            { field: 'assessmentDate', label: 'Assessment Date', filterType: 'date-range' },
-        ];
-
-        renderWithProvider(
-            <FilterGroup
-                entity="Assessment"
-                filters={filters}
-                onFilterChange={mockOnFilterChange}
-                onClearAll={mockOnClearAll}
-            />
-        );
-
-        // Should render the filter label
-        expect(screen.getByText('Assessment Date')).toBeInTheDocument();
-
-        // Should render two date inputs (from and to)
-        const dateInputs = document.querySelectorAll('input[type="date"]');
-        expect(dateInputs).toHaveLength(2);
+        expect(document.querySelectorAll('input[type="date"]')).toHaveLength(0);
+        fireEvent.click(screen.getByRole('button', { name: 'Created Date' }));
+        expect(document.querySelectorAll('input[type="date"]')).toHaveLength(2);
     });
 
     it('handles daterange filter changes correctly', () => {
         const filters: FilterDefinition[] = [
-            { field: 'createdAt', label: 'Created Date', filterType: 'daterange' },
+            { primary: true, field: 'createdAt', label: 'Created Date', filterType: 'daterange' },
         ];
-
         renderWithProvider(
-            <FilterGroup
-                entity="Assessment"
-                filters={filters}
-                onFilterChange={mockOnFilterChange}
-                onClearAll={mockOnClearAll}
-            />
+            <FilterGroup entity="Assessment" filters={filters} onFilterChange={mockOnFilterChange} onClearAll={mockOnClearAll} />
         );
-
-        const dateInputs = document.querySelectorAll('input[type="date"]');
-        const fromInput = dateInputs[0] as HTMLInputElement;
-        const toInput = dateInputs[1] as HTMLInputElement;
-
-        // Change from date
+        fireEvent.click(screen.getByRole('button', { name: 'Created Date' }));
+        const [fromInput, toInput] = Array.from(document.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
         fireEvent.change(fromInput, { target: { value: '2025-01-01' } });
         expect(mockOnFilterChange).toHaveBeenCalledWith('createdAt_from', '2025-01-01');
-
-        // Change to date
         fireEvent.change(toInput, { target: { value: '2025-12-31' } });
         expect(mockOnFilterChange).toHaveBeenCalledWith('createdAt_to', '2025-12-31');
     });
 
     it('renders in compact variant with date filters', () => {
         const filters: FilterDefinition[] = [
-            { field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
+            { primary: true, field: 'assessmentDate', label: 'Assessment Date', filterType: 'date' },
         ];
 
         renderWithProvider(
@@ -246,8 +203,8 @@ describe('FilterGroup', () => {
 
     it('calls onClearAll when clear all button is clicked', () => {
         const filters: FilterDefinition[] = [
-            { field: 'status', label: 'Status', options: ['active', 'dormant'] },
-            { field: 'kind', label: 'Kind', options: ['a', 'b'] },
+            { primary: true, field: 'status', label: 'Status', options: ['active', 'dormant'] },
+            { primary: true, field: 'kind', label: 'Kind', options: ['a', 'b'] },
         ];
 
         renderWithProvider(
@@ -271,7 +228,7 @@ describe('FilterGroup', () => {
 
     it('shows each active filter as a pill that removes it', () => {
         const filters: FilterDefinition[] = [
-            { field: 'status', label: 'Status', options: ['active', 'dormant'] },
+            { primary: true, field: 'status', label: 'Status', options: ['active', 'dormant'] },
         ];
         renderWithProvider(
             <FilterGroup entity="Connection" filters={filters} onFilterChange={mockOnFilterChange} />
@@ -285,7 +242,7 @@ describe('FilterGroup', () => {
 
     it('control: no active filter shows no pill', () => {
         const filters: FilterDefinition[] = [
-            { field: 'status', label: 'Status', options: ['active', 'dormant'] },
+            { primary: true, field: 'status', label: 'Status', options: ['active', 'dormant'] },
         ];
         renderWithProvider(
             <FilterGroup entity="Connection" filters={filters} onFilterChange={mockOnFilterChange} />
@@ -297,7 +254,7 @@ describe('FilterGroup', () => {
 describe('FilterGroup filter type inference', () => {
     it('renders select by default when no filterType specified', () => {
         const filters: FilterDefinition[] = [
-            { field: 'status', label: 'Status', options: ['active', 'dormant'] },
+            { primary: true, field: 'status', label: 'Status', options: ['active', 'dormant'] },
         ];
 
         renderWithProvider(
@@ -315,7 +272,7 @@ describe('FilterGroup filter type inference', () => {
 
     it('renders date input when filterType is explicitly "date"', () => {
         const filters: FilterDefinition[] = [
-            { field: 'someField', label: 'Some Field', filterType: 'date' },
+            { primary: true, field: 'someField', label: 'Some Field', filterType: 'date' },
         ];
 
         renderWithProvider(
