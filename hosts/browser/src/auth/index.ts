@@ -21,6 +21,7 @@ import {
 } from '@firebase/auth';
 import { z } from 'zod';
 import { JsonValueSchema, toPayloadValue, type JsonObject } from '@almadar/core';
+import { connectIssuerAuth, readAuthDeclaration } from './issuer.js';
 
 export interface BrowserAuthConfig {
   /** A distinct name per signed-in surface, so two apps on one page never share a session. */
@@ -47,7 +48,8 @@ export interface SignedInUser {
 
 /** One sign-in surface: who is signed in, the ways to sign in, and the ID token every request carries. */
 export interface BrowserAuth {
-  readonly auth: Auth;
+  /** The Firebase auth object, or null when the surface signs in on our issuer. */
+  readonly auth: Auth | null;
   currentUid(): Promise<string | null>;
   signInWithCustomToken(customToken: string): Promise<SignedInUser>;
   signInWithEmail(email: string, password: string): Promise<SignedInUser>;
@@ -192,4 +194,32 @@ export async function connectAuth(config: BrowserAuthConfig): Promise<BrowserAut
       await signOut(auth);
     },
   };
+}
+
+export {
+  IssuerAuthError,
+  IssuerDeclarationSchema,
+  connectIssuerAuth,
+  gisIdToken,
+  readAuthDeclaration,
+  type DeclaredAuthMode,
+  type GoogleIdTokenSource,
+  type IssuerAuth,
+  type IssuerAuthConfig,
+  type IssuerAuthDeps,
+  type IssuerDeclaration,
+} from './issuer.js';
+
+/**
+ * The sign-in surface the publisher declared: `/__/auth.json` selects our issuer, a 404 selects Firebase (whose
+ * config `firebase` supplies, or null when the app has none), any other answer is an error.
+ */
+export async function connectDeclaredAuth(
+  firebase: () => Promise<BrowserAuthConfig | null>,
+  persistence?: 'local' | 'memory',
+): Promise<BrowserAuth | null> {
+  const declared = await readAuthDeclaration();
+  if (declared.mode === 'issuer') return connectIssuerAuth({ ...declared.declaration, ...(persistence !== undefined ? { persistence } : {}) });
+  const config = await firebase();
+  return config === null ? null : connectAuth(config);
 }

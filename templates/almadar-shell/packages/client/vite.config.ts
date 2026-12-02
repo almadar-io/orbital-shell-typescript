@@ -22,8 +22,12 @@ export default defineConfig(({ mode }) => {
   const backendUrl = env.VITE_API_URL || 'http://localhost:3030';
   const wsUrl = backendUrl.replace('http://', 'ws://').replace('https://', 'wss://');
 
+  // The shell's asset base: "/" by default; a relative base ("./") lets one build be served from any prefix (a shared shell origin).
+  const base = process.env.ALMADAR_SHELL_BASE ?? '/';
+
   return {
     envDir,
+    base,
     plugins: [react()],
 
     resolve: {

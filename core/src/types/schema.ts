@@ -213,6 +213,8 @@ export interface OrbitalSchema {
   locales?: string[];
   /** `formatLocale: "sl-SI"` — the language-region tag whose rules the app's dates, times and numbers follow; absent, they follow the UI locale. */
   formatLocale?: string;
+  /** `signUp: true` — the web sign-in page offers creating an account; absent or false, it is sign-in only. */
+  signUp?: boolean;
   /** The program's messages, written by resolution and never authored: the program carries its own text wherever it is opened. */
   messages?: MessageCatalogs;
 

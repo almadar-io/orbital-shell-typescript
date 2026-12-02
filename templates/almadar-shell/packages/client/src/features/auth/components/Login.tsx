@@ -8,10 +8,16 @@ const EMAIL_FOR_SIGN_IN_KEY = 'emailForSignIn';
 /** The navigation state an `access: authenticated` page's gate sends here. */
 const SignInNavState = z.object({ returnTo: z.string().regex(/^\/(?!\/)/) });
 
-const Login: React.FC = () => {
+/** `signUp` is the program's `signUp:` header: only then does the page offer creating an account. */
+interface LoginProps {
+  signUp: boolean;
+}
+
+const Login: React.FC<LoginProps> = ({ signUp }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [wantsSignUp, setWantsSignUp] = useState(false);
+  const isSignUp = signUp && wantsSignUp;
   const [displayName, setDisplayName] = useState('');
   const [completingEmailLink, setCompletingEmailLink] = useState(false);
   const [emailForLinkCompletion, setEmailForLinkCompletion] = useState('');
@@ -203,14 +209,16 @@ const Login: React.FC = () => {
                 </button>
               </form>
 
-              <div className="text-center">
-                <button
-                  onClick={() => setIsSignUp(!isSignUp)}
-                  className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-medium text-sm"
-                >
-                  {isSignUp ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
-                </button>
-              </div>
+              {signUp && (
+                <div className="text-center">
+                  <button
+                    onClick={() => setWantsSignUp(!wantsSignUp)}
+                    className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-medium text-sm"
+                  >
+                    {isSignUp ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>

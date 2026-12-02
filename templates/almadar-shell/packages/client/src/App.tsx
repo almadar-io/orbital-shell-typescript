@@ -23,6 +23,7 @@ import { AuthProvider, PersonaSwitcher, useAuthContext } from './features/auth';
 import Login from './features/auth/components/Login';
 import { loadKernel } from './kernel-host';
 import { Canvas3D, SceneCanvas } from '@almadar/kernel/client';
+import { APP_ROOT } from './app-root';
 import { LocaleRoot } from './locale';
 import { Box, ThemeProvider } from '@almadar/shell-web/core';
 
@@ -32,9 +33,8 @@ const makeCanvas3D = (canvas: HTMLCanvasElement): Promise<Canvas3D> => Canvas3D.
 const makeSceneCanvas = (canvas: HTMLCanvasElement): Promise<SceneCanvas> => SceneCanvas.create(canvas);
 // `orb compile --mode client --no-server` writes VITE_SERVER=none: a static site whose program runs wholly in the browser.
 const SERVERLESS = import.meta.env.VITE_SERVER === 'none';
-// The lazy pages' programs sit under the client root, at each page's orbRef.
-const CLIENT_ROOT = new URL(import.meta.env.BASE_URL, window.location.origin).href;
-const lazyLoader = new FetchSchemaLoader(CLIENT_ROOT);
+// The lazy pages' programs sit under the app root, at each page's orbRef.
+const lazyLoader = new FetchSchemaLoader(APP_ROOT);
 
 function KernelApp({ programPath }: { programPath: string }): React.ReactElement | null {
   const [program, setProgram] = useState<OrbitalSchema | undefined>(undefined);
@@ -65,7 +65,7 @@ function KernelApp({ programPath }: { programPath: string }): React.ReactElement
       schema={program}
       {...(SERVERLESS ? {} : { transport })}
       lazyLoader={lazyLoader}
-      schemaPath={CLIENT_ROOT}
+      schemaPath={APP_ROOT}
       height="100dvh"
       frame="page"
       initialPagePath={location.pathname}
@@ -95,7 +95,7 @@ export function App({ manifest }: AppProps): React.ReactElement {
           <BrowserRouter>
             <LocaleRoot manifest={manifest}>
               <Routes>
-                <Route path="/login" element={<Login />} />
+                <Route path="/login" element={<Login signUp={manifest.signUp} />} />
                 <Route path="*" element={<KernelApp programPath={manifest.program} />} />
               </Routes>
               <Box className="fixed bottom-3 left-3 z-[1000]">

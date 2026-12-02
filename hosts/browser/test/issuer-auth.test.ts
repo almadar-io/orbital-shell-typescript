@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import { connectIssuerAuth, readAuthDeclaration, IssuerAuthError, type IssuerAuthDeps } from '../src/auth/issuer.js';
+
+const b64 = (value: object): string => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const jwt = (claims: object): string => `${b64({ alg: 'ES256', typ: 'JWT' })}.${b64(claims)}.sig`;
+const user = { uid: 'u1', email: 'a@b.c', emailVerified: true, name: 'Ann' };
+const answer = (n: number) => ({ idToken: jwt({ sub: 'u1', aud: 'kflow', n }), refreshToken: `r${n}`, expiresIn: 3600, user });
+
+interface Call { path: string; body: Record<string, string> }
+function harness(replies: Array<{ status: number; body: object }>, start = 1_000_000) {
+  const calls: Call[] = [];
+  const store = new Map<string, string>();
+  const clock = { t: start };
+  const queue = [...replies];
+  const fakeFetch: typeof fetch = async (input, init) => {
+    calls.push({ path: new URL(String(input)).pathname, body: JSON.parse(String(init?.body)) });
+    const next = queue.shift();
+    if (next === undefined) throw new Error('no reply queued');
+    return new Response(JSON.stringify(next.body), { status: next.status });
+  };
+  const deps: IssuerAuthDeps = {
+    fetch: fakeFetch,
+    storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v), removeItem: (k) => void store.delete(k) },
+    now: () => clock.t,
+    googleIdToken: async () => 'google-token',
+    location: { href: 'https://app.test/' },
+  };
+  const config = { issuer: 'https://auth.test/', app: 'kflow', googleClientId: 'cid' };
+  return { calls, store, clock, deps, config, make: () => connectIssuerAuth(config, deps) };
+}
+
+describe('issuer sign-in endpoints', () => {
+  it('google posts the Google ID token and hands back our JWT', async () => {
+    const h = harness([{ status: 200, body: answer(1) }]);
+    const auth = h.make();
+    const signed = await auth.signInWithGoogle();
+    expect(h.calls[0]).toEqual({ path: '/v1/google', body: { app: 'kflow', idToken: 'google-token' } });
+    expect(signed.uid).toBe('u1');
+    expect(signed.claims.aud).toBe('kflow');
+    expect(await auth.idToken()).toBe(answer(1).idToken);
+    expect(await auth.currentUid()).toBe('u1');
+  });
+
+  it('password sign-in and sign-up post their bodies; sign-up carries the name', async () => {
+    const h = harness([{ status: 200, body: answer(1) }, { status: 200, body: answer(2) }]);
+    const auth = h.make();
+    await auth.signInWithEmail('a@b.c', 'pw');
+    await auth.signUpWithEmail('a@b.c', 'pw', 'Ann');
+    expect(h.calls[0]).toEqual({ path: '/v1/password/sign-in', body: { app: 'kflow', email: 'a@b.c', password: 'pw' } });
+    expect(h.calls[1]).toEqual({ path: '/v1/password/sign-up', body: { app: 'kflow', email: 'a@b.c', password: 'pw', name: 'Ann' } });
+  });
+
+  it('wrong credentials and a reset-required account carry the codes hostSignIn maps', async () => {
+    const h = harness([{ status: 401, body: { error: 'wrong-credentials' } }, { status: 403, body: { error: 'password-reset-required' } }]);
+    const auth = h.make();
+    await expect(auth.signInWithEmail('a@b.c', 'x')).rejects.toMatchObject({ code: 'auth/invalid-credential' });
+    await expect(auth.signInWithEmail('a@b.c', 'x')).rejects.toMatchObject({ code: 'auth/password-reset-required' });
+    expect(await auth.currentUid()).toBeNull();
+  });
+
+  it('email link: send, then complete from a link, then strip the params from the page URL', async () => {
+    const h = harness([{ status: 200, body: { sent: true } }, { status: 200, body: answer(1) }]);
+    const replaced: string[] = [];
+    const auth = connectIssuerAuth(h.config, { ...h.deps, location: { href: 'https://app.test/p?authCode=c1&email=a%40b.c' }, replaceUrl: (u) => replaced.push(u) });
+    await auth.sendSignInLinkToEmail('a@b.c', 'https://app.test/p');
+    expect(h.calls[0]).toEqual({ path: '/v1/link/send', body: { app: 'kflow', email: 'a@b.c', continueUrl: 'https://app.test/p' } });
+    const link = 'https://app.test/p?authCode=c1&email=a%40b.c';
+    expect(auth.isSignInWithEmailLink(link)).toBe(true);
+    await auth.signInWithEmailLink('a@b.c', link);
+    expect(h.calls[1]).toEqual({ path: '/v1/link/complete', body: { app: 'kflow', email: 'a@b.c', code: 'c1' } });
+    expect(replaced).toEqual(['https://app.test/p']);
+  });
+
+  it('control: a link without authCode is not a sign-in link; a set=1 link is a set-password link, not a sign-in one', () => {
+    const auth = harness([]).make();
+    expect(auth.isSignInWithEmailLink('https://app.test/p?email=a%40b.c')).toBe(false);
+    expect(auth.isSignInWithEmailLink('https://app.test/p?authCode=c&email=a%40b.c&set=1')).toBe(false);
+    expect(auth.isSetPasswordLink('https://app.test/p?authCode=c&email=a%40b.c&set=1')).toBe(true);
+  });
+
+  it('set-password completion posts the code and password and signs in', async () => {
+    const h = harness([{ status: 200, body: answer(1) }]);
+    const auth = h.make();
+    await auth.completePasswordSet('a@b.c', 'https://app.test/p?authCode=c9&email=a%40b.c&set=1', 'new-pw');
+    expect(h.calls[0]).toEqual({ path: '/v1/password/set', body: { app: 'kflow', email: 'a@b.c', code: 'c9', password: 'new-pw' } });
+    expect(await auth.currentUid()).toBe('u1');
+  });
+
+  it('a rejected link code is auth/invalid-action-code', async () => {
+    const h = harness([{ status: 400, body: { error: 'invalid-code' } }]);
+    await expect(h.make().signInWithEmailLink('a@b.c', 'https://app.test/p?authCode=bad&email=a%40b.c')).rejects.toMatchObject({ code: 'auth/invalid-action-code' });
+  });
+
+  it('googleCredential leaves the page viewer signed out and revokes its session; the device one hands the refresh token over', async () => {
+    const h = harness([{ status: 200, body: answer(1) }, { status: 200, body: { ok: true } }, { status: 200, body: answer(2) }]);
+    const auth = h.make();
+    const cred = await auth.googleCredential();
+    expect(cred.idToken).toBe(answer(1).idToken);
+    expect(h.calls[1]).toEqual({ path: '/v1/sign-out', body: { refreshToken: 'r1' } });
+    expect(await auth.currentUid()).toBeNull();
+    const device = await auth.googleDeviceCredential();
+    expect(device.refreshToken).toBe('r2');
+    expect(h.calls).toHaveLength(3);
+    expect(await auth.currentUid()).toBeNull();
+  });
+
+  it('sign-out clears the session and posts the refresh token', async () => {
+    const h = harness([{ status: 200, body: answer(1) }, { status: 200, body: { ok: true } }]);
+    const auth = h.make();
+    await auth.signInWithEmail('a@b.c', 'pw');
+    await auth.signOut();
+    expect(h.calls[1]).toEqual({ path: '/v1/sign-out', body: { refreshToken: 'r1' } });
+    expect(await auth.idToken()).toBeUndefined();
+    expect(h.store.size).toBe(0);
+  });
+
+  it('custom-token sign-in is not offered', async () => {
+    await expect(harness([]).make().signInWithCustomToken('t')).rejects.toBeInstanceOf(IssuerAuthError);
+  });
+});
+
+describe('issuer session lifetime', () => {
+  it('rotates the refresh token once the ID token is near expiry and persists the new pair', async () => {
+    const h = harness([{ status: 200, body: answer(1) }, { status: 200, body: answer(2) }]);
+    const auth = h.make();
+    await auth.signInWithEmail('a@b.c', 'pw');
+    expect(await auth.idToken()).toBe(answer(1).idToken);
+    h.clock.t += 3_560_000;
+    expect(await auth.idToken()).toBe(answer(2).idToken);
+    expect(h.calls[1]).toEqual({ path: '/v1/refresh', body: { app: 'kflow', refreshToken: 'r1' } });
+    expect(JSON.parse(h.store.get('almadar-auth:kflow') ?? '{}').refreshToken).toBe('r2');
+  });
+
+  it('concurrent reads share one refresh', async () => {
+    const h = harness([{ status: 200, body: answer(1) }, { status: 200, body: answer(2) }]);
+    const auth = h.make();
+    await auth.signInWithEmail('a@b.c', 'pw');
+    h.clock.t += 3_600_000;
+    const [a, b] = await Promise.all([auth.idToken(), auth.idToken()]);
+    expect(a).toBe(b);
+    expect(h.calls.filter((c) => c.path === '/v1/refresh')).toHaveLength(1);
+  });
+
+  it('a 401 on refresh signs the user out and tells listeners', async () => {
+    const h = harness([{ status: 200, body: answer(1) }, { status: 401, body: { error: 'invalid-refresh-token' } }]);
+    const auth = h.make();
+    const seen: Array<string | null> = [];
+    auth.onUserChanged((u) => seen.push(u === null ? null : u.uid));
+    await auth.signInWithEmail('a@b.c', 'pw');
+    h.clock.t += 3_600_000;
+    expect(await auth.idToken()).toBeUndefined();
+    expect(await auth.currentUid()).toBeNull();
+    expect(h.store.size).toBe(0);
+    expect(seen).toContain('u1');
+    expect(seen.at(-1)).toBeNull();
+  });
+
+  it('control: a 500 on refresh is an error and keeps the session', async () => {
+    const h = harness([{ status: 200, body: answer(1) }, { status: 500, body: { error: 'boom' } }]);
+    const auth = h.make();
+    await auth.signInWithEmail('a@b.c', 'pw');
+    h.clock.t += 3_600_000;
+    await expect(auth.idToken()).rejects.toMatchObject({ code: 'auth/internal-error' });
+    expect(await auth.currentUid()).toBe('u1');
+  });
+
+  it('restores a saved session after a reload and reports it to a new listener', async () => {
+    const h = harness([{ status: 200, body: answer(1) }]);
+    await h.make().signInWithEmail('a@b.c', 'pw');
+    const again = h.make();
+    const seen = await new Promise<string | null>((resolve) => again.onUserChanged((u) => resolve(u === null ? null : u.uid)));
+    expect(seen).toBe('u1');
+  });
+
+  it('control: with no saved session a listener hears null', async () => {
+    const seen = await new Promise<string | null>((resolve) => harness([]).make().onUserChanged((u) => resolve(u === null ? null : u.uid)));
+    expect(seen).toBeNull();
+  });
+});
+
+describe('readAuthDeclaration', () => {
+  const serve = (status: number, body: object): typeof fetch => async () => new Response(JSON.stringify(body), { status });
+
+  it('reads the issuer declaration', async () => {
+    const declaration = { issuer: 'https://auth.next.almadar.io', app: 'kflow', googleClientId: 'cid' };
+    expect(await readAuthDeclaration(serve(200, declaration))).toEqual({ mode: 'issuer', declaration });
+  });
+
+  it('a 404 chooses Firebase', async () => {
+    expect(await readAuthDeclaration(serve(404, {}))).toEqual({ mode: 'firebase' });
+  });
+
+  it('a 500 is an error, never a fallback', async () => {
+    await expect(readAuthDeclaration(serve(500, {}))).rejects.toMatchObject({ code: 'auth/internal-error' });
+  });
+
+  it('a malformed declaration is an error', async () => {
+    await expect(readAuthDeclaration(serve(200, { issuer: 'x' }))).rejects.toThrow();
+  });
+});
