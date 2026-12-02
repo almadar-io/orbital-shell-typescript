@@ -22,7 +22,7 @@ function tickingKernel(ticks: Ticks, mountsTicks: number): KernelInstance {
     restore: refuse, framesSince: () => JSON.stringify({ from: 0, to: 0, ops: [] }), tick: refuse,
     frame: () => { ticks.frames += 1; return undefined; },
     framePause: () => undefined, frameResume: () => undefined, tickCount: () => ticks.count,
-    sessionTheme: () => undefined, sessionLocale: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse, setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: () => undefined,
+    sessionTheme: () => undefined, sessionLocale: () => undefined, seedLocale: () => false, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse, setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: () => undefined,
     takeTrace: () => '[]', setTraceCost: () => undefined, takeTraceViews: () => '[]', setFrameEffectResults: refuse, bootMounts: refuse, routeMounts: refuse, pageCircuit: refuse, contractQuery: refuse,
     setTraitOnScreen: refuse, seed: refuse, free: refuse,
   };

@@ -108,6 +108,8 @@ export interface KernelServerHandle {
   /** Drop a held completion payload no request will start. */
   dropHeldPayload(ticket: number): boolean;
   start(orbital: string, requestJson: string): string;
+  /** A client's request (an events route): the kernel admits only an event the client side can produce or a declared input (G-CROSS-959). */
+  startClient(orbital: string, requestJson: string): string;
   resume(flight: number, repliesJson: string): string;
   /** The oldest request the kernel queued, started now the lane is free: a `NextWire` as JSON, or `null`. */
   next(): string;

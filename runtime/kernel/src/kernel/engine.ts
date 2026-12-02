@@ -413,10 +413,11 @@ export class KernelEngine {
    * dispatch holds the lane it answers `queued` and runs the work itself once the lane frees; this host only answers
    * what each dispatch asks.
    */
-  async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope): Promise<EventResponse> {
+  async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope, channel: 'program' | 'client' = 'program'): Promise<EventResponse> {
     const handle = this.handle;
     const streams = scope.onStream !== undefined;
-    let running = await this.ran(handle.start(orbital, JSON.stringify(request)), streams);
+    const json = JSON.stringify(request);
+    let running = await this.ran(channel === 'client' ? handle.startClient(orbital, json) : handle.start(orbital, json), streams);
     try {
       while (running.progress.status === 'await') {
         const { flight, requests } = running.progress;
@@ -485,6 +486,8 @@ export interface KernelEvaluation {
   /** The orbital the request is addressed to. */
   orbital: string;
   onStream?: (item: EventStreamItem) => void;
+  /** `client` for a client's request (an events route), which the kernel admits only when a client can send it. */
+  channel?: 'program' | 'client';
 }
 
 /**
@@ -532,5 +535,5 @@ export async function evaluateOnKernel(
         kernel.onStream?.({ ...item, data: withOriginClient(item.data, request.clientId) });
       } else kernel.onStream?.(item);
     } } : {}),
-  }), request.clientId);
+  }, kernel.channel ?? 'program'), request.clientId);
 }

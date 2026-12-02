@@ -165,6 +165,7 @@ export function useTraitStateMachine(
   );
 
 
+  const sessionLocale = useSyncExternalStore(store.subscribe, () => kernelClient.sessionLocale(), () => undefined);
   const entityBindingSource = useEntityBindingSource(store, traitIndex, kernelClient);
   const awaitingSkeletonSource = useAwaitingSkeletonSource(store, traitIndex, embeddedTraits);
 
@@ -523,7 +524,8 @@ export function useTraitStateMachine(
       if (seeds.length > 0) mountEntering(seeds, circuit.page.route);
       else settled(circuit.page.route);
     }, (err: Error) => stateLog.warn('mount:enter-failed', { error: err.message }));
-  }, [circuit, traitIndex, mountAndSettle, mountKey, uiSlots, t, kernelClient]);
+    // A changed session locale enters the page again; the kernel answers whether that is a new mount (EXEC-SEED-9).
+  }, [circuit, traitIndex, mountAndSettle, mountKey, uiSlots, t, kernelClient, sessionLocale]);
 
   // Re-render on every committed circuit change (mirrors the old hook's own
   // `setTraitStates(manager.getAllStates())` after each dispatch) — the
@@ -532,7 +534,6 @@ export function useTraitStateMachine(
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
   const traitStates = useMemo(() => store.states.getAllStates(), [store, store.getVersion()]);
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
-  const sessionLocale = useSyncExternalStore(store.subscribe, () => kernelClient.sessionLocale(), () => undefined);
 
   return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale };
 }

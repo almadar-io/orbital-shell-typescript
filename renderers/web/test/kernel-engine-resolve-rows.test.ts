@@ -63,6 +63,7 @@ function scripted(log: string[], service = false): KernelModule {
     routeMounts(_routePath: string): string { return '[]'; }
     pageCircuit(_page?: string, _route?: string): string { throw new Error('not used by this test'); }
     contractQuery(_queryJson: string): string { return 'null'; }
+    startClient(): string { throw new Error('not used by this test'); }
     start(_orbital: string, request: string): string {
       if (this.held) {
         log.push(`queue ${JSON.parse(request).event}`);

@@ -1055,9 +1055,7 @@ export class OrbitalServerRuntime {
       }, onPush);
       return answer(response);
     }
-    const refusal = this.refuseInboundOnly(orbital, request);
-    if (refusal !== undefined) return answer(refusal);
-    const response = await this.processOrbitalEvent(orbital, request, onPush);
+    const response = await this.processOrbitalEvent(orbital, request, onPush, 'client');
     if (response.rejections?.[0]?.code === 'locale-not-declared') {
       return { ok: false, error: response.error ?? 'the locale is not declared', code: 'LOCALE_NOT_DECLARED', status: 400 };
     }
@@ -1076,24 +1074,6 @@ export class OrbitalServerRuntime {
    * An inbound delivery (`/api/hooks/<name>`): the runtime decides whether the name is served, runs
    * the handler through `processOrbitalEvent` and answers; the host only carries the bytes.
    */
-  /**
-   * An event that is an inbound hook's is delivered only by `deliverInbound`: the app's own event
-   * route refuses it, as the input channel refuses an event that is no declared input.
-   */
-  refuseInboundOnly(orbitalName: string, request: Pick<EventRequest, 'event' | 'targetTrait'>): EventResponse | undefined {
-    const only = this.kernelEngine?.inboundOnly(orbitalName, request.targetTrait, request.event);
-    if (only === undefined) return undefined;
-    const { trait } = only;
-    return {
-      success: false,
-      transitioned: false,
-      states: {},
-      emittedEvents: [],
-      error: only.message,
-      rejections: [{ code: 'inbound-only-event', trait, event: request.event }],
-    };
-  }
-
   async deliverInbound(name: string, delivery: InboundDelivery, onPush?: (item: PushItem) => void): Promise<InboundAnswer> {
     return dispatchInbound(await this.contractEngine(), name, delivery, (orbital, req) => this.processOrbitalEvent(orbital, req, onPush), (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined));
   }
@@ -1102,6 +1082,7 @@ export class OrbitalServerRuntime {
     orbitalName: string,
     request: EventRequest,
     onPush?: (item: PushItem) => void,
+    channel: 'program' | 'client' = 'program',
   ): Promise<EventResponse> {
     // Gap 4 (Almadar_Rabit_V3_Deepseek_Gaps.md #4): this whole body used to
     // have no top-level error boundary, so a throw deep in an effect
@@ -1124,7 +1105,7 @@ export class OrbitalServerRuntime {
       };
     }
 
-    const response = await this.evaluateForOrbital(registered, request, onPush);
+    const response = await this.evaluateForOrbital(registered, request, onPush, channel);
 
     // T6: a tick-stamped dispatch is a latest-state broadcast — queue it for
     // coalesced snapshot relay to other tabs. Local processing above is
@@ -1161,6 +1142,7 @@ export class OrbitalServerRuntime {
     registered: RegisteredOrbital,
     request: EventRequest,
     onPush?: (item: PushItem) => void,
+    channel: 'program' | 'client' = 'program',
   ): Promise<EventResponse> {
     const orbitalName = registered.schema.name;
     // Trace every server-side event entry. If the runtime path is
@@ -1206,7 +1188,7 @@ export class OrbitalServerRuntime {
     // composition). Leaving on-page listeners to the client left this
     // host's held state stale (G-RUNTIME-042).
     const response = await evaluateOnKernel(
-      { engine: this.requireKernelEngine(), orbital: registered.schema.name, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type === 'event' || item.type === 'effect') onPush(item); } } : {}) },
+      { engine: this.requireKernelEngine(), orbital: registered.schema.name, channel, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type === 'event' || item.type === 'effect') onPush(item); } } : {}) },
       request,
       request.locale,
     );
