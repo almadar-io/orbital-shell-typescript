@@ -28,10 +28,9 @@ import {
   type EventStreamItem,
   EventStreamItemSchema,
   type LiveBroadcastItem,
-  LiveBroadcastItemSchema,
 } from './types/bus.js';
 import type { JsonValue } from './types/json.js';
-import { decodeEventRequest, decodeEventResponse, type EventRequest, type EventResponse } from './generated/kernel-wire.js';
+import { decodeEventRequest, decodeEventResponse, decodeLiveBroadcastItem, type EventRequest, type EventResponse } from './generated/kernel-wire.js';
 
 /**
  * One SSE stream item, as written by the `POST .../events?stream=true`
@@ -116,6 +115,6 @@ export function loadEventWireFixture(caseName: string): EventWireFixture {
     request: loadValidated(caseDir, 'request.json', decodeEventRequest),
     response: loadValidated(caseDir, 'response.json', decodeEventResponse),
     stream: loadValidated(caseDir, 'stream.json', (json) => z.array(SSEStreamItemSchema).parse(json)),
-    livePush: loadValidated(caseDir, 'live-push.json', (json) => LiveBroadcastItemSchema.parse(json)),
+    livePush: loadValidated(caseDir, 'live-push.json', decodeLiveBroadcastItem),
   };
 }

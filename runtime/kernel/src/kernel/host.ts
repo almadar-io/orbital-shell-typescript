@@ -38,7 +38,7 @@ import { base64Standard, systemRandom, type CredentialAdminPort, type SecretPort
 import type { EventRequest, FailureKind, OsError } from '@almadar/core/kernel-wire';
 import type { CallSiteWire, IoAnswerWire, IoRequestWire, KernelGpuHost, KernelModule, Settled, SubstrateFailureWire } from './wire.js';
 import type { OsCompletionEvent, OsCompletionPort, OsHostPort, OsTlsPort } from './os-port.js';
-import { TabHostFailure, type BrowserTabPort } from '@almadar/core';
+import { TabHostFailure, type BrowserTabPort, type ExternalInputRequest } from '@almadar/core';
 
 /** The service caller the kernel carried on its ask, as the viewer a service host reads rows for. */
 function callerViewer(caller: { principal: string; role?: string } | undefined): UserContext | undefined {
@@ -286,6 +286,8 @@ export interface KernelAnswerScope {
   locale?: string;
   entityId?: string;
   onStream?: (item: EventStreamItem) => void;
+  /** The parked dispatch whose asks are being answered: a service it called dispatches back under it, and the kernel refuses a dispatch into the process that dispatch holds. */
+  flight?: number;
 }
 
 /** A program effect's document (a program, an inspection, a catalog) as the JSON it travels as; the one clone left, for documents that are no wire type. */
@@ -339,7 +341,11 @@ async function callService(
     ports.deliverLive({ orbital, trait: site.trait, event: onMessage }, payload, scope.originClientId);
   };
   const call = async (signal?: AbortSignal, outsideRequest?: true): Promise<JsonValue> => {
-    const host = site !== undefined ? ports.servicePorts({ orbital, trait: site.trait }, callerViewer(caller), message) : undefined;
+    const lent = site !== undefined ? ports.servicePorts({ orbital, trait: site.trait }, callerViewer(caller), message) : undefined;
+    const flight = scope.flight;
+    const host = lent !== undefined && flight !== undefined
+      ? { ...lent, dispatchInput: (to: string, sent: Omit<ExternalInputRequest, 'user'>) => lent.dispatchInput(to, { ...sent, askedUnder: flight }) }
+      : lent;
     const context: ServiceCallContext | undefined =
       caller !== undefined || signal !== undefined || host !== undefined || outsideRequest !== undefined
         ? { ...identity, ...(host !== undefined ? { host } : {}), ...(signal !== undefined ? { signal } : {}), ...(outsideRequest !== undefined ? { outsideRequest } : {}) }

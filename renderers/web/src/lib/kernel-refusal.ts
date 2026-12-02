@@ -4,10 +4,6 @@
  * @packageDocumentation
  */
 import { kernelEvaluator } from '@almadar/core';
-import type { RefusalWire } from '@almadar/core/kernel-wire';
 import type { RefusalReader } from '@almadar/shell-runtime/client/EventTransport';
 
-export const kernelRefusalOf: RefusalReader = (status, body) => {
-  const wire: RefusalWire = JSON.parse(kernelEvaluator().refusalOfAnswer(status, body));
-  return wire.sessionEnded ? { sessionEnded: true, reason: wire.reason ?? 'the session ended' } : { sessionEnded: false };
-};
+export const kernelRefusalOf: RefusalReader = (status, body) => kernelEvaluator().refusalOfAnswer(status, body);

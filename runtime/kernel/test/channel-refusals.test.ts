@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { createChannelTransport, serveChannel, type ChannelMessage, type TransportChannel } from '../src/client/channel-transport.js';
-import { SessionEndedError, TransportStatusError, createHttpTransport, type EventTransport } from '../src/client/EventTransport.js';
+import { isJsonObject, type JsonValue } from '@almadar/core';
+import { SESSION_ENDED } from '@almadar/core/kernel-wire';
+import { SessionEndedError, TransportStatusError, createHttpTransport, type EventTransport, type RefusalReader } from '../src/client/EventTransport.js';
+
+const refusalOf: RefusalReader = (_status, body) => {
+  try {
+    const parsed: JsonValue = JSON.parse(body);
+    if (!isJsonObject(parsed) || parsed['code'] !== SESSION_ENDED.code) return {};
+    const ended = parsed['error'];
+    return typeof ended === 'string' ? { ended } : {};
+  } catch {
+    return {};
+  }
+};
 
 function pair(): { view: TransportChannel; host: TransportChannel } {
   const viewListeners: Array<(m: ChannelMessage) => void> = [];
@@ -26,7 +39,7 @@ function hostedBy(send: EventTransport['send']): EventTransport {
     send,
   };
   serveChannel(host, transport, { schemaName: 'App' });
-  return createChannelTransport(view);
+  return createChannelTransport(view, { refusalOf });
 }
 
 const request = { event: 'GO' } as Parameters<EventTransport['send']>[1];
@@ -61,7 +74,7 @@ describe('a refusal crossing the channel', () => {
 
 describe('the http transport', () => {
   const http = (status: number, body: string) =>
-    createHttpTransport({ serverUrl: 'http://host', fetch: async () => new Response(body, { status }) });
+    createHttpTransport({ serverUrl: 'http://host', refusalOf, fetch: async () => new Response(body, { status }) });
 
   it('keeps the error body of a refused resolveRows', async () => {
     const failure = await http(500, '{"error":"bad","code":"X"}').resolveRows?.({ kind: 'rows' } as Parameters<NonNullable<EventTransport['resolveRows']>>[0]).catch((e: Error) => e);

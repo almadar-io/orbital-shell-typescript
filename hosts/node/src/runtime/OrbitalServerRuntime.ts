@@ -568,7 +568,7 @@ export class OrbitalServerRuntime {
             const engine = this.requireKernelEngine();
             if (clientId === undefined) {
               const receive = (item: LiveBroadcastItem): void => {
-                if (engine.liveItemDelivered(item)) message(toPayloadValue(engine.liveFrame(item)));
+                if (engine.liveItemDelivered(item)) message(engine.liveFrame(item));
               };
               this.liveSubscribers.add(receive);
               return () => { this.liveSubscribers.delete(receive); };
@@ -1115,6 +1115,7 @@ export class OrbitalServerRuntime {
       targetTrait: request.targetTrait,
       payload: request.payload ?? {},
       ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+      ...(request.askedUnder !== undefined ? { askedUnder: request.askedUnder } : {}),
     }, onPush);
   }
 

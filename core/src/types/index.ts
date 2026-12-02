@@ -1225,7 +1225,6 @@ export {
   OrbitalRegisterResponseSchema,
   // Live broadcast wire (server → other connected clients)
   type LiveBroadcastItem,
-  LiveBroadcastItemSchema,
 } from "./bus.js";
 export type { EventRequest, EventResponse } from "../generated/kernel-wire.js";
 

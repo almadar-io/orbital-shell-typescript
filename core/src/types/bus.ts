@@ -329,6 +329,8 @@ export type ExternalInputRequest = {
   payload?: EventPayload;
   user?: RawUserClaims;
   entityId?: string;
+  /** Set by the host on a service's dispatch back into the program: the parked dispatch whose asks it answers (`EventRequest.askedUnder`). */
+  askedUnder?: number;
 };
 
 export type EventStreamItem =
@@ -421,45 +423,5 @@ export const OrbitalRegisterResponseSchema: z.ZodType<OrbitalRegisterResponse, o
 // Live broadcast wire (server → other connected clients)
 // ============================================================================
 
-/**
- * One persist-envelope success emit, handed to the live-broadcast sink
- * (`OrbitalServerRuntime.setLiveBroadcastSink`) and relayed to every OTHER
- * connected client. Fired only from the `persist` effect's `emit:{success}`
- * envelope (batch and single-op) — never from the generic emit funnel — so
- * transport layers can fan it out without matching on event names. Promoted
- * from `@almadar/runtime`'s own `LiveBroadcastItem` (canonical per Program
- * A's "converge on the TS runtime" ruling) so `orbital-server`'s `GET
- * /api/events` broadcast mirrors the same shape.
- */
-export interface LiveBroadcastItem {
-  event: string;
-  payload?: EventPayload;
-  source: BusEventSource;
-  /** `clientId` of the request that produced this emit; excluded from delivery by the transport. */
-  originClientId?: string;
-  /** Who it goes to: `peers` (the default; every other connection that may read it) or `origin` (only the connection that made the request). */
-  target?: 'peers' | 'origin';
-  /** Set when the item is a dispatch the host ran on its own: the client folds its response and never runs it again. */
-  dispatch?: LiveHostDispatch;
-}
-
-/** A dispatch the host ran on its own, as a live item carries it (the kernel's `HostDispatch`). */
-export interface LiveHostDispatch {
-  orbitalName: string;
-  request: EventRequest;
-  response: EventResponse;
-}
-
-/** Zod twin of `LiveBroadcastItem`. Third type param `object`, see `BusEventSourceSchema`. */
-export const LiveBroadcastItemSchema: z.ZodType<LiveBroadcastItem, object> = z.object({
-  event: z.string(),
-  payload: EventPayloadSchema.optional(),
-  source: BusEventSourceSchema,
-  originClientId: z.string().optional(),
-  target: z.enum(['peers', 'origin']).optional(),
-  dispatch: z.object({
-    orbitalName: z.string(),
-    request: z.custom<EventRequest>((v) => JsonValueSchema.safeParse(v).success),
-    response: z.custom<EventResponse>((v) => JsonValueSchema.safeParse(v).success && isEventResponse(JsonValueSchema.parse(v))),
-  }).optional(),
-});
+/** One live item (the kernel's `LiveBroadcastItem`), read with the generated `decodeLiveBroadcastItem`. */
+export type { LiveBroadcastItem, HostDispatch as LiveHostDispatch } from "../generated/kernel-wire.js";

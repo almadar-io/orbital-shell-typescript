@@ -501,17 +501,18 @@ function DateTime24Field({ id, name, label, value, required, disabled, onChange 
   disabled: boolean;
   onChange: (iso: string) => void;
 }): React.ReactElement {
+  const { t } = useTranslate();
   const parts = LOCAL_PARTS.exec(toDateTimeInputValue(value === null || value === undefined || typeof value === 'object' ? undefined : String(value)));
   const [day, setDay] = React.useState(parts?.[1] ?? '');
   const [time, setTime] = React.useState(parts?.[2] ?? '');
-  const commit = (d: string, t: string) => {
-    if (d !== '' && CLOCK_24.test(t)) onChange(fromDateTimeInputValue(`${d}T${t}`));
+  const commit = (d: string, clock: string) => {
+    if (d !== '' && CLOCK_24.test(clock)) onChange(fromDateTimeInputValue(`${d}T${clock}`));
   };
   return (
     <HStack gap="sm" align="center">
       <Input id={id} name={name} type="date" aria-label={`${label} date`} required={required} disabled={disabled} value={day}
         onChange={(e) => { setDay(e.target.value); commit(e.target.value, time); }} />
-      <Input type="text" inputMode="numeric" aria-label={`${label} time`} placeholder="HH:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required={required} disabled={disabled} value={time}
+      <Input type="text" inputMode="numeric" aria-label={`${label} time`} placeholder={t('form.timePlaceholder')} pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required={required} disabled={disabled} value={time}
         onChange={(e) => { setTime(e.target.value); commit(day, e.target.value); }} />
     </HStack>
   );

@@ -20,8 +20,10 @@ import type {
   GuardOutcomeWire,
   MutationOpWire,
   MutationVerdictWire,
+  RefusalWire,
   RowBindingWire,
 } from './generated/kernel-wire';
+import { decodeRefusalWire } from './generated/kernel-wire';
 import type { VocabularyPack } from './i18n/index';
 import { setOwn } from './types/own-key';
 import type { EntityRow, EventPayload, HostAskCompletion, JsonObject, JsonValue, OrbitalSchema, SExpr } from './types/index';
@@ -63,6 +65,7 @@ export interface KernelEvaluatorExports {
   resolveRowBinding(term: string, bindingsJson: string): string;
   eventWires(schemaJson: string): string;
   validatePacks(packsJson: string): void;
+  refusalOfAnswer(status: number, body: string): string;
   expandFxLayer(layerJson: string, epochNowMs: number, dimension: string, tileWidth: number): string;
   resolveFxView(itemJson: string, presetsJson?: string): string;
   fxLifecycle(viewJson: string, epochNowMs: number, tickMs: number): string;
@@ -124,6 +127,8 @@ export interface KernelEvaluator {
   eventWires(schema: OrbitalSchema): EventWire[];
   /** The kernel's verdict on a set of language packs: returns when every pack loads, else throws the refusal naming each pack, section and word. */
   validatePacks(packs: readonly LanguagePackWire[]): void;
+  /** A host's refused answer as the kernel reads it (EXEC-DIST-9): whether it ends the session, and the host's text. */
+  refusalOfAnswer(status: number, body: string): RefusalWire;
   /** Pure world FX paint descriptors at the host's epoch paint clock. */
   expandFxLayer(layerJson: string, epochNowMs: number, dimension: '2d' | '3d', tileWidth: number): string;
   resolveFxView(itemJson: string, presetsJson?: string): string;
@@ -208,6 +213,9 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     },
     validatePacks(packs) {
       kernel.validatePacks(JSON.stringify(packs));
+    },
+    refusalOfAnswer(status, body) {
+      return decodeRefusalWire(JSON.parse(kernel.refusalOfAnswer(status, body)));
     },
     expandFxLayer(layerJson, epochNowMs, dimension, tileWidth) {
       return kernel.expandFxLayer(layerJson, epochNowMs, dimension, tileWidth);
@@ -313,6 +321,7 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     resolveRowBinding: (term, bindings) => kernel().resolveRowBinding(term, bindings),
     eventWires: (schemaJson) => kernel().eventWires(schemaJson),
     validatePacks: (packsJson) => kernel().validatePacks(packsJson),
+    refusalOfAnswer: (status, body) => kernel().refusalOfAnswer(status, body),
     expandFxLayer: (layer, epoch, dimension, tileWidth) => kernel().expandFxLayer(layer, epoch, dimension, tileWidth),
     resolveFxView: (item, presets) => kernel().resolveFxView(item, presets),
     fxLifecycle: (view, epoch, tickMs) => kernel().fxLifecycle(view, epoch, tickMs),

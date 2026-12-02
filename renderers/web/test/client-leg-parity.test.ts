@@ -29,7 +29,7 @@ type ReplayStep =
   | { kind: 'host' };
 interface ReplayCase { carrying: ReplayStep[]; stateful: ReplayStep[] }
 
-const replayPath = fileURLToPath(new URL('../../../../orbital-core/crates/runtime/tests/exec_dist/client_legs/web-replay.json', import.meta.url));
+const replayPath = fileURLToPath(new URL('./fixtures/web-replay.json', import.meta.url));
 
 function readReplay(): Record<string, ReplayCase> {
   return JSON.parse(readFileSync(replayPath, 'utf8'));
@@ -71,7 +71,7 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
     hostDispatchMode: () => JSON.stringify('persistedAwaited'),
     registerLazy: refuse, leaveMount: refuse, installGpu: refuse, dispatchHeld: refuse, dropHeldPayload: refuse,
     // The transcription records the legs `remount` reseeds; the empty `$MOUNT` and the `$FRAMES` leg are the kernel's fixed shape.
-    ...kernelPlans((seedsJson: string) => (seedsJson === '[]' ? JSON.stringify({ event: '', mount: [], framesProtocol: 2 }) : JSON.stringify(take(reseeds, 'reseed legs')))),
+    ...kernelPlans((seedsJson: string) => (seedsJson === '[]' ? JSON.stringify({ event: '', mount: [], framesProtocol: 2, clientId: CLIENT }) : JSON.stringify(take(reseeds, 'reseed legs')))),
     framesResync: () => undefined,
     deliverEmitToListeners: refuse, deliverOriginEmit: refuse, framesSince: refuse, restore: refuse,
     tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse,
@@ -82,6 +82,9 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
     enter: refuse, leave: refuse, setTraitOnScreen: refuse, seed: refuse, free: refuse,
   };
 }
+
+/** The client the native replay plans for (exec_dist::client_leg_parity `CLIENT`): the kernel names it on every leg. */
+const CLIENT = 'tab';
 
 async function replay(steps: readonly ReplayStep[], carriesCircuitState: boolean): Promise<Sent[]> {
   const sent: Sent[] = [];

@@ -7,7 +7,6 @@ export * from '@almadar/shell-runtime/effects/in-flight-calls';
 export * from '@almadar/shell-runtime/kernel/os-port';
 export * from '@almadar/shell-runtime/kernel/os-fetch-port';
 export * from './kernel/kv-web.js';
-export * from '@almadar/shell-runtime/kernel/lane';
 export * from './kernel/engine.js';
 export * from './kernel/host.js';
 export * from '@almadar/shell-runtime/kernel/program-effects';

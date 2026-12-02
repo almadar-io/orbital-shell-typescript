@@ -7,7 +7,7 @@
  * registered schema and stamps its name on every send.
  */
 import { describe, it, expect } from 'vitest';
-import { noSessionEnd } from '../src/test-support/refusal.js';
+import { endsOnSessionEnded, noSessionEnd } from '../src/test-support/refusal.js';
 import type { OrbitalSchema } from '@almadar/core';
 import { createHttpTransport, SessionEndedError, TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
 import { blobs, FRAMED_MEDIA_TYPE, handedJson, isBlobMarker } from '@almadar/shell-runtime/kernel/blobs';
@@ -34,7 +34,7 @@ describe('createHttpTransport — an ended session', () => {
       if (String(url).endsWith('/register')) return new Response(JSON.stringify({ success: true, topology: 'stateful' }));
       return new Response(JSON.stringify(body), { status });
     }) as typeof fetch;
-    return createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'http://x/api/orbitals', fetch: fetchStub });
+    return createHttpTransport({ refusalOf: endsOnSessionEnded, serverUrl: 'http://x/api/orbitals', fetch: fetchStub });
   };
 
   it('throws SessionEndedError when the host answers SESSION_ENDED, so the client re-mounts with its frames', async () => {

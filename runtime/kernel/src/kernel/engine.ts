@@ -3,10 +3,10 @@
  * (`@almadar/kernel`, WebAssembly) decides every execution step; this host answers the I/O it asks for
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
-import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, LiveBroadcastItemSchema, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
+import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
 import type { ProgramSurface } from '@almadar/core/kernel-wire';
 
-import { decodeAnswer, decodeDueTicks, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse } from './decode.js';
+import { decodeAnswer, decodeDueTicks, decodeLiveItems, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse } from './decode.js';
 import { answerRequest, declareCapabilities, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { OsCompletionEvent } from './os-port.js';
 import type { FiredByOrbital, IoReplyWire, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
@@ -230,7 +230,7 @@ export class KernelEngine {
 
   /** Every item queued since the window opened, in first-arrival order; the window closes. */
   flushTickRelay(): LiveBroadcastItem[] {
-    return LiveBroadcastItemSchema.array().parse(JSON.parse(this.handle.flushTickRelay()));
+    return decodeLiveItems(this.handle.flushTickRelay());
   }
 
   /** The live items a request's response makes for the connection `clientId`: its persisted rows and the program-wide emits a browser listens to (EXEC-DIST-9). */
@@ -490,7 +490,7 @@ export class KernelEngine {
         let replies: IoReplyWire[];
         try {
           replies = await Promise.all(
-            requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, scope) })),
+            requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, { ...scope, flight }) })),
           );
         } catch (error) {
           handle.abandon(flight);

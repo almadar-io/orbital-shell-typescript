@@ -86,7 +86,7 @@ describe('credentialConnect on the node host', () => {
     expect(down).toMatchObject({ error: { kind: 'transport' } });
     expect(store.resolve('DRIVE', 'u1')).toBeUndefined();
     const bare = await answerRequest(ports(undefined), { kind: 'credentialConnect', grant: GRANT }, { orbital: 'Main' });
-    expect(bare).toMatchObject({ result: { error: { kind: 'unavailable' } } });
+    expect(bare).toEqual({ kind: 'unprovided' });
   });
 });
 

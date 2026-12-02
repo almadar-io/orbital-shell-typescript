@@ -224,7 +224,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
         ) : null}
         {inspected !== null ? (
           <div
-            className="pointer-events-none fixed z-30 rounded-sm border-2 border-primary bg-primary/10"
+            className="pointer-events-none fixed z-30 rounded-sm ring-2 ring-primary bg-primary/10"
             style={{ left: inspected.rect.left, top: inspected.rect.top, width: inspected.rect.width, height: inspected.rect.height }}
           >
             <span className="absolute -top-6 left-0 rounded-sm bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground" data-annotated-inspect="">
@@ -269,7 +269,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
         {draftPin !== undefined ? (
           <div
             className={cn(
-              'absolute z-30 w-80 max-w-[90%] rounded-lg border bg-card p-3 text-card-foreground shadow-elevation-popover',
+              'absolute z-30 w-80 max-w-[90%] rounded-md border bg-card p-3 text-card-foreground shadow-elevation-popover',
               (draftPin.x ?? 0) > 55 ? '-translate-x-full -ml-5' : 'ml-5',
               (draftPin.y ?? 0) > 60 ? '-translate-y-full' : '',
             )}

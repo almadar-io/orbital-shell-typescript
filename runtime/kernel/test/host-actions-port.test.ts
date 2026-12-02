@@ -53,9 +53,9 @@ describe('renderer-neutral audio and sign-out asks (twin of the Rust substrate-a
 
   it('control: a host with no audio or sign-out refuses each ask by name instead of doing nothing', async () => {
     const refused = await answerRequest(ports(), ask('audio/play-sound', [step]), scope);
-    expect(refused).toEqual({ kind: 'substrate', result: { error: { message: 'no host audio is configured for audio/play-sound', errors: [{ kind: 'unavailable', message: 'no host audio is configured for audio/play-sound' }] } } });
+    expect(refused).toEqual({ kind: 'unprovided' });
     const noSignOut = await answerRequest(ports({ audio: () => undefined }), ask('auth/sign-out'), scope);
-    expect(noSignOut).toEqual({ kind: 'substrate', result: { error: { message: 'no host sign-out is configured for auth/sign-out', errors: [{ kind: 'unavailable', message: 'no host sign-out is configured for auth/sign-out' }] } } });
+    expect(noSignOut).toEqual({ kind: 'unprovided' });
   });
 
   it('no_host_failure: a kernel-found no-host failure carries kind unavailable (G-CROSS-600)', async () => {
@@ -87,9 +87,9 @@ describe('a client host answers a `host-ask` client effect with the same actions
   });
 
   it('control: an ask the host cannot answer, or answers badly, is refused by name', async () => {
-    expect(await performHostAsk(undefined, 'auth/sign-out', [])).toEqual({ error: 'no host sign-out is configured for auth/sign-out' });
-    expect(await performHostAsk({}, 'audio/stop-music', [500])).toEqual({ error: 'no host audio is configured for audio/stop-music' });
-    expect(await performHostAsk({ audio: () => undefined }, 'browser/clipboard-write', ['x'])).toEqual({ error: 'no host action is configured for browser/clipboard-write' });
+    expect(await performHostAsk(undefined, 'auth/sign-out', [])).toEqual({ unprovided: true });
+    expect(await performHostAsk({}, 'audio/stop-music', [500])).toEqual({ unprovided: true });
+    expect(await performHostAsk({ audio: () => undefined }, 'browser/clipboard-write', ['x'])).toEqual({ unprovided: true });
     expect(await performHostAnswer({}, 'browser/clipboard-write', ['x'])).toEqual({ unprovided: 'browser/clipboard-write' });
     expect(await performHostAnswer({}, 'kv/get', ['s', 'k'])).toEqual({ unprovided: 'kv/get' });
     expect(await performHostAsk({ signOut: () => { throw new Error('offline'); } }, 'auth/sign-out', [])).toEqual({ error: 'offline' });

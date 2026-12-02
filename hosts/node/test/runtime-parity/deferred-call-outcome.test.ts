@@ -115,12 +115,15 @@ function gatedRuntime(outcome: 'resolve' | 'reject' = 'resolve') {
   return { runtime, release, dispatched, arrived };
 }
 
+const mountTab = (runtime: OrbitalServerRuntime, orbital: string) => runtime.processOrbitalEvent(orbital, { event: 'INIT', clientId: 'tab-1', mount: [] });
+
 const rendered = (texts: unknown[] | undefined) => (texts ?? []).flatMap((e) => (Array.isArray(e) && e[0] === 'render-ui' ? [(e[2] as { content?: string }).content] : []));
 
 describe('a call in a follow-on step', () => {
   it('a listener\'s call does not hold the request; its outcome arrives as its own dispatch', async () => {
     const { runtime, release, dispatched, arrived } = gatedRuntime();
     await runtime.register(schema());
+    await mountTab(runtime, 'App');
     const response = await runtime.processOrbitalEvent('App', { event: 'SUBMIT', targetTrait: 'Starter', clientId: 'tab-1' });
     expect(response.states).toMatchObject({ Starter: 'started', Helper: 'asking' });
     expect(dispatched).toEqual([]);
@@ -136,6 +139,7 @@ describe('a call in a follow-on step', () => {
     const live: LiveBroadcastItem[] = [];
     runtime.setLiveBroadcastSink((item) => { live.push(item); });
     await runtime.register(schema());
+    await mountTab(runtime, 'App');
     await runtime.processOrbitalEvent('App', { event: 'SUBMIT', targetTrait: 'Starter', clientId: 'tab-1' });
     release();
     await arrived;
@@ -148,6 +152,7 @@ describe('a call in a follow-on step', () => {
   it('the calling trait\'s own next step is a follow-on too', async () => {
     const { runtime, release, dispatched, arrived } = gatedRuntime();
     await runtime.register(schema());
+    await mountTab(runtime, 'App');
     const response = await runtime.processOrbitalEvent('App', { event: 'GO', targetTrait: 'Chain', clientId: 'tab-1' });
     expect(response.states).toMatchObject({ Chain: 'building' });
     expect(rendered(response.clientEffectsByTrait?.map((e) => e.effect))).toContain('building');
@@ -159,6 +164,7 @@ describe('a call in a follow-on step', () => {
   it('control: a request\'s own call still answers in that request', async () => {
     const { runtime, release, dispatched } = gatedRuntime();
     await runtime.register(schema());
+    await mountTab(runtime, 'App');
     let answered = false;
     const pending = runtime.processOrbitalEvent('App', { event: 'ASK', targetTrait: 'Helper', clientId: 'tab-1' }).then((r) => { answered = true; return r; });
     await new Promise((r) => setTimeout(r, 10));
@@ -172,6 +178,7 @@ describe('a call in a follow-on step', () => {
   it('edge: a failed follow-on call arrives as its failure event', async () => {
     const { runtime, release, dispatched, arrived } = gatedRuntime('reject');
     await runtime.register(schema());
+    await mountTab(runtime, 'App');
     await runtime.processOrbitalEvent('App', { event: 'SUBMIT', targetTrait: 'Starter', clientId: 'tab-1' });
     release();
     await arrived;
@@ -182,6 +189,7 @@ describe('a call in a follow-on step', () => {
   it('edge: a cancelled keyed follow-on call arrives as its cancelled event', async () => {
     const { runtime, dispatched, arrived } = gatedRuntime();
     await runtime.register(schema());
+    await mountTab(runtime, 'App');
     const response = await runtime.processOrbitalEvent('App', { event: 'GO', targetTrait: 'Keyed', clientId: 'tab-1' });
     expect(response.states).toMatchObject({ Keyed: 'building' });
     await runtime.processOrbitalEvent('App', { event: 'STOP', targetTrait: 'Keyed', clientId: 'tab-1' });
@@ -196,6 +204,7 @@ describe('a call in a follow-on step', () => {
     const gate = new Promise<void>((r) => { release = r; });
     const runtime = new OrbitalServerRuntime({ debug: false, effectHandlers: { callService: async () => { await gate; return { answer: 1 }; } } });
     await runtime.register(schema());
+    await mountTab(runtime, 'App');
     let answered = false;
     const pending = runtime.processOrbitalEvent('App', { event: 'SUBMIT', targetTrait: 'Starter', clientId: 'tab-1' }).then((r) => { answered = true; return r; });
     await new Promise((r) => setTimeout(r, 10));
@@ -212,6 +221,7 @@ describe('a call in a follow-on step', () => {
     const dispatched: HostDispatchItem[] = [];
     runtime.setHostDispatchSink((item) => { dispatched.push(item); });
     await runtime.register(storeDriverSchema());
+    await mountTab(runtime, 'Rows');
     await runtime.processOrbitalEvent('Rows', { event: 'SUBMIT', targetTrait: 'Starter', clientId: 'tab-1' });
     release();
     await new Promise((r) => setTimeout(r, 100));

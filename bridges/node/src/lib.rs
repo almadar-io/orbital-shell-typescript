@@ -803,6 +803,12 @@ pub fn fx_hash01(seed: String, salt: u32) -> f64 {
     api::fx_hash01(&seed, salt)
 }
 
+/// A host's refused answer as the kernel reads it (`RefusalWire` as JSON): whether it ends the session, and why.
+#[napi]
+pub fn refusal_of_answer(status: u32, body: String) -> napi::Result<String> {
+    api::refusal_of_answer(u16::try_from(status).map_err(js)?, &body).map_err(js)
+}
+
 #[napi]
 pub fn evaluate_many(context_json: String, expressions_json: String) -> napi::Result<String> {
     api::evaluate_many(&context_json, &expressions_json).map_err(js)

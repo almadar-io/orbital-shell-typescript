@@ -5,13 +5,14 @@ import {
   decodeHeldGpuCompletion,
   decodeIoAnswerWire,
   decodeIoRequestWire,
+  decodeLiveBroadcastItem,
   decodeNextWire,
   decodeResolveProgressWire,
   decodeServerProgressWire,
 } from '@almadar/core/kernel-wire';
 import type { EventResponse, JsonValue } from '@almadar/core';
 import type { FiredByOrbital, IoAnswerWire, NextWire, ResolveProgressWire, ServerProgressWire } from './wire.js';
-import type { HeldGpuCompletion } from '@almadar/core/kernel-wire';
+import type { HeldGpuCompletion, LiveBroadcastItem } from '@almadar/core/kernel-wire';
 
 export { decodeIoRequestWire as decodeRequest };
 
@@ -39,6 +40,12 @@ export function decodeNext(json: string): NextWire | null {
 
 export function decodeResolveProgress(json: string): ResolveProgressWire {
   return decodeResolveProgressWire(JSON.parse(json));
+}
+
+export function decodeLiveItems(json: string): LiveBroadcastItem[] {
+  const value: JsonValue = JSON.parse(json);
+  if (!Array.isArray(value)) throw new Error('flushTickRelay: the kernel answered a non-list');
+  return value.map(decodeLiveBroadcastItem);
 }
 
 export function decodeDueTicks(json: string): FiredByOrbital {

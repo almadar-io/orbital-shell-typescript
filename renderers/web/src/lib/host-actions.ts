@@ -138,7 +138,7 @@ const audioStreams = new Map<string, () => void>();
 
 function streamAudioIn(args: readonly JsonValue[], completion: HostAskCompletion, dispatch: HostAskDispatch | undefined): void {
   const { key, onMessage, trait } = completion;
-  const entity = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
+  const entity: EventPayload = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
   const answer = (outcome: { ok: JsonObject } | { error: string; kind: HostAskFailureKind }): void => {
     const returned = kernelEvaluator().hostAskRoute(completion, outcome);
     if (returned !== null && dispatch !== undefined) void dispatch(returned.trait, returned.event, { ...returned.payload, ...entity }).catch((error: Error) => log.error('audio-in answer failed', { trait, key, error: error.message }));
@@ -182,7 +182,7 @@ function returnOutcome(completion: HostAskCompletion | undefined, dispatch: Host
 
 function streamVideoDecode(args: readonly JsonValue[], completion: HostAskCompletion, dispatch: HostAskDispatch | undefined): void {
   const { key, onMessage, trait } = completion;
-  const entity = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
+  const entity: EventPayload = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
   if (key === undefined || onMessage === undefined || dispatch === undefined) return returnOutcome(completion, dispatch, { error: 'os/video-decode streams only with a key, an onMessage route and a dispatch', kind: 'invalid' });
   if (videoDecoders.has(key)) return returnOutcome(completion, dispatch, { error: `key ${key} already has a video decoder open`, kind: 'invalid' });
   const config = args[0];

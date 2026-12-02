@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 
+import type { RefusalWire } from '@almadar/core/kernel-wire';
 import { createLogger } from '@almadar/logger';
 import { blobs, FRAMED_MEDIA_TYPE, markHanded } from '../kernel/blobs.js';
 import {
@@ -392,8 +393,8 @@ function parseRefusal(text: string): RefusalBody | undefined {
   }
 }
 
-/** The kernel's reading of a host's refused answer (`RefusalWire`): `refusalOfAnswer` of `@almadar/kernel`, parsed. */
-export type RefusalReader = (status: number, body: string) => { sessionEnded: false } | { sessionEnded: true; reason: string };
+/** The kernel's reading of a host's answer (`RefusalWire`): `ended` holds the host's text when the answer ends the session. */
+export type RefusalReader = (status: number, body: string) => RefusalWire;
 
 export interface HttpTransportOptions {
   serverUrl: string;
@@ -525,7 +526,7 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
       }
       const text = await res.text();
       const refusal = options.refusalOf(res.status, text);
-      if (refusal.sessionEnded) throw new SessionEndedError(refusal.reason);
+      if (refusal.ended !== undefined) throw new SessionEndedError(refusal.ended);
       // std-http-dispatch.lolo:203 answers 403 with the EventResponse as its body (an input the host refuses); every other non-2xx is an `{ error, code }` body.
       if (!res.ok && res.status !== 403) throw new TransportStatusError(res.status, text);
       let body: EventResponse;

@@ -53,6 +53,14 @@ function scripted(log: string[], service = false): KernelModule {
       return JSON.stringify({ status: 'done', rows: rows.filter((r) => reference.ids.includes(String(r.id))), total: rows.length });
     }
     abandon(flight: number): boolean { log.push(`abandon ${flight}`); return true; }
+    resolveReady(): boolean { throw new Error('not used by this test'); }
+    liveItems(): string { throw new Error('not used by this test'); }
+    liveItemsCompletion(): string { throw new Error('not used by this test'); }
+    liveFrame(): string { throw new Error('not used by this test'); }
+    liveAdmit(): boolean { throw new Error('not used by this test'); }
+    liveKept(): number { throw new Error('not used by this test'); }
+    liveNext(): string { throw new Error('not used by this test'); }
+    liveResume(): number { throw new Error('not used by this test'); }
     installGpu(): void { throw new Error('not used by this test'); }
     answerGpu(): Promise<string> { throw new Error('not used by this test'); }
     dropHeldPayload(): boolean { throw new Error('not used by this test'); }
@@ -63,7 +71,11 @@ function scripted(log: string[], service = false): KernelModule {
     routeMounts(_routePath: string): string { return '[]'; }
     pageCircuit(_page?: string, _route?: string): string { throw new Error('not used by this test'); }
     contractQuery(_queryJson: string): string { return 'null'; }
-    startAs(orbital: string, request: string, _input: boolean, _wire: boolean): string { return this.start(orbital, request); }
+    startAs(orbital: string, request: string, _input: boolean, _wire: boolean): string {
+      const asker: number | undefined = JSON.parse(request).askedUnder;
+      if (asker !== undefined && this.held && asker === 1) throw new Error(`DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #${asker}'s host asks runs in the process that dispatch holds until this answer: it would wait on itself (EXEC-CONC-2)`);
+      return this.start(orbital, request);
+    }
     start(_orbital: string, request: string): string {
       if (this.held) {
         log.push(`queue ${JSON.parse(request).event}`);
@@ -169,18 +181,22 @@ it('reads the canonical ordered stream before another dispatch starts; plain cal
 });
 
 
-it('refuses a service reentering its parked turn instead of waiting on itself', async () => {
+it('refuses a service dispatching back into the process its parked dispatch holds instead of waiting on itself', async () => {
   const log: string[] = [];
   const base = ports(untouchedPersistence());
+  let engine: KernelEngine | undefined;
   const host: KernelHostPorts = {
     ...base,
-    servicePorts: (caller, user, message) => ({ ...base.servicePorts(caller, user, message), dispatchInput: async () => { throw new Error('should not reach dispatch'); } }),
+    servicePorts: (caller, user, message) => ({ ...base.servicePorts(caller, user, message), dispatchInput: async (orbital, request) => {
+      if (engine === undefined) throw new Error('the engine is not open');
+      return engine.evaluate(orbital, request, { orbital });
+    } }),
     callService: async (_service, _method, _args, context) => {
       await context?.host?.dispatchInput('Main', { targetTrait: 'Worker', event: 'AGAIN' });
       return null;
     },
   };
-  const engine = new KernelEngine(scripted(log, true), '{}', host);
+  engine = new KernelEngine(scripted(log, true), '{}', host);
   await engine.evaluate('Main', { event: 'ASK' }, { orbital: 'Main' });
-  expect(log).toEqual(['start ASK', 'resume', 'dispatch #1 (ASK) is parked holding the dispatch lane on this thread; resume or drop it before starting another dispatch']);
+  expect(log).toEqual(['start ASK', 'resume', "DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #1's host asks runs in the process that dispatch holds until this answer: it would wait on itself (EXEC-CONC-2)"]);
 });

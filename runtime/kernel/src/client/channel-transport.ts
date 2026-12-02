@@ -108,7 +108,7 @@ export function createChannelTransport(channel: TransportChannel, options: Chann
 
 function rebuildRefusal(refusal: ChannelRefusal, refusalOf: RefusalReader): Error {
   const read = refusalOf(refusal.status, JSON.stringify({ error: refusal.error, ...(refusal.code !== undefined ? { code: refusal.code } : {}) }));
-  if (read.sessionEnded) return new SessionEndedError(read.reason);
+  if (read.ended !== undefined) return new SessionEndedError(read.ended);
   return new TransportStatusError(refusal.status, JSON.stringify({ error: refusal.error, ...(refusal.code !== undefined ? { code: refusal.code } : {}) }));
 }
 
