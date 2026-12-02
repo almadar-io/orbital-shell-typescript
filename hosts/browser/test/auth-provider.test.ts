@@ -49,7 +49,7 @@ describe('the set-password hook on a Firebase surface', () => {
 
   it('Firebase mails no set-password links, so none is recognised and completing one is refused by code', async () => {
     const auth = await connectAuth({ appName: 'set-password-test', apiKey: 'k', projectId: 'p', persistence: 'memory' });
-    expect(auth.isSetPasswordLink(setLink)).toBe(false);
+    expect(auth.setPasswordLinkEmail(setLink)).toBeNull();
     await expect(auth.completePasswordSet('a@b.c', setLink, 'new-pw')).rejects.toMatchObject({ code: 'auth/operation-not-allowed' });
   });
 });

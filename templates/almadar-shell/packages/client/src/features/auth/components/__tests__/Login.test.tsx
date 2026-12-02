@@ -13,7 +13,7 @@ vi.mock('../../AuthContext', () => ({
     signUpWithEmail: () => Promise.resolve(),
     signInWithEmailLink: () => Promise.resolve(),
     isSignInWithEmailLink: () => false,
-    isSetPasswordLink: () => false,
+    setPasswordLinkEmail: () => null,
     completePasswordSet: () => Promise.resolve(),
     clearError: () => undefined,
   }),

@@ -32,7 +32,7 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
     signUpWithEmail,
     signInWithEmailLink,
     isSignInWithEmailLink,
-    isSetPasswordLink,
+    setPasswordLinkEmail,
     completePasswordSet,
     clearError,
   } = useAuthContext();
@@ -49,11 +49,12 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
   }, [user, navigate, navState]);
 
   useEffect(() => {
-    if (!settingPassword && isSetPasswordLink(window.location.href)) {
+    const linkEmail = settingPassword ? null : setPasswordLinkEmail(window.location.href);
+    if (linkEmail !== null) {
       setSettingPassword(true);
-      setEmailForLinkCompletion(window.localStorage.getItem(EMAIL_FOR_SIGN_IN_KEY) ?? '');
+      setEmailForLinkCompletion(linkEmail);
     }
-  }, [isSetPasswordLink, settingPassword]);
+  }, [setPasswordLinkEmail, settingPassword]);
 
   // Check if user is returning from email link
   useEffect(() => {

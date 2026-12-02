@@ -18,7 +18,7 @@ vi.mock('../../AuthContext', () => ({
     signUpWithEmail: () => Promise.resolve(),
     signInWithEmailLink,
     isSignInWithEmailLink: (link: string) => link === SIGN_IN_LINK,
-    isSetPasswordLink: (link: string) => link === SET_LINK,
+    setPasswordLinkEmail: (link: string) => (link === SET_LINK ? 'a@b.c' : null),
     completePasswordSet,
     clearError: () => undefined,
   }),
@@ -44,10 +44,10 @@ afterEach(() => {
 });
 
 describe('Login on a set-password link', () => {
-  it('asks for the email and a new password, and completes the link with them', async () => {
+  it('fills in the email the link names, asks for a new password, and completes the link with them', async () => {
     at(SET_LINK);
     expect(screen.getByText('Set a new password')).toBeTruthy();
-    fireEvent.change(screen.getByPlaceholderText('Enter your email'), { target: { value: 'a@b.c' } });
+    expect(screen.getByPlaceholderText('Enter your email')).toHaveProperty('value', 'a@b.c');
     fireEvent.change(screen.getByPlaceholderText('New password'), { target: { value: 'new-pw' } });
     fireEvent.click(screen.getByText('Set password and sign in'));
     await waitFor(() => expect(completePasswordSet).toHaveBeenCalledWith('a@b.c', SET_LINK, 'new-pw'));

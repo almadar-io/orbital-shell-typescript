@@ -58,6 +58,18 @@ describe('issuer sign-in endpoints', () => {
     expect(await auth.currentUid()).toBeNull();
   });
 
+  it('a declared issuer error reads as a sentence a person can act on', async () => {
+    const h = harness([{ status: 401, body: { error: 'wrong-credentials' } }, { status: 409, body: { error: 'email-taken' } }]);
+    const auth = h.make();
+    await expect(auth.signInWithEmail('a@b.c', 'x')).rejects.toMatchObject({ code: 'auth/invalid-credential', message: 'Wrong email or password.' });
+    await expect(auth.signUpWithEmail('a@b.c', 'pw', 'Ann')).rejects.toMatchObject({ code: 'auth/email-already-in-use', message: 'An account with this email already exists.' });
+  });
+
+  it('CONTROL: an error the issuer does not declare keeps its route, status and name', async () => {
+    const h = harness([{ status: 500, body: { error: 'store' } }]);
+    await expect(h.make().signInWithEmail('a@b.c', 'x')).rejects.toMatchObject({ code: 'auth/internal-error', message: '/v1/password/sign-in answered 500: store' });
+  });
+
   it('email link: send, then complete from a link, then strip the params from the page URL', async () => {
     const h = harness([{ status: 200, body: { sent: true } }, { status: 200, body: answer(1) }]);
     const replaced: string[] = [];
@@ -75,7 +87,13 @@ describe('issuer sign-in endpoints', () => {
     const auth = harness([]).make();
     expect(auth.isSignInWithEmailLink('https://app.test/p?email=a%40b.c')).toBe(false);
     expect(auth.isSignInWithEmailLink('https://app.test/p?authCode=c&email=a%40b.c&set=1')).toBe(false);
-    expect(auth.isSetPasswordLink('https://app.test/p?authCode=c&email=a%40b.c&set=1')).toBe(true);
+    expect(auth.setPasswordLinkEmail('https://app.test/p?authCode=c&email=a%40b.c&set=1')).toBe('a@b.c');
+  });
+
+  it('control: a sign-in link, or a set=1 link with no code, names no set-password email', () => {
+    const auth = harness([]).make();
+    expect(auth.setPasswordLinkEmail('https://app.test/p?authCode=c&email=a%40b.c')).toBeNull();
+    expect(auth.setPasswordLinkEmail('https://app.test/p?email=a%40b.c&set=1')).toBeNull();
   });
 
   it('set-password completion posts the code and password and signs in', async () => {

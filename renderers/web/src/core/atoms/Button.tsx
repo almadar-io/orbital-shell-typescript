@@ -252,7 +252,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const classes = cn(
-      "relative inline-flex items-center justify-center gap-2",
+      "relative inline-flex items-center justify-center gap-2 whitespace-nowrap",
       "font-medium",
       "rounded-interactive interactive-border",
       "cursor-pointer",

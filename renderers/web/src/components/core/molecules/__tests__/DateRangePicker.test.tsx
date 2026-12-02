@@ -25,7 +25,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 describe('DateRangePicker presets', () => {
     it('renders the built-in token presets by default', () => {
         renderWithProvider(<DateRangePicker />);
-        for (const label of ['Last 7 days', 'Last 30 days', 'This Month', 'This Quarter', 'YTD']) {
+        for (const label of ['Last 7 days', 'Last 30 days', 'This month', 'This quarter', 'Year to date']) {
             expect(screen.getByText(label)).toBeTruthy();
         }
     });

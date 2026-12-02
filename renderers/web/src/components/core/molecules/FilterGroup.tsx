@@ -80,7 +80,7 @@ export interface FilterDefinition {
   max?: number;
   /** Step increment for numberrange filters */
   step?: number;
-  /** Shown in the bar itself; every other filter sits behind the Filters button */
+  /** Shown in the bar itself (the first three primaries); every other filter sits behind the Filters button */
   primary?: boolean;
 }
 
@@ -632,6 +632,9 @@ const keysOf = (filter: FilterDefinition): readonly string[] =>
 /** Below the md breakpoint of its own container, the bar puts every filter behind the button. */
 const NARROW_BAR_PX = nativeTokens.breakpoints.md;
 
+/** At most this many primary filters sit in the bar (UI guidelines §2 Hick); later primaries go behind the button. */
+const MAX_INLINE_FILTERS = 3;
+
 interface FilterToolbarProps {
   filters: readonly FilterDefinition[];
   selectedValues: Record<string, string>;
@@ -656,8 +659,8 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
   const width = useContainerWidth(barRef);
   const [panelOpen, setPanelOpen] = useState(false);
   const narrow = width !== null && width > 0 && width < NARROW_BAR_PX;
-  const inline = narrow ? [] : filters.filter((f) => f.primary === true);
-  const behind = narrow ? filters : filters.filter((f) => f.primary !== true);
+  const inline = narrow ? [] : filters.filter((f) => f.primary === true).slice(0, MAX_INLINE_FILTERS);
+  const behind = filters.filter((f) => !inline.includes(f));
   const behindActive = behind.filter((f) => keysOf(f).some((k) => selectedValues[k] !== undefined)).length;
 
   const chips = filters.flatMap((filter) =>
