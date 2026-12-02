@@ -678,6 +678,11 @@ nearest?: boolean,
  */
 indexes?: IndexRealization, 
 /**
+ * The driver keeps a typed table per entity: its `ROWS_ENSURE_INDEXES` carries the entity's stored fields and
+ * is sent even when the entity declares no path (EXEC-STORE-6). Absent is `false`.
+ */
+schema?: boolean, 
+/**
  * The most values one `member` leaf may carry; the kernel asks a larger conjunct member in chunks. Absent is no limit.
  */
 memberLimit?: number, 
