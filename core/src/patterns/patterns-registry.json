@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-02T18:48:16.703Z",
+  "exportedAt": "2026-12-02T23:49:26.304Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -35209,6 +35209,47 @@
       ],
       "typicalSize": "medium",
       "propsSchema": {
+        "emptyIcon": {
+          "types": [
+            "icon",
+            "string"
+          ],
+          "description": "Domain icon for the empty state."
+        },
+        "emptyTitle": {
+          "types": [
+            "string"
+          ],
+          "description": "Specific title (\"No orders yet\")."
+        },
+        "emptyDescription": {
+          "types": [
+            "string"
+          ],
+          "description": "What will appear here once rows exist."
+        },
+        "emptyAction": {
+          "types": [
+            "object"
+          ],
+          "description": "Create-the-first-item action.",
+          "properties": {
+            "label": {
+              "types": [
+                "string"
+              ]
+            },
+            "event": {
+              "types": [
+                "string"
+              ],
+              "kind": "event"
+            }
+          },
+          "propertyRequired": [
+            "label"
+          ]
+        },
         "surface": {
           "types": [
             "string"
@@ -49068,6 +49109,13 @@
           "description": "Lay items in a single horizontally-scrolling row (kanban columns) sized to `minCardWidth` instead of a wrapping grid.",
           "default": false
         },
+        "fillHeight": {
+          "types": [
+            "boolean"
+          ],
+          "description": "With scrollX: the board runs from its top to the bottom of the screen and each column keeps to that height, scrolling its own items (Trello style).",
+          "default": false
+        },
         "cols": {
           "types": [
             "number"
@@ -49211,6 +49259,17 @@
           ],
           "description": "Entity field name containing an image URL for card thumbnails",
           "kind": "field-ref"
+        },
+        "imageLook": {
+          "types": [
+            "string"
+          ],
+          "description": "How imageField shows: `media` a wide photo slot on top of the card, `avatar` a small round avatar beside the title with initials when there is no photo",
+          "enumValues": [
+            "media",
+            "avatar"
+          ],
+          "default": "media"
         },
         "selectable": {
           "types": [
@@ -49610,13 +49669,6 @@
             -1,
             0
           ]
-        },
-        "fillHeight": {
-          "types": [
-            "boolean"
-          ],
-          "default": false,
-          "description": "With scrollX: the board runs from its top to the bottom of the screen and each column keeps to that height, scrolling its own items (Trello style)."
         }
       }
     },

@@ -30,7 +30,7 @@ import type { SurfaceMode } from '@almadar/core';
 import { VStack, HStack } from '../../../core';
 import { LoadingState } from "./LoadingState";
 import { ErrorState } from "./ErrorState";
-import { EmptyState } from "./EmptyState";
+import { EmptyState, type EmptyStateSlotProps } from "./EmptyState";
 import { useEventBus, useNavStack } from '../../../core';
 import { useTranslate, useFormatLocale, type TranslateFunction } from '../../../core';
 import type { UiError } from '../../../core';
@@ -101,7 +101,7 @@ export interface ChartAction {
     variant?: "primary" | "secondary" | "ghost";
 }
 
-export interface ChartProps extends Omit<React.AriaAttributes, keyof A11yProps>, A11yProps {
+export interface ChartProps extends Omit<React.AriaAttributes, keyof A11yProps>, A11yProps, EmptyStateSlotProps {
     /** Content surface: `auto` paints the theme's surface behind this block unless it already sits on one (a card, dialog or another block); `none` opts out. */
     surface?: SurfaceMode;
     /** Chart title */
@@ -889,6 +889,10 @@ export const Chart: React.FC<ChartProps> = ({
     error,
     className,
     surface = 'auto',
+    emptyIcon,
+    emptyTitle,
+    emptyDescription,
+    emptyAction,
     ...rest
 }) => {
     const contentSurface = useContentSurface(surface);
@@ -950,7 +954,16 @@ export const Chart: React.FC<ChartProps> = ({
     }
 
     if (!hasContent) {
-        return <EmptyState title={t('empty.noData')} className={className} />;
+        return (
+            <EmptyState
+                icon={emptyIcon}
+                title={emptyTitle || t('empty.noData')}
+                description={emptyDescription}
+                actionLabel={emptyAction?.label}
+                actionEvent={emptyAction?.event}
+                className={className}
+            />
+        );
     }
 
     return contentSurface.provide(

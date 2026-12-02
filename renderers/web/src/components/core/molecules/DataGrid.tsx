@@ -18,6 +18,7 @@ import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
 import { SvgMark } from '../../../core/atoms/SvgMark';
+import { Avatar } from '../../../core/atoms/Avatar';
 import { enterClassName } from '../../../lib/enter';
 import { ItemMoveScopeProvider, useItemMoves, useNewItemMoveScope } from '../../../lib/item-move';
 import { useContentSurface } from '../../../core';
@@ -131,6 +132,8 @@ export interface DataGridProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   error?: UiError | null;
   /** Entity field name containing an image URL for card thumbnails */
   imageField?: EntityFieldName;
+  /** How imageField shows: `media` a wide photo slot on top of the card, `avatar` a small round avatar beside the title with initials when there is no photo */
+  imageLook?: 'media' | 'avatar';
   /** Enable multi-select with checkboxes */
   selectable?: boolean;
   /** Selection change event name (emits UI:{selectionEvent} with { selectedIds: string[] }) */
@@ -224,6 +227,7 @@ export function DataGrid({
   skeleton = 'grid',
   error = null,
   imageField,
+  imageLook = 'media',
   selectable = false,
   selectionEvent,
   infiniteScroll,
@@ -679,7 +683,7 @@ export function DataGrid({
               )}
             >
             {/* Card Image */}
-            {imageField && (() => {
+            {imageField && imageLook === 'media' && (() => {
               const imgUrl = resolveImageUrl(getNestedValue(itemData, imageField));
               const mediaClass = asRows ? 'w-12 h-12 flex-shrink-0 overflow-hidden rounded-container' : 'w-full aspect-video overflow-hidden rounded-t-container';
               if (!imgUrl) {
@@ -711,6 +715,15 @@ export function DataGrid({
                     onClick={(e: React.MouseEvent) => e.stopPropagation()}
                     className={cn("mt-1 flex-shrink-0", STRETCHED_ABOVE)}
                     aria-label={t('card.selectItem', { item: titleDisplay ?? t('card.itemFallback') })}
+                  />
+                )}
+                {imageField && imageLook === 'avatar' && (
+                  <Avatar
+                    src={resolveImageUrl(getNestedValue(itemData, imageField)) || undefined}
+                    name={titleDisplay}
+                    alt={titleDisplay ?? ''}
+                    size={asRows ? 'sm' : 'md'}
+                    className="flex-shrink-0"
                   />
                 )}
                 <VStack gap="xs" className={cn('flex-1 min-w-0', asRows && 'flex-row flex-wrap items-center gap-x-2')}>
