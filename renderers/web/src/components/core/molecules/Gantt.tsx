@@ -21,7 +21,7 @@ import { Box } from '../../../core';
 import { VStack, HStack } from '../../../core';
 import { Typography } from '../../../core';
 import { LoadingState } from './LoadingState';
-import { EmptyState } from './EmptyState';
+import { EmptyState, type EmptyStateSlotProps } from './EmptyState';
 import type { UiError } from '../../../core';
 import { badgeVariantFor } from "../../../lib/displayField";
 import type { BadgeColor } from '../../../core';
@@ -65,7 +65,7 @@ const BAR_CLASS: Record<BadgeVariant, string> = {
  * @capabilities gantt chart, project timeline, schedule view, task bars, dependency arrows, roadmap, milestone plan
  * @fieldsContract display
  */
-export interface GanttProps extends A11yProps {
+export interface GanttProps extends EmptyStateSlotProps, A11yProps {
   /**
    * Schema entity data — the task rows to place on the axis. pattern-sync tags
    * it `kind:"entity", cardinality:"collection"` so consumers bind the domain
@@ -153,6 +153,10 @@ export function Gantt({
   isLoading = false,
   error = null,
   surface = 'auto',
+  emptyIcon,
+  emptyTitle,
+  emptyDescription,
+  emptyAction,
   ...rest
 }: GanttProps): React.JSX.Element {
   const contentSurface = useContentSurface(surface);
@@ -268,7 +272,11 @@ export function Gantt({
     return (
       <EmptyState
         {...domPassthrough(rest)}
-        title={t('empty.noData')}
+        icon={emptyIcon}
+        title={emptyTitle || t('empty.noData')}
+        description={emptyDescription}
+        actionLabel={emptyAction?.label}
+        actionEvent={emptyAction?.event}
         className={className}
       />
     );

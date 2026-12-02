@@ -70,11 +70,11 @@ type StoredSession = z.infer<typeof StoredSessionSchema>;
 const REFRESH_MARGIN_MS = 60_000;
 const MAX_TIMER_MS = 2_147_483_647;
 
-const ERROR_CODES: Readonly<Record<string, string>> = {
-  'wrong-credentials': 'auth/invalid-credential',
-  'password-reset-required': 'auth/password-reset-required',
-  'email-taken': 'auth/email-already-in-use',
-  'invalid-refresh-token': 'auth/invalid-refresh-token',
+const ISSUER_ERRORS: Readonly<Record<string, { code: string; message: string }>> = {
+  'wrong-credentials': { code: 'auth/invalid-credential', message: 'Wrong email or password.' },
+  'password-reset-required': { code: 'auth/password-reset-required', message: 'This account needs a new password: we emailed you a link to set one.' },
+  'email-taken': { code: 'auth/email-already-in-use', message: 'An account with this email already exists.' },
+  'invalid-refresh-token': { code: 'auth/invalid-refresh-token', message: 'Your session has ended: sign in again.' },
 };
 
 function decodeClaims(idToken: string): JsonObject {
@@ -185,8 +185,9 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
       const parsed = ErrorBodySchema.safeParse(await res.json().catch(() => null));
       const name = parsed.success ? parsed.data.error : `status-${res.status}`;
       const linkStep = path === '/v1/link/complete' || path === '/v1/password/set';
-      const code = ERROR_CODES[name] ?? (linkStep && res.status < 500 ? 'auth/invalid-action-code' : res.status >= 500 ? 'auth/internal-error' : `auth/${name}`);
-      throw new IssuerAuthError(code, name === 'password-reset-required' ? 'This account needs a new password: we emailed you a link to set one.' : `${path} answered ${res.status}: ${name}`, res.status);
+      const declared = ISSUER_ERRORS[name];
+      const code = declared?.code ?? (linkStep && res.status < 500 ? 'auth/invalid-action-code' : res.status >= 500 ? 'auth/internal-error' : `auth/${name}`);
+      throw new IssuerAuthError(code, declared?.message ?? `${path} answered ${res.status}: ${name}`, res.status);
     }
     return schema.parse(await res.json());
   };
@@ -318,9 +319,9 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
       const { code, email, set } = parseLink(link);
       return code !== null && email !== null && !set;
     },
-    isSetPasswordLink(link) {
+    setPasswordLinkEmail(link) {
       const { code, email, set } = parseLink(link);
-      return code !== null && email !== null && set;
+      return code !== null && set ? email : null;
     },
     async signInWithEmailLink(email, link) {
       const { code, set } = parseLink(link);

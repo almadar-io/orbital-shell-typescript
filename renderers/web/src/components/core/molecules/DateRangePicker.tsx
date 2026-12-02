@@ -57,7 +57,7 @@ export interface DateRangePickerProps extends A11yProps {
   onChange?: (range: { from: string; to: string }) => void;
   /**
    * Preset shortcuts. Defaults to the translated standard finance set
-   * (Last 7d / Last 30d / This Month / This Quarter / YTD).
+   * (last 7 days, last 30 days, this month, this quarter, year to date).
    * Pass an empty array to hide presets entirely.
    */
   presets?: DateRangePickerPreset[];

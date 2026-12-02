@@ -21,7 +21,7 @@ function fakeAuth(calls: string[]): BrowserAuth {
     sendSignInLinkToEmail: refuse,
     isSignInWithEmailLink: () => false,
     signInWithEmailLink: refuse,
-    isSetPasswordLink: (link) => link === SET_LINK,
+    setPasswordLinkEmail: (link) => (link === SET_LINK ? 'a@b.c' : null),
     completePasswordSet: async (email, link, password) => {
       calls.push(`${email}|${link}|${password}`);
       return ann;
@@ -52,7 +52,7 @@ describe('the set-password hook through the auth context', () => {
     const auth = fakeAuth(calls);
     render(<AuthProvider connect={async () => auth}><Probe /></AuthProvider>);
     await screen.findByText('anonymous');
-    expect(seen?.isSetPasswordLink(SET_LINK)).toBe(true);
+    expect(seen?.setPasswordLinkEmail(SET_LINK)).toBe('a@b.c');
     await act(() => seen!.completePasswordSet('a@b.c', SET_LINK, 'new-pw'));
     expect(calls).toEqual([`a@b.c|${SET_LINK}|new-pw`]);
     expect(seen?.error).toBeNull();
@@ -61,7 +61,7 @@ describe('the set-password hook through the auth context', () => {
   it('control: with no sign-in surface no link is a set-password link and completing it is refused', async () => {
     render(<AuthProvider connect={async () => null}><Probe /></AuthProvider>);
     await screen.findByText('unavailable');
-    expect(seen?.isSetPasswordLink(SET_LINK)).toBe(false);
+    expect(seen?.setPasswordLinkEmail(SET_LINK)).toBeNull();
     await act(() => seen!.completePasswordSet('a@b.c', SET_LINK, 'new-pw'));
     expect(seen?.error).toBe('Sign-in is not configured for this app');
   });

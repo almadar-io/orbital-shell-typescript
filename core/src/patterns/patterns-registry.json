@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-02T17:59:34.690Z",
+  "exportedAt": "2026-12-02T18:48:16.703Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -86097,7 +86097,7 @@
           "types": [
             "array"
           ],
-          "description": "Preset shortcuts. Defaults to the translated standard finance set (Last 7d / Last 30d / This Month / This Quarter / YTD). Pass an empty array to hide presets entirely.",
+          "description": "Preset shortcuts. Defaults to the translated standard finance set (last 7 days, last 30 days, this month, this quarter, year to date). Pass an empty array to hide presets entirely.",
           "items": {
             "types": [
               "object"
@@ -123038,6 +123038,47 @@
       ],
       "typicalSize": "medium",
       "propsSchema": {
+        "emptyIcon": {
+          "types": [
+            "icon",
+            "string"
+          ],
+          "description": "Domain icon for the empty state."
+        },
+        "emptyTitle": {
+          "types": [
+            "string"
+          ],
+          "description": "Specific title (\"No orders yet\")."
+        },
+        "emptyDescription": {
+          "types": [
+            "string"
+          ],
+          "description": "What will appear here once rows exist."
+        },
+        "emptyAction": {
+          "types": [
+            "object"
+          ],
+          "description": "Create-the-first-item action.",
+          "properties": {
+            "label": {
+              "types": [
+                "string"
+              ]
+            },
+            "event": {
+              "types": [
+                "string"
+              ],
+              "kind": "event"
+            }
+          },
+          "propertyRequired": [
+            "label"
+          ]
+        },
         "tasks": {
           "types": [
             "object",
