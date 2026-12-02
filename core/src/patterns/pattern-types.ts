@@ -662,6 +662,7 @@ export interface PatternPropsMap {
     selectionEvent?: string | SExpr;
     draftContent?: unknown | string | SExpr;
     draftPinId?: string | SExpr;
+    dismissEvent?: string | SExpr;
     pinSelectEvent?: string | SExpr;
     className?: string | SExpr;
     children?: unknown | string | SExpr;

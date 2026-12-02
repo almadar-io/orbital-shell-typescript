@@ -59,6 +59,16 @@ describe('DashboardLayout header slot', () => {
     expect(slot?.querySelector('input[aria-label="app search"]')).not.toBeNull();
   });
 
+  it('lays the search box and a chip beside each other in one row, not stacked', () => {
+    const { container } = renderLayout({
+      headerActions: [<input key="s" aria-label="app search" />, <button key="c" type="button">0:05</button>],
+    });
+    const slot = container.querySelector('[data-dashboard-header-slot]');
+    expect(slot?.className).toContain('flex');
+    expect(slot?.className).toContain('items-center');
+    expect(slot?.children).toHaveLength(2);
+  });
+
   it('control: with the built-in search on, the header slot stays among the right-side actions', () => {
     const { container } = renderLayout({ showSearch: true, headerActions: <input aria-label="app search" /> });
     expect(container.querySelector('[data-dashboard-header-slot]')).toBeNull();

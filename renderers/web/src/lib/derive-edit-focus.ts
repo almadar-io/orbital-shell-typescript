@@ -12,6 +12,19 @@ export function traitOfElement(el: Element): string | null {
   return traitEl?.getAttribute('data-orb-trait') ?? traitEl?.getAttribute('data-source-trait') ?? null;
 }
 
+export type RenderAddress = { orbital: string; state: string; event: string; slot: string; path: string };
+
+/** Where `trait` rendered `el`: every mark read from the innermost box that trait drew around it, a mark the box lacks empty (never another trait's). */
+export function renderAddressOf(el: Element, trait: string): RenderAddress | null {
+  let box: Element | null = el.closest('[data-orb-trait]');
+  while (box !== null && box.getAttribute('data-orb-trait') !== trait) {
+    box = box.parentElement === null ? null : box.parentElement.closest('[data-orb-trait]');
+  }
+  if (box === null) return null;
+  const mark = (name: string): string => box.getAttribute(`data-orb-${name}`) ?? '';
+  return { orbital: mark('orbital'), state: mark('state'), event: mark('transition'), slot: mark('slot'), path: mark('path') };
+}
+
 export function deriveEditFocusFromElement(el: HTMLElement): EditFocus | null {
   const orbitalEl = el.getAttribute('data-orb-orbital') !== null
     ? el

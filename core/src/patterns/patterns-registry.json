@@ -142054,6 +142054,14 @@
           "description": "The id of the pin the draft card is anchored to",
           "default": "draft"
         },
+        "dismissEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Event fired when a pointer goes down outside the open card and not on a pin, so the composer can close it",
+          "kind": "event-ref",
+          "emitPayloadSchema": []
+        },
         "pinSelectEvent": {
           "types": [
             "string"

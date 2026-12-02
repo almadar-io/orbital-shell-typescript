@@ -595,7 +595,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               )}
               {/* Without the built-in search, the header slot (an app's own search box) takes the free width. */}
               {!searchEnabled && (
-                <Box data-dashboard-header-slot className="flex-1 min-w-0">
+                <Box data-dashboard-header-slot className="flex-1 min-w-0 flex items-center gap-2 [&>:first-child]:flex-1 [&>:first-child]:min-w-0">
                   {headerActions}
                 </Box>
               )}

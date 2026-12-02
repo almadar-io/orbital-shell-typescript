@@ -3,6 +3,9 @@ import React from 'react';
 import type { A11yProps, AssetUrl, EventEmit } from '@almadar/core';
 import { cn, domPassthrough, getTraitPresence, useEventBus, useTranslate } from '../../../core';
 import { outputRect, traitOutputAt, type InspectedTrait } from '../../../hooks/useTraitInspector';
+import { renderAddressOf, type RenderAddress } from '../../../lib/derive-edit-focus';
+
+const NO_ADDRESS: RenderAddress = { orbital: '', state: '', event: '', slot: '', path: '' };
 
 export type AnnotatedMediaType = 'image' | 'video' | 'content';
 
@@ -25,7 +28,7 @@ export interface AnnotatedPin {
   selected?: boolean;
 }
 
-export type AnnotatedPlacePayload = { x: number; y: number; time: number; trait?: string; pattern?: string; text?: string };
+export type AnnotatedPlacePayload = { x: number; y: number; time: number; trait?: string; pattern?: string; text?: string; orbital?: string; state?: string; event?: string; slot?: string; path?: string };
 export type AnnotatedPinPayload = { id: string };
 export type AnnotatedSelectionPayload = { selectedIds: string[] };
 
@@ -61,6 +64,8 @@ export interface AnnotatedMediaProps extends A11yProps {
   draftContent?: React.ReactNode;
   /** The id of the pin the draft card is anchored to */
   draftPinId?: string;
+  /** Event fired when a pointer goes down outside the open card and not on a pin, so the composer can close it */
+  dismissEvent?: EventEmit<Record<string, never>>;
   /** Additional class names */
   className?: string;
   /** The live content to annotate when mediaType is content */
@@ -84,6 +89,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
   selectionEvent,
   draftContent,
   draftPinId = 'draft',
+  dismissEvent,
   className,
   children,
   ...rest
@@ -151,7 +157,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
         `UI:${placeEvent}`,
         hit === null || trait == null
           ? spot
-          : { ...spot, trait, pattern: hit.target.closest('[data-pattern]')?.getAttribute('data-pattern') ?? '', text: (hit.target.textContent ?? '').trim() },
+          : { ...spot, trait, pattern: hit.target.closest('[data-pattern]')?.getAttribute('data-pattern') ?? '', text: (hit.target.textContent ?? '').trim(), ...(renderAddressOf(hit.target, trait) ?? NO_ADDRESS) },
       );
       setInspected(null);
     },
@@ -194,6 +200,19 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
 
   const placed = pins.filter((pin) => pin.x !== undefined && pin.y !== undefined);
   const draftPin = draftContent === undefined || draftContent === null ? undefined : placed.find((pin) => pin.id === draftPinId);
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const cardOpen = draftPin !== undefined;
+  React.useEffect(() => {
+    if (!cardOpen || !dismissEvent) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && cardRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest('[data-annotated-pin]')) return;
+      eventBus.emit(`UI:${dismissEvent}`, {});
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [cardOpen, dismissEvent, eventBus]);
   const timed = mediaType === 'video' ? pins.filter((pin) => pin.time !== undefined) : [];
 
   return (
@@ -239,6 +258,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
               className={cn('absolute', content && 'z-20', pinClass(pin))}
               style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
               onClick={select(pin)}
+              data-annotated-pin=""
               title={pin.label}
               aria-label={pin.label || String(pins.indexOf(pin) + 1)}
               aria-pressed={pin.id === activePinId}
@@ -274,6 +294,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
               (draftPin.y ?? 0) > 60 ? '-translate-y-full' : '',
             )}
             style={{ left: `${draftPin.x}%`, top: `${draftPin.y}%` }}
+            ref={cardRef}
             onClick={(event) => event.stopPropagation()}
             data-annotated-draft=""
           >
@@ -290,6 +311,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
               className={cn('absolute top-1/2', pinClass(pin))}
               style={{ left: `${clamp(((pin.time ?? 0) / duration) * 100)}%` }}
               onClick={select(pin)}
+              data-annotated-pin=""
               title={pin.label}
               aria-label={pin.label || String(pins.indexOf(pin) + 1)}
             >
