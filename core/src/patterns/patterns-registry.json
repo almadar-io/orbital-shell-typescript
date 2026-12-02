@@ -33944,7 +33944,7 @@
           "types": [
             "array"
           ],
-          "description": "Generic top-bar action buttons rendered between the search bar and the notifications bell. Each entry: `{icon, label?, event, badge?, variant?}`. Domain-agnostic — consumers add a cart icon, profile button, help-bubble, or any other top-bar action by appending entries. Empty array (default) renders nothing.",
+          "description": "Generic top-bar action buttons rendered between the search bar and the notifications bell. Each entry: `{icon, label?, event, id?, badge?, variant?, options?}`. Domain-agnostic — consumers add a cart icon, profile button, help-bubble, or any other top-bar action by appending entries. Empty array (default) renders nothing.",
           "kind": "event-list",
           "eventField": "event",
           "items": {
@@ -33989,6 +33989,44 @@
                   "primary",
                   "danger"
                 ]
+              },
+              "id": {
+                "types": [
+                  "string"
+                ],
+                "description": "Sent with event as { id }, so one event serves several buttons."
+              },
+              "options": {
+                "types": [
+                  "array"
+                ],
+                "description": "Turns the button into a dropdown: picking an option sends event with { id } of that option; the selected one is ticked.",
+                "items": {
+                  "types": [
+                    "object"
+                  ],
+                  "properties": {
+                    "id": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "label": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "selected": {
+                      "types": [
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ]
+                }
               }
             },
             "required": [
