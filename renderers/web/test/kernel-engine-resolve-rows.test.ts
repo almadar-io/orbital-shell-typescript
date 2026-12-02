@@ -71,7 +71,7 @@ function scripted(log: string[], service = false): KernelModule {
     routeMounts(_routePath: string): string { return '[]'; }
     pageCircuit(_page?: string, _route?: string): string { throw new Error('not used by this test'); }
     contractQuery(_queryJson: string): string { return 'null'; }
-    startAs(orbital: string, request: string, _input: boolean, _wire: boolean): string {
+    startAs(orbital: string, request: string, _input: boolean, _wire: boolean, _client: boolean): string {
       const asker: number | undefined = JSON.parse(request).askedUnder;
       if (asker !== undefined && this.held && asker === 1) throw new Error(`DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #${asker}'s host asks runs in the process that dispatch holds until this answer: it would wait on itself (EXEC-CONC-2)`);
       return this.start(orbital, request);

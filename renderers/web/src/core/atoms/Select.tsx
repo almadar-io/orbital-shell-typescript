@@ -362,11 +362,10 @@ function RichSelect({
     }
   };
 
-  const displayLabel = selected.length === 0
+  const labelOf = (v: string) => all.find((o) => o.value === v)?.label ?? v;
+  const displayLabel = multiple || selected.length === 0
     ? (placeholder ?? "")
-    : multiple
-      ? t("select.nSelected", { count: selected.length })
-      : (all.find((o) => o.value === selected[0])?.label ?? selected[0]);
+    : labelOf(selected[0]);
 
   const hasValue = selected.length > 0;
   const activeId = open && activeIndex >= 0 ? optionId(activeIndex) : undefined;
@@ -418,6 +417,28 @@ function RichSelect({
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>
       {label && <Label htmlFor={triggerId} className="mb-1">{label}</Label>}
+      {multiple && selected.length > 0 && (
+        <div className="flex flex-wrap gap-1 mb-1" data-testid="select-chips">
+          {selected.map((v) => (
+            <span
+              key={v}
+              className="inline-flex items-center gap-1 rounded-interactive bg-muted px-2 py-0.5 text-sm font-medium text-foreground"
+            >
+              <span>{labelOf(v)}</span>
+              {!disabled && (
+                <button
+                  type="button"
+                  aria-label={`${t("aria.clearSelection")}: ${labelOf(v)}`}
+                  onClick={() => toggle(v)}
+                  className="flex items-center text-muted-foreground hover:text-foreground"
+                >
+                  <Icon name="x" className="h-icon-default w-icon-default" />
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="relative w-full">
         <button
           {...passthrough}
@@ -443,7 +464,7 @@ function RichSelect({
             "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-0 focus-visible:ring-ring",
             "disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed",
             error ? "border-error focus:border-error" : "border-border focus:border-primary",
-            !hasValue && "text-muted-foreground",
+            (!hasValue || multiple) && "text-muted-foreground",
           )}
         >
           {displayLabel}

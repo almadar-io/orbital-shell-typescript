@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-11-30T10:47:53.457Z",
+  "exportedAt": "2026-12-02T17:59:34.690Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -5128,6 +5128,16 @@
                   ]
                 }
               },
+              "optionLabels": {
+                "types": [
+                  "object"
+                ],
+                "mapValue": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
               "min": {
                 "types": [
                   "number"
@@ -5141,6 +5151,11 @@
               "step": {
                 "types": [
                   "number"
+                ]
+              },
+              "primary": {
+                "types": [
+                  "boolean"
                 ]
               }
             },
@@ -9468,7 +9483,7 @@
           "types": [
             "boolean"
           ],
-          "description": "The page's boot loader: covers the viewport until every scene canvas reports data-orb-ready, then fades. It shows `messages`, then CSS dots and `message` as its visible status. It carries no loading-state marker (and so no Spinner), so a prerendered page keeps it.",
+          "description": "The page's boot loader: covers the viewport until every scene canvas reports data-orb-ready (or, on a page with no scene canvas, until its content has settled), then fades. It shows `messages`, then CSS dots and `message` as its visible status. It carries no loading-state marker (and so no Spinner), so a prerendered page keeps it.",
           "default": false
         },
         "background": {
@@ -25933,6 +25948,16 @@
                   ]
                 }
               },
+              "optionLabels": {
+                "types": [
+                  "object"
+                ],
+                "mapValue": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
               "min": {
                 "types": [
                   "number"
@@ -25946,6 +25971,11 @@
               "step": {
                 "types": [
                   "number"
+                ]
+              },
+              "primary": {
+                "types": [
+                  "boolean"
                 ]
               }
             },
@@ -33969,6 +33999,11 @@
                 ],
                 "kind": "event"
               },
+              "id": {
+                "types": [
+                  "string"
+                ]
+              },
               "navigatesTo": {
                 "types": [
                   "string"
@@ -33989,6 +34024,37 @@
                   "primary",
                   "danger"
                 ]
+              },
+              "options": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "object"
+                  ],
+                  "properties": {
+                    "id": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "label": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "selected": {
+                      "types": [
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ]
+                }
               }
             },
             "required": [
@@ -34026,6 +34092,11 @@
                 ],
                 "kind": "event"
               },
+              "id": {
+                "types": [
+                  "string"
+                ]
+              },
               "navigatesTo": {
                 "types": [
                   "string"
@@ -34046,6 +34117,37 @@
                   "primary",
                   "danger"
                 ]
+              },
+              "options": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "object"
+                  ],
+                  "properties": {
+                    "id": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "label": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "selected": {
+                      "types": [
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ]
+                }
               }
             },
             "required": [
@@ -141968,6 +142070,31 @@
               "name": "text",
               "type": "string",
               "required": false
+            },
+            {
+              "name": "orbital",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "state",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "event",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "slot",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "required": false
             }
           ]
         },
@@ -141981,6 +142108,20 @@
               "string"
             ]
           }
+        },
+        "pinSelectEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Event fired when a pin is clicked; the payload names the pin's id",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            }
+          ]
         },
         "selectable": {
           "types": [
@@ -141999,7 +142140,17 @@
             {
               "name": "selectedIds",
               "type": "array",
-              "required": true
+              "required": true,
+              "schema": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              }
             }
           ]
         },
@@ -142016,19 +142167,13 @@
           "description": "The id of the pin the draft card is anchored to",
           "default": "draft"
         },
-        "pinSelectEvent": {
+        "dismissEvent": {
           "types": [
             "string"
           ],
-          "description": "Event fired when a pin is clicked; the payload names the pin's id",
+          "description": "Event fired when a pointer goes down outside the open card and not on a pin, so the composer can close it",
           "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "id",
-              "type": "string",
-              "required": true
-            }
-          ]
+          "emitPayloadSchema": []
         },
         "className": {
           "types": [

@@ -53,6 +53,7 @@ pub fn client_runtime_files(module: &OirModule, language: &str, program: Option<
         "themes": themes,
         "defaultTheme": default_theme,
         "defaultMode": default_mode,
+        "signUp": module.sign_up,
     });
     let mut assets = Vec::new();
     if let Some(program) = program {

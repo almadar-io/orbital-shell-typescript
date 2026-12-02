@@ -7,7 +7,7 @@
  * With no config at all the app runs signed-out: every request is anonymous.
  */
 import { z } from 'zod';
-import { connectAuth, type BrowserAuth } from '@almadar/shell-web/auth/browser';
+import { connectDeclaredAuth, type BrowserAuth } from '@almadar/shell-web/auth/browser';
 
 const FirebaseWebConfigSchema = z.object({
   apiKey: z.string().min(1),
@@ -58,27 +58,26 @@ declare global {
 
 let connected: Promise<BrowserAuth | null> | null = null;
 
-/** The app's one sign-in surface, or null when no Firebase config is present. */
+/** The app's one sign-in surface (the issuer when `/__/auth.json` is served, else Firebase), or null when none is configured. */
 export function connectAppAuth(): Promise<BrowserAuth | null> {
-  connected ??= Promise.all([webConfig(), authEmulatorHost()]).then(([config, emulatorHost]) => {
-    if (config === null) {
-      console.warn('Firebase not configured — sign-in disabled (set VITE_APP_FIREBASE_* or serve /__/firebase/init.json)');
-      return null;
-    }
-    return connectAuth({
-      appName: 'app',
-      ...config,
-      ...(emulatorHost ? { emulatorHost } : {}),
+  connected ??= authEmulatorHost().then((emulatorHost) =>
+    connectDeclaredAuth(async () => {
+      const config = await webConfig();
+      if (config === null) {
+        console.warn('Firebase not configured — sign-in disabled (set VITE_APP_FIREBASE_* or serve /__/firebase/init.json)');
+        return null;
+      }
+      return { appName: 'app', ...config, ...(emulatorHost ? { emulatorHost } : {}) };
     }).then((auth) => {
-      if (emulatorHost) {
+      if (auth !== null && emulatorHost) {
         window.__almadarAuth = {
           signInWithCustomToken: async (customToken) => (await auth.signInWithCustomToken(customToken)).uid,
           currentUid: () => auth.currentUid(),
         };
       }
       return auth;
-    });
-  });
+    }),
+  );
   return connected;
 }
 

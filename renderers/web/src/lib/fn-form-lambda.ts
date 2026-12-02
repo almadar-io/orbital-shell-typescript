@@ -186,6 +186,17 @@ function isPlainContainer(body: SlotPropValue): body is Record<string, SlotPropV
   return body !== null && typeof body === "object" && !Array.isArray(body) && !React.isValidElement(body) && !(body instanceof Date) && typeof body !== "function";
 }
 
+// Special forms evaluate only the operand that decides the branch; a sub-call in any other operand may be one the kernel never reaches (a null field behind an `if`), so it is not evaluated here.
+const GUARDED_FORMS: ReadonlySet<string> = new Set(['if', 'when', 'and', 'or']);
+const LAZY_FORMS: ReadonlySet<string> = new Set(['cond', 'let', 'match']);
+
+function operandIsEager(arr: ReadonlyArray<SlotPropValue>, index: number): boolean {
+  const head = arr[0];
+  if (typeof head !== 'string') return true;
+  if (GUARDED_FORMS.has(head)) return index <= 1;
+  return !LAZY_FORMS.has(head);
+}
+
 function gatherCalls(body: SlotPropValue, sink: SExpr[]): void {
   if (Array.isArray(body)) {
     if (isFnFormLambda(body)) return;
@@ -194,7 +205,7 @@ function gatherCalls(body: SlotPropValue, sink: SExpr[]): void {
       if (isSExpr(arr)) sink.push(arr);
       return;
     }
-    arr.forEach((b) => gatherCalls(b, sink));
+    arr.forEach((b, i) => { if (operandIsEager(arr, i)) gatherCalls(b, sink); });
     return;
   }
   if (isPlainContainer(body)) Object.values(body).forEach((v) => gatherCalls(v, sink));
@@ -205,7 +216,7 @@ function replaceCalls(body: SlotPropValue, results: Iterator<SlotPropValue>): Sl
     if (isFnFormLambda(body)) return body;
     const arr = body as ReadonlyArray<SlotPropValue>;
     if (evaluableCall(arr)) return results.next().value;
-    return arr.map((b) => replaceCalls(b, results));
+    return arr.map((b, i) => (operandIsEager(arr, i) ? replaceCalls(b, results) : b));
   }
   if (isPlainContainer(body)) {
     const out: Record<string, SlotPropValue> = {};

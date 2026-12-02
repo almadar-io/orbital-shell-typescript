@@ -95,6 +95,14 @@ export interface TopBarAction {
   badge?: number | string;
   /** Visual variant. Default `"default"`. */
   variant?: "default" | "primary" | "danger";
+  /** Turns the button into a dropdown: picking an option sends `event` with `{ id }` of that option; the selected one is ticked. */
+  options?: TopBarActionOption[];
+}
+
+export interface TopBarActionOption {
+  id: string;
+  label: string;
+  selected?: boolean;
 }
 
 export interface DashboardUser {
@@ -587,7 +595,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               )}
               {/* Without the built-in search, the header slot (an app's own search box) takes the free width. */}
               {!searchEnabled && (
-                <Box data-dashboard-header-slot className="flex-1 min-w-0">
+                <Box data-dashboard-header-slot className="flex-1 min-w-0 flex items-center gap-2 [&>:first-child]:flex-1 [&>:first-child]:min-w-0">
                   {headerActions}
                 </Box>
               )}
@@ -600,7 +608,23 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 {showThemeToggle && <ThemeToggle />}
 
                 {/* Generic top-bar actions — consumer-supplied. */}
-                {topBarActions.map((action, idx) => (
+                {topBarActions.map((action, idx) => action.options && action.options.length > 0 ? (
+                  <Menu
+                    key={`${action.event ?? 'options'}-${idx}`}
+                    position="bottom-end"
+                    trigger={
+                      <Button variant="ghost" className="relative p-2" aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}>
+                        <AlmadarIcon icon={action.icon} className="h-5 w-5 text-muted-foreground" />
+                      </Button>
+                    }
+                    items={action.options.map((option) => ({
+                      id: option.id,
+                      label: option.label,
+                      icon: option.selected ? 'check' : undefined,
+                      onClick: () => { if (action.event) eventBus.emit(`UI:${action.event}`, { id: option.id }); },
+                    }))}
+                  />
+                ) : (
                   <Button
                     key={`${action.event ?? action.navigatesTo ?? 'action'}-${idx}`}
                     variant="ghost"

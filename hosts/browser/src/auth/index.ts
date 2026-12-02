@@ -16,11 +16,13 @@ import {
   signInWithPopup,
   signOut,
   updateProfile,
+  AuthErrorCodes,
   type Auth,
   type User,
 } from '@firebase/auth';
 import { z } from 'zod';
 import { JsonValueSchema, toPayloadValue, type JsonObject } from '@almadar/core';
+import { connectIssuerAuth, readAuthDeclaration } from './issuer.js';
 
 export interface BrowserAuthConfig {
   /** A distinct name per signed-in surface, so two apps on one page never share a session. */
@@ -47,7 +49,8 @@ export interface SignedInUser {
 
 /** One sign-in surface: who is signed in, the ways to sign in, and the ID token every request carries. */
 export interface BrowserAuth {
-  readonly auth: Auth;
+  /** The Firebase auth object, or null when the surface signs in on our issuer. */
+  readonly auth: Auth | null;
   currentUid(): Promise<string | null>;
   signInWithCustomToken(customToken: string): Promise<SignedInUser>;
   signInWithEmail(email: string, password: string): Promise<SignedInUser>;
@@ -63,6 +66,10 @@ export interface BrowserAuth {
   sendSignInLinkToEmail(email: string, returnUrl: string): Promise<void>;
   isSignInWithEmailLink(link: string): boolean;
   signInWithEmailLink(email: string, link: string): Promise<SignedInUser>;
+  /** A set-password link (`authCode`, `email`, `set=1`): our issuer mails one to an account that must choose a new password. */
+  isSetPasswordLink(link: string): boolean;
+  /** Sets the account's new password from a set-password link and signs it in, keeping its uid. */
+  completePasswordSet(email: string, link: string, password: string): Promise<SignedInUser>;
   /** The current user's ID token (refreshed when near expiry), or undefined when signed out. */
   idToken(): Promise<string | undefined>;
   /** Each change of the signed-in user. `onError` receives a failure to resolve a user's claims. */
@@ -165,6 +172,12 @@ export async function connectAuth(config: BrowserAuthConfig): Promise<BrowserAut
     async signInWithEmailLink(email, link) {
       return signedIn((await signInWithEmailLink(auth, email, link)).user);
     },
+    isSetPasswordLink() {
+      return false;
+    },
+    async completePasswordSet() {
+      throw Object.assign(new Error('Firebase mails no set-password links'), { code: AuthErrorCodes.OPERATION_NOT_ALLOWED });
+    },
     idToken: () => idTokenOf(auth),
     onUserChanged(listener, onError) {
       // Each change supersedes every earlier one: a claims result that resolves
@@ -192,4 +205,32 @@ export async function connectAuth(config: BrowserAuthConfig): Promise<BrowserAut
       await signOut(auth);
     },
   };
+}
+
+export {
+  IssuerAuthError,
+  IssuerDeclarationSchema,
+  connectIssuerAuth,
+  gisIdToken,
+  readAuthDeclaration,
+  type DeclaredAuthMode,
+  type GoogleIdTokenSource,
+  type IssuerAuth,
+  type IssuerAuthConfig,
+  type IssuerAuthDeps,
+  type IssuerDeclaration,
+} from './issuer.js';
+
+/**
+ * The sign-in surface the publisher declared: `/__/auth.json` selects our issuer, a 404 selects Firebase (whose
+ * config `firebase` supplies, or null when the app has none), any other answer is an error.
+ */
+export async function connectDeclaredAuth(
+  firebase: () => Promise<BrowserAuthConfig | null>,
+  persistence?: 'local' | 'memory',
+): Promise<BrowserAuth | null> {
+  const declared = await readAuthDeclaration();
+  if (declared.mode === 'issuer') return connectIssuerAuth({ ...declared.declaration, ...(persistence !== undefined ? { persistence } : {}) });
+  const config = await firebase();
+  return config === null ? null : connectAuth(config);
 }

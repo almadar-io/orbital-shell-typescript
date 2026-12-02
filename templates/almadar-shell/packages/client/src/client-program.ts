@@ -7,11 +7,12 @@
 
 import type { OrbitalSchema } from '@almadar/core';
 import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
+import { APP_ROOT } from './app-root';
 
 let loaded: Promise<OrbitalSchema> | undefined;
 
 async function fetchProgram(path: string): Promise<OrbitalSchema> {
-  const response = await fetch(`${import.meta.env.BASE_URL}${path}`);
+  const response = await fetch(`${APP_ROOT}${path}`);
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   // The compile wrote it from the resolved program, each repeated part once; the kernel validates the program it opens.
   return readDefsJson<OrbitalSchema>(await response.text());

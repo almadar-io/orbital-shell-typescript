@@ -12,6 +12,7 @@ import init, * as kernel from '@almadar/kernel/client';
 import wasmUrl from '@almadar/kernel/client.wasm?url';
 import { createKernelInstance, type KernelInstance } from '@almadar/kernel/client/instance';
 import { loadBrowserKernel, type IsolatingKernel } from '@almadar/shell-browser/kernel-loader';
+import { APP_ROOT } from './app-root';
 
 let loaded: Promise<IsolatingKernel<typeof kernel, KernelInstance>> | undefined;
 
@@ -21,7 +22,7 @@ export function loadKernel(language: string): Promise<IsolatingKernel<typeof ker
     glue: kernel,
     createInstance: createKernelInstance,
     wasm: wasmUrl,
-    language: `${import.meta.env.BASE_URL}${language}`,
+    language: `${APP_ROOT}${language}`,
   }).catch((error: Error) => {
     loaded = undefined;
     throw error;

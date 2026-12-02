@@ -88,7 +88,7 @@ import type { ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { dispatchInbound } from "@almadar/shell-runtime";
 import { asEventId, asTraitId, orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
-import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem } from "@almadar/shell-runtime";
+import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelRequestCaller } from "@almadar/shell-runtime";
 import { nativeOsHost } from "../os-native.js";
 import { kernelEventRequestParser, kernelOsCompletions, kernelOsGrants, kernelOsTls, type OsGrantPort, type OsHostPort } from "@almadar/shell-runtime";
 import { createSecretPorts, createSecretStore, InFlightCalls, type SecretPorts, type SecretPortsOptions, type KernelModule } from "@almadar/shell-runtime";
@@ -1092,11 +1092,9 @@ export class OrbitalServerRuntime {
         return { ok: false, error: failure.message, ...refusalOf(failure) };
       }
     }
-    const refusal = this.refuseInboundOnly(orbital, request);
-    if (refusal !== undefined) return answer(refusal);
     let response: EventResponse;
     try {
-      response = await this.runOrbitalEvent(orbital, request, onPush);
+      response = await this.runOrbitalEvent(orbital, request, onPush, { input: false, wire, client: true });
     } catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));
       xOrbitalLog.error('dispatchEventRequest:error', { orbital, event: request.event, entityId: request.entityId, error: failure.message });
@@ -1121,31 +1119,13 @@ export class OrbitalServerRuntime {
 
   /** An input request run on the kernel with `input` set: the kernel admits only a declared external input and refuses the rest (a refusal throws). */
   private async dispatchInputRequest(orbital: string, request: EventRequest, onPush?: (item: PushItem) => void): Promise<EventResponse> {
-    return this.runOrbitalEvent(orbital, request, onPush, true);
+    return this.runOrbitalEvent(orbital, request, onPush, { input: true, wire: false });
   }
 
   /**
    * An inbound delivery (`/api/hooks/<name>`): the runtime decides whether the name is served, runs
    * the handler through `processOrbitalEvent` and answers; the host only carries the bytes.
    */
-  /**
-   * An event that is an inbound hook's is delivered only by `deliverInbound`: the app's own event
-   * route refuses it, as the input channel refuses an event that is no declared input.
-   */
-  refuseInboundOnly(orbitalName: string, request: Pick<EventRequest, 'event' | 'targetTrait'>): EventResponse | undefined {
-    const only = this.kernelEngine?.inboundOnly(orbitalName, request.targetTrait, request.event);
-    if (only === undefined) return undefined;
-    const { trait } = only;
-    return {
-      success: false,
-      transitioned: false,
-      states: {},
-      emittedEvents: [],
-      error: only.message,
-      rejections: [{ code: 'inbound-only-event', trait, event: request.event }],
-    };
-  }
-
   async deliverInbound(name: string, delivery: InboundDelivery, onPush?: (item: PushItem) => void): Promise<InboundAnswer> {
     return dispatchInbound(await this.contractEngine(), name, delivery, (orbital, req) => this.processOrbitalEvent(orbital, req, onPush), (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined));
   }
@@ -1186,14 +1166,14 @@ export class OrbitalServerRuntime {
     orbitalName: string,
     request: EventRequest,
     onPush?: (item: PushItem) => void,
-    input = false,
+    caller: KernelRequestCaller = { input: false, wire: false },
   ): Promise<EventResponse> {
     // Wire substrate effect handlers before any effect runs.
     await this.ensureProgramHandlers();
 
     await this.resolveRegisteredOrbital(orbitalName);
 
-    const response = await this.evaluateForOrbital(orbitalName, request, onPush, input);
+    const response = await this.evaluateForOrbital(orbitalName, request, onPush, caller);
 
     // T6: a tick-stamped dispatch is a latest-state broadcast — queue it for
     // coalesced snapshot relay to other tabs. Local processing above is
@@ -1214,7 +1194,7 @@ export class OrbitalServerRuntime {
     orbitalName: string,
     request: EventRequest,
     onPush?: (item: PushItem) => void,
-    input = false,
+    caller: KernelRequestCaller = { input: false, wire: false },
   ): Promise<EventResponse> {
     // Trace every server-side event entry. If the runtime path is
     // re-firing render-ui during a typing session, the smoking gun
@@ -1259,7 +1239,7 @@ export class OrbitalServerRuntime {
     // composition). Leaving on-page listeners to the client left this
     // host's held state stale (G-RUNTIME-042).
     const response = await evaluateOnKernel(
-      { engine: this.requireKernelEngine(), orbital: orbitalName, caller: { input, wire: false }, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type === 'event' || item.type === 'effect') onPush(item); } } : {}) },
+      { engine: this.requireKernelEngine(), orbital: orbitalName, caller, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type === 'event' || item.type === 'effect') onPush(item); } } : {}) },
       request,
       request.locale,
     );

@@ -9,6 +9,7 @@ const manifest = {
   themes: [{ name: 'terminal', displayName: 'Terminal', hasLightMode: true, hasDarkMode: true }],
   defaultTheme: 'terminal',
   defaultMode: 'dark',
+  signUp: false,
   program: 'assets/program.0123456789abcdef.orb',
   language: 'assets/language.fedcba9876543210.json',
 };
@@ -28,6 +29,13 @@ describe('ClientManifest', () => {
     expect(() => parseClientManifest(noLocale)).toThrow();
     expect(ClientManifestSchema.safeParse({ ...manifest, extra: 1 }).success).toBe(false);
     expect(ClientManifestSchema.safeParse({ ...manifest, language: false }).success).toBe(false);
+  });
+
+  it('carries the program\'s sign-up declaration and refuses a manifest without it', () => {
+    expect(parseClientManifest({ ...manifest, signUp: true })).toMatchObject({ signUp: true });
+    const { signUp: _signUp, ...noSignUp } = manifest;
+    expect(() => parseClientManifest(noSignUp)).toThrow();
+    expect(ClientManifestSchema.safeParse({ ...manifest, signUp: 'yes' }).success).toBe(false);
   });
 
   it('names where the client program and the language data are, and refuses a manifest that does not', () => {

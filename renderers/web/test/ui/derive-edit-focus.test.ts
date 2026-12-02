@@ -12,7 +12,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { EditFocus } from '@almadar/core';
-import { deriveEditFocusFromElement, traitOfElement, withNodeTransition } from '../../src/lib/derive-edit-focus';
+import { deriveEditFocusFromElement, renderAddressOf, traitOfElement, withNodeTransition } from '../../src/lib/derive-edit-focus';
 
 function baseFocus(overrides: Partial<EditFocus> = {}): EditFocus {
   return { level: 'node', orbital: 'Widgets', label: 'typography', ...overrides };
@@ -88,5 +88,33 @@ describe('traitOfElement', () => {
 
   it('no stamp anywhere: no trait', () => {
     expect(traitOfElement(document.createElement('div'))).toBeNull();
+  });
+});
+
+describe('renderAddressOf', () => {
+  function nested(innerTransition: boolean): HTMLElement {
+    const root = document.createElement('div');
+    root.innerHTML = `<div data-orb-trait="Shell" data-orb-orbital="App" data-orb-state="idle" data-orb-transition="INIT" data-orb-slot="main" data-orb-path="root">
+      <div data-orb-trait="Card" data-orb-orbital="Shop" data-orb-state="open" ${innerTransition ? 'data-orb-transition="SHOW"' : ''} data-orb-slot="modal" data-orb-path="root.children[1]">
+        <span><button>Pay</button></span>
+      </div>
+    </div>`;
+    return root.querySelector('button') as HTMLElement;
+  }
+
+  it('reads every mark from the innermost box the named trait drew', () => {
+    expect(renderAddressOf(nested(true), 'Card')).toEqual({ orbital: 'Shop', state: 'open', event: 'SHOW', slot: 'modal', path: 'root.children[1]' });
+  });
+
+  it('an outer trait named by the pick answers its own box, not the inner one', () => {
+    expect(renderAddressOf(nested(true), 'Shell')).toEqual({ orbital: 'App', state: 'idle', event: 'INIT', slot: 'main', path: 'root' });
+  });
+
+  it('edge: a mark the trait box lacks is empty, never borrowed from an outer trait', () => {
+    expect(renderAddressOf(nested(false), 'Card')).toEqual({ orbital: 'Shop', state: 'open', event: '', slot: 'modal', path: 'root.children[1]' });
+  });
+
+  it('control: a trait that drew no box around the element answers null', () => {
+    expect(renderAddressOf(nested(true), 'Other')).toBeNull();
   });
 });

@@ -33,3 +33,17 @@ describe('resolveLambdaBindings keeps row data as data', () => {
     expect(out).toEqual({ type: 'typography', content: '⚔5' });
   });
 });
+
+describe('resolveLambdaBindings keeps special forms lazy', () => {
+  const dueLine = ['if', ['validate/required', '@item.dueDate'], ['str/concat', ' · ', ['i18n/t', 'task.due'], ' ', ['time/format-locale', '@item.dueDate', 'date']], ''];
+
+  it('an untaken branch that would raise on a null field is not evaluated', () => {
+    const out = resolveLambdaBindings({ type: 'typography', content: dueLine }, ['item'], { id: 'r1', dueDate: null }, 0);
+    expect(out).toEqual({ type: 'typography', content: ['if', false, ['str/concat', ' · ', ['i18n/t', 'task.due'], ' ', ['time/format-locale', null, 'date']], ''] });
+  });
+
+  it('control: the taken branch still has its independent sub-calls evaluated', () => {
+    const out = resolveLambdaBindings({ type: 'typography', content: ['if', ['validate/required', '@item.n'], ['str/concat', ['i18n/t', 'k'], ['+', 1, '@item.n']], ''] }, ['item'], { id: 'r1', n: 2 }, 0);
+    expect(out).toEqual({ type: 'typography', content: ['if', true, ['str/concat', ['i18n/t', 'k'], ['+', 1, 2]], ''] });
+  });
+});

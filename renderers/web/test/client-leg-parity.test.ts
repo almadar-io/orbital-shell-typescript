@@ -73,7 +73,7 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
     // The transcription records the legs `remount` reseeds; the empty `$MOUNT` and the `$FRAMES` leg are the kernel's fixed shape.
     ...kernelPlans((seedsJson: string) => (seedsJson === '[]' ? JSON.stringify({ event: '', mount: [], framesProtocol: 2, clientId: CLIENT }) : JSON.stringify(take(reseeds, 'reseed legs')))),
     framesResync: () => undefined,
-    deliverEmitToListeners: refuse, deliverOriginEmit: refuse, framesSince: refuse, restore: refuse,
+    deliverEmitToListeners: refuse, deliverOriginEmit: refuse, framesSince: refuse, restore: refuse, seedLocale: refuse,
     tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse,
     sessionTheme: () => undefined, sessionLocale: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
     setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse,

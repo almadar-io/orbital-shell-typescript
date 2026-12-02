@@ -11,13 +11,14 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { parseClientManifest, type JsonValue } from '@almadar/core';
 import { App } from './App';
+import { APP_ROOT } from './app-root';
 import { loadProgram } from './client-program';
 import { loadKernel } from './kernel-host';
 import { bridgeBootLoader } from './loader-bridge';
 import './index.css';
 
 async function fetchJson(file: string): Promise<JsonValue> {
-  const response = await fetch(`${import.meta.env.BASE_URL}${file}`);
+  const response = await fetch(`${APP_ROOT}${file}`);
   if (!response.ok) throw new Error(`${file}: ${response.status} ${response.statusText}`);
   const body: JsonValue = await response.json();
   return body;
@@ -41,7 +42,7 @@ async function boot(): Promise<void> {
 function linkThemes(): Promise<void> {
   const themes = document.createElement('link');
   themes.rel = 'stylesheet';
-  themes.href = `${import.meta.env.BASE_URL}themes.css`;
+  themes.href = `${APP_ROOT}themes.css`;
   const settledSheet = new Promise<void>((resolve) => {
     themes.addEventListener('load', () => resolve());
     themes.addEventListener('error', () => {

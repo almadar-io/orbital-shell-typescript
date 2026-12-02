@@ -13,7 +13,7 @@
  * Supports Query Singleton pattern via `query` prop for std/Filter behavior.
  */
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import type { A11yProps, EventEmit, EntityFieldName } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
@@ -27,7 +27,11 @@ import { RangeSlider } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useQuerySingleton } from "../../../hooks/useQuerySingleton";
 import { useTranslate } from '../../../core';
-import { useMediaQuery } from '../../../core';
+import { useFormatLocale } from '../../../core';
+import { useContainerWidth } from '../../../hooks/useContainerWidth';
+import nativeTokens from '../../../core/tokens/native-tokens.json';
+import { Popover } from './Popover';
+import { DateRangePicker } from './DateRangePicker';
 
 /**
  * Layer 2 visual treatment for the filter-group pattern — orthogonal to the
@@ -76,6 +80,8 @@ export interface FilterDefinition {
   max?: number;
   /** Step increment for numberrange filters */
   step?: number;
+  /** Shown in the bar itself; every other filter sits behind the Filters button */
+  primary?: boolean;
 }
 
 /** Resolve filter type, supporting both filterType and type aliases */
@@ -588,170 +594,142 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
     );
   }
 
-  // Default variant - one toolbar row: each label beside its control, so the
-  // row is control-height and lines up with a search input next to it.
+  // Default variant: the page's primary filters inline, the rest behind one
+  // Filters button, active filters as removable chips under the bar.
   return (
-    <div
-      className={cn(
-        lookStyles[look],
-        className,
-      )}
-      {...domPassthrough(rest)}
-    >
-      <HStack gap="md" align="center" className="flex-wrap">
-        {showIcon && (
-          <HStack
-            gap="xs"
-            align="center"
-            className="text-muted-foreground"
-          >
-            <Icon name="filter" className="h-4 w-4" />
-            <span className="text-xs font-bold uppercase tracking-wide">
-              {t('filterGroup.filters')}
-            </span>
-          </HStack>
-        )}
+    <FilterToolbar
+      filters={filters}
+      selectedValues={selectedValues}
+      onSelect={handleFilterSelect}
+      onClearAll={handleClearAll}
+      activeFilterCount={activeFilterCount}
+      className={cn(lookStyles[look], className)}
+      rest={domPassthrough(rest)}
+    />
+  );
+};
 
-        {/* Filter selects and date inputs */}
-        {filters.map((filter) => (
-          <div key={filter.field} className="flex items-center gap-2">
-            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide whitespace-nowrap">
-              {filter.label}
-            </label>
-            {resolveFilterType(filter) === "date" ? (
-              <Input
-                type="date"
-                value={selectedValues[filter.field] || ""}
-                onChange={(e) =>
-                  handleFilterSelect(filter.field, e.target.value || null)
-                }
-                clearable
-                onClear={() => handleFilterSelect(filter.field, null)}
-                className="min-w-[160px]"
-              />
-            ) : resolveFilterType(filter) === "daterange" ||
-              resolveFilterType(filter) === "date-range" ? (
-              <HStack gap="xs" align="center">
-                <Input
-                  type="date"
-                  value={selectedValues[`${filter.field}_from`] || ""}
-                  onChange={(e) =>
-                    handleFilterSelect(
-                      `${filter.field}_from`,
-                      e.target.value || null,
-                    )
-                  }
-                  placeholder={t('filterGroup.from')}
-                  clearable
-                  onClear={() =>
-                    handleFilterSelect(`${filter.field}_from`, null)
-                  }
-                  className="min-w-[130px]"
-                />
-                <span className="text-muted-foreground">-</span>
-                <Input
-                  type="date"
-                  value={selectedValues[`${filter.field}_to`] || ""}
-                  onChange={(e) =>
-                    handleFilterSelect(
-                      `${filter.field}_to`,
-                      e.target.value || null,
-                    )
-                  }
-                  placeholder={t('filterGroup.to')}
-                  clearable
-                  onClear={() => handleFilterSelect(`${filter.field}_to`, null)}
-                  className="min-w-[130px]"
-                />
-              </HStack>
-            ) : resolveFilterType(filter) === "numberrange" ||
-              resolveFilterType(filter) === "number-range" ? (
-              <HStack gap="xs" align="center">
-                <RangeSlider
-                  min={filter.min ?? 0}
-                  max={filter.max ?? 100}
-                  step={filter.step ?? 1}
-                  value={Number(
-                    selectedValues[`${filter.field}_min`] ?? filter.min ?? 0,
-                  )}
-                  onChange={(v) =>
-                    handleFilterSelect(`${filter.field}_min`, String(v))
-                  }
-                  showTooltip
-                  className="min-w-[130px]"
-                  aria-label={t('filterGroup.from')}
-                />
-                <span className="text-muted-foreground">-</span>
-                <RangeSlider
-                  min={filter.min ?? 0}
-                  max={filter.max ?? 100}
-                  step={filter.step ?? 1}
-                  value={Number(
-                    selectedValues[`${filter.field}_max`] ?? filter.max ?? 100,
-                  )}
-                  onChange={(v) =>
-                    handleFilterSelect(`${filter.field}_max`, String(v))
-                  }
-                  showTooltip
-                  className="min-w-[130px]"
-                  aria-label={t('filterGroup.to')}
-                />
-              </HStack>
-            ) : resolveFilterType(filter) === "text" ? (
-              <Input
-                value={selectedValues[filter.field] || ""}
-                onChange={(e) =>
-                  handleFilterSelect(filter.field, e.target.value || null)
-                }
-                placeholder={filter.label}
-                clearable
-                onClear={() => handleFilterSelect(filter.field, null)}
-                className="min-w-[160px]"
-              />
-            ) : (
-              <Select
-                aria-label={filter.label}
-                value={selectedValues[filter.field] || "all"}
-                onValueChange={(v) =>
-                  handleFilterSelect(filter.field, v as string)
-                }
-                options={[
-                  { value: "all", label: t('filterGroup.all') },
-                  ...(filter.options?.map((opt) => ({
-                    value: opt,
-                    label: filter.optionLabels?.[opt] ?? opt,
-                  })) || []),
-                ]}
-                className="min-w-[140px]"
-              />
-            )}
-          </div>
+FilterGroupControls.displayName = "FilterGroupControls";
+
+const isDateRange = (filter: FilterDefinition) => {
+  const kind = resolveFilterType(filter);
+  return kind === "daterange" || kind === "date-range";
+};
+
+const isNumberRange = (filter: FilterDefinition) => {
+  const kind = resolveFilterType(filter);
+  return kind === "numberrange" || kind === "number-range";
+};
+
+/** The selection keys one filter writes: a range writes its two bounds. */
+const keysOf = (filter: FilterDefinition): readonly string[] =>
+  isDateRange(filter)
+    ? [`${filter.field}_from`, `${filter.field}_to`]
+    : isNumberRange(filter)
+      ? [`${filter.field}_min`, `${filter.field}_max`]
+      : [filter.field];
+
+/** Below the md breakpoint of its own container, the bar puts every filter behind the button. */
+const NARROW_BAR_PX = nativeTokens.breakpoints.md;
+
+interface FilterToolbarProps {
+  filters: readonly FilterDefinition[];
+  selectedValues: Record<string, string>;
+  onSelect: (field: string, value: string | null) => void;
+  onClearAll: () => void;
+  activeFilterCount: number;
+  className?: string;
+  rest: ReturnType<typeof domPassthrough>;
+}
+
+const FilterToolbar: React.FC<FilterToolbarProps> = ({
+  filters,
+  selectedValues,
+  onSelect,
+  onClearAll,
+  activeFilterCount,
+  className,
+  rest,
+}) => {
+  const { t } = useTranslate();
+  const barRef = useRef<HTMLDivElement>(null);
+  const width = useContainerWidth(barRef);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const narrow = width !== null && width > 0 && width < NARROW_BAR_PX;
+  const inline = narrow ? [] : filters.filter((f) => f.primary === true);
+  const behind = narrow ? filters : filters.filter((f) => f.primary !== true);
+  const behindActive = behind.filter((f) => keysOf(f).some((k) => selectedValues[k] !== undefined)).length;
+
+  const chips = filters.flatMap((filter) =>
+    isDateRange(filter)
+      ? selectedValues[`${filter.field}_from`] !== undefined || selectedValues[`${filter.field}_to`] !== undefined
+        ? [{ key: filter.field, label: filter.label, shown: null as string | null, filter }]
+        : []
+      : keysOf(filter)
+          .filter((k) => selectedValues[k] !== undefined)
+          .map((k) => ({ key: k, label: filter.label, shown: filter.optionLabels?.[selectedValues[k]] ?? selectedValues[k], filter })),
+  );
+
+  return (
+    <div ref={barRef} className={cn("w-full", className)} {...rest}>
+      <HStack gap="sm" align="center" className="flex-wrap" data-testid="filter-bar">
+        {inline.map((filter) => (
+          <FilterField key={filter.field} filter={filter} selectedValues={selectedValues} onSelect={onSelect} layout="inline" />
         ))}
-
+        {behind.length > 0 && (
+          <Popover
+            position="bottom"
+            showArrow={false}
+            open={panelOpen}
+            onOpenChange={setPanelOpen}
+            content={
+              <div className="flex flex-col gap-4 min-w-[min(theme(minWidth.modal-sm),100%)]" data-testid="filter-panel">
+                {behind.map((filter) => (
+                  <FilterField key={filter.field} filter={filter} selectedValues={selectedValues} onSelect={onSelect} layout="stacked" />
+                ))}
+                {behindActive > 0 && (
+                  <Button variant="ghost" size="sm" onClick={onClearAll} leftIcon="x" className="self-start">
+                    {t('filterGroup.clearAll')}
+                  </Button>
+                )}
+              </div>
+            }
+          >
+            <Button
+              variant={behindActive > 0 ? "secondary" : "ghost"}
+              size="sm"
+              leftIcon="sliders-horizontal"
+              aria-haspopup="dialog"
+              aria-expanded={panelOpen}
+            >
+              <HStack gap="xs" align="center">
+                <span>{inline.length > 0 ? t('filterGroup.moreFilters') : t('filterGroup.filters')}</span>
+                {behindActive > 0 && <Badge variant="primary" size="sm">{behindActive}</Badge>}
+              </HStack>
+            </Button>
+          </Popover>
+        )}
       </HStack>
-      {/* Each active filter as a pill that removes it; Clear all when there are several */}
-      {activeFilterCount > 0 && (
+      {chips.length > 0 && (
         <HStack gap="sm" align="center" className="flex-wrap mt-2" data-testid="active-filter-pills">
-          {Object.entries(selectedValues).map(([field, value]) => {
-            const def = filters.find((f) => f.field === field);
-            const label = def?.label ?? field;
-            const shown = def?.optionLabels?.[String(value)] ?? String(value);
-            return (
-              <button
-                key={field}
-                type="button"
-                onClick={() => handleFilterSelect(field, null)}
-                aria-label={t('filterGroup.remove', { label, value: shown })}
-                className="inline-flex items-center gap-1 rounded-pill border-[length:var(--border-width)] border-border bg-muted px-3 py-1 text-sm hover:bg-muted/70"
-              >
-                <span className="text-muted-foreground">{label}:</span>
-                <span className="font-medium">{shown}</span>
-                <Icon name="x" className="h-3.5 w-3.5 text-muted-foreground" />
-              </button>
-            );
-          })}
+          {chips.map((chip) => (
+            <ActiveFilterChip
+              key={chip.key}
+              label={chip.label}
+              shown={chip.shown ?? <RangeText from={selectedValues[`${chip.filter.field}_from`]} to={selectedValues[`${chip.filter.field}_to`]} />}
+              ariaValue={chip.shown ?? `${selectedValues[`${chip.filter.field}_from`] ?? ""} – ${selectedValues[`${chip.filter.field}_to`] ?? ""}`}
+              onRemove={() => {
+                if (chip.shown === null) {
+                  onSelect(`${chip.filter.field}_from`, null);
+                  onSelect(`${chip.filter.field}_to`, null);
+                } else {
+                  onSelect(chip.key, null);
+                }
+              }}
+            />
+          ))}
           {activeFilterCount > 1 && (
-            <Button variant="ghost" size="sm" onClick={handleClearAll} leftIcon="x">
+            <Button variant="ghost" size="sm" onClick={onClearAll} leftIcon="x">
               {t('filterGroup.clearAll')}
             </Button>
           )}
@@ -761,68 +739,150 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
   );
 };
 
-FilterGroupControls.displayName = "FilterGroupControls";
+FilterToolbar.displayName = "FilterToolbar";
 
-/**
- * `popover-trigger` collapses the filters behind a single trigger, per the
- * Hick's Law guidance: keep the primary controls visible and put the rest in a
- * panel. It previously only *hid* the extra filters with a CSS selector, which
- * made them unreachable rather than collapsed — asking for the collapsed look
- * silently dropped filters. The panel reuses the same control renderer at
- * `look="toolbar"`, so there is one implementation of the controls.
- */
-const FilterGroupPopover: React.FC<FilterGroupProps> = (props) => {
+const ActiveFilterChip: React.FC<{ label: string; shown: React.ReactNode; ariaValue: string; onRemove: () => void }> = ({ label, shown, ariaValue, onRemove }) => {
   const { t } = useTranslate();
-  const [open, setOpen] = useState(false);
-  const queryState = useQuerySingleton(props.query);
-  const activeFilterCount = queryState?.filters
-    ? Object.values(queryState.filters).filter((v) => v !== null && v !== undefined).length
-    : 0;
-
   return (
-    <div className={cn("relative inline-block", props.className)}>
-      <Button
-        variant={activeFilterCount > 0 ? "secondary" : "ghost"}
-        size="sm"
-        leftIcon="filter"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-haspopup="true"
-      >
-        <HStack gap="xs" align="center">
-          <span>{t('filterGroup.filters')}</span>
-          {activeFilterCount > 0 && (
-            <Badge variant="primary" size="sm">{activeFilterCount}</Badge>
-          )}
-        </HStack>
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={t('filterGroup.remove', { label, value: ariaValue })}
+      className="inline-flex items-center gap-1 rounded-pill border-[length:var(--border-width)] border-border bg-muted px-3 py-1 text-sm transition-colors duration-fast hover:bg-muted/70"
+    >
+      <span className="text-muted-foreground">{label}:</span>
+      <span className="font-medium">{shown}</span>
+      <Icon name="x" className="h-3.5 w-3.5 text-muted-foreground" />
+    </button>
+  );
+};
+
+const RangeText: React.FC<{ from?: string; to?: string }> = ({ from, to }) => {
+  const { t } = useTranslate();
+  const locale = useFormatLocale();
+  const show = (v?: string) => {
+    if (v === undefined || v === "") return "…";
+    const d = new Date(`${v}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+  };
+  if ((from === undefined || from === "") && (to === undefined || to === "")) return <>{t('filterGroup.anyTime')}</>;
+  return <>{`${show(from)} – ${show(to)}`}</>;
+};
+
+interface FilterFieldProps {
+  filter: FilterDefinition;
+  selectedValues: Record<string, string>;
+  onSelect: (field: string, value: string | null) => void;
+  /** inline: label beside the control in the bar; stacked: label above it in the panel */
+  layout: "inline" | "stacked";
+}
+
+/** One filter's label and control; the bar and the panel draw every filter through it. */
+const FilterField: React.FC<FilterFieldProps> = ({ filter, selectedValues, onSelect, layout }) => {
+  const { t } = useTranslate();
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const kind = resolveFilterType(filter);
+  const labelId = `filter-${filter.field}-label`;
+
+  const control = isDateRange(filter) ? (
+    <Popover
+      position="bottom"
+      showArrow={false}
+      open={rangeOpen}
+      onOpenChange={setRangeOpen}
+      content={
+        <DateRangePicker
+          from={selectedValues[`${filter.field}_from`] ?? ""}
+          to={selectedValues[`${filter.field}_to`] ?? ""}
+          onChange={({ from, to }) => {
+            if (from !== (selectedValues[`${filter.field}_from`] ?? "")) onSelect(`${filter.field}_from`, from || null);
+            if (to !== (selectedValues[`${filter.field}_to`] ?? "")) onSelect(`${filter.field}_to`, to || null);
+          }}
+        />
+      }
+    >
+      <Button variant="secondary" size="sm" leftIcon="calendar" aria-labelledby={labelId} aria-haspopup="dialog" aria-expanded={rangeOpen}>
+        <RangeText from={selectedValues[`${filter.field}_from`]} to={selectedValues[`${filter.field}_to`]} />
       </Button>
-      {open && (
-        <div className="absolute left-0 z-50 mt-2 min-w-[16rem] rounded-container border border-[var(--color-border)] bg-[var(--color-card)] p-card-md shadow-elevation-popover surface-material">
-          <FilterGroupControls
-            {...props}
-            className={undefined}
-            look="toolbar"
-            variant="vertical"
-            showIcon={false}
-          />
-        </div>
-      )}
+    </Popover>
+  ) : isNumberRange(filter) ? (
+    <HStack gap="xs" align="center">
+      <RangeSlider
+        min={filter.min ?? 0}
+        max={filter.max ?? 100}
+        step={filter.step ?? 1}
+        value={Number(selectedValues[`${filter.field}_min`] ?? filter.min ?? 0)}
+        onChange={(v) => onSelect(`${filter.field}_min`, String(v))}
+        showTooltip
+        aria-label={t('filterGroup.from')}
+      />
+      <span className="text-muted-foreground">–</span>
+      <RangeSlider
+        min={filter.min ?? 0}
+        max={filter.max ?? 100}
+        step={filter.step ?? 1}
+        value={Number(selectedValues[`${filter.field}_max`] ?? filter.max ?? 100)}
+        onChange={(v) => onSelect(`${filter.field}_max`, String(v))}
+        showTooltip
+        aria-label={t('filterGroup.to')}
+      />
+    </HStack>
+  ) : kind === "date" ? (
+    <Input
+      type="date"
+      aria-labelledby={labelId}
+      value={selectedValues[filter.field] || ""}
+      onChange={(e) => onSelect(filter.field, e.target.value || null)}
+      clearable
+      onClear={() => onSelect(filter.field, null)}
+      className="h-button-sm text-sm"
+    />
+  ) : kind === "text" ? (
+    <Input
+      aria-labelledby={labelId}
+      value={selectedValues[filter.field] || ""}
+      onChange={(e) => onSelect(filter.field, e.target.value || null)}
+      placeholder={filter.label}
+      clearable
+      onClear={() => onSelect(filter.field, null)}
+      className="h-button-sm text-sm"
+    />
+  ) : (
+    <Select
+      aria-label={filter.label}
+      value={selectedValues[filter.field] || "all"}
+      onValueChange={(v) => onSelect(filter.field, v as string)}
+      options={[
+        { value: "all", label: t('filterGroup.all') },
+        ...(filter.options?.map((opt) => ({ value: opt, label: filter.optionLabels?.[opt] ?? opt })) || []),
+      ]}
+      className="h-button-sm text-sm"
+    />
+  );
+
+  return layout === "inline" ? (
+    <HStack gap="xs" align="center" data-filter-field={filter.field}>
+      <span id={labelId} className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+        {filter.label}
+      </span>
+      {control}
+    </HStack>
+  ) : (
+    <div className="flex flex-col gap-1" data-filter-field={filter.field}>
+      <span id={labelId} className="text-xs font-medium text-muted-foreground">
+        {filter.label}
+      </span>
+      {control}
     </div>
   );
 };
 
-FilterGroupPopover.displayName = "FilterGroupPopover";
+FilterField.displayName = "FilterField";
 
-/** Below md the default toolbar collapses behind its trigger, so a phone
- *  toolbar row keeps room for the search beside it. */
-const NARROW_QUERY = "(max-width: 767px)";
-
-export const FilterGroup: React.FC<FilterGroupProps> = (props) => {
-  const narrow = useMediaQuery(NARROW_QUERY);
-  const defaultToolbar = (props.look ?? "toolbar") === "toolbar" && (props.variant ?? "default") === "default";
-  return props.look === "popover-trigger" || (defaultToolbar && narrow)
-    ? <FilterGroupPopover {...props} />
+/** `popover-trigger` puts every filter behind the Filters button, at any width. */
+export const FilterGroup: React.FC<FilterGroupProps> = (props) =>
+  props.look === "popover-trigger"
+    ? <FilterGroupControls {...props} look="toolbar" variant="default" filters={props.filters.map((f) => ({ ...f, primary: false }))} />
     : <FilterGroupControls {...props} />;
-};
 
 FilterGroup.displayName = "FilterGroup";

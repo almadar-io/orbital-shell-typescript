@@ -108,8 +108,8 @@ export interface KernelServerHandle {
   /** Drop a held completion payload no request will start. */
   dropHeldPayload(ticket: number): boolean;
   start(orbital: string, requestJson: string): string;
-  /** `start` for a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request; the kernel refuses what it refuses. */
-  startAs(orbital: string, requestJson: string, input: boolean, wire: boolean): string;
+  /** `start` for a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request, `client` came through a client's door; the kernel refuses what it refuses. */
+  startAs(orbital: string, requestJson: string, input: boolean, wire: boolean, client: boolean): string;
   resume(flight: number, repliesJson: string): string;
   /** The oldest request the kernel queued, started now the lane is free: a `NextWire` as JSON, or `null`. */
   next(): string;

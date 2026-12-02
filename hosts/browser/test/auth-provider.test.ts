@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { googleProvider, idTokenOf } from '../src/auth/index.js';
+import { connectAuth, googleProvider, idTokenOf } from '../src/auth/index.js';
 
 describe('googleProvider', () => {
   it('a credential sign-in asks Google for the account picker', () => {
@@ -41,5 +41,15 @@ describe('idTokenOf — the bearer a request carries', () => {
     const asked = idTokenOf(auth);
     restore();
     expect(await asked).toBeUndefined();
+  });
+});
+
+describe('the set-password hook on a Firebase surface', () => {
+  const setLink = 'https://app.test/login?authCode=c9&email=a%40b.c&set=1';
+
+  it('Firebase mails no set-password links, so none is recognised and completing one is refused by code', async () => {
+    const auth = await connectAuth({ appName: 'set-password-test', apiKey: 'k', projectId: 'p', persistence: 'memory' });
+    expect(auth.isSetPasswordLink(setLink)).toBe(false);
+    await expect(auth.completePasswordSet('a@b.c', setLink, 'new-pw')).rejects.toMatchObject({ code: 'auth/operation-not-allowed' });
   });
 });

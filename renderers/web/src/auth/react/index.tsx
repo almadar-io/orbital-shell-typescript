@@ -25,6 +25,8 @@ export interface AuthContextValue {
   sendSignInLinkToEmail(email: string, returnUrl: string): Promise<void>;
   isSignInWithEmailLink(link: string): boolean;
   signInWithEmailLink(email: string, link: string): Promise<void>;
+  isSetPasswordLink(link: string): boolean;
+  completePasswordSet(email: string, link: string, password: string): Promise<void>;
   signInWithCustomToken(customToken: string): Promise<void>;
   signOut(): Promise<void>;
 }
@@ -113,6 +115,8 @@ export function AuthProvider({ connect, children }: AuthProviderProps): ReactEle
     sendSignInLinkToEmail: (email, returnUrl) => run((a) => a.sendSignInLinkToEmail(email, returnUrl)),
     isSignInWithEmailLink: (link) => auth?.isSignInWithEmailLink(link) ?? false,
     signInWithEmailLink: (email, link) => run((a) => a.signInWithEmailLink(email, link)),
+    isSetPasswordLink: (link) => auth?.isSetPasswordLink(link) ?? false,
+    completePasswordSet: (email, link, password) => run((a) => a.completePasswordSet(email, link, password)),
     signInWithCustomToken: (customToken) => run((a) => a.signInWithCustomToken(customToken)),
     signOut: () => run((a) => a.signOut()),
   }), [auth, user, authority, loading, error, run]);

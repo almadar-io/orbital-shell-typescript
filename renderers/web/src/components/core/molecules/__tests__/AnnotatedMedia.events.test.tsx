@@ -10,7 +10,7 @@ type Seen = { name: string; payload: EventPayload }[];
 function Recorder({ into }: { into: Seen }): null {
   const { on } = useEventBus();
   React.useEffect(() => {
-    const offs = ['UI:PLACE', 'UI:PICK', 'UI:SELECTED'].map((name) => on(name, (e) => { into.push({ name, payload: e.payload ?? {} }); }));
+    const offs = ['UI:PLACE', 'UI:PICK', 'UI:SELECTED', 'UI:CLOSE'].map((name) => on(name, (e) => { into.push({ name, payload: e.payload ?? {} }); }));
     return () => offs.forEach((off) => off());
   }, [on, into]);
   return null;
@@ -122,7 +122,23 @@ describe('AnnotatedMedia (content inspector)', () => {
     const region = sizeRegion();
     pointAt(screen.getByRole('button', { name: 'Bonus' }));
     fireEvent.click(region, { clientX: 200, clientY: 100 });
-    expect(seen).toEqual([{ name: 'UI:PLACE', payload: { x: 25, y: 25, time: 0, trait: 'AppLayout', pattern: 'nav-menu', text: 'Bonus' } }]);
+    expect(seen).toEqual([{ name: 'UI:PLACE', payload: { x: 25, y: 25, time: 0, trait: 'AppLayout', pattern: 'nav-menu', text: 'Bonus', orbital: '', state: '', event: '', slot: '', path: '' } }]);
+  });
+
+  it('a click inside a nested trait names the innermost listed trait and where it rendered', () => {
+    const seen: Seen = [];
+    const nestedPage = (
+      <div data-trait-presence="AppLayout" data-orb-trait="AppLayout" data-orb-orbital="App" data-orb-state="idle" data-orb-transition="INIT" data-orb-slot="main" data-orb-path="root">
+        <div data-trait-presence="WelcomeCard" data-orb-trait="WelcomeCard" data-orb-orbital="Home" data-orb-state="shown" data-orb-transition="OPEN" data-orb-slot="main" data-orb-path="root.children[0]">
+          <h2 data-pattern="typography">Welcome Back</h2>
+        </div>
+      </div>
+    );
+    mount(<AnnotatedMedia mediaType="content" placing placeEvent="PLACE" inspectTraits={['AppLayout', 'WelcomeCard']}>{nestedPage}</AnnotatedMedia>, seen);
+    const region = sizeRegion();
+    pointAt(screen.getByText('Welcome Back'));
+    fireEvent.click(region, { clientX: 200, clientY: 100 });
+    expect(seen).toEqual([{ name: 'UI:PLACE', payload: { x: 25, y: 25, time: 0, trait: 'WelcomeCard', pattern: 'typography', text: 'Welcome Back', orbital: 'Home', state: 'shown', event: 'OPEN', slot: 'main', path: 'root.children[0]' } }]);
   });
 
   it('control: a click on output of a trait that is not listed sends only the spot', () => {
@@ -219,6 +235,40 @@ describe('AnnotatedMedia (selection, status, draft card)', () => {
     expect(card).toBeTruthy();
     expect(card.style.left).toBe('30%');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(seen).toEqual([]);
+  });
+
+  it('a pointer down outside the open card emits the dismiss event', () => {
+    const seen: Seen = [];
+    mount(
+      <AnnotatedMedia mediaType="content" placing={false} pins={[{ id: 'p1', x: 30, y: 30, label: 'Rename' }]} draftPinId="p1" dismissEvent="CLOSE" draftContent={<button type="button">Change</button>}>
+        <div>Page</div>
+      </AnnotatedMedia>,
+      seen,
+    );
+    sizeRegion();
+    fireEvent.pointerDown(screen.getByText('Page'));
+    expect(seen).toEqual([{ name: 'UI:CLOSE', payload: {} }]);
+  });
+
+  it('control: a pointer down inside the card or on a pin does not dismiss it', () => {
+    const seen: Seen = [];
+    mount(
+      <AnnotatedMedia mediaType="content" placing={false} pins={[{ id: 'p1', x: 30, y: 30, label: 'Rename' }]} draftPinId="p1" dismissEvent="CLOSE" draftContent={<button type="button">Change</button>}>
+        <div>Page</div>
+      </AnnotatedMedia>,
+      seen,
+    );
+    sizeRegion();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Rename' }));
+    expect(seen).toEqual([]);
+  });
+
+  it('edge: with no card open a pointer down dismisses nothing', () => {
+    const seen: Seen = [];
+    mount(<AnnotatedMedia mediaType="content" placing={false} pins={[]} dismissEvent="CLOSE"><div>Page</div></AnnotatedMedia>, seen);
+    fireEvent.pointerDown(screen.getByText('Page'));
     expect(seen).toEqual([]);
   });
 

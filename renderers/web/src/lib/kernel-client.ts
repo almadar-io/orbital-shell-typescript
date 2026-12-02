@@ -42,7 +42,7 @@ import { decodeHeldCompletion } from '@almadar/shell-runtime/kernel/decode';
 import { blobs, handedJson } from '@almadar/shell-runtime/kernel/blobs';
 import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 import { createKvWebPort } from '@almadar/shell-browser/kv';
-import { identityKeeper, seedCachedIdentity } from './identity-cache';
+import { identityKeeper, localeKeeper, seedCachedIdentity, seedCachedLocale } from './identity-cache';
 import { kvHostAction, registerHostKv } from './host-actions';
 
 const log = createLogger('almadar:ui:kernel-client');
@@ -188,6 +188,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   const configs = new Map<string, TraitConfig>();
   let gpuCompletion: ((json: string) => void) | undefined;
   let keepIdentity: (() => Promise<boolean>) | undefined;
+  let keepLocale: (() => Promise<boolean>) | undefined;
   const ready = Promise.all([opts.instance, opts.gpu]).then(async ([k, gpu]) => {
     loaded = k;
     liveStoreByKernel.set(k, opts.store);
@@ -198,6 +199,10 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       registerHostKv(kvHostAction(kv));
       keepIdentity = identityKeeper(k, kv);
       await seedCachedIdentity(k, kv);
+      // The kept locale chooses the language, so it lives in the app's store that no locale owns.
+      const sessionKv = createKvWebPort({ app, locale: 'session' });
+      keepLocale = localeKeeper(k, sessionKv);
+      await seedCachedLocale(k, sessionKv);
     }
     if (gpu !== undefined) {
       gpuCompletion = (json) => deliverGpuCompletion(k, json);
@@ -226,12 +231,14 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       else turn.ran(next.fold);
     }
     void keepIdentity?.();
+    void keepLocale?.();
   };
 
   const utf8 = new TextEncoder();
   const foldInOrder = (k: KernelInstance, flight: number, answer: EventResponse, alreadyDeliveredJson: string): Promise<AppliedWire> => {
     const progress = readAnswer<FoldProgressWire>(k, k.foldInOrder(flight, utf8.encode(JSON.stringify(answer)), alreadyDeliveredJson, handedJson(answer)));
     void keepIdentity?.();
+    void keepLocale?.();
     return settleProgress(k, progress);
   };
 

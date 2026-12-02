@@ -210,11 +210,24 @@ fn two_programs_compile_to_the_same_client_source_and_differ_only_in_their_runti
     object.remove("language");
     assert_eq!(
         manifest,
-        serde_json::json!({ "locale": "ar", "direction": "rtl", "themes": [{ "name": "clay", "displayName": "Clay", "hasLightMode": true, "hasDarkMode": true }], "defaultTheme": "clay", "defaultMode": "dark" })
+        serde_json::json!({ "locale": "ar", "direction": "rtl", "themes": [{ "name": "clay", "displayName": "Clay", "hasLightMode": true, "hasDarkMode": true }], "defaultTheme": "clay", "defaultMode": "dark", "signUp": false })
     );
     let css = file(&other, "packages/client/public/themes.css");
     assert!(css.contains("[data-theme=\"clay-light\"]") && css.contains("[data-theme=\"clay-dark\"]"), "{css}");
     assert!(!css.contains("minimalist"), "only the declared theme ships: {css}");
+}
+
+#[test]
+fn the_client_manifest_carries_the_programs_sign_up_declaration() {
+    let mut module = browser_stored_module();
+    module.sign_up = true;
+    let backend = kernel_backend();
+    let declared: Vec<(String, String)> = backend.generate(&module).files.into_iter().map(|f| (f.path, f.content)).collect();
+    let manifest: serde_json::Value = serde_json::from_str(file(&declared, "packages/client/public/client.json")).unwrap();
+    assert_eq!(manifest["signUp"], serde_json::json!(true), "{manifest}");
+    let undeclared = files_of(&backend);
+    let manifest: serde_json::Value = serde_json::from_str(file(&undeclared, "packages/client/public/client.json")).unwrap();
+    assert_eq!(manifest["signUp"], serde_json::json!(false), "control: a program that declares nothing offers no sign-up: {manifest}");
 }
 
 #[test]
