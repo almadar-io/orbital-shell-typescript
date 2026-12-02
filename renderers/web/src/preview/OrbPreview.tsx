@@ -31,8 +31,8 @@ import { useTranslate } from '../core';
 import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTranslate';
 import { routeLocaleValue } from './routeLocale';
 import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, LazyPage, ViewerAuthority, SchemaMetadata } from '@almadar/core';
-import { orbitalInlineEntities, storesRowsInBrowser, isHostSignInRoute, notFoundPage, localeDirection } from '@almadar/core';
-import { isAbsoluteHref, matchPathAmong } from '../core';
+import { orbitalInlineEntities, storesRowsInBrowser, isHostSignInRoute, localeDirection, resolveRoute, hasKernelEvaluator, installKernelEvaluator } from '@almadar/core';
+import { isAbsoluteHref } from '../core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
 import { EntityBindingContext } from '../providers/EntityBindingContext';
@@ -647,7 +647,7 @@ function ConsentHost({ onConsentAsk }: { onConsentAsk: (request: HostConsentRequ
   return null;
 }
 
-export function OrbPreview({
+function OrbPreviewRouted({
   schema,
   mockData,
   height = '400px',
@@ -738,12 +738,12 @@ export function OrbPreview({
 
   // One ranking over the schema's own pages and its lazy pages: a static
   // route outranks a `:param` sibling whichever side declares it.
-  const matchRoute = useCallback((path: string): RouteHit<(typeof pages)[number]> | null => {
+  const routeOf = useCallback((path: string): RouteHit<(typeof pages)[number]> | null => {
     const candidates = [
       ...pages.map((entry) => ({ kind: 'page' as const, entry, path: entry.page.path })),
       ...lazyPages.map((page) => ({ kind: 'lazy' as const, page, path: page.path })),
     ];
-    const hit = matchPathAmong(candidates, path, (c) => c.path);
+    const hit = resolveRoute(candidates, path, (c) => c.path);
     if (!hit) return null;
     return hit.candidate.kind === 'page'
       ? { kind: 'page', entry: hit.candidate.entry, params: hit.params }
@@ -755,10 +755,10 @@ export function OrbPreview({
   // page NAME (the keying useResolvedSchema expects). Falls back to
   // undefined → SchemaRunner picks the schema's first page.
   const initialRoute = useMemo(
-    () => (initialPagePath ? matchRoute(initialPagePath) : null),
-    [matchRoute, initialPagePath],
+    () => (initialPagePath ? routeOf(initialPagePath) : null),
+    [routeOf, initialPagePath],
   );
-  const notFoundEntry = useMemo(() => (parsedSchema ? notFoundPage(parsedSchema) : null), [parsedSchema]);
+  const notFoundEntry = useMemo(() => pages.find((entry) => entry.page.isNotFound === true) ?? null, [pages]);
   const initialPageMatch = useMemo(() => {
     // Pattern-aware: a concrete `/threads/abc` URL must land on the declared
     // `/threads/:id` page, with the route params extracted for INIT — and a
@@ -786,11 +786,11 @@ export function OrbPreview({
     if (!lazyLoader || !(event.target instanceof Element)) return;
     const href = event.target.closest('a[href]')?.getAttribute('href');
     if (!href?.startsWith('/')) return;
-    const hit = matchRoute(href.split(/[?#]/)[0] ?? href);
+    const hit = routeOf(href);
     if (hit?.kind !== 'lazy' || prefetchedRef.current.has(hit.page.orbRef)) return;
     prefetchedRef.current.add(hit.page.orbRef);
     void loadLazyPage(lazyLoader, hit.page, schemaPath);
-  }, [lazyLoader, matchRoute, schemaPath]);
+  }, [lazyLoader, routeOf, schemaPath]);
   useEffect(() => {
     if (!lazyRoute) return;
     if (!lazyLoader) {
@@ -894,7 +894,7 @@ export function OrbPreview({
 
   const handleNavigate = useCallback((path: string, navState?: Record<string, string>) => {
     // Pattern-aware page matching: `/threads/abc` matches the declared
-    // `/threads/:id` (exact paths still match — matchPath handles both).
+    // `/threads/:id` (exact paths still match — the kernel's route resolution handles both).
     // Route params merge into the target page's INIT payload downstream.
     // A static route outranks a `:param` sibling whatever the declaration order.
     //
@@ -914,7 +914,7 @@ export function OrbPreview({
       window.open(path, isolated && /^https?:/i.test(path) ? '_blank' : '_self', 'noopener');
       return;
     }
-    const route = matchRoute(path);
+    const route = routeOf(path);
     if (!route) {
       if (notFoundEntry?.page.name) {
         setLazyRoute(null);
@@ -946,7 +946,7 @@ export function OrbPreview({
       setCurrentPage(match.page.name);
       announcePage(path);
     }
-  }, [pages, matchRoute, notFoundEntry, announcePage, onUnmatchedNavigate, onSignIn, isolated]);
+  }, [pages, routeOf, notFoundEntry, announcePage, onUnmatchedNavigate, onSignIn, isolated]);
 
   const activePage = useMemo(() => {
     const activePageName = currentPage ?? pages[0]?.page.name;
@@ -1163,6 +1163,29 @@ export function OrbPreview({
       </CurrentPagePathProvider>
     </Box>
   );
+}
+
+/** The kernel is installed once the host's loader has resolved; a preview with no loader leaves installation to its host. */
+function useKernelInstalled(kernelLoader: KernelLoader | undefined): boolean {
+  const [installed, setInstalled] = useState(() => kernelLoader === undefined || hasKernelEvaluator());
+  useEffect(() => {
+    if (installed || kernelLoader === undefined) return;
+    let live = true;
+    void kernelLoader().then((loaded) => {
+      installKernelEvaluator(loaded);
+      if (live) setInstalled(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [installed, kernelLoader]);
+  return installed;
+}
+
+/** A program preview: routes resolve in the kernel (EXEC-ENDPOINT-3), so nothing routes before its module has loaded. */
+export function OrbPreview(props: OrbPreviewProps): React.ReactElement {
+  const kernelInstalled = useKernelInstalled(props.kernelLoader);
+  return kernelInstalled ? <OrbPreviewRouted {...props} /> : <PageOpening />;
 }
 
 OrbPreview.displayName = 'OrbPreview';

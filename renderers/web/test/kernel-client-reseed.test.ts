@@ -6,6 +6,7 @@ import { SessionEndedError, type EventTransport } from '@almadar/shell-runtime/c
 import { createKernelClient } from '../src/lib/kernel-client';
 import { NO_CIRCUIT } from '../src/lib/circuit-surface';
 import type { KernelInstance } from '../src/lib/kernel-wire';
+import { kernelPlans } from './kernel-plan-stub';
 
 const response = (over: Partial<EventResponse> = {}): EventResponse => ({ success: true, transitioned: true, states: { Viewer: 'idle' }, emittedEvents: [], ...over });
 const traitIndex = NO_CIRCUIT;
@@ -60,11 +61,11 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
     statefulLeg: (legJson: string) => legJson,
-    reseedLeg: (seedsJson: string) => {
+    ...kernelPlans((seedsJson: string) => {
       reseeded.push(seedsJson);
       if (seedsJson === '[]') return JSON.stringify({ event: '', mount: [], clientId: 'tab-a', framesProtocol: 2 });
       return JSON.stringify({ event: 'INIT', mount: JSON.parse(seedsJson), clientId: 'tab-a', traits: [{ trait: 'Viewer', from: 'idle' }], entityByTrait: { Viewer: { topic: 'app' } } });
-    },
+    }),
     mount: () => undefined,
     enter: refuse,
     leave: refuse,
@@ -75,7 +76,7 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     getState: () => 'idle',
     dispatchMode: () => JSON.stringify('persistedAwaited'),
     hostDispatchMode: refuse,
-    restore: refuse, framesSince: refuse, framesSinceLeg: (since: number) => JSON.stringify({ event: '$FRAMES', clientId: 'tab-a', framesSince: since, framesProtocol: 2 }), framesResync: () => undefined, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse, sessionTheme: () => undefined, sessionLocale: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
+    restore: refuse, framesSince: refuse, framesResync: () => undefined, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse, sessionTheme: () => undefined, sessionLocale: () => undefined, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
     setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: refuse, takeTrace: refuse, setTraceCost: refuse, takeTraceViews: refuse, setFrameEffectResults: refuse, bootMounts: refuse, routeMounts: refuse, pageCircuit: pageCircuitStub, contractQuery: refuse,
     setTraitOnScreen: refuse, seed: refuse, free: refuse,
   };

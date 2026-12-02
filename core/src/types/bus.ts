@@ -437,6 +437,17 @@ export interface LiveBroadcastItem {
   source: BusEventSource;
   /** `clientId` of the request that produced this emit; excluded from delivery by the transport. */
   originClientId?: string;
+  /** Who it goes to: `peers` (the default; every other connection that may read it) or `origin` (only the connection that made the request). */
+  target?: 'peers' | 'origin';
+  /** Set when the item is a dispatch the host ran on its own: the client folds its response and never runs it again. */
+  dispatch?: LiveHostDispatch;
+}
+
+/** A dispatch the host ran on its own, as a live item carries it (the kernel's `HostDispatch`). */
+export interface LiveHostDispatch {
+  orbitalName: string;
+  request: EventRequest;
+  response: EventResponse;
 }
 
 /** Zod twin of `LiveBroadcastItem`. Third type param `object`, see `BusEventSourceSchema`. */
@@ -445,4 +456,10 @@ export const LiveBroadcastItemSchema: z.ZodType<LiveBroadcastItem, object> = z.o
   payload: EventPayloadSchema.optional(),
   source: BusEventSourceSchema,
   originClientId: z.string().optional(),
+  target: z.enum(['peers', 'origin']).optional(),
+  dispatch: z.object({
+    orbitalName: z.string(),
+    request: z.custom<EventRequest>((v) => JsonValueSchema.safeParse(v).success),
+    response: z.custom<EventResponse>((v) => JsonValueSchema.safeParse(v).success && isEventResponse(JsonValueSchema.parse(v))),
+  }).optional(),
 });

@@ -108,11 +108,13 @@ export interface KernelServerHandle {
   /** Drop a held completion payload no request will start. */
   dropHeldPayload(ticket: number): boolean;
   start(orbital: string, requestJson: string): string;
+  /** `start` for a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request; the kernel refuses what it refuses. */
+  startAs(orbital: string, requestJson: string, input: boolean, wire: boolean): string;
   resume(flight: number, repliesJson: string): string;
   /** The oldest request the kernel queued, started now the lane is free: a `NextWire` as JSON, or `null`. */
   next(): string;
   /** Whether `flight` is a dispatch parked holding the lane. */
-  holdsLane(flight: number): boolean;
+  holdsProcess(flight: number): boolean;
   /** A live stream of `client`'s session opened (EXEC-DIST-9); answers the id that closes it. */
   openSessionStream(client: string): number;
   /** The live stream `id` dropped; the kernel frees its session once all have dropped and it is quiet. */
@@ -120,9 +122,24 @@ export interface KernelServerHandle {
   dispatchStream(): string;
   /** Whether a live item reaches `clientId`'s session: addressed to it and admitted by `@read` for the identity that session bound. */
   liveItemDelivered(itemJson: string, clientId?: string): boolean;
+  /** The live items an `EventResponse` makes for the connection `clientId`: `LiveBroadcastItem[]` as JSON. */
+  liveItems(responseJson: string, clientId?: string): string;
+  /** `liveItems` for a deferred completion (`ranJson`: `{ orbital?, traitName, event, payload?, entityId }`). */
+  liveItemsCompletion(ranJson: string, responseJson: string, clientId?: string): string;
+  /** The `program/live` frame of one item, as JSON. */
+  liveFrame(itemJson: string): string;
+  /** Number the item as `client`'s next frame; false with no window open for it. The window is part of the client's session record: the session's end drops it. */
+  liveAdmit(client: string, itemJson: string): boolean;
+  /** The cursor of a stream `client` opens after the frame id `since` names; opens the client's window when it has none. */
+  liveResume(client: string, since?: string): number;
+  /** The first frame after `cursor` as `{ n, id, item }` JSON, or `null`. */
+  liveNext(client: string, cursor: number): string;
+  liveKept(client: string): number;
   /** A row-set reference resolved through the host-answered store for the identity `clientId`'s session bound (the anonymous viewer with none); a `ResolveProgressWire` as JSON. */
   resolveRows(refJson: string, clientId?: string): string;
   resumeResolve(flight: number, repliesJson: string): string;
+  /** `onReady` runs once a resolve flight that awaited no host request has the reply it is parked on (the kernel's wake); `false` when no resolve waits as `flight`. */
+  resolveReady(flight: number, onReady: () => void): boolean;
   abandon(flight: number): boolean;
   /** `OsGrants::allows` over the grants the registered program declares; `requirementJson` is an `OsRequirement`. */
   osAllows(requirementJson: string, orbital?: string): boolean;

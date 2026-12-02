@@ -6,6 +6,7 @@
  * React.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { noSessionEnd } from '../src/test-support/refusal.js';
 import type { EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
 import {
   createHttpTransport,
@@ -75,7 +76,7 @@ describe('createHttpTransport', () => {
 
   it('register posts the schema and derives carriesCircuitState from the response topology', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: true, topology: 'stateless' }));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     const result = await transport.register(schema);
 
@@ -87,7 +88,7 @@ describe('createHttpTransport', () => {
 
   it('a stateful topology derives carriesCircuitState: false', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: true, topology: 'stateful' }));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     const result = await transport.register(schema);
 
@@ -96,7 +97,7 @@ describe('createHttpTransport', () => {
 
   it('an absent topology (older/unmodified server) defaults carriesCircuitState to true', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: true }));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     const result = await transport.register(schema);
 
@@ -111,7 +112,7 @@ describe('createHttpTransport', () => {
       emittedEvents: [{ event: 'ADDED', payload: { qty: 1 } }],
     };
     fetchMock.mockResolvedValueOnce(jsonResponse(response));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     const request: EventRequest = { event: 'ADD_ITEM', payload: { qty: 1 }, traits: [{ trait: 'Cart', from: 'idle' }] };
     const result = await transport.send('ShoppingCart', request);
@@ -126,7 +127,7 @@ describe('createHttpTransport', () => {
   describe('a non-2xx dispatch answer is a transport failure, never an event response', () => {
     const send = (answer: Response) => {
       fetchMock.mockResolvedValueOnce(answer);
-      return createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock }).send('Cart', { event: 'PING' });
+      return createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock }).send('Cart', { event: 'PING' });
     };
 
     it('401 with an empty body', async () => {
@@ -166,6 +167,7 @@ describe('createHttpTransport', () => {
   it('attaches the bearer token on register, unregister and send', async () => {
     const getAccessToken = vi.fn(async () => 'id-token-1');
     const transport = createHttpTransport({
+      refusalOf: noSessionEnd,
       serverUrl: 'https://api.test/api/orbitals',
       fetch: fetchMock,
       getAccessToken,
@@ -182,7 +184,7 @@ describe('createHttpTransport', () => {
   });
 
   it('sends no Authorization header without a token provider', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     await transport.send('ShoppingCart', { event: 'PING' });
 
@@ -192,7 +194,7 @@ describe('createHttpTransport', () => {
 
   it('a network failure on register is caught and reported as a failed, assumed-stateless result', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     const result = await transport.register(schema);
 
@@ -233,7 +235,7 @@ describe('createHttpTransport push subscribe', () => {
     vi.useFakeTimers();
     try {
       const doc = new FakeDocument();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: pagePresence(doc) });
+      const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: pagePresence(doc) });
       const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-visible-untouched' });
       await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
       await vi.advanceTimersByTimeAsync(3 * 60 * 60_000);
@@ -249,7 +251,7 @@ describe('createHttpTransport push subscribe', () => {
     vi.useFakeTimers();
     try {
       const doc = new FakeDocument();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: pagePresence(doc) });
+      const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: pagePresence(doc) });
       const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-hidden-pause' });
       await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
       FakeEventSource.instances[0].emit({ type: 'bus', event: 'E', payload: {}, source: { trait: 'T' } }, 'boot1-3');
@@ -296,7 +298,7 @@ describe('createHttpTransport push subscribe', () => {
     vi.useFakeTimers();
     try {
       const page = pageVisibility();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
+      const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
       const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-hidden-pause' });
       await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
       FakeEventSource.instances[0].emit({ type: 'bus', event: 'E', payload: {}, source: { trait: 'T' } }, 'boot1-7');
@@ -321,7 +323,7 @@ describe('createHttpTransport push subscribe', () => {
     vi.useFakeTimers();
     try {
       const page = pageVisibility();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
+      const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
       const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-hidden-brief' });
       await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
       page.set(true);
@@ -340,7 +342,7 @@ describe('createHttpTransport push subscribe', () => {
     vi.useFakeTimers();
     try {
       const page = pageVisibility();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
+      const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
       const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-hidden-error' });
       await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
       const first = FakeEventSource.instances[0];
@@ -365,7 +367,7 @@ describe('createHttpTransport push subscribe', () => {
       const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () =>
         ++calls <= 2 ? new Response('', { status: 401 }) : jsonResponse({ ticket: `tkt-${calls}` }),
       );
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+      const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
       const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-ticket-refused' });
       await vi.advanceTimersByTimeAsync(0);
       expect(FakeEventSource.instances).toHaveLength(0);
@@ -383,7 +385,7 @@ describe('createHttpTransport push subscribe', () => {
     vi.useFakeTimers();
     try {
       const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => new Response('', { status: 401 }));
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+      const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
       const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-ticket-refused-closed' });
       await vi.advanceTimersByTimeAsync(0);
       unsubscribe();
@@ -398,7 +400,7 @@ describe('createHttpTransport push subscribe', () => {
   it('opens the sibling /events channel with the caller-supplied params and a ticket minted with the access token', async () => {
     const getAccessToken = vi.fn(async () => 'id-token-1');
     const fetchMock = ticketFetch();
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', getAccessToken, fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', getAccessToken, fetch: fetchMock });
     const onPush = vi.fn();
 
     const unsubscribe = transport.subscribe!(onPush, { clientId: 'tab-1' });
@@ -417,7 +419,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('delivers a bus-type push message to onPush as an EmittedEvent and ignores non-bus messages', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const onPush = vi.fn();
 
     // Distinct `clientId` per test — `acquirePushChannel` shares one
@@ -437,7 +439,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('an origin push (a running request\'s live message) is delivered as origin', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const onPush = vi.fn();
     const unsubscribe = transport.subscribe!(onPush, { clientId: 'test-origin-push' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
@@ -447,7 +449,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('a host dispatch (a follow-on call\'s outcome the server ran) reaches subscribeHostDispatches on the same channel', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const onPush = vi.fn();
     const onDispatch = vi.fn();
     const unsubscribeBus = transport.subscribe!(onPush, { clientId: 'test-host-dispatch' });
@@ -463,7 +465,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('control: a bus push never reaches a host-dispatch subscriber', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const onDispatch = vi.fn();
     const unsubscribe = transport.subscribeHostDispatches!(onDispatch, { clientId: 'test-host-dispatch-control' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
@@ -473,7 +475,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('a reopened channel asks for the numbered frames after the last one this tab saw', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const first = transport.subscribeHostDispatches!(vi.fn(), { clientId: 'test-resume' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     FakeEventSource.instances[0].emit({ type: 'dispatch', orbitalName: 'App', request: { event: 'A' }, response: { success: true, transitioned: false, states: {}, emittedEvents: [] } }, 'boot1-7');
@@ -486,7 +488,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('a replayed frame this tab already applied is dropped', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const onDispatch = vi.fn();
     const unsubscribe = transport.subscribeHostDispatches!(onDispatch, { clientId: 'test-dedupe' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
@@ -499,7 +501,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('edge: a frame from a restarted server (new boot id) is applied even with a lower number', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const onDispatch = vi.fn();
     const unsubscribe = transport.subscribeHostDispatches!(onDispatch, { clientId: 'test-reboot' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
@@ -511,7 +513,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('control: unnumbered frames (peer pushes) are always delivered', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const onPush = vi.fn();
     const unsubscribe = transport.subscribe!(onPush, { clientId: 'test-unnumbered' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
@@ -522,7 +524,7 @@ describe('createHttpTransport push subscribe', () => {
   });
 
   it('closes the EventSource once the last subscriber unsubscribes', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
     const unsubscribeA = transport.subscribe!(vi.fn(), { clientId: 'test-close-on-last-unsubscribe' });
     const unsubscribeB = transport.subscribe!(vi.fn(), { clientId: 'test-close-on-last-unsubscribe' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
@@ -597,7 +599,7 @@ describe('createHttpTransport push subscribe, ticket handling', () => {
 
   it('mints a ticket with the bearer and opens the channel with it, never putting the access token in the URL', async () => {
     const fetchMock = mintingFetch(['tkt-1']);
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 'id-token-1', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 'id-token-1', fetch: fetchMock });
     const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'ticket-open' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     const call = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
@@ -613,7 +615,7 @@ describe('createHttpTransport push subscribe, ticket handling', () => {
 
   it('mints with no clientId query when the subscriber names no client', async () => {
     const fetchMock = mintingFetch(['tkt-1']);
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
     const unsubscribe = transport.subscribe!(vi.fn(), { scope: 'ticket-no-client' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     const call = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
@@ -623,7 +625,7 @@ describe('createHttpTransport push subscribe, ticket handling', () => {
 
   it('control: a refused ticket opens no stream', async () => {
     const fetchMock = mintingFetch([], 401);
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 'bad', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 'bad', fetch: fetchMock });
     const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'ticket-refused' });
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -633,7 +635,7 @@ describe('createHttpTransport push subscribe, ticket handling', () => {
 
   it('a stream the server ended is reopened with a fresh ticket, since a ticket is single use', async () => {
     const fetchMock = mintingFetch(['tkt-a', 'tkt-b']);
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 't', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 't', fetch: fetchMock });
     const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'ticket-reopen' });
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     FakeEventSource.instances[0].readyState = 2;

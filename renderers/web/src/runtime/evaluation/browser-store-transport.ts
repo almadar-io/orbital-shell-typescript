@@ -271,7 +271,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   const listeners = new Set<InputDispatchListener>();
 
   // The kernel orders every request (EXEC-CONC-2): this host sends each as it arrives and never holds a turn.
-  const servicePorts: KernelHostPorts['servicePorts'] = (caller, user, message, assertReentry) => {
+  const servicePorts: KernelHostPorts['servicePorts'] = (caller, user, message) => {
     return {
       caller,
       inputs: () => kernelEngine.externalInputs(),
@@ -279,7 +279,6 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       dispatchInput: (orbital, request) => {
         const host = transport;
         if (!host) return Promise.reject(new Error('openBrowserHost: the host is not open yet'));
-        assertReentry?.();
         return dispatchDeclaredInput(kernelEngine, orbital, request, async (o, r) => {
           const response = await host.send(o, r);
           for (const listener of listeners) listener(o, r, response);

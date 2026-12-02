@@ -35,7 +35,7 @@ import { isProgramEffect, type ProgramEffectName, type ProgramEffectOutcome } fr
 type ProgramEffectResult = Extract<ProgramEffectOutcome, { ok: true }>['result'];
 import { embedOnDevice, OnDeviceModelFailure, promptOnDevice } from '../effects/on-device-model.js';
 import { base64Standard, systemRandom, type CredentialAdminPort, type SecretPorts } from './secret-ports.js';
-import type { EventRequest, OsError } from '@almadar/core/kernel-wire';
+import type { EventRequest, FailureKind, OsError } from '@almadar/core/kernel-wire';
 import type { CallSiteWire, IoAnswerWire, IoRequestWire, KernelGpuHost, KernelModule, Settled, SubstrateFailureWire } from './wire.js';
 import type { OsCompletionEvent, OsCompletionPort, OsHostPort, OsTlsPort } from './os-port.js';
 import { TabHostFailure, type BrowserTabPort } from '@almadar/core';
@@ -160,8 +160,8 @@ export interface HostConsentAnswer {
   state: string;
 }
 
-/** Why a host ask failed: the viewer closed it, the provider denied it, the request was malformed, or the host has no such action. */
-export type HostAskFailureKind = 'cancelled' | 'denied' | 'invalid' | 'unavailable';
+/** Why a host ask failed: the kernel's one failure vocabulary. */
+export type HostAskFailureKind = FailureKind;
 
 /** A host action's own failure, carrying the kind the completion reports. */
 export class HostAskError extends Error {
@@ -216,16 +216,8 @@ export type KvHostOp = 'kv/get' | 'kv/put' | 'kv/delete' | 'kv/scan' | 'kv/batch
 const KV_HOST_OPS: ReadonlySet<string> = new Set<KvHostOp>(['kv/get', 'kv/put', 'kv/delete', 'kv/scan', 'kv/batch']);
 const isKvHostOp = (op: string): op is KvHostOp => KV_HOST_OPS.has(op);
 
-/** A host ask's answer: the payload of its success route, or the error and kind of its failure route. */
-export type HostAskOutcome = { ok: JsonObject } | { error: string; kind: HostAskFailureKind };
-
-/** The event a host's answer dispatches: to `trait` (on `entityId` when the frame is a row), carrying `payload`. */
-export interface HostAskReturn {
-  trait: string;
-  entityId?: string;
-  event: string;
-  payload: JsonObject;
-}
+/** A host ask's answer: the payload of its success route, the error and kind of its failure route, or the op the host has no action for (the kernel words that refusal from `hosts::unprovided`). */
+export type HostAskOutcome = { ok: JsonObject } | { error: string; kind: HostAskFailureKind } | { unprovided: string };
 
 export interface KernelHostPorts {
   hostActions?: KernelHostActions;
@@ -236,7 +228,7 @@ export interface KernelHostPorts {
   programEffect: () => ((op: ProgramEffectName, args: readonly JsonValue[], context?: Pick<ServiceCallContext, 'principal' | 'role'>) => Promise<ProgramEffectOutcome>) | undefined;
   inFlightCalls: InFlightCalls;
   /** The running app lent to one `call-service` provider as the caller. */
-  servicePorts: (caller: { orbital: string; trait: string }, user: UserContext | undefined, message: (payload: EventPayload) => void, assertReentry?: () => void) => ServiceHostPorts;
+  servicePorts: (caller: { orbital: string; trait: string }, user: UserContext | undefined, message: (payload: EventPayload) => void) => ServiceHostPorts;
   /** Deliver one live message of a running call (`emit.onMessage`) to the requesting tab only, never in-band. */
   deliverLive: (site: { orbital: string; trait: string; event: string }, payload: EventPayload, originClientId: string | undefined) => void;
   /** Read per call: the sink a follow-on call's outcome runs through, absent when the host cannot deliver it to the tab. */
@@ -294,7 +286,6 @@ export interface KernelAnswerScope {
   locale?: string;
   entityId?: string;
   onStream?: (item: EventStreamItem) => void;
-  assertReentry?: () => void;
 }
 
 /** A program effect's document (a program, an inspection, a catalog) as the JSON it travels as; the one clone left, for documents that are no wire type. */
@@ -348,7 +339,7 @@ async function callService(
     ports.deliverLive({ orbital, trait: site.trait, event: onMessage }, payload, scope.originClientId);
   };
   const call = async (signal?: AbortSignal, outsideRequest?: true): Promise<JsonValue> => {
-    const host = site !== undefined ? ports.servicePorts({ orbital, trait: site.trait }, callerViewer(caller), message, outsideRequest === true ? undefined : scope.assertReentry) : undefined;
+    const host = site !== undefined ? ports.servicePorts({ orbital, trait: site.trait }, callerViewer(caller), message) : undefined;
     const context: ServiceCallContext | undefined =
       caller !== undefined || signal !== undefined || host !== undefined || outsideRequest !== undefined
         ? { ...identity, ...(host !== undefined ? { host } : {}), ...(signal !== undefined ? { signal } : {}), ...(outsideRequest !== undefined ? { outsideRequest } : {}) }
@@ -439,7 +430,7 @@ async function substrate(
     })).catch(failed);
     return { kind: 'serviceDeferred' };
   }
-  const pending = ports.inFlightCalls.run(key, (signal) => untilAborted(signal, substrateInPlace(ports, request, { ...scope, assertReentry: undefined })));
+  const pending = ports.inFlightCalls.run(key, (signal) => untilAborted(signal, substrateInPlace(ports, request, scope)));
   void pending.then((outcome) => {
     if (outcome.cancelled || outcome.value.kind !== 'substrate') return;
     deliver(complete(site, key, request.op, request.args, outcome.value.result));
@@ -454,16 +445,22 @@ function optionalKey(op: string, args: readonly JsonValue[]): { key: string | un
   return { error: `${op}: the key must be one non-empty text` };
 }
 
+/** A host ask this host provides no action for; the kernel words the refusal (`hosts::unprovided`). */
+export interface HostAskUnprovided {
+  unprovided: true;
+}
+const UNPROVIDED_HOST_ASK: HostAskUnprovided = { unprovided: true };
+
 /** `audio/*` and `auth/sign-out`: one ask each, performed by the host's actions; a host without them refuses by name. */
 export async function performHostAsk(
   actions: KernelHostActions | undefined,
   op: string,
   args: readonly JsonValue[],
-): Promise<Settled<null, string>> {
+): Promise<Settled<null, string> | HostAskUnprovided> {
   const fail = (message: string): Settled<null, string> => ({ error: message });
   if (op === 'auth/sign-out') {
     if (args.length !== 0) return fail('auth/sign-out takes no arguments');
-    if (actions?.signOut === undefined) return fail('no host sign-out is configured for auth/sign-out');
+    if (actions?.signOut === undefined) return UNPROVIDED_HOST_ASK;
     try {
       await actions.signOut();
       return { ok: null };
@@ -473,7 +470,7 @@ export async function performHostAsk(
   }
   if (op === 'audio/schedule' || op === 'audio/clock' || op === 'browser/read-file' || op === 'browser/open-file-picker' || op === 'browser/push-subscribe') return fail(`${op} is answered by the client host's ask return, not run as an effect`);
   const audio = actions?.audio;
-  if (audio === undefined) return fail(`no host audio is configured for ${op}`);
+  if (audio === undefined) return UNPROVIDED_HOST_ASK;
   let ask: HostAudioAsk;
   if (op === 'audio/stop-music') {
     const [fadeMs] = args;
@@ -488,7 +485,7 @@ export async function performHostAsk(
     if ('error' in parsed) return fail(parsed.error);
     ask = { op, key: parsed.key };
   } else {
-    return fail(`no host action is configured for ${op}`);
+    return UNPROVIDED_HOST_ASK;
   }
   try {
     audio(ask);
@@ -571,7 +568,7 @@ export function consentFromRedirect(redirectUrl: string): HostConsentAnswer {
 async function performConsent(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   const parsed = parseConsentRequest(args);
   if ('error' in parsed) return { error: parsed.error, kind: 'invalid' };
-  if (actions?.consent === undefined) return { error: 'no host consent is configured for auth/consent', kind: 'unavailable' };
+  if (actions?.consent === undefined) return { unprovided: 'auth/consent' };
   try {
     const { code, state } = await actions.consent(parsed.request);
     return { ok: { code, state } };
@@ -589,7 +586,7 @@ function hostFailure(error: Error | string): { error: string; kind: HostAskFailu
 async function performAudioSchedule(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   const parsed = parseAudioScheduleCommands(args);
   if ('error' in parsed) return { error: parsed.error, kind: 'invalid' };
-  if (actions?.audioSchedule === undefined) return { error: 'no host audio scheduler is configured for audio/schedule', kind: 'unavailable' };
+  if (actions?.audioSchedule === undefined) return { unprovided: 'audio/schedule' };
   try {
     await actions.audioSchedule(parsed.commands);
     return { ok: {} };
@@ -613,7 +610,7 @@ function parseFilePickerRequest(args: readonly JsonValue[]): { request: FilePick
 async function performOpenFilePicker(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   const parsed = parseFilePickerRequest(args);
   if ('error' in parsed) return { error: parsed.error, kind: 'invalid' };
-  if (actions?.openFilePicker === undefined) return { error: 'no host file picker is configured for browser/open-file-picker', kind: 'unavailable' };
+  if (actions?.openFilePicker === undefined) return { unprovided: 'browser/open-file-picker' };
   try {
     const picked = await actions.openFilePicker(parsed.request);
     const files: JsonValue[] = picked.map(({ name, size, type, lastModified, content }) => ({ name, size, type, lastModified, content }));
@@ -626,7 +623,7 @@ async function performOpenFilePicker(actions: KernelHostActions | undefined, arg
 /** `browser/push-subscribe`: this device's subscription, flat on the success payload. */
 async function performPushSubscribe(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   if (args.length !== 0) return { error: 'browser/push-subscribe takes no arguments', kind: 'invalid' };
-  if (actions?.pushSubscribe === undefined) return { error: 'no host push service is configured for browser/push-subscribe', kind: 'unavailable' };
+  if (actions?.pushSubscribe === undefined) return { unprovided: 'browser/push-subscribe' };
   try {
     const subscription = await actions.pushSubscribe();
     return { ok: subscription.kind === 'webpush' ? { kind: 'webpush', endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth } : { kind: subscription.kind, token: subscription.token } };
@@ -650,7 +647,7 @@ function performReadFile(args: readonly JsonValue[]): HostAskOutcome {
 
 async function performAudioClock(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   if (args.length !== 0) return { error: 'audio/clock takes no arguments', kind: 'invalid' };
-  if (actions?.audioClock === undefined) return { error: 'no host audio clock is configured for audio/clock', kind: 'unavailable' };
+  if (actions?.audioClock === undefined) return { unprovided: 'audio/clock' };
   try {
     const { audio, wall } = await actions.audioClock();
     return { ok: { audio, wall } };
@@ -676,14 +673,14 @@ async function performRelayedAsk(actions: KernelHostActions | undefined, args: r
   }
   if (!isJsonObject(ask) || typeof ask.op !== 'string' || ask.op === 'program/host-ask') return { error: 'program/host-ask: the ask is not one a guest wrote', kind: 'invalid' };
   const outcome = await performHostAnswer(actions, ask.op, Array.isArray(ask.args) ? ask.args : []);
-  const answer: JsonObject = 'ok' in outcome ? { ok: outcome.ok } : { error: outcome.error, kind: outcome.kind };
+  const answer: JsonObject = 'ok' in outcome ? { ok: outcome.ok } : 'unprovided' in outcome ? { unprovided: outcome.unprovided } : { error: outcome.error, kind: outcome.kind };
   return { ok: { answer: JSON.stringify(answer) } };
 }
 
 const PAGE_FACT_FIELDS: readonly PageFactField[] = ['hostname', 'referrer', 'screenWidth', 'href'];
 
 function performPageFacts(actions: KernelHostActions | undefined, args: readonly JsonValue[]): HostAskOutcome {
-  if (actions?.pageFacts === undefined) return { error: 'no page answers browser/page-facts on this host', kind: 'unavailable' };
+  if (actions?.pageFacts === undefined) return { unprovided: 'browser/page-facts' };
   const words = args[0];
   if (!Array.isArray(words)) return { error: 'browser/page-facts: the fields must be a list', kind: 'invalid' };
   const fields = PAGE_FACT_FIELDS.filter((field) => words.includes(field));
@@ -695,7 +692,7 @@ function performPageFacts(actions: KernelHostActions | undefined, args: readonly
 
 export async function performHostAnswer(actions: KernelHostActions | undefined, op: string, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   if (op === 'program/host-ask') return performRelayedAsk(actions, args);
-  if (isKvHostOp(op)) return actions?.kv === undefined ? { error: `no browser kv store answers ${op} on this host`, kind: 'unavailable' } : actions.kv(op, args);
+  if (isKvHostOp(op)) return actions?.kv === undefined ? { unprovided: op } : actions.kv(op, args);
   if (op === 'auth/consent') return performConsent(actions, args);
   if (op === 'audio/schedule') return performAudioSchedule(actions, args);
   if (op === 'audio/clock') return performAudioClock(actions, args);
@@ -703,14 +700,15 @@ export async function performHostAnswer(actions: KernelHostActions | undefined, 
   if (op === 'browser/open-file-picker') return performOpenFilePicker(actions, args);
   if (op === 'browser/push-subscribe') return performPushSubscribe(actions, args);
   if (op === 'browser/page-facts') return performPageFacts(actions, args);
-  if (op === 'os/fetch') return actions?.osFetch === undefined ? { error: 'no browser fetch answers os/fetch on this host', kind: 'unavailable' } : actions.osFetch(args);
+  if (op === 'os/fetch') return actions?.osFetch === undefined ? { unprovided: 'os/fetch' } : actions.osFetch(args);
   if (op !== 'auth/sign-in') {
     const outcome = await performHostAsk(actions, op, args);
-    return 'error' in outcome ? { error: outcome.error, kind: 'unavailable' } : { ok: {} };
+    if ('ok' in outcome) return { ok: {} };
+    return 'unprovided' in outcome ? { unprovided: op } : { error: outcome.error, kind: 'unavailable' };
   }
   const parsed = parseSignInRequest(args);
   if ('error' in parsed) return { error: parsed.error, kind: 'invalid' };
-  if (actions?.signIn === undefined) return { error: 'no host sign-in is configured for auth/sign-in', kind: 'unavailable' };
+  if (actions?.signIn === undefined) return { unprovided: 'auth/sign-in' };
   try {
     const answer = await actions.signIn(parsed.request);
     const fields: JsonObject = {};
@@ -728,24 +726,19 @@ export async function performHostAnswer(actions: KernelHostActions | undefined, 
   }
 }
 
-/** The event `outcome` fires on the ask's declared route, or undefined when the ask declared none for it (nothing fires). */
-export function hostAskReturn(completion: HostAskCompletion, outcome: HostAskOutcome): HostAskReturn | undefined {
-  const keyed: JsonObject = completion.key !== undefined ? { key: completion.key } : {};
-  const event = 'ok' in outcome ? completion.success : completion.failure;
-  if (event === undefined) return undefined;
-  const payload: JsonObject = 'ok' in outcome ? { ...outcome.ok, ...keyed } : { error: outcome.error, kind: outcome.kind, ...keyed };
-  return { trait: completion.trait, ...(completion.entityId !== undefined ? { entityId: completion.entityId } : {}), event, payload };
-}
-
 async function hostAction(
   ports: KernelHostPorts,
   request: Extract<IoRequestWire, { kind: 'substrate' }>,
 ): Promise<IoAnswerWire> {
   const outcome = await performHostAsk(ports.hostActions, request.op, request.args);
+  if ('unprovided' in outcome) return UNPROVIDED;
   return 'error' in outcome
     ? unavailableAnswer(outcome.error)
     : { kind: 'substrate', result: { ok: null } };
 }
+
+/** A port this host does not provide: the kernel renders the refusal from its one table (`hosts::unprovided`). */
+const UNPROVIDED: IoAnswerWire = { kind: 'unprovided' };
 
 /** A failure the kernel found no host to ask for: typed `unavailable`, as a host's own refusal of an ask is (EXEC-STEP-7, EXEC-DIST-13). */
 function unavailableAnswer(message: string): IoAnswerWire {
@@ -757,7 +750,7 @@ async function substrateInPlace(
   request: Extract<IoRequestWire, { kind: 'substrate' }>,
   scope: KernelAnswerScope,
 ): Promise<IoAnswerWire> {
-  if (request.op === 'auth/sign-in' || request.op === 'auth/consent') return unavailableAnswer(`${request.op} runs on the client host: a server-role kernel cannot ask it`);
+  if (request.op === 'auth/sign-in' || request.op === 'auth/consent') return UNPROVIDED;
   if (request.op.startsWith('audio/') || request.op === 'auth/sign-out') return hostAction(ports, request);
   if (request.op === 'program/live') return { kind: 'substrate', result: { error: { message: 'program/live streams to its onMessage route: give it a key and an onMessage route', errors: [] } } };
   const handler = ports.programEffect();
@@ -766,7 +759,7 @@ async function substrateInPlace(
     return { kind: 'substrate', result: { error: detail } };
   };
   if (request.op === 'program/dispatch' || request.op === 'program/inputs' || request.op === 'program/resolve-rows') {
-    const lent = ports.servicePorts({ orbital: scope.orbital, trait: '' }, undefined, () => {}, scope.assertReentry);
+    const lent = ports.servicePorts({ orbital: scope.orbital, trait: '' }, undefined, () => {});
     try {
       const delivered = await deliverAgentAsk(request.op, request.args, lent, ports, scope.originClientId);
       if (delivered.ok) return { kind: 'substrate', result: { ok: delivered.result } };
@@ -775,7 +768,7 @@ async function substrateInPlace(
       return failure(error instanceof Error ? error.message : String(error));
     }
   }
-  if (handler === undefined || !isProgramEffect(request.op)) return unavailableAnswer(`no program host configured for ${request.op}`);
+  if (handler === undefined || !isProgramEffect(request.op)) return UNPROVIDED;
   try {
     const outcome = await handler(request.op, request.args, undefined);
     if (outcome.ok) return { kind: 'substrate', result: { ok: programDocumentJson(outcome.result) } };
@@ -852,7 +845,6 @@ async function deliverAgentAsk(op: 'program/dispatch' | 'program/inputs' | 'prog
   return { ok: true, result: response };
 }
 
-const CREDENTIAL_CONNECT_UNAVAILABLE = 'this host holds no credential store that can connect';
 const SECRET_PORTS_UNAVAILABLE = 'SECRET_PORTS_UNAVAILABLE: this host was given no secret ports';
 
 /** `prompt` / `embed`: the host's on-device model or embedder; keyed, a `cancel-call` aborts the ask and a late reply is dropped. */
@@ -875,8 +867,6 @@ async function onDeviceModel(ports: KernelHostPorts, request: Extract<IoRequestW
   }
 }
 
-const NO_TAB_HOST = 'browser/tab: no host answers browser tabs';
-
 /**
  * `tab`: one raw ask of a `browser/tab-*` effect handed to the host's tab port, which performs it and holds no
  * decision. Keyed, a `cancel-call` aborts the ask and a late reply is dropped. A watch's elements are dispatched to the
@@ -885,7 +875,7 @@ const NO_TAB_HOST = 'browser/tab: no host answers browser tabs';
 async function tab(ports: KernelHostPorts, request: Extract<IoRequestWire, { kind: 'tab' }>, scope: KernelAnswerScope): Promise<IoAnswerWire> {
   const { ask, key } = request;
   const port = ports.tabs;
-  if (port === undefined) return { kind: 'tab', result: { error: { kind: 'unavailable', message: NO_TAB_HOST } } };
+  if (port === undefined) return UNPROVIDED;
   const deliver = (payload: EventPayload): void => {
     if (ask.kind !== 'watch') return;
     const target = ask.deliver;
@@ -996,7 +986,7 @@ async function withCredentialSegments(ports: KernelHostPorts, op: string, args: 
 
 async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, { kind: 'os' }>, scope: KernelAnswerScope): Promise<IoAnswerWire> {
   const { os } = ports;
-  if (os === undefined) return { kind: 'os', result: { error: { kind: 'unsupported', message: `${request.op}: no os host configured` } } };
+  if (os === undefined) return UNPROVIDED;
   const { op, key, site, orbital: asking } = request;
   const completions = ports.osCompletions;
   const sink = ports.deferCallOutcome();
@@ -1161,9 +1151,10 @@ async function credentialForget(ports: KernelHostPorts, request: Extract<IoReque
 
 async function credentialConnect(ports: KernelHostPorts, request: Extract<IoRequestWire, { kind: 'credentialConnect' }>): Promise<IoAnswerWire> {
   const connect = ports.secretPorts?.connect;
-  if (connect === undefined) return { kind: 'credentialConnect', result: { error: { kind: 'unavailable', message: CREDENTIAL_CONNECT_UNAVAILABLE } } };
+  if (connect === undefined) return UNPROVIDED;
   try {
-    return { kind: 'credentialConnect', result: await connect(request.grant) };
+    const result = await connect(request.grant);
+    return 'unprovided' in result ? UNPROVIDED : { kind: 'credentialConnect', result };
   } catch (error) {
     return { kind: 'credentialConnect', result: { error: { kind: 'unavailable', message: failureMessage(error) } } };
   }
@@ -1263,7 +1254,9 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
         result: await settle(async () => {
           const data = rowData(request.data);
           const { id } = await persistence.create(request.entityType, data);
-          return (await persistence.getById(request.entityType, id)) ?? { ...data, id };
+          const written = await persistence.getById(request.entityType, id);
+          if (written === null) throw new Error(`created ${request.entityType}:${id} but the store does not return it`);
+          return written;
         }),
       };
     case 'writeRow':
@@ -1274,7 +1267,9 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
           const existing = await persistence.getById(request.entityType, request.id);
           if (existing === null) await persistence.create(request.entityType, { ...data, id: request.id });
           else await persistence.update(request.entityType, request.id, { ...data, id: request.id });
-          return (await persistence.getById(request.entityType, request.id)) ?? { ...existing, ...data, id: request.id };
+          const written = await persistence.getById(request.entityType, request.id);
+          if (written === null) throw new Error(`wrote ${request.entityType}:${request.id} but the store does not return it`);
+          return written;
         }),
       };
     case 'deleteRow':
@@ -1319,7 +1314,7 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
     case 'deliver':
       return { kind: 'deliver', result: { error: { kind: 'down', id: request.envelope.id } } };
     case 'guest':
-      return { kind: 'substrate', result: { error: { message: 'program/dispatch: this host starts no guest kernels', errors: [{ kind: 'unsupported', message: 'program/dispatch: this host starts no guest kernels' }] } } };
+      return UNPROVIDED;
     case 'credentialStatus':
       return credentialStatus(ports, request);
     case 'credentialForget':

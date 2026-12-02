@@ -24,7 +24,18 @@ import type {
 } from './generated/kernel-wire';
 import type { VocabularyPack } from './i18n/index';
 import { setOwn } from './types/own-key';
-import type { EntityRow, EventPayload, JsonObject, JsonValue, OrbitalSchema, SExpr } from './types/index';
+import type { EntityRow, EventPayload, HostAskCompletion, JsonObject, JsonValue, OrbitalSchema, SExpr } from './types/index';
+
+/** A client host's raw answer to a kernel ask: the success payload, the error and its kind, or the op the host has no action for. */
+export type HostAskOutcomeWire = { ok: JsonObject } | { error: string; kind: string } | { unprovided: string };
+
+/** The event a host's answer fires: to `trait` (on `entityId` when the frame is a row), carrying `payload`. */
+export interface HostAskRouteWire {
+  trait: string;
+  entityId?: string;
+  event: string;
+  payload: JsonObject;
+}
 
 /** One delivery the program makes between two different traits: `emitterTrait` emits `event` and `listenerTrait` listens to it. */
 export interface EventWire {
@@ -43,6 +54,10 @@ export interface KernelEvaluatorExports {
   evaluateTraced(contextJson: string, expressionJson: string): string;
   traceEffects(contextJson: string, effectsJson: string): string;
   mapListenPayload(mappingJson: string, payloadJson: string): string;
+  bestPathMatch(route: string, patternsJson: string): string | undefined;
+  routeParams(pattern: string, route: string): string;
+  hostAskRoute(completionJson: string, outcomeJson: string): string | undefined;
+  localeOfPath(path: string, localesJson: string, viewer?: string): string | undefined;
   scopeRows(bindingsJson: string, rowsJson: string, policyJson: string, filterJson: string, entityType: string): string;
   checkMutationAccess(operation: string, bindingsJson: string, rowJson: string, policyJson: string, entityType: string): string;
   resolveRowBinding(term: string, bindingsJson: string): string;
@@ -91,6 +106,14 @@ export interface KernelEvaluator {
   evaluateTraced(context: EvalContextWire, expression: SExpr): EvalTracedWire;
   /** A listen route's `with { field: <expr> }` mapping applied to the source payload, in one crossing. */
   mapListenPayload(mapping: Readonly<Record<string, SExpr>>, payload: EventPayload): EventPayload;
+  /** The pattern `route` resolves to among `patterns` (EXEC-ENDPOINT-3): the most specific match, the first declared on a tie; `null` when none matches. A query or fragment is ignored. */
+  bestPathMatch(route: string, patterns: readonly string[]): string | null;
+  /** The `:param` values `route` gives `pattern`, raw and never decoded; `null` when it does not match. */
+  routeParams(pattern: string, route: string): Record<string, string> | null;
+  /** The route event a client host's raw answer fires on the ask's completion, worded by the kernel (`unprovided` included); `null` when the ask declared no route for that outcome. */
+  hostAskRoute(completion: HostAskCompletion, outcome: HostAskOutcomeWire): HostAskRouteWire | null;
+  /** The declared locale `path` renders under: the one its first segment names, else the viewer's when declared, else the first declared; `null` with no locales. */
+  localeOfPath(path: string, locales: readonly string[], viewer?: string): string | null;
   /** The rows that pass the declared `@read` policy and the call-site filter, under the bindings' viewer. */
   scopeRows<T extends EntityRow>(bindings: EvalContextWire, rows: readonly T[], policy: SExpr | undefined, filter: SExpr | undefined, entityType: string): T[];
   /** Whether `row` may undergo `operation` under the declared directive (no directive allows). */
@@ -152,6 +175,19 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     },
     mapListenPayload(mapping, payload) {
       return JSON.parse(kernel.mapListenPayload(JSON.stringify(mapping), JSON.stringify(payload))) as EventPayload;
+    },
+    bestPathMatch(route, patterns) {
+      return kernel.bestPathMatch(route, JSON.stringify(patterns)) ?? null;
+    },
+    routeParams(pattern, route) {
+      return JSON.parse(kernel.routeParams(pattern, route)) as Record<string, string> | null;
+    },
+    hostAskRoute(completion, outcome) {
+      const route = kernel.hostAskRoute(JSON.stringify(completion), JSON.stringify(outcome));
+      return route === undefined ? null : (JSON.parse(route) as HostAskRouteWire);
+    },
+    localeOfPath(path, locales, viewer) {
+      return kernel.localeOfPath(path, JSON.stringify(locales), viewer) ?? null;
     },
     scopeRows<T extends EntityRow>(bindings: EvalContextWire, rows: readonly T[], policy: SExpr | undefined, filter: SExpr | undefined, entityType: string): T[] {
       if (policy === undefined && filter === undefined) return [...rows];
@@ -267,6 +303,10 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     evaluateTraced: (context, expression) => kernel().evaluateTraced(context, expression),
     traceEffects: (context, effects) => kernel().traceEffects(context, effects),
     mapListenPayload: (mapping, payload) => kernel().mapListenPayload(mapping, payload),
+    bestPathMatch: (route, patterns) => kernel().bestPathMatch(route, patterns),
+    routeParams: (pattern, route) => kernel().routeParams(pattern, route),
+    hostAskRoute: (completion, outcome) => kernel().hostAskRoute(completion, outcome),
+    localeOfPath: (path, locales, viewer) => kernel().localeOfPath(path, locales, viewer),
     scopeRows: (bindings, rows, policy, filter, entityType) => kernel().scopeRows(bindings, rows, policy, filter, entityType),
     checkMutationAccess: (operation, bindings, row, policy, entityType) =>
       kernel().checkMutationAccess(operation, bindings, row, policy, entityType),

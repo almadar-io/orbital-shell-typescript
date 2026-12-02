@@ -5,12 +5,45 @@
  */
 import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, LiveBroadcastItemSchema, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
 import type { ProgramSurface } from '@almadar/core/kernel-wire';
-import { LaneHeldByParkedDispatch } from './lane.js';
 
 import { decodeAnswer, decodeDueTicks, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse } from './decode.js';
 import { answerRequest, declareCapabilities, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { OsCompletionEvent } from './os-port.js';
 import type { FiredByOrbital, IoReplyWire, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
+
+/** A dispatch the host ran on its own, as the kernel's live item carries it. */
+export interface KernelLiveDispatch {
+  orbitalName: string;
+  request: EventRequest;
+  response: EventResponse;
+}
+
+/** One live item as the kernel makes it: who it goes to, and the dispatch it carries when the host ran one. */
+export interface KernelLiveItem {
+  event: string;
+  payload?: EventPayload;
+  source: LiveBroadcastItem['source'];
+  originClientId?: string;
+  target?: 'peers' | 'origin';
+  dispatch?: KernelLiveDispatch;
+}
+
+/** The completion a host ran for a deferred call: which trait stepped, on what, for the tab that asked. */
+export interface KernelHostRan {
+  orbital?: string;
+  traitName: string;
+  event: string;
+  payload?: EventPayload;
+  /** The runtime singleton when the completing trait has none. */
+  entityId?: string;
+}
+
+/** One numbered frame of a client's live stream. */
+export interface KernelLiveFrame {
+  n: number;
+  id: string;
+  item: KernelLiveItem;
+}
 
 /** Where a dispatch stands once the kernel runs it, with the stream of a finished one read the moment it finished. */
 /** What the kernel's dispatch stream carries: event and effect items; the response comes in the dispatch's own answer. */
@@ -198,6 +231,39 @@ export class KernelEngine {
   /** Every item queued since the window opened, in first-arrival order; the window closes. */
   flushTickRelay(): LiveBroadcastItem[] {
     return LiveBroadcastItemSchema.array().parse(JSON.parse(this.handle.flushTickRelay()));
+  }
+
+  /** The live items a request's response makes for the connection `clientId`: its persisted rows and the program-wide emits a browser listens to (EXEC-DIST-9). */
+  liveItems(response: EventResponse, clientId?: string): KernelLiveItem[] {
+    return JSON.parse(this.handle.liveItems(JSON.stringify(response), clientId));
+  }
+
+  /** `liveItems` for a deferred completion: the asking tab also hears the program-wide emits and gets the completion as a dispatch (EXEC-QUEUE-10). */
+  liveItemsOfCompletion(ran: KernelHostRan, response: EventResponse, clientId?: string): KernelLiveItem[] {
+    return JSON.parse(this.handle.liveItemsCompletion(JSON.stringify(ran), JSON.stringify(response), clientId));
+  }
+
+  /** The `program/live` stream event of one item. */
+  liveFrame(item: KernelLiveItem): JsonValue {
+    return JSON.parse(this.handle.liveFrame(JSON.stringify(item)));
+  }
+
+  liveAdmit(client: string, item: KernelLiveItem): boolean {
+    return this.handle.liveAdmit(client, JSON.stringify(item));
+  }
+
+  liveResume(client: string, since: string | undefined): number {
+    return this.handle.liveResume(client, since);
+  }
+
+  /** The first frame of `client` after `cursor`, if any. */
+  liveNext(client: string, cursor: number): KernelLiveFrame | undefined {
+    const frame: KernelLiveFrame | null = JSON.parse(this.handle.liveNext(client, cursor));
+    return frame ?? undefined;
+  }
+
+  liveKept(client: string): number {
+    return this.handle.liveKept(client);
   }
 
   /** One pass of the kernel's tick clock: the ticks due at monotonic `nowMs` that this server runs (`[background]` ticks, and those of a mounted trait), keyed by the orbital each `runTick` request is addressed to. */
@@ -396,6 +462,7 @@ export class KernelEngine {
       const { flight, requests } = progress;
       let replies: IoReplyWire[];
       try {
+        if (requests.length === 0) await new Promise<void>((ready) => { if (!handle.resolveReady(flight, ready)) ready(); });
         replies = await Promise.all(
           requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, scope) })),
         );
@@ -410,23 +477,20 @@ export class KernelEngine {
 
   /**
    * Run `request` against `orbital`. The kernel orders every start and every resumption (EXEC-CONC-2): while another
-   * dispatch holds the lane it answers `queued` and runs the work itself once the lane frees; this host only answers
-   * what each dispatch asks.
+   * dispatch is running it answers `queued` and runs the work itself once that dispatch ends or parks; this host only
+   * answers what each dispatch asks.
    */
-  async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope): Promise<EventResponse> {
+  async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope, caller: KernelRequestCaller = { input: false, wire: false }): Promise<EventResponse> {
     const handle = this.handle;
     const streams = scope.onStream !== undefined;
-    let running = await this.ran(handle.start(orbital, JSON.stringify(request)), streams);
+    let running = await this.ran(handle.startAs(orbital, JSON.stringify(request), caller.input, caller.wire), streams);
     try {
       while (running.progress.status === 'await') {
         const { flight, requests } = running.progress;
-        const assertReentry = (): void => {
-          if (handle.holdsLane(flight)) throw new LaneHeldByParkedDispatch(flight, request.event);
-        };
         let replies: IoReplyWire[];
         try {
           replies = await Promise.all(
-            requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, { ...scope, assertReentry }) })),
+            requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, scope) })),
           );
         } catch (error) {
           handle.abandon(flight);
@@ -470,7 +534,7 @@ export class KernelEngine {
       if (turn === undefined) throw new Error(`kernel wire: the kernel ran ticket ${next.ticket}, which nothing waits on`);
       this.turns.delete(next.ticket);
       if (next.outcome === 'failed') {
-        turn.failed(new Error(next.error));
+        turn.failed(Object.assign(new Error(next.error), { code: next.code, status: next.status }));
         continue;
       }
       if (next.progress.status === 'queued') throw new Error('kernel wire: the kernel queued work it was running');
@@ -480,8 +544,16 @@ export class KernelEngine {
 }
 
 /** What `evaluateOrbitalEvent` needs to run a request on the kernel instead of the JS composition. */
+/** What the host knows of a request that the request does not say: the kernel's `RequestCaller`. */
+export interface KernelRequestCaller {
+  input: boolean;
+  wire: boolean;
+}
+
 export interface KernelEvaluation {
   engine: KernelEngine;
+  /** Declared by the host's route: an input request is refused by the kernel unless it names a declared external input. */
+  caller?: KernelRequestCaller;
   /** The orbital the request is addressed to. */
   orbital: string;
   onStream?: (item: EventStreamItem) => void;
@@ -532,5 +604,5 @@ export async function evaluateOnKernel(
         kernel.onStream?.({ ...item, data: withOriginClient(item.data, request.clientId) });
       } else kernel.onStream?.(item);
     } } : {}),
-  }), request.clientId);
+  }, kernel.caller), request.clientId);
 }

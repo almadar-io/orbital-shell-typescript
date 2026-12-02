@@ -2,6 +2,7 @@
 // events into a program hosted in another context, and receives that host's pushes. The host half
 // serves any EventTransport (here an in-process one) on the channel.
 import { describe, it, expect } from 'vitest';
+import { noSessionEnd } from '../src/test-support/refusal.js';
 import type { EmittedEvent, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
 import { createChannelTransport, holdUntilServed, serveChannel, type ChannelMessage, type TransportChannel } from '@almadar/shell-runtime/client/channel-transport';
 import { createInProcessTransport, type PushTarget } from '@almadar/shell-runtime/client/EventTransport';
@@ -24,7 +25,7 @@ const schema: OrbitalSchema = { name: 'app', version: '1.0.0', orbitals: [] };
 function host(handle: (orbital: string, req: EventRequest) => Promise<EventResponse>) {
   const [viewEnd, hostEnd] = pair();
   const served = serveChannel(hostEnd, createInProcessTransport(handle), { schemaName: 'app' });
-  return { view: createChannelTransport(viewEnd), served };
+  return { view: createChannelTransport(viewEnd, { refusalOf: noSessionEnd }), served };
 }
 
 const ok = (event: string): EventResponse => ({ success: true, transitioned: true, states: { T: event }, emittedEvents: [] });
@@ -100,8 +101,8 @@ describe('channel transport: a host that runs the whole program', () => {
 
   it('a view says whether its host keeps the browser store, as its creator declared', () => {
     const [viewEnd] = pair();
-    expect(createChannelTransport(viewEnd, { hostsBrowserStore: true }).hostsBrowserStore).toBe(true);
-    expect(createChannelTransport(viewEnd).hostsBrowserStore).toBe(false);
+    expect(createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true }).hostsBrowserStore).toBe(true);
+    expect(createChannelTransport(viewEnd, { refusalOf: noSessionEnd }).hostsBrowserStore).toBe(false);
   });
 });
 
@@ -122,7 +123,7 @@ describe('channel transport: the host goes away', () => {
 
   it('a send in flight when the channel closes fails, instead of waiting for a reply that cannot come', async () => {
     const { channel, close } = closable();
-    const view = createChannelTransport(channel);
+    const view = createChannelTransport(channel, { refusalOf: noSessionEnd });
     const reply = view.send('O', { event: 'A', payload: {} });
     close();
     expect(await reply).toMatchObject({ success: false, transitioned: false, error: 'The host closed the channel before answering' });
@@ -130,7 +131,7 @@ describe('channel transport: the host goes away', () => {
 
   it('a send after the channel closed fails at once, without posting', async () => {
     const { channel, posted, close } = closable();
-    const view = createChannelTransport(channel);
+    const view = createChannelTransport(channel, { refusalOf: noSessionEnd });
     close();
     expect(await view.send('O', { event: 'B', payload: {} })).toMatchObject({ success: false, error: 'The host closed the channel before answering' });
     expect(posted).toEqual([]);
@@ -146,7 +147,7 @@ describe('channel transport: a host that is still starting', () => {
   it('messages that arrive before the host serves the channel are kept and served once it does, in order', async () => {
     const [viewEnd, hostEnd] = pair();
     const held = holdUntilServed(hostEnd);
-    const view = createChannelTransport(viewEnd);
+    const view = createChannelTransport(viewEnd, { refusalOf: noSessionEnd });
     const registered = view.register(schema);
     const sent = view.send('O', { event: 'EARLY', payload: {} });
     await new Promise((r) => setTimeout(r, 20));
@@ -158,6 +159,6 @@ describe('channel transport: a host that is still starting', () => {
   it('control: once served, later messages pass straight through', async () => {
     const [viewEnd, hostEnd] = pair();
     serveChannel(holdUntilServed(hostEnd), createInProcessTransport(async (_o, req) => ok(req.event)), { schemaName: 'app' });
-    expect((await createChannelTransport(viewEnd).send('O', { event: 'LATE', payload: {} })).states).toEqual({ T: 'LATE' });
+    expect((await createChannelTransport(viewEnd, { refusalOf: noSessionEnd }).send('O', { event: 'LATE', payload: {} })).states).toEqual({ T: 'LATE' });
   });
 });

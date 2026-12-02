@@ -16,6 +16,7 @@ import { SessionEndedError, type EventTransport } from '@almadar/shell-runtime/c
 import { createKernelClient } from '../src/lib/kernel-client';
 import { NO_CIRCUIT } from '../src/lib/circuit-surface';
 import type { KernelInstance } from '../src/lib/kernel-wire';
+import { kernelPlans } from './kernel-plan-stub';
 
 interface Sent { orbital: string; request: EventRequest }
 interface ShapedLeg { from: EventRequest; to: EventRequest }
@@ -70,8 +71,7 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
     hostDispatchMode: () => JSON.stringify('persistedAwaited'),
     registerLazy: refuse, leaveMount: refuse, installGpu: refuse, dispatchHeld: refuse, dropHeldPayload: refuse,
     // The transcription records the legs `remount` reseeds; the empty `$MOUNT` and the `$FRAMES` leg are the kernel's fixed shape.
-    reseedLeg: (seedsJson: string) => (seedsJson === '[]' ? JSON.stringify({ event: '', mount: [], framesProtocol: 2 }) : JSON.stringify(take(reseeds, 'reseed legs'))),
-    framesSinceLeg: (since: number) => JSON.stringify({ event: '$FRAMES', framesSince: since, framesProtocol: 2 }),
+    ...kernelPlans((seedsJson: string) => (seedsJson === '[]' ? JSON.stringify({ event: '', mount: [], framesProtocol: 2 }) : JSON.stringify(take(reseeds, 'reseed legs')))),
     framesResync: () => undefined,
     deliverEmitToListeners: refuse, deliverOriginEmit: refuse, framesSince: refuse, restore: refuse,
     tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse,

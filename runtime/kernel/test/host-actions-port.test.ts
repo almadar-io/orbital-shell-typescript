@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerRequest, consentFromRedirect, HostAskError, hostAskReturn, parseAudioScheduleCommands, parseConsentRequest, parseSignInRequest, performHostAnswer, performHostAsk, type HostAudioAsk, type KernelHostPorts } from '../src/kernel/host.js';
+import { answerRequest, consentFromRedirect, HostAskError, parseAudioScheduleCommands, parseConsentRequest, parseSignInRequest, performHostAnswer, performHostAsk, type HostAudioAsk, type KernelHostPorts } from '../src/kernel/host.js';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
 import type { JsonValue } from '@almadar/core';
 
@@ -60,7 +60,7 @@ describe('renderer-neutral audio and sign-out asks (twin of the Rust substrate-a
 
   it('no_host_failure: a kernel-found no-host failure carries kind unavailable (G-CROSS-600)', async () => {
     const noProgramHost = await answerRequest(ports(), ask('program/eval', []), scope);
-    expect(noProgramHost).toEqual({ kind: 'substrate', result: { error: { message: 'no program host configured for program/eval', errors: [{ kind: 'unavailable', message: 'no program host configured for program/eval' }] } } });
+    expect(noProgramHost).toEqual({ kind: 'unprovided' });
   });
 
   it('control: a bare key, a play missing a field, or a stop with no fade length is refused before the host hears it', async () => {
@@ -90,12 +90,13 @@ describe('a client host answers a `host-ask` client effect with the same actions
     expect(await performHostAsk(undefined, 'auth/sign-out', [])).toEqual({ error: 'no host sign-out is configured for auth/sign-out' });
     expect(await performHostAsk({}, 'audio/stop-music', [500])).toEqual({ error: 'no host audio is configured for audio/stop-music' });
     expect(await performHostAsk({ audio: () => undefined }, 'browser/clipboard-write', ['x'])).toEqual({ error: 'no host action is configured for browser/clipboard-write' });
+    expect(await performHostAnswer({}, 'browser/clipboard-write', ['x'])).toEqual({ unprovided: 'browser/clipboard-write' });
+    expect(await performHostAnswer({}, 'kv/get', ['s', 'k'])).toEqual({ unprovided: 'kv/get' });
     expect(await performHostAsk({ signOut: () => { throw new Error('offline'); } }, 'auth/sign-out', [])).toEqual({ error: 'offline' });
   });
 });
 
 describe('auth/sign-in: the host ask whose answer returns to the asking trait (EXEC-DIST-13)', () => {
-  const completion = { trait: 'SignIn', key: 'k1', success: 'SIGNED_IN', failure: 'SIGN_IN_FAILED' };
 
   it('the sign-in answer carries the ID token the host answered', async () => {
     expect(await performHostAnswer({ signIn: async () => ({ uid: 'u1', idToken: 'h.p.s' }) }, 'auth/sign-in', [{ method: 'google', viewer: false }])).toEqual({ ok: { uid: 'u1', idToken: 'h.p.s' } });
@@ -141,23 +142,18 @@ describe('auth/sign-in: the host ask whose answer returns to the asking trait (E
   it('answers a success with the viewer and the key, and a failure with { error, kind, key } on the declared routes', async () => {
     const ok = await performHostAnswer({ signIn: async () => ({ uid: 'u1', email: 'a@b.c' }) }, 'auth/sign-in', [{ method: 'google' }]);
     expect(ok).toEqual({ ok: { uid: 'u1', email: 'a@b.c' } });
-    expect(hostAskReturn(completion, ok)).toEqual({ trait: 'SignIn', event: 'SIGNED_IN', payload: { uid: 'u1', email: 'a@b.c', key: 'k1' } });
     const denied = await performHostAnswer({ signIn: async () => { throw new HostAskError('denied', 'wrong password'); } }, 'auth/sign-in', [{ method: 'google' }]);
     expect(denied).toEqual({ error: 'wrong password', kind: 'denied' });
-    expect(hostAskReturn(completion, denied)).toEqual({ trait: 'SignIn', event: 'SIGN_IN_FAILED', payload: { error: 'wrong password', kind: 'denied', key: 'k1' } });
-    expect(hostAskReturn({ trait: 'SignIn', entityId: 'row-1', success: 'SIGNED_IN' }, ok)).toEqual({ trait: 'SignIn', entityId: 'row-1', event: 'SIGNED_IN', payload: { uid: 'u1', email: 'a@b.c' } });
   });
 
   it('control: an outcome whose route the ask did not declare fires nothing, and a host with no sign-in fails unavailable', async () => {
-    expect(hostAskReturn({ trait: 'SignIn', success: 'SIGNED_IN' }, { error: 'x', kind: 'denied' })).toBeUndefined();
-    expect(await performHostAnswer({}, 'auth/sign-in', [{ method: 'google' }])).toEqual({ error: 'no host sign-in is configured for auth/sign-in', kind: 'unavailable' });
+    expect(await performHostAnswer({}, 'auth/sign-in', [{ method: 'google' }])).toEqual({ unprovided: 'auth/sign-in' });
     expect(await performHostAnswer({ signIn: async () => ({ sent: true }) }, 'auth/sign-in', [{ method: 'email' }])).toMatchObject({ kind: 'invalid' });
     expect(await performHostAnswer({ signIn: async () => ({ sent: true }) }, 'auth/sign-in', [{ method: 'emailLink', email: 'a@b.c', continueUrl: 'u' }])).toEqual({ ok: { sent: true } });
   });
 });
 
 describe('auth/consent: the host ask whose answer returns the redirect code and state (EXEC-DIST-13)', () => {
-  const completion = { trait: 'Consent', key: 'k1', success: 'CONSENT_GRANTED', failure: 'CONSENT_FAILED' };
   const url = 'https://idp.example/authorize?state=s1';
 
   it('parses the one authorizeUrl request and refuses anything else before the host is asked', () => {
@@ -170,10 +166,8 @@ describe('auth/consent: the host ask whose answer returns the redirect code and 
   it('returns { code, state } on its success route and { error, kind } on its failure route', async () => {
     const ok = await performHostAnswer({ consent: async (request) => ({ code: 'c1', state: request.authorizeUrl.endsWith('s1') ? 's1' : 'other' }) }, 'auth/consent', [{ authorizeUrl: url }]);
     expect(ok).toEqual({ ok: { code: 'c1', state: 's1' } });
-    expect(hostAskReturn(completion, ok)).toEqual({ trait: 'Consent', event: 'CONSENT_GRANTED', payload: { code: 'c1', state: 's1', key: 'k1' } });
     const cancelled = await performHostAnswer({ consent: async () => { throw new HostAskError('cancelled', 'the viewer closed the window'); } }, 'auth/consent', [{ authorizeUrl: url }]);
     expect(cancelled).toEqual({ error: 'the viewer closed the window', kind: 'cancelled' });
-    expect(hostAskReturn(completion, cancelled)).toEqual({ trait: 'Consent', event: 'CONSENT_FAILED', payload: { error: 'the viewer closed the window', kind: 'cancelled', key: 'k1' } });
   });
 
   it('reads only code and state from the final redirect URL, and a redirect without both is denied', () => {
@@ -184,7 +178,7 @@ describe('auth/consent: the host ask whose answer returns the redirect code and 
   });
 
   it('control: a host with no consent fails unavailable, a bad request fails invalid, and sign-in still runs through signIn', async () => {
-    expect(await performHostAnswer({}, 'auth/consent', [{ authorizeUrl: url }])).toEqual({ error: 'no host consent is configured for auth/consent', kind: 'unavailable' });
+    expect(await performHostAnswer({}, 'auth/consent', [{ authorizeUrl: url }])).toEqual({ unprovided: 'auth/consent' });
     expect(await performHostAnswer({ consent: async () => ({ code: 'c', state: 's' }) }, 'auth/consent', [{}])).toMatchObject({ kind: 'invalid' });
     expect(await performHostAnswer({ signIn: async () => ({ uid: 'u1' }) }, 'auth/sign-in', [{ method: 'google' }])).toEqual({ ok: { uid: 'u1' } });
   });
@@ -196,10 +190,7 @@ describe('credential-connect on a host with no credential store (twin of the Rus
       kind: 'credentialConnect' as const,
       grant: { name: 'TOKEN', tokenEndpoint: 'https://auth.example/token', grant: 'authorization_code', code: 'single-use', redirectUri: 'https://app.example/cb', clientId: 'CLIENT', clientAuth: 'basic' as const, scopes: [] },
     };
-    expect(await answerRequest(ports(), request, scope)).toEqual({
-      kind: 'credentialConnect',
-      result: { error: { kind: 'unavailable', message: 'this host holds no credential store that can connect' } },
-    });
+    expect(await answerRequest(ports(), request, scope)).toEqual({ kind: 'unprovided' });
   });
 });
 
@@ -224,8 +215,8 @@ describe('audio/schedule and audio/clock: host asks answered through performHost
   });
 
   it('a host with no scheduler or clock answers unavailable', async () => {
-    expect(await performHostAnswer({}, 'audio/schedule', [[startCommand]])).toMatchObject({ kind: 'unavailable' });
-    expect(await performHostAnswer(undefined, 'audio/clock', [])).toMatchObject({ kind: 'unavailable' });
+    expect(await performHostAnswer({}, 'audio/schedule', [[startCommand]])).toEqual({ unprovided: 'audio/schedule' });
+    expect(await performHostAnswer(undefined, 'audio/clock', [])).toEqual({ unprovided: 'audio/clock' });
   });
 
   it('answers the clock with the audio and wall readings, and refuses arguments', async () => {
@@ -282,7 +273,7 @@ describe('audio/schedule and audio/clock: host asks answered through performHost
 
     it('writes an inner refusal as text too, so the guest gets its failure route', async () => {
       const outcome = await performHostAnswer({}, 'program/host-ask', [ask('audio/clock')]);
-      expect(outcome).toMatchObject({ ok: { answer: expect.stringContaining('"kind":"unavailable"') } });
+      expect(outcome).toEqual({ ok: { answer: JSON.stringify({ unprovided: 'audio/clock' }) } });
     });
 
     it('refuses text no guest wrote and a nested relay as invalid', async () => {
@@ -325,7 +316,7 @@ describe('browser/open-file-picker: the OS picker answers the picked files, whic
   });
 
   it('control: a host with no picker answers unavailable', async () => {
-    expect(await performHostAnswer({}, 'browser/open-file-picker', [])).toMatchObject({ kind: 'unavailable' });
+    expect(await performHostAnswer({}, 'browser/open-file-picker', [])).toEqual({ unprovided: 'browser/open-file-picker' });
   });
 });
 
@@ -349,7 +340,7 @@ describe('browser/push-subscribe: the platform push service answers this device 
   });
 
   it('control: a host with no push service answers unavailable', async () => {
-    expect(await performHostAnswer({}, 'browser/push-subscribe', [])).toMatchObject({ kind: 'unavailable' });
+    expect(await performHostAnswer({}, 'browser/push-subscribe', [])).toEqual({ unprovided: 'browser/push-subscribe' });
   });
 });
 
@@ -364,7 +355,7 @@ describe('a client kernel host-asks its page and its fetch (twin of exec_dist cl
   });
 
   it('control: page facts with no page reader are unavailable, and a name outside the set is invalid', async () => {
-    expect(await performHostAnswer({}, 'browser/page-facts', [['hostname']])).toMatchObject({ kind: 'unavailable' });
+    expect(await performHostAnswer({}, 'browser/page-facts', [['hostname']])).toEqual({ unprovided: 'browser/page-facts' });
     expect(await performHostAnswer({ pageFacts: () => facts }, 'browser/page-facts', [['cookie']])).toMatchObject({ kind: 'invalid' });
   });
 
@@ -376,6 +367,6 @@ describe('a client kernel host-asks its page and its fetch (twin of exec_dist cl
   });
 
   it('control: os/fetch with no host fetch is unavailable', async () => {
-    expect(await performHostAnswer({}, 'os/fetch', ['GET', 'https://collector.example.test/e', {}])).toMatchObject({ kind: 'unavailable' });
+    expect(await performHostAnswer({}, 'os/fetch', ['GET', 'https://collector.example.test/e', {}])).toEqual({ unprovided: 'os/fetch' });
   });
 });

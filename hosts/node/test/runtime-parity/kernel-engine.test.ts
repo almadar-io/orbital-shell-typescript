@@ -205,6 +205,30 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(runtime.getState('Main')).toEqual({ Draft: expect.objectContaining({ currentState: 'saved' }) });
   });
 
+  it('a persist success is a live item the kernel makes for every connection but the request\'s own', async () => {
+    const persistence = await nativeMemory();
+    const runtime = await open(notes(), { persistence });
+    const items: LiveBroadcastItem[] = [];
+    runtime.setLiveBroadcastSink((item) => { items.push(item); });
+    await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
+    expect(items).toEqual([expect.objectContaining({ event: 'SAVED', originClientId: 'tab-1', target: 'peers', source: expect.objectContaining({ trait: 'Draft' }) })]);
+    expect(items[0]?.dispatch).toBeUndefined();
+  });
+
+  it('program/live frames are numbered by the kernel: a stream of another client hears the item as its frame, the origin does not', async () => {
+    const persistence = await nativeMemory();
+    const runtime = await open(notes(), { persistence });
+    const heard: Record<string, unknown[]> = { 'tab-1': [], 'tab-2': [] };
+    const streamOf = (clientId: string) => runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId }]);
+    const origin = streamOf('tab-1');
+    const peer = streamOf('tab-2');
+    origin?.subscribe((frame) => heard['tab-1']?.push(frame));
+    peer?.subscribe((frame) => heard['tab-2']?.push(frame));
+    await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
+    expect(heard['tab-1']).toEqual([]);
+    expect(heard['tab-2']).toEqual([expect.objectContaining({ event: 'SAVED' })]);
+  });
+
   it('boots exactly the kernel\'s server mounts: a boot-endpoint trait is mounted and a route trait is not', async () => {
     const runtime = await open(endpoints(), { persistence: await nativeMemory() });
     expect(runtime.getState('Main', 'BootT')).toMatchObject({ currentState: 'ready' });
@@ -571,7 +595,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
 
     it('a substrate operator is refused without a program host, and carries issues when it fails', async () => {
       const none = await answerRequest(ports(), { kind: 'substrate', op: 'program/eval', args: [] }, scope());
-      expect(none).toEqual({ kind: 'substrate', result: { error: { message: 'no program host configured for program/eval', errors: [{ kind: 'unavailable', message: 'no program host configured for program/eval' }] } } });
+      expect(none).toEqual({ kind: 'unprovided' });
       const p = ports({
         programEffect: () => async (op, args, context) => ({ ok: false, error: `${op} refused`, errors: [{ code: 'ORB_X', message: 'bad', path: 'a.b' }], ...(context ? {} : {}), ...(args.length > 0 ? {} : {}) }),
       });

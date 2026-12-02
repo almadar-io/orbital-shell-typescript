@@ -30,6 +30,7 @@ export { findInitialState, createInitialTraitState, StateBook } from '@almadar/s
 export { type TraitSnapshot, type CircuitStore, type FrameOutcome, createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 export { type ClientKernelOutcome, type ClientEmitOutcome, type ClientDispatchHooks, type ClientMountHooks, type ClientMountOutcome, type ClientKernel, type LocalFoldKernel } from '@almadar/shell-runtime/client/client-kernel';
 export { paintStates, paintFrames, paintResponse, traceResponse, type FramesSince, type LocalFoldOptions, createLocalFold } from '@almadar/shell-runtime/client/local-fold';
+export { kernelRefusalOf } from './lib/kernel-refusal';
 export { deriveCarriesCircuitState, type EventTransportRegisterResult, type PushTarget, type EventTransport, type HostDispatchListener, type AccessTokenProvider, type HttpTransportOptions, COMPRESSED_BODY_MIN_BYTES, encodeJsonBody, createHttpTransport, type OrbitalEvaluator, type InProcessTransportOptions, createInProcessTransport } from '@almadar/shell-runtime/client/EventTransport';
 export { type ChannelMessage, type TransportChannel, type ChannelTransportOptions, createChannelTransport, type ServedChannel, serveChannel, holdUntilServed } from '@almadar/shell-runtime/client/channel-transport';
 export * from './runtime/index.js';

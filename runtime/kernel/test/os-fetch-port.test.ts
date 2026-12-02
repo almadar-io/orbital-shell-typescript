@@ -102,8 +102,8 @@ describe('a browser program\'s os ask through the host loop', () => {
   });
 
   it('control: a host constructed with no os port answers the same ask unsupported without fetching (G-CROSS-469, twin of with_no_host_every_op_is_unsupported)', async () => {
-    expect(await answerRequest(withOs(undefined), osAsk('os/fetch', ['GET', 'https://a.example.test/x']), { orbital: 'Main' })).toEqual({ kind: 'os', result: { error: { kind: 'unsupported', message: 'os/fetch: no os host configured' } } });
-    expect(await answerRequest(withOs(undefined), osAsk('gpu/device-open', [{}]), { orbital: 'Main' })).toEqual({ kind: 'os', result: { error: { kind: 'unsupported', message: 'gpu/device-open: no os host configured' } } });
+    expect(await answerRequest(withOs(undefined), osAsk('os/fetch', ['GET', 'https://a.example.test/x']), { orbital: 'Main' })).toEqual({ kind: 'unprovided' });
+    expect(await answerRequest(withOs(undefined), osAsk('gpu/device-open', [{}]), { orbital: 'Main' })).toEqual({ kind: 'unprovided' });
   });
 });
 

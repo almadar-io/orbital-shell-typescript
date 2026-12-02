@@ -63,7 +63,7 @@ it('the actual wasm reports same-turn service reentry as a failure without hangi
       return null;
     },
     programEffect: () => undefined,
-    servicePorts: (caller, _user, message, assertReentry) => ({ caller, message, inputs: () => [], readableEntities: () => [], read: async () => [], dispatchInput: async () => { assertReentry?.(); throw new Error('reentry was not refused'); } }),
+    servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], read: async () => [], dispatchInput: async () => { throw new Error('reentry was not refused'); } }),
     deliverLive: () => undefined, deferCallOutcome: () => undefined,
   };
   const engine = KernelEngine.open(await loadTestKernel(), schema, ports);

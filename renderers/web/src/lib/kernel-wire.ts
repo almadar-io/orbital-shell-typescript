@@ -39,13 +39,19 @@ export interface KernelInstance {
   endFlight(flight: number): boolean;
   /** The leg as a host that holds the circuit state takes it: only the `[shared]` frame rows its traits read. */
   statefulLeg(legJson: string): string;
-  /** The mount a reconnecting client posts to rebuild its session: the seeds with the state and frame this client holds for each. */
-  reseedLeg(seedsJson: string, entityId?: string): string;
+  /** Hold the topology the host's `/register` answer (JSON, `{ topology?: 'stateless' | 'stateful' }`) declares: the one the plans below are made for. */
+  declareTopology(registerAnswerJson: string): void;
+  /** What a dispatch wire (`DispatchWire` JSON) posts to the declared host: a `PlannedDispatch` as JSON. */
+  planDispatch(dispatchWireJson: string): string;
+  /** The mount legs the declared host is posted: a `MountWire`'s `legs` or `statefulLegs`, each a JSON array of `MountLegWire`. */
+  mountLegs(legsJson: string, statefulLegsJson: string): string;
+  /** What to post when the host refuses a leg with `SESSION_ENDED`: a `ReseedPlan` as JSON from a `SessionHeld`. */
+  planReseed(sessionHeldJson: string): string;
+  /** The `$FRAMES` request (`EventRequest` JSON) for a host that numbered `session`'s frames past version `since`. */
+  resyncLeg(session: string, since: number): string;
   dispatchMount(seedsJson: string, entityId?: string, payloadJson?: string, route?: string, crumb?: string): string;
   /** The frame delta a painter at version `since` of this kernel's frames needs (`FrameDelta` JSON): empty when current, else a snapshot. */
   framesSince(since: number): string;
-  /** The `$FRAMES` request a resync posts (`EventRequest` JSON): this client's frames of its session from version `since`. */
-  framesSinceLeg(since: number): string;
   /** The resync this client owes now (`FramesResync` JSON), `undefined` when none: asked after each `endFlight`. */
   framesResync(): string | undefined;
   restore(traitName: string, entityId: string | undefined, snapshotJson: string): string;

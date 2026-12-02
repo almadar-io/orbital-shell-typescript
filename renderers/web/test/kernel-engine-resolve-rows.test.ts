@@ -63,6 +63,7 @@ function scripted(log: string[], service = false): KernelModule {
     routeMounts(_routePath: string): string { return '[]'; }
     pageCircuit(_page?: string, _route?: string): string { throw new Error('not used by this test'); }
     contractQuery(_queryJson: string): string { return 'null'; }
+    startAs(orbital: string, request: string, _input: boolean, _wire: boolean): string { return this.start(orbital, request); }
     start(_orbital: string, request: string): string {
       if (this.held) {
         log.push(`queue ${JSON.parse(request).event}`);
@@ -83,7 +84,7 @@ function scripted(log: string[], service = false): KernelModule {
       if (waiting === undefined) return 'null';
       return JSON.stringify({ outcome: 'started', ticket: waiting.ticket, progress: JSON.parse(this.startNow(waiting.request)) });
     }
-    holdsLane(flight: number): boolean { return this.held && flight === 1; }
+    holdsProcess(flight: number): boolean { return this.held && flight === 1; }
     openSessionStream(): number { return 0; }
     closeSessionStream(): boolean { return true; }
     resume(_flight: number, replies: string): string {
@@ -173,7 +174,7 @@ it('refuses a service reentering its parked turn instead of waiting on itself', 
   const base = ports(untouchedPersistence());
   const host: KernelHostPorts = {
     ...base,
-    servicePorts: (caller, user, message, assertReentry) => ({ ...base.servicePorts(caller, user, message), dispatchInput: async () => { assertReentry?.(); throw new Error('should not reach dispatch'); } }),
+    servicePorts: (caller, user, message) => ({ ...base.servicePorts(caller, user, message), dispatchInput: async () => { throw new Error('should not reach dispatch'); } }),
     callService: async (_service, _method, _args, context) => {
       await context?.host?.dispatchInput('Main', { targetTrait: 'Worker', event: 'AGAIN' });
       return null;

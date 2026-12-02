@@ -7,6 +7,7 @@
  * registered schema and stamps its name on every send.
  */
 import { describe, it, expect } from 'vitest';
+import { noSessionEnd } from '../src/test-support/refusal.js';
 import type { OrbitalSchema } from '@almadar/core';
 import { createHttpTransport, SessionEndedError, TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
 import { blobs, FRAMED_MEDIA_TYPE, handedJson, isBlobMarker } from '@almadar/shell-runtime/kernel/blobs';
@@ -20,7 +21,7 @@ describe('createHttpTransport — behavior addressing', () => {
       bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       return new Response(JSON.stringify({ success: true, transitioned: true, states: {}, emittedEvents: [] }));
     }) as typeof fetch;
-    const transport = createHttpTransport({ serverUrl: 'http://x/api/orbitals', fetch: fetchStub });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'http://x/api/orbitals', fetch: fetchStub });
     await transport.register({ name: 'project-friday', orbitals: [] } as OrbitalSchema);
     await transport.send('GlobalSearchOrbital', { event: 'SEARCH', targetTrait: 'GlobalSearchAll' });
     expect(bodies[0]?.['behavior']).toBe('project-friday');
@@ -33,7 +34,7 @@ describe('createHttpTransport — an ended session', () => {
       if (String(url).endsWith('/register')) return new Response(JSON.stringify({ success: true, topology: 'stateful' }));
       return new Response(JSON.stringify(body), { status });
     }) as typeof fetch;
-    return createHttpTransport({ serverUrl: 'http://x/api/orbitals', fetch: fetchStub });
+    return createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'http://x/api/orbitals', fetch: fetchStub });
   };
 
   it('throws SessionEndedError when the host answers SESSION_ENDED, so the client re-mounts with its frames', async () => {
@@ -68,7 +69,7 @@ describe('createHttpTransport — framed answers (EXEC-DIST-16b)', () => {
       accepted.push(new Headers(init?.headers).get('accept') ?? '');
       return answer();
     };
-    return createHttpTransport({ serverUrl: 'http://x/api/orbitals', fetch: fetchStub });
+    return createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'http://x/api/orbitals', fetch: fetchStub });
   };
 
   it('asks for the framed body and keeps its blobs in the page table, naming them in the answer', async () => {

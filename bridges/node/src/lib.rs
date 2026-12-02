@@ -198,8 +198,8 @@ impl Server {
     }
 
     #[napi]
-    pub fn holds_lane(&self, flight: f64) -> napi::Result<bool> {
-        Ok(self.api.get().map_err(js)?.holds_lane(flight_id(flight)?))
+    pub fn holds_process(&self, flight: f64) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.holds_process(flight_id(flight)?))
     }
 
     #[napi]
@@ -236,6 +236,20 @@ impl Server {
             .map_err(js)?
             .resume_resolve(flight_id(flight)?, &replies_json)
             .map_err(js)
+    }
+
+    /// `on_ready()` once resolve `flight`, which awaited no host request, has the reply it is parked on (the kernel's wake); `false` when none waits as `flight`.
+    #[napi]
+    pub fn resolve_ready(&self, env: Env, flight: f64, on_ready: JsFunction) -> napi::Result<bool> {
+        let mut tsfn: ThreadsafeFunction<(), ErrorStrategy::Fatal> =
+            on_ready.create_threadsafe_function(0, |_ctx: ThreadSafeCallContext<()>| Ok(Vec::<napi::JsUnknown>::new()))?;
+        tsfn.unref(&env)?;
+        Ok(self.api.get().map_err(js)?.when_resolve_ready(
+            flight_id(flight)?,
+            Box::new(move || {
+                let _ = tsfn.call((), ThreadsafeFunctionCallMode::NonBlocking);
+            }),
+        ))
     }
 
     #[napi]
