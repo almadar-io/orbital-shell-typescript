@@ -6,6 +6,11 @@
 /** The smallest scale an automatic fit may settle at: below it a chip's label cannot be read. */
 export const LEGIBLE_FIT_ZOOM = 0.4;
 
+/** The factor a connection is drawn at so it keeps its designed screen size when zoomed out; zoomed in, it grows with the canvas. */
+export function legibleMarkScale(zoom: number): number {
+  return Number.isFinite(zoom) && zoom > 0 && zoom < 1 ? 1 / zoom : 1;
+}
+
 export interface FitBounds { x: number; y: number; width: number; height: number }
 export interface FitFrame { width: number; height: number }
 export interface FitViewport { x: number; y: number; zoom: number }

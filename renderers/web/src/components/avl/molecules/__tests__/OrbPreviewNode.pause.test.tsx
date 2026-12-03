@@ -147,6 +147,56 @@ describe('OrbPreviewNode — pause / play', () => {
   });
 });
 
+describe('OrbPreviewNode — the inspect tool', () => {
+  function renderWithTools(tools: readonly CanvasTool[]) {
+    const select = vi.fn();
+    const data: PreviewNodeData = { orbitalName: 'Counter', patterns: [], eventSources: [], _fullSchema: schema() };
+    render(
+      <ReactFlowProvider>
+        <CanvasDndProvider>
+          <CanvasToolsContext.Provider value={tools}>
+            <PatternSelectionContext.Provider value={{ selected: null, select }}>
+              <OrbPreviewNode {...nodeProps(data)} />
+            </PatternSelectionContext.Provider>
+          </CanvasToolsContext.Provider>
+        </CanvasDndProvider>
+      </ReactFlowProvider>,
+    );
+    return { select };
+  }
+
+  it('without it, hovering outlines nothing and a paused click selects nothing nor fires its event', async () => {
+    const { select } = renderWithTools([]);
+    const go = await screen.findByText('Go');
+    vi.spyOn(go, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 4, y: 4, width: 40, height: 20 }));
+    fireEvent.mouseMove(go);
+    expect(screen.queryByTestId('orb-preview-hover')).toBeNull();
+    fireEvent.click(go);
+    await settle();
+    expect(select).not.toHaveBeenCalled();
+    expect(screen.queryByText('Went')).toBeNull();
+  });
+
+  it('control: with it, hovering outlines the element and a click selects it', async () => {
+    const { select } = renderWithTools(['inspect']);
+    const go = await screen.findByText('Go');
+    vi.spyOn(go, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 4, y: 4, width: 40, height: 20 }));
+    fireEvent.mouseMove(go);
+    expect(screen.getByTestId('orb-preview-hover')).toBeTruthy();
+    fireEvent.click(go);
+    await settle();
+    expect(select).toHaveBeenCalledWith(expect.objectContaining({ patternType: expect.any(String) }));
+  });
+
+  it('edge: without it, a playing card still drives its trait machine', async () => {
+    renderWithTools([]);
+    await screen.findByText('Go');
+    fireEvent.click(screen.getByTestId('orb-preview-play-toggle'));
+    fireEvent.click(screen.getByText('Go'));
+    await waitFor(() => expect(screen.getByText('Went')).toBeTruthy());
+  });
+});
+
 describe('OrbPreviewNode — header state picker', () => {
   function renderWithPicker(chosen: string) {
     const choose = vi.fn();
@@ -462,7 +512,7 @@ describe('OrbPreviewNode — keyboard (Figma selection + reorder)', () => {
   });
 
   it('without the multi-select tool, shift-click just selects', async () => {
-    const { selected } = mountThree(['designHandles']);
+    const { selected } = mountThree(['inspect', 'designHandles']);
     fireEvent.click(await screen.findByText('One'));
     fireEvent.click(screen.getByText('Three'), { shiftKey: true });
     expect(selected).toHaveBeenLastCalledWith(expect.objectContaining({ selection: ['root.children.2'] }));
@@ -482,7 +532,7 @@ describe('OrbPreviewNode — keyboard (Figma selection + reorder)', () => {
   });
 
   it('without the design-handles tool the selection is outlined but has no handles', async () => {
-    mountThree(['multiSelect', 'clipboard', 'inlineText', 'zoomToSelection']);
+    mountThree(['inspect', 'multiSelect', 'clipboard', 'inlineText', 'zoomToSelection']);
     fireEvent.click(await screen.findByText('One'));
     expect(screen.getByTestId('orb-preview-selection')).toBeTruthy();
     expect(screen.queryByTestId('design-resize-e')).toBeNull();
@@ -582,7 +632,7 @@ describe('OrbPreviewNode — keyboard (Figma selection + reorder)', () => {
   });
 
   it('without the inline-text tool, double-click does not edit', async () => {
-    mountThree(['designHandles']);
+    mountThree(['inspect', 'designHandles']);
     const label = await screen.findByText('Two');
     fireEvent.doubleClick(label);
     expect(label.getAttribute('contenteditable')).toBeNull();
@@ -597,7 +647,7 @@ describe('OrbPreviewNode — keyboard (Figma selection + reorder)', () => {
   });
 
   it('without the clipboard tool nothing is copied or pasted', async () => {
-    const { pasted } = mountThree(['designHandles']);
+    const { pasted } = mountThree(['inspect', 'designHandles']);
     const one = await screen.findByText('One');
     fireEvent.click(one);
     const board = clipboard();

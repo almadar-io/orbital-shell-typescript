@@ -15,8 +15,10 @@ import React from 'react';
 import {
   getBezierPath,
   EdgeLabelRenderer,
+  useStore,
   type EdgeProps,
 } from '@xyflow/react';
+import { legibleMarkScale } from '../../../lib/avl-legible-fit';
 import { avlTint } from '../../../lib/avl-theme';
 import { createLogger } from '@almadar/logger';
 import { type EventEdgeData } from '../../../lib/avl-preview-converter';
@@ -42,6 +44,7 @@ const EventFlowEdgeInner: React.FC<EdgeProps> = (props) => {
   const data = props.data as EventEdgeData | undefined;
   const isBackward = data?.isBackward ?? false;
   const isCrossOrbital = data?.isCrossOrbital ?? false;
+  const markScale = useStore((s) => legibleMarkScale(s.transform[2]));
 
   if (
     !Number.isFinite(sourceX) ||
@@ -81,8 +84,8 @@ const EventFlowEdgeInner: React.FC<EdgeProps> = (props) => {
     : isBackward
     ? CONNECTION_COLORS.backward.color
     : CONNECTION_COLORS.forward.color;
-  const strokeDash = isCrossOrbital ? '6 4' : isBackward ? '6 3' : 'none';
-  const strokeWidth = isCrossOrbital ? 1.5 : 2;
+  const strokeDash = isCrossOrbital ? `${6 * markScale} ${4 * markScale}` : isBackward ? `${6 * markScale} ${3 * markScale}` : 'none';
+  const strokeWidth = (isCrossOrbital ? 1.5 : 2) * markScale;
 
   // Build label: show trigger element if available
   let labelText = data?.event ?? '';
@@ -107,7 +110,7 @@ const EventFlowEdgeInner: React.FC<EdgeProps> = (props) => {
           <div
             style={{
               position: 'absolute',
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px) scale(${markScale})`,
               pointerEvents: 'all',
               fontSize: isCrossOrbital ? 11 : 12,
               fontWeight: 600,

@@ -173,6 +173,8 @@ export interface FlowCanvasProps {
   flowSelectEvent?: EventEmit<TraitFlowUnit>;
   /** Dependencies lens: emits UI:{openBehaviorEvent} with { name } to open a selected behavior's source. */
   openBehaviorEvent?: EventEmit<{ name: string }>;
+  /** Orbital cards: emits UI:{openOrbitalEvent} with { orbital } when a card is double-clicked. */
+  openOrbitalEvent?: EventEmit<{ orbital: string }>;
   /** Maps a keydown `e.code` — optionally prefixed `Mod+` (⌘/Ctrl), `Shift+`, `Alt+` in that order — to an event, emitted as `UI:{event}`; keystrokes inside inputs/textareas never route. */
   keyMap?: Record<string, EventKey>;
   /** With `initialLevel="trait-expanded"`: played steps lighting each trait card's state machine. */
@@ -338,6 +340,7 @@ function FlowCanvasInner({
   systemMap,
   systemDependencies,
   openBehaviorEvent,
+  openOrbitalEvent,
   openTraitsEvent,
   keyMap,
   traitView: traitViewProp,
@@ -796,6 +799,12 @@ function FlowCanvasInner({
 
   const eventBus = useEventBus();
 
+  const handleNodeDoubleClick = useCallback((_: React.MouseEvent, node: Node) => {
+    if (!openOrbitalEvent || traitLevel || systemLevel) return;
+    const nodeData = node.data as PreviewNodeData;
+    eventBus.emit(`UI:${openOrbitalEvent}`, { orbital: nodeData.orbitalName ?? node.id });
+  }, [openOrbitalEvent, traitLevel, systemLevel, eventBus]);
+
   // Event wire drag: onConnect fires when user drags handle to handle
   const handleConnect = useCallback((connection: Connection) => {
     if (!connection.sourceHandle?.startsWith('event-') || !onEventWire) return;
@@ -1196,6 +1205,7 @@ function FlowCanvasInner({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onNodeClick={handleNodeClick}
+          onNodeDoubleClick={handleNodeDoubleClick}
           onConnect={handleConnect}
           onNodeDragStop={handleNodeDragStop}
           fitPadding={fitPadding}

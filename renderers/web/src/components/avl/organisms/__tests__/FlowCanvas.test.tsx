@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import type { EventPayload, OrbitalSchema } from '@almadar/core';
 import { FlowCanvas } from '../FlowCanvas';
+import { useEventBus } from '../../../../core';
 import { type PreviewNodeData } from '../../../../lib/avl-preview-converter';
 
 // jsdom has no ResizeObserver; React Flow's viewport pane measures itself
@@ -191,6 +192,12 @@ vi.mock('@xyflow/react', async (importOriginal) => {
 const cardIds = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('.react-flow__node')).map((n) => n.getAttribute('data-id'));
 
+function OpenSpy({ heard }: { heard: Array<EventPayload | undefined> }): null {
+  const bus = useEventBus();
+  React.useEffect(() => bus.on('UI:OPEN_STEP', (e) => { heard.push(e.payload); }), [bus]);
+  return null;
+}
+
 describe('FlowCanvas focus (local / world)', () => {
   it('opens on one card — the first orbital — in local view', () => {
     const { container } = render(<FlowCanvas schema={twoOrbitals} />);
@@ -255,6 +262,20 @@ describe('FlowCanvas focus (local / world)', () => {
     expect(screen.getByTestId('canvas-scope-world').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByTestId('canvas-scope-local'));
     expect(cardIds(container)).toEqual(['TaskBoard']);
+  });
+
+  it('a double-click on a card emits openOrbitalEvent with its orbital', () => {
+    const heard: Array<EventPayload | undefined> = [];
+    const { container } = render(<><OpenSpy heard={heard} /><FlowCanvas schema={twoOrbitals} openOrbitalEvent="OPEN_STEP" /></>);
+    fireEvent.doubleClick(container.querySelector('.react-flow__node') as Element);
+    expect(heard).toEqual([{ orbital: 'TaskBoard' }]);
+  });
+
+  it('edge: in world view the double-clicked card names its own orbital', () => {
+    const heard: Array<EventPayload | undefined> = [];
+    const { container } = render(<><OpenSpy heard={heard} /><FlowCanvas schema={twoOrbitals} initialScope="world" openOrbitalEvent="OPEN_STEP" /></>);
+    fireEvent.doubleClick(container.querySelector('.react-flow__node[data-id="Notes"]') as Element);
+    expect(heard).toEqual([{ orbital: 'Notes' }]);
   });
 
   it('a double-click on a card changes nothing', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LEGIBLE_FIT_ZOOM, legibleFitViewport } from '../avl-legible-fit';
+import { LEGIBLE_FIT_ZOOM, legibleFitViewport, legibleMarkScale } from '../avl-legible-fit';
 
 const frame = { width: 800, height: 600 };
 
@@ -32,5 +32,22 @@ describe('legibleFitViewport', () => {
 
   it('control: a graph exactly at the floor is fitted whole', () => {
     expect(legibleFitViewport({ x: 0, y: 0, width: 2000, height: 100 }, frame, 0)).toBeNull();
+  });
+});
+
+describe('legibleMarkScale', () => {
+  it('zoomed out, a connection keeps its designed screen size', () => {
+    expect(legibleMarkScale(0.4)).toBeCloseTo(2.5);
+    expect(1.5 * legibleMarkScale(0.25) * 0.25).toBeCloseTo(1.5);
+  });
+
+  it('control: at 100% it is drawn as designed', () => {
+    expect(legibleMarkScale(1)).toBe(1);
+  });
+
+  it('edge: zoomed in it grows with the canvas, and a degenerate zoom changes nothing', () => {
+    expect(legibleMarkScale(2)).toBe(1);
+    expect(legibleMarkScale(0)).toBe(1);
+    expect(legibleMarkScale(Number.NaN)).toBe(1);
   });
 });
