@@ -119,6 +119,10 @@ callsitePayload?: EventPayload,
  */
 repaint?: RepaintReason, };
 
+export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" };
+
+export type ClientOut = { "kind": "register", program: JsonObject, } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "done", input: number, responses: Array<EventResponse>, } | { "kind": "failed", input: number, message: string, } | { "kind": "nextWake", inMs: number | null, };
+
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
 export type ConnectFailureKind = "unavailable" | "unsigned" | "denied" | "invalid_grant" | "invalid_client" | "transport" | "malformed" | "refused";
@@ -445,6 +449,8 @@ export type KernelKind = "call" | "reorder" | "read" | "spawn" | "declared" | "p
 export type KvMode = "read" | "write";
 
 export type Left = { orbital: string, traits: Array<string>, leg: EventRequest, };
+
+export type LegAnswer = { "kind": "answered", status: number, body: string, } | { "kind": "unreachable", message: string, };
 
 export type LegResidence = "browser" | "server";
 
