@@ -628,11 +628,9 @@ impl OsHost {
             .api()
             .embedded()
             .os_grants_for(orbital);
-        let on_event = |_: Option<&CallSite>, _: Value| {};
         let host = KernelOsHost {
             grants: &grants,
             handles: &*self.handles,
-            on_event: &on_event,
             secrets: None,
         };
         match answer_os(Some(&host), request) {
