@@ -184,6 +184,8 @@ export interface FlowCanvasProps {
   onFocusChange?: (focus: CanvasFocusChange) => void;
   /** The orbital cards open on (local view) — or, with `initialLevel="trait-expanded"`, the orbital whose traits are shown. */
   initialOrbital?: string;
+  /** The view the canvas opens on: `local` (default) the focused card, `world` every card. */
+  initialScope?: CanvasScope;
   /** `trait-expanded`: one card per trait of `initialOrbital` (cosmic). Default: orbital cards. */
   initialLevel?: ViewLevel;
   /** Focus this orbital (e.g. picked in a Layers panel); changing it moves the focus without remounting. */
@@ -310,6 +312,7 @@ function FlowCanvasInner({
   onNodeClick,
   onFocusChange,
   initialOrbital,
+  initialScope = 'local',
   initialLevel,
   focusedOrbital: focusedOrbitalProp,
   initialSelectedNode,
@@ -399,7 +402,7 @@ function FlowCanvasInner({
   // The system map and the flow frame many small pills; the other levels frame one or a few large cards.
   const fitPadding = systemLevel || flowLens ? 0.08 : 0.25;
   const compact = useCompactLayout();
-  const [scope, setScope] = useState<CanvasScope>('local');
+  const [scope, setScope] = useState<CanvasScope>(initialScope);
   const scopeRef = React.useRef(scope);
   scopeRef.current = scope;
   const [focusRequest, setFocusRequest] = useState<string | undefined>(focusedOrbitalProp ?? initialOrbital);

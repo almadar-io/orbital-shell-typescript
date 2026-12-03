@@ -22,7 +22,7 @@ const OPTIONS = {
   ],
 };
 const BY_CLIENT: Record<string, SExpr> = {
-  projectId: ['array/filter', '@entity.relationsData.projectId', ['fn', 'o', ['=', '@o.scope', '@entity.formValues.clientId']]],
+  projectId: ['array/filter', ['default', '@entity.relationsData.projectId', []], ['fn', 'o', ['=', '@o.scope', '@entity.formValues.clientId']]],
 };
 
 function mount(relationOptions: Record<string, SExpr> | undefined, clientId: string): void {

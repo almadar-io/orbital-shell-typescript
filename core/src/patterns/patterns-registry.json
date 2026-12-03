@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-03T15:39:20.831Z",
+  "exportedAt": "2026-12-03T16:46:53.874Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -132043,6 +132043,17 @@
             "string"
           ],
           "description": "The orbital cards open on (local view) — or, with `initialLevel=\"trait-expanded\"`, the orbital whose traits are shown."
+        },
+        "initialScope": {
+          "types": [
+            "string"
+          ],
+          "description": "The view the canvas opens on: `local` (default) the focused card, `world` every card.",
+          "enumValues": [
+            "local",
+            "world"
+          ],
+          "default": "local"
         },
         "initialLevel": {
           "types": [

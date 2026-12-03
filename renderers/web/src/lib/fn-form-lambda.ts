@@ -351,6 +351,7 @@ function convertNode(node: SlotPropValue, callerKey: string, def?: PropSchemaNod
     return anyChanged ? mapped : node;
   }
   if (typeof node === "object" && !React.isValidElement(node) && !(node instanceof Date)) {
+    if (isDeclaredSExpr(def?.mapValue)) return node;
     return convertObjectProps(node as SlotProps, def?.properties);
   }
   return node;

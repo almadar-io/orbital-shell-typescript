@@ -12,6 +12,9 @@
  * means body text renders immediately with the fallback chain while the web fonts load. */
 @import url("https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;700;900&family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Manrope:wght@400;500;600;700;800&family=VT323&display=swap");
 
+/* React Flow's base styles (node placement and layering for flow-canvas); the foundation's overrides load after them. */
+@import "@xyflow/react/dist/style.css";
+
 /* Kenney game font faces — consumed by the game themes and GameShell's fontFamily knob. */
 @import "./_fonts-kenney.css";
 
