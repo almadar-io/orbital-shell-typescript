@@ -8,7 +8,6 @@ import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { SecretPorts } from '@almadar/shell-runtime/kernel/secret-ports';
 import type { KernelModule } from '../../lib/kernel-wire.js';
-import { dispatchDeclaredInput } from '@almadar/shell-runtime/client/declared-input-dispatch';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { EffectHandlers } from '@almadar/shell-runtime/runtime/types';
 import type { DeferredCallOutcome } from '../../kernel/host.js';
@@ -276,9 +275,10 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       dispatchInput: (orbital, request) => {
         const host = transport;
         if (!host) return Promise.reject(new Error('openBrowserHost: the host is not open yet'));
-        return dispatchDeclaredInput(kernelEngine, orbital, request, async (o, r) => {
-          const response = await host.send(o, r);
-          for (const listener of listeners) listener(o, r, response);
+        const verdict = kernelEngine.admitInput(orbital, request);
+        if ('refused' in verdict) return Promise.resolve(verdict.refused);
+        return host.send(orbital, verdict.admitted).then((response) => {
+          for (const listener of listeners) listener(orbital, verdict.admitted, response);
           return response;
         });
       },

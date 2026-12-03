@@ -36,7 +36,7 @@ type ProgramEffectResult = Extract<ProgramEffectOutcome, { ok: true }>['result']
 import { embedOnDevice, OnDeviceModelFailure, promptOnDevice } from '../effects/on-device-model.js';
 import { base64Standard, systemRandom, type CredentialAdminPort, type SecretPorts } from './secret-ports.js';
 import type { EventRequest, FailureKind, OsError } from '@almadar/core/kernel-wire';
-import type { CallSiteWire, IoAnswerWire, IoRequestWire, KernelGpuHost, KernelModule, Settled, SubstrateFailureWire } from './wire.js';
+import type { CallSiteWire, IoAnswerWire, IoRequestWire, KernelGpuHost, KernelGpuServerClass, KernelModule, Settled, SubstrateFailureWire } from './wire.js';
 import type { OsCompletionEvent, OsCompletionPort, OsHostPort, OsTlsPort } from './os-port.js';
 import { TabHostFailure, type BrowserTabPort, type ExternalInputRequest } from '@almadar/core';
 
@@ -255,9 +255,15 @@ export interface KernelHostPorts {
   /** The host clock in epoch milliseconds, answering the kernel's `clock` ask; absent, the system clock. */
   now?: () => number;
   /** The browser's GPU answerer, installed into the kernel: every `gpu/` ask is then held and answered there. */
-  gpu?: KernelGpuHost;
+  gpu?: KernelGpuPort;
   /** The GPU answerer installed in the kernel (bound by the engine from `gpu`): it answers a held `gpu` ask by ticket, so its bytes never reach this host. */
   heldGpu?: HeldGpuPort;
+}
+
+/** The GPU answerer and the module's `Server` that holds `gpu/` asks for it: a kernel installs only an answerer of its own module. */
+export interface KernelGpuPort {
+  host: KernelGpuHost;
+  Server: KernelGpuServerClass;
 }
 
 /** A deferred held `gpu/` ask's completion: the route event and the ticket its payload is held under in the kernel. */

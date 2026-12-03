@@ -6,7 +6,7 @@
  */
 
 import type { KernelModule as RuntimeKernelModule } from '../index';
-import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelGpuHost, KernelGpuServerClass } from '@almadar/shell-runtime/kernel/wire';
 
 /** The `Kernel` class `@almadar/kernel` exports: JSON strings in, JSON strings out. */
 export interface KernelInstance {
@@ -120,6 +120,8 @@ export interface KernelInstance {
  * package itself, so the default bundle carries none of it.
  */
 export interface KernelModule extends RuntimeKernelModule {
+  /** The wasm `Server`, which holds `gpu/` asks for an installed answerer. */
+  Server: KernelGpuServerClass;
   /** The resolved program's JSON as UTF-8 bytes, which the kernel copies at their size (a string is reserved at three times its length). */
   Kernel: new (resolvedSchemaJson: Uint8Array, clientId: string) => KernelInstance;
   /** The module's GPU answerer: a kernel installs only a `GpuHost` of its own instance. */

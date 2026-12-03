@@ -21,7 +21,6 @@ export * from '@almadar/shell-runtime/service/service-provider';
 export * from '@almadar/shell-runtime/service/default-call-service';
 export { AwaitingRegistry } from '@almadar/shell-runtime/client/awaiting';
 export { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
-export { dispatchDeclaredInput } from '@almadar/shell-runtime/client/declared-input-dispatch';
 export { dispatchInbound } from '@almadar/shell-runtime/client/inbound-dispatch';
 export { DEFAULT_THEME_KEY, inlineNavItems, appNavItems, sigilThemeKey } from '@almadar/shell-runtime/client/render-sigils';
 export { type TraitState, type TransitionObserver, type RollbackCause } from '@almadar/shell-runtime/client/trait-types';

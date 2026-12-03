@@ -23,7 +23,7 @@ export type {
   SubstrateFailureWire,
 } from '@almadar/core/kernel-wire';
 
-/** The wasm `GpuHost` (orbital-wasm): the browser's GPU answerer, installed into a kernel `Server` with `installGpu`. */
+/** The wasm `GpuHost` (orbital-wasm): the browser's GPU answerer, installed into a kernel `Server` with `installGpu` (`KernelGpuServerHandle`). */
 export interface KernelGpuHost {
   closeAll(): void;
 }
@@ -101,10 +101,6 @@ export type KernelCanvas3DFactory = (canvas: HTMLCanvasElement) => Promise<Kerne
 
 /** The `Server` class of `@almadar/kernel` (wasm-bindgen), as the runtime uses it. */
 export interface KernelServerHandle {
-  /** Install the GPU answerer: the server then holds every `gpu/` ask, and the host answers it by ticket. */
-  installGpu(gpu: KernelGpuHost): void;
-  /** Answer the held `gpu` ask `ticket`: the `IoAnswerWire` JSON to reply with. A deferred completion reaches `completed` as `HeldGpuCompletion` JSON, or `null`. */
-  answerGpu(ticket: number, completed: (completionJson: string) => void): Promise<string>;
   /** Drop a held completion payload no request will start. */
   dropHeldPayload(ticket: number): boolean;
   start(orbital: string, requestJson: string): string;
@@ -198,6 +194,17 @@ export interface KernelServerHandle {
   free(): void;
 }
 
+/** The wasm module's `Server`, which holds `gpu/` asks for an installed answerer; the native add-on's has no GPU. */
+export interface KernelGpuServerHandle extends KernelServerHandle {
+  /** Install the GPU answerer: the server then holds every `gpu/` ask, and the host answers it by ticket. */
+  installGpu(gpu: KernelGpuHost): void;
+  /** Answer the held `gpu` ask `ticket`: the `IoAnswerWire` JSON to reply with. A deferred completion reaches `completed` as `HeldGpuCompletion` JSON, or `null`. */
+  answerGpu(ticket: number, completed: (completionJson: string) => void): Promise<string>;
+  /** A fork keeps the answerer installed. */
+  fork(): KernelGpuServerHandle;
+  forkProgram(programJson: string): KernelGpuServerHandle;
+}
+
 /** The native add-on's `OsHost` (`orbital-core`'s `os_host`): `os/` asks answered in Rust under the grants of the `server` handle given. */
 /** What the native `os` port needs of a server handle: it is the add-on's own `Server` that `OsHost` reads the grants from. */
 export type NativeOsServer = Pick<KernelServerHandle, 'setOsAnchors'>;
@@ -221,6 +228,11 @@ export interface NativeOsHostClass {
 export interface KernelServerClass {
   /** `lazyDir`: the folder the program's `uses lazy` files sit beside; the kernel loads each on the first dispatch that reaches it (EXEC-LOAD-2). */
   new (resolvedSchemaJson: string, lazyDir?: string): KernelServerHandle;
+}
+
+/** The wasm module's `Server` constructor. */
+export interface KernelGpuServerClass {
+  new (resolvedSchemaJson: string, lazyDir?: string): KernelGpuServerHandle;
 }
 
 /** An initialised `@almadar/kernel` module: what `OrbitalServerRuntime({ engine: 'kernel' })` is handed. */

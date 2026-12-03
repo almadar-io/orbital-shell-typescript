@@ -82,7 +82,6 @@ import type {
 import type { MountSeed } from "@almadar/core";
 import type { ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { dispatchInbound } from "@almadar/shell-runtime";
-import { dispatchDeclaredInput } from "@almadar/shell-runtime";
 import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
 import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelRequestCaller } from "@almadar/shell-runtime";
@@ -660,7 +659,7 @@ export class OrbitalServerRuntime {
   }
 
   /** What answers the declared contract: the registered program's kernel, else the kernel's own program-less answers, which refuse every input and hook. */
-  private async contractEngine(): Promise<Pick<KernelEngine, 'findExternalInput'> & InboundContract> {
+  private async contractEngine(): Promise<Pick<KernelEngine, 'admitInput'> & InboundContract> {
     return this.kernelEngine ?? KernelEngine.withoutProgram(await this.kernelModule());
   }
 
@@ -1060,7 +1059,8 @@ export class OrbitalServerRuntime {
     onPush?: (item: PushItem) => void,
   ): Promise<EventResponse> {
     if (this.kernelEngine === null) {
-      return dispatchDeclaredInput(await this.contractEngine(), orbitalName, request, (orbital, sent) => this.dispatchInputRequest(orbital, sent, onPush));
+      const verdict = (await this.contractEngine()).admitInput(orbitalName, request);
+      return 'refused' in verdict ? verdict.refused : this.dispatchInputRequest(orbitalName, verdict.admitted, onPush);
     }
     return this.dispatchInputRequest(orbitalName, {
       event: request.event,

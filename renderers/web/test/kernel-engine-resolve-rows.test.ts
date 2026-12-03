@@ -8,7 +8,7 @@ import { type EventStreamItem, type EntityRow, type PersistenceAdapter, type Row
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
-import type { KernelModule, KernelServerHandle } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelGpuHost, KernelGpuServerHandle, KernelModule, KernelServerHandle } from '@almadar/shell-runtime/kernel/wire';
 import { stubKernelModule } from '../src/test-support/stub-kernel-module.js';
 import { fixtureRows, untouchedPersistence } from './helpers/persistence.js';
 
@@ -62,8 +62,6 @@ function scripted(log: string[], service = false): KernelModule {
     liveStreamNext(): string { throw new Error('not used by this test'); }
     closeLiveStream(): boolean { throw new Error('not used by this test'); }
     livePublish(): string { throw new Error('not used by this test'); }
-    installGpu(): void { throw new Error('not used by this test'); }
-    answerGpu(): Promise<string> { throw new Error('not used by this test'); }
     dropHeldPayload(): boolean { throw new Error('not used by this test'); }
     clientView(_responseJson: string): string { throw new Error('not used by this test'); }
     browserRuns(_traitName: string): boolean { throw new Error('not used by this test'); }
@@ -200,4 +198,59 @@ it('refuses a service dispatching back into the process its parked dispatch hold
   engine = new KernelEngine(scripted(log, true), '{}', host);
   await engine.evaluate('Main', { event: 'ASK' }, { orbital: 'Main' });
   expect(log).toEqual(['start ASK', 'resume', "DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #1's host asks runs in the process that dispatch holds until this answer: it would wait on itself (EXEC-CONC-2)"]);
+});
+
+describe('KernelEngine on a GPU port', () => {
+  /** The module's GPU-holding server: the scripted handle with the answerer's install, answer and forks logged. */
+  function gpuServer(log: string[]) {
+    const Plain = scripted(log).Server;
+    return class GpuHandle extends Plain implements KernelGpuServerHandle {
+      constructor(schemaJson: string, lazyDir?: string) {
+        super(schemaJson, lazyDir);
+        log.push('open gpu server');
+      }
+      installGpu(): void { log.push('installGpu'); }
+      override startAs(_orbital: string, request: string): string {
+        log.push(`start ${JSON.parse(request).event}`);
+        return JSON.stringify({ status: 'await', flight: 1, requests: [{ id: 0, request: { kind: 'gpu', ticket: 9, op: 'gpu/buffer-create' } }] });
+      }
+      override resume(_flight: number, replies: string): string {
+        log.push(`resume ${JSON.parse(replies)[0].answer.kind}`);
+        return JSON.stringify({ status: 'done', response: { success: true, transitioned: true, states: {}, emittedEvents: [] } });
+      }
+      answerGpu(ticket: number): Promise<string> {
+        log.push(`answerGpu ${ticket}`);
+        return Promise.resolve(JSON.stringify({ kind: 'gpuHeld', ticket: 3 }));
+      }
+      override fork(): KernelGpuServerHandle { log.push('fork gpu server'); return new GpuHandle('{}'); }
+      override forkProgram(programJson: string): KernelGpuServerHandle { log.push('forkProgram gpu server'); return new GpuHandle(programJson); }
+    };
+  }
+  const answerer: KernelGpuHost = { closeAll: () => undefined };
+
+  it('opens on the port\'s server with the answerer installed, and every fork answers its held gpu asks', async () => {
+    const log: string[] = [];
+    const engine = new KernelEngine(scripted(log), '{}', { ...ports(untouchedPersistence()), gpu: { host: answerer, Server: gpuServer(log) } });
+    await engine.fork().evaluate('Main', { event: 'DRAW' }, { orbital: 'Main' });
+    await engine.forkProgram({ name: 'P', orbitals: [] }).evaluate('Main', { event: 'DRAW' }, { orbital: 'Main' });
+    expect(log).toEqual([
+      'open gpu server', 'installGpu',
+      'fork gpu server', 'open gpu server', 'start DRAW', 'answerGpu 9', 'resume gpuHeld',
+      'forkProgram gpu server', 'open gpu server', 'start DRAW', 'answerGpu 9', 'resume gpuHeld',
+    ]);
+  });
+
+  it('control: with no GPU port the engine opens the plain server and installs nothing', () => {
+    const log: string[] = [];
+    const Plain = scripted(log).Server;
+    class Watched extends Plain {
+      constructor(schemaJson: string, lazyDir?: string) {
+        super(schemaJson, lazyDir);
+        log.push('open plain server');
+      }
+    }
+    const engine = new KernelEngine(stubKernelModule(Watched), '{}', ports(untouchedPersistence()));
+    expect(engine.serverHandle()).toBeInstanceOf(Watched);
+    expect(log).toEqual(['open plain server']);
+  });
 });

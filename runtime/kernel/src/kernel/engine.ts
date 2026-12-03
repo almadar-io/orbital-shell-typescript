@@ -3,13 +3,23 @@
  * (`@almadar/kernel`, WebAssembly) decides every execution step; this host answers the I/O it asks for
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
-import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
-import type { ProgramSurface } from '@almadar/core/kernel-wire';
+import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
+import { decodeEventRequest, decodeEventResponse, type ProgramSurface } from '@almadar/core/kernel-wire';
 
 import { decodeAnswer, decodeWake, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, type KernelWake } from './decode.js';
 import { answerRequest, declareCapabilities, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { OsCompletionEvent } from './os-port.js';
-import type { IoReplyWire, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
+import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
+
+/** A server the engine runs on; `gpu` is the same server when it holds `gpu/` asks for an installed answerer. */
+export interface OpenedServer {
+  handle: KernelServerHandle;
+  gpu: KernelGpuServerHandle | undefined;
+}
+
+function gpuServer(gpu: KernelGpuServerHandle): OpenedServer {
+  return { handle: gpu, gpu };
+}
 
 /** A dispatch the host ran on its own, as the kernel's live item carries it. */
 export interface KernelLiveDispatch {
@@ -65,10 +75,30 @@ function declaredEntityTypes(schema: OrbitalSchema): string[] {
 
 type ContractAsk = <T>(schema: { parse(input: ReturnType<typeof JSON.parse>): T }, query: object) => T;
 
+/** The kernel's verdict on an outside input: the request to send its trait, or the kernel's refusal. */
+export type InputAdmission = { admitted: EventRequest } | { refused: EventResponse };
+
+const INPUT_ADMISSION = {
+  parse(input: ReturnType<typeof JSON.parse>): InputAdmission {
+    if (isJsonObject(input) && input['admitted'] !== undefined) return { admitted: decodeEventRequest(input['admitted']) };
+    if (isJsonObject(input) && input['refused'] !== undefined) return { refused: decodeEventResponse(input['refused']) };
+    throw new Error(`kernel wire: admitInput answered neither admitted nor refused: ${JSON.stringify(input)}`);
+  },
+};
+
+/** The `admitInput` question for an outside input: what the caller sent of it, never a user it named (EXEC-IDENTITY-1). */
+export function inputAdmissionQuery(orbital: string, request: ExternalInputRequest): object {
+  return {
+    kind: 'admitInput', orbital, trait: request.targetTrait, event: request.event,
+    ...(request.payload !== undefined ? { payload: request.payload } : {}),
+    ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+  };
+}
+
 function contractAnswers(ask: ContractAsk) {
   return {
-    findExternalInput(orbital: string, trait: string, event: string): ExternalInput | undefined {
-      return ask(ExternalInputSchema.nullable(), { kind: 'findExternalInput', orbital, trait, event }) ?? undefined;
+    admitInput(orbital: string, request: ExternalInputRequest): InputAdmission {
+      return ask(INPUT_ADMISSION, inputAdmissionQuery(orbital, request));
     },
     findInbound(name: string): { route: InboundRoute } | { answer: InboundAnswer } {
       return ask(InboundFoundSchema, { kind: 'findInbound', name });
@@ -94,6 +124,7 @@ export type ProgramlessContract = ReturnType<typeof contractAnswers>;
 
 export class KernelEngine {
   private handle: KernelServerHandle;
+  private gpu: KernelGpuServerHandle | undefined;
   private readonly turns = new Map<number, Turn>();
   private tickRelayIntervalMs: number | undefined;
   private stateful = false;
@@ -103,8 +134,7 @@ export class KernelEngine {
     private readonly schemaJson: string,
     private readonly ports: KernelHostPorts,
     private readonly entityTypes: readonly string[] = [],
-    forkedFrom?: KernelServerHandle,
-    providedHandle?: KernelServerHandle,
+    opened?: OpenedServer,
     private readonly preserveProgramContext = false,
     private readonly lazyDir?: string,
   ) {
@@ -116,12 +146,12 @@ export class KernelEngine {
       callCompletion: (site, key, outcome): OsCompletionEvent | null => JSON.parse(kernel.callCompletionEvent(JSON.stringify(site), key, JSON.stringify(outcome))),
       ...(ports.gpu !== undefined ? {
         heldGpu: {
-          answer: async (ticket, completed) => decodeAnswer(await this.handle.answerGpu(ticket, (json) => completed(decodeHeldCompletion(json)))),
+          answer: async (ticket, completed) => decodeAnswer(await this.gpuHandle().answerGpu(ticket, (json) => completed(decodeHeldCompletion(json)))),
           drop: (heldPayload) => { this.handle.dropHeldPayload(heldPayload); },
         },
       } : {}),
     };
-    this.handle = providedHandle ?? forkedFrom?.fork() ?? this.openServer();
+    ({ handle: this.handle, gpu: this.gpu } = opened ?? this.openServer());
     this.declare();
   }
 
@@ -131,7 +161,7 @@ export class KernelEngine {
    * fork (EXEC-DIST-5), `ports` answering it.
    */
   fork(ports: KernelHostPorts = this.ports): KernelEngine {
-    return new KernelEngine(this.kernel, this.schemaJson, ports, this.entityTypes, this.handle, undefined, this.preserveProgramContext, this.lazyDir);
+    return new KernelEngine(this.kernel, this.schemaJson, ports, this.entityTypes, this.forked(), this.preserveProgramContext, this.lazyDir);
   }
 
   forkProgram(program: OrbitalSchema, ports: KernelHostPorts = this.ports): KernelEngine {
@@ -140,15 +170,28 @@ export class KernelEngine {
       ...this.entityTypes,
       ...declaredEntityTypes(program),
     ])];
-    return new KernelEngine(this.kernel, schemaJson, ports, entityTypes, undefined, this.handle.forkProgram(schemaJson), true);
+    const opened = this.gpu !== undefined ? gpuServer(this.gpu.forkProgram(schemaJson)) : { handle: this.handle.forkProgram(schemaJson), gpu: undefined };
+    return new KernelEngine(this.kernel, schemaJson, ports, entityTypes, opened, true);
   }
 
   /** A server over the host's ports. */
   /** A server over the host's ports; the host's GPU answerer is installed in it, so it holds every `gpu/` ask. */
-  private openServer(): KernelServerHandle {
-    const server = new this.kernel.Server(this.schemaJson, this.lazyDir);
-    if (this.ports.gpu !== undefined) server.installGpu(this.ports.gpu);
-    return server;
+  private openServer(): OpenedServer {
+    const gpu = this.ports.gpu;
+    if (gpu === undefined) return { handle: new this.kernel.Server(this.schemaJson, this.lazyDir), gpu: undefined };
+    const server = new gpu.Server(this.schemaJson, this.lazyDir);
+    server.installGpu(gpu.host);
+    return gpuServer(server);
+  }
+
+  /** This server's fork, the GPU answerer kept installed. */
+  private forked(): OpenedServer {
+    return this.gpu !== undefined ? gpuServer(this.gpu.fork()) : { handle: this.handle.fork(), gpu: undefined };
+  }
+
+  private gpuHandle(): KernelGpuServerHandle {
+    if (this.gpu === undefined) throw new Error('the kernel server holds no gpu/ asks: no GPU answerer is installed');
+    return this.gpu;
   }
 
   private declare(): void {
@@ -162,14 +205,14 @@ export class KernelEngine {
   }
 
   static open(kernel: KernelModule, schema: OrbitalSchema, ports: KernelHostPorts, lazyDir?: string): KernelEngine {
-    return new KernelEngine(kernel, JSON.stringify(schema), ports, declaredEntityTypes(schema), undefined, undefined, false, lazyDir);
+    return new KernelEngine(kernel, JSON.stringify(schema), ports, declaredEntityTypes(schema), undefined, false, lazyDir);
   }
 
   /** A fresh kernel on the same program: every trait back at its initial state. */
   reset(): void {
-    const contextualHandle = this.preserveProgramContext ? this.handle.fork() : undefined;
+    const contextual = this.preserveProgramContext ? this.forked() : undefined;
     this.handle.free();
-    this.handle = contextualHandle ?? this.openServer();
+    ({ handle: this.handle, gpu: this.gpu } = contextual ?? this.openServer());
     this.declare();
     if (this.tickRelayIntervalMs !== undefined) this.handle.setTickRelayInterval(this.tickRelayIntervalMs);
     if (this.stateful) this.handle.setStateful(true);
@@ -336,8 +379,8 @@ export class KernelEngine {
   }
 
   /** The declared input of `trait.event` in `orbital`, when there is one. */
-  findExternalInput(orbital: string, trait: string, event: string): ExternalInput | undefined {
-    return this.answers.findExternalInput(orbital, trait, event);
+  admitInput(orbital: string, request: ExternalInputRequest): InputAdmission {
+    return this.answers.admitInput(orbital, request);
   }
 
   /** The declared input a `listens`-addressed event names from `caller`'s position (`EVENT`, `Trait.EVENT`, `Orbital.Trait.EVENT`), when there is one. */

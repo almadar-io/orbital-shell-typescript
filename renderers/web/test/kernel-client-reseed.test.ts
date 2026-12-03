@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRequest, EventResponse, TraitDefinition } from '@almadar/core';
-import type { ClientEffectByTrait, DispatchWire, MountSeed, MountWire, PageCircuit } from '@almadar/core/kernel-wire';
+import type { AppliedWire, ClientEffectByTrait, DispatchWire, MountSeed, MountWire, PageCircuit } from '@almadar/core/kernel-wire';
 import { createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 import { SessionEndedError, type EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import { createKernelClient } from '../src/lib/kernel-client';
@@ -43,7 +43,7 @@ const pageCircuitStub = (page?: string, route?: string): string => {
   throw new Error(`unknown page: ${page ?? route ?? ''}`);
 };
 
-const appliedWire = { applied: [], response: response(), hostPaints: [], serverLegs: [] };
+const appliedWire: AppliedWire = { applied: [], response: response(), hostPaints: [], serverLegs: [], surfaced: [] };
 const applied = (fold: object = appliedWire): string => JSON.stringify({ status: 'applied', fold });
 
 const VIEWER_MOUNTED: StubMounted = [{ orbital: 'Main', seeds: [{ trait: 'Viewer', event: 'INIT' }] }];
@@ -491,5 +491,35 @@ describe('G-CROSS-937: a route-only mount leg (EXEC-SEED-7) folds under a flight
   it('control: a leg that answers a seed folds under that seed\'s flight and opens none', async () => {
     const { folded } = await run(true);
     expect(folded).toEqual([1]);
+  });
+});
+
+describe('kernel client — the rejections a fold surfaces are the kernel\'s answer', () => {
+  const effectFailed = { code: 'effect-failed', trait: 'Viewer', event: 'INIT' } as const;
+  const guardRejected = { code: 'guard-rejected', trait: 'Viewer', event: 'INIT' } as const;
+  const mountWithLeg: MountWire = {
+    ...mountWire,
+    seeds: mountWire.seeds.map((wire) => ({ ...wire, flight: 1 })),
+    statefulLegs: [{ orbital: 'Main', seeds: [{ trait: 'Viewer', event: 'INIT' }], leg: { event: 'INIT', mount: [{ trait: 'Viewer', event: 'INIT' }], clientId: 'tab-a' }, alreadyDelivered: [], awaiting: [] }],
+  };
+  const mountOutcome = async (fold: object) => {
+    const kernel: KernelInstance = { ...fakeKernel([]), dispatchMount: () => JSON.stringify(mountWithLeg), foldInOrder: () => applied(fold) };
+    const transport: EventTransport = {
+      register: async () => ({ success: true, carriesCircuitState: false }),
+      unregister: async () => undefined,
+      send: async () => response(),
+    };
+    const client = createKernelClient({ instance: Promise.resolve(kernel), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
+    return client.dispatchMount([{ trait: 'Viewer', event: 'INIT' }]);
+  };
+
+  it('B2: a mount outcome carries the rejections the kernel surfaced, never a host filter of the fold\'s codes', async () => {
+    const outcome = await mountOutcome({ ...appliedWire, response: response({ rejections: [effectFailed, guardRejected] }), surfaced: [guardRejected] });
+    expect(outcome.rejections).toEqual([guardRejected]);
+  });
+
+  it('control: a fold the kernel surfaces nothing from adds no rejection', async () => {
+    const outcome = await mountOutcome({ ...appliedWire, surfaced: [] });
+    expect(outcome.rejections).toEqual([]);
   });
 });

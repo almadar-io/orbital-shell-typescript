@@ -125,6 +125,16 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
     expect(res.rejections).toEqual([{ code: 'not-an-external-input', trait: 'TaskPersistor', event: 'DO_CREATE' }]);
   });
 
+  it('B5 (G-ORBITAL-SHELL-TYPESCRIPT-214): the refusal is the kernel\'s, in its one wording', async () => {
+    const res = await (await bare()).dispatchExternalInput('TaskOrbital', { targetTrait: 'TaskPersistor', event: 'DO_CREATE', payload: {} });
+    expect(res.error).toBe('TaskPersistor.DO_CREATE is not a declared external input');
+  });
+
+  it('control: a registered program refuses an undeclared input in that same wording', async () => {
+    const res = await (await setup()).dispatchExternalInput('TaskOrbital', { targetTrait: 'TaskPersistor', event: 'SAVE', payload: { title: 'x' } });
+    expect(res.error).toBe('TaskPersistor.SAVE is not a declared external input');
+  });
+
   it('answers an inbound delivery with the kernel\'s 404', async () => {
     const answer = await (await bare()).deliverInbound('hook', { headers: {}, rawBody: '{}' });
     expect(answer.status).toBe(404);

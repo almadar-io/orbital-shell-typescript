@@ -3,7 +3,6 @@ export * from './client/awaiting.js';
 export * from './client/channel-transport.js';
 export * from './client/circuit-store.js';
 export * from './client/client-kernel.js';
-export * from './client/declared-input-dispatch.js';
 export * from './client/inbound-dispatch.js';
 export * from './client/local-fold.js';
 export * from './client/render-sigils.js';
