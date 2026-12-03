@@ -31,7 +31,7 @@ import { useTranslate } from '../core';
 import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTranslate';
 import { routeLocaleValue } from './routeLocale';
 import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, LazyPage, ViewerAuthority, SchemaMetadata } from '@almadar/core';
-import { orbitalInlineEntities, storesRowsInBrowser, isHostSignInRoute, localeDirection, resolveRoute, hasKernelEvaluator, installKernelEvaluator } from '@almadar/core';
+import { orbitalInlineEntities, storesRowsInBrowser, isHostSignInRoute, localeDirection, resolveRoute } from '@almadar/core';
 import { isAbsoluteHref } from '../core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
@@ -656,9 +656,6 @@ function OrbPreviewRouted({
   serverUrl,
   transport,
   getAccessToken,
-  kernelLoader,
-  canvas3d,
-  sceneCanvas,
   initialPagePath,
   isolated = false,
   fit = false,
@@ -1028,10 +1025,7 @@ function OrbPreviewRouted({
         {node}
       </ServerBridgeProvider>
     ) : node;
-    const engined = kernelLoader !== undefined ? (
-      <KernelEngineProvider loader={kernelLoader} canvas3d={canvas3d} sceneCanvas={sceneCanvas}>{bridged}</KernelEngineProvider>
-    ) : bridged;
-    const ticked = <ClientTicksPausedContext.Provider value={paused}>{engined}</ClientTicksPausedContext.Provider>;
+    const ticked = <ClientTicksPausedContext.Provider value={paused}>{bridged}</ClientTicksPausedContext.Provider>;
     const tapped = onTransition === undefined ? ticked : <TransitionTapContext.Provider value={onTransition}>{ticked}</TransitionTapContext.Provider>;
     const formatted = <FormatLocale value={parsedSchema?.formatLocale}>{tapped}</FormatLocale>;
     const localized = routeLocale === undefined ? formatted : <I18nProvider value={routeLocale}>{formatted}</I18nProvider>;
@@ -1165,27 +1159,18 @@ function OrbPreviewRouted({
   );
 }
 
-/** The kernel is installed once the host's loader has resolved; a preview with no loader leaves installation to its host. */
-function useKernelInstalled(kernelLoader: KernelLoader | undefined): boolean {
-  const [installed, setInstalled] = useState(() => kernelLoader === undefined || hasKernelEvaluator());
-  useEffect(() => {
-    if (installed || kernelLoader === undefined) return;
-    let live = true;
-    void kernelLoader().then((loaded) => {
-      installKernelEvaluator(loaded);
-      if (live) setInstalled(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [installed, kernelLoader]);
-  return installed;
+function kernelFailed(error: Error): React.ReactElement {
+  return <ErrorState data-testid="page-circuit-error" message={error.message} />;
 }
 
-/** A program preview: routes resolve in the kernel (EXEC-ENDPOINT-3), so nothing routes before its module has loaded. */
+/** A program preview: routes resolve in the kernel (EXEC-ENDPOINT-3), so nothing routes before its module has loaded; with no loader, the host's provider holds it back. */
 export function OrbPreview(props: OrbPreviewProps): React.ReactElement {
-  const kernelInstalled = useKernelInstalled(props.kernelLoader);
-  return kernelInstalled ? <OrbPreviewRouted {...props} /> : <PageOpening />;
+  const { kernelLoader, canvas3d, sceneCanvas } = props;
+  return kernelLoader === undefined ? <OrbPreviewRouted {...props} /> : (
+    <KernelEngineProvider loader={kernelLoader} canvas3d={canvas3d} sceneCanvas={sceneCanvas} opening={<PageOpening />} failed={kernelFailed}>
+      <OrbPreviewRouted {...props} />
+    </KernelEngineProvider>
+  );
 }
 
 OrbPreview.displayName = 'OrbPreview';

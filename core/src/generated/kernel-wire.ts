@@ -507,8 +507,6 @@ hops: Array<RoutedLeg>,
  */
 failed: MountFailure | null, };
 
-export type MountedOrbital = { orbital: string, seeds: Array<MountSeed>, payload?: EventPayload, route?: string, crumb?: string, };
-
 export type MutationOpWire = "create" | "update" | "delete";
 
 export type MutationVerdictWire = { allowed: boolean, message?: string, };
@@ -522,8 +520,6 @@ export type NetKind = "tcp" | "udp" | "listen";
 export type NetPart = { "literal": string } | { "anchor": GrantAnchor };
 
 export type NextWire = { "outcome": "started", ticket: number, progress: ServerProgressWire, } | { "outcome": "failed", ticket: number, error: string, code: string, status: number, };
-
-export type OpenedRoute = { route: string, crumb?: string, };
 
 export type OperatorValueKinds = { operator: RowOperator, valueKinds: Array<RowValueKind>, };
 
@@ -910,7 +906,7 @@ export type SessionHeld = {
 /**
  * The orbital the refused leg was posted to.
  */
-orbital: string, mounted: Array<MountedOrbital>, opened?: OpenedRoute, entityId?: string, locale?: string, };
+orbital: string, entityId?: string, locale?: string, };
 
 export type Settled<T, E> = { "ok": T } | { "error": E };
 

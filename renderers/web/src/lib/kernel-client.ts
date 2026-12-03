@@ -381,13 +381,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     };
   };
 
-  // The mount seeds this client ran, per orbital: what a reconnect mounts again.
-  const mountedSeeds = new Map<string, MountSeed[]>();
-  /** The latest mount each orbital took (its payload, route and crumb): a re-mount after the session ended opens the same page with the same parameters. */
-  const mountedBase = new Map<string, NonNullable<MountBase>>();
-  /** The route this client last opened and its crumb, for the empty mount that sets its session up when it holds nothing to mount (G-CROSS-706). */
-  let openedRoute: { route: string; crumb?: string } | undefined;
-
   /** Fold a host answer through the kernel and paint what the kernel reports: its own frame delta, then the states it holds (EXEC-DIST-4: a client trait's state is never the host's report). */
   const foldAnswer = async (k: KernelInstance, flight: number, answer: EventResponse): Promise<AppliedWire> => {
     const applied = await foldInOrder(k, flight, answer, '[]');
@@ -430,17 +423,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       if (!(err instanceof SessionEndedError)) throw err;
       const held: SessionHeld = {
         orbital,
-        mounted: [...mountedSeeds].map(([mountedOrbital, seeds]) => {
-          const base = mountedBase.get(mountedOrbital);
-          return {
-            orbital: mountedOrbital,
-            seeds,
-            ...(base?.payload !== undefined ? { payload: base.payload } : {}),
-            ...(base?.route !== undefined ? { route: base.route } : {}),
-            ...(base?.crumb !== undefined ? { crumb: base.crumb } : {}),
-          };
-        }),
-        ...(openedRoute !== undefined ? { opened: openedRoute } : {}),
         ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
         ...(request.locale !== undefined ? { locale: request.locale } : {}),
       };
@@ -670,11 +652,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       throw new TraitMountError(failed.trait, failed.event, new Error(failed.message));
     }
     const wires = mount.seeds;
-      for (const wire of wires) {
-        const kept = mountedSeeds.get(wire.orbital) ?? [];
-        if (!kept.some((s) => s.trait === wire.seed.trait)) mountedSeeds.set(wire.orbital, [...kept, { trait: wire.seed.trait, event: seeds.find((s) => s.trait === wire.seed.trait)?.event ?? 'INIT' }]);
-        mountedBase.set(wire.orbital, baseRequest);
-      }
       const announced = mount.announced;
       for (const wire of announced !== null ? [announced, ...wires] : wires) {
         log.debug('mount', { trait: wire.seed.trait, event: wire.seed.event, mode: wire.mode, legs: wire.serverLegs.length, success: wire.response.success });
@@ -836,7 +813,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       const k = await ready;
       await scopeTail;
       const baseRequest = base ?? {};
-      if (baseRequest.route !== undefined) openedRoute = { route: baseRequest.route, ...(baseRequest.crumb !== undefined ? { crumb: baseRequest.crumb } : {}) };
       k.mount(JSON.stringify(seeds.map((s) => s.trait)));
       startTickDrivers();
       const mount = readAnswer<MountWire>(k, k.dispatchMount(JSON.stringify(seeds), baseRequest.entityId, payloadJson(baseRequest.payload), baseRequest.route, baseRequest.crumb));
@@ -852,7 +828,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     enter: (routePath, mountKey, traits) => {
       const key = `${clientSerial}\u0000${mountKey}`;
       enteredKey = key;
-      if (routePath !== undefined && openedRoute?.route !== routePath) openedRoute = { route: routePath };
       const entered = scopeTail.then(() => ready).then((k) => readAnswer<Entered>(k, k.enter(routePath, key, JSON.stringify(traits))));
       scopeTail = entered.then(() => undefined, () => undefined);
       return entered.then((answer) => {

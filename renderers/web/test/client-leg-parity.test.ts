@@ -51,9 +51,24 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
   const folds = answered.flatMap((s) => s.folds);
   const flights = answered.flatMap((s) => s.flights);
   const refuse = (): never => { throw new Error('the replay does not answer this call'); };
+  const mounted: { orbital: string; seeds: MountSeed[] }[] = [];
+  const keep = (wire: MountWire): MountWire => {
+    if (wire.failed !== null) return wire;
+    for (const ran of wire.seeds) {
+      let entry = mounted.find((m) => m.orbital === ran.orbital);
+      if (entry === undefined) {
+        entry = { orbital: ran.orbital, seeds: [] };
+        mounted.push(entry);
+      }
+      const event = ran.seed.event;
+      if (event !== 'INIT' && event !== 'LOAD' && event !== '$MOUNT') throw new Error(`a mount seed ran ${event}, not a lifecycle event`);
+      if (!entry.seeds.some((s) => s.trait === ran.seed.trait)) entry.seeds.push({ trait: ran.seed.trait, event });
+    }
+    return wire;
+  };
   return {
     dispatch: () => JSON.stringify(take(dispatches, 'dispatch wires')),
-    dispatchMount: () => JSON.stringify(take(mounts, 'mount wires')),
+    dispatchMount: () => JSON.stringify(keep(take(mounts, 'mount wires'))),
     statefulLeg: (legJson: string) => {
       const next = take(shaped, 'stateful legs');
       expect(JSON.parse(legJson)).toEqual(next.from);
@@ -71,7 +86,7 @@ function replayKernel(steps: readonly ReplayStep[]): KernelInstance {
     hostDispatchMode: () => JSON.stringify('persistedAwaited'),
     registerLazy: refuse, leaveMount: refuse, installGpu: refuse, dispatchHeld: refuse, dropHeldPayload: refuse,
     // The transcription records the legs `remount` reseeds; the empty `$MOUNT` and the `$FRAMES` leg are the kernel's fixed shape.
-    ...kernelPlans((seedsJson: string) => (seedsJson === '[]' ? JSON.stringify({ event: '', mount: [], framesProtocol: 2, clientId: CLIENT }) : JSON.stringify(take(reseeds, 'reseed legs')))),
+    ...kernelPlans((seedsJson: string) => (seedsJson === '[]' ? JSON.stringify({ event: '', mount: [], framesProtocol: 2, clientId: CLIENT }) : JSON.stringify(take(reseeds, 'reseed legs'))), () => mounted),
     framesResync: () => undefined,
     deliverEmitToListeners: refuse, deliverOriginEmit: refuse, framesSince: refuse, restore: refuse, seedLocale: refuse,
     tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse,

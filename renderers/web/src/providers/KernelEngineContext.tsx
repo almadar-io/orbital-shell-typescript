@@ -8,7 +8,7 @@
  *
  * @packageDocumentation
  */
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { installKernelEvaluator } from '@almadar/core';
 import { installNativeLanguages } from '@almadar/syntax';
@@ -33,19 +33,40 @@ export class KernelLoaderMissingError extends Error {
 
 export interface KernelEngineProviderProps extends KernelEngineHost {
   loader: KernelLoader;
+  /** What shows while the kernel loads; nothing when absent. */
+  opening?: ReactNode;
+  /** What shows when the kernel fails to load; absent, the failure is thrown to the nearest error boundary. */
+  failed?: (error: Error) => ReactNode;
   children?: ReactNode;
 }
 
-export function KernelEngineProvider({ loader, scheduleFrame, os, gpu, canvas3d, sceneCanvas, children }: KernelEngineProviderProps): React.ReactElement {
-  const value = useMemo<KernelEngineValue>(() => {
+type KernelInstall = { state: 'loading' } | { state: 'installed' } | { state: 'failed'; error: Error };
+
+/** Loads the kernel on mount and renders its children only once the evaluator is installed, since render reads it. */
+export function KernelEngineProvider({ loader, scheduleFrame, os, gpu, canvas3d, sceneCanvas, opening = null, failed, children }: KernelEngineProviderProps): React.ReactElement {
+  const { value, ensure } = useMemo(() => {
     let module: Promise<KernelModule> | undefined;
-    const load = (): Promise<KernelModule> =>
-      loader().then((loaded) => {
+    const ensure = (): Promise<KernelModule> =>
+      (module ??= loader().then((loaded) => {
         installKernelEvaluator(loaded);
         installNativeLanguages();
         return loaded;
-      });
-    return kernelEngine(() => (module ??= load()), { scheduleFrame, os, gpu, canvas3d, sceneCanvas });
+      }));
+    return { value: kernelEngine(ensure, { scheduleFrame, os, gpu, canvas3d, sceneCanvas }), ensure };
   }, [loader, scheduleFrame, os, gpu, canvas3d, sceneCanvas]);
-  return <KernelEngineContext.Provider value={value}>{children}</KernelEngineContext.Provider>;
+  const [install, setInstall] = useState<KernelInstall>({ state: 'loading' });
+  useEffect(() => {
+    let live = true;
+    setInstall({ state: 'loading' });
+    ensure().then(
+      () => { if (live) setInstall({ state: 'installed' }); },
+      (cause: Error) => { if (live) setInstall({ state: 'failed', error: cause }); },
+    );
+    return () => { live = false; };
+  }, [ensure]);
+  if (install.state === 'failed') {
+    if (failed === undefined) throw install.error;
+    return <>{failed(install.error)}</>;
+  }
+  return <KernelEngineContext.Provider value={value}>{install.state === 'installed' ? children : opening}</KernelEngineContext.Provider>;
 }

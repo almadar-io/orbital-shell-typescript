@@ -6,7 +6,7 @@ import { SessionEndedError, type EventTransport } from '@almadar/shell-runtime/c
 import { createKernelClient } from '../src/lib/kernel-client';
 import { NO_CIRCUIT } from '../src/lib/circuit-surface';
 import type { KernelInstance } from '../src/lib/kernel-wire';
-import { kernelPlans } from './kernel-plan-stub';
+import { kernelPlans, type StubMounted } from './kernel-plan-stub';
 
 const response = (over: Partial<EventResponse> = {}): EventResponse => ({ success: true, transitioned: true, states: { Viewer: 'idle' }, emittedEvents: [], ...over });
 const traitIndex = NO_CIRCUIT;
@@ -46,7 +46,9 @@ const pageCircuitStub = (page?: string, route?: string): string => {
 const appliedWire = { applied: [], response: response(), hostPaints: [], serverLegs: [] };
 const applied = (fold: object = appliedWire): string => JSON.stringify({ status: 'applied', fold });
 
-function fakeKernel(reseeded: string[]): KernelInstance {
+const VIEWER_MOUNTED: StubMounted = [{ orbital: 'Main', seeds: [{ trait: 'Viewer', event: 'INIT' }] }];
+
+function fakeKernel(reseeded: string[], mounted: StubMounted = []): KernelInstance {
   const refuse = (): never => { throw new Error('not used by this test'); };
   return {
     dispatch: () => JSON.stringify(dispatchWire),
@@ -65,7 +67,7 @@ function fakeKernel(reseeded: string[]): KernelInstance {
       reseeded.push(seedsJson);
       if (seedsJson === '[]') return JSON.stringify({ event: '', mount: [], clientId: 'tab-a', framesProtocol: 2 });
       return JSON.stringify({ event: 'INIT', mount: JSON.parse(seedsJson), clientId: 'tab-a', traits: [{ trait: 'Viewer', from: 'idle' }], entityByTrait: { Viewer: { topic: 'app' } } });
-    }),
+    }, () => mounted),
     mount: () => undefined,
     enter: refuse,
     leave: refuse,
@@ -82,7 +84,7 @@ function fakeKernel(reseeded: string[]): KernelInstance {
   };
 }
 
-function clientOver(sent: EventRequest[], endedOnce: boolean, reseeded: string[]) {
+function clientOver(sent: EventRequest[], endedOnce: boolean, reseeded: string[], mounted: StubMounted = VIEWER_MOUNTED) {
   let refusals = endedOnce ? 1 : 0;
   const transport: EventTransport = {
     register: async () => ({ success: true, carriesCircuitState: false }),
@@ -96,7 +98,7 @@ function clientOver(sent: EventRequest[], endedOnce: boolean, reseeded: string[]
       return response();
     },
   };
-  return createKernelClient({ instance: Promise.resolve(fakeKernel(reseeded)), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
+  return createKernelClient({ instance: Promise.resolve(fakeKernel(reseeded, mounted)), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
 }
 
 describe('kernel client — the page circuit is the kernel\'s answer', () => {
@@ -125,69 +127,20 @@ describe('kernel client — a host that freed this client session', () => {
     expect(sent[1]?.entityByTrait).toEqual({ Viewer: { topic: 'app' } });
   });
 
-  it('G-CROSS-729: the re-mount carries the page the client mounted: its payload, route and crumb', async () => {
-    const sent: EventRequest[] = [];
-    const client = clientOver(sent, true, []);
-    await client.dispatchMount([{ trait: 'Viewer', event: 'INIT' }], undefined, { payload: { name: 'project-friday', version: '1.1.0' }, route: '/review/project-friday/1.1.0', crumb: 'Review' });
-    sent.length = 0;
-    await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-    const remount = sent[1];
-    expect(remount?.mount).toBeDefined();
-    expect(remount?.payload).toEqual({ name: 'project-friday', version: '1.1.0' });
-    expect(remount?.route).toBe('/review/project-friday/1.1.0');
-    expect(remount?.crumb).toBe('Review');
-  });
-
-  it('control: a mount with no route or payload re-mounts without them', async () => {
-    const sent: EventRequest[] = [];
-    const client = clientOver(sent, true, []);
-    await client.dispatchMount([{ trait: 'Viewer', event: 'INIT' }]);
-    sent.length = 0;
-    await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-    expect(sent[1]?.mount).toBeDefined();
-    expect(sent[1]?.route).toBeUndefined();
-    expect(sent[1]?.payload).toBeUndefined();
-  });
-
   it('G-CROSS-706: holding nothing to mount, sets the session up with an empty $MOUNT, then sends the refused event once more', async () => {
     const sent: EventRequest[] = [];
     const reseeded: string[] = [];
-    const client = clientOver(sent, true, reseeded);
+    const client = clientOver(sent, true, reseeded, []);
     await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
     expect(reseeded).toEqual(['[]']);
     expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'mount', 'READ_BACK']);
     expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a', framesProtocol: 2 });
   });
 
-  it('G-CROSS-706: the empty $MOUNT names the route the client last opened, with its crumb', async () => {
-    const sent: EventRequest[] = [];
-    const kernel: KernelInstance = { ...fakeKernel([]), dispatchMount: () => JSON.stringify({ ...mountWire, seeds: [] }) };
-    let refusals = 0;
-    const transport: EventTransport = {
-      register: async () => ({ success: true, carriesCircuitState: false }),
-      unregister: async () => undefined,
-      send: async (_orbital, request) => {
-        sent.push(request);
-        if (request.mount === undefined && refusals > 0) {
-          refusals -= 1;
-          throw new SessionEndedError('the session was never set up');
-        }
-        return response();
-      },
-    };
-    const client = createKernelClient({ instance: Promise.resolve(kernel), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
-    await client.dispatchMount([], undefined, { route: '/live/set-1', crumb: 'Set' });
-    sent.length = 0;
-    refusals = 1;
-    await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-    expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'mount', 'READ_BACK']);
-    expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a', framesProtocol: 2, route: '/live/set-1', crumb: 'Set' });
-  });
-
   describe('G-CROSS-794: an event to an orbital this page never mounted', () => {
     const roomWire: DispatchWire = { ...dispatchWire, statefulLeg: { orbital: 'Room', leg: leg('READ_BACK'), awaiting: [] } };
-    const roomClient = (sent: { orbital: string; request: EventRequest }[], reseeded: string[], ended: () => boolean, revive: () => void) => {
-      const kernel: KernelInstance = { ...fakeKernel(reseeded), dispatch: () => JSON.stringify(roomWire) };
+    const roomClient = (sent: { orbital: string; request: EventRequest }[], reseeded: string[], ended: () => boolean, revive: () => void, mounted: StubMounted = VIEWER_MOUNTED) => {
+      const kernel: KernelInstance = { ...fakeKernel(reseeded, mounted), dispatch: () => JSON.stringify(roomWire) };
       const transport: EventTransport = {
         register: async () => ({ success: true, carriesCircuitState: false }),
         unregister: async () => undefined,
@@ -213,7 +166,6 @@ describe('kernel client — a host that freed this client session', () => {
       await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
       expect(shape(sent)).toEqual(['Room:READ_BACK', 'Main:mount', 'Room:READ_BACK']);
       expect(reseeded).toHaveLength(1);
-      expect(sent[1]?.request.route).toBe('/live/set-1');
       expect(sent[1]?.request.entityByTrait).toEqual({ Viewer: { topic: 'app' } });
     });
 
@@ -232,7 +184,7 @@ describe('kernel client — a host that freed this client session', () => {
 
     it('G-CROSS-706: a page that mounted nothing sends one empty mount and throws the second refusal, never looping', async () => {
       const sent: { orbital: string; request: EventRequest }[] = [];
-      const client = roomClient(sent, [], () => true, () => undefined);
+      const client = roomClient(sent, [], () => true, () => undefined, []);
       await expect(client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' })).rejects.toBeInstanceOf(SessionEndedError);
       expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:mount', 'Room:READ_BACK']);
       expect(sent[1]?.request.mount).toEqual([]);

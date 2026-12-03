@@ -1,15 +1,18 @@
 import type { EventRequest } from '@almadar/core';
-import type { DispatchWire, MountLegWire, PlannedDispatch, ReseedLeg, ReseedPlan, SessionHeld } from '@almadar/core/kernel-wire';
+import type { DispatchWire, MountLegWire, MountSeed, PlannedDispatch, ReseedLeg, ReseedPlan, SessionHeld } from '@almadar/core/kernel-wire';
 import type { KernelInstance } from '../src/lib/kernel-wire';
 
 type KernelPlans = Pick<KernelInstance, 'declareTopology' | 'planDispatch' | 'mountLegs' | 'planReseed' | 'resyncLeg'>;
 
+/** The orbitals and seeds a stand-in kernel says it mounted: what its reseed plan mounts again (the kernel keeps this record). */
+export type StubMounted = readonly { orbital: string; seeds: readonly MountSeed[] }[];
+
 /**
  * The kernel's client plans (`client/bridge.rs`: `HostTopology::plan_dispatch`, `mount_legs`, `plan_reseed`, `resync_leg`) for a
- * test that stands in for the kernel instance: the plan of a topology it was told, and the reseed legs of the `reseedLeg`
- * it is handed.
+ * test that stands in for the kernel instance: the plan of a topology it was told, and a reseed plan that mounts again
+ * what `mounted` names on the refused orbital, else everything it names, else one empty `$MOUNT` there.
  */
-export function kernelPlans(reseedLeg: (seedsJson: string, entityId?: string) => string): KernelPlans {
+export function kernelPlans(reseedLeg: (seedsJson: string, entityId?: string) => string, mounted: () => StubMounted = () => []): KernelPlans {
   let holds = false;
   return {
     declareTopology: (registerAnswerJson: string) => {
@@ -43,14 +46,11 @@ export function kernelPlans(reseedLeg: (seedsJson: string, entityId?: string) =>
     },
     planReseed: (sessionHeldJson: string) => {
       const held: SessionHeld = JSON.parse(sessionHeldJson);
-      const mounts = held.mounted.filter((m) => m.seeds.length > 0);
+      const mounts = mounted().filter((m) => m.seeds.length > 0);
       const here = mounts.filter((m) => m.orbital === held.orbital);
-      const revive = (m: SessionHeld['mounted'][number]): ReseedLeg => {
+      const revive = (m: StubMounted[number]): ReseedLeg => {
         const leg: EventRequest = {
           ...JSON.parse(reseedLeg(JSON.stringify(m.seeds), held.entityId)),
-          ...(m.payload !== undefined ? { payload: m.payload } : {}),
-          ...(m.route !== undefined ? { route: m.route } : {}),
-          ...(m.crumb !== undefined ? { crumb: m.crumb } : {}),
           ...(held.locale !== undefined ? { locale: held.locale } : {}),
         };
         return { orbital: m.orbital, leg, foldOnlyOnSuccess: false };
@@ -64,8 +64,6 @@ export function kernelPlans(reseedLeg: (seedsJson: string, entityId?: string) =>
               leg: {
                 ...JSON.parse(reseedLeg('[]')),
                 event: '$MOUNT',
-                ...(held.opened !== undefined ? { route: held.opened.route } : {}),
-                ...(held.opened?.crumb !== undefined ? { crumb: held.opened.crumb } : {}),
                 ...(held.locale !== undefined ? { locale: held.locale } : {}),
               },
               foldOnlyOnSuccess: true,
