@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-02T23:49:26.304Z",
+  "exportedAt": "2026-12-03T15:39:20.831Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -715,6 +715,11 @@
                 "disabled": {
                   "types": [
                     "boolean"
+                  ]
+                },
+                "scope": {
+                  "types": [
+                    "string"
                   ]
                 }
               },
@@ -2538,6 +2543,11 @@
                   "types": [
                     "boolean"
                   ]
+                },
+                "scope": {
+                  "types": [
+                    "string"
+                  ]
                 }
               },
               "required": [
@@ -2559,6 +2569,29 @@
             ]
           },
           "default": {}
+        },
+        "relationOptions": {
+          "types": [
+            "object"
+          ],
+          "description": "Map of relation field → S-expression for the options it offers, computed by the kernel against the form's own values (`@entity.formValues`) and the options it was handed (`@entity.relationsData`); a field with no entry offers all of them.",
+          "mapValue": {
+            "types": [
+              "sexpr"
+            ]
+          },
+          "default": {}
+        },
+        "relationScopes": {
+          "types": [
+            "object"
+          ],
+          "description": "Map of relation field → the related row's field each of its options carries as `scope` (a project's `clientId`); read by the kernel when it fills `relationsData`, never by this form.",
+          "mapValue": {
+            "types": [
+              "string"
+            ]
+          }
         },
         "fieldOverrides": {
           "types": [
@@ -3783,6 +3816,11 @@
                   "types": [
                     "boolean"
                   ]
+                },
+                "scope": {
+                  "types": [
+                    "string"
+                  ]
                 }
               },
               "required": [
@@ -3804,6 +3842,29 @@
             ]
           },
           "default": {}
+        },
+        "relationOptions": {
+          "types": [
+            "object"
+          ],
+          "description": "Map of relation field → S-expression for the options it offers, computed by the kernel against the form's own values (`@entity.formValues`) and the options it was handed (`@entity.relationsData`); a field with no entry offers all of them.",
+          "mapValue": {
+            "types": [
+              "sexpr"
+            ]
+          },
+          "default": {}
+        },
+        "relationScopes": {
+          "types": [
+            "object"
+          ],
+          "description": "Map of relation field → the related row's field each of its options carries as `scope` (a project's `clientId`); read by the kernel when it fills `relationsData`, never by this form.",
+          "mapValue": {
+            "types": [
+              "string"
+            ]
+          }
         },
         "fieldOverrides": {
           "types": [
@@ -28462,6 +28523,11 @@
                 "types": [
                   "boolean"
                 ]
+              },
+              "scope": {
+                "types": [
+                  "string"
+                ]
               }
             },
             "required": [
@@ -34204,6 +34270,11 @@
                 "types": [
                   "boolean"
                 ]
+              },
+              "link": {
+                "types": [
+                  "string"
+                ]
               }
             },
             "required": [
@@ -34219,6 +34290,25 @@
           "description": "Declarative bell click event — fires `UI:{notificationClickEvent}` on the bus with an empty payload when the user clicks the bell.",
           "kind": "event-ref",
           "emitPayloadSchema": []
+        },
+        "notificationItemEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Declarative event fired as `UI:{notificationItemEvent}` with `{ id, link }` when a row in the bell's dropdown is clicked.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "link",
+              "type": "string",
+              "required": true
+            }
+          ]
         },
         "onNotificationClick": {
           "types": [
@@ -49435,6 +49525,11 @@
                   "types": [
                     "boolean"
                   ]
+                },
+                "scope": {
+                  "types": [
+                    "string"
+                  ]
                 }
               },
               "required": [
@@ -49879,6 +49974,11 @@
                     "string"
                   ]
                 }
+              },
+              "hrefField": {
+                "types": [
+                  "string"
+                ]
               }
             },
             "required": [
@@ -49977,6 +50077,11 @@
                     "string"
                   ]
                 }
+              },
+              "hrefField": {
+                "types": [
+                  "string"
+                ]
               }
             },
             "required": [
@@ -50557,6 +50662,11 @@
                 "disabled": {
                   "types": [
                     "boolean"
+                  ]
+                },
+                "scope": {
+                  "types": [
+                    "string"
                   ]
                 }
               },
@@ -88358,6 +88468,11 @@
                   "types": [
                     "boolean"
                   ]
+                },
+                "scope": {
+                  "types": [
+                    "string"
+                  ]
                 }
               },
               "required": [
@@ -116354,6 +116469,13 @@
             "string"
           ],
           "description": "Additional CSS classes applied to the trigger button"
+        },
+        "inline": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Show the emoji grid in place, with no trigger button or popover — for a picker that is already inside its own panel (a react dialog).",
+          "default": false
         },
         "enter": {
           "types": [

@@ -58,7 +58,10 @@ import { badgeVariantFor, titleFieldOf, titleHeadingOf, valueLabelFor } from '..
 // ── Field Definition ─────────────────────────────────────────────────
 
 /** A DataList field is the shared display-field shape: every slot (title, badge, format, colour) is declared on it. */
-export type DataListField = DisplayField;
+export interface DataListField extends DisplayField {
+  /** Row field holding an in-app route; when it is a non-empty string the field renders as a link that navigates there. */
+  hrefField?: string;
+}
 
 // ── Item Action Definition ───────────────────────────────────────────
 
@@ -619,27 +622,27 @@ export function DataList({
                   onClick={onOpen}
                   className={cn(
                     enterClassName(itemEnter),
-                    'relative flex gap-3 px-4 group/rowactions hover:bg-muted/60',
-                    isContinuation ? 'py-0.5' : 'pt-2 pb-0.5',
+                    'relative flex items-start gap-2 px-5 group/rowactions hover:bg-muted/40',
+                    isContinuation ? 'py-0.5' : 'pt-2 pb-1',
                     onOpen && 'cursor-pointer',
                     isSelectedRow && 'bg-primary/10',
                   )}
                 >
-                  <Box className="w-9 flex-shrink-0">
+                  <Box className="w-9 flex-shrink-0 pt-0.5">
                     {isContinuation ? (
                       stamp !== undefined && stamp !== null && stamp !== '' ? (
-                        <Typography variant="caption" className="block text-[10px] leading-5 text-muted-foreground text-end opacity-0 group-hover/rowactions:opacity-100">
+                        <Typography variant="caption" className="block text-[10px] leading-6 text-muted-foreground text-center whitespace-nowrap opacity-0 group-hover/rowactions:opacity-100">
                           {formatTime(stamp)}
                         </Typography>
                       ) : null
                     ) : (
-                      <Avatar name={nameOf(itemData)} src={avatarOf(itemData)} size="md" />
+                      <Avatar name={nameOf(itemData)} src={avatarOf(itemData)} size="sm" className="w-9 h-9 rounded-interactive" />
                     )}
                   </Box>
                   <Box className="flex-1 min-w-0">
                     {!isContinuation && (
-                      <HStack gap="sm" className="items-baseline">
-                        <Typography variant="small" weight="semibold">{nameOf(itemData)}</Typography>
+                      <HStack gap="sm" className="items-baseline leading-6">
+                        <Typography variant="small" weight="bold" className="truncate">{nameOf(itemData)}</Typography>
                         {stamp !== undefined && stamp !== null && stamp !== '' && (
                           <Typography variant="caption" className="text-xs text-muted-foreground whitespace-nowrap">
                             {formatTime(stamp)}
@@ -648,21 +651,42 @@ export function DataList({
                       </HStack>
                     )}
                     <Box {...rowOpenControlProps(itemClickEvent !== undefined)} className={cn(itemClickEvent && STRETCHED_CONTROL)}>
-                      <Typography variant="body" className="whitespace-pre-wrap break-words">
+                      <Typography variant="small" className="block leading-6 text-foreground whitespace-pre-wrap break-words">
                         {content !== undefined && content !== null ? String(content) : ''}
                       </Typography>
                     </Box>
                     {metaFields.length > 0 && (
-                      <HStack gap="xs" className={cn('mt-1 flex-wrap', STRETCHED_ABOVE)}>
+                      <HStack gap="xs" className={cn('mt-1 mb-0.5 flex-wrap items-center', STRETCHED_ABOVE)}>
                         {metaFields.map((f) => {
                           const v = getNestedValue(itemData, f.name);
                           if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) return null;
-                          return f.variant === 'badge' ? (
-                            <Badge key={f.name} variant={badgeVariantFor(String(v), f.colorMap)}>
+                          const href = f.hrefField !== undefined ? getNestedValue(itemData, f.hrefField) : undefined;
+                          const badge = (
+                            <Badge variant={badgeVariantFor(String(v), f.colorMap)}>
                               {valueLabelFor(formatValue(v as FieldValue, f.format, fmt, relationsData?.[f.name]), f.labels)}
                             </Badge>
+                          );
+                          if (f.variant === 'badge' && typeof href === 'string' && href !== '') {
+                            return (
+                              <Button
+                                key={f.name}
+                                variant="ghost"
+                                size="sm"
+                                data-testid="feed-field-link"
+                                className="h-auto p-0"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navStack.goTo(href);
+                                }}
+                              >
+                                {badge}
+                              </Button>
+                            );
+                          }
+                          return f.variant === 'badge' ? (
+                            <Box key={f.name}>{badge}</Box>
                           ) : (
-                            <Typography key={f.name} variant="caption" className="text-xs text-muted-foreground">
+                            <Typography key={f.name} variant="caption" className="inline-flex items-center h-6 px-2 rounded-full border border-border bg-muted/50 text-xs text-foreground">
                               {formatValue(v as FieldValue, f.format, fmt, relationsData?.[f.name])}
                             </Typography>
                           );
@@ -674,7 +698,7 @@ export function DataList({
                         variant="ghost"
                         size="sm"
                         data-testid="feed-replies"
-                        className={cn('mt-1 -ms-2 gap-1.5 text-primary', STRETCHED_ABOVE)}
+                        className={cn('mt-0.5 -ms-1 h-7 px-1 gap-1.5 text-primary', STRETCHED_ABOVE)}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (!replyEvent) return;
@@ -695,7 +719,7 @@ export function DataList({
                     )}
                   </Box>
                   {shownActions.length > 0 && (
-                    <Box onClick={(e) => e.stopPropagation()} className="absolute -top-3 end-4 z-10 opacity-0 group-hover/rowactions:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity duration-fast">
+                    <Box onClick={(e) => e.stopPropagation()} className="absolute -top-4 end-5 z-10 opacity-0 group-hover/rowactions:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity duration-fast">
                       <Box className="rounded-container border border-border bg-card/95 backdrop-blur-sm shadow-elevation-popover surface-material p-0.5 [@media(pointer:coarse)]:hidden">
                         <HStack gap="none">
                           {shownActions.map((action, ai) => (

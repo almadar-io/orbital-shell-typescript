@@ -206,12 +206,15 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
     [sessionTheme, parentScope, availableThemes],
   );
 
-  // The kernel's session locale (`locale/set`) is painted ahead of the address's locale (G-CROSS-941).
+  // The kernel's session locale (`locale/set`) is painted ahead of the address's locale (G-CROSS-941); either way the
+  // page reads its own program's catalogs, never those of an app it runs inside (a review guest).
+  const { locale: inheritedLocale } = useTranslate();
   const sessionI18n = useMemo(() => {
-    if (sessionLocale === undefined) return undefined;
-    const catalog = messages?.[sessionLocale] ?? {};
-    return { locale: sessionLocale, direction: localeDirection(sessionLocale), messages: catalog, t: createTranslate(catalog, sessionLocale) };
-  }, [sessionLocale, messages]);
+    if (sessionLocale === undefined && messages === undefined) return undefined;
+    const locale = sessionLocale ?? inheritedLocale;
+    const catalog = messages?.[locale] ?? {};
+    return { locale, direction: localeDirection(locale), messages: catalog, t: createTranslate(catalog, locale) };
+  }, [sessionLocale, inheritedLocale, messages]);
 
   if (circuit.status === 'pending') return <PageOpening />;
   if (circuit.status === 'failed') return <ErrorState data-testid="page-circuit-error" message={circuit.error.message} />;
@@ -755,7 +758,7 @@ export function OrbPreview({
   // page NAME (the keying useResolvedSchema expects). Falls back to
   // undefined → SchemaRunner picks the schema's first page.
   const initialRoute = useMemo(
-    () => (initialPagePath ? matchRoute(initialPagePath) : null),
+    () => (initialPagePath ? matchRoute(initialPagePath.split(/[?#]/)[0] ?? initialPagePath) : null),
     [matchRoute, initialPagePath],
   );
   const notFoundEntry = useMemo(() => (parsedSchema ? notFoundPage(parsedSchema) : null), [parsedSchema]);
@@ -914,7 +917,7 @@ export function OrbPreview({
       window.open(path, isolated && /^https?:/i.test(path) ? '_blank' : '_self', 'noopener');
       return;
     }
-    const route = matchRoute(path);
+    const route = matchRoute(path.split(/[?#]/)[0] ?? path);
     if (!route) {
       if (notFoundEntry?.page.name) {
         setLazyRoute(null);

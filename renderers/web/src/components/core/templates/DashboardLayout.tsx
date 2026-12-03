@@ -10,12 +10,13 @@ import { Typography } from '../../../core';
 import { TopNavItem } from "../molecules/TopNavItem";
 import { Icon as AlmadarIcon } from '../../../core';
 import { useAuthContext } from "../../../hooks/useAuthContext";
-import { useEventBus } from '../../../core';
+import { useEventBus, formatDateTime } from '../../../core';
 import { useTranslate } from '../../../core';
 import { useCurrentPagePath } from "../../../providers/CurrentPagePathContext";
 import { useNavStack } from '../../../core';
 import { PageTransition } from "../molecules/PageTransition";
 import type { AssetUrl, EventEmit, EventKey } from "@almadar/core";
+import { Popover } from "../molecules/Popover";
 import { Menu } from "../molecules/Menu";
 import { Drawer } from "../molecules/Drawer";
 import { SlotContainedContext } from "../../../lib/slotContained";
@@ -63,6 +64,8 @@ export interface NotificationItem {
   createdAt?: string;
   /** Optional flag — bell badge counts items where read !== true. */
   read?: boolean;
+  /** Where opening the row takes the viewer; carried in the item event's payload. */
+  link?: string;
 }
 
 /** A generic top-bar action button. Domain-agnostic — consumers wire any
@@ -159,6 +162,9 @@ export interface DashboardLayoutProps {
   /** Declarative bell click event — fires `UI:{notificationClickEvent}`
    *  on the bus with an empty payload when the user clicks the bell. */
   notificationClickEvent?: EventEmit<Record<string, never>>;
+  /** Declarative event fired as `UI:{notificationItemEvent}` with `{ id, link }`
+   *  when a row in the bell's dropdown is clicked. */
+  notificationItemEvent?: EventEmit<{ id: string; link: string }>;
   /** React-side bell click callback. */
   onNotificationClick?: () => void;
   /** Show the theme toggle button in the header. Default `true` —
@@ -206,6 +212,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   stickyHeader = true,
   notifications,
   notificationClickEvent,
+  notificationItemEvent,
   onNotificationClick,
   showThemeToggle = true,
   sidebarFooter,
@@ -217,7 +224,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 }) => {
   const eventBus = useEventBus();
   const navStack = useNavStack();
-  const { t } = useTranslate();
+  const { t, locale } = useTranslate();
+  const [bellOpen, setBellOpen] = useState(false);
   const appName = appNameProp ?? t("dashboard.defaultAppName");
   // Search is shown when explicitly toggled OR a searchEvent is wired.
   const searchEnabled = showSearch || Boolean(searchEvent) || Boolean(onSearchSubmit);
@@ -234,6 +242,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const handleNotificationClick = () => {
     if (notificationClickEvent) eventBus.emit(`UI:${notificationClickEvent}`, {});
     if (onNotificationClick) onNotificationClick();
+  };
+  const handleNotificationItemClick = (item: NotificationItem) => {
+    if (notificationItemEvent) eventBus.emit(`UI:${notificationItemEvent}`, { id: item.id, link: item.link ?? '' });
+    setBellOpen(false);
+  };
+  const handleSeeAllClick = () => {
+    handleNotificationClick();
+    setBellOpen(false);
   };
   // Mirrors ButtonGroup.handleActionClick: dispatch and/or navigate, each
   // independently optional, so one descriptor can do either or both.
@@ -649,22 +665,69 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
                 {/* Notifications */}
                 {notificationsEnabled && (
-                  <Button
-                    variant="ghost"
-                    className="relative p-2"
-                    onClick={handleNotificationClick}
+                  <Popover
+                    position="bottom"
+                    showArrow={false}
+                    open={bellOpen}
+                    onOpenChange={setBellOpen}
+                    className="w-80 !p-0"
                     aria-label={t('common.notifications')}
+                    content={
+                      <VStack gap="none" className="w-full">
+                        <Box className="px-4 py-3 border-b border-border">
+                          <Typography variant="small" weight="medium" as="p">{t('common.notifications')}</Typography>
+                        </Box>
+                        <Box className="max-h-96 overflow-y-auto">
+                          {notifications!.length === 0 ? (
+                            <Typography variant="small" color="muted" as="p" className="px-4 py-6 text-center">
+                              {t('dashboardLayout.noNotifications')}
+                            </Typography>
+                          ) : (
+                            notifications!.map((item) => (
+                              <Button
+                                key={item.id}
+                                variant="ghost"
+                                className="w-full justify-start items-start gap-2 px-4 py-3 text-left rounded-none h-auto"
+                                onClick={() => handleNotificationItemClick(item)}
+                              >
+                                <Box
+                                  as="span"
+                                  className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', item.read !== true ? 'bg-primary' : 'bg-transparent')}
+                                />
+                                <VStack gap="none" className="min-w-0 flex-1">
+                                  <Typography variant="small" as="span" className="text-foreground whitespace-normal break-words">{item.message}</Typography>
+                                  {item.createdAt && (
+                                    <Typography variant="caption" color="muted" as="span">{formatDateTime(item.createdAt, locale)}</Typography>
+                                  )}
+                                </VStack>
+                              </Button>
+                            ))
+                          )}
+                        </Box>
+                        <Box className="border-t border-border">
+                          <Button variant="ghost" className="w-full rounded-none" onClick={handleSeeAllClick}>
+                            {t('dashboardLayout.seeAllNotifications')}
+                          </Button>
+                        </Box>
+                      </VStack>
+                    }
                   >
-                    <AlmadarIcon name="bell" className="h-5 w-5 text-muted-foreground" />
-                    {unreadCount > 0 && (
-                      <Box
-                        as="span"
-                        className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-error rounded-full text-xs font-semibold text-error-foreground flex items-center justify-center"
-                      >
-                        {unreadCount > 99 ? '99+' : unreadCount}
-                      </Box>
-                    )}
-                  </Button>
+                    <Button
+                      variant="ghost"
+                      className="relative p-2"
+                      aria-label={t('common.notifications')}
+                    >
+                      <AlmadarIcon name="bell" className="h-5 w-5 text-muted-foreground" />
+                      {unreadCount > 0 && (
+                        <Box
+                          as="span"
+                          className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-error rounded-full text-xs font-semibold text-error-foreground flex items-center justify-center"
+                        >
+                          {unreadCount > 99 ? '99+' : unreadCount}
+                        </Box>
+                      )}
+                    </Button>
+                  </Popover>
                 )}
 
                 {/* User menu — `user.name` is read unguarded below, so a
