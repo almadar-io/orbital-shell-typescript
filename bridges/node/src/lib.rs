@@ -211,6 +211,11 @@ impl Server {
     }
 
     #[napi]
+    pub fn live_message_item(&self, trait_name: String, event: String, payload_json: String, client_id: Option<String>) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_message_item(&trait_name, &event, &payload_json, client_id.as_deref()).map_err(js)
+    }
+
+    #[napi]
     pub fn live_items_completion(&self, ran_json: String, response_json: String, client_id: Option<String>) -> napi::Result<String> {
         self.api.get().map_err(js)?.api().live_items_completion(&ran_json, &response_json, client_id.as_deref()).map_err(js)
     }

@@ -242,6 +242,11 @@ export class KernelEngine {
     return JSON.parse(this.handle.liveItems(JSON.stringify(response), clientId));
   }
 
+  /** One live message of a running `call-service` (its site's `onMessage`), stamped by the kernel as its calling trait, for the asking tab only. */
+  liveMessageItem(traitName: string, event: string, payload: EventPayload, clientId?: string): KernelLiveItem {
+    return JSON.parse(this.handle.liveMessageItem(traitName, event, JSON.stringify(payload), clientId));
+  }
+
   /** `liveItems` for a deferred completion: the asking tab also hears the program-wide emits and gets the completion as a dispatch (EXEC-QUEUE-10). */
   liveItemsOfCompletion(ran: KernelHostRan, response: EventResponse, clientId?: string): KernelLiveItem[] {
     return JSON.parse(this.handle.liveItemsCompletion(JSON.stringify(ran), JSON.stringify(response), clientId));

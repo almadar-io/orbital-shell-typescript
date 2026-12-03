@@ -12,7 +12,6 @@
 import type { AsyncLocalStorage as BracketAsyncLocalStorage } from "node:async_hooks";
 import { EventBus } from "@almadar/shell-runtime";
 import { eventRouteKey } from "@almadar/shell-runtime";
-import { stampEmitSource } from "@almadar/shell-runtime";
 import { evaluateOnKernel } from "@almadar/shell-runtime";
 import { tickEventKey, toPayloadValue } from "@almadar/core";
 import { createLogger } from '@almadar/logger';
@@ -84,7 +83,7 @@ import type { MountSeed } from "@almadar/core";
 import type { ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { dispatchInbound } from "@almadar/shell-runtime";
 import { dispatchDeclaredInput } from "@almadar/shell-runtime";
-import { asEventId, asTraitId, orbitalInlineEntities } from "@almadar/core";
+import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
 import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelRequestCaller } from "@almadar/shell-runtime";
 import { nativeOsHost } from "../os-native.js";
@@ -596,20 +595,11 @@ export class OrbitalServerRuntime {
     };
   }
 
-  /** One live message of a running `call-service`, stamped as its calling trait, to the requesting tab only. */
+  /** One live message of a running `call-service`: the kernel stamps it as its calling trait, for the requesting tab only. */
   private deliverLiveMessage(site: { orbital: string; trait: string; event: string }, payload: EventPayload, originClientId: string | undefined): void {
-    const registered = this.orbitals.get(site.orbital);
-    const callingTrait = this.traitsOf(site.orbital).find((t) => t.name === site.trait);
-    const stamp = stampEmitSource(undefined, {
-      orbitalName: site.orbital,
-      traitName: site.trait,
-      orbitalId: registered?.schema.id,
-      traitId: callingTrait?.traitId === undefined ? undefined : asTraitId(callingTrait.traitId),
-      emitContractEventId: ((eventId) => (eventId === undefined ? undefined : asEventId(eventId)))(callingTrait?.emits.find((e) => e.event === site.event)?.eventId),
-      originClientId,
-    });
-    this.eventBus.emit(site.event, payload, stamp, eventRouteKey(site.event, stamp.eventId));
-    this.publishLiveItem({ event: site.event, payload, source: stamp, originClientId, target: 'origin' });
+    const item = this.requireKernelEngine().liveMessageItem(site.trait, site.event, payload, originClientId);
+    this.eventBus.emit(item.event, item.payload, item.source, eventRouteKey(item.event, item.source.eventId));
+    this.publishLiveItem({ ...item, target: 'origin' });
   }
 
   /** The traits of one orbital as the kernel holds them. */

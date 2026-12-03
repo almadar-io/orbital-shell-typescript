@@ -124,6 +124,8 @@ export interface KernelServerHandle {
   liveItemDelivered(itemJson: string, clientId?: string): boolean;
   /** The live items an `EventResponse` makes for the connection `clientId`: `LiveBroadcastItem[]` as JSON. */
   liveItems(responseJson: string, clientId?: string): string;
+  /** One live message of a running `call-service`, stamped by the kernel as its calling trait `traitName`: `LiveBroadcastItem` as JSON. */
+  liveMessageItem(traitName: string, event: string, payloadJson: string, clientId?: string): string;
   /** `liveItems` for a deferred completion (`ranJson`: `{ orbital?, traitName, event, payload?, entityId }`). */
   liveItemsCompletion(ranJson: string, responseJson: string, clientId?: string): string;
   /** The `program/live` frame of one item, as JSON. */
