@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { EVENT_WIRE_FIXTURE_CASES, loadEventWireFixture } from '../src/fixtures.js';
-import { LiveBroadcastItemSchema } from '../src/types/bus.js';
+import { decodeLiveBroadcastItem } from '../src/generated/kernel-wire.js';
 import { SSEStreamItemSchema } from '../src/fixtures.js';
 
 /**
@@ -62,8 +62,9 @@ describe('every fixture file parses and validates', () => {
         expect(complete?.data).toEqual(fixture.response);
       }
 
-      if (fixture.livePush) {
-        expect(() => LiveBroadcastItemSchema.parse(fixture.livePush)).not.toThrow();
+      const livePush = fixture.livePush;
+      if (livePush) {
+        expect(() => decodeLiveBroadcastItem(livePush)).not.toThrow();
       }
     });
   }

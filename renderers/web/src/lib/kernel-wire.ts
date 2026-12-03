@@ -6,7 +6,7 @@
  */
 
 import type { KernelModule as RuntimeKernelModule } from '../index';
-import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelGpuHost, KernelGpuServerClass } from '@almadar/shell-runtime/kernel/wire';
 
 /** The `Kernel` class `@almadar/kernel` exports: JSON strings in, JSON strings out. */
 export interface KernelInstance {
@@ -24,7 +24,7 @@ export interface KernelInstance {
   /** A flight for work the kernel did not wire (a dispatch the host ran on its own, a frame's browser leg). */
   openFlight(): number;
   /** `applyServerResponse` in flight order (EXEC-CONC-8): a `FoldProgressWire` as JSON, folded now or queued behind an older flight. The answer's JSON arrives as UTF-8 bytes, which the kernel copies at their size (a string is reserved at three times its length). */
-  foldInOrder(flight: number, responseJson: Uint8Array, alreadyDeliveredJson?: string, baseJson?: string, blobsJson?: string): string;
+  foldInOrder(flight: number, responseJson: Uint8Array, alreadyDeliveredJson?: string, blobsJson?: string): string;
   /** `foldInOrder` for an emit that entered from outside the kernel (another client's push): delivered to its declared listeners only, a `FoldProgressWire` as JSON. */
   deliverEmitToListeners(flight: number, emittedJson: string): string;
   /** `deliverEmitToListeners` for a live message of this client's own running call, whose emitter ran its own arm as that call's progress dispatch: the emitter is not delivered its own emit a second time. */
@@ -37,15 +37,23 @@ export interface KernelInstance {
   blobsReleased(): string;
   /** The flight is done: its answers are folded, or the host gave up on them. */
   endFlight(flight: number): boolean;
-  /** The rows a posted leg's answer is folded against; `undefined` when the leg carried none. */
   /** The leg as a host that holds the circuit state takes it: only the `[shared]` frame rows its traits read. */
   statefulLeg(legJson: string): string;
-  /** The mount a reconnecting client posts to rebuild its session: the seeds with the state and frame this client holds for each. */
-  reseedLeg(seedsJson: string, entityId?: string): string;
-  foldBase(carriedJson: string | undefined, seededJson: string, entityId?: string): string | undefined;
+  /** Hold the topology the host's `/register` answer (JSON, `{ topology?: 'stateless' | 'stateful' }`) declares: the one the plans below are made for. */
+  declareTopology(registerAnswerJson: string): void;
+  /** What a dispatch wire (`DispatchWire` JSON) posts to the declared host: a `PlannedDispatch` as JSON. */
+  planDispatch(dispatchWireJson: string): string;
+  /** The mount legs the declared host is posted: a `MountWire`'s `legs` or `statefulLegs`, each a JSON array of `MountLegWire`. */
+  mountLegs(legsJson: string, statefulLegsJson: string): string;
+  /** What to post when the host refuses a leg with `SESSION_ENDED`: a `ReseedPlan` as JSON from a `SessionHeld`. */
+  planReseed(sessionHeldJson: string): string;
+  /** The `$FRAMES` request (`EventRequest` JSON) for a host that numbered `session`'s frames past version `since`. */
+  resyncLeg(session: string, since: number): string;
   dispatchMount(seedsJson: string, entityId?: string, payloadJson?: string, route?: string, crumb?: string): string;
   /** The frame delta a painter at version `since` of this kernel's frames needs (`FrameDelta` JSON): empty when current, else a snapshot. */
   framesSince(since: number): string;
+  /** The resync this client owes now (`FramesResync` JSON), `undefined` when none: asked after each `endFlight`. */
+  framesResync(): string | undefined;
   restore(traitName: string, entityId: string | undefined, snapshotJson: string): string;
   tick(traitName: string, tickName: string, entityId?: string): string;
   frame(nowMs: number): string | undefined;
@@ -112,6 +120,8 @@ export interface KernelInstance {
  * package itself, so the default bundle carries none of it.
  */
 export interface KernelModule extends RuntimeKernelModule {
+  /** The wasm `Server`, which holds `gpu/` asks for an installed answerer. */
+  Server: KernelGpuServerClass;
   /** The resolved program's JSON as UTF-8 bytes, which the kernel copies at their size (a string is reserved at three times its length). */
   Kernel: new (resolvedSchemaJson: Uint8Array, clientId: string) => KernelInstance;
   /** The module's GPU answerer: a kernel installs only a `GpuHost` of its own instance. */

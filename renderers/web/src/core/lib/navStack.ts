@@ -21,7 +21,7 @@
  */
 
 import type { NavStackEntry } from "@almadar/core";
-import { matchPathAmong, matchPath } from "../providers/navigation";
+import { resolveRoute } from "@almadar/core";
 
 /** One declared page as the nav stack needs it: path pattern + name + owning orbital + declared label. */
 export interface NavPageDecl {
@@ -108,7 +108,7 @@ export function matchNavPage(
   pages: readonly NavPageDecl[],
   path: string,
 ): NavPageDecl | null {
-  const hit = matchPathAmong(pages, path, (p) => p.path);
+  const hit = resolveRoute(pages, path, (p) => p.path);
   return hit ? hit.candidate : null;
 }
 
@@ -221,6 +221,3 @@ export function entriesFor(
   if (!page) return [];
   return state[page.orbital] ?? [];
 }
-
-/** Re-exported so provider code needs no second import site. */
-export { matchPath };

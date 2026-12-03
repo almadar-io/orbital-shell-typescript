@@ -60,6 +60,7 @@ async function setup(emit: Record<string, string>) {
   });
   runtime.setLiveBroadcastSink((item) => items.push(item));
   await runtime.register(schema(emit));
+  await runtime.processOrbitalEvent('AssistantOrbital', { event: 'INIT', clientId: 'tab-1', mount: [] });
   const res = await runtime.processOrbitalEvent('AssistantOrbital', { event: 'ASK', targetTrait: 'Assistant', clientId: 'tab-1' });
   return { res, items, itemsBeforeReturn: () => itemsBeforeReturn };
 }
@@ -113,6 +114,7 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
       },
     });
     await runtime.register(crossOrbitalSchema());
+    await runtime.processOrbitalEvent('PageOrbital', { event: 'INIT', clientId: 'tab-1', mount: [] });
     await runtime.processOrbitalEvent('PageOrbital', { event: 'SUBMIT', targetTrait: 'Page', clientId: 'tab-1' });
     expect(principals).toHaveLength(1);
     expect(principals).not.toContain('alice');
@@ -132,6 +134,7 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
     });
     runtime.setLiveBroadcastSink((item) => items.push(item));
     await runtime.register(crossOrbitalSchema());
+    await runtime.processOrbitalEvent('PageOrbital', { event: 'INIT', clientId: 'tab-1', mount: [] });
     const res = await runtime.processOrbitalEvent('PageOrbital', { event: 'SUBMIT', targetTrait: 'Page', clientId: 'tab-1' });
     expect(res.success).toBe(true);
     expect(items.map((i) => [i.event, i.target, i.originClientId, i.source.orbital])).toEqual([

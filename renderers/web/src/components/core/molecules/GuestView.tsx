@@ -33,6 +33,7 @@ import { UISlotRenderer } from '../organisms/UISlotRenderer';
 import { HostHrefBaseProbe, useInAppLinkInterceptor } from '../../../lib/inAppLinks';
 import { CurrentPagePathProvider } from '../../../providers/CurrentPagePathContext';
 import { OrbitalThemeProvider } from '../../../providers/OrbitalThemeProvider';
+import { kernelRefusalOf } from '../../../lib/kernel-refusal';
 import { KernelEngineContext, useKernelEngine } from '../../../providers/KernelEngineContext';
 import type { SlotProps } from '../../../providers/UISlotContext';
 import { convertFnFormLambdasInProps } from '../../../lib/fn-form-lambda';
@@ -249,7 +250,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
         listeners.current.add(listener);
         return () => listeners.current.delete(listener);
       },
-    });
+    }, { refusalOf: kernelRefusalOf });
   }, [guest, epoch, leg]);
   useEffect(() => {
     for (const answer of legAnswers) {

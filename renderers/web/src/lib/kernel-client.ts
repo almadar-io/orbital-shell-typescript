@@ -35,7 +35,7 @@ import { SessionEndedError } from '@almadar/shell-runtime/client/EventTransport'
 import { createLogger } from '@almadar/logger';
 import type { FrameScheduler } from './kernel-frames';
 import { getTraitPresence, presenceGroup } from '../core';
-import type { AppliedWire, AwaitingTrait, ClientEffectByTrait, DispatchMode, DispatchWire, Entered, FoldedNextWire, FoldProgressWire, FrameDelta, Left, MountWire, PageCircuit, TraitSnapshot, TraitSurface } from '@almadar/core/kernel-wire';
+import type { AppliedWire, ClientEffectByTrait, DispatchMode, DispatchWire, Entered, FoldedNextWire, FoldProgressWire, FrameDelta, FramesResync, Left, MountLegWire, MountWire, PageCircuit, PlannedDispatch, ReseedPlan, SessionHeld, TraitSnapshot, TraitSurface } from '@almadar/core/kernel-wire';
 import type { KernelInstance } from './kernel-wire';
 import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
 import { decodeHeldCompletion } from '@almadar/shell-runtime/kernel/decode';
@@ -235,8 +235,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   };
 
   const utf8 = new TextEncoder();
-  const foldInOrder = (k: KernelInstance, flight: number, answer: EventResponse, alreadyDeliveredJson: string, baseJson: string | undefined): Promise<AppliedWire> => {
-    const progress = readAnswer<FoldProgressWire>(k, k.foldInOrder(flight, utf8.encode(JSON.stringify(answer)), alreadyDeliveredJson, baseJson, handedJson(answer)));
+  const foldInOrder = (k: KernelInstance, flight: number, answer: EventResponse, alreadyDeliveredJson: string): Promise<AppliedWire> => {
+    const progress = readAnswer<FoldProgressWire>(k, k.foldInOrder(flight, utf8.encode(JSON.stringify(answer)), alreadyDeliveredJson, handedJson(answer)));
     void keepIdentity?.();
     void keepLocale?.();
     return settleProgress(k, progress);
@@ -258,10 +258,25 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     return turn;
   };
 
+  /** The orbital each flight posted to: where the resync its end may owe is posted. */
+  const flightOrbitals = new Map<number, string>();
+
+  /** End `flight`; when no flight is left open and the kernel holds a delta behind a gap, post the `$FRAMES` it owes (EXEC-DIST-7). */
   const endFlight = (k: KernelInstance, flight: number | null | undefined): void => {
     if (flight === null || flight === undefined) return;
     k.endFlight(flight);
     runQueuedFolds(k);
+    const orbital = flightOrbitals.get(flight);
+    flightOrbitals.delete(flight);
+    if (orbital === undefined || transport === undefined) return;
+    const owed = k.framesResync();
+    if (owed === undefined) return;
+    const resync = readAnswer<FramesResync>(k, owed);
+    const resyncFlight = k.openFlight();
+    resyncFrames(k, resyncFlight, orbital, resync.session, resync.since, {})
+      .then((resynced) => { if (resynced !== undefined) store.notify(); })
+      .catch((err: Error) => log.warn('frames-resync-failed', { orbital, since: resync.since, error: err.message }))
+      .finally(() => endFlight(k, resyncFlight));
   };
 
   const flightOf = (wire: DispatchWire): number => {
@@ -343,46 +358,32 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     /** The leg keeps the circuit state it carries (a stateless host, or a seed no host holds). */
     keepsState: boolean;
     alreadyDelivered: Array<[string, string]>;
-    foldSeeded: string[];
     /** The dispatches this leg answers for: rolled back when it fails. */
     wires: DispatchWire[];
     /** The flight whose turn the leg's answers fold in. */
     flight: number;
   }
 
-  const planDispatch = (wire: DispatchWire, carriesCircuitState: boolean): { legs: PlannedLeg[]; awaiting: AwaitingTrait[] } => {
-    if (wire.serverLegs.length > 0) {
-      return {
-        awaiting: wire.awaiting,
-        legs: wire.serverLegs.map(({ orbital, leg }) => ({
-          orbital,
-          leg,
-          keepsState: carriesCircuitState || wire.mode === 'hybridClientOnly',
-          alreadyDelivered: wire.alreadyDelivered,
-          foldSeeded: wire.foldSeeded,
-          wires: [wire],
-          flight: flightOf(wire),
-        })),
-      };
-    }
-    // A host that holds the circuit state is posted the event itself, so it advances its copy.
-    if (!carriesCircuitState && wire.statefulLeg !== null) {
-      return {
-        awaiting: wire.statefulLeg.awaiting,
-        legs: [{ orbital: wire.statefulLeg.orbital, leg: wire.statefulLeg.leg, keepsState: true, alreadyDelivered: wire.alreadyDelivered, foldSeeded: [], wires: [wire], flight: flightOf(wire) }],
-      };
-    }
-    return { legs: [], awaiting: [] };
+  /** The topology the transport confirmed, handed to the kernel once as the host's own register answer: every plan below is the kernel's. */
+  const declaredKernels = new WeakSet<KernelInstance>();
+  const declareTopology = async (k: KernelInstance): Promise<void> => {
+    const topology = await opts.topology;
+    if (declaredKernels.has(k)) return;
+    k.declareTopology(JSON.stringify({ topology: topology.carriesCircuitState ? 'stateless' : 'stateful' }));
+    declaredKernels.add(k);
   };
 
-  // The mount seeds this client ran, per orbital: what a reconnect mounts again.
-  const mountedSeeds = new Map<string, MountSeed[]>();
-  /** The latest mount each orbital took (its payload, route and crumb): a re-mount after the session ended opens the same page with the same parameters. */
-  const mountedBase = new Map<string, NonNullable<MountBase>>();
+  const planDispatch = (k: KernelInstance, wire: DispatchWire): { legs: PlannedLeg[]; awaiting: PlannedDispatch['awaiting'] } => {
+    const plan = readAnswer<PlannedDispatch>(k, k.planDispatch(JSON.stringify(wire)));
+    return {
+      awaiting: plan.awaiting,
+      legs: plan.legs.map(({ orbital, leg, keepsState, alreadyDelivered }) => ({ orbital, leg, keepsState, alreadyDelivered, wires: [wire], flight: flightOf(wire) })),
+    };
+  };
 
   /** Fold a host answer through the kernel and paint what the kernel reports: its own frame delta, then the states it holds (EXEC-DIST-4: a client trait's state is never the host's report). */
   const foldAnswer = async (k: KernelInstance, flight: number, answer: EventResponse): Promise<AppliedWire> => {
-    const applied = await foldInOrder(k, flight, answer, '[]', undefined);
+    const applied = await foldInOrder(k, flight, answer, '[]');
     mirror(applied.response);
     syncStates(k, Object.keys(answer.states));
     return applied;
@@ -398,28 +399,16 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     request: Pick<EventRequest, 'locale' | 'entityId'>,
   ): Promise<{ hostPaints: ClientEffectByTrait[]; fold: EventResponse } | undefined> => {
     if (clientId === undefined) throw new Error('a frame resync needs the client id the leg was posted under');
-    const answer = await sendReseeding(k, flight, orbital, { event: '$FRAMES', clientId, framesSince: since }, request);
+    const answer = await sendReseeding(k, flight, orbital, readAnswer<EventRequest>(k, k.resyncLeg(clientId, since)), request);
     if (!answer.success) return undefined;
     const applied = await foldAnswer(k, flight, answer);
     return { hostPaints: applied.hostPaints, fold: applied.response };
   };
 
-  /** Mount `orbital` again with the frames and states the client holds for it, opening the page it last mounted there. */
-  const remount = async (k: KernelInstance, flight: number, orbital: string, seeds: readonly MountSeed[], request: Pick<EventRequest, 'locale' | 'entityId'>): Promise<void> => {
-    if (transport === undefined) throw new Error('no transport');
-    const base = mountedBase.get(orbital);
-    const reseed: EventRequest = {
-      ...readAnswer<EventRequest>(k, k.reseedLeg(JSON.stringify(seeds), request.entityId)),
-      ...(base?.payload !== undefined ? { payload: base.payload } : {}),
-      ...(base?.route !== undefined ? { route: base.route } : {}),
-      ...(base?.crumb !== undefined ? { crumb: base.crumb } : {}),
-    };
-    const mounted = await transport.send(orbital, request.locale !== undefined ? { ...reseed, locale: request.locale } : reseed);
-    await foldAnswer(k, flight, mounted);
-    store.notify();
-  };
-
-  /** Send `sent`; when the host freed this client's session, mount again with the frames the client holds, then send it once more. */
+  /**
+   * Send `sent`; when the host refuses it because this client's session ended or was never set up there (EXEC-DIST-9,
+   * G-CROSS-706), post what the kernel plans to set the session up again and send it once more. A second refusal is thrown.
+   */
   const sendReseeding = async (
     k: KernelInstance,
     flight: number,
@@ -432,22 +421,27 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       return await transport.send(orbital, sent);
     } catch (err) {
       if (!(err instanceof SessionEndedError)) throw err;
-      const seeds = mountedSeeds.get(orbital);
-      if (seeds !== undefined && seeds.length > 0) {
-        await remount(k, flight, orbital, seeds, request);
-        return transport.send(orbital, sent);
+      const held: SessionHeld = {
+        orbital,
+        ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+        ...(request.locale !== undefined ? { locale: request.locale } : {}),
+      };
+      const plan = readAnswer<ReseedPlan>(k, k.planReseed(JSON.stringify(held)));
+      for (const reseed of plan.legs) {
+        const mounted = await transport.send(reseed.orbital, reseed.leg);
+        if (mounted.success || !reseed.foldOnlyOnSuccess) {
+          await foldAnswer(k, flight, mounted);
+          store.notify();
+        }
       }
-      // A host that never held this client's session (a fresh hosted guest) refuses once; with nothing to mount there, send again.
-      try {
-        return await transport.send(orbital, sent);
-      } catch (again) {
-        if (!(again instanceof SessionEndedError)) throw again;
-        // The session itself ended and this page never mounted `orbital`: the orbitals it did mount revive the session.
-        const held = [...mountedSeeds].filter(([, kept]) => kept.length > 0);
-        if (held.length === 0) throw again;
-        for (const [mountedOrbital, kept] of held) await remount(k, flight, mountedOrbital, kept, request);
-        return transport.send(orbital, sent);
+      for (let attempt = 1; attempt < plan.retries; attempt++) {
+        try {
+          return await transport.send(orbital, sent);
+        } catch (again) {
+          if (!(again instanceof SessionEndedError)) throw again;
+        }
       }
+      return transport.send(orbital, sent);
     }
   };
 
@@ -473,7 +467,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     for (let planned = queue.shift(); planned !== undefined; planned = queue.shift()) {
       const shaped: EventRequest = planned.keepsState ? planned.leg : readAnswer<EventRequest>(k, k.statefulLeg(JSON.stringify(planned.leg)));
       const sent: EventRequest = request.locale !== undefined ? { ...shaped, locale: request.locale } : shaped;
-      const base = k.foldBase(sent.entityByTrait !== undefined ? JSON.stringify(sent.entityByTrait) : undefined, JSON.stringify(planned.foldSeeded), sent.entityId);
+      flightOrbitals.set(planned.flight, planned.orbital);
       let posted: EventResponse;
       try {
         posted = await sendReseeding(k, planned.flight, planned.orbital, sent, request);
@@ -488,13 +482,13 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         }
         if (flags.mount) for (const wire of optimistic) restore(k, wire, request.entityId);
       }
-      const applied = await foldInOrder(k, planned.flight, posted, JSON.stringify(planned.alreadyDelivered), base);
+      const applied = await foldInOrder(k, planned.flight, posted, JSON.stringify(planned.alreadyDelivered));
       // The kernel reconciles the server's states and rows but hands back only the cascade it ran: the
       // server's own renders and emits are the host's to carry, and the states are read back from the kernel.
       log.debug('fold', { orbital: planned.orbital, event: sent.event, posted: { success: posted.success, states: posted.states, emitted: posted.emittedEvents.map((e) => e.event) }, applied: applied.applied, cascadeEmitted: applied.response.emittedEvents.map((e) => e.event) });
       trace(k, applied.response);
       for (const routed of applied.serverLegs) {
-        queue.push({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], foldSeeded: [], wires: [], flight: planned.flight });
+        queue.push({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], wires: [], flight: planned.flight });
       }
       mirror(applied.response);
       const resynced = applied.resync != null ? await resyncFrames(k, planned.flight, planned.orbital, sent.clientId, applied.resync.since, request) : undefined;
@@ -520,7 +514,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       };
       out.success = out.success && posted.success;
       if (posted.error !== undefined) out.error = posted.error;
-      out.rejections.push(...(fold.rejections ?? []).filter((r) => r.code === 'effect-failed' || r.code === 'repaint-failed' || r.code === 'cascade-capped'));
+      out.rejections.push(...applied.surfaced);
     }
     return out;
   };
@@ -533,8 +527,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     flags: { rollback: boolean; awaiting: boolean },
     paint?: (effects: ClientEffectByTrait[]) => void,
   ): Promise<Posted> => {
-    const topology = await opts.topology;
-    const plan = planDispatch(wire, topology.carriesCircuitState);
+    await declareTopology(k);
+    const plan = planDispatch(k, wire);
     const awaiting = flags.awaiting ? plan.awaiting : [];
     store.awaiting.begin(awaiting);
     try {
@@ -558,7 +552,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       sendBrowserLeg: async (routed, frameResponse) => {
         const flight = k.openFlight();
         try {
-          const planned: PlannedLeg = { orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], foldSeeded: [], wires: [], flight };
+          const planned: PlannedLeg = { orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], wires: [], flight };
           return (await sendLegs(k, [planned], {}, { rollback: false, mount: false }, frameResponse)).serverEffects;
         } finally {
           endFlight(k, flight);
@@ -658,11 +652,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       throw new TraitMountError(failed.trait, failed.event, new Error(failed.message));
     }
     const wires = mount.seeds;
-      for (const wire of wires) {
-        const kept = mountedSeeds.get(wire.orbital) ?? [];
-        if (!kept.some((s) => s.trait === wire.seed.trait)) mountedSeeds.set(wire.orbital, [...kept, { trait: wire.seed.trait, event: seeds.find((s) => s.trait === wire.seed.trait)?.event ?? 'INIT' }]);
-        mountedBase.set(wire.orbital, baseRequest);
-      }
       const announced = mount.announced;
       for (const wire of announced !== null ? [announced, ...wires] : wires) {
         log.debug('mount', { trait: wire.seed.trait, event: wire.seed.event, mode: wire.mode, legs: wire.serverLegs.length, success: wire.response.success });
@@ -696,9 +685,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         outcome.serverEffects.clientEffectsByTrait?.push(...(posted.serverEffects.clientEffectsByTrait ?? []));
         outcome.emittedEvents.push(...posted.foldedEmits);
       }
-      const topology = await opts.topology;
+      await declareTopology(k);
       // A group folds under its oldest seed's flight, so the groups go in flight order and each ends its flights before the next.
-      const groups = (topology.carriesCircuitState ? mount.legs : mount.statefulLegs)
+      const groups = readAnswer<MountLegWire[]>(k, k.mountLegs(JSON.stringify(mount.legs), JSON.stringify(mount.statefulLegs)))
         .map((group) => {
           const answered = wires.filter((w) => group.seeds.some((s) => s.trait === w.seed.trait && s.event === w.seed.event));
           // A client-only seed the host replays for a held emit (EXEC-SEED-2) owed nothing when it ran, so it opened no flight.
@@ -713,7 +702,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       for (const wire of wires) if (!groups.some(({ answered }) => answered.includes(wire))) endFlight(k, wire.flight);
       for (const { group, answered, flight: answeredFlight } of groups) {
         const flight = answeredFlight ?? k.openFlight();
-        const planned: PlannedLeg = { orbital: group.orbital, leg: group.leg, keepsState: true, alreadyDelivered: group.alreadyDelivered, foldSeeded: group.foldSeeded, wires: answered, flight };
+        const planned: PlannedLeg = { orbital: group.orbital, leg: group.leg, keepsState: true, alreadyDelivered: group.alreadyDelivered, wires: answered, flight };
         store.awaiting.begin(group.awaiting);
         let posted: Posted;
         try {
@@ -736,7 +725,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         const flight = k.openFlight();
         let posted: Posted;
         try {
-          const planned: PlannedLeg = { orbital: hop.orbital, leg: hop.leg, keepsState: true, alreadyDelivered: [], foldSeeded: [], wires: [], flight };
+          const planned: PlannedLeg = { orbital: hop.orbital, leg: hop.leg, keepsState: true, alreadyDelivered: [], wires: [], flight };
           posted = await sendLegs(k, [planned], baseRequest, { rollback: false, mount: false }, outcome.seeds[0]!.local, hooks?.onServer);
         } finally {
           endFlight(k, flight);
@@ -762,7 +751,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       mirror(applied.response);
       syncStates(k, applied.applied.map(([trait]) => trait));
       store.notify();
-      const owed = applied.serverLegs.map((routed): PlannedLeg => ({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], foldSeeded: [], wires: [], flight }));
+      const owed = applied.serverLegs.map((routed): PlannedLeg => ({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], wires: [], flight }));
       const posted = await sendLegs(k, owed, {}, { rollback: false, mount: false }, applied.response);
       return { response: posted.response };
     } finally {
@@ -791,14 +780,15 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       const mode = parse<DispatchMode>(k.hostDispatchMode(request.targetTrait));
       if (!response.success) return { response: { ...response, clientEffectsByTrait: [] }, mode };
       const flight = k.openFlight();
+      if (orbital !== undefined) flightOrbitals.set(flight, orbital);
       try {
-        const applied = await foldInOrder(k, flight, response, '[]', undefined);
+        const applied = await foldInOrder(k, flight, response, '[]');
         trace(k, applied.response);
         mirror(applied.response);
         syncStates(k, [...Object.keys(response.states), ...applied.applied.map(([trait]) => trait)]);
         store.notify();
         // The host ran the dispatch, but the fold's own arms can owe it more (a client trait emitting to a server trait).
-        const owed = applied.serverLegs.map((routed): PlannedLeg => ({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], foldSeeded: [], wires: [], flight }));
+        const owed = applied.serverLegs.map((routed): PlannedLeg => ({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], wires: [], flight }));
         const posted = await sendLegs(k, owed, request, { rollback: false, mount: false }, applied.response);
         // The host pushed this delta ahead of an older one: the session's frames since the version held replace the gap (EXEC-DIST-7).
         const resynced = applied.resync != null && orbital !== undefined && transport !== undefined
@@ -816,7 +806,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         endFlight(k, flight);
       }
     },
-    deliverEmit: (emitted: EmittedEvent, hostRan?: EventResponse['transitions']) => deliver(emitted, (k, flight) => foldInOrder(k, flight, { success: true, transitioned: false, states: {}, emittedEvents: [emitted], ...(hostRan !== undefined ? { transitions: hostRan } : {}) }, '[]', undefined)),
+    deliverEmit: (emitted: EmittedEvent, hostRan?: EventResponse['transitions']) => deliver(emitted, (k, flight) => foldInOrder(k, flight, { success: true, transitioned: false, states: {}, emittedEvents: [emitted], ...(hostRan !== undefined ? { transitions: hostRan } : {}) }, '[]')),
     deliverToListeners: (emitted: EmittedEvent) => deliver(emitted, (k, flight) => deliverInOrder(k, flight, emitted)),
     deliverOriginEmit: (emitted: EmittedEvent) => deliver(emitted, (k, flight) => deliverOriginInOrder(k, flight, emitted)),
     dispatchMount: async (seeds, hooks?: MountHooks, base?: MountBase): Promise<MountOutcome> => {

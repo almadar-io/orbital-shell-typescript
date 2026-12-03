@@ -55,7 +55,8 @@ it('the actual wasm supplies ordered stream items and queues unrelated dispatche
   } finally { release(); engine.dispose(); }
 });
 
-it('the actual wasm reports same-turn service reentry as a failure without hanging', async () => {
+it('the actual wasm refuses a service dispatching back into the process its parked dispatch holds, without hanging', async () => {
+  let engine: KernelEngine | undefined;
   const ports: KernelHostPorts = {
     persistence: untouchedPersistence(), inFlightCalls: new InFlightCalls(),
     callService: async (_service, _action, _params, context) => {
@@ -63,12 +64,23 @@ it('the actual wasm reports same-turn service reentry as a failure without hangi
       return null;
     },
     programEffect: () => undefined,
-    servicePorts: (caller, _user, message, assertReentry) => ({ caller, message, inputs: () => [], readableEntities: () => [], read: async () => [], dispatchInput: async () => { assertReentry?.(); throw new Error('reentry was not refused'); } }),
+    servicePorts: (caller, _user, message) => ({
+      caller, message, inputs: () => [], readableEntities: () => [], read: async () => [],
+      dispatchInput: async (orbital, request) => {
+        if (engine === undefined) throw new Error('the engine is not open');
+        return engine.evaluate(orbital, request, { orbital }, { input: false, wire: false });
+      },
+    }),
     deliverLive: () => undefined, deferCallOutcome: () => undefined,
   };
-  const engine = KernelEngine.open(await loadTestKernel(), schema, ports);
+  engine = KernelEngine.open(await loadTestKernel(), schema, ports);
   try {
     const response = await engine.evaluate('Main', { event: 'ASK', targetTrait: 'Worker' }, { orbital: 'Main' });
-    expect(response.rejections).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'effect-failed', error: expect.stringContaining('is parked holding the dispatch lane') })]));
+    expect(response.rejections).toEqual(expect.arrayContaining([expect.objectContaining({
+      code: 'effect-failed',
+      error: expect.stringMatching(/DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #\d+'s host asks runs in the process that dispatch holds until this answer: it would wait on itself \(EXEC-CONC-2\)/),
+    })]));
+    const control = await engine.evaluate('Main', { event: 'GO', targetTrait: 'Worker' }, { orbital: 'Main' });
+    expect(control.success).toBe(true);
   } finally { engine.dispose(); }
 });

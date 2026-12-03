@@ -1,5 +1,6 @@
 // The HTTP transport's resolve route: POSTs the reference to `<serverUrl>/resolve-rows` as the signed-in viewer.
 import { describe, expect, it, vi } from 'vitest';
+import { noSessionEnd } from '../src/test-support/refusal.js';
 import type { RowSetRef } from '@almadar/core';
 import { createHttpTransport, createInProcessTransport } from '@almadar/shell-runtime/client/EventTransport';
 
@@ -9,7 +10,7 @@ const json = (body: object, status = 200): Response => new Response(JSON.stringi
 describe('createHttpTransport().resolveRows', () => {
   it('posts the reference with the viewer\'s token and returns the page', async () => {
     const fetchFn = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => json({ rows: [{ id: 'a1' }], total: 2 }));
-    const transport = createHttpTransport({ serverUrl: '/api/orbitals', fetch: fetchFn, getAccessToken: async () => 'tok' });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: '/api/orbitals', fetch: fetchFn, getAccessToken: async () => 'tok' });
     const page = await transport.resolveRows?.(reference);
     expect(page).toEqual({ rows: [{ id: 'a1' }], total: 2 });
     const [url, init] = fetchFn.mock.calls[0] ?? [];
@@ -19,7 +20,7 @@ describe('createHttpTransport().resolveRows', () => {
   });
 
   it('a refused resolve rejects instead of answering an empty page', async () => {
-    const transport = createHttpTransport({ serverUrl: '/api/orbitals', fetch: (async () => json({ error: 'no' }, 500)) as typeof fetch });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: '/api/orbitals', fetch: (async () => json({ error: 'no' }, 500)) as typeof fetch });
     await expect(transport.resolveRows?.(reference)).rejects.toThrow(/500/);
   });
 

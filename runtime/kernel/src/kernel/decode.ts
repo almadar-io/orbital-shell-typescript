@@ -5,13 +5,14 @@ import {
   decodeHeldGpuCompletion,
   decodeIoAnswerWire,
   decodeIoRequestWire,
+  decodeLiveBroadcastItem,
   decodeNextWire,
   decodeResolveProgressWire,
   decodeServerProgressWire,
 } from '@almadar/core/kernel-wire';
 import type { EventResponse, JsonValue } from '@almadar/core';
 import type { FiredByOrbital, IoAnswerWire, NextWire, ResolveProgressWire, ServerProgressWire } from './wire.js';
-import type { HeldGpuCompletion } from '@almadar/core/kernel-wire';
+import type { HeldGpuCompletion, LiveBroadcastItem } from '@almadar/core/kernel-wire';
 
 export { decodeIoRequestWire as decodeRequest };
 
@@ -41,13 +42,26 @@ export function decodeResolveProgress(json: string): ResolveProgressWire {
   return decodeResolveProgressWire(JSON.parse(json));
 }
 
-export function decodeDueTicks(json: string): FiredByOrbital {
+/** One wake of the kernel's clock (`EmbeddedServer::wake`). */
+export interface KernelWake {
+  ticks: FiredByOrbital;
+  relayed: LiveBroadcastItem[];
+  nextWakeInMs: number | undefined;
+}
+
+export function decodeWake(json: string): KernelWake {
   const value: JsonValue = JSON.parse(json);
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('tickPass: the kernel answered a non-object');
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('wake: the kernel answered a non-object');
+  const ticks = value['ticks'];
+  if (ticks === null || ticks === undefined || typeof ticks !== 'object' || Array.isArray(ticks)) throw new Error('wake.ticks: the kernel answered a non-object');
   const byOrbital: FiredByOrbital = {};
-  for (const [orbital, ticks] of Object.entries(value)) {
-    if (!Array.isArray(ticks)) throw new Error(`tickPass: the kernel answered a non-list for orbital ${orbital}`);
-    byOrbital[orbital] = ticks.map(decodeFiredTick);
+  for (const [orbital, fired] of Object.entries(ticks)) {
+    if (!Array.isArray(fired)) throw new Error(`wake.ticks: the kernel answered a non-list for orbital ${orbital}`);
+    byOrbital[orbital] = fired.map(decodeFiredTick);
   }
-  return byOrbital;
+  const relayed = value['relayed'];
+  if (!Array.isArray(relayed)) throw new Error('wake.relayed: the kernel answered a non-list');
+  const next = value['nextWakeInMs'];
+  if (next !== null && typeof next !== 'number') throw new Error('wake.nextWakeInMs: the kernel answered a non-number');
+  return { ticks: byOrbital, relayed: relayed.map(decodeLiveBroadcastItem), nextWakeInMs: next ?? undefined };
 }

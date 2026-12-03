@@ -152,7 +152,7 @@ export {
 
 
 // Route matching — the one path → page-pattern resolver.
-export { matchPath, comparePathSpecificity, matchPathAmong, defaultPage, notFoundPage, pathMatchesPattern } from './src/route-match';
+export { resolveRoute, defaultPage, notFoundPage } from './src/route-match';
 
 // Shared-entity frame merge (mechanics-as-traits DRY primitive: the JS
 // interpreter and the generated TypeScript codegen both fold mechanic

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRequest, EventResponse, TraitDefinition } from '@almadar/core';
-import type { ClientEffectByTrait, DispatchWire, MountSeed, MountWire, PageCircuit } from '@almadar/core/kernel-wire';
+import type { AppliedWire, ClientEffectByTrait, DispatchWire, MountSeed, MountWire, PageCircuit } from '@almadar/core/kernel-wire';
 import { createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 import { SessionEndedError, type EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import { createKernelClient } from '../src/lib/kernel-client';
 import { NO_CIRCUIT } from '../src/lib/circuit-surface';
 import type { KernelInstance } from '../src/lib/kernel-wire';
+import { kernelPlans, type StubMounted } from './kernel-plan-stub';
 
 const response = (over: Partial<EventResponse> = {}): EventResponse => ({ success: true, transitioned: true, states: { Viewer: 'idle' }, emittedEvents: [], ...over });
 const traitIndex = NO_CIRCUIT;
@@ -16,7 +17,7 @@ const mountWire: MountWire = {
   announced: null,
   seeds: [{
     orbital: 'Main', seed: { trait: 'Viewer', event: 'INIT' }, response: response(), serverLegs: [], mode: 'persistedAwaited', snapshot: null,
-    alreadyDelivered: [], awaiting: [], statefulLeg: null, foldSeeded: [],
+    alreadyDelivered: [], awaiting: [], statefulLeg: null,
   } satisfies DispatchWire],
   legs: [],
   statefulLegs: [],
@@ -26,7 +27,7 @@ const mountWire: MountWire = {
 
 const dispatchWire: DispatchWire = {
   orbital: 'Main', seed: { trait: 'Viewer', event: 'READ_BACK' }, response: response(), serverLegs: [], mode: 'persistedAwaited', snapshot: null,
-  alreadyDelivered: [], awaiting: [], foldSeeded: [], flight: 1,
+  alreadyDelivered: [], awaiting: [], flight: 1,
   statefulLeg: { orbital: 'Main', leg: leg('READ_BACK'), awaiting: [] },
 };
 
@@ -42,10 +43,12 @@ const pageCircuitStub = (page?: string, route?: string): string => {
   throw new Error(`unknown page: ${page ?? route ?? ''}`);
 };
 
-const appliedWire = { applied: [], response: response(), hostPaints: [], serverLegs: [] };
+const appliedWire: AppliedWire = { applied: [], response: response(), hostPaints: [], serverLegs: [], surfaced: [] };
 const applied = (fold: object = appliedWire): string => JSON.stringify({ status: 'applied', fold });
 
-function fakeKernel(reseeded: string[]): KernelInstance {
+const VIEWER_MOUNTED: StubMounted = [{ orbital: 'Main', seeds: [{ trait: 'Viewer', event: 'INIT' }] }];
+
+function fakeKernel(reseeded: string[], mounted: StubMounted = []): KernelInstance {
   const refuse = (): never => { throw new Error('not used by this test'); };
   return {
     dispatch: () => JSON.stringify(dispatchWire),
@@ -59,12 +62,12 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     endFlight: () => true,
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
-    foldBase: () => undefined,
     statefulLeg: (legJson: string) => legJson,
-    reseedLeg: (seedsJson: string) => {
+    ...kernelPlans((seedsJson: string) => {
       reseeded.push(seedsJson);
+      if (seedsJson === '[]') return JSON.stringify({ event: '', mount: [], clientId: 'tab-a', framesProtocol: 2 });
       return JSON.stringify({ event: 'INIT', mount: JSON.parse(seedsJson), clientId: 'tab-a', traits: [{ trait: 'Viewer', from: 'idle' }], entityByTrait: { Viewer: { topic: 'app' } } });
-    },
+    }, () => mounted),
     mount: () => undefined,
     enter: refuse,
     leave: refuse,
@@ -75,13 +78,13 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     getState: () => 'idle',
     dispatchMode: () => JSON.stringify('persistedAwaited'),
     hostDispatchMode: refuse,
-    restore: refuse, framesSince: refuse, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse, sessionTheme: () => undefined, sessionLocale: () => undefined, seedLocale: () => false, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
+    restore: refuse, framesSince: refuse, framesResync: () => undefined, tick: refuse, frame: refuse, framePause: refuse, frameResume: refuse, tickCount: refuse, sessionTheme: () => undefined, sessionLocale: () => undefined, seedLocale: () => false, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse,
     setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: refuse, takeTrace: refuse, setTraceCost: refuse, takeTraceViews: refuse, setFrameEffectResults: refuse, bootMounts: refuse, routeMounts: refuse, pageCircuit: pageCircuitStub, contractQuery: refuse,
     setTraitOnScreen: refuse, seed: refuse, free: refuse,
   };
 }
 
-function clientOver(sent: EventRequest[], endedOnce: boolean, reseeded: string[]) {
+function clientOver(sent: EventRequest[], endedOnce: boolean, reseeded: string[], mounted: StubMounted = VIEWER_MOUNTED) {
   let refusals = endedOnce ? 1 : 0;
   const transport: EventTransport = {
     register: async () => ({ success: true, carriesCircuitState: false }),
@@ -95,7 +98,7 @@ function clientOver(sent: EventRequest[], endedOnce: boolean, reseeded: string[]
       return response();
     },
   };
-  return createKernelClient({ instance: Promise.resolve(fakeKernel(reseeded)), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
+  return createKernelClient({ instance: Promise.resolve(fakeKernel(reseeded, mounted)), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
 }
 
 describe('kernel client — the page circuit is the kernel\'s answer', () => {
@@ -124,43 +127,20 @@ describe('kernel client — a host that freed this client session', () => {
     expect(sent[1]?.entityByTrait).toEqual({ Viewer: { topic: 'app' } });
   });
 
-  it('G-CROSS-729: the re-mount carries the page the client mounted: its payload, route and crumb', async () => {
-    const sent: EventRequest[] = [];
-    const client = clientOver(sent, true, []);
-    await client.dispatchMount([{ trait: 'Viewer', event: 'INIT' }], undefined, { payload: { name: 'project-friday', version: '1.1.0' }, route: '/review/project-friday/1.1.0', crumb: 'Review' });
-    sent.length = 0;
-    await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-    const remount = sent[1];
-    expect(remount?.mount).toBeDefined();
-    expect(remount?.payload).toEqual({ name: 'project-friday', version: '1.1.0' });
-    expect(remount?.route).toBe('/review/project-friday/1.1.0');
-    expect(remount?.crumb).toBe('Review');
-  });
-
-  it('control: a mount with no route or payload re-mounts without them', async () => {
-    const sent: EventRequest[] = [];
-    const client = clientOver(sent, true, []);
-    await client.dispatchMount([{ trait: 'Viewer', event: 'INIT' }]);
-    sent.length = 0;
-    await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-    expect(sent[1]?.mount).toBeDefined();
-    expect(sent[1]?.route).toBeUndefined();
-    expect(sent[1]?.payload).toBeUndefined();
-  });
-
-  it('with no seeds mounted on that host, sends the refused event once more and mounts nothing (a fresh hosted guest)', async () => {
+  it('G-CROSS-706: holding nothing to mount, sets the session up with an empty $MOUNT, then sends the refused event once more', async () => {
     const sent: EventRequest[] = [];
     const reseeded: string[] = [];
-    const client = clientOver(sent, true, reseeded);
+    const client = clientOver(sent, true, reseeded, []);
     await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-    expect(reseeded).toHaveLength(0);
-    expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'READ_BACK']);
+    expect(reseeded).toEqual(['[]']);
+    expect(sent.map((r) => (r.mount !== undefined ? 'mount' : r.event))).toEqual(['READ_BACK', 'mount', 'READ_BACK']);
+    expect(sent[1]).toEqual({ event: '$MOUNT', mount: [], clientId: 'tab-a', framesProtocol: 2 });
   });
 
   describe('G-CROSS-794: an event to an orbital this page never mounted', () => {
     const roomWire: DispatchWire = { ...dispatchWire, statefulLeg: { orbital: 'Room', leg: leg('READ_BACK'), awaiting: [] } };
-    const roomClient = (sent: { orbital: string; request: EventRequest }[], reseeded: string[], ended: () => boolean, revive: () => void) => {
-      const kernel: KernelInstance = { ...fakeKernel(reseeded), dispatch: () => JSON.stringify(roomWire) };
+    const roomClient = (sent: { orbital: string; request: EventRequest }[], reseeded: string[], ended: () => boolean, revive: () => void, mounted: StubMounted = VIEWER_MOUNTED) => {
+      const kernel: KernelInstance = { ...fakeKernel(reseeded, mounted), dispatch: () => JSON.stringify(roomWire) };
       const transport: EventTransport = {
         register: async () => ({ success: true, carriesCircuitState: false }),
         unregister: async () => undefined,
@@ -175,7 +155,7 @@ describe('kernel client — a host that freed this client session', () => {
     };
     const shape = (sent: { orbital: string; request: EventRequest }[]): string[] => sent.map((s) => `${s.orbital}:${s.request.mount !== undefined ? 'mount' : s.request.event}`);
 
-    it('refused twice, mounts again the orbitals the page did mount, then sends the event a third time', async () => {
+    it('refused, mounts again the orbitals the page did mount, then sends the event once more', async () => {
       const sent: { orbital: string; request: EventRequest }[] = [];
       const reseeded: string[] = [];
       let ended = false;
@@ -184,13 +164,12 @@ describe('kernel client — a host that freed this client session', () => {
       sent.length = 0;
       ended = true;
       await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:READ_BACK', 'Main:mount', 'Room:READ_BACK']);
+      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Main:mount', 'Room:READ_BACK']);
       expect(reseeded).toHaveLength(1);
-      expect(sent[2]?.request.route).toBe('/live/set-1');
-      expect(sent[2]?.request.entityByTrait).toEqual({ Viewer: { topic: 'app' } });
+      expect(sent[1]?.request.entityByTrait).toEqual({ Viewer: { topic: 'app' } });
     });
 
-    it('control: refused once (a host that never held the session), the second send lands and nothing is mounted', async () => {
+    it('G-CROSS-706: a host that never held the session is answered the same way: the page\'s orbitals mount, the event is sent once more', async () => {
       const sent: { orbital: string; request: EventRequest }[] = [];
       const reseeded: string[] = [];
       let refusals = 0;
@@ -199,15 +178,16 @@ describe('kernel client — a host that freed this client session', () => {
       sent.length = 0;
       refusals = 1;
       await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:READ_BACK']);
-      expect(reseeded).toHaveLength(0);
+      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Main:mount', 'Room:READ_BACK']);
+      expect(reseeded).toHaveLength(1);
     });
 
-    it('control: a page that mounted nothing anywhere still fails with the refusal', async () => {
+    it('G-CROSS-706: a page that mounted nothing sends one empty mount and throws the second refusal, never looping', async () => {
       const sent: { orbital: string; request: EventRequest }[] = [];
-      const client = roomClient(sent, [], () => true, () => undefined);
+      const client = roomClient(sent, [], () => true, () => undefined, []);
       await expect(client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' })).rejects.toBeInstanceOf(SessionEndedError);
-      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:READ_BACK']);
+      expect(shape(sent)).toEqual(['Room:READ_BACK', 'Room:mount', 'Room:READ_BACK']);
+      expect(sent[1]?.request.mount).toEqual([]);
     });
   });
 
@@ -226,14 +206,14 @@ describe('kernel client — a host that freed this client session', () => {
 describe('kernel client — a mount group with a client-only seed', () => {
   const seedWire = (trait: string, mode: DispatchWire['mode'], flight: number | null): DispatchWire => ({
     orbital: 'Main', seed: { trait, event: 'INIT' }, response: response(), serverLegs: [], mode, snapshot: null,
-    alreadyDelivered: [], awaiting: [], statefulLeg: null, foldSeeded: [], flight,
+    alreadyDelivered: [], awaiting: [], statefulLeg: null, flight,
   });
   const mountOf = (seeds: DispatchWire[], announced: DispatchWire | null = null): MountWire => ({
     announced,
     seeds,
     legs: [],
     statefulLegs: [{
-      orbital: 'Main', seeds: seeds.map((s) => s.seed), alreadyDelivered: [], awaiting: [], foldSeeded: [],
+      orbital: 'Main', seeds: seeds.map((s) => s.seed), alreadyDelivered: [], awaiting: [],
       leg: { event: 'INIT', mount: seeds.map((s): MountSeed => ({ trait: s.seed.trait, event: 'INIT' })), clientId: 'tab-a' },
     }],
     hops: [],
@@ -296,7 +276,7 @@ describe('kernel client — a server answer never rewrites a client trait\'s sta
   const boardWire: DispatchWire = {
     orbital: 'Main', seed: { trait: 'Board', event: 'LOAD' }, response: response({ states: { Board: 'loading' } }), mode: 'hybridClientOnly', snapshot: null,
     serverLegs: [{ orbital: 'Main', leg: { event: 'RUN', targetTrait: 'Retry', sourceTrait: 'Board', clientId: 'tab-a' } }],
-    alreadyDelivered: [], awaiting: [], foldSeeded: [], statefulLeg: null, flight: 1,
+    alreadyDelivered: [], awaiting: [], statefulLeg: null, flight: 1,
   };
   const over = (answer: Partial<EventResponse>) => {
     const held: Record<string, string> = { Board: 'loading', Retry: 'running' };
@@ -321,10 +301,10 @@ describe('kernel client — a server answer never rewrites a client trait\'s sta
 describe('kernel client — a mount seed its topology posts in no group', () => {
   const seedWire = (trait: string, flight: number): DispatchWire => ({
     orbital: 'Main', seed: { trait, event: 'INIT' }, response: response(), serverLegs: [], mode: 'persistedAwaited', snapshot: null,
-    alreadyDelivered: [], awaiting: [], statefulLeg: null, foldSeeded: [], flight,
+    alreadyDelivered: [], awaiting: [], statefulLeg: null, flight,
   });
   const group = (seeds: DispatchWire[]) => ({
-    orbital: 'Main', seeds: seeds.map((s) => s.seed), alreadyDelivered: [], awaiting: [], foldSeeded: [],
+    orbital: 'Main', seeds: seeds.map((s) => s.seed), alreadyDelivered: [], awaiting: [],
     leg: { event: 'INIT', mount: seeds.map((s): MountSeed => ({ trait: s.seed.trait, event: 'INIT' })), clientId: 'tab-a' },
   });
   // `Match` holds a stateful leg only (flight 0); `Sources` delegated (flight 1): a carried-state host is posted Sources alone.
@@ -477,7 +457,7 @@ describe('G-CROSS-937: a route-only mount leg (EXEC-SEED-7) folds under a flight
   const routeOnly = (seeded: boolean): MountWire => ({
     ...mountWire,
     seeds: seeded ? mountWire.seeds.map((w) => ({ ...w, flight: 1 })) : [],
-    statefulLegs: [{ orbital: 'Main', seeds: seeded ? [{ trait: 'Viewer', event: 'INIT' }] : [], leg: { event: seeded ? 'INIT' : '', mount: [], route: '/not-found', clientId: 'tab-a' }, alreadyDelivered: [], awaiting: [], foldSeeded: [] }],
+    statefulLegs: [{ orbital: 'Main', seeds: seeded ? [{ trait: 'Viewer', event: 'INIT' }] : [], leg: { event: seeded ? 'INIT' : '', mount: [], route: '/not-found', clientId: 'tab-a' }, alreadyDelivered: [], awaiting: [] }],
   });
   const run = async (seeded: boolean) => {
     const folded: number[] = [];
@@ -511,5 +491,35 @@ describe('G-CROSS-937: a route-only mount leg (EXEC-SEED-7) folds under a flight
   it('control: a leg that answers a seed folds under that seed\'s flight and opens none', async () => {
     const { folded } = await run(true);
     expect(folded).toEqual([1]);
+  });
+});
+
+describe('kernel client — the rejections a fold surfaces are the kernel\'s answer', () => {
+  const effectFailed = { code: 'effect-failed', trait: 'Viewer', event: 'INIT' } as const;
+  const guardRejected = { code: 'guard-rejected', trait: 'Viewer', event: 'INIT' } as const;
+  const mountWithLeg: MountWire = {
+    ...mountWire,
+    seeds: mountWire.seeds.map((wire) => ({ ...wire, flight: 1 })),
+    statefulLegs: [{ orbital: 'Main', seeds: [{ trait: 'Viewer', event: 'INIT' }], leg: { event: 'INIT', mount: [{ trait: 'Viewer', event: 'INIT' }], clientId: 'tab-a' }, alreadyDelivered: [], awaiting: [] }],
+  };
+  const mountOutcome = async (fold: object) => {
+    const kernel: KernelInstance = { ...fakeKernel([]), dispatchMount: () => JSON.stringify(mountWithLeg), foldInOrder: () => applied(fold) };
+    const transport: EventTransport = {
+      register: async () => ({ success: true, carriesCircuitState: false }),
+      unregister: async () => undefined,
+      send: async () => response(),
+    };
+    const client = createKernelClient({ instance: Promise.resolve(kernel), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
+    return client.dispatchMount([{ trait: 'Viewer', event: 'INIT' }]);
+  };
+
+  it('B2: a mount outcome carries the rejections the kernel surfaced, never a host filter of the fold\'s codes', async () => {
+    const outcome = await mountOutcome({ ...appliedWire, response: response({ rejections: [effectFailed, guardRejected] }), surfaced: [guardRejected] });
+    expect(outcome.rejections).toEqual([guardRejected]);
+  });
+
+  it('control: a fold the kernel surfaces nothing from adds no rejection', async () => {
+    const outcome = await mountOutcome({ ...appliedWire, surfaced: [] });
+    expect(outcome.rejections).toEqual([]);
   });
 });

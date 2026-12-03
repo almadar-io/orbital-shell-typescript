@@ -150,11 +150,10 @@ const ports = (): KernelHostPorts => ({
   deferCallOutcome: () => () => undefined,
 });
 
-it('refuses a guest session dispatch, as the Rust resumable host does: this host starts no guest kernels', async () => {
+it('refuses a guest session dispatch, the kernel renders the wording', async () => {
   const host = ports();
   const guest = decodeRequest({ kind: 'guest', guest: 'g1', targets: ['T'], event: 'GO', payload: {}, grants: {}, key: 'k', site: { orbital: 'Main', trait: 'Worker', followOn: false, emit: { success: 'DONE', failure: 'FAILED' } } });
-  const message = 'program/dispatch: this host starts no guest kernels';
-  expect(await answerRequest(host, guest, { orbital: 'Main' })).toEqual({ kind: 'substrate', result: { error: { message, errors: [{ kind: 'unsupported', message }] } } });
+  expect(await answerRequest(host, guest, { orbital: 'Main' })).toEqual({ kind: 'unprovided' });
 });
 
 it('control: a substrate ask on the same host is still answered by the program effect port, not refused as a guest', async () => {

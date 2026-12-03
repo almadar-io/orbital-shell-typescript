@@ -84,7 +84,7 @@ describeWithMemoryKernel('OrbitalServerRuntime — uses lazy', () => {
     await rt.registerFromFile(files(true));
     const response = await rt.processOrbitalEvent('Nowhere', { event: 'HEARD', targetTrait: 'Hear' });
     expect(response.success).toBe(false);
-    expect(response.error).toBe('Orbital not found: Nowhere');
+    expect(response.error).toBe('ORBITAL_NOT_FOUND 404: Orbital not found: Nowhere');
   });
 
   it('a lazy file that is missing fails the request that names it, naming the file', async () => {

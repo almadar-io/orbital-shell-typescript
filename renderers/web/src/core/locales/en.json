@@ -1295,6 +1295,7 @@
   "aria.annotatedMedia": "Media to review",
   "aria.annotatedTimeline": "Comment timeline",
   "aria.selectComment": "Select comment {{n}}",
+  "form.timePlaceholder": "HH:MM",
   "dataList.replyOne": "1 reply",
   "dataList.replyOther": "{{count}} replies"
 }

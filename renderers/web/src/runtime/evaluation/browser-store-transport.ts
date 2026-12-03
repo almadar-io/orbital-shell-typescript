@@ -8,7 +8,6 @@ import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { SecretPorts } from '@almadar/shell-runtime/kernel/secret-ports';
 import type { KernelModule } from '../../lib/kernel-wire.js';
-import { dispatchDeclaredInput } from '@almadar/shell-runtime/client/declared-input-dispatch';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { EffectHandlers } from '@almadar/shell-runtime/runtime/types';
 import type { DeferredCallOutcome } from '../../kernel/host.js';
@@ -254,9 +253,6 @@ export interface BrowserHost extends EventTransport {
 const tickLog = createLogger('almadar:runtime:browser-host:ticks');
 const queueLog = createLogger('almadar:runtime:browser-host:queue');
 
-/** How often the host asks the kernel's tick clock which ticks are due. */
-const TICK_PASS_MS = 16;
-
 /**
  * Host a whole program in a browser context with no server (an extension's service worker): its
  * browser-stored entities in IndexedDB, any other rows in memory, and every `call-service` answered
@@ -271,7 +267,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   const listeners = new Set<InputDispatchListener>();
 
   // The kernel orders every request (EXEC-CONC-2): this host sends each as it arrives and never holds a turn.
-  const servicePorts: KernelHostPorts['servicePorts'] = (caller, user, message, assertReentry) => {
+  const servicePorts: KernelHostPorts['servicePorts'] = (caller, user, message) => {
     return {
       caller,
       inputs: () => kernelEngine.externalInputs(),
@@ -279,10 +275,10 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       dispatchInput: (orbital, request) => {
         const host = transport;
         if (!host) return Promise.reject(new Error('openBrowserHost: the host is not open yet'));
-        assertReentry?.();
-        return dispatchDeclaredInput(kernelEngine, orbital, request, async (o, r) => {
-          const response = await host.send(o, r);
-          for (const listener of listeners) listener(o, r, response);
+        const verdict = kernelEngine.admitInput(orbital, request);
+        if ('refused' in verdict) return Promise.resolve(verdict.refused);
+        return host.send(orbital, verdict.admitted).then((response) => {
+          for (const listener of listeners) listener(orbital, verdict.admitted, response);
           return response;
         });
       },
@@ -321,7 +317,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       for (const listener of listeners) listener(call.orbital, request, response);
     }).catch((error: Error) => {
       queueLog.error('deferred-outcome:failed', { orbital: call.orbital, event: call.event, trait: call.traitName, error: error.message });
-    });
+    }).finally(() => arm());
   };
 
   const runnable = new Map<string, { orbitalName: string; traitName: string; tickName: string }>();
@@ -350,25 +346,47 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       tickLog.error('tick:failed', { orbital: tick.orbitalName, trait: tick.traitName, tick: tick.tickName, error: error.message });
     }).finally(() => {
       firing.delete(key);
+      arm();
     });
   };
-  const timer = runnable.size === 0 ? undefined : setInterval(() => {
-    for (const due of Object.values(kernelEngine.tickPass(performance.now())).flat()) {
+  // The host sleeps until the instant the kernel's clock names, asked again after every request (one may arm a deadline).
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
+  const arm = (): void => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    if (closed || runnable.size === 0) return;
+    const inMs = kernelEngine.nextWakeInMs(performance.now());
+    if (inMs !== undefined) timer = setTimeout(wake, inMs);
+  };
+  const wake = (): void => {
+    timer = undefined;
+    for (const due of Object.values(kernelEngine.wake(performance.now()).ticks).flat()) {
       const key = `${due.trait}::${due.tick}`;
       const tick = runnable.get(key);
       if (tick !== undefined) fire(key, tick);
     }
-  }, TICK_PASS_MS);
+    arm();
+  };
+  arm();
 
   return {
     ...local,
+    send: async (orbital, request) => {
+      try {
+        return await local.send(orbital, request);
+      } finally {
+        arm();
+      }
+    },
     onInputDispatched(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     routeMounts: (routePath) => kernelEngine.routeMounts(routePath),
     close() {
-      if (timer !== undefined) clearInterval(timer);
+      closed = true;
+      if (timer !== undefined) clearTimeout(timer);
     },
   };
 }

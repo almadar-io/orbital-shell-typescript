@@ -369,6 +369,9 @@ function rewriteTick(tick: TraitTick, oldName: string, newName: string): TraitTi
   if (next.guard !== undefined && next.guard !== null) {
     next.guard = rewriteEntityInSExpr(next.guard as SExpr, oldName, newName) as Expression;
   }
+  if (next.at !== undefined && next.at !== null) {
+    next.at = rewriteEntityInSExpr(next.at as SExpr, oldName, newName) as Expression;
+  }
   next.effects = next.effects.map(
     (e) => rewriteEntityInSExpr(e as SExpr, oldName, newName) as Effect,
   );

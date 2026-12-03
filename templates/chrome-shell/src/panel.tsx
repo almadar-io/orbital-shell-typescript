@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseOrbitalSchema } from '@almadar/core';
-import { createChannelTransport } from '@almadar/shell-web';
+import { createChannelTransport, kernelRefusalOf } from '@almadar/shell-web';
 import { chromeConsent } from '@almadar/shell-chrome';
 import { OrbPreview } from '@almadar/shell-web/runtime';
 import programText from './generated/program.orb?raw';
@@ -23,7 +23,7 @@ const schema = parseOrbitalSchema(JSON.parse(programText));
 function Panel() {
   const [connection, setConnection] = useState(0);
   const port = useMemo(() => chrome.runtime.connect({ name: VIEW_PORT }), [connection]);
-  const transport = useMemo(() => createChannelTransport(portChannel(port), { hostsBrowserStore: true }), [port]);
+  const transport = useMemo(() => createChannelTransport(portChannel(port), { refusalOf: kernelRefusalOf, hostsBrowserStore: true }), [port]);
   useEffect(() => {
     const keepAlive = setInterval(() => port.postMessage(KEEP_ALIVE), KEEP_ALIVE_MS);
     const reconnect = () => setConnection((n) => n + 1);

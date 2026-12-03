@@ -5,8 +5,7 @@ import { answerRequest, kernelEventRequestParser, type CallOutcomeWire, type Def
 import type { OsCompletionEvent } from '../src/kernel/os-port.js';
 import type { CallSiteWire } from '../src/kernel/wire.js';
 import { decodeRequest } from '../src/kernel/decode.js';
-import { kernelRequest } from '../src/kernel/engine.js';
-import { dispatchDeclaredInput } from '../src/client/declared-input-dispatch.js';
+import { inputAdmissionQuery, kernelRequest } from '../src/kernel/engine.js';
 
 const untouched = (): never => { throw new Error('the host store was not expected to be asked'); };
 const persistence: PersistenceAdapter = { getById: untouched, list: untouched, create: untouched, update: untouched, delete: untouched };
@@ -110,10 +109,11 @@ describe('no host names the viewer (EXEC-IDENTITY-1, -4)', () => {
     expect(kernelRequest({ event: 'GO' }, undefined)).toEqual({ event: 'GO' });
   });
 
-  it('a declared input is sent without the user its caller named', async () => {
-    const sent: object[] = [];
-    const contract = { findExternalInput: () => ({ orbital: 'O', trait: 'T', event: 'GO' }) };
-    await dispatchDeclaredInput(contract, 'O', { targetTrait: 'T', event: 'GO', user: { uid: 'mallory' } }, async (_o, r) => { sent.push(r); return { success: true, transitioned: true, states: {}, emittedEvents: [] }; });
-    expect(sent).toEqual([{ event: 'GO', payload: {}, targetTrait: 'T' }]);
+  it('an outside input is asked of the kernel without the user its caller named', () => {
+    expect(inputAdmissionQuery('O', { targetTrait: 'T', event: 'GO', user: { uid: 'mallory' } })).toEqual({ kind: 'admitInput', orbital: 'O', trait: 'T', event: 'GO' });
+  });
+
+  it('control: the payload and entity the caller sent are asked with it', () => {
+    expect(inputAdmissionQuery('O', { targetTrait: 'T', event: 'GO', payload: { a: 1 }, entityId: 'e1' })).toEqual({ kind: 'admitInput', orbital: 'O', trait: 'T', event: 'GO', payload: { a: 1 }, entityId: 'e1' });
   });
 });

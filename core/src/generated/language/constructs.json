@@ -116,6 +116,11 @@
         "doc": "`formatLocale: \"sl-SI\"` — the region whose date, time and number rules the app follows."
       },
       {
+        "name": "sign_up",
+        "type": "bool",
+        "doc": "`signUp: true` — the web sign-in page offers creating an account (default false)."
+      },
+      {
         "name": "store",
         "type": "Option<String>",
         "doc": "`store: Driver` — the default store-driver orbital for persistent entities that name none."
@@ -273,6 +278,11 @@
       },
       {
         "name": "scene",
+        "type": "Vec<(String, String)>",
+        "doc": ""
+      },
+      {
+        "name": "density",
         "type": "Vec<(String, String)>",
         "doc": ""
       }
@@ -754,7 +764,7 @@
       {
         "name": "access_waivers",
         "type": "Vec<(String, String)>",
-        "doc": "`@<op> none \"<reason>\"` waivers, as `(op, reason)`."
+        "doc": "`@<op> none \"<reason>\"`, `@<op> server \"<reason>\"` and `@<op> anyone` (reason empty), as `(op, reason)`."
       }
     ]
   },
@@ -900,7 +910,7 @@
       {
         "name": "access_waivers",
         "type": "Vec<(String, String)>",
-        "doc": "`@<op> none \"<reason>\"` — a DECLARED omission, keyed by op name (`read`/`create`/`update`/`delete`) with the author's stated reason. Behaves exactly like leaving the directive out; it exists so a lint can tell a considered omission from a forgotten one."
+        "doc": "`@<op> none \"<reason>\"` — a DECLARED omission, keyed by op name (`read`/`create`/`update`/`delete`) with the author's stated reason. Behaves exactly like leaving the directive out; it exists so a lint can tell a considered omission from a forgotten one. Also `@read server \"<reason>\"` and `@create server \"<reason>\"` (only the program reads or creates), and `@create anyone`, `@update anyone`, `@delete anyone` (no reason; keyed `\"<op> anyone\"`): every viewer, the anonymous one included, may make that write. In a program that declares an `[identity]` entity, `anyone` is the only line that lets a signed-out viewer's own step write (EXEC-FIELD-4); a predicate, `none` or an omitted directive refuses it. `@read anyone` is refused (ELOLO_READ_ANYONE)."
       },
       {
         "name": "invariants",

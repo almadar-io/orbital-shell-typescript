@@ -20,35 +20,10 @@
 
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import type { OrbitalSchema, OrbitalPage, Orbital, FieldValue } from '@almadar/core';
-import { matchPath, comparePathSpecificity, matchPathAmong, defaultPage, notFoundPage, isRoutePage } from '@almadar/core';
-
-export { matchPath, comparePathSpecificity, matchPathAmong };
+import { resolveRoute, defaultPage, notFoundPage, isRoutePage } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 
 const log = createLogger('almadar:ui:navigation');
-
-// ============================================================================
-// Path Matching Utilities
-// ============================================================================
-
-/**
- * Extract route params from a path given its pattern.
- * Wrapper around matchPath for explicit use.
- */
-export function extractRouteParams(
-    pattern: string,
-    path: string
-): Record<string, string> {
-    return matchPath(pattern, path) || {};
-}
-
-/**
- * Check if a path matches a pattern.
- */
-export function pathMatches(pattern: string, path: string): boolean {
-    return matchPath(pattern, path) !== null;
-}
-
 
 // ============================================================================
 // Page Finding Utilities
@@ -77,7 +52,7 @@ function isInlinePage(page: OrbitalPage | null | undefined): page is OrbitalPage
  * Find a page in the schema by matching its path pattern against a concrete path.
  * Returns the page and extracted route params.
  */
-export function findPageByPath(
+export function resolvePage(
     schema: OrbitalSchema,
     path: string
 ): { page: OrbitalPage; params: Record<string, string>; orbitalName: string } | null {
@@ -94,7 +69,7 @@ export function findPageByPath(
         }
     }
 
-    const hit = matchPathAmong(candidates, path, (entry) => entry.page.path);
+    const hit = resolveRoute(candidates, path, (entry) => entry.page.path);
     if (!hit) return null;
 
     return {
@@ -128,15 +103,6 @@ export function findPageByName(
     }
 
     return null;
-}
-
-/**
- * Get the first page in the schema (default page).
- */
-export function getDefaultPage(
-    schema: OrbitalSchema
-): { page: OrbitalPage; orbitalName: string } | null {
-    return defaultPage(schema);
 }
 
 /**
@@ -241,9 +207,9 @@ export function NavigationProvider({
         }
 
         if (!page) {
-            const defaultPage = getDefaultPage(schema);
-            if (defaultPage) {
-                page = defaultPage.page;
+            const initial = defaultPage(schema);
+            if (initial) {
+                page = initial.page;
                 path = page.path || '/';
             }
         }
@@ -267,7 +233,7 @@ export function NavigationProvider({
     ) => {
         const missing = notFoundPage(schema);
         const result =
-            findPageByPath(schema, path) ??
+            resolvePage(schema, path) ??
             (missing ? { page: missing.page, params: {}, orbitalName: missing.orbitalName } : null);
 
         if (!result) {

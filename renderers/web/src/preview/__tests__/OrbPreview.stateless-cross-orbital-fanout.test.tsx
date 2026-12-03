@@ -37,7 +37,7 @@ function schema(): OrbitalSchema {
           persistence: 'runtime',
           fields: [
             { name: 'id', type: 'string' },
-            { name: 'pending', type: 'array', default: [] },
+            { name: 'pending', type: 'array', items: { type: 'string' }, default: [] },
             { name: 'answered', type: 'number', default: 0 },
           ],
         },

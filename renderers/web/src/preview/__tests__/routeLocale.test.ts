@@ -25,8 +25,12 @@ describe('routeLocaleValue', () => {
     expect(routeLocaleValue('/blog', program, 'en')).toBeUndefined();
   });
 
-  it('edge: an undeclared first segment is not a locale', () => {
+  it("edge: an undeclared first segment is not a locale, and the host's locale holds", () => {
     expect(routeLocaleValue('/es', program, 'en')).toBeUndefined();
+  });
+
+  it("edge: a host locale the program does not declare falls to the first declared", () => {
+    expect(routeLocaleValue('/blog', program, 'fr')?.locale).toBe('en');
   });
 
   it('edge: a program that declares no locales never switches', () => {

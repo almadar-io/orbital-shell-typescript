@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 
+import type { RefusalWire } from '@almadar/core/kernel-wire';
 import { createLogger } from '@almadar/logger';
 import { blobs, FRAMED_MEDIA_TYPE, markHanded } from '../kernel/blobs.js';
 import {
@@ -392,8 +393,13 @@ function parseRefusal(text: string): RefusalBody | undefined {
   }
 }
 
+/** The kernel's reading of a host's answer (`RefusalWire`): `ended` holds the host's text when the answer ends the session. */
+export type RefusalReader = (status: number, body: string) => RefusalWire;
+
 export interface HttpTransportOptions {
   serverUrl: string;
+  /** Reads every answer's refusal: the kernel decides what a session end is, this transport only raises it. */
+  refusalOf: RefusalReader;
   getAccessToken?: AccessTokenProvider;
   /** Custom fetch function (for testing or custom auth). */
   fetch?: typeof fetch;
@@ -519,19 +525,23 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
         return answer;
       }
       const text = await res.text();
-      if (res.status === 409) {
-        const refusal = parseRefusal(text);
-        if (refusal?.code === 'SESSION_ENDED') throw new SessionEndedError(refusal.error ?? 'the session ended');
-      }
+      const refusal = options.refusalOf(res.status, text);
+      if (refusal.ended !== undefined) throw new SessionEndedError(refusal.ended);
       // std-http-dispatch.lolo:203 answers 403 with the EventResponse as its body (an input the host refuses); every other non-2xx is an `{ error, code }` body.
       if (!res.ok && res.status !== 403) throw new TransportStatusError(res.status, text);
-      const body: EventResponse = JSON.parse(text);
+      let body: EventResponse;
+      try {
+        body = JSON.parse(text);
+      } catch (error) {
+        if (error instanceof SyntaxError) throw new TransportStatusError(res.status, text);
+        throw error;
+      }
       return body;
     },
 
     async resolveRows(reference) {
       const res = await jsonPost(fetchFn, `${serverUrl}/resolve-rows`, { ref: reference }, getAccessToken, compress);
-      if (!res.ok) throw new Error(`resolve-rows: the server answered ${res.status}`);
+      if (!res.ok) throw new TransportStatusError(res.status, await res.text());
       return RowQueryPageSchema.parse(await res.json());
     },
 

@@ -22,6 +22,7 @@ import { createContext, useContext, useEffect, useState, useCallback, useMemo } 
 import type { ReactNode } from 'react';
 import type { OrbitalSchema } from '@almadar/core';
 import type { EventTransport, AccessTokenProvider } from '../index';
+import { kernelRefusalOf } from '../lib/kernel-refusal';
 import { createHttpTransport as createRuntimeHttpTransport } from '@almadar/shell-runtime/client/EventTransport';
 
 // `EventTransport` (plan P5, `docs/Almadar_Runtime_Stateless_Stateful_PLAN.md`
@@ -143,7 +144,7 @@ export function ServerBridgeProvider({
   // (plan P5) is the ONE owner of the HTTP leg — this provider builds an
   // instance of it rather than implementing a second one.
   const transport = useMemo<EventTransport>(
-    () => customTransport ?? createRuntimeHttpTransport({ serverUrl: serverUrl!, getAccessToken }),
+    () => customTransport ?? createRuntimeHttpTransport({ serverUrl: serverUrl!, refusalOf: kernelRefusalOf, getAccessToken }),
     [serverUrl, customTransport, getAccessToken],
   );
 

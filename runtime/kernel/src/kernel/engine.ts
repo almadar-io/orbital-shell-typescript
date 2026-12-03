@@ -3,14 +3,50 @@
  * (`@almadar/kernel`, WebAssembly) decides every execution step; this host answers the I/O it asks for
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
-import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, LiveBroadcastItemSchema, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
-import type { ProgramSurface } from '@almadar/core/kernel-wire';
-import { LaneHeldByParkedDispatch } from './lane.js';
+import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
+import { decodeEventRequest, decodeEventResponse, type ProgramSurface } from '@almadar/core/kernel-wire';
 
-import { decodeAnswer, decodeDueTicks, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse } from './decode.js';
+import { decodeAnswer, decodeWake, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, type KernelWake } from './decode.js';
 import { answerRequest, declareCapabilities, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { OsCompletionEvent } from './os-port.js';
-import type { FiredByOrbital, IoReplyWire, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
+import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
+
+/** A server the engine runs on; `gpu` is the same server when it holds `gpu/` asks for an installed answerer. */
+export interface OpenedServer {
+  handle: KernelServerHandle;
+  gpu: KernelGpuServerHandle | undefined;
+}
+
+function gpuServer(gpu: KernelGpuServerHandle): OpenedServer {
+  return { handle: gpu, gpu };
+}
+
+/** A dispatch the host ran on its own, as the kernel's live item carries it. */
+export interface KernelLiveDispatch {
+  orbitalName: string;
+  request: EventRequest;
+  response: EventResponse;
+}
+
+/** One live item as the kernel makes it: who it goes to, and the dispatch it carries when the host ran one. */
+export interface KernelLiveItem {
+  event: string;
+  payload?: EventPayload;
+  source: LiveBroadcastItem['source'];
+  originClientId?: string;
+  target?: 'peers' | 'origin';
+  dispatch?: KernelLiveDispatch;
+}
+
+/** The completion a host ran for a deferred call: which trait stepped, on what, for the tab that asked. */
+export interface KernelHostRan {
+  orbital?: string;
+  traitName: string;
+  event: string;
+  payload?: EventPayload;
+  /** The runtime singleton when the completing trait has none. */
+  entityId?: string;
+}
 
 /** Where a dispatch stands once the kernel runs it, with the stream of a finished one read the moment it finished. */
 /** What the kernel's dispatch stream carries: event and effect items; the response comes in the dispatch's own answer. */
@@ -39,10 +75,30 @@ function declaredEntityTypes(schema: OrbitalSchema): string[] {
 
 type ContractAsk = <T>(schema: { parse(input: ReturnType<typeof JSON.parse>): T }, query: object) => T;
 
+/** The kernel's verdict on an outside input: the request to send its trait, or the kernel's refusal. */
+export type InputAdmission = { admitted: EventRequest } | { refused: EventResponse };
+
+const INPUT_ADMISSION = {
+  parse(input: ReturnType<typeof JSON.parse>): InputAdmission {
+    if (isJsonObject(input) && input['admitted'] !== undefined) return { admitted: decodeEventRequest(input['admitted']) };
+    if (isJsonObject(input) && input['refused'] !== undefined) return { refused: decodeEventResponse(input['refused']) };
+    throw new Error(`kernel wire: admitInput answered neither admitted nor refused: ${JSON.stringify(input)}`);
+  },
+};
+
+/** The `admitInput` question for an outside input: what the caller sent of it, never a user it named (EXEC-IDENTITY-1). */
+export function inputAdmissionQuery(orbital: string, request: ExternalInputRequest): object {
+  return {
+    kind: 'admitInput', orbital, trait: request.targetTrait, event: request.event,
+    ...(request.payload !== undefined ? { payload: request.payload } : {}),
+    ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+  };
+}
+
 function contractAnswers(ask: ContractAsk) {
   return {
-    findExternalInput(orbital: string, trait: string, event: string): ExternalInput | undefined {
-      return ask(ExternalInputSchema.nullable(), { kind: 'findExternalInput', orbital, trait, event }) ?? undefined;
+    admitInput(orbital: string, request: ExternalInputRequest): InputAdmission {
+      return ask(INPUT_ADMISSION, inputAdmissionQuery(orbital, request));
     },
     findInbound(name: string): { route: InboundRoute } | { answer: InboundAnswer } {
       return ask(InboundFoundSchema, { kind: 'findInbound', name });
@@ -68,6 +124,7 @@ export type ProgramlessContract = ReturnType<typeof contractAnswers>;
 
 export class KernelEngine {
   private handle: KernelServerHandle;
+  private gpu: KernelGpuServerHandle | undefined;
   private readonly turns = new Map<number, Turn>();
   private tickRelayIntervalMs: number | undefined;
   private stateful = false;
@@ -77,8 +134,7 @@ export class KernelEngine {
     private readonly schemaJson: string,
     private readonly ports: KernelHostPorts,
     private readonly entityTypes: readonly string[] = [],
-    forkedFrom?: KernelServerHandle,
-    providedHandle?: KernelServerHandle,
+    opened?: OpenedServer,
     private readonly preserveProgramContext = false,
     private readonly lazyDir?: string,
   ) {
@@ -90,12 +146,12 @@ export class KernelEngine {
       callCompletion: (site, key, outcome): OsCompletionEvent | null => JSON.parse(kernel.callCompletionEvent(JSON.stringify(site), key, JSON.stringify(outcome))),
       ...(ports.gpu !== undefined ? {
         heldGpu: {
-          answer: async (ticket, completed) => decodeAnswer(await this.handle.answerGpu(ticket, (json) => completed(decodeHeldCompletion(json)))),
+          answer: async (ticket, completed) => decodeAnswer(await this.gpuHandle().answerGpu(ticket, (json) => completed(decodeHeldCompletion(json)))),
           drop: (heldPayload) => { this.handle.dropHeldPayload(heldPayload); },
         },
       } : {}),
     };
-    this.handle = providedHandle ?? forkedFrom?.fork() ?? this.openServer();
+    ({ handle: this.handle, gpu: this.gpu } = opened ?? this.openServer());
     this.declare();
   }
 
@@ -105,7 +161,7 @@ export class KernelEngine {
    * fork (EXEC-DIST-5), `ports` answering it.
    */
   fork(ports: KernelHostPorts = this.ports): KernelEngine {
-    return new KernelEngine(this.kernel, this.schemaJson, ports, this.entityTypes, this.handle, undefined, this.preserveProgramContext, this.lazyDir);
+    return new KernelEngine(this.kernel, this.schemaJson, ports, this.entityTypes, this.forked(), this.preserveProgramContext, this.lazyDir);
   }
 
   forkProgram(program: OrbitalSchema, ports: KernelHostPorts = this.ports): KernelEngine {
@@ -114,15 +170,28 @@ export class KernelEngine {
       ...this.entityTypes,
       ...declaredEntityTypes(program),
     ])];
-    return new KernelEngine(this.kernel, schemaJson, ports, entityTypes, undefined, this.handle.forkProgram(schemaJson), true);
+    const opened = this.gpu !== undefined ? gpuServer(this.gpu.forkProgram(schemaJson)) : { handle: this.handle.forkProgram(schemaJson), gpu: undefined };
+    return new KernelEngine(this.kernel, schemaJson, ports, entityTypes, opened, true);
   }
 
   /** A server over the host's ports. */
   /** A server over the host's ports; the host's GPU answerer is installed in it, so it holds every `gpu/` ask. */
-  private openServer(): KernelServerHandle {
-    const server = new this.kernel.Server(this.schemaJson, this.lazyDir);
-    if (this.ports.gpu !== undefined) server.installGpu(this.ports.gpu);
-    return server;
+  private openServer(): OpenedServer {
+    const gpu = this.ports.gpu;
+    if (gpu === undefined) return { handle: new this.kernel.Server(this.schemaJson, this.lazyDir), gpu: undefined };
+    const server = new gpu.Server(this.schemaJson, this.lazyDir);
+    server.installGpu(gpu.host);
+    return gpuServer(server);
+  }
+
+  /** This server's fork, the GPU answerer kept installed. */
+  private forked(): OpenedServer {
+    return this.gpu !== undefined ? gpuServer(this.gpu.fork()) : { handle: this.handle.fork(), gpu: undefined };
+  }
+
+  private gpuHandle(): KernelGpuServerHandle {
+    if (this.gpu === undefined) throw new Error('the kernel server holds no gpu/ asks: no GPU answerer is installed');
+    return this.gpu;
   }
 
   private declare(): void {
@@ -136,14 +205,14 @@ export class KernelEngine {
   }
 
   static open(kernel: KernelModule, schema: OrbitalSchema, ports: KernelHostPorts, lazyDir?: string): KernelEngine {
-    return new KernelEngine(kernel, JSON.stringify(schema), ports, declaredEntityTypes(schema), undefined, undefined, false, lazyDir);
+    return new KernelEngine(kernel, JSON.stringify(schema), ports, declaredEntityTypes(schema), undefined, false, lazyDir);
   }
 
   /** A fresh kernel on the same program: every trait back at its initial state. */
   reset(): void {
-    const contextualHandle = this.preserveProgramContext ? this.handle.fork() : undefined;
+    const contextual = this.preserveProgramContext ? this.forked() : undefined;
     this.handle.free();
-    this.handle = contextualHandle ?? this.openServer();
+    ({ handle: this.handle, gpu: this.gpu } = contextual ?? this.openServer());
     this.declare();
     if (this.tickRelayIntervalMs !== undefined) this.handle.setTickRelayInterval(this.tickRelayIntervalMs);
     if (this.stateful) this.handle.setStateful(true);
@@ -183,10 +252,9 @@ export class KernelEngine {
     return this.handle.declaresTicks();
   }
 
-  /** Queue a tick-stamped dispatch for the coalesced peer relay; the ms after which to flush when it opened a window. */
-  relayTick(orbital: string, request: EventRequest): number | undefined {
-    const window: number | null = JSON.parse(this.handle.relayTick(orbital, JSON.stringify(request)));
-    return window ?? undefined;
+  /** Queue a tick-stamped dispatch, at monotonic `nowMs`, for the coalesced peer relay; its window's items come out of `wake`. `false` when it carries no tick. */
+  relayTick(orbital: string, request: EventRequest, nowMs: number): boolean {
+    return this.handle.relayTick(orbital, JSON.stringify(request), nowMs);
   }
 
   /** The relay window's length in ms; the kernel's default is 50. */
@@ -195,14 +263,54 @@ export class KernelEngine {
     this.handle.setTickRelayInterval(intervalMs);
   }
 
-  /** Every item queued since the window opened, in first-arrival order; the window closes. */
-  flushTickRelay(): LiveBroadcastItem[] {
-    return LiveBroadcastItemSchema.array().parse(JSON.parse(this.handle.flushTickRelay()));
+  /** One wake of the kernel's clock at monotonic `nowMs`: the ticks due, keyed by the orbital each `runTick` request is addressed to (`[background]` ticks, and those of a mounted trait), the relayed items whose window closed, and when to wake next. */
+  wake(nowMs: number): KernelWake {
+    return decodeWake(this.handle.wake(nowMs));
   }
 
-  /** One pass of the kernel's tick clock: the ticks due at monotonic `nowMs` that this server runs (`[background]` ticks, and those of a mounted trait), keyed by the orbital each `runTick` request is addressed to. */
-  tickPass(nowMs: number): FiredByOrbital {
-    return decodeDueTicks(this.handle.tickPass(nowMs));
+  /** How long after monotonic `nowMs` the host wakes the clock next; `undefined` while nothing is ever due. */
+  nextWakeInMs(nowMs: number): number | undefined {
+    return this.handle.nextWakeInMs(nowMs) ?? undefined;
+  }
+
+  /** The live items a request's response makes for the connection `clientId`: its persisted rows and the program-wide emits a browser listens to (EXEC-DIST-9). */
+  liveItems(response: EventResponse, clientId?: string): KernelLiveItem[] {
+    return JSON.parse(this.handle.liveItems(JSON.stringify(response), clientId));
+  }
+
+  /** One live message of a running `call-service` (its site's `onMessage`), stamped by the kernel as its calling trait, for the asking tab only. */
+  liveMessageItem(traitName: string, event: string, payload: EventPayload, clientId?: string): KernelLiveItem {
+    return JSON.parse(this.handle.liveMessageItem(traitName, event, JSON.stringify(payload), clientId));
+  }
+
+  /** `liveItems` for a deferred completion: the asking tab also hears the program-wide emits and gets the completion as a dispatch (EXEC-QUEUE-10). */
+  liveItemsOfCompletion(ran: KernelHostRan, response: EventResponse, clientId?: string): KernelLiveItem[] {
+    return JSON.parse(this.handle.liveItemsCompletion(JSON.stringify(ran), JSON.stringify(response), clientId));
+  }
+
+  /** The `program/live` stream event of one item. */
+  liveFrame(item: KernelLiveItem): JsonValue {
+    return JSON.parse(this.handle.liveFrame(JSON.stringify(item)));
+  }
+
+  /** Open a live stream of `client` resumed after the frame id `since` names (EXEC-DIST-9); answers its id. */
+  openLiveStream(client: string, since: string | undefined): number {
+    return this.handle.openLiveStream(client, since);
+  }
+
+  /** The next frame live stream `id` sends (with its `id`), if any. */
+  liveStreamNext(id: number): JsonValue | undefined {
+    const frame: JsonValue = JSON.parse(this.handle.liveStreamNext(id));
+    return frame ?? undefined;
+  }
+
+  closeLiveStream(id: number): boolean {
+    return this.handle.closeLiveStream(id);
+  }
+
+  /** Publish `item` to the clients' live windows; answers the open live streams with a frame to read. */
+  livePublish(item: KernelLiveItem): number[] {
+    return JSON.parse(this.handle.livePublish(JSON.stringify(item)));
   }
 
   /** Stop the kernel's tick clock; its phase is kept. */
@@ -271,8 +379,8 @@ export class KernelEngine {
   }
 
   /** The declared input of `trait.event` in `orbital`, when there is one. */
-  findExternalInput(orbital: string, trait: string, event: string): ExternalInput | undefined {
-    return this.answers.findExternalInput(orbital, trait, event);
+  admitInput(orbital: string, request: ExternalInputRequest): InputAdmission {
+    return this.answers.admitInput(orbital, request);
   }
 
   /** The declared input a `listens`-addressed event names from `caller`'s position (`EVENT`, `Trait.EVENT`, `Orbital.Trait.EVENT`), when there is one. */
@@ -396,6 +504,7 @@ export class KernelEngine {
       const { flight, requests } = progress;
       let replies: IoReplyWire[];
       try {
+        if (requests.length === 0) await new Promise<void>((ready) => { if (!handle.resolveReady(flight, ready)) ready(); });
         replies = await Promise.all(
           requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, scope) })),
         );
@@ -410,24 +519,20 @@ export class KernelEngine {
 
   /**
    * Run `request` against `orbital`. The kernel orders every start and every resumption (EXEC-CONC-2): while another
-   * dispatch holds the lane it answers `queued` and runs the work itself once the lane frees; this host only answers
-   * what each dispatch asks.
+   * dispatch is running it answers `queued` and runs the work itself once that dispatch ends or parks; this host only
+   * answers what each dispatch asks.
    */
-  async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope, channel: 'program' | 'client' = 'program'): Promise<EventResponse> {
+  async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope, caller: KernelRequestCaller = { input: false, wire: false }): Promise<EventResponse> {
     const handle = this.handle;
     const streams = scope.onStream !== undefined;
-    const json = JSON.stringify(request);
-    let running = await this.ran(channel === 'client' ? handle.startClient(orbital, json) : handle.start(orbital, json), streams);
+    let running = await this.ran(handle.startAs(orbital, JSON.stringify(request), caller.input, caller.wire, caller.client === true), streams);
     try {
       while (running.progress.status === 'await') {
         const { flight, requests } = running.progress;
-        const assertReentry = (): void => {
-          if (handle.holdsLane(flight)) throw new LaneHeldByParkedDispatch(flight, request.event);
-        };
         let replies: IoReplyWire[];
         try {
           replies = await Promise.all(
-            requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, { ...scope, assertReentry }) })),
+            requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, { ...scope, flight }) })),
           );
         } catch (error) {
           handle.abandon(flight);
@@ -471,7 +576,7 @@ export class KernelEngine {
       if (turn === undefined) throw new Error(`kernel wire: the kernel ran ticket ${next.ticket}, which nothing waits on`);
       this.turns.delete(next.ticket);
       if (next.outcome === 'failed') {
-        turn.failed(new Error(next.error));
+        turn.failed(Object.assign(new Error(next.error), { code: next.code, status: next.status }));
         continue;
       }
       if (next.progress.status === 'queued') throw new Error('kernel wire: the kernel queued work it was running');
@@ -481,13 +586,21 @@ export class KernelEngine {
 }
 
 /** What `evaluateOrbitalEvent` needs to run a request on the kernel instead of the JS composition. */
+/** What the host knows of a request that the request does not say: the kernel's `RequestCaller`. */
+export interface KernelRequestCaller {
+  input: boolean;
+  wire: boolean;
+  /** A client's door (an events route): the kernel admits only what a client can send or a declared input (G-CROSS-959). */
+  client?: boolean;
+}
+
 export interface KernelEvaluation {
   engine: KernelEngine;
+  /** Declared by the host's route: an input request is refused by the kernel unless it names a declared external input. */
+  caller?: KernelRequestCaller;
   /** The orbital the request is addressed to. */
   orbital: string;
   onStream?: (item: EventStreamItem) => void;
-  /** `client` for a client's request (an events route), which the kernel admits only when a client can send it. */
-  channel?: 'program' | 'client';
 }
 
 /**
@@ -535,5 +648,5 @@ export async function evaluateOnKernel(
         kernel.onStream?.({ ...item, data: withOriginClient(item.data, request.clientId) });
       } else kernel.onStream?.(item);
     } } : {}),
-  }, kernel.channel ?? 'program'), request.clientId);
+  }, kernel.caller), request.clientId);
 }

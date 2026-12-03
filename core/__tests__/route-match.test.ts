@@ -4,23 +4,37 @@
  * detail page with id "checkin" because a whole-list sort by a non-transitive
  * comparator left `/appointments/:id` ahead of it.
  */
-import { describe, it, expect } from 'vitest';
-import { defaultPage, matchPathAmong, pathMatchesPattern } from '../index';
+import { beforeAll, describe, it, expect } from 'vitest';
+import { defaultPage, resolveRoute } from '../index';
+import { installTestKernel } from './kernel-glue';
 import type { OrbitalDefinition, OrbitalSchema } from '../index';
 
 const healthcare = ['/patients', '/patients/upload', '/patients/:id', '/appointments/waitlist', '/appointments',
   '/appointments/reminder', '/appointments/:id', '/my-appointments', '/intake', '/prescriptions/refill-requests',
   '/prescriptions', '/my-prescriptions', '/dashboard', '/patients-phi', '/rx-controlled', '/insurance-claims-from-std',
   '/appointment-policies-from-std', '/billing', '/my-billing', '/appointments/checkin', '/people'];
-const pick = (list: string[], path: string) => matchPathAmong(list, path, (p) => p);
+const pick = (list: string[], path: string) => resolveRoute(list, path, (p) => p);
 
-describe('matchPathAmong', () => {
+beforeAll(installTestKernel);
+
+describe('resolveRoute', () => {
   it('resolves a declared static page over its :param sibling', () => {
     expect(pick(healthcare, '/appointments/checkin')?.candidate).toBe('/appointments/checkin');
   });
 
   it('control: an undeclared segment lands on the :param page with its value', () => {
-    expect(pick(healthcare, '/appointments/a%2017')).toEqual({ candidate: '/appointments/:id', params: { id: 'a 17' } });
+    expect(pick(healthcare, '/appointments/a-17')).toEqual({ candidate: '/appointments/:id', params: { id: 'a-17' } });
+  });
+
+  it('takes a parameter raw: a bare % does not throw and %20 is not decoded (the kernel\'s route_params)', () => {
+    expect(pick(healthcare, '/appointments/50%')?.params).toEqual({ id: '50%' });
+    expect(pick(healthcare, '/appointments/a%2017')?.params).toEqual({ id: 'a%2017' });
+  });
+
+  it('strips a query and a fragment before matching', () => {
+    expect(pick(healthcare, '/appointments/a-17?tab=notes')?.params).toEqual({ id: 'a-17' });
+    expect(pick(healthcare, '/appointments/a-17#top')?.params).toEqual({ id: 'a-17' });
+    expect(pick(healthcare, '/appointments?x=1')?.candidate).toBe('/appointments');
   });
 
   it('edge: list order never changes the winner', () => {
@@ -36,10 +50,18 @@ describe('matchPathAmong', () => {
   });
 });
 
-describe('pathMatchesPattern follows the same matcher', () => {
+describe('resolveRoute edges', () => {
   it('matches with a trailing slash and rejects a segment-count mismatch', () => {
-    expect(pathMatchesPattern('/appointments/7/', '/appointments/:id')).toBe(true);
-    expect(pathMatchesPattern('/appointments', '/appointments/:id')).toBe(false);
+    expect(pick(['/appointments/:id'], '/appointments/7/')?.params).toEqual({ id: '7' });
+    expect(pick(['/appointments/:id'], '/appointments')).toBeNull();
+  });
+
+  it('a static segment outranks its :param sibling when the path carries a query', () => {
+    expect(pick(['/items/:id', '/items/new'], '/items/new?x=1')?.candidate).toBe('/items/new');
+  });
+
+  it('a candidate with no path is never a route', () => {
+    expect(resolveRoute([{ path: undefined }, { path: '/a' }], '/a', (c) => c.path)?.candidate.path).toBe('/a');
   });
 });
 

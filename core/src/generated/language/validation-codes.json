@@ -155,6 +155,11 @@
     "description": "Multiple render_ui effects targeting same slot"
   },
   {
+    "code": "ORB_LOAD_HEAD_UNKNOWN",
+    "category": "effect",
+    "description": "A call head no installed operator or effect answers, or an operator that is no effect in effect position (the kernel's load check reports the same defect under the same code)"
+  },
+  {
     "code": "ORB_EFF_NOTIFY_RETIRED",
     "category": "effect",
     "description": "`notify` is sugar for `render-ui toast { type: alert, … }`, desugared at `.lolo` lowering (owner ruling 2026-09-11) — the `.orb` IR never carries a `notify` effect kind. A `notify` tuple reaching L2 means a hand-authored `.orb` or a registry not yet re-emitted."

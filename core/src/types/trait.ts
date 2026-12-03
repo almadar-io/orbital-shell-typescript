@@ -578,7 +578,10 @@ export type TraitTick = {
     name: string;
     description?: string;
     priority?: number;
-    interval: string | number;
+    /** Absent on a deadline tick (`at`). */
+    interval?: string | number;
+    /** A deadline tick's instant, read per row; null leaves the row unarmed (EXEC-TICK-9). */
+    at?: Expression;
     appliesTo?: string[];
     /** `[background]`: runs with no client mounted; otherwise paused while no client has the trait mounted. */
     runsInBackground?: boolean;
@@ -632,7 +635,8 @@ export const TraitTickSchema = z.object({
     name: z.string().min(1),
     description: z.string().optional(),
     priority: z.number().optional(),
-    interval: TickIntervalSchema,
+    interval: TickIntervalSchema.optional(),
+    at: ExpressionSchema.optional(),
     appliesTo: z.array(z.string()).optional(),
     runsInBackground: z.boolean().optional(),
     whileVisible: z.boolean().optional(),

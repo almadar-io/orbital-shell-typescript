@@ -12,11 +12,11 @@
 import type { AsyncLocalStorage as BracketAsyncLocalStorage } from "node:async_hooks";
 import { EventBus } from "@almadar/shell-runtime";
 import { eventRouteKey } from "@almadar/shell-runtime";
-import { stampEmitSource } from "@almadar/shell-runtime";
 import { evaluateOnKernel } from "@almadar/shell-runtime";
 import { tickEventKey, toPayloadValue } from "@almadar/core";
 import { createLogger } from '@almadar/logger';
 import type { createProgramHandlers as CreateProgramHandlersFn } from "../program/createProgramHandlers.js";
+import { refusalOf } from "./kernelRefusal.js";
 
 
 const effectLog = createLogger("almadar:runtime:effects");
@@ -37,9 +37,6 @@ const xOrbitalLog = createLogger("almadar:runtime:cross-orbital");
 const persistLog = createLogger("almadar:runtime:persist");
 
 const registerLog = createLogger("almadar:runtime:register");
-
-/** How often the host asks the kernel's tick clock which ticks are due. */
-const TICK_PASS_MS = 16;
 
 import type { TraitState } from "@almadar/shell-runtime";
 import type {
@@ -84,11 +81,10 @@ import type {
 } from "@almadar/core";
 import type { MountSeed } from "@almadar/core";
 import type { ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
-import { dispatchDeclaredInput } from "@almadar/shell-runtime";
 import { dispatchInbound } from "@almadar/shell-runtime";
-import { asEventId, asTraitId, orbitalInlineEntities } from "@almadar/core";
+import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
-import { KernelEngine, type InboundContract, type KernelHostPorts } from "@almadar/shell-runtime";
+import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelRequestCaller } from "@almadar/shell-runtime";
 import { nativeOsHost } from "../os-native.js";
 import { kernelEventRequestParser, kernelOsCompletions, kernelOsGrants, kernelOsTls, type OsGrantPort, type OsHostPort } from "@almadar/shell-runtime";
 import { createSecretPorts, createSecretStore, InFlightCalls, type SecretPorts, type SecretPortsOptions, type KernelModule } from "@almadar/shell-runtime";
@@ -155,6 +151,8 @@ export interface LiveBroadcastItem {
    * `call-service`'s live `emit.onMessage`).
    */
   target: 'peers' | 'origin';
+  /** Set when the item is a dispatch the kernel ran on its own for the tab that asked: that tab folds its response and never runs it again. */
+  dispatch?: KernelLiveDispatch;
 }
 
 /**
@@ -326,8 +324,8 @@ export class OrbitalServerRuntime {
   private programSurface: ProgramSurface | undefined;
   /** The `os` handles of the program the kernel runs; closed when that program is replaced, reset or dropped. */
   private kernelOs: OsHostPort | undefined;
-  /** Drives the kernel's one tick clock: every pass asks `KernelEngine.tickPass` which ticks are due. */
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
+  /** Wakes the kernel's clock at the instant it last named (`KernelEngine.nextWakeInMs`); the host keeps no tick or relay cadence of its own. */
+  private wakeTimer: ReturnType<typeof setTimeout> | null = null;
   private programHandlersPromise: Promise<void> | null = null;
   private resolvedSchema: OrbitalSchema | null = null;
 
@@ -335,10 +333,12 @@ export class OrbitalServerRuntime {
   private lazyDir: string | undefined;
   /** Wired by the hosting server (e.g. the playground SSE endpoint) via `setLiveBroadcastSink`. */
   private readonly liveSubscribers = new Set<(item: LiveBroadcastItem) => void>();
+  /** The sockets of the kernel's open client live streams, by stream id. */
+  private readonly liveStreams = new Map<number, (frame: ReturnType<typeof toPayloadValue>) => void>();
+  /** The completions this host runs as their own dispatch, by the request that runs them. */
+  private readonly completionRuns = new WeakMap<EventRequest, KernelHostRan>();
   private liveBroadcastSink: ((item: LiveBroadcastItem) => void) | null = null;
   private hostDispatchSink: ((item: HostDispatchItem) => void) | null = null;
-  /** The one-shot timer that flushes the kernel's coalesced tick relay window. */
-  private tickRelayTimer: ReturnType<typeof setTimeout> | null = null;
   constructor(config: OrbitalServerRuntimeConfig) {
     installNodeHostPorts();
     this.config = { ...config };
@@ -551,22 +551,28 @@ export class OrbitalServerRuntime {
         const first = args[0];
         const options = first !== null && typeof first === 'object' && !Array.isArray(first) ? first : {};
         const clientId = typeof options['clientId'] === 'string' ? options['clientId'] : undefined;
+        const since = typeof options['since'] === 'string' ? options['since'] : undefined;
         return {
           subscribe: (message) => {
             const engine = this.requireKernelEngine();
-            const stream = clientId !== undefined ? engine.openSessionStream(clientId) : undefined;
-            const receive = (item: LiveBroadcastItem): void => {
-              if (engine.liveItemDelivered(item, clientId)) message(toPayloadValue({ event: item.event, ...(item.payload !== undefined ? { payload: item.payload } : {}), source: item.source }));
-            };
-            this.liveSubscribers.add(receive);
+            if (clientId === undefined) {
+              const receive = (item: LiveBroadcastItem): void => {
+                if (engine.liveItemDelivered(item)) message(engine.liveFrame(item));
+              };
+              this.liveSubscribers.add(receive);
+              return () => { this.liveSubscribers.delete(receive); };
+            }
+            const stream = engine.openLiveStream(clientId, since);
+            this.liveStreams.set(stream, message);
+            this.drainLive(engine, stream);
             return () => {
-              this.liveSubscribers.delete(receive);
-              if (stream !== undefined) engine.closeSessionStream(stream);
+              this.liveStreams.delete(stream);
+              engine.closeLiveStream(stream);
             };
           },
         };
       },
-      servicePorts: (caller, user, message, assertReentry) => this.servicePorts(caller, user, message, assertReentry),
+      servicePorts: (caller, user, message) => this.servicePorts(caller, user, message),
       deliverLive: (site, payload, originClientId) => this.deliverLiveMessage(site, payload, originClientId),
       deferCallOutcome: () => this.hostDispatchSink === null ? undefined : (call) => this.runDeferredOutcome(call.orbital, {
         event: call.event,
@@ -580,20 +586,11 @@ export class OrbitalServerRuntime {
     };
   }
 
-  /** One live message of a running `call-service`, stamped as its calling trait, to the requesting tab only. */
+  /** One live message of a running `call-service`: the kernel stamps it as its calling trait, for the requesting tab only. */
   private deliverLiveMessage(site: { orbital: string; trait: string; event: string }, payload: EventPayload, originClientId: string | undefined): void {
-    const registered = this.orbitals.get(site.orbital);
-    const callingTrait = this.traitsOf(site.orbital).find((t) => t.name === site.trait);
-    const stamp = stampEmitSource(undefined, {
-      orbitalName: site.orbital,
-      traitName: site.trait,
-      orbitalId: registered?.schema.id,
-      traitId: callingTrait?.traitId === undefined ? undefined : asTraitId(callingTrait.traitId),
-      emitContractEventId: ((eventId) => (eventId === undefined ? undefined : asEventId(eventId)))(callingTrait?.emits.find((e) => e.event === site.event)?.eventId),
-      originClientId,
-    });
-    this.eventBus.emit(site.event, payload, stamp, eventRouteKey(site.event, stamp.eventId));
-    this.publishLiveItem({ event: site.event, payload, source: stamp, originClientId, target: 'origin' });
+    const item = this.requireKernelEngine().liveMessageItem(site.trait, site.event, payload, originClientId);
+    this.eventBus.emit(item.event, item.payload, item.source, eventRouteKey(item.event, item.source.eventId));
+    this.publishLiveItem({ ...item, target: 'origin' });
   }
 
   /** The traits of one orbital as the kernel holds them. */
@@ -633,8 +630,9 @@ export class OrbitalServerRuntime {
     this.kernelEngine.setStateful();
     this.programSurface = this.kernelEngine.programSurface();
     if (this.config.tickRelayIntervalMs !== undefined) this.kernelEngine.setTickRelayInterval(this.config.tickRelayIntervalMs);
-    this.restartTickClock();
+    this.armWake();
     await this.mountBootEndpoints();
+    this.armWake();
   }
 
   /** Run the kernel's boot mounts for the server side (EXEC-ENDPOINT-3): the host sends what the kernel lists and chooses nothing. */
@@ -653,7 +651,7 @@ export class OrbitalServerRuntime {
     for (const [registered, mount] of batches) {
       const first = mount[0];
       if (first === undefined) continue;
-      const response = await this.evaluateForOrbital(registered, { event: first.event, mount, payload: {} });
+      const response = await this.evaluateForOrbital(registered.schema.name, { event: first.event, mount, payload: {} });
       if (!response.success) {
         throw new Error(`OrbitalServerRuntime: the boot mount of orbital "${registered.schema.name}" failed: ${response.error ?? 'the kernel refused it'}`);
       }
@@ -661,7 +659,7 @@ export class OrbitalServerRuntime {
   }
 
   /** What answers the declared contract: the registered program's kernel, else the kernel's own program-less answers, which refuse every input and hook. */
-  private async contractEngine(): Promise<Pick<KernelEngine, 'findExternalInput'> & InboundContract> {
+  private async contractEngine(): Promise<Pick<KernelEngine, 'admitInput'> & InboundContract> {
     return this.kernelEngine ?? KernelEngine.withoutProgram(await this.kernelModule());
   }
 
@@ -670,20 +668,27 @@ export class OrbitalServerRuntime {
     return this.kernelEngine;
   }
 
-  /** Ask the kernel's clock which ticks are due and start each as a `runTick` request to the orbital it names. */
-  private tickPass(): void {
+  /** Wake the kernel's clock: start each tick due as a `runTick` request to the orbital it names, relay the items whose window closed, and sleep until the next instant the kernel names. */
+  private wakeClock(): void {
+    this.wakeTimer = null;
     const engine = this.kernelEngine;
     if (engine === null) return;
-    for (const [orbital, ticks] of Object.entries(engine.tickPass(performance.now()))) {
+    const woke = engine.wake(performance.now());
+    for (const [orbital, ticks] of Object.entries(woke.ticks)) {
       for (const due of ticks) void this.executeTick(orbital, due.trait, due.tick);
     }
+    for (const item of woke.relayed) this.publishLiveItem({ ...item, target: 'peers' });
+    this.armWake();
   }
 
-  /** Run the kernel's clock on this host's timer when the program declares a tick. */
-  private restartTickClock(): void {
+  /** Sleep until the next instant the kernel's clock names: asked again after every request, which may arm a deadline or open a relay window. */
+  private armWake(): void {
     this.cleanupTicks();
-    if (this.kernelEngine?.declaresTicks() !== true) return;
-    this.tickTimer = setInterval(() => this.tickPass(), TICK_PASS_MS);
+    const engine = this.kernelEngine;
+    if (engine === null) return;
+    const inMs = engine.nextWakeInMs(performance.now());
+    if (inMs === undefined) return;
+    this.wakeTimer = setTimeout(() => this.wakeClock(), inMs);
   }
 
   /** A tick: the host owns the timer, the kernel decides whether and over which rows it fires. */
@@ -698,14 +703,10 @@ export class OrbitalServerRuntime {
     }
   }
 
-  /**
-   * Stop the host's timers
-   */
+  /** Stop the host's wake timer. */
   private cleanupTicks(): void {
-    if (this.tickTimer !== null) clearInterval(this.tickTimer);
-    this.tickTimer = null;
-    if (this.tickRelayTimer !== null) clearTimeout(this.tickRelayTimer);
-    this.tickRelayTimer = null;
+    if (this.wakeTimer !== null) clearTimeout(this.wakeTimer);
+    this.wakeTimer = null;
   }
 
   /**
@@ -838,6 +839,26 @@ export class OrbitalServerRuntime {
   private publishLiveItem(item: LiveBroadcastItem): void {
     this.liveBroadcastSink?.(item);
     for (const receive of this.liveSubscribers) receive(item);
+    const engine = this.kernelEngine;
+    if (engine === null) return;
+    for (const stream of engine.livePublish(item)) this.drainLive(engine, stream);
+  }
+
+  /** Write live stream `stream`'s frames the kernel has for it to its socket. */
+  private drainLive(engine: KernelEngine, stream: number): void {
+    const message = this.liveStreams.get(stream);
+    if (message === undefined) return;
+    for (let frame = engine.liveStreamNext(stream); frame !== undefined; frame = engine.liveStreamNext(stream)) {
+      if (frame !== null && typeof frame === 'object' && !Array.isArray(frame)) message(toPayloadValue(frame));
+    }
+  }
+
+  /** One item the kernel made for a response: to the live sinks, and a dispatch it carries also to the host-dispatch sink. */
+  private publishKernelItem(item: KernelLiveItem): void {
+    this.publishLiveItem({ ...item, target: item.target ?? 'peers' });
+    if (item.dispatch !== undefined) {
+      this.hostDispatchSink?.({ orbitalName: item.dispatch.orbitalName, request: item.dispatch.request, response: item.dispatch.response, ...(item.originClientId !== undefined ? { originClientId: item.originClientId } : {}) });
+    }
   }
 
   /** Wire where a host-run dispatch's result goes (see `HostDispatchItem`); a fresh call replaces the previous sink. */
@@ -845,47 +866,22 @@ export class OrbitalServerRuntime {
     this.hostDispatchSink = sink;
   }
 
-  /** Run a follow-on step's call outcome as its own dispatch, and hand its result to the host-dispatch sink. */
+  /** Run a follow-on step's call outcome as its own dispatch; the kernel makes the items its completion sends (EXEC-QUEUE-10) and they reach the sinks as any response's do. */
   private runDeferredOutcome(orbitalName: string, request: EventRequest): void {
-    void this.processOrbitalEvent(orbitalName, request).then(
-      (response) => {
-        if (request.targetTrait !== undefined && !this.requireKernelEngine().browserRuns(request.targetTrait)) return;
-        this.hostDispatchSink?.(this.browserDispatchItem(orbitalName, request, response));
-      },
+    if (request.targetTrait !== undefined) {
+      this.completionRuns.set(request, {
+        orbital: orbitalName,
+        traitName: request.targetTrait,
+        event: request.event,
+        ...(request.payload !== undefined ? { payload: request.payload } : {}),
+        ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+      });
+    }
+    void this.processOrbitalEvent(orbitalName, request).catch(
       (error: Error) => effectLog.error('deferred-outcome:failed', { orbitalName, event: request.event, trait: request.targetTrait, error: error.message }),
     );
   }
 
-  /** A deferred outcome for the tab that asked is what that browser is told of it: the kernel's client view and completion payload (EXEC-DIST-8, EXEC-QUEUE-10). */
-  private browserDispatchItem(orbitalName: string, request: EventRequest, response: EventResponse): HostDispatchItem {
-    if (request.clientId === undefined) return { orbitalName, request, response };
-    const engine = this.requireKernelEngine();
-    const payload = request.targetTrait === undefined ? request.payload : engine.browserCompletionPayload(request.targetTrait, request.payload);
-    const { payload: _held, ...rest } = request;
-    return { orbitalName, request: payload === undefined ? rest : { ...rest, payload }, response: engine.clientView(response), originClientId: request.clientId };
-  }
-
-  /**
-   * A tick-stamped dispatch is a latest-state broadcast (T6): the kernel coalesces it with the others of the window
-   * (newest per origin client, orbital and event) and says how long the window stays open; this host only runs
-   * the timer.
-   */
-  private queueTickRelay(orbitalName: string, request: EventRequest): void {
-    const engine = this.requireKernelEngine();
-    const window = engine.relayTick(orbitalName, request);
-    if (window === undefined) return;
-    const timer = setTimeout(() => this.flushTickRelay(), window);
-    // Never hold a Node process open for the relay.
-    if (typeof timer === 'object' && typeof timer.unref === 'function') timer.unref();
-    this.tickRelayTimer = timer;
-  }
-
-  private flushTickRelay(): void {
-    this.tickRelayTimer = null;
-    const engine = this.kernelEngine;
-    if (engine === null) return;
-    for (const item of engine.flushTickRelay()) this.publishLiveItem({ ...item, target: 'peers' });
-  }
 
   /**
    * `reference` resolved for the identity bound to `clientId`'s session (none: the anonymous viewer) against the store as it is now: the rows that still match its query and that identity's `@read`, in the reference's order, `total` re-counted. The kernel resolves through its server
@@ -994,25 +990,18 @@ export class OrbitalServerRuntime {
     caller: { orbital: string; trait: string },
     user: UserContext | undefined,
     message: (payload: EventPayload) => void = () => {},
-    assertReentry?: () => void,
   ): ServiceHostPorts {
     return {
       caller,
       message,
       inputs: () => this.listExternalInputs(),
       readableEntities: () => this.kernelEngine?.readableEntities() ?? [],
-      dispatchInput: (orbital, request) => {
-        assertReentry?.();
-        return this.dispatchExternalInput(orbital, request);
-      },
+      dispatchInput: (orbital, request) => this.dispatchExternalInput(orbital, request),
       read: async (entity) => {
         return this.requireKernelEngine().readRows(entity, await this.persistence.list(entity), user);
       },
       supportsDispatchStream: true,
-      dispatchRequest: (orbital, request, input, stream, wire) => {
-        assertReentry?.();
-        return this.dispatchEventRequest(orbital, request, input, stream, wire);
-      },
+      dispatchRequest: (orbital, request, input, stream, wire) => this.dispatchEventRequest(orbital, request, input, stream, wire),
       deliverInbound: (name, delivery) => this.deliverInbound(name, delivery),
       resolveRows: (reference, clientId) => this.resolveRows(reference, clientId),
     };
@@ -1020,8 +1009,8 @@ export class OrbitalServerRuntime {
 
   /**
    * A `program/dispatch` event request, as the events route (or with `input`, the inputs route) runs it: the
-   * runs as the session's identity, never a viewer the request names. An unknown orbital is `ORBITAL_NOT_FOUND`, an undeclared
-   * locale `LOCALE_NOT_DECLARED`; an inbound-only event and an undeclared input are the routes' refusals.
+   * runs as the session's identity, never a viewer the request names. The kernel's refusal (an unknown orbital, an undeclared
+   * locale) answers with its own code and status; an inbound-only event and an undeclared input are the routes' refusals.
    */
   async dispatchEventRequest(
     orbital: string,
@@ -1040,24 +1029,26 @@ export class OrbitalServerRuntime {
         ...(stream ? { streamItems: [...streamItems, { type: 'complete', data: response, timestamp: Date.now() }] } : {}),
       };
     };
-    if ((await this.resolveRegisteredOrbital(orbital)) === undefined) {
-      return { ok: false, error: `Orbital not found: ${orbital}`, code: 'ORBITAL_NOT_FOUND', status: 404 };
-    }
     if (input) {
-      if (request.targetTrait === undefined) {
-        return { ok: false, error: 'program/dispatch: an input request names its trait', code: 'NO_TRAIT', status: 400 };
+      try {
+        return answer(await this.dispatchInputRequest(orbital, {
+          event: request.event,
+          ...(request.targetTrait !== undefined ? { targetTrait: request.targetTrait } : {}),
+          payload: request.payload ?? {},
+          ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+        }, onPush));
+      } catch (error) {
+        const failure = error instanceof Error ? error : new Error(String(error));
+        return { ok: false, error: failure.message, ...refusalOf(failure) };
       }
-      const response = await this.dispatchExternalInput(orbital, {
-        targetTrait: request.targetTrait,
-        event: request.event,
-        ...(request.payload !== undefined ? { payload: request.payload } : {}),
-        ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
-      }, onPush);
-      return answer(response);
     }
-    const response = await this.processOrbitalEvent(orbital, request, onPush, 'client');
-    if (response.rejections?.[0]?.code === 'locale-not-declared') {
-      return { ok: false, error: response.error ?? 'the locale is not declared', code: 'LOCALE_NOT_DECLARED', status: 400 };
+    let response: EventResponse;
+    try {
+      response = await this.runOrbitalEvent(orbital, request, onPush, { input: false, wire, client: true });
+    } catch (error) {
+      const failure = error instanceof Error ? error : new Error(String(error));
+      xOrbitalLog.error('dispatchEventRequest:error', { orbital, event: request.event, entityId: request.entityId, error: failure.message });
+      return { ok: false, error: failure.message, ...refusalOf(failure) };
     }
     return answer(response);
   }
@@ -1067,7 +1058,22 @@ export class OrbitalServerRuntime {
     request: ExternalInputRequest,
     onPush?: (item: PushItem) => void,
   ): Promise<EventResponse> {
-    return dispatchDeclaredInput(await this.contractEngine(), orbitalName, request, (orbital, req) => this.processOrbitalEvent(orbital, req, onPush));
+    if (this.kernelEngine === null) {
+      const verdict = (await this.contractEngine()).admitInput(orbitalName, request);
+      return 'refused' in verdict ? verdict.refused : this.dispatchInputRequest(orbitalName, verdict.admitted, onPush);
+    }
+    return this.dispatchInputRequest(orbitalName, {
+      event: request.event,
+      targetTrait: request.targetTrait,
+      payload: request.payload ?? {},
+      ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+      ...(request.askedUnder !== undefined ? { askedUnder: request.askedUnder } : {}),
+    }, onPush);
+  }
+
+  /** An input request run on the kernel with `input` set: the kernel admits only a declared external input and refuses the rest (a refusal throws). */
+  private async dispatchInputRequest(orbital: string, request: EventRequest, onPush?: (item: PushItem) => void): Promise<EventResponse> {
+    return this.runOrbitalEvent(orbital, request, onPush, { input: true, wire: false });
   }
 
   /**
@@ -1082,7 +1088,6 @@ export class OrbitalServerRuntime {
     orbitalName: string,
     request: EventRequest,
     onPush?: (item: PushItem) => void,
-    channel: 'program' | 'client' = 'program',
   ): Promise<EventResponse> {
     // Gap 4 (Almadar_Rabit_V3_Deepseek_Gaps.md #4): this whole body used to
     // have no top-level error boundary, so a throw deep in an effect
@@ -1091,31 +1096,7 @@ export class OrbitalServerRuntime {
     // and reuse the same failure shape already returned above for
     // "orbital not found" / payload-validation failures.
     try {
-    // Wire substrate effect handlers before any effect runs.
-    await this.ensureProgramHandlers();
-
-    const registered = await this.resolveRegisteredOrbital(orbitalName);
-    if (!registered) {
-      return {
-        success: false,
-        transitioned: false,
-        states: {},
-        emittedEvents: [],
-        error: `Orbital not found: ${orbitalName}`,
-      };
-    }
-
-    const response = await this.evaluateForOrbital(registered, request, onPush, channel);
-
-    // T6: a tick-stamped dispatch is a latest-state broadcast — queue it for
-    // coalesced snapshot relay to other tabs. Local processing above is
-    // unchanged (guards/persists still run); only the cross-tab fan-out is
-    // lossy.
-    if (request.tick !== undefined && this.liveBroadcastSink !== null) {
-      this.queueTickRelay(orbitalName, request);
-    }
-
-    return response;
+      return await this.runOrbitalEvent(orbitalName, request, onPush);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       xOrbitalLog.error('processOrbitalEvent:error', {
@@ -1134,17 +1115,40 @@ export class OrbitalServerRuntime {
     }
   }
 
+  /** One request run on the kernel; a failure throws, for a caller that answers it by its own rule. */
+  private async runOrbitalEvent(
+    orbitalName: string,
+    request: EventRequest,
+    onPush?: (item: PushItem) => void,
+    caller: KernelRequestCaller = { input: false, wire: false },
+  ): Promise<EventResponse> {
+    // Wire substrate effect handlers before any effect runs.
+    await this.ensureProgramHandlers();
+
+    await this.resolveRegisteredOrbital(orbitalName);
+
+    const response = await this.evaluateForOrbital(orbitalName, request, onPush, caller);
+
+    // T6: a tick-stamped dispatch is a latest-state broadcast: the kernel coalesces it into its relay window (newest
+    // per origin client, orbital and event), whose close is the next wake it names.
+    if (request.tick !== undefined && this.liveBroadcastSink !== null) {
+      this.requireKernelEngine().relayTick(orbitalName, request, performance.now());
+    }
+    this.armWake();
+
+    return response;
+  }
+
   /**
    * One request evaluated on the kernel, which orders it among every other (EXEC-CONC-2), then its emits relayed
    * to the host sinks.
    */
   private async evaluateForOrbital(
-    registered: RegisteredOrbital,
+    orbitalName: string,
     request: EventRequest,
     onPush?: (item: PushItem) => void,
-    channel: 'program' | 'client' = 'program',
+    caller: KernelRequestCaller = { input: false, wire: false },
   ): Promise<EventResponse> {
-    const orbitalName = registered.schema.name;
     // Trace every server-side event entry. If the runtime path is
     // re-firing render-ui during a typing session, the smoking gun
     // appears here: a `processOrbitalEvent:enter` line per keystroke
@@ -1188,13 +1192,13 @@ export class OrbitalServerRuntime {
     // composition). Leaving on-page listeners to the client left this
     // host's held state stale (G-RUNTIME-042).
     const response = await evaluateOnKernel(
-      { engine: this.requireKernelEngine(), orbital: registered.schema.name, channel, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type === 'event' || item.type === 'effect') onPush(item); } } : {}) },
+      { engine: this.requireKernelEngine(), orbital: orbitalName, caller, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type === 'event' || item.type === 'effect') onPush(item); } } : {}) },
       request,
       request.locale,
     );
 
     // The kernel's cascade already crosses orbitals: there is nothing for the host to relay.
-    this.publishKernelResponse(response, undefined, request.clientId);
+    this.publishKernelResponse(response, undefined, request.clientId, this.completionRuns.get(request));
     return response;
   }
 
@@ -1202,16 +1206,15 @@ export class OrbitalServerRuntime {
    * Feed the host sinks from a kernel response: the kernel answers a dispatch whole, so each emit reaches the
    * event bus (the public firehose) and `onPush` once the dispatch is done, in the order the response carries them.
    */
-  private publishKernelResponse(response: EventResponse, onPush: ((item: PushItem) => void) | undefined, originClientId?: string): void {
+  private publishKernelResponse(response: EventResponse, onPush: ((item: PushItem) => void) | undefined, originClientId?: string, completion?: KernelHostRan): void {
     for (const emitted of response.emittedEvents) {
       this.eventBus.emit(emitted.event, emitted.payload, emitted.source, eventRouteKey(emitted.event, emitted.source?.eventId));
-      if (emitted.source?.persistSuccess === true) {
-        const { persistSuccess: _mark, ...source } = emitted.source;
-        this.publishLiveItem({ event: emitted.event, ...(emitted.payload !== undefined ? { payload: emitted.payload } : {}), source, ...(originClientId !== undefined ? { originClientId } : {}), target: 'peers' });
-      }
       onPush?.({ type: 'event', data: emitted });
     }
     for (const { effect } of response.clientEffectsByTrait ?? []) onPush?.({ type: 'effect', data: effect });
+    const engine = this.requireKernelEngine();
+    const items = completion === undefined ? engine.liveItems(response, originClientId) : engine.liveItemsOfCompletion(completion, response, originClientId);
+    for (const item of items) this.publishKernelItem(item);
   }
 
   /** This app's in-flight keyed `call-service`s, shared by every transition it runs (`cancel-call`). */

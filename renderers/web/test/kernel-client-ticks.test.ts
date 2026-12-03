@@ -4,6 +4,7 @@ import { createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-
 import { createKernelClient } from '../src/lib/kernel-client';
 import { NO_CIRCUIT } from '../src/lib/circuit-surface';
 import type { KernelInstance } from '../src/lib/kernel-wire';
+import { kernelPlans } from './kernel-plan-stub';
 
 interface Ticks {
   count: number;
@@ -14,12 +15,12 @@ function tickingKernel(ticks: Ticks, mountsTicks: number): KernelInstance {
   const refuse = (): never => { throw new Error('not used by this test'); };
   return {
     dispatch: refuse, installGpu: refuse, dispatchHeld: refuse, dropHeldPayload: refuse,
-    dispatchMount: refuse, openFlight: refuse, foldInOrder: refuse, nextFold: () => undefined, endFlight: () => true, heldReleased: () => '[]', blobsReleased: () => '[]', foldBase: refuse,
-    statefulLeg: refuse, reseedLeg: refuse, mount: refuse,
+    dispatchMount: refuse, openFlight: refuse, foldInOrder: refuse, nextFold: () => undefined, endFlight: () => true, heldReleased: () => '[]', blobsReleased: () => '[]',
+    statefulLeg: refuse, ...kernelPlans(refuse), mount: refuse,
     enter: () => { ticks.count = mountsTicks; return JSON.stringify({ seeds: [], left: [] }); },
     leave: refuse, leaveMount: refuse, registerLazy: refuse, deliverEmitToListeners: refuse, deliverOriginEmit: refuse,
     getState: () => 'idle', dispatchMode: () => JSON.stringify('hybridClientOnly'), hostDispatchMode: refuse,
-    restore: refuse, framesSince: () => JSON.stringify({ from: 0, to: 0, ops: [] }), tick: refuse,
+    restore: refuse, framesSince: () => JSON.stringify({ from: 0, to: 0, ops: [] }), framesResync: () => undefined, tick: refuse,
     frame: () => { ticks.frames += 1; return undefined; },
     framePause: () => undefined, frameResume: () => undefined, tickCount: () => ticks.count,
     sessionTheme: () => undefined, sessionLocale: () => undefined, seedLocale: () => false, seedIdentity: () => false, sessionIdentity: () => undefined, traitConfig: refuse, setViewerLocale: refuse, setHostFansOut: refuse, setRecordEntityAfter: refuse, setHopEffects: refuse, setTraceOn: () => undefined,

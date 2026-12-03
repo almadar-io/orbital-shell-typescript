@@ -36,7 +36,7 @@ const hostReady: Promise<BrowserHost> = kernelReady.then((kernel) => {
     kernel,
     tabs,
     os: createFetchOsHost(fetch),
-    gpu: new kernel.GpuHost(),
+    gpu: { host: new kernel.GpuHost(), Server: kernel.Server },
     ...(secretPorts !== undefined ? { secretPorts } : {}),
     onDevice: { model: promptModel, ...(embedder !== undefined ? { embedder } : {}) },
   });

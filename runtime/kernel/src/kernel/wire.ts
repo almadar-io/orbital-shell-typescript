@@ -23,7 +23,7 @@ export type {
   SubstrateFailureWire,
 } from '@almadar/core/kernel-wire';
 
-/** The wasm `GpuHost` (orbital-wasm): the browser's GPU answerer, installed into a kernel `Server` with `installGpu`. */
+/** The wasm `GpuHost` (orbital-wasm): the browser's GPU answerer, installed into a kernel `Server` with `installGpu` (`KernelGpuServerHandle`). */
 export interface KernelGpuHost {
   closeAll(): void;
 }
@@ -101,20 +101,16 @@ export type KernelCanvas3DFactory = (canvas: HTMLCanvasElement) => Promise<Kerne
 
 /** The `Server` class of `@almadar/kernel` (wasm-bindgen), as the runtime uses it. */
 export interface KernelServerHandle {
-  /** Install the GPU answerer: the server then holds every `gpu/` ask, and the host answers it by ticket. */
-  installGpu(gpu: KernelGpuHost): void;
-  /** Answer the held `gpu` ask `ticket`: the `IoAnswerWire` JSON to reply with. A deferred completion reaches `completed` as `HeldGpuCompletion` JSON, or `null`. */
-  answerGpu(ticket: number, completed: (completionJson: string) => void): Promise<string>;
   /** Drop a held completion payload no request will start. */
   dropHeldPayload(ticket: number): boolean;
   start(orbital: string, requestJson: string): string;
-  /** A client's request (an events route): the kernel admits only an event the client side can produce or a declared input (G-CROSS-959). */
-  startClient(orbital: string, requestJson: string): string;
+  /** `start` for a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request, `client` came through a client's door; the kernel refuses what it refuses. */
+  startAs(orbital: string, requestJson: string, input: boolean, wire: boolean, client: boolean): string;
   resume(flight: number, repliesJson: string): string;
   /** The oldest request the kernel queued, started now the lane is free: a `NextWire` as JSON, or `null`. */
   next(): string;
   /** Whether `flight` is a dispatch parked holding the lane. */
-  holdsLane(flight: number): boolean;
+  holdsProcess(flight: number): boolean;
   /** A live stream of `client`'s session opened (EXEC-DIST-9); answers the id that closes it. */
   openSessionStream(client: string): number;
   /** The live stream `id` dropped; the kernel frees its session once all have dropped and it is quiet. */
@@ -122,9 +118,26 @@ export interface KernelServerHandle {
   dispatchStream(): string;
   /** Whether a live item reaches `clientId`'s session: addressed to it and admitted by `@read` for the identity that session bound. */
   liveItemDelivered(itemJson: string, clientId?: string): boolean;
+  /** The live items an `EventResponse` makes for the connection `clientId`: `LiveBroadcastItem[]` as JSON. */
+  liveItems(responseJson: string, clientId?: string): string;
+  /** One live message of a running `call-service`, stamped by the kernel as its calling trait `traitName`: `LiveBroadcastItem` as JSON. */
+  liveMessageItem(traitName: string, event: string, payloadJson: string, clientId?: string): string;
+  /** `liveItems` for a deferred completion (`ranJson`: `{ orbital?, traitName, event, payload?, entityId }`). */
+  liveItemsCompletion(ranJson: string, responseJson: string, clientId?: string): string;
+  /** The `program/live` frame of one item, as JSON. */
+  liveFrame(itemJson: string): string;
+  /** Open a live stream of `client`, resumed after the frame id `since` names (EXEC-DIST-9); answers the id it is read and closed with. While it is open the client's session lives; its frames stay with the session record across streams. */
+  openLiveStream(client: string, since?: string): number;
+  /** The next frame of live stream `id` (the `program/live` frame with its `id`) as JSON, or `null`. */
+  liveStreamNext(id: number): string;
+  closeLiveStream(id: number): boolean;
+  /** Publish a `LiveBroadcastItem` to the clients' live windows; answers the ids of the open live streams with a frame to read, as JSON. */
+  livePublish(itemJson: string): string;
   /** A row-set reference resolved through the host-answered store for the identity `clientId`'s session bound (the anonymous viewer with none); a `ResolveProgressWire` as JSON. */
   resolveRows(refJson: string, clientId?: string): string;
   resumeResolve(flight: number, repliesJson: string): string;
+  /** `onReady` runs once a resolve flight that awaited no host request has the reply it is parked on (the kernel's wake); `false` when no resolve waits as `flight`. */
+  resolveReady(flight: number, onReady: () => void): boolean;
   abandon(flight: number): boolean;
   /** `OsGrants::allows` over the grants the registered program declares; `requirementJson` is an `OsRequirement`. */
   osAllows(requirementJson: string, orbital?: string): boolean;
@@ -159,15 +172,15 @@ export interface KernelServerHandle {
   unmountClient(client: string, orbital: string, traitsJson: string): void;
   /** `client` is gone: everything it mounted is released. */
   releaseClient(client: string): void;
-  /** Queue the tick-stamped request (an `EventRequest` as JSON) of `orbital` for the coalesced peer relay: the window length in ms as JSON when it opened one, else `null`. */
-  relayTick(orbital: string, requestJson: string): string;
+  /** Queue the tick-stamped request (an `EventRequest` as JSON) of `orbital`, at monotonic `nowMs`, for the coalesced peer relay; `false` when it carries no tick. The window's items come out of `wake`. */
+  relayTick(orbital: string, requestJson: string, nowMs: number): boolean;
   setTickRelayInterval(intervalMs: number): void;
-  /** Every queued relay item (`LiveBroadcastItem[]` as JSON); the window closes. */
-  flushTickRelay(): string;
   /** Whether the program declares any tick. */
   declaresTicks(): boolean;
-  /** One pass of the kernel's tick clock at monotonic `nowMs`: the `(trait, tick)` pairs due that this server runs, keyed by orbital, as `FiredByOrbital` JSON. */
-  tickPass(nowMs: number): string;
+  /** One wake of the kernel's clock at monotonic `nowMs`, as `Wake` JSON: the ticks due by orbital, the relayed items whose window closed, and the next wake. */
+  wake(nowMs: number): string;
+  /** How long after monotonic `nowMs` the host wakes the clock next; absent while nothing is ever due. */
+  nextWakeInMs(nowMs: number): number | null | undefined;
   tickPause(): void;
   tickResume(): void;
   tickPaused(): boolean;
@@ -179,6 +192,17 @@ export interface KernelServerHandle {
   fork(): KernelServerHandle;
   forkProgram(programJson: string): KernelServerHandle;
   free(): void;
+}
+
+/** The wasm module's `Server`, which holds `gpu/` asks for an installed answerer; the native add-on's has no GPU. */
+export interface KernelGpuServerHandle extends KernelServerHandle {
+  /** Install the GPU answerer: the server then holds every `gpu/` ask, and the host answers it by ticket. */
+  installGpu(gpu: KernelGpuHost): void;
+  /** Answer the held `gpu` ask `ticket`: the `IoAnswerWire` JSON to reply with. A deferred completion reaches `completed` as `HeldGpuCompletion` JSON, or `null`. */
+  answerGpu(ticket: number, completed: (completionJson: string) => void): Promise<string>;
+  /** A fork keeps the answerer installed. */
+  fork(): KernelGpuServerHandle;
+  forkProgram(programJson: string): KernelGpuServerHandle;
 }
 
 /** The native add-on's `OsHost` (`orbital-core`'s `os_host`): `os/` asks answered in Rust under the grants of the `server` handle given. */
@@ -204,6 +228,11 @@ export interface NativeOsHostClass {
 export interface KernelServerClass {
   /** `lazyDir`: the folder the program's `uses lazy` files sit beside; the kernel loads each on the first dispatch that reaches it (EXEC-LOAD-2). */
   new (resolvedSchemaJson: string, lazyDir?: string): KernelServerHandle;
+}
+
+/** The wasm module's `Server` constructor. */
+export interface KernelGpuServerClass {
+  new (resolvedSchemaJson: string, lazyDir?: string): KernelGpuServerHandle;
 }
 
 /** An initialised `@almadar/kernel` module: what `OrbitalServerRuntime({ engine: 'kernel' })` is handed. */

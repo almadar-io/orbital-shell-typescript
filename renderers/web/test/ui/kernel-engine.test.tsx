@@ -78,25 +78,59 @@ describe('KernelEngineProvider', () => {
     const loader = vi.fn(() => KERNEL_ENGINE.loadModule());
     const wrapper = ({ children }: { children: React.ReactNode }) => <KernelEngineProvider loader={loader}>{children}</KernelEngineProvider>;
     const { result } = renderHook(() => useKernelEngine(), { wrapper });
+    await waitFor(() => expect(result.current).not.toBeNull());
     await result.current?.loadModule();
     await result.current?.loadModule();
     expect(loader).toHaveBeenCalledTimes(1);
   });
+
+  it('renders its children only once the kernel it loads is installed, since render reads the evaluator', async () => {
+    let resolve: (module: KernelModule) => void = () => undefined;
+    const loader = vi.fn(() => new Promise<KernelModule>((done) => { resolve = done; }));
+    const render = vi.fn(() => kernelEvaluator());
+    const wrapper = ({ children }: { children: React.ReactNode }) => <KernelEngineProvider loader={loader} opening="opening">{children}</KernelEngineProvider>;
+    const { result } = renderHook(() => render(), { wrapper });
+    expect(render).not.toHaveBeenCalled();
+    expect(loader).toHaveBeenCalledTimes(1);
+    const module = await KERNEL_ENGINE.loadModule();
+    await act(async () => { resolve(module); });
+    await waitFor(() => expect(result.current).toBe(kernelEvaluator()));
+  });
+
+  it('control: a loader that fails is thrown to the nearest error boundary, never rendered past', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failure = new Error('no kernel module');
+    const loader = vi.fn(() => Promise.reject(failure));
+    const caught = vi.fn();
+    class Boundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+      state = { failed: false };
+      static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+      componentDidCatch(error: Error): void { caught(error); }
+      render(): React.ReactNode { return this.state.failed ? null : this.props.children; }
+    }
+    const child = vi.fn(() => null);
+    const wrapper = ({ children }: { children: React.ReactNode }) => <Boundary><KernelEngineProvider loader={loader}>{children}</KernelEngineProvider></Boundary>;
+    renderHook(() => child(), { wrapper });
+    await waitFor(() => expect(caught).toHaveBeenCalledWith(failure));
+    expect(child).not.toHaveBeenCalled();
+    quiet.mockRestore();
+  });
 });
 
 describeKernel('an isolated kernel engine (a guest\'s own instance, G-ORBITAL-WASM-009)', () => {
-  const provided = () => {
+  const provided = async () => {
     const loader = vi.fn(() => KERNEL_ENGINE.loadModule());
     const gpu = vi.fn((module: KernelModule) => new module.GpuHost());
     const wrapper = ({ children }: { children: React.ReactNode }) => <KernelEngineProvider loader={loader} gpu={gpu}>{children}</KernelEngineProvider>;
     const { result } = renderHook(() => useKernelEngine(), { wrapper });
+    await waitFor(() => expect(result.current).not.toBeNull());
     const engine = result.current;
     if (engine === null) throw new Error('the provider supplies an engine');
     return { engine, loader, gpu };
   };
 
   it('loads a new instance of the module, its own memory, and loads the parent once', async () => {
-    const { engine, loader } = provided();
+    const { engine, loader } = await provided();
     const parent = await engine.loadModule();
     const isolated = engine.isolated();
     const own = await isolated.loadModule();
@@ -108,7 +142,7 @@ describeKernel('an isolated kernel engine (a guest\'s own instance, G-ORBITAL-WA
   });
 
   it('leaves the evaluator every render reads on the parent\'s instance', async () => {
-    const { engine } = provided();
+    const { engine } = await provided();
     await engine.loadModule();
     const evaluator = kernelEvaluator();
     await engine.isolated().loadModule();
@@ -116,7 +150,7 @@ describeKernel('an isolated kernel engine (a guest\'s own instance, G-ORBITAL-WA
   });
 
   it('makes its GPU answerer from its own module, as its kernels install only their own', async () => {
-    const { engine, gpu } = provided();
+    const { engine, gpu } = await provided();
     const isolated = engine.isolated();
     const own = await isolated.loadModule();
     isolated.gpu?.();
@@ -127,7 +161,7 @@ describeKernel('an isolated kernel engine (a guest\'s own instance, G-ORBITAL-WA
   });
 
   it('runs a circuit on the isolated instance', async () => {
-    const { engine } = provided();
+    const { engine } = await provided();
     const isolated = engine.isolated();
     const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', [['set', '@entity.score', 1]]), engine: isolated }));
     await circuitReady(result);

@@ -1295,6 +1295,7 @@
   "aria.annotatedMedia": "وسائط للمراجعة",
   "aria.annotatedTimeline": "الخط الزمني للتعليقات",
   "aria.selectComment": "تحديد التعليق {{n}}",
+  "form.timePlaceholder": "HH:MM",
   "dataList.replyOne": "رد واحد",
   "dataList.replyOther": "{{count}} ردود"
 }
