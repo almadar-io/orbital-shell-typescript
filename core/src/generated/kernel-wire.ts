@@ -119,9 +119,9 @@ callsitePayload?: EventPayload,
  */
 repaint?: RepaintReason, };
 
-export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" };
+export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, };
 
-export type ClientOut = { "kind": "register", program: JsonObject, } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "done", input: number, responses: Array<EventResponse>, } | { "kind": "failed", input: number, message: string, } | { "kind": "nextWake", inMs: number | null, };
+export type ClientOut = { "kind": "register", program: JsonObject, } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "done", input: number, responses: Array<EventResponse>, } | { "kind": "failed", input: number, message: string, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" };
 
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
