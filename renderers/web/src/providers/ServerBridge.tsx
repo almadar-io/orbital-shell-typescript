@@ -21,6 +21,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { OrbitalSchema } from '@almadar/core';
+import type { LegAnswer } from '@almadar/core/kernel-wire';
 import type { EventTransport, AccessTokenProvider } from '../index';
 import { kernelRefusalOf } from '../lib/kernel-refusal';
 import { createHttpTransport as createRuntimeHttpTransport } from '@almadar/shell-runtime/client/EventTransport';
@@ -28,7 +29,7 @@ import { createHttpTransport as createRuntimeHttpTransport } from '@almadar/shel
 // `EventTransport` (plan P5, `docs/Almadar_Runtime_Stateless_Stateful_PLAN.md`
 // §4.2) is the ONE owner of the HTTP request/response leg. This provider is
 // a thin context around it — register/unregister lifecycle + `connected` +
-// `carriesCircuitState` — not a second transport implementation and not a
+// the register answer — not a second transport implementation and not a
 // second event-evaluation composition. Sending an event, folding its
 // response, and re-fanning cascade events are ALL `@almadar/ui`'s client
 // role now (`hooks/circuit/useCircuitKernel.ts`'s kernel client):
@@ -43,16 +44,9 @@ import { createHttpTransport as createRuntimeHttpTransport } from '@almadar/shel
 
 export interface ServerBridgeContextValue {
   connected: boolean;
-  /**
-   * From the transport's `register()` result
-   * (`EventTransportRegisterResult.carriesCircuitState`, `@almadar/runtime`):
-   * `true` = the stateless topology (a posted leg must carry
-   * `traits`/`entityByTrait`), `false` = the server (or an in-process
-   * evaluator) holds circuit state itself.
-   */
-  carriesCircuitState: boolean;
-  /** `register()` has resolved, so `carriesCircuitState` is the transport's
-   *  real topology rather than the pre-register guess. */
+  /** The host's register reply as it came (`EventTransportRegisterResult.answer`), which the client kernel reads; absent until `register()` resolves. */
+  registered: LegAnswer | undefined;
+  /** `register()` has resolved, so `registered` is the host's answer. */
   topologyKnown: boolean;
   /** The ONE transport this bridge manages the register/unregister
    *  lifecycle for — `useCircuitKernel` dispatches through it directly. */
@@ -85,12 +79,13 @@ export function useServerBridge(): ServerBridgeContextValue {
   if (!ctx) {
     return {
       connected: false,
-      carriesCircuitState: false,
+      registered: undefined,
       topologyKnown: false,
       transport: {
-        async register() { return { success: false, carriesCircuitState: false }; },
+        async register() { return { success: false, answer: { kind: 'unreachable', message: 'useServerBridge: no ServerBridgeProvider in the component tree' } }; },
         async unregister() {},
         async send() { throw new Error('useServerBridge: no ServerBridgeProvider in the component tree'); },
+        async post() { return { kind: 'unreachable', message: 'useServerBridge: no ServerBridgeProvider in the component tree' }; },
       },
     };
   }
@@ -136,7 +131,7 @@ export function ServerBridgeProvider({
   }
 
   const [connected, setConnected] = useState(false);
-  const [carriesCircuitState, setCarriesCircuitState] = useState(false);
+  const [registered, setRegistered] = useState<LegAnswer | undefined>(undefined);
   const [topologyKnown, setTopologyKnown] = useState(false);
 
   // Resolve the transport: custom takes precedence (only one is set per the
@@ -161,7 +156,7 @@ export function ServerBridgeProvider({
   // Register on mount, unregister on unmount. `useCircuitKernel` dispatches
   // through `transport` directly (post/fold/push-ingress all live in the
   // client role now) — this effect owns only the register/unregister
-  // lifecycle + the `connected`/`carriesCircuitState` facts.
+  // lifecycle + the `connected`/`registered` facts.
   useEffect(() => {
     if (!schema) return;
 
@@ -169,7 +164,7 @@ export function ServerBridgeProvider({
     registerSchema().then((result) => {
       if (cancelled) return;
       setConnected(result.success);
-      setCarriesCircuitState(result.carriesCircuitState);
+      setRegistered(result.answer);
       setTopologyKnown(true);
     });
 
@@ -177,12 +172,13 @@ export function ServerBridgeProvider({
       cancelled = true;
       setConnected(false);
       setTopologyKnown(false);
+      setRegistered(undefined);
       unregisterSchema();
     };
   }, [schema, registerSchema, unregisterSchema]);
 
   return (
-    <ServerBridgeContext.Provider value={{ connected, carriesCircuitState, topologyKnown, transport }}>
+    <ServerBridgeContext.Provider value={{ connected, registered, topologyKnown, transport }}>
       {children}
     </ServerBridgeContext.Provider>
   );

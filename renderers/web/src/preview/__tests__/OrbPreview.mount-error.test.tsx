@@ -9,7 +9,7 @@ import { render, screen } from '@testing-library/react';
 import { TRAIT_MOUNT_ERROR_TESTID, type OrbitalSchema, type Trait } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
 import type { ServerBridgeTransport } from '../../providers/ServerBridge';
-import { TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
+import { TransportStatusError, registeredInProcess } from '@almadar/shell-runtime/client/EventTransport';
 import { TEST_TYPE_CONTRACT_VERSION } from '../../test-support/kernel-engine';
 
 const footer: Trait = {
@@ -68,10 +68,10 @@ function schemaWithServerRows(): OrbitalSchema {
 
 function refusing(status: number, body: string): ServerBridgeTransport {
   return {
-    register: async () => ({ success: true, carriesCircuitState: true }),
+    register: async () => ({ success: true, answer: registeredInProcess(true) }),
     unregister: async () => undefined,
     send: async () => { throw new TransportStatusError(status, body); },
-    subscribe: () => () => undefined,
+    post: async () => ({ kind: 'answered', status, body }),
   };
 }
 

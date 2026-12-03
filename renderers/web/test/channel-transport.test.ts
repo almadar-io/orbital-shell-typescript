@@ -3,9 +3,9 @@
 // serves any EventTransport (here an in-process one) on the channel.
 import { describe, it, expect } from 'vitest';
 import { noSessionEnd } from '../src/test-support/refusal.js';
-import type { EmittedEvent, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
+import type { EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
 import { createChannelTransport, holdUntilServed, serveChannel, type ChannelMessage, type TransportChannel } from '@almadar/shell-runtime/client/channel-transport';
-import { createInProcessTransport, type PushTarget } from '@almadar/shell-runtime/client/EventTransport';
+import { createInProcessTransport, type FeedSink } from '@almadar/shell-runtime/client/EventTransport';
 
 function pair(): [TransportChannel, TransportChannel] {
   const a: Array<(m: ChannelMessage) => void> = [];
@@ -30,10 +30,24 @@ function host(handle: (orbital: string, req: EventRequest) => Promise<EventRespo
 
 const ok = (event: string): EventResponse => ({ success: true, transitioned: true, states: { T: event }, emittedEvents: [] });
 
+function feedRecorder(): { sink: FeedSink; opened: number; frames: string[] } {
+  const seen = { opened: 0, frames: [] as string[] };
+  return Object.assign(seen, {
+    sink: {
+      opened: () => { seen.opened += 1; },
+      closed: () => undefined,
+      frame: (_id: string | undefined, data: string) => { seen.frames.push(data); },
+    },
+  });
+}
+
 describe('channel transport', () => {
   it('register confirms the host holds the program and owns its state', async () => {
     const { view } = host(async () => ok('x'));
-    expect(await view.register(schema)).toEqual({ success: true, carriesCircuitState: false });
+    expect(await view.register(schema)).toEqual({
+      success: true,
+      answer: { kind: 'answered', status: 200, body: JSON.stringify({ success: true, topology: 'stateful' }) },
+    });
   });
 
   it('control: registering a program the host does not hold fails', async () => {
@@ -57,46 +71,51 @@ describe('channel transport', () => {
     expect(res.error).toBe('boom');
   });
 
-  it('host pushes reach every subscribed view until it unsubscribes', async () => {
+  it('post answers the host response as the raw leg reply', async () => {
+    const { view } = host(async (_o, req) => ok(req.event));
+    expect(await view.post('O', { event: 'A', payload: {} })).toEqual({ kind: 'answered', status: 200, body: JSON.stringify(ok('A')) });
+  });
+
+  it('host pushes reach an open feed as bus frames until it closes', async () => {
     const { view, served } = host(async () => ok('x'));
-    const got: Array<{ emitted: EmittedEvent; target: PushTarget }> = [];
-    const stop = view.subscribe?.((emitted, target) => got.push({ emitted, target }));
+    const feed = feedRecorder();
+    const stop = view.openFeed?.(undefined, {}, feed.sink);
+    expect(feed.opened).toBe(1);
     served.push({ event: 'ITEM_SEEN', payload: { id: 1 } }, 'peers');
     await new Promise((r) => setTimeout(r, 0));
     stop?.();
     served.push({ event: 'ITEM_SEEN', payload: { id: 2 } }, 'peers');
     await new Promise((r) => setTimeout(r, 0));
-    expect(got).toEqual([{ emitted: { event: 'ITEM_SEEN', payload: { id: 1 } }, target: 'peers' }]);
+    expect(feed.frames.map((f) => JSON.parse(f))).toEqual([{ type: 'bus', event: 'ITEM_SEEN', payload: { id: 1 }, target: 'peers' }]);
   });
 });
 
 describe('channel transport: a host that runs the whole program', () => {
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  it('a view hears the results of dispatches the host ran on its own, until it unsubscribes', async () => {
+  it('a view hears the results of dispatches the host ran on its own as dispatch frames, until the feed closes', async () => {
     const { view, served } = host(async () => ok('x'));
-    const heard: Array<{ orbital: string; event: string; states: Record<string, string> }> = [];
-    const stop = view.subscribeHostDispatches?.((orbital, request, response) => heard.push({ orbital, event: request.event, states: response.states }));
+    const feed = feedRecorder();
+    const stop = view.openFeed?.(undefined, {}, feed.sink);
     served.pushDispatch('Feed', { event: 'ITEM_SEEN', targetTrait: 'Watch', payload: {} }, ok('seen'));
     await flush();
-    expect(heard).toEqual([{ orbital: 'Feed', event: 'ITEM_SEEN', states: { T: 'seen' } }]);
+    expect(feed.frames.map((f) => JSON.parse(f))).toEqual([
+      { type: 'dispatch', orbitalName: 'Feed', request: { event: 'ITEM_SEEN', targetTrait: 'Watch', payload: {} }, response: ok('seen') },
+    ]);
     stop?.();
     served.pushDispatch('Feed', { event: 'ITEM_SEEN', targetTrait: 'Watch', payload: {} }, ok('again'));
     await flush();
-    expect(heard).toHaveLength(1);
+    expect(feed.frames).toHaveLength(1);
   });
 
-  it('control: an event push is not a host dispatch, and a host dispatch is not an event push', async () => {
+  it('control: an event push is a bus frame and a host dispatch is a dispatch frame', async () => {
     const { view, served } = host(async () => ok('x'));
-    const dispatches: string[] = [];
-    const pushes: string[] = [];
-    view.subscribeHostDispatches?.((_o, request) => dispatches.push(request.event));
-    view.subscribe?.((emitted) => pushes.push(emitted.event));
+    const feed = feedRecorder();
+    view.openFeed?.(undefined, {}, feed.sink);
     served.push({ event: 'PUSHED', payload: {} }, 'peers');
     served.pushDispatch('Feed', { event: 'RAN', payload: {} }, ok('x'));
     await flush();
-    expect(dispatches).toEqual(['RAN']);
-    expect(pushes).toEqual(['PUSHED']);
+    expect(feed.frames.map((f) => JSON.parse(f).type)).toEqual(['bus', 'dispatch']);
   });
 
   it('a view says whether its host keeps the browser store, as its creator declared', () => {

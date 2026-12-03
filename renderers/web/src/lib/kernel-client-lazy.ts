@@ -7,42 +7,44 @@
  */
 import type { KernelClient, KernelClientOptions } from './kernel-client';
 
+type KernelClientModule = typeof import('./kernel-client');
+
+let fetched: KernelClientModule | undefined;
+
 export function createLazyKernelClient(opts: KernelClientOptions): KernelClient {
-  let loaded: KernelClient | undefined;
-  const client = import('./kernel-client').then((m) => (loaded = m.createKernelClient(opts)));
+  // Once the chunk is here a client is made at once, so a page's successor client takes over its views in the same commit.
+  let loaded: KernelClient | undefined = fetched?.createKernelClient(opts);
+  const client = loaded !== undefined
+    ? Promise.resolve(loaded)
+    : import('./kernel-client').then((m) => {
+      fetched = m;
+      return (loaded = m.createKernelClient(opts));
+    });
   client.catch(() => undefined);
+  const hold = (start: (c: KernelClient) => () => void): () => void => {
+    if (loaded !== undefined) return start(loaded);
+    let stop: (() => void) | undefined;
+    let stopped = false;
+    void client.then((c) => { if (!stopped) stop = start(c); });
+    return () => { stopped = true; stop?.(); };
+  };
   return {
     store: opts.store,
     dispatch: (request, hooks) => client.then((c) => c.dispatch(request, hooks)),
-    dispatchProgress: (request) => client.then((c) => c.dispatchProgress(request)),
-    foldHostDispatch: (request, response, orbital) => client.then((c) => c.foldHostDispatch(request, response, orbital)),
-    deliverEmit: (emitted, hostRan) => client.then((c) => c.deliverEmit(emitted, hostRan)),
-    deliverToListeners: (emitted) => client.then((c) => c.deliverToListeners(emitted)),
-    deliverOriginEmit: (emitted) => client.then((c) => c.deliverOriginEmit(emitted)),
     dispatchMount: (seeds, hooks, base) => client.then((c) => c.dispatchMount(seeds, hooks, base)),
     routeMounts: (routePath) => client.then((c) => c.routeMounts(routePath)),
     pageCircuit: (page, route) => client.then((c) => c.pageCircuit(page, route)),
     enter: (routePath, mountKey, traits) => client.then((c) => c.enter(routePath, mountKey, traits)),
     leave: () => client.then((c) => c.leave()),
-    frame: (nowMs) => client.then((c) => c.frame(nowMs)),
-    startFrames: (onFrame, schedule) => {
-      let stop: (() => void) | undefined;
-      let stopped = false;
-      void client.then((c) => { if (!stopped) stop = c.startFrames(onFrame, schedule); });
-      return () => { stopped = true; stop?.(); };
-    },
-    framePause: () => loaded?.framePause(),
-    frameResume: () => loaded?.frameResume(),
+    emit: (emitted, onResponse) => client.then((c) => c.emit(emitted, onResponse)),
+    viewerLocale: (locale) => client.then((c) => c.viewerLocale(locale)),
+    startFrames: (onFrame) => hold((c) => c.startFrames(onFrame)),
+    feed: (onFolded) => hold((c) => c.feed(onFolded)),
     traitState: (traitName) => loaded?.traitState(traitName),
     sessionTheme: () => loaded?.sessionTheme(),
     sessionLocale: () => loaded?.sessionLocale(),
     traitConfig: (traitName) => loaded?.traitConfig(traitName),
     traitSurface: (traitName) => loaded?.traitSurface(traitName),
-    traceStream: (traits, onItem, cost) => {
-      let stop: (() => void) | undefined;
-      let stopped = false;
-      void client.then((c) => { if (!stopped) stop = c.traceStream(traits, onItem, cost); });
-      return () => { stopped = true; stop?.(); };
-    },
+    traceStream: (traits, onItem, cost) => hold((c) => c.traceStream(traits, onItem, cost)),
   };
 }

@@ -67,6 +67,17 @@ export class BlobTable {
     return { answer, handed: ids };
   }
 
+  /** A framed answer for the kernel to read: its head as sent, and the ids of this table its blob markers name, in marker order. */
+  keepFramed(body: Uint8Array): { head: Uint8Array; handed: number[] } {
+    const { head, blobs } = unframe(body);
+    const handed = blobs.map((bytes) => {
+      const id = this.next++;
+      this.blobs.set(id, bytes);
+      return id;
+    });
+    return { head, handed };
+  }
+
   /** The bytes of blob `id`. */
   bytes(id: number): Uint8Array {
     const bytes = this.blobs.get(id);

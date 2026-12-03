@@ -53,9 +53,9 @@ function delayedRegisterStatelessTransport(s: OrbitalSchema, sends: Array<{ regi
       registered = true;
       return result;
     },
-    async send(orbital, request) {
+    async post(orbital, request) {
       sends.push({ registered, request });
-      return base.send(orbital, request);
+      return base.post(orbital, request);
     },
   };
 }

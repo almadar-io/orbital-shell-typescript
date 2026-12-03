@@ -6,7 +6,6 @@
  */
 import type { EventResponse } from '@almadar/core';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
-import type { LocalFoldKernel } from './client-kernel.js';
 import type { CircuitStore } from './circuit-store.js';
 import type { TransitionObserver } from './trait-types.js';
 
@@ -46,20 +45,4 @@ export function traceResponse(observer: TransitionObserver | undefined, response
       ...(hop.observed !== undefined ? { observed: hop.observed } : {}),
     });
   }
-}
-
-export interface LocalFoldOptions {
-  store: CircuitStore;
-  framesSince: FramesSince;
-  observer?: TransitionObserver;
-}
-
-export function createLocalFold(opts: LocalFoldOptions): LocalFoldKernel {
-  return {
-    foldLocalResponse: async (response, traceHops, notify) => {
-      if (traceHops) traceResponse(opts.observer, response);
-      paintResponse(opts.store, opts.framesSince, response);
-      if (notify) opts.store.notify();
-    },
-  };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createChannelTransport, serveChannel, type ChannelMessage, type TransportChannel } from '../src/client/channel-transport.js';
 import { isJsonObject, type JsonValue } from '@almadar/core';
 import { SESSION_ENDED } from '@almadar/core/kernel-wire';
-import { SessionEndedError, TransportStatusError, createHttpTransport, type EventTransport, type RefusalReader } from '../src/client/EventTransport.js';
+import { SessionEndedError, TransportStatusError, createHttpTransport, registeredInProcess, type EventTransport, type RefusalReader } from '../src/client/EventTransport.js';
 
 const refusalOf: RefusalReader = (_status, body) => {
   try {
@@ -34,7 +34,7 @@ function pair(): { view: TransportChannel; host: TransportChannel } {
 function hostedBy(send: EventTransport['send']): EventTransport {
   const { view, host } = pair();
   const transport: EventTransport = {
-    register: async () => ({ success: true, carriesCircuitState: false }),
+    register: async () => ({ success: true, answer: registeredInProcess(false) }),
     unregister: async () => undefined,
     send,
   };

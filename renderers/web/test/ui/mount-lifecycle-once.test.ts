@@ -6,7 +6,7 @@ import { machineReady } from '../../src/test-support/circuit';
 import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import type { EventPayload, EventResponse, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
-import type { EventTransport, EventTransportRegisterResult, HostDispatchListener } from '../../src';
+import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type FeedSink, type LegReply } from '../../src';
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
 const WITH_INIT = ['Header', 'Detail', 'Sidebar'];
@@ -144,9 +144,9 @@ describe('useTraitStateMachine — once-per-mount lifecycle', () => {
 class LiveTransport implements EventTransport {
   open = 0;
   opened = 0;
-  private dispatches: HostDispatchListener[] = [];
+  private sinks: FeedSink[] = [];
   register(): Promise<EventTransportRegisterResult> {
-    return Promise.resolve({ success: true, carriesCircuitState: false });
+    return Promise.resolve({ success: true, answer: registeredInProcess(false) });
   }
   unregister(): Promise<void> {
     return Promise.resolve();
@@ -154,12 +154,18 @@ class LiveTransport implements EventTransport {
   send(): Promise<EventResponse> {
     return Promise.resolve({ success: true, transitioned: false, states: {}, emittedEvents: [] });
   }
-  subscribe(): () => void {
-    return this.hold();
+  post(): Promise<LegReply> {
+    return replyOf(this.send());
   }
-  subscribeHostDispatches(onDispatch: HostDispatchListener): () => void {
-    this.dispatches.push(onDispatch);
-    return this.hold();
+  openFeed(_since: string | undefined, _params: Record<string, string>, sink: FeedSink): () => void {
+    this.sinks.push(sink);
+    this.open += 1;
+    this.opened += 1;
+    sink.opened();
+    return () => {
+      this.open -= 1;
+      this.sinks = this.sinks.filter((held) => held !== sink);
+    };
   }
   /** The host ran `trait`'s INIT on its own and painted `main`. */
   hostDispatch(trait: string): void {
@@ -170,12 +176,8 @@ class LiveTransport implements EventTransport {
       emittedEvents: [],
       clientEffectsByTrait: [{ traitName: trait, effect: ['render-ui', 'main', { type: 'box' }] }],
     };
-    for (const onDispatch of this.dispatches) onDispatch('PageOrbital', { event: 'INIT', targetTrait: trait }, response);
-  }
-  private hold(): () => void {
-    this.open += 1;
-    this.opened += 1;
-    return () => { this.open -= 1; };
+    const frame = JSON.stringify({ type: 'dispatch', orbitalName: 'PageOrbital', request: { event: 'INIT', targetTrait: trait }, response });
+    for (const sink of this.sinks) sink.frame(undefined, frame);
   }
 }
 
@@ -193,23 +195,24 @@ function mountLive(transport: LiveTransport) {
 }
 
 describe('useTraitStateMachine — the live stream outlives a page change', () => {
-  it('a page change keeps the push subscriptions it opened at mount, never closing them', async () => {
+  it('a page change keeps the one live stream it opened at mount, never closing it', async () => {
     const transport = new LiveTransport();
     const { hook } = mountLive(transport);
     await machineReady(hook.result);
-    expect(transport.open).toBe(2);
+    await vi.waitFor(() => expect(transport.open).toBe(1));
     hook.rerender({ mountKey: 'PageB' });
     await machineReady(hook.result);
-    expect(transport.open).toBe(2);
-    expect(transport.opened).toBe(2);
+    expect(transport.open).toBe(1);
+    expect(transport.opened).toBe(1);
   });
 
-  it('control: unmounting the view closes both subscriptions', async () => {
+  it('control: unmounting the view closes the stream', async () => {
     const transport = new LiveTransport();
     const { hook } = mountLive(transport);
     await machineReady(hook.result);
+    await vi.waitFor(() => expect(transport.open).toBe(1));
     hook.unmount();
-    expect(transport.open).toBe(0);
+    await vi.waitFor(() => expect(transport.open).toBe(0));
   });
 
   it('a host dispatch after a page change is judged against the page now shown', async () => {

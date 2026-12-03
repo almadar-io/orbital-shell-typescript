@@ -7,7 +7,7 @@
 import type { EmittedEvent, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
 import { SESSION_ENDED } from '@almadar/core/kernel-wire';
 import { SessionEndedError, TransportStatusError } from './EventTransport.js';
-import type { EventTransport, HostDispatchListener, PushTarget, RefusalReader } from './EventTransport.js';
+import type { EventTransport, LegReply, PushTarget, RefusalReader } from './EventTransport.js';
 
 /** A refusal the host's transport threw, carried across the channel with its status and code. */
 export interface ChannelRefusal {
@@ -80,7 +80,8 @@ export function createChannelTransport(channel: TransportChannel, options: Chann
     async register(schema: OrbitalSchema) {
       const reply = await request((id) => ({ almadarChannel: 'register', id, schemaName: schema.name }));
       const held = reply.almadarChannel === 'registered' && reply.held;
-      return { success: held, carriesCircuitState: false };
+      // The worker holds the program's circuit state, so it declares the stateful topology.
+      return { success: held, answer: { kind: 'answered', status: 200, body: JSON.stringify({ success: held, topology: 'stateful' }) } };
     },
     async unregister() {
       pending.clear();
@@ -93,23 +94,36 @@ export function createChannelTransport(channel: TransportChannel, options: Chann
       if (reply.refusal !== undefined) throw rebuildRefusal(reply.refusal, options.refusalOf);
       return reply.response;
     },
-    subscribe(onPush) {
-      return channel.onMessage((message) => {
-        if (message.almadarChannel === 'push') onPush(message.emitted, message.target);
-      });
+    async post(orbitalName, req): Promise<LegReply> {
+      const reply = await request((id) => ({ almadarChannel: 'send', id, orbitalName, request: req }));
+      if (reply.almadarChannel !== 'reply') {
+        return { kind: 'answered', status: 200, body: JSON.stringify({ success: false, transitioned: false, states: {}, emittedEvents: [], error: 'The host answered out of protocol' }) };
+      }
+      if (reply.refusal !== undefined) return { kind: 'answered', status: reply.refusal.status, body: refusalBody(reply.refusal) };
+      return { kind: 'answered', status: 200, body: JSON.stringify(reply.response) };
     },
-    subscribeHostDispatches(onDispatch: HostDispatchListener) {
-      return channel.onMessage((message) => {
-        if (message.almadarChannel === 'dispatched') onDispatch(message.orbitalName, message.request, message.response);
+    openFeed(_since, _params, sink) {
+      const stop = channel.onMessage((message) => {
+        if (message.almadarChannel === 'push') {
+          sink.frame(undefined, JSON.stringify({ type: 'bus', event: message.emitted.event, payload: message.emitted.payload, source: message.emitted.source, target: message.target }));
+        } else if (message.almadarChannel === 'dispatched') {
+          sink.frame(undefined, JSON.stringify({ type: 'dispatch', orbitalName: message.orbitalName, request: message.request, response: message.response }));
+        }
       });
+      sink.opened();
+      return stop;
     },
   };
 }
 
+function refusalBody(refusal: ChannelRefusal): string {
+  return JSON.stringify({ error: refusal.error, ...(refusal.code !== undefined ? { code: refusal.code } : {}) });
+}
+
 function rebuildRefusal(refusal: ChannelRefusal, refusalOf: RefusalReader): Error {
-  const read = refusalOf(refusal.status, JSON.stringify({ error: refusal.error, ...(refusal.code !== undefined ? { code: refusal.code } : {}) }));
+  const read = refusalOf(refusal.status, refusalBody(refusal));
   if (read.ended !== undefined) return new SessionEndedError(read.ended);
-  return new TransportStatusError(refusal.status, JSON.stringify({ error: refusal.error, ...(refusal.code !== undefined ? { code: refusal.code } : {}) }));
+  return new TransportStatusError(refusal.status, refusalBody(refusal));
 }
 
 function refusalOf(err: Error): ChannelRefusal | undefined {

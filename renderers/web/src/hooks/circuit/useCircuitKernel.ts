@@ -33,7 +33,8 @@ import type {
 import { mintUlid } from '@almadar/core';
 import { createMemoryCircuitStore, type CircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 import type { ClientKernel, ClientKernelOutcome } from '@almadar/shell-runtime/client/client-kernel';
-import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
+import { registeredInProcess, type EventTransport } from '@almadar/shell-runtime/client/EventTransport';
+import type { LegAnswer } from '@almadar/core/kernel-wire';
 import { writeDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { TransitionObserver } from '@almadar/shell-runtime/client/trait-types';
 import { createLocalStoreTransport, createResidenceTransport, localStorePersistence, nativeMemoryPersistence, openLocalKernel } from '../../runtime';
@@ -83,13 +84,9 @@ export interface UseCircuitKernelOptions {
   stamp?: ProgramStamp;
   /** Caller-owned transport (server bridge, or a custom in-process one). */
   transport?: EventTransport;
-  /** From the transport's `register()` result — `true` = the stateless
-   *  topology (a posted leg must carry `traits`/`entityByTrait`). */
-  carriesCircuitState?: boolean;
-  /** `true` while the transport's topology is still unknown (its `register()`
-   *  is pending): dispatches are held, then released in order onto the
-   *  kernel built for the confirmed topology — a post made on the guess
-   *  goes out in the wrong shape. */
+  /** The host's register reply (`EventTransportRegisterResult.answer`); absent: the in-process stateful answer. */
+  registered?: LegAnswer;
+  /** `true` while the transport's `register()` is pending: the kernel's register ask is answered once it resolves. */
   awaitTopology?: boolean;
   /** Offline-preview persistence layer (plan G7). */
   persistence?: PersistenceAdapter;
@@ -276,18 +273,19 @@ export function useCircuitKernel(
     [baseTransport],
   );
 
-  // The transport's topology, confirmed once its register() settles: the
-  // kernel paints every local arm at once and holds only its posts on this.
-  const topology = useMemo(() => {
-    let resolve: (t: { carriesCircuitState: boolean }) => void = () => undefined;
-    const promise = new Promise<{ carriesCircuitState: boolean }>((r) => { resolve = r; });
+  // The host's register reply, answered to the kernel's register ask once register() settles; with no transport there is no host.
+  const registered = useMemo(() => {
+    let resolve: (answer: LegAnswer) => void = () => undefined;
+    const promise = new Promise<LegAnswer>((r) => { resolve = r; });
     return { promise, resolve };
   }, [effectiveTransport]);
   const awaitTopology = options.awaitTopology === true;
-  const confirmedCarries = options.carriesCircuitState ?? false;
+  const confirmed = options.registered;
+  // A browser store's transport is built once its entities are read: a declared store is a host from the first render.
+  const hosted = options.transport !== undefined || options.persistence !== undefined || options.browserStore !== undefined;
   useEffect(() => {
-    if (!awaitTopology) topology.resolve({ carriesCircuitState: confirmedCarries });
-  }, [awaitTopology, confirmedCarries, topology]);
+    if (!awaitTopology) registered.resolve(confirmed ?? (hosted ? registeredInProcess(false) : { kind: 'noHost' }));
+  }, [awaitTopology, confirmed, registered, hosted]);
 
   // A transition the client paints locally resolves `i18n/t` in the page's locale, as the server leg does.
   const viewerLocale = i18n?.locale;
@@ -297,23 +295,26 @@ export function useCircuitKernel(
     if (current === undefined) throw new Error('kv: the page has no locale');
     return current;
   }, []);
-  useEffect(() => {
-    if (viewerLocale === undefined) return;
-    void kernelInstance.then((k) => k.setViewerLocale(viewerLocale));
-  }, [kernelInstance, viewerLocale]);
   const makeGpu = options.engine.gpu;
+  const clock = options.engine.clock;
   const gpu = useMemo(() => (makeGpu === undefined ? undefined : kernelInstance.then(() => makeGpu())), [kernelInstance, makeGpu]);
   const kernelClient = useMemo<KernelClient>(() => createLazyKernelClient({
     instance: kernelInstance,
     store,
     traitIndex,
-    topology: topology.promise,
+    registered: registered.promise,
+    clientId: getTabClientId(),
+    ...(clock !== undefined ? { clock } : {}),
     ...(options.observer !== undefined ? { observer: options.observer } : {}),
     ...(effectiveTransport !== undefined ? { transport: effectiveTransport } : {}),
     ...(gpu !== undefined ? { gpu } : {}),
     // The kv store reads the page's locale per ask, so a locale switch keeps this client (and its local legs) open.
     ...(orbitalName !== '' && hasLocale ? { kvStore: { app: orbitalName, locale: pageKvLocale } } : {}),
-  }), [kernelInstance, store, traitIndex, topology, effectiveTransport, options.observer, gpu, orbitalName, hasLocale, pageKvLocale]);
+  }), [kernelInstance, store, traitIndex, registered, clock, effectiveTransport, options.observer, gpu, orbitalName, hasLocale, pageKvLocale]);
+  useEffect(() => {
+    if (viewerLocale === undefined) return;
+    kernelClient.viewerLocale(viewerLocale).catch((err: Error) => log.error('locale:refused', { locale: viewerLocale, error: err.message }));
+  }, [kernelClient, viewerLocale]);
   const rawKernel: ClientKernel = kernelClient;
 
   // Stamp the per-tab clientId and the viewer's locale onto every dispatch
@@ -330,11 +331,6 @@ export function useCircuitKernel(
       store: rawKernel.store,
       dispatch: (request, hooks) => rawKernel.dispatch(stamp(request), hooks),
       dispatchMount: (seeds, hooks, base = {}) => rawKernel.dispatchMount(seeds, hooks, stamp(base)),
-      dispatchProgress: (request: import('@almadar/core').EventRequest) => rawKernel.dispatchProgress(stamp(request)),
-      foldHostDispatch: (request, response, orbital) => rawKernel.foldHostDispatch(request, response, orbital),
-      deliverEmit: (emitted, hostRan) => rawKernel.deliverEmit(emitted, hostRan),
-      deliverToListeners: (emitted) => rawKernel.deliverToListeners(emitted),
-      deliverOriginEmit: (emitted) => rawKernel.deliverOriginEmit(emitted),
     };
   }, [rawKernel, locale]);
 

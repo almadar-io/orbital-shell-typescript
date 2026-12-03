@@ -15,50 +15,26 @@
  * @packageDocumentation
  */
 
-import type { RefusalWire } from '@almadar/core/kernel-wire';
+import type { LegAnswer, RefusalWire } from '@almadar/core/kernel-wire';
+import type { JsonValue } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 import { blobs, FRAMED_MEDIA_TYPE, markHanded } from '../kernel/blobs.js';
 import {
   OrbitalRegisterResponseSchema,
   RowQueryPageSchema,
-  type EmittedEvent,
   type EventRequest,
   type EventResponse,
   type OrbitalSchema,
   type RowQueryPage,
   type RowSetRef,
-  type ServerTopology,
 } from '@almadar/core';
 
 const log = createLogger('almadar:runtime:event-transport');
 
-// ============================================================================
-// Topology → carriesCircuitState
-// ============================================================================
-
-
-/**
- * `true` = stateless topology: the server holds no circuit state between
- * requests, so every `send()` request must carry `traits`/`entityByTrait`.
- * `false` = the server (or an in-process evaluator) holds the state itself.
- *
- * Derivation mirrors `@almadar/ui`'s `ServerBridgeProvider` EXACTLY
- * (`providers/ServerBridge.tsx`, both the initial-state fallback and the
- * post-register `.then` callback — the same mapping was duplicated at two
- * call sites there, which is the `stateSource` string-branching this port
- * retires): `'stateful'` → false, `'stateless'` OR an absent/undeclared
- * topology (older servers) → true. An absent topology defaulting to
- * "stateless" is the ui's existing assumption, carried over unchanged, not
- * a new judgment call made here.
- */
-export function deriveCarriesCircuitState(topology: ServerTopology | undefined): boolean {
-  return topology !== 'stateful';
-}
-
 export interface EventTransportRegisterResult {
   success: boolean;
-  /** See `deriveCarriesCircuitState`. Computed once here, not re-derived by callers. */
-  carriesCircuitState: boolean;
+  /** The host's register reply as it came, for the client kernel to read (`ClientIn.registered`). */
+  answer: LegAnswer;
 }
 
 // ============================================================================
@@ -72,12 +48,24 @@ export interface EventTransportRegisterResult {
  */
 export type PushTarget = 'peers' | 'origin';
 
+/** A posted leg's reply as it came: its text, a framed body's head with the blob ids kept for it (EXEC-DIST-16b), or no reply. */
+export type LegReply = Exclude<LegAnswer, { kind: 'noHost' }> | { kind: 'framed'; status: number; head: Uint8Array; handed: number[] };
+
+/** What one live stream reports: it opened, it closed (`refused` when it could not open), and each frame's id and data as sent. */
+export interface FeedSink {
+  opened(): void;
+  closed(refused: boolean): void;
+  frame(id: string | undefined, data: string): void;
+}
+
 export interface EventTransport {
   /** Register a schema with the transport's target (server, or an in-process evaluator). */
   register(schema: OrbitalSchema): Promise<EventTransportRegisterResult>;
   unregister(): Promise<void>;
   /** Play one event through the orbital named `orbitalName`. */
   send(orbitalName: string, request: EventRequest): Promise<EventResponse>;
+  /** Post one leg a client kernel planned and answer the reply raw: the kernel reads it. */
+  post(orbitalName: string, request: EventRequest): Promise<LegReply>;
   /**
    * A row-set reference resolved by the host that holds the rows, for the viewer the transport is signed in as (the
    * host applies `@read`): the rows that still match, in the reference's order. Absent when the transport has no
@@ -85,30 +73,31 @@ export interface EventTransport {
    */
   resolveRows?(reference: RowSetRef): Promise<RowQueryPage>;
   /**
-   * Subscribe to server-pushed cascade events (e.g. another client's
-   * persist-envelope emits, Almadar_Live_Push.md). Absent when the
-   * transport has no server to push from (in-process). `params` augments
-   * the push channel's query string (e.g. a caller-supplied per-tab
-   * `clientId` for the server's origin-exclusion) — the transport itself
-   * carries no notion of "tab identity", that is a client-role concern
-   * (plan P4).
+   * Open one live stream for the client `params` addresses, resuming after frame `since`; answers its close. Absent
+   * when the transport has no host to push from (in-process). The client kernel decides when to open, reopen and close.
    */
-  subscribe?(onPush: (emitted: EmittedEvent, target: PushTarget) => void, params?: Record<string, string>): () => void;
+  openFeed?(since: string | undefined, params: Record<string, string>, sink: FeedSink): () => void;
   /**
    * The host runs the whole program, browser-stored entities included (an extension's worker): a
    * view of it keeps no browser store of its own and sends every leg to the host.
    */
   readonly hostsBrowserStore?: boolean;
-  /**
-   * Hear the results of dispatches the host ran without any view asking (a declared input, a
-   * follow-on call's outcome), so an open view shows them. The view applies the result; it never
-   * runs the dispatch again. `params` addresses this view on a push channel, as for `subscribe`.
-   */
-  subscribeHostDispatches?(onDispatch: HostDispatchListener, params?: Record<string, string>): () => void;
 }
 
-/** A dispatch the host ran on its own, with its result. */
-export type HostDispatchListener = (orbitalName: string, request: EventRequest, response: EventResponse) => void;
+/** A leg's reply when a transport answers with the response itself: the response as the host would have sent it, or its refusal. */
+export async function replyOf(sent: Promise<EventResponse>): Promise<LegReply> {
+  try {
+    return { kind: 'answered', status: 200, body: JSON.stringify(await sent) };
+  } catch (err) {
+    if (err instanceof TransportStatusError) return { kind: 'answered', status: err.status, body: err.bodyText };
+    return { kind: 'unreachable', message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** The register reply of a transport whose host answers in process: the topology it declares. */
+export function registeredInProcess(carriesCircuitState: boolean): LegAnswer {
+  return { kind: 'answered', status: 200, body: JSON.stringify({ success: true, topology: carriesCircuitState ? 'stateless' : 'stateful' }) };
+}
 
 // ============================================================================
 // HTTP transport
@@ -139,34 +128,6 @@ function deriveEventsUrl(serverUrl: string): string {
   const trimmed = serverUrl.replace(/\/+$/, '');
   const apiRoot = trimmed.replace(/\/[^/]*$/, '');
   return `${apiRoot}/events`;
-}
-
-/** Push message shape on the `/api/events` SSE channel: `bus` entries are cascade events, `dispatch` entries a host-run dispatch's result. */
-interface ServerPushEnvelope {
-  type: string;
-  event?: string;
-  payload?: EmittedEvent['payload'];
-  source?: EmittedEvent['source'];
-  target?: PushTarget;
-  orbitalName?: string;
-  request?: EventRequest;
-  response?: EventResponse;
-}
-
-function isBusPushEnvelope(value: ServerPushEnvelope): value is ServerPushEnvelope & { type: 'bus'; event: string } {
-  return value.type === 'bus' && typeof value.event === 'string';
-}
-
-function isDispatchPushEnvelope(value: ServerPushEnvelope): value is ServerPushEnvelope & { type: 'dispatch'; orbitalName: string; request: EventRequest; response: EventResponse } {
-  return value.type === 'dispatch' && typeof value.orbitalName === 'string' && value.request !== undefined && value.response !== undefined;
-}
-
-interface SharedPushChannel {
-  source: EventSource | undefined;
-  subscribers: Set<(envelope: ServerPushEnvelope) => void>;
-  closed: boolean;
-  paused: boolean;
-  stopWatching?: () => void;
 }
 
 /** Whether the page is away (hidden), and a way to hear it change; a host with no page (no `document`) is never away. */
@@ -201,159 +162,8 @@ export function pagePresence(target: PresenceTarget): PushPresence {
   };
 }
 
-function documentPresence(): PushPresence | undefined {
-  return typeof document === 'undefined' ? undefined : pagePresence(document);
-}
-
-/**
- * How long a page stays away before its push channel closes. An open stream keeps the server instance awake (and billed);
- * the channel reopens when the page is back, resuming after the last applied frame like any reconnect.
- */
-export const AWAY_CLOSE_DELAY_MS = 60_000;
-
 /** `EventSource.readyState` of a connection the browser gave up on (a refused stream is not retried by the browser). */
 const EVENT_SOURCE_CLOSED = 2;
-
-/** How long a ticketed channel waits before it mints a new ticket and reopens. */
-const REOPEN_DELAY_MS = 1000;
-
-/** The longest a channel waits between ticket requests the server refused; the wait doubles from `REOPEN_DELAY_MS`. */
-const REOPEN_MAX_DELAY_MS = 30_000;
-
-/**
- * One shared EventSource per events URL, fanned out to every subscriber.
- * SSE connections are long-lived HTTP: one per subscriber exhausts
- * Chromium's ~6-per-host HTTP/1.1 pool on multi-orbital pages and starves
- * the transport's own dispatch fetches. Moved verbatim from
- * `@almadar/ui`'s `providers/ServerBridge.tsx` (module-scoped there per
- * multi-provider page; same rationale applies to multiple transports
- * pointed at the same server).
- */
-const pushChannels = new Map<string, SharedPushChannel>();
-
-/** A numbered frame's id: `<server boot>-<n>`, numbered per tab; a frame without one is never resumed. */
-interface FrameNumber { boot: string; n: number }
-
-function parseFrameNumber(id: string): FrameNumber | undefined {
-  const dash = id.lastIndexOf('-');
-  if (dash <= 0) return undefined;
-  const n = Number(id.slice(dash + 1));
-  return Number.isInteger(n) ? { boot: id.slice(0, dash), n } : undefined;
-}
-
-/** The last numbered frame each tab applied, per push endpoint (`<events url>|<clientId>`): a reopened channel resumes after it and drops replays. */
-const lastFrameByClient = new Map<string, FrameNumber>();
-
-/**
- * The shared channel for `key`, opened on the URL `resolveUrl` gives. The URL carries a single-use stream ticket, so when the server ends the stream a fresh URL is minted and
- * the channel opens again: the browser will not retry a refused stream.
- */
-function acquirePushChannel(
-  key: string,
-  resolveUrl: () => Promise<string>,
-  resumeKey: string | undefined,
-  subscriber: (envelope: ServerPushEnvelope) => void,
-  presence: PushPresence | undefined = documentPresence(),
-): () => void {
-  let channel = pushChannels.get(key);
-  if (channel === undefined) {
-    const created: SharedPushChannel = { source: undefined, subscribers: new Set(), closed: false, paused: false };
-    let opening = false;
-    let refusedDelay = REOPEN_DELAY_MS;
-    const open = async (): Promise<void> => {
-      if (opening || created.source !== undefined) return;
-      opening = true;
-      let url: string;
-      try {
-        url = await resolveUrl();
-      } catch (err) {
-        log.error('push:open-failed', { error: err instanceof Error ? err.message : String(err), retryInMs: refusedDelay });
-        opening = false;
-        setTimeout(() => {
-          if (!created.closed && !created.paused) void open();
-        }, refusedDelay);
-        refusedDelay = Math.min(refusedDelay * 2, REOPEN_MAX_DELAY_MS);
-        return;
-      }
-      opening = false;
-      refusedDelay = REOPEN_DELAY_MS;
-      if (created.closed || created.paused) return;
-      const source = new EventSource(url);
-      created.source = source;
-      source.onmessage = (ev: MessageEvent<string>) => {
-        let parsed: ServerPushEnvelope;
-        try {
-          parsed = JSON.parse(ev.data) as ServerPushEnvelope;
-        } catch (err) {
-          log.warn('push:parse-failed', { error: err instanceof Error ? err.message : String(err) });
-          return;
-        }
-        const number = ev.lastEventId ? parseFrameNumber(ev.lastEventId) : undefined;
-        if (number !== undefined && resumeKey !== undefined) {
-          const seen = lastFrameByClient.get(resumeKey);
-          if (seen !== undefined && seen.boot === number.boot && number.n <= seen.n) return;
-          lastFrameByClient.set(resumeKey, number);
-        }
-        for (const sub of created.subscribers) sub(parsed);
-      };
-      source.onerror = () => {
-        log.warn('push:connection-error', { channel: key });
-        if (source.readyState === EVENT_SOURCE_CLOSED && !created.closed && created.source === source) {
-          created.source = undefined;
-          setTimeout(() => {
-            if (!created.closed && !created.paused) void open();
-          }, REOPEN_DELAY_MS);
-        }
-      };
-    };
-    let awayTimer: ReturnType<typeof setTimeout> | undefined;
-    const onPresence = (): void => {
-      if (presence === undefined || created.closed) return;
-      if (presence.away()) {
-        if (awayTimer === undefined) {
-          awayTimer = setTimeout(() => {
-            awayTimer = undefined;
-            if (created.closed || !presence.away()) return;
-            created.paused = true;
-            const open = created.source;
-            created.source = undefined;
-            open?.close();
-            log.info('push:paused-away', { channel: key });
-          }, AWAY_CLOSE_DELAY_MS);
-        }
-        return;
-      }
-      if (awayTimer !== undefined) {
-        clearTimeout(awayTimer);
-        awayTimer = undefined;
-      }
-      if (created.paused) {
-        created.paused = false;
-        log.info('push:resumed-present', { channel: key });
-        void open();
-      }
-    };
-    const stopWatching = presence?.onChange(onPresence);
-    created.stopWatching = (): void => {
-      stopWatching?.();
-      if (awayTimer !== undefined) clearTimeout(awayTimer);
-    };
-    pushChannels.set(key, created);
-    void open();
-    if (presence?.away() === true) onPresence();
-    channel = created;
-  }
-  channel.subscribers.add(subscriber);
-  return () => {
-    channel.subscribers.delete(subscriber);
-    if (channel.subscribers.size === 0) {
-      channel.closed = true;
-      channel.stopWatching?.();
-      channel.source?.close();
-      pushChannels.delete(key);
-    }
-  };
-}
 
 /** The host freed this client's session after its live stream dropped: mount again with the frames the client holds (EXEC-DIST-9). */
 export class SessionEndedError extends Error {
@@ -409,8 +219,6 @@ export interface HttpTransportOptions {
    * for servers that inflate request bodies (Express's JSON parser does).
    */
   compressRequests?: boolean;
-  /** Page presence for pausing the push channel while the page is away (hidden); the document's by default, none without a document. */
-  pushPresence?: PushPresence;
 }
 
 /** Bodies below this stay plain: compressing them costs more than it saves. */
@@ -450,45 +258,24 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
   // behavior — orbital names alone are not unique across a catalog.
   let behavior: string | undefined;
 
-  /** One subscriber on this server's shared push channel, addressed by `params`. */
-  const openPushChannel = (params: Record<string, string>, subscriber: (envelope: ServerPushEnvelope) => void): (() => void) => {
-    if (typeof EventSource === 'undefined') return () => {};
-    const eventsUrl = deriveEventsUrl(serverUrl);
-    const resumeKey = params['clientId'] !== undefined ? `${eventsUrl}|${params['clientId']}` : undefined;
-    const withResume = (search: URLSearchParams): string => {
-      const seen = resumeKey !== undefined ? lastFrameByClient.get(resumeKey) : undefined;
-      if (seen !== undefined) search.set('since', `${seen.boot}-${seen.n}`);
-      return `${eventsUrl}?${search.toString()}`;
-    };
-    // A browser EventSource cannot send a header and a token in the URL leaks into logs, so the stream opens with a
-    // single-use ticket minted with the bearer; a ticket is spent by its connection, hence a fresh one per reopen.
-    const key = `${eventsUrl}?${new URLSearchParams(params).toString()}`;
-    // The server mints the ticket for this tab's client session, so it carries the tab's clientId.
-    const mintUrl = params['clientId'] !== undefined ? `${eventsUrl}/ticket?${new URLSearchParams({ clientId: params['clientId'] }).toString()}` : `${eventsUrl}/ticket`;
-    const resolveUrl = async (): Promise<string> => {
-      const reply = await fetchFn(mintUrl, { method: 'POST', headers: await authHeaders(getAccessToken) });
-      if (!reply.ok) throw new Error(`the server refused a stream ticket: ${reply.status}`);
-      const body: { ticket?: string } = await reply.json();
-      if (typeof body.ticket !== 'string' || body.ticket.length === 0) throw new Error('the server sent no stream ticket');
-      return withResume(new URLSearchParams({ ...params, ticket: body.ticket }));
-    };
-    return acquirePushChannel(key, resolveUrl, resumeKey, subscriber, options.pushPresence ?? documentPresence());
-  };
+  const eventPost = (orbitalName: string, request: EventRequest): Promise<Response> => jsonPost(
+    fetchFn,
+    `${serverUrl}/${orbitalName}/events`,
+    request.behavior === undefined && behavior !== undefined ? { ...request, behavior } : request,
+    getAccessToken,
+    compress,
+    `${FRAMED_MEDIA_TYPE}, application/json`,
+  );
+  const framed = (res: Response): boolean => res.ok && (res.headers.get('content-type') ?? '').startsWith(FRAMED_MEDIA_TYPE);
 
-  return {
+  const transport: EventTransport = {
     async register(schema) {
       behavior = schema.name;
+      let res: Response;
+      let text: string;
       try {
-        const res = await jsonPost(fetchFn, `${serverUrl}/register`, { schema }, getAccessToken, compress);
-        const parsed = OrbitalRegisterResponseSchema.safeParse(await res.json());
-        if (!parsed.success) {
-          log.error('register:malformed-response', { issues: JSON.stringify(parsed.error.issues) });
-          return { success: false, carriesCircuitState: deriveCarriesCircuitState(undefined) };
-        }
-        return {
-          success: parsed.data.success,
-          carriesCircuitState: deriveCarriesCircuitState(parsed.data.topology),
-        };
+        res = await jsonPost(fetchFn, `${serverUrl}/register`, { schema }, getAccessToken, compress);
+        text = await res.text();
       } catch (err) {
         // Network-level failure (TypeError from fetch) is expected in
         // standalone playground mode during reload/registration race —
@@ -498,8 +285,24 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
         } else {
           log.error('register:failed', { error: err instanceof Error ? err : String(err) });
         }
-        return { success: false, carriesCircuitState: true };
+        return { success: false, answer: { kind: 'unreachable', message: err instanceof Error ? err.message : String(err) } };
       }
+      const answer: LegAnswer = { kind: 'answered', status: res.status, body: text };
+      let read: JsonValue | undefined;
+      try {
+        read = JSON.parse(text);
+      } catch {
+        read = undefined;
+      }
+      const parsed = OrbitalRegisterResponseSchema.safeParse(read);
+      if (!parsed.success) {
+        log.error('register:malformed-response', { status: res.status, issues: JSON.stringify(parsed.error.issues) });
+        return { success: false, answer };
+      }
+      return {
+        success: parsed.data.success,
+        answer,
+      };
     },
 
     async unregister() {
@@ -511,15 +314,8 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
     },
 
     async send(orbitalName, request) {
-      const res = await jsonPost(
-        fetchFn,
-        `${serverUrl}/${orbitalName}/events`,
-        request.behavior === undefined && behavior !== undefined ? { ...request, behavior } : request,
-        getAccessToken,
-        compress,
-        `${FRAMED_MEDIA_TYPE}, application/json`,
-      );
-      if (res.ok && (res.headers.get('content-type') ?? '').startsWith(FRAMED_MEDIA_TYPE)) {
+      const res = await eventPost(orbitalName, request);
+      if (framed(res)) {
         const { answer, handed } = blobs.readFramed<EventResponse>(new Uint8Array(await res.arrayBuffer()));
         markHanded(answer, handed);
         return answer;
@@ -539,22 +335,63 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
       return body;
     },
 
+    async post(orbitalName, request) {
+      let res: Response;
+      try {
+        res = await eventPost(orbitalName, request);
+        if (framed(res)) return { kind: 'framed', status: res.status, ...blobs.keepFramed(new Uint8Array(await res.arrayBuffer())) };
+        return { kind: 'answered', status: res.status, body: await res.text() };
+      } catch (err) {
+        return { kind: 'unreachable', message: err instanceof Error ? err.message : String(err) };
+      }
+    },
+
     async resolveRows(reference) {
       const res = await jsonPost(fetchFn, `${serverUrl}/resolve-rows`, { ref: reference }, getAccessToken, compress);
       if (!res.ok) throw new TransportStatusError(res.status, await res.text());
       return RowQueryPageSchema.parse(await res.json());
     },
-
-    subscribe(onPush, params = {}) {
-      return openPushChannel(params, (envelope) => {
-        if (isBusPushEnvelope(envelope)) onPush({ event: envelope.event, payload: envelope.payload, source: envelope.source }, envelope.target ?? 'peers');
+  };
+  if (typeof EventSource === 'undefined') return transport;
+  const eventsUrl = deriveEventsUrl(serverUrl);
+  return {
+    ...transport,
+    openFeed(since, params, sink) {
+      let closed = false;
+      let source: EventSource | undefined;
+      // A browser EventSource cannot send a header and a token in the URL leaks into logs, so the stream opens with a
+      // single-use ticket minted with the bearer for this tab's client session.
+      const mintUrl = params['clientId'] !== undefined ? `${eventsUrl}/ticket?${new URLSearchParams({ clientId: params['clientId'] }).toString()}` : `${eventsUrl}/ticket`;
+      const mint = async (): Promise<string> => {
+        const reply = await fetchFn(mintUrl, { method: 'POST', headers: await authHeaders(getAccessToken) });
+        if (!reply.ok) throw new Error(`the server refused a stream ticket: ${reply.status}`);
+        const body: { ticket?: string } = await reply.json();
+        if (typeof body.ticket !== 'string' || body.ticket.length === 0) throw new Error('the server sent no stream ticket');
+        const search = new URLSearchParams({ ...params, ticket: body.ticket });
+        if (since !== undefined) search.set('since', since);
+        return `${eventsUrl}?${search.toString()}`;
+      };
+      mint().then((url) => {
+        if (closed) return;
+        const opened = new EventSource(url);
+        source = opened;
+        opened.onopen = () => sink.opened();
+        opened.onmessage = (ev: MessageEvent<string>) => sink.frame(ev.lastEventId === '' ? undefined : ev.lastEventId, ev.data);
+        opened.onerror = () => {
+          if (opened.readyState !== EVENT_SOURCE_CLOSED || closed || source !== opened) return;
+          source = undefined;
+          log.warn('push:connection-closed', { eventsUrl });
+          sink.closed(false);
+        };
+      }, (err: Error) => {
+        log.error('push:open-failed', { error: err.message });
+        if (!closed) sink.closed(true);
       });
-    },
-
-    subscribeHostDispatches(onDispatch, params = {}) {
-      return openPushChannel(params, (envelope) => {
-        if (isDispatchPushEnvelope(envelope)) onDispatch(envelope.orbitalName, envelope.request, envelope.response);
-      });
+      return () => {
+        closed = true;
+        source?.close();
+        source = undefined;
+      };
     },
   };
 }
@@ -587,7 +424,8 @@ export function createInProcessTransport(evaluate: OrbitalEvaluator, options: In
   return {
     async register(schema) {
       await options.onRegister?.(schema);
-      return { success: true, carriesCircuitState: options.carriesCircuitState ?? false };
+      const carriesCircuitState = options.carriesCircuitState ?? false;
+      return { success: true, answer: registeredInProcess(carriesCircuitState) };
     },
     async unregister() {
       await options.onUnregister?.();
@@ -595,7 +433,8 @@ export function createInProcessTransport(evaluate: OrbitalEvaluator, options: In
     async send(orbitalName, request) {
       return evaluate(orbitalName, request);
     },
+    post: (orbitalName, request) => replyOf(evaluate(orbitalName, request)),
     ...(options.resolveRows !== undefined ? { resolveRows: options.resolveRows } : {}),
-    // No `subscribe` — an in-process transport has no server to push from.
+    // No `openFeed` — an in-process transport has no server to push from.
   };
 }

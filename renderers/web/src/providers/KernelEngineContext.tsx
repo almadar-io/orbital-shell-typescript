@@ -43,7 +43,7 @@ export interface KernelEngineProviderProps extends KernelEngineHost {
 type KernelInstall = { state: 'loading' } | { state: 'installed' } | { state: 'failed'; error: Error };
 
 /** Loads the kernel on mount and renders its children only once the evaluator is installed, since render reads it. */
-export function KernelEngineProvider({ loader, scheduleFrame, os, gpu, canvas3d, sceneCanvas, opening = null, failed, children }: KernelEngineProviderProps): React.ReactElement {
+export function KernelEngineProvider({ loader, clock, os, gpu, canvas3d, sceneCanvas, opening = null, failed, children }: KernelEngineProviderProps): React.ReactElement {
   const { value, ensure } = useMemo(() => {
     let module: Promise<KernelModule> | undefined;
     const ensure = (): Promise<KernelModule> =>
@@ -52,8 +52,8 @@ export function KernelEngineProvider({ loader, scheduleFrame, os, gpu, canvas3d,
         installNativeLanguages();
         return loaded;
       }));
-    return { value: kernelEngine(ensure, { scheduleFrame, os, gpu, canvas3d, sceneCanvas }), ensure };
-  }, [loader, scheduleFrame, os, gpu, canvas3d, sceneCanvas]);
+    return { value: kernelEngine(ensure, { clock, os, gpu, canvas3d, sceneCanvas }), ensure };
+  }, [loader, clock, os, gpu, canvas3d, sceneCanvas]);
   const [install, setInstall] = useState<KernelInstall>({ state: 'loading' });
   useEffect(() => {
     let live = true;

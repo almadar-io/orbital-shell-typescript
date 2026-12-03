@@ -12,8 +12,6 @@ export * from './kernel/host.js';
 export * from '@almadar/shell-runtime/kernel/program-effects';
 export * from './effects/page-facts.js';
 export * from '@almadar/shell-runtime/effects/on-device-model';
-export * from '@almadar/shell-runtime/kernel/frame-applier';
-export * from './kernel/tick-driver.js';
 export * from '@almadar/shell-runtime/loader/schema-loader';
 export * from '@almadar/shell-runtime/loader/lazy-page';
 export * from '@almadar/shell-runtime/credentials/env-vars';
@@ -26,10 +24,10 @@ export { DEFAULT_THEME_KEY, inlineNavItems, appNavItems, sigilThemeKey } from '@
 export { type TraitState, type TransitionObserver, type RollbackCause } from '@almadar/shell-runtime/client/trait-types';
 export { findInitialState, createInitialTraitState, StateBook } from '@almadar/shell-runtime/client/state-book';
 export { type TraitSnapshot, type CircuitStore, type FrameOutcome, createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
-export { type ClientKernelOutcome, type ClientEmitOutcome, type ClientDispatchHooks, type ClientMountHooks, type ClientMountOutcome, type ClientKernel, type LocalFoldKernel } from '@almadar/shell-runtime/client/client-kernel';
-export { paintStates, paintFrames, paintResponse, traceResponse, type FramesSince, type LocalFoldOptions, createLocalFold } from '@almadar/shell-runtime/client/local-fold';
+export { type ClientKernelOutcome, type ClientDispatchHooks, type ClientMountHooks, type ClientMountOutcome, type ClientKernel } from '@almadar/shell-runtime/client/client-kernel';
+export { paintStates, paintFrames, paintResponse, traceResponse, type FramesSince } from '@almadar/shell-runtime/client/local-fold';
 export { kernelRefusalOf } from './lib/kernel-refusal';
-export { deriveCarriesCircuitState, type EventTransportRegisterResult, type PushTarget, type EventTransport, type HostDispatchListener, type AccessTokenProvider, type HttpTransportOptions, COMPRESSED_BODY_MIN_BYTES, encodeJsonBody, createHttpTransport, type OrbitalEvaluator, type InProcessTransportOptions, createInProcessTransport } from '@almadar/shell-runtime/client/EventTransport';
+export { type EventTransportRegisterResult, type PushTarget, type EventTransport, type LegReply, type AccessTokenProvider, type HttpTransportOptions, COMPRESSED_BODY_MIN_BYTES, encodeJsonBody, createHttpTransport, type OrbitalEvaluator, type InProcessTransportOptions, createInProcessTransport, registeredInProcess, replyOf, type FeedSink } from '@almadar/shell-runtime/client/EventTransport';
 export { type ChannelMessage, type TransportChannel, type ChannelTransportOptions, createChannelTransport, type ServedChannel, serveChannel, holdUntilServed } from '@almadar/shell-runtime/client/channel-transport';
 export * from './runtime/index.js';
 

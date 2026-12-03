@@ -1,76 +1,76 @@
 /**
- * The kernel-backed client role: a `ClientKernel` (the surface `useCircuitKernel` hands every hook)
- * whose decisions are the Rust client-role kernel's, run as WebAssembly. A dispatch, a fold, a rollback
- * and a tick frame are `Kernel` calls; this module only moves their results: server legs go out over the
- * provider's transport and come back through `applyServerResponse`, and each response is mirrored into the
- * `CircuitStore` so the hooks that read it (`useEntityBindingSource`, the awaiting registry, the trait
- * machine's `canHandleEvent`) see the kernel's states and rows.
+ * The kernel-backed client role: a `ClientKernel` (the surface `useCircuitKernel` hands every hook) whose decisions are the
+ * Rust client-role kernel's, run as WebAssembly behind its port (P-058 W12). Every dispatch, mount, page entry, tick, live
+ * frame and GPU completion is a message posted into the port; this module answers the port's outs with raw I/O and moves
+ * what it paints into the `CircuitStore`, so the hooks that read it (`useEntityBindingSource`, the awaiting registry, the
+ * trait machine's `canHandleEvent`) see the kernel's states and rows.
  *
  * @packageDocumentation
  */
-import { isJsonObject, type EmittedEvent, type EventPayload, type JsonObject, type JsonValue, type MountSeed, type EventRequest, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
+import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
+import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, LegAnswer, MountedSeed, PageCircuit, TraitSurface } from '@almadar/core/kernel-wire';
+import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import {
-  createLocalFold,
   paintResponse,
   traceResponse,
   type CircuitStore,
-  type ClientDispatchHooks,
-  type ClientEmitOutcome,
   type ClientKernel,
   type ClientKernelOutcome,
   type EventTransport,
-  type FramePostPort,
   type TransitionObserver,
 } from '@almadar/shell-runtime';
-import {
-  createTickDriver,
-  runTickFrame,
-  type TickDriver,
-  type TickFramePorts,
-  type VisibilityPort,
-} from '../kernel/tick-driver';
 import type { CircuitSurface } from './circuit-surface';
-import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
-import { SessionEndedError } from '@almadar/shell-runtime/client/EventTransport';
+import { pagePresence, TransportStatusError, type PushPresence } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
-import type { FrameScheduler } from './kernel-frames';
+import { pageClock, type KernelClock } from './kernel-frames';
 import { getTraitPresence, presenceGroup } from '../core';
-import type { AppliedWire, ClientEffectByTrait, DispatchMode, DispatchWire, Entered, FoldedNextWire, FoldProgressWire, FrameDelta, FramesResync, Left, MountLegWire, MountWire, PageCircuit, PlannedDispatch, ReseedPlan, SessionHeld, TraitSnapshot, TraitSurface } from '@almadar/core/kernel-wire';
+import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { KernelInstance } from './kernel-wire';
 import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
 import { decodeHeldCompletion } from '@almadar/shell-runtime/kernel/decode';
-import { blobs, handedJson } from '@almadar/shell-runtime/kernel/blobs';
+import { blobs } from '@almadar/shell-runtime/kernel/blobs';
 import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 import { createKvWebPort } from '@almadar/shell-browser/kv';
-import { identityKeeper, localeKeeper, seedCachedIdentity, seedCachedLocale } from './identity-cache';
+import { keepIdentity, keepLocale, readKept } from './identity-cache';
 import { kvHostAction, registerHostKv } from './host-actions';
+import { PortDriver, type InputOut, type InputSink, type PortHost } from './kernel-port';
 
 const log = createLogger('almadar:ui:kernel-client');
 
 type MountOutcome = Awaited<ReturnType<ClientKernel['dispatchMount']>>;
 type MountHooks = Parameters<ClientKernel['dispatchMount']>[1];
 type MountBase = Parameters<ClientKernel['dispatchMount']>[2];
-type ServerEffects = NonNullable<ClientKernelOutcome['serverEffects']>;
+
+/** A live frame the kernel folded, with what it painted. */
+export interface FeedOutcome {
+  response: EventResponse;
+  rejections: TransitionRejection[];
+  /** What the frame was: a dispatch the host ran, or a peer's emit; absent for a frame that folded nothing. */
+  item?: FeedFolded;
+  /** The frame's fold failed here. */
+  error?: string;
+}
 
 export interface KernelClient extends ClientKernel {
-  /** One host frame of the kernel's tick clock; each tick's cascade is an outcome. Never waits on the dispatch queue. */
-  frame(nowMs: number): Promise<ClientKernelOutcome[]>;
-  framePause(): void;
-  frameResume(): void;
   /**
-   * Drive the tick clock: one host frame per scheduled frame (`requestAnimationFrame` unless the host gives its own
-   * clock), paused while the document is hidden. The kernel decides which ticks are due; `onFrame` paints the outcomes.
-   * Returns the stop.
+   * Paint the tick clock's outcomes: while a view holds this, the kernel's ticks run (paused while the document is hidden)
+   * and each tick's cascade reaches `onFrame`, its server work's paint as it lands. Returns the stop.
    */
-  startFrames(onFrame: (outcomes: ClientKernelOutcome[]) => void, schedule?: FrameScheduler): () => void;
+  startFrames(onFrame: (outcomes: ClientKernelOutcome[]) => void): () => void;
   /**
    * The page `mountKey` holds `traits`, opened at `routePath` when it has one. The kernel answers the seeds to mount (the
-   * traits not entered yet, a child awaiting its composer left out) and the traits that left; the legs that release those
-   * on their host are posted here. Another key is a new mount: the tick clock runs the ticks of `traits` only.
+   * traits not entered yet, a child awaiting its composer left out) and the traits that left; it posts the legs that release
+   * those. Another key is a new mount: the tick clock runs the ticks of `traits` only.
    */
   enter(routePath: string | undefined, mountKey: string, traits: readonly string[]): Promise<PageEntry>;
-  /** The page closes: every trait it entered leaves, and the legs that release them are posted. */
+  /** The page closes: every trait it entered leaves, and the kernel posts the legs that release them. */
   leave(): Promise<void>;
+  /** An emit raised outside every trait: the kernel runs its source's own arm when the source is a trait here, then every listener. Each response reaches `onResponse` once, an answered leg's as it lands. */
+  emit(emitted: EmittedEvent, onResponse: (response: EventResponse) => void): Promise<void>;
+  /** The viewer's locale for every leg queued from now on; absent, the program's default. */
+  viewerLocale(locale: string | undefined): Promise<void>;
+  /** Hear the live stream while held: the kernel opens it, folds each frame, and hands each fold's paint here. Returns the stop. */
+  feed(onFolded: (outcome: FeedOutcome) => void): () => void;
   /** The kernel's mounts for a client opening `routePath`: the traits to mount and the lifecycle event each runs. */
   routeMounts(routePath: string): Promise<MountSeed[]>;
   /** The kernel's circuit for `page` or `route` (neither: the initial page): the page it resolved, its mounts, and the owner of each trait. */
@@ -105,24 +105,19 @@ export interface KernelClientOptions {
   store: CircuitStore;
   traitIndex: CircuitSurface;
   transport?: EventTransport;
-  /** The transport's confirmed topology: a stateful host is posted legs without the circuit state they carry. */
-  topology: Promise<{ carriesCircuitState: boolean }>;
+  /** The transport's register reply, which the kernel reads for the host's topology. */
+  registered: Promise<LegAnswer>;
   /** Hears every executed hop of every response the kernel produces (the verification timeline). */
   observer?: TransitionObserver;
   /** The GPU answerer installed into the kernel before its first dispatch; absent, a `gpu/` ask answers `unsupported`. */
   gpu?: Promise<KernelGpuHost | undefined>;
   /** The program and locale whose browser kv store (IndexedDB) answers the kernel's `kv/` host asks; absent, they answer `unavailable`. A locale getter is read per ask. */
   kvStore?: { app: string; locale: string | (() => string) };
+  /** The clock the kernel's port runs on; absent, the page's. */
+  clock?: KernelClock;
+  /** This tab's client id, which addresses its live stream. */
+  clientId: string;
 }
-
-const defaultFrameScheduler: FrameScheduler = (callback) => {
-  if (typeof requestAnimationFrame === 'function') {
-    const handle = requestAnimationFrame(callback);
-    return () => cancelAnimationFrame(handle);
-  }
-  const timer = setTimeout(() => callback(performance.now()), 16);
-  return () => clearTimeout(timer);
-};
 
 function parse<T>(text: string): T {
   return JSON.parse(text);
@@ -147,32 +142,6 @@ function readAnswer<T>(k: KernelInstance, text: string): T {
   return held.read<T>(text);
 }
 
-function payloadJson(payload: EventPayload | undefined): string | undefined {
-  return payload === undefined ? undefined : JSON.stringify(payload);
-}
-
-/** One waiting answer: the fold the kernel queued under a ticket (EXEC-CONC-8). */
-interface FoldTurn {
-  ran(applied: AppliedWire): void;
-  failed(error: Error): void;
-}
-
-// The kernel owns the fold queue, so its waiters are kept per kernel: every client over one kernel settles the same tickets.
-const foldTurnsByKernel = new WeakMap<KernelInstance, Map<number, FoldTurn>>();
-
-function foldTurnsOf(k: KernelInstance): Map<number, FoldTurn> {
-  let turns = foldTurnsByKernel.get(k);
-  if (turns === undefined) {
-    turns = new Map();
-    foldTurnsByKernel.set(k, turns);
-  }
-  return turns;
-}
-
-// A route change gives the page a new store over the same kernel; an answer still in flight from the page before
-// paints the kernel's newest store, never the one its page left behind.
-const liveStoreByKernel = new WeakMap<KernelInstance, CircuitStore>();
-
 /** The completion route a kernel keeps on its Rust side: it reaches `deliver` weakly, since a strong route would be a
  *  cycle through the wasm boundary that holds the kernel, its program and its rows past the collector for good. */
 function weakRoute(deliver: (json: string) => void): (json: string) => void {
@@ -180,118 +149,52 @@ function weakRoute(deliver: (json: string) => void): (json: string) => void {
   return (json) => route.deref()?.(json);
 }
 
+const EMPTY: EventResponse = { success: true, transitioned: false, states: {}, emittedEvents: [] };
+
+/** Several responses one input painted, as the one outcome a view settles. */
+function merged(responses: readonly EventResponse[]): EventResponse {
+  const [first, ...rest] = responses;
+  if (first === undefined) return EMPTY;
+  let out: EventResponse = first;
+  for (const next of rest) {
+    out = {
+      ...out,
+      success: out.success && next.success,
+      ...(next.error !== undefined ? { error: next.error } : {}),
+      emittedEvents: [...out.emittedEvents, ...next.emittedEvents],
+      clientEffectsByTrait: [...(out.clientEffectsByTrait ?? []), ...(next.clientEffectsByTrait ?? [])],
+      effectResults: [...(out.effectResults ?? []), ...(next.effectResults ?? [])],
+    };
+  }
+  return out;
+}
+
+/** What every client over one kernel shares: the port, and the painters of its unasked work. */
+interface KernelShared {
+  driver: PortDriver;
+  framePainters: Set<(outcomes: ClientKernelOutcome[]) => void>;
+  feedListeners: Set<(outcome: FeedOutcome) => void>;
+  /** The newest client's store: a route change gives the page a new store over the same kernel. */
+  store: CircuitStore;
+  paint(response: EventResponse): void;
+  hidden: boolean;
+  ticking: boolean;
+  feeding: boolean;
+  /** A stop is checked once the commit that may hand the views to a successor client is over. */
+  stopCheck: boolean;
+  /** Post `pause`/`resume` and `feedStart`/`feedStop` for what the views now hold. */
+  reconcile(): void;
+}
+
+const sharedByKernel = new WeakMap<KernelInstance, KernelShared>();
+/** The shared state of each kernel promise a client was made over: a successor client over the same kernel joins it at once. */
+const sharedByInstance = new WeakMap<Promise<KernelInstance>, KernelShared>();
+
 export function createKernelClient(opts: KernelClientOptions): KernelClient {
   const { traitIndex, transport } = opts;
+  const clock = opts.clock ?? pageClock;
   let loaded: KernelInstance | undefined;
-  const liveStore = (): CircuitStore => (loaded === undefined ? opts.store : liveStoreByKernel.get(loaded) ?? opts.store);
-  const store: CircuitStore = new Proxy(opts.store, { get: (_own, key) => Reflect.get(liveStore(), key) });
   const configs = new Map<string, TraitConfig>();
-  let gpuCompletion: ((json: string) => void) | undefined;
-  let keepIdentity: (() => Promise<boolean>) | undefined;
-  let keepLocale: (() => Promise<boolean>) | undefined;
-  const ready = Promise.all([opts.instance, opts.gpu]).then(async ([k, gpu]) => {
-    loaded = k;
-    liveStoreByKernel.set(k, opts.store);
-    if (opts.kvStore !== undefined) {
-      const { app, locale } = opts.kvStore;
-      const kv = createKvWebPort({ app, locale });
-      // The kernel asks only what the asking orbital's `kv` grant covers (EXEC-DIST-13), so the store answers every ask it is handed.
-      registerHostKv(kvHostAction(kv));
-      keepIdentity = identityKeeper(k, kv);
-      await seedCachedIdentity(k, kv);
-      // The kept locale chooses the language, so it lives in the app's store that no locale owns.
-      const sessionKv = createKvWebPort({ app, locale: 'session' });
-      keepLocale = localeKeeper(k, sessionKv);
-      await seedCachedLocale(k, sessionKv);
-    }
-    if (gpu !== undefined) {
-      gpuCompletion = (json) => deliverGpuCompletion(k, json);
-      k.installGpu(gpu, weakRoute(gpuCompletion));
-    }
-    return k;
-  });
-  // The load failure reaches every call that awaits `ready`; a client nothing dispatches through stays quiet.
-  ready.catch(() => undefined);
-
-  // A `[visible]` tick's trait with the traits whose output it follows.
-  const visibleGroups: Array<[string, string[]]> = [...traitIndex.byName]
-    .filter(([, entry]) => entry.ticks.some((tick) => tick.whileVisible))
-    .map(([name]) => [name, presenceGroup(traitIndex, name)]);
-
-  // The kernel orders the answers of the dispatches that owe the host a leg (EXEC-CONC-8): an answer that
-  // arrives ahead of an older flight is queued by the kernel under a ticket and folded when that flight ends.
-  const runQueuedFolds = (k: KernelInstance): void => {
-    const foldTurns = foldTurnsOf(k);
-    for (let json = k.nextFold(); json !== undefined; json = k.nextFold()) {
-      const next = readAnswer<FoldedNextWire>(k, json);
-      const turn = foldTurns.get(next.ticket);
-      if (turn === undefined) throw new Error(`kernel wire: the kernel folded ticket ${next.ticket}, which nothing waits on`);
-      foldTurns.delete(next.ticket);
-      if (next.outcome === 'failed') turn.failed(new Error(next.error));
-      else turn.ran(next.fold);
-    }
-    void keepIdentity?.();
-    void keepLocale?.();
-  };
-
-  const utf8 = new TextEncoder();
-  const foldInOrder = (k: KernelInstance, flight: number, answer: EventResponse, alreadyDeliveredJson: string): Promise<AppliedWire> => {
-    const progress = readAnswer<FoldProgressWire>(k, k.foldInOrder(flight, utf8.encode(JSON.stringify(answer)), alreadyDeliveredJson, handedJson(answer)));
-    void keepIdentity?.();
-    void keepLocale?.();
-    return settleProgress(k, progress);
-  };
-
-  const deliverInOrder = (k: KernelInstance, flight: number, emitted: EmittedEvent): Promise<AppliedWire> =>
-    settleProgress(k, readAnswer<FoldProgressWire>(k, k.deliverEmitToListeners(flight, JSON.stringify(emitted))));
-
-  const deliverOriginInOrder = (k: KernelInstance, flight: number, emitted: EmittedEvent): Promise<AppliedWire> =>
-    settleProgress(k, readAnswer<FoldProgressWire>(k, k.deliverOriginEmit(flight, JSON.stringify(emitted))));
-
-  const settleProgress = (k: KernelInstance, progress: FoldProgressWire): Promise<AppliedWire> => {
-    if (progress.status === 'applied') return Promise.resolve(progress.fold);
-    const turn = new Promise<AppliedWire>((ran, failed) => {
-      foldTurnsOf(k).set(progress.ticket, { ran, failed });
-    });
-    // A waiter never relies on one flight's end alone: if the older flights have already ended, its turn runs now.
-    queueMicrotask(() => runQueuedFolds(k));
-    return turn;
-  };
-
-  /** The orbital each flight posted to: where the resync its end may owe is posted. */
-  const flightOrbitals = new Map<number, string>();
-
-  /** End `flight`; when no flight is left open and the kernel holds a delta behind a gap, post the `$FRAMES` it owes (EXEC-DIST-7). */
-  const endFlight = (k: KernelInstance, flight: number | null | undefined): void => {
-    if (flight === null || flight === undefined) return;
-    k.endFlight(flight);
-    runQueuedFolds(k);
-    const orbital = flightOrbitals.get(flight);
-    flightOrbitals.delete(flight);
-    if (orbital === undefined || transport === undefined) return;
-    const owed = k.framesResync();
-    if (owed === undefined) return;
-    const resync = readAnswer<FramesResync>(k, owed);
-    const resyncFlight = k.openFlight();
-    resyncFrames(k, resyncFlight, orbital, resync.session, resync.since, {})
-      .then((resynced) => { if (resynced !== undefined) store.notify(); })
-      .catch((err: Error) => log.warn('frames-resync-failed', { orbital, since: resync.since, error: err.message }))
-      .finally(() => endFlight(k, resyncFlight));
-  };
-
-  const flightOf = (wire: DispatchWire): number => {
-    if (wire.flight === null || wire.flight === undefined) throw new Error(`kernel wire: ${wire.seed.trait}.${wire.seed.event} owes a leg and carries no flight`);
-    return wire.flight;
-  };
-  // Mount declarations apply in call order and before any frame that follows them.
-  let scopeTail: Promise<void> = Promise.resolve();
-
-  const framesSince = (since: number): FrameDelta => {
-    if (loaded === undefined) throw new Error('the kernel is not loaded');
-    return readAnswer<FrameDelta>(loaded, loaded.framesSince(since));
-  };
-  /** A response the in-process kernel produced: its states, payloads and frame delta are painted. */
-  const mirror = (response: EventResponse): void => paintResponse(store, framesSince, response);
   const traceStreams = new Set<{ traits: ReadonlySet<string>; onItem: (item: JsonObject) => void; cost: boolean }>();
   const costed = (): boolean => [...traceStreams].some((stream) => stream.cost);
   const movedTraits = (item: JsonObject): string[] => {
@@ -317,599 +220,427 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       }
     }
   };
-  const trace = (k: KernelInstance, response: EventResponse): void => {
-    traceResponse(opts.observer, response);
-    publishTrace(k);
-  };
-  const localFold = createLocalFold({ store, framesSince, ...(opts.observer !== undefined ? { observer: opts.observer } : {}) });
 
-  const syncStates = (k: KernelInstance, traits: readonly string[]): void => {
-    for (const trait of traits) {
-      const state = k.getState(trait);
-      if (state !== '' && store.states.getState(trait)?.currentState !== state) store.states.seedState(trait, state);
-    }
-  };
+  // A `[visible]` tick's trait with the traits whose output it follows.
+  const visibleGroups: Array<[string, string[]]> = [...traitIndex.byName]
+    .filter(([, entry]) => entry.ticks.some((tick) => tick.whileVisible))
+    .map(([name]) => [name, presenceGroup(traitIndex, name)]);
 
-  const restore = (k: KernelInstance, wire: DispatchWire, entityId: string | undefined): ServerEffects => {
-    const snapshot: TraitSnapshot | null = wire.snapshot;
-    if (snapshot === null) return { clientEffectsByTrait: [] };
-    const trait = wire.seed.trait;
-    const repaint = readAnswer<EventResponse>(k, k.restore(trait, entityId, JSON.stringify(snapshot)));
-    if (snapshot.state !== '') store.states.rollbackState(trait, snapshot.state, entityId, 'server-rejected');
-    mirror(repaint);
-    store.notify();
-    return { clientEffectsByTrait: repaint.clientEffectsByTrait ?? [] };
+  const kvPorts = opts.kvStore === undefined ? undefined : {
+    page: createKvWebPort({ app: opts.kvStore.app, locale: opts.kvStore.locale }),
+    // The kept locale chooses the language, so it lives in the app's store that no locale owns.
+    session: createKvWebPort({ app: opts.kvStore.app, locale: 'session' }),
   };
 
-  interface Posted {
-    response: EventResponse;
-    serverEffects: ServerEffects;
-    success: boolean;
-    error?: string;
-    rejections: TransitionRejection[];
-    foldedEmits: EventResponse['emittedEvents'];
-    rolledBack?: ServerEffects;
-  }
-
-  /** One request to post and what folding its answer needs. */
-  interface PlannedLeg {
-    orbital: string;
-    leg: EventRequest;
-    /** The leg keeps the circuit state it carries (a stateless host, or a seed no host holds). */
-    keepsState: boolean;
-    alreadyDelivered: Array<[string, string]>;
-    /** The dispatches this leg answers for: rolled back when it fails. */
-    wires: DispatchWire[];
-    /** The flight whose turn the leg's answers fold in. */
-    flight: number;
-  }
-
-  /** The topology the transport confirmed, handed to the kernel once as the host's own register answer: every plan below is the kernel's. */
-  const declaredKernels = new WeakSet<KernelInstance>();
-  const declareTopology = async (k: KernelInstance): Promise<void> => {
-    const topology = await opts.topology;
-    if (declaredKernels.has(k)) return;
-    k.declareTopology(JSON.stringify({ topology: topology.carriesCircuitState ? 'stateless' : 'stateful' }));
-    declaredKernels.add(k);
-  };
-
-  const planDispatch = (k: KernelInstance, wire: DispatchWire): { legs: PlannedLeg[]; awaiting: PlannedDispatch['awaiting'] } => {
-    const plan = readAnswer<PlannedDispatch>(k, k.planDispatch(JSON.stringify(wire)));
-    return {
-      awaiting: plan.awaiting,
-      legs: plan.legs.map(({ orbital, leg, keepsState, alreadyDelivered }) => ({ orbital, leg, keepsState, alreadyDelivered, wires: [wire], flight: flightOf(wire) })),
-    };
-  };
-
-  /** Fold a host answer through the kernel and paint what the kernel reports: its own frame delta, then the states it holds (EXEC-DIST-4: a client trait's state is never the host's report). */
-  const foldAnswer = async (k: KernelInstance, flight: number, answer: EventResponse): Promise<AppliedWire> => {
-    const applied = await foldInOrder(k, flight, answer, '[]');
-    mirror(applied.response);
-    syncStates(k, Object.keys(answer.states));
-    return applied;
-  };
-
-  /** The host numbered frames past the version the kernel holds: fetch the snapshot and fold it (EXEC-DIST-7). */
-  const resyncFrames = async (
-    k: KernelInstance,
-    flight: number,
-    orbital: string,
-    clientId: string | undefined,
-    since: number,
-    request: Pick<EventRequest, 'locale' | 'entityId'>,
-  ): Promise<{ hostPaints: ClientEffectByTrait[]; fold: EventResponse } | undefined> => {
-    if (clientId === undefined) throw new Error('a frame resync needs the client id the leg was posted under');
-    const answer = await sendReseeding(k, flight, orbital, readAnswer<EventRequest>(k, k.resyncLeg(clientId, since)), request);
-    if (!answer.success) return undefined;
-    const applied = await foldAnswer(k, flight, answer);
-    return { hostPaints: applied.hostPaints, fold: applied.response };
-  };
-
-  /**
-   * Send `sent`; when the host refuses it because this client's session ended or was never set up there (EXEC-DIST-9,
-   * G-CROSS-706), post what the kernel plans to set the session up again and send it once more. A second refusal is thrown.
-   */
-  const sendReseeding = async (
-    k: KernelInstance,
-    flight: number,
-    orbital: string,
-    sent: EventRequest,
-    request: Pick<EventRequest, 'locale' | 'entityId'>,
-  ): Promise<EventResponse> => {
-    if (transport === undefined) throw new Error('no transport');
-    try {
-      return await transport.send(orbital, sent);
-    } catch (err) {
-      if (!(err instanceof SessionEndedError)) throw err;
-      const held: SessionHeld = {
-        orbital,
-        ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
-        ...(request.locale !== undefined ? { locale: request.locale } : {}),
-      };
-      const plan = readAnswer<ReseedPlan>(k, k.planReseed(JSON.stringify(held)));
-      for (const reseed of plan.legs) {
-        const mounted = await transport.send(reseed.orbital, reseed.leg);
-        if (mounted.success || !reseed.foldOnlyOnSuccess) {
-          await foldAnswer(k, flight, mounted);
-          store.notify();
-        }
-      }
-      for (let attempt = 1; attempt < plan.retries; attempt++) {
-        try {
-          return await transport.send(orbital, sent);
-        } catch (again) {
-          if (!(again instanceof SessionEndedError)) throw again;
-        }
-      }
-      return transport.send(orbital, sent);
-    }
-  };
-
-  /** Send each planned leg and fold each answer through the kernel. */
-  const sendLegs = async (
-    k: KernelInstance,
-    legs: readonly PlannedLeg[],
-    request: Pick<EventRequest, 'locale' | 'entityId'>,
-    flags: { rollback: boolean; mount: boolean },
-    initial: EventResponse,
-    paint?: (effects: ClientEffectByTrait[]) => void,
-  ): Promise<Posted> => {
-    const out: Posted = {
-      response: initial,
-      serverEffects: { clientEffectsByTrait: [] },
-      success: true,
-      rejections: [],
-      foldedEmits: [],
-    };
-    if (transport === undefined) return out;
-    // A fold can owe the host more (a refetch after a browser-stored write): those legs follow, in order.
-    const queue = [...legs];
-    for (let planned = queue.shift(); planned !== undefined; planned = queue.shift()) {
-      const shaped: EventRequest = planned.keepsState ? planned.leg : readAnswer<EventRequest>(k, k.statefulLeg(JSON.stringify(planned.leg)));
-      const sent: EventRequest = request.locale !== undefined ? { ...shaped, locale: request.locale } : shaped;
-      flightOrbitals.set(planned.flight, planned.orbital);
-      let posted: EventResponse;
-      try {
-        posted = await sendReseeding(k, planned.flight, planned.orbital, sent, request);
-      } catch (err) {
-        if (flags.rollback || flags.mount) for (const wire of planned.wires) restore(k, wire, request.entityId);
-        throw err instanceof Error ? err : new Error(String(err));
-      }
-      if (!posted.success) {
-        const optimistic = planned.wires.filter((wire) => wire.mode === 'runtimeOptimistic');
-        if (flags.rollback && optimistic.length > 0) {
-          return { ...out, response: posted, success: false, rolledBack: restore(k, optimistic[0]!, request.entityId) };
-        }
-        if (flags.mount) for (const wire of optimistic) restore(k, wire, request.entityId);
-      }
-      const applied = await foldInOrder(k, planned.flight, posted, JSON.stringify(planned.alreadyDelivered));
-      // The kernel reconciles the server's states and rows but hands back only the cascade it ran: the
-      // server's own renders and emits are the host's to carry, and the states are read back from the kernel.
-      log.debug('fold', { orbital: planned.orbital, event: sent.event, posted: { success: posted.success, states: posted.states, emitted: posted.emittedEvents.map((e) => e.event) }, applied: applied.applied, cascadeEmitted: applied.response.emittedEvents.map((e) => e.event) });
-      trace(k, applied.response);
-      for (const routed of applied.serverLegs) {
-        queue.push({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], wires: [], flight: planned.flight });
-      }
-      mirror(applied.response);
-      const resynced = applied.resync != null ? await resyncFrames(k, planned.flight, planned.orbital, sent.clientId, applied.resync.since, request) : undefined;
-      syncStates(k, [...Object.keys(posted.states), ...applied.applied.map(([trait]) => trait)]);
-      store.notify();
-      const fold = applied.response;
-      const delivered = new Set(planned.alreadyDelivered.map(([trait, event]) => `${trait}\u0000${event}`));
-      const serverEmits = posted.emittedEvents.filter((e) => !delivered.has(`${e.source?.trait ?? ''}\u0000${e.event}`));
-      const byTrait = [
-        ...applied.hostPaints,
-        ...(fold.clientEffectsByTrait ?? []),
-        ...(resynced?.hostPaints ?? []),
-        ...(resynced?.fold.clientEffectsByTrait ?? []),
-      ];
-      paint?.(byTrait);
-      out.serverEffects.clientEffectsByTrait?.push(...byTrait);
-      out.foldedEmits.push(...serverEmits, ...fold.emittedEvents);
-      out.response = {
-        ...out.response,
-        emittedEvents: [...out.response.emittedEvents, ...serverEmits, ...fold.emittedEvents],
-        clientEffectsByTrait: [...(out.response.clientEffectsByTrait ?? []), ...byTrait],
-        effectResults: [...(out.response.effectResults ?? []), ...(fold.effectResults ?? [])],
-      };
-      out.success = out.success && posted.success;
-      if (posted.error !== undefined) out.error = posted.error;
-      out.rejections.push(...applied.surfaced);
-    }
-    return out;
-  };
-
-  /** Post every leg of one dispatch (the awaiting window spans the sends). */
-  const post = async (
-    k: KernelInstance,
-    wire: DispatchWire,
-    request: Pick<EventRequest, 'locale' | 'entityId'>,
-    flags: { rollback: boolean; awaiting: boolean },
-    paint?: (effects: ClientEffectByTrait[]) => void,
-  ): Promise<Posted> => {
-    await declareTopology(k);
-    const plan = planDispatch(k, wire);
-    const awaiting = flags.awaiting ? plan.awaiting : [];
-    store.awaiting.begin(awaiting);
-    try {
-      return await sendLegs(k, plan.legs, request, { rollback: flags.rollback, mount: false }, wire.response, paint);
-    } finally {
-      store.awaiting.end(awaiting.map((a) => a.trait));
-    }
-  };
-
-  /** The frame's post port: each owed post is performed through the same send/fold path a command takes. */
-  const framePost = (k: KernelInstance): FramePostPort | undefined => {
-    if (transport === undefined) return undefined;
-    return {
-      postDispatch: async (wire) => {
-        try {
-          return (await post(k, wire, {}, { rollback: false, awaiting: false })).serverEffects;
-        } finally {
-          endFlight(k, wire.flight);
-        }
-      },
-      sendBrowserLeg: async (routed, frameResponse) => {
-        const flight = k.openFlight();
-        try {
-          const planned: PlannedLeg = { orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], wires: [], flight };
-          return (await sendLegs(k, [planned], {}, { rollback: false, mount: false }, frameResponse)).serverEffects;
-        } finally {
-          endFlight(k, flight);
-        }
-      },
-    };
-  };
-
-  const tickPorts = (k: KernelInstance): TickFramePorts => ({
-    kernel: {
-      frame: (nowMs) => {
-        const presence = getTraitPresence();
-        for (const [traitName, group] of visibleGroups) k.setTraitOnScreen(traitName, presence.state(group) !== 'off-screen');
-        const frame = k.frame(nowMs);
-        heldOf(k).release(k.heldReleased());
-        return frame;
-      },
-      framePause: () => k.framePause(),
-      frameResume: () => k.frameResume(),
-      tickCount: () => k.tickCount(),
+  const host = (): PortHost => ({
+    now: () => clock.now(),
+    wakeAfter: (inMs, fire) => clock.wakeAfter(inMs, fire),
+    registered: () => opts.registered,
+    post: (orbital, leg) => {
+      if (transport === undefined) return Promise.resolve({ kind: 'unreachable', message: `no transport reaches ${orbital}` });
+      return transport.post(orbital, leg);
     },
-    client: localFold,
-    post: framePost(k),
-    held: heldOf(k),
+    feeds: transport?.openFeed !== undefined,
+    openFeed: (since, sink) => {
+      if (transport?.openFeed === undefined) {
+        sink.closed(true);
+        return () => undefined;
+      }
+      return transport.openFeed(since, { clientId: opts.clientId }, sink);
+    },
+    keepIdentity: (identity) => {
+      if (kvPorts !== undefined) keepIdentity(kvPorts.page, identity).catch((err: Error) => log.warn('keep-identity-failed', { error: err.message }));
+    },
+    keepLocale: (locale) => {
+      if (kvPorts !== undefined) keepLocale(kvPorts.session, locale).catch((err: Error) => log.warn('keep-locale-failed', { error: err.message }));
+    },
   });
 
-  const dispatchOne = async (request: EventRequest, hooks: ClientDispatchHooks[], progress: boolean): Promise<ClientKernelOutcome> => {
-    const traitName = request.targetTrait;
-    if (traitName === undefined) throw new Error('dispatch requires request.targetTrait (the seed trait)');
-    const k = await ready;
-    await scopeTail;
-    if (request.runTick !== undefined) {
-      const response = readAnswer<EventResponse>(k, k.tick(request.runTick.trait, request.runTick.tick, request.entityId));
-      publishTrace(k);
-      mirror(response);
-      store.notify();
-      return { response, mode: parse<DispatchMode>(k.dispatchMode(request.runTick.trait)) };
+  const shareOf = (k: KernelInstance): KernelShared => {
+    const known = sharedByKernel.get(k);
+    if (known !== undefined) {
+      known.driver.host = host();
+      known.store = opts.store;
+      return known;
     }
-    const wire = readAnswer<DispatchWire>(k, request.heldPayload !== undefined
-      ? k.dispatchHeld(traitName, request.entityId, request.event, request.heldPayload)
-      : k.dispatch(traitName, request.entityId, request.event, payloadJson(request.payload)));
-    try {
-      return await settleDispatch(k, wire, request, hooks, progress);
-    } finally {
-      endFlight(k, wire.flight);
-    }
-  };
-
-  /** The painters of the running frame clocks (`startFrames`): a dispatch no view started is painted as a frame is. */
-  const framePainters = new Set<(outcomes: ClientKernelOutcome[]) => void>();
-  // The running clocks: a page that enters or mounts later brings ticks, and a clock that found none must start then.
-  const tickDrivers = new Set<TickDriver>();
-  const startTickDrivers = (): void => { tickDrivers.forEach((driver) => driver.start()); };
-
-  /** A held gpu ask finished in the kernel: its route event runs as a dispatch of its own, with the payload the kernel holds, painted as a frame. */
-  const deliverGpuCompletion = (k: KernelInstance, json: string): void => {
-    const completion = decodeHeldCompletion(json);
-    if (completion === null) return;
-    const request: EventRequest = {
-      event: completion.event,
-      targetTrait: completion.traitName,
-      heldPayload: completion.heldPayload,
-      ...(completion.entityId !== undefined ? { entityId: completion.entityId } : {}),
+    const presence: PushPresence | undefined = typeof document === 'undefined' ? undefined : pagePresence(document);
+    const framePainters = new Set<(outcomes: ClientKernelOutcome[]) => void>();
+    const feedListeners = new Set<(outcome: FeedOutcome) => void>();
+    const framesSince = (since: number): FrameDelta => readAnswer<FrameDelta>(k, k.framesSince(since));
+    const shared: KernelShared = {
+      framePainters,
+      feedListeners,
+      store: opts.store,
+      paint: (response) => {
+        traceResponse(opts.observer, response);
+        paintResponse(shared.store, framesSince, response);
+        for (const trait of Object.keys(response.states)) {
+          const state = k.getState(trait);
+          if (state !== '' && shared.store.states.getState(trait)?.currentState !== state) shared.store.states.seedState(trait, state);
+        }
+        shared.store.notify();
+      },
+      hidden: presence?.away() ?? false,
+      ticking: true,
+      feeding: false,
+      stopCheck: false,
+      reconcile: () => {
+        const tick = framePainters.size > 0 && !shared.hidden;
+        const feed = feedListeners.size > 0 && shared.driver.host.feeds;
+        if (tick && !shared.ticking) {
+          shared.ticking = true;
+          shared.driver.send({ kind: 'resume' });
+        }
+        if (feed && !shared.feeding) {
+          shared.feeding = true;
+          shared.driver.send({ kind: 'feedStart' });
+        }
+        // A page change replaces its client in one commit: the old client lets go before the new one holds on, so a
+        // stop waits for the commit to end and the stream and the ticks run on through the hand-over (EXEC-DIST-9).
+        if ((shared.ticking && !tick) || (shared.feeding && !feed)) {
+          if (shared.stopCheck) return;
+          shared.stopCheck = true;
+          queueMicrotask(() => {
+            shared.stopCheck = false;
+            if (shared.ticking && !(framePainters.size > 0 && !shared.hidden)) {
+              shared.ticking = false;
+              shared.driver.send({ kind: 'pause' });
+            }
+            if (shared.feeding && !(feedListeners.size > 0 && shared.driver.host.feeds)) {
+              shared.feeding = false;
+              shared.driver.send({ kind: 'feedStop' });
+            }
+          });
+        }
+      },
+      driver: new PortDriver(k, host(), (text) => readAnswer<ClientOut[]>(k, text), {
+        unclaimed: (out) => {
+          if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
+        },
+        drained: () => publishTrace(k),
+      }),
     };
-    dispatchOne(request, [], false).then((outcome) => {
-      for (const paint of framePainters) paint([outcome]);
-    }).catch((error: Error) => {
-      k.dropHeldPayload(completion.heldPayload);
-      log.error('gpu-completion-failed', { trait: completion.traitName, event: completion.event, error: error.message });
+    presence?.onChange(() => {
+      shared.hidden = presence.away();
+      shared.driver.send({ kind: 'presence', away: shared.hidden });
+      shared.reconcile();
     });
+    shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly');
+    shared.driver.feedSink = () => feedSink(shared);
+    sharedByKernel.set(k, shared);
+    if (shared.hidden) shared.driver.send({ kind: 'presence', away: true });
+    shared.reconcile();
+    return shared;
   };
 
-  const settleDispatch = async (k: KernelInstance, wire: DispatchWire, request: EventRequest, hooks: ClientDispatchHooks[], progress: boolean): Promise<ClientKernelOutcome> => {
-    log.debug('dispatch', { trait: wire.seed.trait, event: request.event, mode: wire.mode, legs: wire.serverLegs.length, success: wire.response.success, states: wire.response.states, effects: (wire.response.clientEffectsByTrait ?? []).map((e) => `${e.traitName}:${e.effect[0]}:${e.effect[1] ?? ''}`), emitted: wire.response.emittedEvents.map((e) => e.event) });
-    trace(k, wire.response);
-    mirror(wire.response);
-    store.notify();
-    if (transport === undefined || (wire.serverLegs.length === 0 && wire.statefulLeg === null)) return { response: wire.response, mode: wire.mode };
-    const painters = hooks.filter((h) => h.onLocal !== undefined);
-    for (const h of painters) h.onLocal?.(wire.response);
-    const streamers = hooks.filter((h) => h.onServer !== undefined);
-    const paint = streamers.length > 0 ? (effects: ClientEffectByTrait[]) => { for (const h of streamers) h.onServer?.(effects); } : undefined;
-    const posted = await post(k, wire, request, { rollback: true, awaiting: !progress }, paint);
-    const localPainted = painters.length > 0;
-    const serverPainted = paint !== undefined ? { serverPainted: true } : {};
-    if (posted.rolledBack !== undefined) {
-      return { response: posted.response, mode: wire.mode, ...(localPainted ? { localPainted, serverEffects: posted.rolledBack } : {}) };
+  /** The sink of unasked work a view paints as frames: a tick, a GPU completion. */
+  const frameSink = (shared: KernelShared, mode: DispatchMode): InputSink => (out) => {
+    const responses = out.kind === 'local' ? out.responses : out.kind === 'folded' ? [out.response] : out.kind === 'done' ? out.responses : [];
+    if (out.kind === 'failed') {
+      log.error('kernel-frame-failed', { ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), error: out.message });
+      return;
     }
-    return localPainted
-      ? { response: posted.response, mode: wire.mode, localPainted, serverEffects: posted.serverEffects, ...serverPainted }
-      : { response: posted.response, mode: wire.mode, ...serverPainted };
+    if (responses.length === 0) return;
+    for (const response of responses) shared.paint(response);
+    const outcomes = responses.map((response): ClientKernelOutcome => ({ response, mode }));
+    for (const onFrame of shared.framePainters) onFrame(outcomes);
   };
 
-  const settleMount = async (k: KernelInstance, mount: MountWire, seeds: readonly MountSeed[], hooks: MountHooks | undefined, baseRequest: NonNullable<MountBase>): Promise<MountOutcome> => {
-    if (mount.failed !== null) {
-      const failed = mount.failed;
-      throw new TraitMountError(failed.trait, failed.event, new Error(failed.message));
-    }
-    const wires = mount.seeds;
-      const announced = mount.announced;
-      for (const wire of announced !== null ? [announced, ...wires] : wires) {
-        log.debug('mount', { trait: wire.seed.trait, event: wire.seed.event, mode: wire.mode, legs: wire.serverLegs.length, success: wire.response.success });
-        trace(k, wire.response);
-        mirror(wire.response);
+  const feedSink = (shared: KernelShared): InputSink => {
+    const painted: EventResponse[] = [];
+    return (out) => {
+      if (out.kind === 'failed') {
+        log.warn('feed-frame-failed', { ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), error: out.message });
+        if (out.item === undefined) return;
+        const failure: FeedOutcome = { response: merged(painted), rejections: [], item: out.item, error: out.message };
+        for (const listener of shared.feedListeners) listener(failure);
+        return;
       }
-      store.notify();
-      if (announced !== null) hooks?.onLocal?.(announced.seed.trait, announced.response);
-      for (const wire of wires) hooks?.onLocal?.(wire.seed.trait, wire.response);
-      const outcome: MountOutcome = {
-        seeds: wires.map((w) => ({ trait: w.seed.trait, event: w.seed.event, mode: w.mode, local: w.response })),
-        posted: false,
-        success: true,
-        rejections: [],
-        serverEffects: { clientEffectsByTrait: [] },
-        emittedEvents: [],
+      if (out.kind === 'folded') {
+        shared.paint(out.response);
+        painted.push(out.response);
+        return;
+      }
+      if (out.kind !== 'done') return;
+      for (const response of out.responses) shared.paint(response);
+      painted.push(...out.responses);
+      if (painted.length === 0 && out.rejections.length === 0 && out.item === undefined) return;
+      const outcome: FeedOutcome = { response: merged(painted), rejections: out.rejections, ...(out.item !== undefined ? { item: out.item } : {}) };
+      for (const listener of shared.feedListeners) listener(outcome);
+    };
+  };
+
+  let gpuCompletion: ((json: string) => void) | undefined;
+  const ready = Promise.all([opts.instance, opts.gpu]).then(async ([k, gpu]) => {
+    loaded = k;
+    const fresh = !sharedByKernel.has(k);
+    const shared = shareOf(k);
+    sharedByInstance.set(opts.instance, shared);
+    if (!fresh) return { k, shared };
+    if (kvPorts !== undefined) {
+      // The kernel asks only what the asking orbital's `kv` grant covers (EXEC-DIST-13), so the store answers every ask it is handed.
+      registerHostKv(kvHostAction(kvPorts.page));
+      const kept = await readKept(kvPorts.page, kvPorts.session).catch((err: Error) => {
+        log.warn('kept-read-failed', { error: err.message });
+        return {};
+      });
+      shared.driver.send({ kind: 'kept', ...kept });
+    }
+    if (gpu !== undefined) {
+      gpuCompletion = (json) => {
+        const completion = decodeHeldCompletion(json);
+        if (completion === null) return;
+        shared.driver.send({
+          kind: 'dispatchHeld',
+          trait: completion.traitName,
+          event: completion.event,
+          held: completion.heldPayload,
+          ...(completion.entityId !== undefined ? { entityId: completion.entityId } : {}),
+        }, frameSink(shared, 'hybridClientOnly'));
       };
-      if (transport === undefined) return outcome;
-      // The browser's own $MOUNT ran before the seeds, so the server work its listeners reached leaves first (EXEC-SEED-7).
-      if (announced !== null && announced.serverLegs.length > 0) {
-        let posted: Posted;
-        try {
-          posted = await post(k, announced, baseRequest, { rollback: false, awaiting: false }, hooks?.onServer);
-        } finally {
-          endFlight(k, announced.flight);
-        }
-        outcome.posted = true;
-        outcome.success = outcome.success && posted.success;
-        if (posted.error !== undefined) outcome.error = posted.error;
-        outcome.rejections.push(...posted.rejections);
-        outcome.serverEffects.clientEffectsByTrait?.push(...(posted.serverEffects.clientEffectsByTrait ?? []));
-        outcome.emittedEvents.push(...posted.foldedEmits);
-      }
-      await declareTopology(k);
-      // A group folds under its oldest seed's flight, so the groups go in flight order and each ends its flights before the next.
-      const groups = readAnswer<MountLegWire[]>(k, k.mountLegs(JSON.stringify(mount.legs), JSON.stringify(mount.statefulLegs)))
-        .map((group) => {
-          const answered = wires.filter((w) => group.seeds.some((s) => s.trait === w.seed.trait && s.event === w.seed.event));
-          // A client-only seed the host replays for a held emit (EXEC-SEED-2) owed nothing when it ran, so it opened no flight.
-          const flown = answered.filter((w) => w.flight !== null && w.flight !== undefined);
-          const owners = flown.length > 0 ? flown : answered;
-          // A route-only leg (EXEC-SEED-7) answers no seed: it folds under a flight of its own, opened when it is posted.
-          return { group, answered, flight: owners.length > 0 ? Math.min(...owners.map(flightOf)) : undefined };
-        })
-        .sort((a, b) => (a.flight ?? Infinity) - (b.flight ?? Infinity));
-      // A seed this topology posts in no group owes the host nothing: its flight ends before the posts, or the groups' folds
-      // queue behind it while `dispatchMount` only ends it once they settle.
-      for (const wire of wires) if (!groups.some(({ answered }) => answered.includes(wire))) endFlight(k, wire.flight);
-      for (const { group, answered, flight: answeredFlight } of groups) {
-        const flight = answeredFlight ?? k.openFlight();
-        const planned: PlannedLeg = { orbital: group.orbital, leg: group.leg, keepsState: true, alreadyDelivered: group.alreadyDelivered, wires: answered, flight };
-        store.awaiting.begin(group.awaiting);
-        let posted: Posted;
-        try {
-          const initial = answered[0]?.response ?? outcome.seeds[0]?.local ?? { success: true, transitioned: false, states: {}, emittedEvents: [] };
-          posted = await sendLegs(k, [planned], baseRequest, { rollback: false, mount: true }, initial, hooks?.onServer);
-        } finally {
-          store.awaiting.end(group.awaiting.map((a) => a.trait));
-          for (const wire of answered) endFlight(k, wire.flight);
-          if (answeredFlight === undefined) endFlight(k, flight);
-        }
-        outcome.posted = true;
-        outcome.success = outcome.success && posted.success;
-        if (posted.error !== undefined) outcome.error = posted.error;
-        outcome.rejections.push(...posted.rejections);
-        outcome.serverEffects.clientEffectsByTrait?.push(...(posted.serverEffects.clientEffectsByTrait ?? []));
-        outcome.emittedEvents.push(...posted.foldedEmits);
-      }
-      // The hops the host's replay of the mount cannot reach leave after it, each folded as a dispatch's leg (EXEC-DIST-10).
-      for (const hop of mount.hops) {
-        const flight = k.openFlight();
-        let posted: Posted;
-        try {
-          const planned: PlannedLeg = { orbital: hop.orbital, leg: hop.leg, keepsState: true, alreadyDelivered: [], wires: [], flight };
-          posted = await sendLegs(k, [planned], baseRequest, { rollback: false, mount: false }, outcome.seeds[0]!.local, hooks?.onServer);
-        } finally {
-          endFlight(k, flight);
-        }
-        outcome.posted = true;
-        outcome.success = outcome.success && posted.success;
-        if (posted.error !== undefined) outcome.error = posted.error;
-        outcome.rejections.push(...posted.rejections);
-        outcome.serverEffects.clientEffectsByTrait?.push(...(posted.serverEffects.clientEffectsByTrait ?? []));
-        outcome.emittedEvents.push(...posted.foldedEmits);
-      }
-      return outcome;
-  };
-
-  /** An emit that happened outside the kernel, folded in flight order by `fold`; what the fold owes the host is posted. */
-  const deliver = async (emitted: EmittedEvent, fold: (k: KernelInstance, flight: number) => Promise<AppliedWire>): Promise<ClientEmitOutcome> => {
-    const k = await ready;
-    await scopeTail;
-    const flight = k.openFlight();
-    try {
-      const applied = await fold(k, flight);
-      trace(k, applied.response);
-      mirror(applied.response);
-      syncStates(k, applied.applied.map(([trait]) => trait));
-      store.notify();
-      const owed = applied.serverLegs.map((routed): PlannedLeg => ({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], wires: [], flight }));
-      const posted = await sendLegs(k, owed, {}, { rollback: false, mount: false }, applied.response);
-      return { response: posted.response };
-    } finally {
-      endFlight(k, flight);
+      k.installGpu(gpu, weakRoute(gpuCompletion));
     }
+    return { k, shared };
+  });
+  // The load failure reaches every call that awaits `ready`; a client nothing dispatches through stays quiet.
+  ready.catch(() => undefined);
+
+  /** What a failed input rejects with: a refused leg is the host's status and body, anything else its message. */
+  const failedError = (failed: Extract<ClientOut, { kind: 'failed' }>): Error =>
+    failed.cause?.kind === 'refused' ? new TransportStatusError(failed.cause.status, failed.cause.body) : new Error(failed.message);
+
+  /** Post `message` and settle once its input is `done`; `failed` rejects with what `failure` makes of it. */
+  const settle = <T>(
+    shared: KernelShared,
+    message: ClientIn,
+    hear: (out: InputOut) => void,
+    finish: (done: Extract<ClientOut, { kind: 'done' }>) => T,
+    failure: (failed: Extract<ClientOut, { kind: 'failed' }>) => Error = failedError,
+  ): Promise<T> => new Promise<T>((resolve, reject) => {
+    shared.driver.send(message, (out) => {
+      if (out.kind === 'failed') {
+        reject(failure(out));
+        return;
+      }
+      hear(out);
+      if (out.kind === 'done') resolve(finish(out));
+    });
+  });
+
+  /** Run `join` on the kernel's shared state: at once when a client over the same kernel already made it, else once it loads. */
+  const whenShared = (join: (shared: KernelShared) => void, failed: string): void => {
+    const known = sharedByInstance.get(opts.instance);
+    if (known !== undefined) {
+      known.driver.host = host();
+      known.store = opts.store;
+      join(known);
+      return;
+    }
+    ready.then(({ shared }) => join(shared)).catch((error: Error) => log.error(failed, { error: error.message }));
   };
 
   const clientSerial = nextClientSerial++;
   let enteredKey: string | undefined;
-  /** The legs that release the traits a page left, posted once the transport's topology is known. */
-  const release = async (left: readonly Left[]): Promise<void> => {
-    if (transport === undefined || left.length === 0) return;
-    await opts.topology;
-    for (const { traits, orbital, leg } of left) {
-      transport.send(orbital, leg).catch((err: Error) => log.warn('unmount-post-failed', { traits, orbital, error: String(err) }));
-    }
-  };
 
   const client: KernelClient = {
     store: opts.store,
-    dispatch: (request, hooks) => dispatchOne(request, hooks !== undefined ? [hooks] : [], false),
-    dispatchProgress: (request) => dispatchOne(request, [], true),
-    foldHostDispatch: async (request, response, orbital) => {
-      const k = await ready;
-      if (request.targetTrait === undefined) throw new Error('foldHostDispatch requires request.targetTrait (the seed trait)');
-      const mode = parse<DispatchMode>(k.hostDispatchMode(request.targetTrait));
-      if (!response.success) return { response: { ...response, clientEffectsByTrait: [] }, mode };
-      const flight = k.openFlight();
-      if (orbital !== undefined) flightOrbitals.set(flight, orbital);
+    dispatch: async (request, hooks) => {
+      const traitName = request.targetTrait;
+      if (traitName === undefined) throw new Error('dispatch requires request.targetTrait (the seed trait)');
+      const { k, shared } = await ready;
+      const mode = parse<DispatchMode>(k.dispatchMode(traitName));
+      const painted: EventResponse[] = [];
+      const served: EventResponse[] = [];
+      let awaiting: AwaitingTrait[] = [];
+      const release = (): void => shared.store.awaiting.end(awaiting.map((a) => a.trait));
       try {
-        const applied = await foldInOrder(k, flight, response, '[]');
-        trace(k, applied.response);
-        mirror(applied.response);
-        syncStates(k, [...Object.keys(response.states), ...applied.applied.map(([trait]) => trait)]);
-        store.notify();
-        // The host ran the dispatch, but the fold's own arms can owe it more (a client trait emitting to a server trait).
-        const owed = applied.serverLegs.map((routed): PlannedLeg => ({ orbital: routed.orbital, leg: routed.leg, keepsState: true, alreadyDelivered: [], wires: [], flight }));
-        const posted = await sendLegs(k, owed, request, { rollback: false, mount: false }, applied.response);
-        // The host pushed this delta ahead of an older one: the session's frames since the version held replace the gap (EXEC-DIST-7).
-        const resynced = applied.resync != null && orbital !== undefined && transport !== undefined
-          ? await resyncFrames(k, flight, orbital, applied.resync.session, applied.resync.since, request)
-          : undefined;
-        if (resynced !== undefined) store.notify();
-        return {
-          response: {
-            ...response,
-            clientEffectsByTrait: [...applied.hostPaints, ...(posted.response.clientEffectsByTrait ?? []), ...(resynced?.hostPaints ?? []), ...(resynced?.fold.clientEffectsByTrait ?? [])],
-          },
-          mode,
-        };
+        return await settle<ClientKernelOutcome>(shared, {
+          kind: 'dispatch',
+          trait: traitName,
+          event: request.event,
+          ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+          ...(request.payload !== undefined ? { payload: request.payload } : {}),
+        }, (out) => {
+          if (out.kind === 'local') {
+            for (const response of out.responses) shared.paint(response);
+            painted.push(...out.responses);
+            awaiting = out.awaiting;
+            shared.store.awaiting.begin(awaiting);
+            for (const response of out.responses) hooks?.onLocal?.(response);
+          } else if (out.kind === 'awaiting') {
+            // A stateful host awaits more traits than both topologies do: named once register answers.
+            awaiting = [...awaiting, ...out.awaiting];
+            shared.store.awaiting.begin(out.awaiting);
+          } else if (out.kind === 'folded') {
+            shared.paint(out.response);
+            served.push(out.response);
+            hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
+          } else if (out.kind === 'done') {
+            for (const response of out.responses) shared.paint(response);
+            served.push(...out.responses);
+          }
+        }, () => {
+          const response = merged([...painted, ...served]);
+          const serverEffects = { clientEffectsByTrait: served.flatMap((r) => r.clientEffectsByTrait ?? []) };
+          if (hooks?.onLocal === undefined) return { response, mode, ...(hooks?.onServer !== undefined ? { serverPainted: true } : {}) };
+          return { response, mode, localPainted: true, serverEffects, ...(hooks.onServer !== undefined ? { serverPainted: true } : {}) };
+        });
       } finally {
-        endFlight(k, flight);
+        release();
       }
     },
-    deliverEmit: (emitted: EmittedEvent, hostRan?: EventResponse['transitions']) => deliver(emitted, (k, flight) => foldInOrder(k, flight, { success: true, transitioned: false, states: {}, emittedEvents: [emitted], ...(hostRan !== undefined ? { transitions: hostRan } : {}) }, '[]')),
-    deliverToListeners: (emitted: EmittedEvent) => deliver(emitted, (k, flight) => deliverInOrder(k, flight, emitted)),
-    deliverOriginEmit: (emitted: EmittedEvent) => deliver(emitted, (k, flight) => deliverOriginInOrder(k, flight, emitted)),
     dispatchMount: async (seeds, hooks?: MountHooks, base?: MountBase): Promise<MountOutcome> => {
-      const k = await ready;
-      await scopeTail;
+      const { shared } = await ready;
       const baseRequest = base ?? {};
-      k.mount(JSON.stringify(seeds.map((s) => s.trait)));
-      startTickDrivers();
-      const mount = readAnswer<MountWire>(k, k.dispatchMount(JSON.stringify(seeds), baseRequest.entityId, payloadJson(baseRequest.payload), baseRequest.route, baseRequest.crumb));
+      let mounted: MountedSeed[] = [];
+      const served: EventResponse[] = [];
+      let folds = 0;
+      let awaiting: AwaitingTrait[] = [];
       try {
-        return await settleMount(k, mount, seeds, hooks, baseRequest);
+        return await settle<MountOutcome>(shared, {
+          kind: 'mount',
+          seeds: [...seeds],
+          ...(baseRequest.route !== undefined ? { route: baseRequest.route } : {}),
+          ...(baseRequest.crumb !== undefined ? { crumb: baseRequest.crumb } : {}),
+          ...(baseRequest.payload !== undefined ? { payload: baseRequest.payload } : {}),
+        }, (out) => {
+          if (out.kind === 'mounted') {
+            mounted = out.seeds;
+            for (const seed of mounted) shared.paint(seed.response);
+            awaiting = out.awaiting;
+            shared.store.awaiting.begin(awaiting);
+            for (const seed of mounted) hooks?.onLocal?.(seed.trait, seed.response);
+          } else if (out.kind === 'awaiting') {
+            awaiting = [...awaiting, ...out.awaiting];
+            shared.store.awaiting.begin(out.awaiting);
+          } else if (out.kind === 'folded') {
+            folds += 1;
+            shared.paint(out.response);
+            served.push(out.response);
+            hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
+          } else if (out.kind === 'done') {
+            for (const response of out.responses) shared.paint(response);
+            served.push(...out.responses);
+          }
+        }, (done) => {
+          const answered = merged(served);
+          return {
+            seeds: mounted.map((seed) => ({ trait: seed.trait, event: seed.event, mode: seed.mode, local: seed.response })),
+            // Each leg the mount posted is answered with one fold.
+            posted: folds > 0,
+            success: answered.success,
+            ...(answered.error !== undefined ? { error: answered.error } : {}),
+            rejections: done.rejections,
+            serverEffects: { clientEffectsByTrait: answered.clientEffectsByTrait ?? [] },
+            emittedEvents: answered.emittedEvents,
+          };
+        }, (failed) => {
+          const original = failedError(failed);
+          return failed.trait !== undefined && failed.event !== undefined ? new TraitMountError(failed.trait, failed.event, original) : original;
+        });
       } finally {
-        if (mount.announced !== null) endFlight(k, mount.announced.flight);
-        for (const wire of mount.seeds) endFlight(k, wire.flight);
+        shared.store.awaiting.end(awaiting.map((a) => a.trait));
       }
     },
-    routeMounts: async (routePath) => parse<MountSeed[]>((await ready).routeMounts(routePath)),
-    pageCircuit: async (page, route) => parse<PageCircuit>((await ready).pageCircuit(page, route)),
-    enter: (routePath, mountKey, traits) => {
+    routeMounts: async (routePath) => parse<MountSeed[]>((await ready).k.routeMounts(routePath)),
+    pageCircuit: async (page, route) => parse<PageCircuit>((await ready).k.pageCircuit(page, route)),
+    enter: async (routePath, mountKey, traits) => {
       const key = `${clientSerial}\u0000${mountKey}`;
       enteredKey = key;
-      const entered = scopeTail.then(() => ready).then((k) => readAnswer<Entered>(k, k.enter(routePath, key, JSON.stringify(traits))));
-      scopeTail = entered.then(() => undefined, () => undefined);
-      return entered.then((answer) => {
-        startTickDrivers();
-        void release(answer.left);
-        return { seeds: answer.seeds, left: answer.left.flatMap((l) => l.traits) };
+      const { shared } = await ready;
+      return new Promise<PageEntry>((resolve, reject) => {
+        shared.driver.send({
+          kind: 'enter',
+          mountKey: key,
+          traits: [...traits],
+          ...(routePath !== undefined ? { route: routePath } : {}),
+        }, (out) => {
+          if (out.kind === 'entered') resolve({ seeds: out.seeds, left: out.left });
+          else if (out.kind === 'failed') reject(new Error(out.message));
+        });
       });
     },
     leave: async () => {
+      const { shared } = await ready;
       // The kernel may be the program's, shared with the page that entered after this one: only this client's page leaves.
-      const key = enteredKey;
-      const left = scopeTail.then(() => ready).then((k) => readAnswer<Left[]>(k, key === undefined ? k.leave() : k.leaveMount(key)));
-      scopeTail = left.then(() => undefined, () => undefined);
-      await release(await left);
+      await settle<void>(shared, { kind: 'leave', ...(enteredKey !== undefined ? { mountKey: enteredKey } : {}) }, () => undefined, () => undefined);
     },
-    frame: async (nowMs) => {
-      const k = await ready;
-      await scopeTail;
-      const ran = await runTickFrame(tickPorts(k), () => nowMs);
-      publishTrace(k);
-      return ran.outcomes;
-    },
-    framePause: () => loaded?.framePause(),
-    frameResume: () => loaded?.frameResume(),
-    startFrames: (onFrame, schedule = defaultFrameScheduler) => {
-      framePainters.add(onFrame);
-      const presence = getTraitPresence();
-      const releases = visibleGroups.map(([, group]) => presence.watch(group));
-      let stopped = false;
-      let latestMs = 0;
-      let nextHandle = 0;
-      const cancels = new Map<number, () => void>();
-      const visibility: VisibilityPort = {
-        hidden: () => document.visibilityState === 'hidden',
-        onChange: (listener) => {
-          document.addEventListener('visibilitychange', listener);
-          return () => document.removeEventListener('visibilitychange', listener);
-        },
+    emit: async (emitted, onResponse) => {
+      const { shared } = await ready;
+      const hand = (response: EventResponse): void => {
+        shared.paint(response);
+        onResponse(response);
       };
-      let driver: TickDriver | undefined;
-      ready.then(async (k) => {
-        await scopeTail;
+      await settle<void>(shared, {
+        kind: 'emit',
+        event: emitted.event,
+        ...(emitted.payload !== undefined ? { payload: emitted.payload } : {}),
+        ...(emitted.source !== undefined ? { source: emitted.source } : {}),
+      }, (out) => {
+        if (out.kind === 'folded') hand(out.response);
+        else if (out.kind === 'done') for (const response of out.responses) hand(response);
+      }, () => undefined);
+    },
+    viewerLocale: async (locale) => {
+      const { shared } = await ready;
+      await settle<void>(shared, { kind: 'viewerLocale', ...(locale !== undefined ? { locale } : {}) }, () => undefined, () => undefined);
+    },
+    startFrames: (onFrame) => {
+      let stopped = false;
+      let releases: Array<() => void> = [];
+      let stopPresence: (() => void) | undefined;
+      let joined: KernelShared | undefined;
+      whenShared((shared) => {
         if (stopped) return;
-        driver = createTickDriver({
-          ...tickPorts(k),
-          now: () => latestMs,
-          requestFrame: (callback) => {
-            nextHandle += 1;
-            const handle = nextHandle;
-            cancels.set(handle, schedule((nowMs) => {
-              cancels.delete(handle);
-              latestMs = nowMs;
-              callback(nowMs);
-            }));
-            return handle;
-          },
-          cancelFrame: (handle) => {
-            cancels.get(handle)?.();
-            cancels.delete(handle);
-          },
-          visibility,
-          onApplied: (applied) => {
-            publishTrace(k);
-            if (!stopped && applied.outcomes.length > 0) onFrame(applied.outcomes);
-          },
-          onError: (error) => log.error('kernel-frame-failed', { error: error.message }),
-        });
-        tickDrivers.add(driver);
-        driver.start();
-      }).catch((error: Error) => log.error('kernel-frame-failed', { error: error.message }));
+        joined = shared;
+        shared.framePainters.add(onFrame);
+        const presence = getTraitPresence();
+        releases = visibleGroups.map(([, group]) => presence.watch(group));
+        const onScreen = new Map<string, boolean>();
+        const report = (): void => {
+          for (const [trait, group] of visibleGroups) {
+            const now = presence.state(group) !== 'off-screen';
+            if (onScreen.get(trait) === now) continue;
+            onScreen.set(trait, now);
+            shared.driver.send({ kind: 'onScreen', trait, onScreen: now });
+          }
+        };
+        if (visibleGroups.length > 0) {
+          stopPresence = presence.subscribe(report);
+          report();
+        }
+        shared.reconcile();
+        shared.driver.send({ kind: 'wake' }, frameSink(shared, 'hybridClientOnly'));
+      }, 'kernel-frame-failed');
       return () => {
         stopped = true;
-        framePainters.delete(onFrame);
-        if (driver !== undefined) tickDrivers.delete(driver);
-        driver?.stop();
+        stopPresence?.();
         releases.forEach((release) => release());
+        if (joined === undefined) return;
+        joined.framePainters.delete(onFrame);
+        joined.reconcile();
+      };
+    },
+    feed: (onFolded) => {
+      let stopped = false;
+      let joined: KernelShared | undefined;
+      whenShared((shared) => {
+        if (stopped) return;
+        joined = shared;
+        shared.feedListeners.add(onFolded);
+        shared.reconcile();
+      }, 'feed-start-failed');
+      return () => {
+        stopped = true;
+        if (joined === undefined) return;
+        joined.feedListeners.delete(onFolded);
+        joined.reconcile();
       };
     },
     traceStream: (traits, onItem, cost = false) => {
       const stream = { traits: new Set(traits), onItem, cost };
       traceStreams.add(stream);
-      void ready.then((k) => { k.setTraceOn(true); k.setTraceCost(costed()); }).catch((error: Error) => log.error('trace-stream-failed', { error: error.message }));
+      void ready.then(({ k }) => { k.setTraceOn(true); k.setTraceCost(costed()); }).catch((error: Error) => log.error('trace-stream-failed', { error: error.message }));
       return () => {
         traceStreams.delete(stream);
         loaded?.setTraceCost(costed());

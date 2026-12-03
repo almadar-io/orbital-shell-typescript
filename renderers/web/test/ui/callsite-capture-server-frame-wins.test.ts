@@ -13,6 +13,7 @@ import type { EventTransport, EventTransportRegisterResult } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
 import type { EntityRow, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
+import { registeredInProcess, replyOf, type LegReply } from '@almadar/shell-runtime/client/EventTransport';
 
 const rows: EntityRow[] = [{ id: 't1', title: 'Pour' }, { id: 't2', title: 'Frame' }];
 
@@ -61,7 +62,8 @@ const loaded: EventResponse = {
 };
 
 class Server implements EventTransport {
-  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, carriesCircuitState: false }); }
+  post(orbital: string, request: EventRequest): Promise<LegReply> { return replyOf(this.send(orbital, request)); }
+  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, answer: registeredInProcess(false) }); }
   unregister(): Promise<void> { return Promise.resolve(); }
   send(_orbital: string, request: EventRequest): Promise<EventResponse> {
     const mountsFeed = request.mount?.some((m) => m.trait === 'Feed' && m.event === 'INIT') ?? false;

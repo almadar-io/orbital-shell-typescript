@@ -119,9 +119,13 @@ callsitePayload?: EventPayload,
  */
 repaint?: RepaintReason, };
 
-export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, };
+export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "emit", event: string, payload?: EventPayload, source?: BusEventSource, };
 
-export type ClientOut = { "kind": "register" } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, } | { "kind": "entered", input: number, seeds: Array<MountSeed>, left: Array<string>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, } | { "kind": "failed", input: number, orbital?: string, message: string, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" } | { "kind": "keepIdentity", identity?: FrameIdentity, } | { "kind": "keepLocale", locale?: string, };
+export type ClientOut = { "kind": "register" } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, } | { "kind": "awaiting", input: number, awaiting: Array<AwaitingTrait>, } | { "kind": "entered", input: number, seeds: Array<MountSeed>, left: Array<string>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
+/**
+ * Why a post failed, when one did: the host refused it, or no answer came.
+ */
+cause?: FailedCause, item?: FeedFolded, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" } | { "kind": "keepIdentity", identity?: FrameIdentity, } | { "kind": "keepLocale", locale?: string, };
 
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
@@ -335,7 +339,11 @@ cascadeTruncated?: Array<string>,
  */
 transitions?: Array<TransitionHop>, error?: string, };
 
+export type FailedCause = { "kind": "refused", status: number, body: string, } | { "kind": "unreachable", message: string, };
+
 export type FailureKind = "unavailable" | "io" | "crashed" | "failed" | "denied" | "cancelled" | "invalid" | "not-found" | "timeout" | "ended";
+
+export type FeedFolded = { "kind": "dispatch", orbital: string, trait?: string, event: string, payload?: EventPayload, } | { "kind": "peer", event: string, target: LiveTarget, trait?: string, };
 
 export type FfiGrant = { library: string, symbol: string, signature: string, };
 
@@ -450,7 +458,7 @@ export type KvMode = "read" | "write";
 
 export type Left = { orbital: string, traits: Array<string>, leg: EventRequest, };
 
-export type LegAnswer = { "kind": "answered", status: number, body: string, } | { "kind": "unreachable", message: string, };
+export type LegAnswer = { "kind": "answered", status: number, body: string, } | { "kind": "unreachable", message: string, } | { "kind": "noHost" };
 
 export type LegResidence = "browser" | "server";
 

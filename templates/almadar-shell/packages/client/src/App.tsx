@@ -12,7 +12,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { OrbitalSchema } from '@almadar/core';
-import { createHttpTransport, deriveCarriesCircuitState, FetchSchemaLoader } from '@almadar/shell-runtime';
+import { createHttpTransport, FetchSchemaLoader, registeredInProcess } from '@almadar/shell-runtime';
 import { KernelEngineProvider, type KernelEngineHost } from '@almadar/shell-web/providers';
 import { kernelRefusalOf } from '@almadar/shell-web';
 import { OrbPreview } from '@almadar/shell-web/runtime';
@@ -53,7 +53,7 @@ function KernelApp({ programPath }: { programPath: string }): React.ReactElement
   const http = useMemo(() => createHttpTransport({ serverUrl: `${apiBase ?? ''}/api/orbitals`, refusalOf: kernelRefusalOf, getAccessToken: accessToken }), [apiBase, accessToken]);
   // The server booted with this program and serves no `/register`: a route that replaced the app's program would be a hole, so the client reports it registered.
   const transport = useMemo(
-    () => ({ ...http, register: async () => ({ success: true, carriesCircuitState: deriveCarriesCircuitState('stateless') }), unregister: async () => undefined }),
+    () => ({ ...http, register: async () => ({ success: true, answer: registeredInProcess(true) }), unregister: async () => undefined }),
     [http],
   );
   if (failure) throw failure;

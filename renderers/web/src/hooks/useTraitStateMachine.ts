@@ -34,6 +34,7 @@ import type {
 } from '@almadar/core';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import { TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
+import type { LegAnswer } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '../index';
 import type { ClientKernelOutcome, TraitState } from '../index';
 import { createLogger } from '@almadar/logger';
@@ -46,7 +47,6 @@ import { ALL_SLOTS } from './useUISlots';
 import { registerTraitSource, type TraitDebugInfo } from '../lib/traitRegistry';
 import { bindTraitStateGetter, registerTraitSnapshot } from '../lib/verificationRegistry';
 import { createCircuitVerificationObserver, recordDispatchVerdict } from '../lib/circuitVerificationObserver';
-import { hostDispatchInView } from '../lib/hostDispatchInView';
 import { TRAIT_MOUNT_ERROR_TESTID, type TraitStateSnapshot, type PersistenceAdapter, type TransitionRejection } from '@almadar/core';
 import type { useUISlots } from '../providers/UISlotContext';
 import { getTabClientId, useCircuitKernel, type ProgramStamp } from './circuit/useCircuitKernel';
@@ -55,6 +55,7 @@ import { useBusIngress } from './circuit/useBusIngress';
 import { useSlotFlush, type SlotCheckpoint } from './circuit/useSlotFlush';
 import type { HostAskDispatch } from '../lib/host-actions';
 import { useClientTicks } from './circuit/useClientTicks';
+import type { FeedOutcome } from '../lib/kernel-client';
 import { useEntityBindingSource } from './circuit/useEntityBindingSource';
 import { useAwaitingSkeletonSource } from './circuit/useAwaitingSkeletonSource';
 
@@ -104,8 +105,9 @@ export interface UseTraitStateMachineOptions {
    *  offline preview (plan G7); omitted + no `persistence` = fully local,
    *  nothing ever posts. */
   transport?: EventTransport;
-  carriesCircuitState?: boolean;
-  /** Hold every dispatch until the transport's topology is known. */
+  /** The host's register reply (`EventTransportRegisterResult.answer`). */
+  registered?: LegAnswer;
+  /** Hold every post until the host's register reply is known. */
   awaitTopology?: boolean;
   persistence?: PersistenceAdapter;
   /** The browser store for `[persistent: x, browser]` entities (see `useCircuitKernel`). */
@@ -144,7 +146,7 @@ export function useTraitStateMachine(
     ...(options.stamp !== undefined ? { stamp: options.stamp } : {}),
     engine,
     ...(options.transport !== undefined ? { transport: options.transport } : {}),
-    ...(options.carriesCircuitState !== undefined ? { carriesCircuitState: options.carriesCircuitState } : {}),
+    ...(options.registered !== undefined ? { registered: options.registered } : {}),
     ...(options.awaitTopology !== undefined ? { awaitTopology: options.awaitTopology } : {}),
     ...(options.persistence !== undefined ? { persistence: options.persistence } : {}),
     ...(options.browserStore !== undefined ? { browserStore: options.browserStore } : {}),
@@ -302,20 +304,19 @@ export function useTraitStateMachine(
 
   hostAskDispatchRef.current = dispatchAndSettle;
 
-  // An emit that entered from outside the kernel: the kernel decides who hears it, the view paints its answer.
-  // 'listeners' is another client's push: its declared listeners hear it here and nothing else. 'origin' is the live
-  // message of this client's own running call, whose emitter already ran its own arm as the progress dispatch.
-  const deliverAndSettle = useCallback(async (emitted: EmittedEvent, delivery: 'emit' | 'listeners' | 'origin' = 'emit', hostRan?: EventResponse['transitions']): Promise<void> => {
-    const outcome = await (delivery === 'origin'
-      ? kernel.deliverOriginEmit(emitted)
-      : delivery === 'listeners' ? kernel.deliverToListeners(emitted) : kernel.deliverEmit(emitted, hostRan));
-    slotFlush.applyClientEffects(outcome.response.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
-    for (const echoed of outcome.response.emittedEvents) {
-      eventBus.emit(`UI:${echoed.event}`, echoed.payload, { ...(echoed.source ?? {}), dispatched: true });
-    }
-    stateLog.debug('emit:settled', { event: emitted.event, emitted: outcome.response.emittedEvents.map((e) => e.event) });
+  // An emit raised outside every trait (a bare `UI:<EVENT>` key): the kernel delivers it to its listeners.
+  const deliverAndSettle = useCallback(async (emitted: EmittedEvent): Promise<void> => {
+    const echoes: string[] = [];
+    await kernelClient.emit(emitted, (response) => {
+      slotFlush.applyClientEffects(response.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+      for (const echoed of response.emittedEvents) {
+        echoes.push(echoed.event);
+        eventBus.emit(`UI:${echoed.event}`, echoed.payload, { ...(echoed.source ?? {}), dispatched: true });
+      }
+    });
+    stateLog.debug('emit:settled', { event: emitted.event, emitted: echoes });
     await afterSettle(emitted.event, emitted.payload);
-  }, [kernel, slotFlush, eventBus, options.navigate, options.navigateBack, afterSettle]);
+  }, [kernelClient, slotFlush, eventBus, options.navigate, options.navigateBack, afterSettle]);
 
   // One kernel frame's outcomes: the head is the frame's merged response, each following one a tick's
   // listener cascade (its server legs settle on their own and paint when they land).
@@ -335,70 +336,26 @@ export function useTraitStateMachine(
   useClientTicks({
     kernelClient,
     onKernelFrame: settleFrame,
-    ...(engine?.scheduleFrame !== undefined ? { scheduleFrame: engine.scheduleFrame } : {}),
     hostRunsProgram: transport?.hostsBrowserStore === true,
   });
 
-  // A live message of this tab's own running call: the progress lane, outside
-  // the FIFO that is still waiting on that call.
-  const progressAndSettle = useCallback(async (traitName: string, eventKey: string, payload: EventPayload | undefined): Promise<void> => {
-    const entityId = typeof payload?.entityId === 'string' ? payload.entityId : undefined;
-    const outcome = await kernel.dispatchProgress({
-      event: eventKey,
-      ...(payload !== undefined ? { payload } : {}),
-      ...(entityId !== undefined ? { entityId } : {}),
-      targetTrait: traitName,
-    });
-    await settleOutcome(traitName, eventKey, payload, outcome);
-  }, [kernel, store, settleOutcome]);
-
-  // The live stream is the session's lifetime (EXEC-DIST-9): its subscriptions are held for the view's life and read
-  // the page now shown through this ref, so a page change never drops the stream.
-  const pushRef = useRef({ traitIndex, kernel, progressAndSettle, deliverAndSettle, settleOutcome });
-  pushRef.current = { traitIndex, kernel, progressAndSettle, deliverAndSettle, settleOutcome };
-
-  // Server-pushed events (Almadar_Live_Push.md) reach their listeners through
-  // the same settle as a bus-entered dispatch, so they repaint. The kernel decides who hears a push.
-  useEffect(() => {
-    if (!transport?.subscribe) return;
-    return transport.subscribe((emitted, target) => {
-      const { traitIndex: shown, progressAndSettle: progress, deliverAndSettle: deliver } = pushRef.current;
-      if (target !== 'origin') {
-        void deliver(emitted, 'listeners');
-        return;
-      }
-      // A call-service `onMessage` event is the calling trait's own (like `success`): it runs
-      // there, and on any trait that listens to it.
-      const caller = emitted.source?.trait;
-      if (caller !== undefined && shown.byName.has(caller)) {
-        void progress(caller, emitted.event, emitted.payload);
-        void deliver(emitted, 'origin');
-        return;
-      }
-      void deliver(emitted, 'listeners');
-    }, { clientId: getTabClientId() });
-  }, [transport]);
-
-  // A dispatch the host ran on its own (a declared input) shows here as the host's result; it never
-  // runs again in this view.
-  useEffect(() => {
-    if (!transport?.subscribeHostDispatches) return;
-    return transport.subscribeHostDispatches((orbitalName, request, response) => {
-      const { traitIndex: shown, kernel: running, deliverAndSettle: deliver, settleOutcome: settle } = pushRef.current;
-      const traitName = request.targetTrait;
-      const ownsFrame = (frame: string): boolean => [...shown.byName.values()].some((entry) => entry.frameKey === frame);
-      if (traitName === undefined || !hostDispatchInView(request, response, (t) => shown.byName.has(t), ownsFrame)) {
-        // A dispatch of a trait this view does not run (a server-only orbital's) can still emit what this view's own
-        // traits listen for. Each emit is folded as the host's answer, so the kernel skips the listeners the host
-        // already ran (an emit stamped `dispatched`, EXEC-DIST-10) and their server work is never posted twice.
-        for (const emitted of response.success ? response.emittedEvents : []) void deliver(emitted, 'emit', response.transitions);
-        return;
-      }
-      void running.foldHostDispatch(request, response, orbitalName).then((outcome) =>
-        settle(traitName, request.event, request.payload, outcome));
-    }, { clientId: getTabClientId() });
-  }, [transport]);
-
+  // The live stream is the session's lifetime (EXEC-DIST-9): the kernel opens it, folds each frame and decides who hears
+  // it; this view paints each fold's effects and republishes its emits for bus subscribers outside the kernel.
+  const paintFeed = useCallback((outcome: FeedOutcome): void => {
+    const item = outcome.item;
+    if (item?.kind === 'dispatch') {
+      recordDispatchVerdict(item.orbital, item.event, outcome.error !== undefined ? { error: outcome.error } : { response: outcome.response });
+    }
+    if (outcome.error !== undefined) return;
+    slotFlush.applyClientEffects(outcome.response.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+    for (const emitted of outcome.response.emittedEvents) {
+      eventBus.emit(`UI:${emitted.event}`, emitted.payload, { ...(emitted.source ?? {}), dispatched: true });
+    }
+    if (item !== undefined) void afterSettle(item.event, item.kind === 'dispatch' ? item.payload : undefined);
+  }, [slotFlush, eventBus, options.navigate, options.navigateBack, afterSettle]);
+  const paintFeedRef = useRef(paintFeed);
+  paintFeedRef.current = paintFeed;
+  useEffect(() => kernelClient.feed((outcome) => paintFeedRef.current(outcome)), [kernelClient]);
 
   // Mount in one round trip: every entering trait's lifecycle arm runs and
   // paints at once, then one mount leg is posted and folded.
@@ -503,7 +460,7 @@ export function useTraitStateMachine(
         stateLog.warn('mount:failed', { traits, failed, error: message, stack: cause instanceof Error ? cause.stack : undefined });
         settled(route);
         if (!aliveRef.current) return;
-        const refused = err instanceof TransportStatusError ? err : undefined;
+        const refused = cause instanceof TransportStatusError ? cause : undefined;
         uiSlots.render({
           target: 'main',
           pattern: 'error-state',

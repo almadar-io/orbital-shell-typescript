@@ -7,7 +7,7 @@ import { renderHook, act } from '@testing-library/react';
 import { machineReady } from '../../src/test-support/circuit';
 import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
-import type { EventTransport, EventTransportRegisterResult, HostDispatchListener, PushTarget } from '../../src';
+import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type FeedSink, type LegReply, type PushTarget } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
 import type { ClientEffectTuple, EmittedEvent, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
@@ -33,16 +33,26 @@ const orbitals: OrbitalSchema['orbitals'] = [{
   traits: [chat],
 }];
 
+/** A host whose live stream the test writes: `push` sends a peer's or the running call's emit, `dispatch` a dispatch the host ran. */
 class PushingServer implements EventTransport {
   push: ((emitted: EmittedEvent, target: PushTarget) => void) | undefined;
-  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, carriesCircuitState: false }); }
+  dispatch: ((orbitalName: string, request: EventRequest, response: EventResponse) => void) | undefined;
+  feedParams: Record<string, string> | undefined;
+  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, answer: registeredInProcess(false) }); }
   unregister(): Promise<void> { return Promise.resolve(); }
   send(_orbital: string, _request: EventRequest): Promise<EventResponse> {
     return Promise.resolve({ success: true, transitioned: false, states: {}, emittedEvents: [] });
   }
-  subscribe(onPush: (emitted: EmittedEvent, target: PushTarget) => void): () => void {
-    this.push = onPush;
-    return () => { this.push = undefined; };
+  post(orbital: string, request: EventRequest): Promise<LegReply> { return replyOf(this.send(orbital, request)); }
+  openFeed(_since: string | undefined, params: Record<string, string>, sink: FeedSink): () => void {
+    this.feedParams = params;
+    this.push = (emitted, target) => sink.frame(undefined, JSON.stringify({ type: 'bus', event: emitted.event, payload: emitted.payload, source: emitted.source, target }));
+    this.dispatch = (orbitalName, request, response) => sink.frame(undefined, JSON.stringify({ type: 'dispatch', orbitalName, request, response }));
+    sink.opened();
+    return () => {
+      this.push = undefined;
+      this.dispatch = undefined;
+    };
   }
 }
 
@@ -194,15 +204,7 @@ const builderOrbitals: OrbitalSchema['orbitals'] = [{
   traits: [builder],
 }];
 
-class DispatchingServer extends PushingServer {
-  dispatch: HostDispatchListener | undefined;
-  dispatchParams: Record<string, string> | undefined;
-  subscribeHostDispatches(onDispatch: HostDispatchListener, params?: Record<string, string>): () => void {
-    this.dispatch = onDispatch;
-    this.dispatchParams = params;
-    return () => { this.dispatch = undefined; };
-  }
-}
+class DispatchingServer extends PushingServer {}
 
 describe('a host-run dispatch (a follow-on call\'s outcome)', () => {
   it('lands in the view: the trait repaints with the host\'s result, on the tab\'s own channel', async () => {
@@ -211,7 +213,7 @@ describe('a host-run dispatch (a follow-on call\'s outcome)', () => {
       const { result } = renderHook(() => useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: builderOrbitals, transport: server, routePath: '/' }));
     await machineReady(result);
     slots.render.mockClear();
-    expect(typeof server.dispatchParams?.clientId).toBe('string');
+    expect(typeof server.feedParams?.clientId).toBe('string');
     const effect: ClientEffectTuple = ['render-ui', 'main', { type: 'typography', content: 'Built' }];
     server.dispatch?.('BuildOrbital', { event: 'BUILD_DONE', targetTrait: 'Builder' }, {
       success: true, transitioned: true, states: { Builder: 'built' }, emittedEvents: [],

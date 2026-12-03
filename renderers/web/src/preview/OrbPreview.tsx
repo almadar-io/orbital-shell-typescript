@@ -185,7 +185,7 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
     ...(onNavigateBack !== undefined ? { navigateBack: onNavigateBack } : {}),
     initPayload: routeParams,
     ...(mountKey !== undefined ? { mountKey } : {}),
-    ...(hasBridge ? { transport: bridge.transport, carriesCircuitState: bridge.carriesCircuitState, awaitTopology: !bridge.topologyKnown } : {}),
+    ...(hasBridge ? { transport: bridge.transport, ...(bridge.registered !== undefined ? { registered: bridge.registered } : {}), awaitTopology: !bridge.topologyKnown } : {}),
     ...(browserStore !== undefined ? { browserStore } : {}),
     ...(onMountSettled !== undefined ? { onMountSettled } : {}),
   });

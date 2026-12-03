@@ -97,7 +97,6 @@ export function createLocalStoreTransport(options: LocalStoreTransportOptions): 
       request.locale ?? options.locale?.(),
     ),
     {
-      carriesCircuitState: false,
       ...(options.schema !== undefined ? { resolveRows: resolveOn(options) } : {}),
     },
   );
