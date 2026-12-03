@@ -121,7 +121,7 @@ repaint?: RepaintReason, };
 
 export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, };
 
-export type ClientOut = { "kind": "register" } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "done", input: number, responses: Array<EventResponse>, } | { "kind": "failed", input: number, message: string, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" };
+export type ClientOut = { "kind": "register" } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, } | { "kind": "failed", input: number, orbital?: string, message: string, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" };
 
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
@@ -518,6 +518,8 @@ hops: Array<RoutedLeg>,
  * The seed that failed to dispatch; the batch stopped there and carries no legs.
  */
 failed: MountFailure | null, };
+
+export type MountedSeed = { trait: string, event: string, mode: DispatchMode, response: EventResponse, };
 
 export type MutationOpWire = "create" | "update" | "delete";
 
