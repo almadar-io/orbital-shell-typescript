@@ -769,6 +769,7 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
   // stop and clicks select elements instead of driving its trait machine.
   const [playing, setPlaying] = useState(false);
   const tools = useContext(CanvasToolsContext);
+  const inspecting = hasCanvasTool(tools, 'inspect');
   // Multi-select: every selected path (primary last), the others' outlines, and a marquee in progress.
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
   const [selectedFocuses, setSelectedFocuses] = useState<EditFocus[]>([]);
@@ -973,6 +974,11 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
     // The selection overlay's own controls, and text being edited in place, handle their clicks.
     if (e.target instanceof Element && e.target.closest('[data-design-overlay]')) return;
     if (isEditableTarget(e.target)) return;
+    if (!inspecting) {
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
     // A marquee drag ends in a click on the card; it already selected.
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
@@ -984,7 +990,7 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
     // Keys go to the focused element; take focus so the ones pressed next
     // (Enter, Esc, arrows, ⌘D, ⇧A) reach handlePausedKeyDown.
     contentRef.current?.focus({ preventScroll: true });
-  }, [handleContentClick]);
+  }, [handleContentClick, inspecting]);
   const swallowWhilePaused = useCallback((e: React.SyntheticEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1215,13 +1221,13 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
 
   const handleContentMouseMove = useCallback((e: React.MouseEvent) => {
     const container = contentRef.current;
-    if (!container) return;
+    if (!container || !inspecting) return;
     const el = (e.target as HTMLElement).closest('[data-pattern]') as HTMLElement | null;
     measureFromSelection(e.altKey ? el : null);
     if (el === lastHoverElRef.current) return;
     lastHoverElRef.current = el;
     setHoverRect(el ? rectRelativeTo(el, container, reactFlow.getViewport().zoom) : null);
-  }, [reactFlow, measureFromSelection]);
+  }, [reactFlow, measureFromSelection, inspecting]);
 
   const handleContentMouseLeave = useCallback(() => {
     lastHoverElRef.current = null;
@@ -1843,7 +1849,7 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
         ref={setContentRef}
         className={`orb-preview-live nodrag nopan relative outline-none focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring focus-visible:ring-inset${dragActive || reorderDragActive || l2IsOver ? ' drag-active' : ''}`}
         data-playing={playing}
-        onClick={playing ? handleContentClick : undefined}
+        onClick={playing && inspecting ? handleContentClick : undefined}
         onClickCapture={playing ? undefined : handlePausedClickCapture}
         onKeyDownCapture={playing ? undefined : handlePausedKeyDown}
         tabIndex={playing ? undefined : -1}
@@ -1863,6 +1869,7 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
         {hoverRect && (
           <div
             aria-hidden
+            data-testid="orb-preview-hover"
             style={{
               position: 'absolute',
               pointerEvents: 'none',

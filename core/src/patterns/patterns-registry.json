@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-03T16:46:53.874Z",
+  "exportedAt": "2026-12-03T17:06:26.554Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -131577,6 +131577,20 @@
             }
           ]
         },
+        "openOrbitalEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Orbital cards: emits UI:{openOrbitalEvent} with { orbital } when a card is double-clicked.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "orbital",
+              "type": "string",
+              "required": true
+            }
+          ]
+        },
         "keyMap": {
           "types": [
             "object"
@@ -133045,6 +133059,7 @@
               "string"
             ],
             "enumValues": [
+              "inspect",
               "multiSelect",
               "clipboard",
               "inlineText",

@@ -3,6 +3,8 @@
  * shell manifest declares its list; the canvas never branches on persona).
  */
 export const CANVAS_TOOLS = [
+  /** Hovering outlines an element; a paused click selects it for the inspector. */
+  'inspect',
   /** Shift-click and drag-a-box selection. */
   'multiSelect',
   /** Copy / cut / paste elements. */
