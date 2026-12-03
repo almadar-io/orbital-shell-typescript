@@ -238,6 +238,25 @@ describe('FlowCanvas focus (local / world)', () => {
     expect(cardIds(container)).toEqual(['TaskBoard', 'Notes', 'Files']);
   });
 
+  it('initialScope="world" opens on every orbital, with no toolbar to switch', () => {
+    const { container } = render(<FlowCanvas schema={twoOrbitals} initialScope="world" toolbar={false} />);
+    expect(cardIds(container)).toEqual(['TaskBoard', 'Notes', 'Files']);
+    expect(screen.queryByTestId('flow-canvas-toolbar')).toBeNull();
+  });
+
+  it('control: initialScope="local" opens on the focused card only', () => {
+    const { container } = render(<FlowCanvas schema={twoOrbitals} initialScope="local" />);
+    expect(cardIds(container)).toEqual(['TaskBoard']);
+    expect(screen.getByTestId('canvas-scope-local').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('edge: initialScope="world" still lets the toolbar switch to one card', () => {
+    const { container } = render(<FlowCanvas schema={twoOrbitals} initialScope="world" />);
+    expect(screen.getByTestId('canvas-scope-world').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('canvas-scope-local'));
+    expect(cardIds(container)).toEqual(['TaskBoard']);
+  });
+
   it('a double-click on a card changes nothing', () => {
     const { container } = render(<FlowCanvas schema={twoOrbitals} />);
     fireEvent.doubleClick(container.querySelector('.react-flow__node') as Element);

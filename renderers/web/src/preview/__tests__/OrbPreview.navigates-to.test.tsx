@@ -67,6 +67,12 @@ describe('OrbPreview navigatesTo', () => {
     await waitFor(() => expect(screen.getByText('Start page')).toBeTruthy());
   });
 
+  it('a target with a query or hash opens the page its path names, as a served app router matches it', async () => {
+    render(<OrbPreview schema={schema({ label: 'New path', navigatesTo: '/start?person=p1#top' })} isolated />);
+    fireEvent.click(await screen.findByText('New path'));
+    await waitFor(() => expect(screen.getByText('Start page')).toBeTruthy());
+  });
+
   it('control: an action with only an event stays on the page', async () => {
     render(<OrbPreview schema={schema({ label: 'New path', event: 'NOOP' })} isolated />);
     fireEvent.click(await screen.findByText('New path'));

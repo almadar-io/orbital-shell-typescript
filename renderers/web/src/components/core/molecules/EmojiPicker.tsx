@@ -14,7 +14,7 @@ import type { EventEmit, A11yProps } from '@almadar/core';
 import type { EmojiPickPayload } from '@almadar/core/patterns';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
-import { Button } from '../../../core';
+import { Box, Button } from '../../../core';
 import type { IconInput } from '../../../core';
 import { GridPicker, type PickerItem } from './GridPicker';
 import { Popover } from './Popover';
@@ -59,6 +59,12 @@ export interface EmojiPickerProps extends A11yProps {
    * Additional CSS classes applied to the trigger button
    */
   className?: string;
+
+  /**
+   * Show the emoji grid in place, with no trigger button or popover — for a picker that is already inside its own panel (a react dialog).
+   * @default false
+   */
+  inline?: boolean;
 }
 
 export const EmojiPicker: React.FC<EmojiPickerProps> = ({
@@ -67,6 +73,7 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({
   triggerIcon = 'smile',
   triggerLabel,
   className,
+  inline = false,
   ...rest
 }) => {
   const eventBus = useEventBus();
@@ -76,7 +83,7 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({
   const [items, setItems] = useState<PickerItem[]>(emojiItems ?? []);
 
   useEffect(() => {
-    if (!open || items.length > 0) return undefined;
+    if (!(open || inline) || items.length > 0) return undefined;
     let live = true;
     void loadEmojiItems().then((loaded) => {
       if (live) setItems(loaded);
@@ -84,7 +91,7 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({
     return () => {
       live = false;
     };
-  }, [open, items.length]);
+  }, [open, inline, items.length]);
 
   const handlePick = (glyph: string) => {
     if (pickEvent !== undefined) {
@@ -94,6 +101,23 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({
     setOpen(false);
   };
 
+  const grid = (
+    <GridPicker
+      items={items}
+      onChange={handlePick}
+      searchPlaceholder={t('emojiPicker.search')}
+      renderThumbnail={(item) => (
+        <span className="text-xl leading-none" aria-hidden="true">
+          {item.id}
+        </span>
+      )}
+      cellSize={32}
+      className={inline ? ['w-80', className].filter(Boolean).join(' ') : 'w-80'}
+    />
+  );
+
+  if (inline) return <Box {...domPassthrough(rest)}>{grid}</Box>;
+
   return (
     <Popover
       {...domPassthrough(rest)}
@@ -102,20 +126,7 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({
       showArrow={false}
       open={open}
       onOpenChange={setOpen}
-      content={
-        <GridPicker
-          items={items}
-          onChange={handlePick}
-          searchPlaceholder={t('emojiPicker.search')}
-          renderThumbnail={(item) => (
-            <span className="text-xl leading-none" aria-hidden="true">
-              {item.id}
-            </span>
-          )}
-          cellSize={32}
-          className="w-80"
-        />
-      }
+      content={grid}
     >
       <Button
         variant="ghost"

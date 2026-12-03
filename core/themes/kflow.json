@@ -143,7 +143,49 @@
       "headingTransform": "none",
       "headingTracking": "-0.02em",
       "headingStyle": "normal",
-      "headingShadow": "none"
+      "headingShadow": "none",
+      "scale": {
+        "xs": {
+          "size": "12px",
+          "lineHeight": "18px"
+        },
+        "sm": {
+          "size": "14px",
+          "lineHeight": "22px"
+        },
+        "base": {
+          "size": "16px",
+          "lineHeight": "26px"
+        },
+        "lg": {
+          "size": "18px",
+          "lineHeight": "28px"
+        },
+        "xl": {
+          "size": "20px",
+          "lineHeight": "30px"
+        },
+        "2xl": {
+          "size": "24px",
+          "lineHeight": "32px"
+        },
+        "3xl": {
+          "size": "28px",
+          "lineHeight": "36px"
+        },
+        "4xl": {
+          "size": "32px",
+          "lineHeight": "40px"
+        },
+        "display-1": {
+          "size": "44px",
+          "lineHeight": "50px"
+        },
+        "display-2": {
+          "size": "56px",
+          "lineHeight": "62px"
+        }
+      }
     },
     "surface": {
       "cardImage": "linear-gradient(135deg, rgba(99, 102, 241, 0.07) 0%, rgba(34, 211, 238, 0.05) 55%, rgba(16, 185, 129, 0.06) 100%)",

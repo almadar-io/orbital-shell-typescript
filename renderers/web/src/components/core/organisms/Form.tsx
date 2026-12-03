@@ -52,7 +52,7 @@ import {
   debugGroupEnd,
   isDebugLogEnabled,
 } from "../../../lib/debug";
-import { toWireValue, type SExpr } from "@almadar/core";
+import { toWireValue, type JsonValue, type SExpr, type WireInput } from "@almadar/core";
 import type { EvalContextWire } from "@almadar/core/kernel-wire";
 import { evaluateBindings, guardsHold } from '../../../core';
 import type { UiError } from '../../../core';
@@ -81,16 +81,30 @@ export interface FormEvaluationContext {
 /**
  * The kernel binding context of a form: `@entity` is the form's own bag of values.
  */
-function toEvalContext(formCtx: FormEvaluationContext): EvalContextWire {
+function toEvalContext(formCtx: FormEvaluationContext, extra: Record<string, WireInput> = {}): EvalContextWire {
   return {
     entity: toWireValue({
       formValues: formCtx.formValues,
       globalVariables: formCtx.globalVariables,
       localVariables: formCtx.localVariables ?? {},
       ...formCtx.entity,
+      ...extra,
     }),
     state: "active",
   };
+}
+
+/** The options a `relationOptions` expression answered: each object carrying a string `value` and `label`. */
+function relationOptionsOf(value: JsonValue): readonly RelationOption[] {
+  if (!Array.isArray(value)) return [];
+  const options: RelationOption[] = [];
+  for (const item of value) {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) continue;
+    const { value: id, label, scope } = item;
+    if (typeof id !== "string" || typeof label !== "string") continue;
+    options.push(typeof scope === "string" ? { value: id, label, scope } : { value: id, label });
+  }
+  return options;
 }
 
 /**
@@ -313,6 +327,12 @@ export interface FormProps extends Omit<
   relationsData?: Record<string, readonly RelationOption[]>;
   /** Loading state for relation data: { fieldName: boolean } */
   relationsLoading?: Record<string, boolean>;
+  /** Map of relation field → S-expression for the options it offers, computed by the kernel against the form's own
+   *  values (`@entity.formValues`) and the options it was handed (`@entity.relationsData`); a field with no entry offers all of them. */
+  relationOptions?: Record<string, SExpression>;
+  /** Map of relation field → the related row's field each of its options carries as `scope` (a project's
+   *  `clientId`); read by the kernel when it fills `relationsData`, never by this form. */
+  relationScopes?: Record<string, string>;
   /** Per-field display-copy overrides (label/placeholder/hint), merged by
    *  field name over the schema-enriched fields. */
   fieldOverrides?: readonly SchemaFieldOverride[];
@@ -548,6 +568,8 @@ export const Form: React.FC<FormProps> = ({
   cancelEvent = "CANCEL",
   relationsData = {},
   relationsLoading = {},
+  relationOptions = {},
+  relationScopes: _relationScopes,
   fieldOverrides,
   // Inspection form extensions - may come as boolean true from generated code (meaning enabled but config loaded separately)
   conditionalFields: conditionalFieldsRaw = {},
@@ -859,6 +881,23 @@ export const Form: React.FC<FormProps> = ({
     const holds = guardsHold(toEvalContext(evalContext), keyed.map((k) => k.condition));
     return new Map(keyed.map((k, i) => [k.key, holds[i]]));
   }, [conditionalFields, sections, evalContext]);
+
+  /**
+   * The options of every field with a `relationOptions` entry, computed against this render's values in one kernel crossing.
+   */
+  const computedRelationOptions = React.useMemo((): Record<string, readonly RelationOption[]> => {
+    const names = Object.keys(relationOptions);
+    if (names.length === 0) return {};
+    const handed: Record<string, WireInput> = {};
+    for (const [name, options] of Object.entries(relationsData)) {
+      handed[name] = options.map((o) => ({ value: o.value, label: o.label, scope: o.scope }));
+    }
+    const values = evaluateBindings(
+      toEvalContext(evalContext, { relationsData: handed }),
+      names.map((name) => relationOptions[name]),
+    );
+    return Object.fromEntries(names.map((name, i) => [name, relationOptionsOf(values[i])]));
+  }, [relationOptions, relationsData, evalContext]);
 
   /**
    * Check if a field should be visible based on its condition
@@ -1254,7 +1293,7 @@ export const Form: React.FC<FormProps> = ({
 
       case "relation": {
         // Get relation options from relationsData
-        const relationOptions = relationsData[fieldName] || [];
+        const relationOptions = computedRelationOptions[fieldName] ?? relationsData[fieldName] ?? [];
         const relationLoading = relationsLoading[fieldName] || false;
 
         // Many-valued cardinality picks multiple related rows — a

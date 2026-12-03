@@ -17,6 +17,15 @@ describe('themes/_head.css', () => {
     expect(imports('_head.css').some((i) => i.startsWith('https://fonts.googleapis.com/'))).toBe(true);
   });
 
+  it("carries React Flow's base styles, so a compiled client's flow-canvas places its cards (G-ORB-684)", () => {
+    expect(imports('_head.css')).toContain('@xyflow/react/dist/style.css');
+  });
+
+  it('edge: the compiled client template starts from _head.css', () => {
+    const client = readFileSync(join(__dirname, '..', '..', '..', '..', 'templates', 'almadar-shell', 'packages', 'client', 'src', 'index.css'), 'utf8');
+    expect([...client.matchAll(/@import\s+["']([^"']+)["']/g)].map((m) => m[1])[0]).toBe('@almadar/shell-web/themes/_head.css');
+  });
+
   it('control: it carries no preset and no per-preset fonts', () => {
     const head = imports('_head.css');
     expect(head.filter((i) => presetFiles.includes(i.replace('./', '')))).toEqual([]);

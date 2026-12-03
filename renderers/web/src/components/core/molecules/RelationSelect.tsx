@@ -65,6 +65,8 @@ export interface RelationOption {
   description?: string;
   /** Whether this option is disabled */
   disabled?: boolean;
+  /** The value of the related row's field the form names in `relationScopes` (a project's client), read by `relationOptions` */
+  scope?: string;
 }
 
 export interface RelationSelectProps extends A11yProps {

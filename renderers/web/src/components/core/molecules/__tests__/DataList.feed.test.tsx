@@ -8,7 +8,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { DataList } from '../DataList';
-import { EventBusProvider, useEventBus } from '../../../../core';
+import { EventBusProvider, NavStackProvider, useEventBus } from '../../../../core';
 
 const withBus = (ui: React.ReactElement) =>
   render(ui, { wrapper: ({ children }) => <EventBusProvider>{children}</EventBusProvider> });
@@ -81,5 +81,59 @@ describe('DataList feed variant', () => {
     const rows = [row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z')];
     withBus(<DataList entity={rows} variant="feed" fields={fields} senderField="sender" itemActions={[{ label: 'Reply in thread', event: 'REPLY', icon: 'message-square' }]} />);
     expect(screen.getAllByRole('button', { name: 'Reply in thread' }).length).toBeGreaterThan(0);
+  });
+  it('fits the avatar to its gutter and sets the body at the name size, as a team chat row reads', () => {
+    const rows = [row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z')];
+    const { container } = withBus(<DataList entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
+    const gutter = container.querySelector('[data-entity-row] > div');
+    expect(gutter?.className).toContain('w-9');
+    expect(gutter?.querySelector('.w-9.h-9')).not.toBeNull();
+    expect(screen.getByText('text a').className).toContain('text-sm');
+  });
+
+  it('draws a caption field as a chip under the text and skips it when blank (control)', () => {
+    const withCaption = [...fields, { name: 'reactions', variant: 'caption' as const }];
+    const rows = [
+      row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z', { reactions: '👍 2' }),
+      row('b', 'u2', 'Luka Kovač', '2026-11-24T10:00:00Z', { reactions: '' }),
+    ];
+    withBus(<DataList entity={rows} variant="feed" fields={withCaption} senderField="sender" senderLabelField="senderName" />);
+    expect(screen.getByText('👍 2').className).toContain('rounded-full');
+    expect(screen.getAllByText(/👍/)).toHaveLength(1);
+  });
+});
+
+describe('DataList feed field hrefField', () => {
+  const linkFields = [{ name: 'content', variant: 'body' as const }, { name: 'linkLabel', variant: 'badge' as const, hrefField: 'linkHref' }];
+  const renderFeed = (rows: ReadonlyArray<Record<string, string>>, urls: string[], fieldDefs: typeof linkFields) =>
+    render(
+      <EventBusProvider>
+        <NavStackProvider pages={[]} currentPath="/" navigate={(url) => { urls.push(url); }}>
+          <DataList entity={rows} variant="feed" fields={fieldDefs} senderField="sender" senderLabelField="senderName" />
+        </NavStackProvider>
+      </EventBusProvider>,
+    );
+  const linked = { id: 'a', content: 'see task', sender: 'u1', senderName: 'Ana', linkLabel: 'Fix login', linkHref: '/tasks/t1' };
+
+  it('navigates to the href when the linked badge is clicked', () => {
+    const urls: string[] = [];
+    renderFeed([linked], urls, linkFields);
+    fireEvent.click(screen.getByTestId('feed-field-link'));
+    expect(urls).toEqual(['/tasks/t1']);
+  });
+
+  it('control: a badge without hrefField stays static', () => {
+    const urls: string[] = [];
+    renderFeed([linked], urls, [linkFields[0], { name: 'linkLabel', variant: 'badge' as const }] as typeof linkFields);
+    expect(screen.getByText('Fix login')).toBeTruthy();
+    expect(screen.queryByTestId('feed-field-link')).toBeNull();
+    expect(urls).toEqual([]);
+  });
+
+  it('edge: hrefField set but the row value empty stays static', () => {
+    const urls: string[] = [];
+    renderFeed([{ ...linked, linkHref: '' }], urls, linkFields);
+    expect(screen.getByText('Fix login')).toBeTruthy();
+    expect(screen.queryByTestId('feed-field-link')).toBeNull();
   });
 });
