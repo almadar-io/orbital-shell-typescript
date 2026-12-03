@@ -142,9 +142,9 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
 
   it('dispatches any event as the session identity, ignoring a user the request names', async () => {
     const runtime = await setup();
-    const answered = await runtime.dispatchEventRequest('TaskOrbital', { event: 'SAVE', targetTrait: 'TaskPersistor', payload: { title: 'by alice' }, user: ALICE }, false);
+    const answered = await runtime.dispatchEventRequest('TaskOrbital', { event: 'DO_CREATE', targetTrait: 'TaskPersistor', payload: { title: 'by alice' }, user: ALICE }, false);
     expect(answered.ok && answered.response.effectResults?.some((r) => r.denied === true)).toBe(true);
-    const control = await runtime.dispatchEventRequest('TaskOrbital', { event: 'SAVE', targetTrait: 'TaskPersistor', payload: { title: 'by nobody' } }, false);
+    const control = await runtime.dispatchEventRequest('TaskOrbital', { event: 'DO_CREATE', targetTrait: 'TaskPersistor', payload: { title: 'by nobody' } }, false);
     expect(control.ok && control.response.effectResults?.some((r) => r.denied === true)).toBe(true);
     expect(await tasks(runtime)).toEqual([]);
   });
@@ -160,7 +160,7 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
   it('fails an unknown orbital with the route code', async () => {
     const runtime = await setup();
     expect(await runtime.dispatchEventRequest('Nowhere', { event: 'SAVE', targetTrait: 'TaskPersistor' }, false))
-      .toEqual({ ok: false, error: 'Orbital not found: Nowhere', code: 'ORBITAL_NOT_FOUND', status: 404 });
+      .toEqual({ ok: false, error: 'ORBITAL_NOT_FOUND 404: Orbital not found: Nowhere', code: 'ORBITAL_NOT_FOUND', status: 404 });
     const noTrait = await runtime.dispatchEventRequest('TaskOrbital', { event: 'DO_CREATE' }, true);
     expect(noTrait.ok === false && noTrait.code).toBe('NO_TRAIT');
   });
@@ -180,7 +180,7 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest answers a br
       entity: { name: 'Job', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [
         { name: 'Source', linkedEntity: 'Job', emits: [{ event: 'OUTSIDE', scope: 'external' }],
-          stateMachine: idle([{ from: 'idle', to: 'idle', event: 'GO', effects: [['emit', 'HANDOFF', { blob: 'server-only-payload' }], ['emit', 'PAINT', { label: 'for-the-client' }], ['emit', 'OUTSIDE', {}]] }]) },
+          stateMachine: idle([{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'button', label: 'Go', action: 'GO' }]] }, { from: 'idle', to: 'idle', event: 'GO', effects: [['emit', 'HANDOFF', { blob: 'server-only-payload' }], ['emit', 'PAINT', { label: 'for-the-client' }], ['emit', 'OUTSIDE', {}]] }]) },
         { name: 'Sink', linkedEntity: 'Job', listens: [{ event: 'HANDOFF', triggers: 'TAKE', source: { kind: 'trait', trait: 'Source' } }],
           stateMachine: idle([{ from: 'idle', to: 'idle', event: 'TAKE', effects: [] }]) },
         { name: 'Painter', linkedEntity: 'Job', dispatch: 'client', listens: [{ event: 'PAINT', triggers: 'SHOW', source: { kind: 'trait', trait: 'Source' } }],
@@ -224,7 +224,7 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest sends a brow
       entity: { name: 'Box', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }, { name: 'blob', type: 'string' }, { name: 'label', type: 'string' }] },
       traits: [
         { name: 'Holder', linkedEntity: 'Box',
-          stateMachine: { states: [{ name: 'idle', isInitial: true }], transitions: [
+          stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'GO', name: 'GO', input: true }], transitions: [
             { from: 'idle', to: 'idle', event: 'INIT', effects: [['call-service', 'mailer', 'send', { body: '@entity.blob' }, { emit: { success: 'TAKEN' } }]] },
             { from: 'idle', to: 'idle', event: 'TAKEN', effects: [] },
             { from: 'idle', to: 'idle', event: 'GO', effects: [['set', '@entity.blob', 'a-large-held-value'], ['set', '@entity.label', 'shown'], ['render-ui', 'main', { type: 'typography', content: 'Now @entity.label' }]] },
@@ -288,6 +288,7 @@ describeWithMemoryKernel("OrbitalServerRuntime program/resolve-rows (rows resolv
     const anonymous = await ports.resolveRows?.(reference, undefined);
     expect(anonymous && ids(anonymous)).toEqual([]);
     expect(anonymous?.total).toBe(0);
+    await runtime.processOrbitalEvent('Notes', { event: 'INIT', clientId: 'tab-without-identity', mount: [] });
     const unbound = await ports.resolveRows?.(reference, 'tab-without-identity');
     expect(unbound && ids(unbound)).toEqual([]);
   });

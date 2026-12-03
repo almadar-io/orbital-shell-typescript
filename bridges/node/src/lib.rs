@@ -23,6 +23,21 @@ fn js(error: impl std::fmt::Display) -> Error {
     Error::from_reason(error.to_string())
 }
 
+/// A server refusal thrown as a JS `Error` in the kernel's one wording, carrying its `code` and `status`, as the wasm
+/// module throws it.
+fn refused(env: Env, refusal: orbital_core::embed::ServerRefusal) -> Error {
+    let thrown = (|| {
+        let mut error = env.create_error(js(&refusal))?;
+        error.set_named_property("code", env.create_string(refusal.code)?)?;
+        error.set_named_property("status", env.create_uint32(u32::from(refusal.status))?)?;
+        env.throw(error)
+    })();
+    match thrown {
+        Ok(()) => Error::new(napi::Status::PendingException, refusal.to_string()),
+        Err(failed) => failed,
+    }
+}
+
 fn flight_id(flight: f64) -> napi::Result<u64> {
     if flight.is_finite()
         && flight >= 0.0
@@ -151,23 +166,23 @@ impl Server {
     }
 
     #[napi]
-    pub fn start(&self, orbital: String, request_json: String) -> napi::Result<String> {
+    pub fn start(&self, env: Env, orbital: String, request_json: String) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .start(&orbital, &request_json)
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
     }
 
     /// [`Self::start`] as a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request, `client` came through a client's door (G-CROSS-959).
     #[napi]
-    pub fn start_as(&self, orbital: String, request_json: String, input: bool, wire: bool, client: bool) -> napi::Result<String> {
+    pub fn start_as(&self, env: Env, orbital: String, request_json: String, input: bool, wire: bool, client: bool) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .api()
             .start_as(&orbital, &request_json, input, wire, client)
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
     }
 
     #[napi]
@@ -250,17 +265,17 @@ impl Server {
     }
 
     #[napi]
-    pub fn resume(&self, flight: f64, replies_json: String) -> napi::Result<String> {
+    pub fn resume(&self, env: Env, flight: f64, replies_json: String) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .resume(flight_id(flight)?, &replies_json)
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
     }
 
     #[napi]
-    pub fn next(&self) -> napi::Result<String> {
-        self.api.get().map_err(js)?.next().map_err(js)
+    pub fn next(&self, env: Env) -> napi::Result<String> {
+        self.api.get().map_err(js)?.next().map_err(|refusal| refused(env, refusal))
     }
 
     #[napi]
@@ -285,6 +300,7 @@ impl Server {
     #[napi]
     pub fn resolve_rows(
         &self,
+        env: Env,
         ref_json: String,
         client_id: Option<String>,
     ) -> napi::Result<String> {
@@ -292,16 +308,16 @@ impl Server {
             .get()
             .map_err(js)?
             .resolve_rows(&ref_json, client_id.as_deref())
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
     }
 
     #[napi]
-    pub fn resume_resolve(&self, flight: f64, replies_json: String) -> napi::Result<String> {
+    pub fn resume_resolve(&self, env: Env, flight: f64, replies_json: String) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .resume_resolve(flight_id(flight)?, &replies_json)
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
     }
 
     /// `on_ready()` once resolve `flight`, which awaited no host request, has the reply it is parked on (the kernel's wake); `false` when none waits as `flight`.

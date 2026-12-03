@@ -83,6 +83,7 @@ import type {
 import type { MountSeed } from "@almadar/core";
 import type { ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { dispatchInbound } from "@almadar/shell-runtime";
+import { dispatchDeclaredInput } from "@almadar/shell-runtime";
 import { asEventId, asTraitId, orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
 import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelRequestCaller } from "@almadar/shell-runtime";
@@ -1086,6 +1087,9 @@ export class OrbitalServerRuntime {
     request: ExternalInputRequest,
     onPush?: (item: PushItem) => void,
   ): Promise<EventResponse> {
+    if (this.kernelEngine === null) {
+      return dispatchDeclaredInput(await this.contractEngine(), orbitalName, request, (orbital, sent) => this.dispatchInputRequest(orbital, sent, onPush));
+    }
     return this.dispatchInputRequest(orbitalName, {
       event: request.event,
       targetTrait: request.targetTrait,
