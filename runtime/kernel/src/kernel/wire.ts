@@ -174,15 +174,15 @@ export interface KernelServerHandle {
   unmountClient(client: string, orbital: string, traitsJson: string): void;
   /** `client` is gone: everything it mounted is released. */
   releaseClient(client: string): void;
-  /** Queue the tick-stamped request (an `EventRequest` as JSON) of `orbital` for the coalesced peer relay: the window length in ms as JSON when it opened one, else `null`. */
-  relayTick(orbital: string, requestJson: string): string;
+  /** Queue the tick-stamped request (an `EventRequest` as JSON) of `orbital`, at monotonic `nowMs`, for the coalesced peer relay; `false` when it carries no tick. The window's items come out of `wake`. */
+  relayTick(orbital: string, requestJson: string, nowMs: number): boolean;
   setTickRelayInterval(intervalMs: number): void;
-  /** Every queued relay item (`LiveBroadcastItem[]` as JSON); the window closes. */
-  flushTickRelay(): string;
   /** Whether the program declares any tick. */
   declaresTicks(): boolean;
-  /** One pass of the kernel's tick clock at monotonic `nowMs`: the `(trait, tick)` pairs due that this server runs, keyed by orbital, as `FiredByOrbital` JSON. */
-  tickPass(nowMs: number): string;
+  /** One wake of the kernel's clock at monotonic `nowMs`, as `Wake` JSON: the ticks due by orbital, the relayed items whose window closed, and the next wake. */
+  wake(nowMs: number): string;
+  /** How long after monotonic `nowMs` the host wakes the clock next; absent while nothing is ever due. */
+  nextWakeInMs(nowMs: number): number | null | undefined;
   tickPause(): void;
   tickResume(): void;
   tickPaused(): boolean;

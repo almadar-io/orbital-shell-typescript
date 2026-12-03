@@ -122,11 +122,11 @@ function scripted(log: string[], service = false): KernelModule {
     unmountClient(): void {}
     releaseClient(): void {}
     setStateful(): void {}
-    relayTick(): string { return 'null'; }
+    relayTick(): boolean { return false; }
     setTickRelayInterval(): void {}
-    flushTickRelay(): string { return '[]'; }
     declaresTicks(): boolean { return false; }
-    tickPass(): string { return '{}'; }
+    wake(): string { return '{"ticks":{},"relayed":[],"nextWakeInMs":null}'; }
+    nextWakeInMs(): undefined { return undefined; }
     tickPause(): void {}
     tickResume(): void {}
     tickPaused(): boolean { return false; }

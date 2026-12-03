@@ -39,9 +39,6 @@ const persistLog = createLogger("almadar:runtime:persist");
 
 const registerLog = createLogger("almadar:runtime:register");
 
-/** How often the host asks the kernel's tick clock which ticks are due. */
-const TICK_PASS_MS = 16;
-
 import type { TraitState } from "@almadar/shell-runtime";
 import type {
   EffectHandlers,
@@ -333,8 +330,8 @@ export class OrbitalServerRuntime {
   private programSurface: ProgramSurface | undefined;
   /** The `os` handles of the program the kernel runs; closed when that program is replaced, reset or dropped. */
   private kernelOs: OsHostPort | undefined;
-  /** Drives the kernel's one tick clock: every pass asks `KernelEngine.tickPass` which ticks are due. */
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
+  /** Wakes the kernel's clock at the instant it last named (`KernelEngine.nextWakeInMs`); the host keeps no tick or relay cadence of its own. */
+  private wakeTimer: ReturnType<typeof setTimeout> | null = null;
   private programHandlersPromise: Promise<void> | null = null;
   private resolvedSchema: OrbitalSchema | null = null;
 
@@ -348,8 +345,6 @@ export class OrbitalServerRuntime {
   private readonly completionRuns = new WeakMap<EventRequest, KernelHostRan>();
   private liveBroadcastSink: ((item: LiveBroadcastItem) => void) | null = null;
   private hostDispatchSink: ((item: HostDispatchItem) => void) | null = null;
-  /** The one-shot timer that flushes the kernel's coalesced tick relay window. */
-  private tickRelayTimer: ReturnType<typeof setTimeout> | null = null;
   constructor(config: OrbitalServerRuntimeConfig) {
     installNodeHostPorts();
     this.config = { ...config };
@@ -653,8 +648,9 @@ export class OrbitalServerRuntime {
     this.kernelEngine.setStateful();
     this.programSurface = this.kernelEngine.programSurface();
     if (this.config.tickRelayIntervalMs !== undefined) this.kernelEngine.setTickRelayInterval(this.config.tickRelayIntervalMs);
-    this.restartTickClock();
+    this.armWake();
     await this.mountBootEndpoints();
+    this.armWake();
   }
 
   /** Run the kernel's boot mounts for the server side (EXEC-ENDPOINT-3): the host sends what the kernel lists and chooses nothing. */
@@ -690,20 +686,27 @@ export class OrbitalServerRuntime {
     return this.kernelEngine;
   }
 
-  /** Ask the kernel's clock which ticks are due and start each as a `runTick` request to the orbital it names. */
-  private tickPass(): void {
+  /** Wake the kernel's clock: start each tick due as a `runTick` request to the orbital it names, relay the items whose window closed, and sleep until the next instant the kernel names. */
+  private wakeClock(): void {
+    this.wakeTimer = null;
     const engine = this.kernelEngine;
     if (engine === null) return;
-    for (const [orbital, ticks] of Object.entries(engine.tickPass(performance.now()))) {
+    const woke = engine.wake(performance.now());
+    for (const [orbital, ticks] of Object.entries(woke.ticks)) {
       for (const due of ticks) void this.executeTick(orbital, due.trait, due.tick);
     }
+    for (const item of woke.relayed) this.publishLiveItem({ ...item, target: 'peers' });
+    this.armWake();
   }
 
-  /** Run the kernel's clock on this host's timer when the program declares a tick. */
-  private restartTickClock(): void {
+  /** Sleep until the next instant the kernel's clock names: asked again after every request, which may arm a deadline or open a relay window. */
+  private armWake(): void {
     this.cleanupTicks();
-    if (this.kernelEngine?.declaresTicks() !== true) return;
-    this.tickTimer = setInterval(() => this.tickPass(), TICK_PASS_MS);
+    const engine = this.kernelEngine;
+    if (engine === null) return;
+    const inMs = engine.nextWakeInMs(performance.now());
+    if (inMs === undefined) return;
+    this.wakeTimer = setTimeout(() => this.wakeClock(), inMs);
   }
 
   /** A tick: the host owns the timer, the kernel decides whether and over which rows it fires. */
@@ -718,14 +721,10 @@ export class OrbitalServerRuntime {
     }
   }
 
-  /**
-   * Stop the host's timers
-   */
+  /** Stop the host's wake timer. */
   private cleanupTicks(): void {
-    if (this.tickTimer !== null) clearInterval(this.tickTimer);
-    this.tickTimer = null;
-    if (this.tickRelayTimer !== null) clearTimeout(this.tickRelayTimer);
-    this.tickRelayTimer = null;
+    if (this.wakeTimer !== null) clearTimeout(this.wakeTimer);
+    this.wakeTimer = null;
   }
 
   /**
@@ -911,27 +910,6 @@ export class OrbitalServerRuntime {
     );
   }
 
-  /**
-   * A tick-stamped dispatch is a latest-state broadcast (T6): the kernel coalesces it with the others of the window
-   * (newest per origin client, orbital and event) and says how long the window stays open; this host only runs
-   * the timer.
-   */
-  private queueTickRelay(orbitalName: string, request: EventRequest): void {
-    const engine = this.requireKernelEngine();
-    const window = engine.relayTick(orbitalName, request);
-    if (window === undefined) return;
-    const timer = setTimeout(() => this.flushTickRelay(), window);
-    // Never hold a Node process open for the relay.
-    if (typeof timer === 'object' && typeof timer.unref === 'function') timer.unref();
-    this.tickRelayTimer = timer;
-  }
-
-  private flushTickRelay(): void {
-    this.tickRelayTimer = null;
-    const engine = this.kernelEngine;
-    if (engine === null) return;
-    for (const item of engine.flushTickRelay()) this.publishLiveItem({ ...item, target: 'peers' });
-  }
 
   /**
    * `reference` resolved for the identity bound to `clientId`'s session (none: the anonymous viewer) against the store as it is now: the rows that still match its query and that identity's `@read`, in the reference's order, `total` re-counted. The kernel resolves through its server
@@ -1175,13 +1153,12 @@ export class OrbitalServerRuntime {
 
     const response = await this.evaluateForOrbital(orbitalName, request, onPush, caller);
 
-    // T6: a tick-stamped dispatch is a latest-state broadcast — queue it for
-    // coalesced snapshot relay to other tabs. Local processing above is
-    // unchanged (guards/persists still run); only the cross-tab fan-out is
-    // lossy.
+    // T6: a tick-stamped dispatch is a latest-state broadcast: the kernel coalesces it into its relay window (newest
+    // per origin client, orbital and event), whose close is the next wake it names.
     if (request.tick !== undefined && this.liveBroadcastSink !== null) {
-      this.queueTickRelay(orbitalName, request);
+      this.requireKernelEngine().relayTick(orbitalName, request, performance.now());
     }
+    this.armWake();
 
     return response;
   }

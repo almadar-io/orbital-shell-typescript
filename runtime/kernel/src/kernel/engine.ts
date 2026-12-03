@@ -6,10 +6,10 @@
 import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
 import type { ProgramSurface } from '@almadar/core/kernel-wire';
 
-import { decodeAnswer, decodeDueTicks, decodeLiveItems, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse } from './decode.js';
+import { decodeAnswer, decodeWake, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, type KernelWake } from './decode.js';
 import { answerRequest, declareCapabilities, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { OsCompletionEvent } from './os-port.js';
-import type { FiredByOrbital, IoReplyWire, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
+import type { IoReplyWire, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
 
 /** A dispatch the host ran on its own, as the kernel's live item carries it. */
 export interface KernelLiveDispatch {
@@ -216,10 +216,9 @@ export class KernelEngine {
     return this.handle.declaresTicks();
   }
 
-  /** Queue a tick-stamped dispatch for the coalesced peer relay; the ms after which to flush when it opened a window. */
-  relayTick(orbital: string, request: EventRequest): number | undefined {
-    const window: number | null = JSON.parse(this.handle.relayTick(orbital, JSON.stringify(request)));
-    return window ?? undefined;
+  /** Queue a tick-stamped dispatch, at monotonic `nowMs`, for the coalesced peer relay; its window's items come out of `wake`. `false` when it carries no tick. */
+  relayTick(orbital: string, request: EventRequest, nowMs: number): boolean {
+    return this.handle.relayTick(orbital, JSON.stringify(request), nowMs);
   }
 
   /** The relay window's length in ms; the kernel's default is 50. */
@@ -228,9 +227,14 @@ export class KernelEngine {
     this.handle.setTickRelayInterval(intervalMs);
   }
 
-  /** Every item queued since the window opened, in first-arrival order; the window closes. */
-  flushTickRelay(): LiveBroadcastItem[] {
-    return decodeLiveItems(this.handle.flushTickRelay());
+  /** One wake of the kernel's clock at monotonic `nowMs`: the ticks due, keyed by the orbital each `runTick` request is addressed to (`[background]` ticks, and those of a mounted trait), the relayed items whose window closed, and when to wake next. */
+  wake(nowMs: number): KernelWake {
+    return decodeWake(this.handle.wake(nowMs));
+  }
+
+  /** How long after monotonic `nowMs` the host wakes the clock next; `undefined` while nothing is ever due. */
+  nextWakeInMs(nowMs: number): number | undefined {
+    return this.handle.nextWakeInMs(nowMs) ?? undefined;
   }
 
   /** The live items a request's response makes for the connection `clientId`: its persisted rows and the program-wide emits a browser listens to (EXEC-DIST-9). */
@@ -264,11 +268,6 @@ export class KernelEngine {
 
   liveKept(client: string): number {
     return this.handle.liveKept(client);
-  }
-
-  /** One pass of the kernel's tick clock: the ticks due at monotonic `nowMs` that this server runs (`[background]` ticks, and those of a mounted trait), keyed by the orbital each `runTick` request is addressed to. */
-  tickPass(nowMs: number): FiredByOrbital {
-    return decodeDueTicks(this.handle.tickPass(nowMs));
   }
 
   /** Stop the kernel's tick clock; its phase is kept. */

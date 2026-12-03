@@ -159,6 +159,72 @@ impl Server {
             .map_err(js)
     }
 
+    /// [`Self::start`] as a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request, `client` came through a client's door (G-CROSS-959).
+    #[napi]
+    pub fn start_as(&self, orbital: String, request_json: String, input: bool, wire: bool, client: bool) -> napi::Result<String> {
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .start_as(&orbital, &request_json, input, wire, client)
+            .map_err(js)
+    }
+
+    #[napi]
+    pub fn browser_completion_payload(&self, trait_name: String, payload_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().browser_completion_payload(&trait_name, &payload_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn browser_runs(&self, trait_name: String) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.api().browser_runs(&trait_name))
+    }
+
+    #[napi]
+    pub fn client_view(&self, response_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().client_view(&response_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn drop_held_payload(&self, held_payload: f64) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.api().embedded().drop_held_payload(flight_id(held_payload)?))
+    }
+
+    #[napi]
+    pub fn live_items(&self, response_json: String, client_id: Option<String>) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_items(&response_json, client_id.as_deref()).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_items_completion(&self, ran_json: String, response_json: String, client_id: Option<String>) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_items_completion(&ran_json, &response_json, client_id.as_deref()).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_frame(&self, item_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_frame(&item_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_admit(&self, client: String, item_json: String) -> napi::Result<bool> {
+        self.api.get().map_err(js)?.api().live_admit(&client, &item_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_resume(&self, client: String, since: Option<String>) -> napi::Result<f64> {
+        self.api.get().map_err(js)?.api().live_resume(&client, since.as_deref()).map(|cursor| cursor as f64).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_next(&self, client: String, cursor: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_next(&client, flight_id(cursor)?).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_kept(&self, client: String) -> napi::Result<f64> {
+        self.api.get().map_err(js)?.api().live_kept(&client).map(|kept| kept as f64).map_err(js)
+    }
+
     #[napi]
     pub fn live_item_delivered(
         &self,
@@ -399,12 +465,12 @@ impl Server {
     }
 
     #[napi]
-    pub fn relay_tick(&self, orbital: String, request_json: String) -> napi::Result<String> {
+    pub fn relay_tick(&self, orbital: String, request_json: String, now_ms: f64) -> napi::Result<bool> {
         self.api
             .get()
             .map_err(js)?
             .api()
-            .relay_tick(&orbital, &request_json)
+            .relay_tick(&orbital, &request_json, now_ms.max(0.0) as u64)
             .map_err(js)
     }
 
@@ -419,13 +485,13 @@ impl Server {
     }
 
     #[napi]
-    pub fn flush_tick_relay(&self) -> napi::Result<String> {
-        self.api
-            .get()
-            .map_err(js)?
-            .api()
-            .flush_tick_relay()
-            .map_err(js)
+    pub fn wake(&self, now_ms: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().wake(now_ms.max(0.0) as u64).map_err(js)
+    }
+
+    #[napi]
+    pub fn next_wake_in_ms(&self, now_ms: f64) -> napi::Result<Option<f64>> {
+        Ok(self.api.get().map_err(js)?.api().next_wake_in_ms(now_ms.max(0.0) as u64).map(|ms| ms as f64))
     }
 
     #[napi]
@@ -437,16 +503,6 @@ impl Server {
     #[napi]
     pub fn declares_ticks(&self) -> napi::Result<bool> {
         Ok(self.api.get().map_err(js)?.api().declares_ticks())
-    }
-
-    #[napi]
-    pub fn tick_pass(&self, now_ms: f64) -> napi::Result<String> {
-        self.api
-            .get()
-            .map_err(js)?
-            .api()
-            .tick_pass(now_ms.max(0.0) as u64)
-            .map_err(js)
     }
 
     #[napi]
