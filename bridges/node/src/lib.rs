@@ -226,23 +226,23 @@ impl Server {
     }
 
     #[napi]
-    pub fn live_admit(&self, client: String, item_json: String) -> napi::Result<bool> {
-        self.api.get().map_err(js)?.api().live_admit(&client, &item_json).map_err(js)
+    pub fn open_live_stream(&self, client: String, since: Option<String>) -> napi::Result<f64> {
+        self.api.get().map_err(js)?.api().open_live_stream(&client, since.as_deref()).map(|id| id as f64).map_err(js)
     }
 
     #[napi]
-    pub fn live_resume(&self, client: String, since: Option<String>) -> napi::Result<f64> {
-        self.api.get().map_err(js)?.api().live_resume(&client, since.as_deref()).map(|cursor| cursor as f64).map_err(js)
+    pub fn live_stream_next(&self, id: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_stream_next(flight_id(id)?).map_err(js)
     }
 
     #[napi]
-    pub fn live_next(&self, client: String, cursor: f64) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().live_next(&client, flight_id(cursor)?).map_err(js)
+    pub fn close_live_stream(&self, id: f64) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.api().close_live_stream(flight_id(id)?))
     }
 
     #[napi]
-    pub fn live_kept(&self, client: String) -> napi::Result<f64> {
-        self.api.get().map_err(js)?.api().live_kept(&client).map(|kept| kept as f64).map_err(js)
+    pub fn live_publish(&self, item_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_publish(&item_json).map_err(js)
     }
 
     #[napi]

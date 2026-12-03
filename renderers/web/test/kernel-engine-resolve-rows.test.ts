@@ -58,10 +58,10 @@ function scripted(log: string[], service = false): KernelModule {
     liveMessageItem(): string { throw new Error('not used by this test'); }
     liveItemsCompletion(): string { throw new Error('not used by this test'); }
     liveFrame(): string { throw new Error('not used by this test'); }
-    liveAdmit(): boolean { throw new Error('not used by this test'); }
-    liveKept(): number { throw new Error('not used by this test'); }
-    liveNext(): string { throw new Error('not used by this test'); }
-    liveResume(): number { throw new Error('not used by this test'); }
+    openLiveStream(): number { throw new Error('not used by this test'); }
+    liveStreamNext(): string { throw new Error('not used by this test'); }
+    closeLiveStream(): boolean { throw new Error('not used by this test'); }
+    livePublish(): string { throw new Error('not used by this test'); }
     installGpu(): void { throw new Error('not used by this test'); }
     answerGpu(): Promise<string> { throw new Error('not used by this test'); }
     dropHeldPayload(): boolean { throw new Error('not used by this test'); }

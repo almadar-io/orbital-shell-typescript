@@ -38,13 +38,6 @@ export interface KernelHostRan {
   entityId?: string;
 }
 
-/** One numbered frame of a client's live stream. */
-export interface KernelLiveFrame {
-  n: number;
-  id: string;
-  item: KernelLiveItem;
-}
-
 /** Where a dispatch stands once the kernel runs it, with the stream of a finished one read the moment it finished. */
 /** What the kernel's dispatch stream carries: event and effect items; the response comes in the dispatch's own answer. */
 type KernelStreamItem = Extract<EventStreamItem, { type: 'event' | 'effect' }>;
@@ -257,22 +250,24 @@ export class KernelEngine {
     return JSON.parse(this.handle.liveFrame(JSON.stringify(item)));
   }
 
-  liveAdmit(client: string, item: KernelLiveItem): boolean {
-    return this.handle.liveAdmit(client, JSON.stringify(item));
+  /** Open a live stream of `client` resumed after the frame id `since` names (EXEC-DIST-9); answers its id. */
+  openLiveStream(client: string, since: string | undefined): number {
+    return this.handle.openLiveStream(client, since);
   }
 
-  liveResume(client: string, since: string | undefined): number {
-    return this.handle.liveResume(client, since);
-  }
-
-  /** The first frame of `client` after `cursor`, if any. */
-  liveNext(client: string, cursor: number): KernelLiveFrame | undefined {
-    const frame: KernelLiveFrame | null = JSON.parse(this.handle.liveNext(client, cursor));
+  /** The next frame live stream `id` sends (with its `id`), if any. */
+  liveStreamNext(id: number): JsonValue | undefined {
+    const frame: JsonValue = JSON.parse(this.handle.liveStreamNext(id));
     return frame ?? undefined;
   }
 
-  liveKept(client: string): number {
-    return this.handle.liveKept(client);
+  closeLiveStream(id: number): boolean {
+    return this.handle.closeLiveStream(id);
+  }
+
+  /** Publish `item` to the clients' live windows; answers the open live streams with a frame to read. */
+  livePublish(item: KernelLiveItem): number[] {
+    return JSON.parse(this.handle.livePublish(JSON.stringify(item)));
   }
 
   /** Stop the kernel's tick clock; its phase is kept. */

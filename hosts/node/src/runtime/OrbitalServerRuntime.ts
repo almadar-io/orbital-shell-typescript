@@ -156,11 +156,6 @@ export interface LiveBroadcastItem {
   dispatch?: KernelLiveDispatch;
 }
 
-/** One client's open `program/live` streams: each holds its cursor into the kernel's numbered frames. */
-interface LiveMailbox {
-  streams: Set<{ cursor: number; message: (frame: ReturnType<typeof toPayloadValue>) => void }>;
-}
-
 /**
  * The result of a dispatch the host ran on its own — a follow-on step's `call-service`
  * outcome, run after the request that started the call had answered — for the tab that
@@ -339,8 +334,8 @@ export class OrbitalServerRuntime {
   private lazyDir: string | undefined;
   /** Wired by the hosting server (e.g. the playground SSE endpoint) via `setLiveBroadcastSink`. */
   private readonly liveSubscribers = new Set<(item: LiveBroadcastItem) => void>();
-  /** The clients whose frames the kernel numbers: items admitted for them outlive their streams, so a reopen replays what a dying socket swallowed. */
-  private readonly liveMailboxes = new Map<string, LiveMailbox>();
+  /** The sockets of the kernel's open client live streams, by stream id. */
+  private readonly liveStreams = new Map<number, (frame: ReturnType<typeof toPayloadValue>) => void>();
   /** The completions this host runs as their own dispatch, by the request that runs them. */
   private readonly completionRuns = new WeakMap<EventRequest, KernelHostRan>();
   private liveBroadcastSink: ((item: LiveBroadcastItem) => void) | null = null;
@@ -568,15 +563,12 @@ export class OrbitalServerRuntime {
               this.liveSubscribers.add(receive);
               return () => { this.liveSubscribers.delete(receive); };
             }
-            const stream = engine.openSessionStream(clientId);
-            const mailbox = this.liveMailboxes.get(clientId) ?? { streams: new Set() };
-            this.liveMailboxes.set(clientId, mailbox);
-            const open = { cursor: engine.liveResume(clientId, since), message };
-            mailbox.streams.add(open);
-            this.drainLive(engine, clientId, mailbox);
+            const stream = engine.openLiveStream(clientId, since);
+            this.liveStreams.set(stream, message);
+            this.drainLive(engine, stream);
             return () => {
-              mailbox.streams.delete(open);
-              engine.closeSessionStream(stream);
+              this.liveStreams.delete(stream);
+              engine.closeLiveStream(stream);
             };
           },
         };
@@ -850,25 +842,15 @@ export class OrbitalServerRuntime {
     for (const receive of this.liveSubscribers) receive(item);
     const engine = this.kernelEngine;
     if (engine === null) return;
-    for (const [client, mailbox] of this.liveMailboxes) {
-      if (!engine.liveItemDelivered(item, client)) continue;
-      if (!engine.liveAdmit(client, item)) {
-        if (mailbox.streams.size === 0) this.liveMailboxes.delete(client);
-        continue;
-      }
-      this.drainLive(engine, client, mailbox);
-    }
+    for (const stream of engine.livePublish(item)) this.drainLive(engine, stream);
   }
 
-  /** Send every stream of `client` the frames the kernel numbered after its cursor. */
-  private drainLive(engine: KernelEngine, client: string, mailbox: LiveMailbox): void {
-    for (const stream of mailbox.streams) {
-      for (let frame = engine.liveNext(client, stream.cursor); frame !== undefined; frame = engine.liveNext(client, stream.cursor)) {
-        stream.cursor = frame.n;
-        const body = engine.liveFrame(frame.item);
-        const fields = body !== null && typeof body === 'object' && !Array.isArray(body) ? body : {};
-        stream.message(toPayloadValue({ ...fields, id: frame.id }));
-      }
+  /** Write live stream `stream`'s frames the kernel has for it to its socket. */
+  private drainLive(engine: KernelEngine, stream: number): void {
+    const message = this.liveStreams.get(stream);
+    if (message === undefined) return;
+    for (let frame = engine.liveStreamNext(stream); frame !== undefined; frame = engine.liveStreamNext(stream)) {
+      if (frame !== null && typeof frame === 'object' && !Array.isArray(frame)) message(toPayloadValue(frame));
     }
   }
 

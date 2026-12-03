@@ -130,13 +130,13 @@ export interface KernelServerHandle {
   liveItemsCompletion(ranJson: string, responseJson: string, clientId?: string): string;
   /** The `program/live` frame of one item, as JSON. */
   liveFrame(itemJson: string): string;
-  /** Number the item as `client`'s next frame; false with no window open for it. The window is part of the client's session record: the session's end drops it. */
-  liveAdmit(client: string, itemJson: string): boolean;
-  /** The cursor of a stream `client` opens after the frame id `since` names; opens the client's window when it has none. */
-  liveResume(client: string, since?: string): number;
-  /** The first frame after `cursor` as `{ n, id, item }` JSON, or `null`. */
-  liveNext(client: string, cursor: number): string;
-  liveKept(client: string): number;
+  /** Open a live stream of `client`, resumed after the frame id `since` names (EXEC-DIST-9); answers the id it is read and closed with. While it is open the client's session lives; its frames stay with the session record across streams. */
+  openLiveStream(client: string, since?: string): number;
+  /** The next frame of live stream `id` (the `program/live` frame with its `id`) as JSON, or `null`. */
+  liveStreamNext(id: number): string;
+  closeLiveStream(id: number): boolean;
+  /** Publish a `LiveBroadcastItem` to the clients' live windows; answers the ids of the open live streams with a frame to read, as JSON. */
+  livePublish(itemJson: string): string;
   /** A row-set reference resolved through the host-answered store for the identity `clientId`'s session bound (the anonymous viewer with none); a `ResolveProgressWire` as JSON. */
   resolveRows(refJson: string, clientId?: string): string;
   resumeResolve(flight: number, repliesJson: string): string;
