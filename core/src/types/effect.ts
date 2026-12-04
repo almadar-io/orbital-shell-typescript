@@ -543,8 +543,8 @@ export type CredentialAdminOperator =
 
 /**
  * Credential administration effect - `(credential-<verb> request { emit })`. `credential-list` is open; `set`,
- * `remove`, `test`, `mode` and `rotate` need the caller's `@user.role` among `ALMADAR_CREDENTIAL_ADMIN_ROLES` (default
- * admin, owner). Failures carry
+ * `remove`, `test`, `mode` and `rotate` need the program grant `credentials: [admin]`; the kernel checks no
+ * `@user.role`: who may call them is the role check of the std-credential-admin atom the program composes. Failures carry
  * {@link CredentialAdminFailure}. Server-only.
  * @example ['credential-set', { service: 'KeysOrbital', envVar: 'ALMADAR_API_KEY_SALT', value: '@payload.value' }, { emit: { success: 'SAVED' } }]
  */

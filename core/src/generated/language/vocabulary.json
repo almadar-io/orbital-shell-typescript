@@ -147,7 +147,8 @@
     "ensures",
     "index",
     "derived",
-    "display"
+    "display",
+    "onDelete"
   ],
   "sigils": [
     "entity",

@@ -1027,6 +1027,11 @@
         "doc": "Trailing `@display <field>` annotation on a relation field: the target field a related record is shown by."
       },
       {
+        "name": "on_delete",
+        "type": "Option<orbital_core_base::schema::types::OnDelete>",
+        "doc": "Trailing `@onDelete cascade|nullify|restrict` on a to-one relation field: what deleting the target row does."
+      },
+      {
         "name": "span",
         "type": "Span",
         "doc": ""
