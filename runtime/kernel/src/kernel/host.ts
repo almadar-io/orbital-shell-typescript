@@ -186,6 +186,23 @@ export interface PickedFile {
   content: string;
 }
 
+/** What `browser/geolocation-current` asks the device position for; an absent timeout or maximum age is the platform's default. */
+export interface GeolocationRequest {
+  enableHighAccuracy: boolean;
+  timeout: number | null;
+  maximumAge: number | null;
+}
+
+/** The device position `browser/geolocation-current` answers. */
+export interface GeolocationFix {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+}
+
+/** How a `browser/beacon` left: on the browser's beacon queue (no status), or by one keepalive fetch and its status. */
+export type BeaconSent = { via: 'queue'; status: null } | { via: 'fetch'; status: number };
+
 /** This device's push subscription, as the platform push service answered it: a browser's Web Push credentials, or an Android (fcm) or iOS (apns) device token. */
 export type HostPushSubscription =
   | { kind: 'webpush'; endpoint: string; p256dh: string; auth: string }
@@ -210,6 +227,14 @@ export interface KernelHostActions {
   pageFacts?: (fields: readonly PageFactField[]) => BrowserPageFacts;
   /** The browser fetch a client kernel's `os/fetch` host asks run (`method, url, request`), its egress already checked by the kernel. */
   osFetch?: (args: readonly JsonValue[]) => Promise<HostAskOutcome>;
+  /** The system clipboard's text (`browser/clipboard-read`); it throws a `denied` HostAskError when the permission is refused. */
+  clipboardRead?: () => Promise<string>;
+  /** Write text to the system clipboard (`browser/clipboard-write`). */
+  clipboardWrite?: (text: string) => Promise<void>;
+  /** The device position (`browser/geolocation-current`); it throws a `denied` HostAskError when the permission is refused. */
+  geolocation?: (request: GeolocationRequest) => Promise<GeolocationFix>;
+  /** Post the text to the url without reading a reply (`browser/beacon`), its egress already checked by the kernel. */
+  beacon?: (url: string, text: string) => Promise<BeaconSent>;
 }
 
 /** The `kv/` operators a client kernel hands its host as host asks. */
@@ -668,7 +693,66 @@ async function performRelayedAsk(actions: KernelHostActions | undefined, args: r
   return { ok: { answer: JSON.stringify(answer) } };
 }
 
-const PAGE_FACT_FIELDS: readonly PageFactField[] = ['hostname', 'referrer', 'screenWidth', 'href'];
+/** `browser/clipboard-read` and `browser/clipboard-write`: the clipboard's text, as `{ result: { text } }` (a write echoes what it wrote). */
+async function performClipboard(actions: KernelHostActions | undefined, op: 'browser/clipboard-read' | 'browser/clipboard-write', args: readonly JsonValue[]): Promise<HostAskOutcome> {
+  const [text] = args;
+  if (op === 'browser/clipboard-read' && args.length !== 0) return { error: 'browser/clipboard-read takes no arguments', kind: 'invalid' };
+  if (op === 'browser/clipboard-write' && (args.length !== 1 || typeof text !== 'string')) return { error: 'browser/clipboard-write takes the text to write', kind: 'invalid' };
+  try {
+    if (op === 'browser/clipboard-read') {
+      if (actions?.clipboardRead === undefined) return { unprovided: op };
+      return { ok: { result: { text: await actions.clipboardRead() } } };
+    }
+    if (actions?.clipboardWrite === undefined || typeof text !== 'string') return { unprovided: op };
+    await actions.clipboardWrite(text);
+    return { ok: { result: { text } } };
+  } catch (error) {
+    return hostFailure(error instanceof Error ? error : String(error));
+  }
+}
+
+function parseGeolocationRequest(args: readonly JsonValue[]): { request: GeolocationRequest } | { error: string } {
+  const [options] = args;
+  if (args.length > 1) return { error: 'browser/geolocation-current takes at most one options object' };
+  if (options === undefined || options === null) return { request: { enableHighAccuracy: false, timeout: null, maximumAge: null } };
+  if (!isJsonObject(options)) return { error: 'browser/geolocation-current: options is an object { enableHighAccuracy?, timeout?, maximumAge? }' };
+  const { enableHighAccuracy, timeout, maximumAge } = options;
+  if (enableHighAccuracy !== undefined && enableHighAccuracy !== null && typeof enableHighAccuracy !== 'boolean') return { error: 'browser/geolocation-current: enableHighAccuracy is true or false' };
+  for (const [name, value] of [['timeout', timeout], ['maximumAge', maximumAge]] as const) {
+    if (value !== undefined && value !== null && !(isFiniteNumber(value) && value >= 0)) return { error: `browser/geolocation-current: ${name} is a number of milliseconds` };
+  }
+  return { request: { enableHighAccuracy: enableHighAccuracy === true, timeout: isFiniteNumber(timeout) ? timeout : null, maximumAge: isFiniteNumber(maximumAge) ? maximumAge : null } };
+}
+
+/** `browser/geolocation-current`: the device position, as `{ result: { latitude, longitude, accuracy } }`. */
+async function performGeolocation(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
+  const parsed = parseGeolocationRequest(args);
+  if ('error' in parsed) return { error: parsed.error, kind: 'invalid' };
+  if (actions?.geolocation === undefined) return { unprovided: 'browser/geolocation-current' };
+  try {
+    const { latitude, longitude, accuracy } = await actions.geolocation(parsed.request);
+    return { ok: { result: { latitude, longitude, accuracy } } };
+  } catch (error) {
+    return hostFailure(error instanceof Error ? error : String(error));
+  }
+}
+
+/** `browser/beacon`: how the text left, flat as `{ sent, via, status, key }`, the request's key echoed (null when it names none). */
+async function performBeacon(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
+  const [url, request] = args;
+  if (args.length !== 2 || typeof url !== 'string' || !isJsonObject(request) || typeof request.text !== 'string') return { error: 'browser/beacon takes an absolute url and a request { text, key? }', kind: 'invalid' };
+  const { text, key } = request;
+  if (key !== undefined && key !== null && typeof key !== 'string') return { error: 'browser/beacon: the request key is text', kind: 'invalid' };
+  if (actions?.beacon === undefined) return { unprovided: 'browser/beacon' };
+  try {
+    const sent = await actions.beacon(url, text);
+    return { ok: { sent: true, via: sent.via, status: sent.status, key: typeof key === 'string' ? key : null } };
+  } catch (error) {
+    return hostFailure(error instanceof Error ? error : String(error));
+  }
+}
+
+const PAGE_FACT_FIELDS: readonly PageFactField[] =['hostname', 'referrer', 'screenWidth', 'href'];
 
 function performPageFacts(actions: KernelHostActions | undefined, args: readonly JsonValue[]): HostAskOutcome {
   if (actions?.pageFacts === undefined) return { unprovided: 'browser/page-facts' };
@@ -691,6 +775,9 @@ export async function performHostAnswer(actions: KernelHostActions | undefined, 
   if (op === 'browser/open-file-picker') return performOpenFilePicker(actions, args);
   if (op === 'browser/push-subscribe') return performPushSubscribe(actions, args);
   if (op === 'browser/page-facts') return performPageFacts(actions, args);
+  if (op === 'browser/clipboard-read' || op === 'browser/clipboard-write') return performClipboard(actions, op, args);
+  if (op === 'browser/geolocation-current') return performGeolocation(actions, args);
+  if (op === 'browser/beacon') return performBeacon(actions, args);
   if (op === 'os/fetch') return actions?.osFetch === undefined ? { unprovided: 'os/fetch' } : actions.osFetch(args);
   if (op !== 'auth/sign-in') {
     const outcome = await performHostAsk(actions, op, args);

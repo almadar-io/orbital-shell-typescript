@@ -5,6 +5,7 @@ import { HostAskError, performHostAnswer, type HostAskFailureKind, type HostCons
 import { readAudioClock, scheduleAudio } from '../providers/audio-scheduler';
 import { browserConsentEnv, consentByPopup } from './consent-popup';
 import { pickFiles } from './file-picker';
+import { currentPosition, readClipboard, sendBeacon, writeClipboard } from './device-asks';
 import { openAudioIn } from './audio-in';
 import { answerAudioAsk } from './audio-out';
 import { openVideoDecode, type VideoDecodeStream } from './video-decode';
@@ -93,6 +94,10 @@ export const webHostActions: KernelHostActions = {
   audioSchedule: scheduleAudio,
   audioClock: readAudioClock,
   openFilePicker: pickFiles,
+  clipboardRead: readClipboard,
+  clipboardWrite: writeClipboard,
+  geolocation: currentPosition,
+  beacon: sendBeacon,
   get pushSubscribe() {
     return pushHost;
   },

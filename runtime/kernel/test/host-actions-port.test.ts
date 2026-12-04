@@ -370,3 +370,78 @@ describe('a client kernel host-asks its page and its fetch (twin of exec_dist cl
     expect(await performHostAnswer({}, 'os/fetch', ['GET', 'https://collector.example.test/e', {}])).toEqual({ unprovided: 'os/fetch' });
   });
 });
+
+describe('browser/clipboard-read and clipboard-write: the system clipboard answers the ask (R6)', () => {
+  it('answers the clipboard text as { result: { text } }, and a write echoes the text it wrote', async () => {
+    const written: string[] = [];
+    const actions = { clipboardRead: async () => 'copied', clipboardWrite: async (text: string) => { written.push(text); } };
+    expect(await performHostAnswer(actions, 'browser/clipboard-read', [])).toEqual({ ok: { result: { text: 'copied' } } });
+    expect(await performHostAnswer(actions, 'browser/clipboard-write', ['schema'])).toEqual({ ok: { result: { text: 'schema' } } });
+    expect(written).toEqual(['schema']);
+  });
+
+  it('control: a refused permission keeps its kind, and arguments of the wrong shape are invalid without asking', async () => {
+    let asked = 0;
+    const actions = { clipboardRead: async () => { asked += 1; throw new HostAskError('denied', 'clipboard permission refused'); }, clipboardWrite: async () => { asked += 1; } };
+    expect(await performHostAnswer(actions, 'browser/clipboard-read', [])).toEqual({ error: 'clipboard permission refused', kind: 'denied' });
+    expect(await performHostAnswer(actions, 'browser/clipboard-read', ['x'])).toMatchObject({ kind: 'invalid' });
+    expect(await performHostAnswer(actions, 'browser/clipboard-write', [])).toMatchObject({ kind: 'invalid' });
+    expect(await performHostAnswer(actions, 'browser/clipboard-write', [3])).toMatchObject({ kind: 'invalid' });
+    expect(asked).toBe(1);
+  });
+
+  it('control: a host with no clipboard answers unavailable', async () => {
+    expect(await performHostAnswer({}, 'browser/clipboard-read', [])).toEqual({ unprovided: 'browser/clipboard-read' });
+    expect(await performHostAnswer({}, 'browser/clipboard-write', ['x'])).toEqual({ unprovided: 'browser/clipboard-write' });
+  });
+});
+
+describe('browser/geolocation-current: the device position answers the ask (R6)', () => {
+  const fix = { latitude: 46.05, longitude: 14.5, accuracy: 20 };
+
+  it('answers { result: { latitude, longitude, accuracy } }, passing the options through', async () => {
+    const asked: unknown[] = [];
+    const actions = { geolocation: async (request: { enableHighAccuracy: boolean; timeout: number | null; maximumAge: number | null }) => { asked.push(request); return fix; } };
+    expect(await performHostAnswer(actions, 'browser/geolocation-current', [{ enableHighAccuracy: true, timeout: 5000 }])).toEqual({ ok: { result: fix } });
+    expect(await performHostAnswer(actions, 'browser/geolocation-current', [])).toEqual({ ok: { result: fix } });
+    expect(asked).toEqual([{ enableHighAccuracy: true, timeout: 5000, maximumAge: null }, { enableHighAccuracy: false, timeout: null, maximumAge: null }]);
+  });
+
+  it('control: a refused permission keeps its kind, and options of the wrong shape are invalid without asking', async () => {
+    let asked = 0;
+    const actions = { geolocation: async () => { asked += 1; throw new HostAskError('denied', 'location permission refused'); } };
+    expect(await performHostAnswer(actions, 'browser/geolocation-current', [])).toEqual({ error: 'location permission refused', kind: 'denied' });
+    expect(await performHostAnswer(actions, 'browser/geolocation-current', [{ timeout: 'soon' }])).toMatchObject({ kind: 'invalid' });
+    expect(await performHostAnswer(actions, 'browser/geolocation-current', [{ enableHighAccuracy: 'yes' }])).toMatchObject({ kind: 'invalid' });
+    expect(await performHostAnswer(actions, 'browser/geolocation-current', [{}, {}])).toMatchObject({ kind: 'invalid' });
+    expect(asked).toBe(1);
+  });
+
+  it('control: a host with no geolocation answers unavailable', async () => {
+    expect(await performHostAnswer({}, 'browser/geolocation-current', [])).toEqual({ unprovided: 'browser/geolocation-current' });
+  });
+});
+
+describe('browser/beacon: the browser posts the text and answers how it went, flat on the success payload (R6)', () => {
+  it('answers { sent, via, status, key } with the request key echoed, and null when the request names none', async () => {
+    const asked: unknown[] = [];
+    const actions = { beacon: async (url: string, text: string) => { asked.push([url, text]); return { via: 'queue' as const, status: null }; } };
+    expect(await performHostAnswer(actions, 'browser/beacon', ['https://stats.example.com/e', { text: 'hit', key: 'b1' }])).toEqual({ ok: { sent: true, via: 'queue', status: null, key: 'b1' } });
+    const fetched = { beacon: async () => ({ via: 'fetch' as const, status: 202 }) };
+    expect(await performHostAnswer(fetched, 'browser/beacon', ['https://stats.example.com/e', { text: 'hit' }])).toEqual({ ok: { sent: true, via: 'fetch', status: 202, key: null } });
+    expect(asked).toEqual([['https://stats.example.com/e', 'hit']]);
+  });
+
+  it('control: a request with no text, a url that is not text, or extra arguments is invalid without asking', async () => {
+    let asked = 0;
+    const actions = { beacon: async () => { asked += 1; return { via: 'queue' as const, status: null }; } };
+    expect(await performHostAnswer(actions, 'browser/beacon', ['https://stats.example.com/e', {}])).toMatchObject({ kind: 'invalid' });
+    expect(await performHostAnswer(actions, 'browser/beacon', [3, { text: 'hit' }])).toMatchObject({ kind: 'invalid' });
+    expect(await performHostAnswer(actions, 'browser/beacon', ['https://stats.example.com/e', { text: 'hit' }, {}])).toMatchObject({ kind: 'invalid' });
+    expect(asked).toBe(0);
+  });
+
+  it('control: a host with no beacon answers unavailable', async () => {
+    expect(await performHostAnswer({}, 'browser/beacon', ['https://stats.example.com/e', { text: 'hit' }])).toEqual({ unprovided: 'browser/beacon' });
+  });
+});
