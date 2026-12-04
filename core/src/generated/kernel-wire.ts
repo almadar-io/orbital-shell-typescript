@@ -708,13 +708,13 @@ pendingAsks: Array<PendingAsk>,
  */
 outcomes: Array<PlayedOutcome>, 
 /**
- * Deliveries the request's dispatch skipped as exact repeats (EXEC-QUEUE-4), from every trait its event moved.
- */
-collapsed?: Array<StepCollapsed>, 
-/**
  * Its cost when the ask named `cost: true` (EXEC-COST-1).
  */
-cost?: StepCost, };
+cost?: StepCost, 
+/**
+ * What the kernel refused while it played the request, by refusal table (I8); absent when it refused nothing.
+ */
+refused?: { [key in string]: number }, };
 
 export type PlayedState = { before: string | null, after: string | null, };
 
@@ -946,8 +946,6 @@ export type StatefulLegWire = { orbital: string, leg: EventRequest, awaiting: Ar
 
 export type StdioKind = "in" | "out" | "err";
 
-export type StepCollapsed = { trait: string, event: string, payload: EventPayload | null, };
-
 export type StepCost = { startNs: number, ns: number, allocs: number, allocBytes: number, 
 /**
  * The most the step held above what its thread held when it started (P-049); 0 where the host reads no peak.
@@ -958,7 +956,7 @@ export type StepEmit = { event: string, payload: EventPayload | null, };
 
 export type StepGuard = { arm: number, guard: JsonValue, passed: boolean, error?: string, };
 
-export type StepOutcome = { trait: string, executed: boolean, previousState: string, newState: string, emits: Array<StepEmit>, firedArm: number | null, guards: Array<StepGuard>, effects: Array<PlayedEffect>, failure: string | null, orbital: string, event: string, ensures: Array<PlayedEnsures>, collapsed?: Array<StepCollapsed>, 
+export type StepOutcome = { trait: string, executed: boolean, previousState: string, newState: string, emits: Array<StepEmit>, firedArm: number | null, guards: Array<StepGuard>, effects: Array<PlayedEffect>, failure: string | null, orbital: string, event: string, ensures: Array<PlayedEnsures>, 
 /**
  * The step's cost when the ask named `cost: true` (EXEC-COST-1).
  */
@@ -972,7 +970,11 @@ export type StepResult = { outcomes: Array<StepOutcome>, states: { [key in strin
 /**
  * The keyed asks this step recorded that are still open after it; an earlier step's open ask is that step's.
  */
-pendingAsks: Array<PendingAsk>, };
+pendingAsks: Array<PendingAsk>, 
+/**
+ * What the kernel refused while it played the step, by refusal table (I8).
+ */
+refused?: { [key in string]: number }, };
 
 export type StoreListing = { enabled: boolean, entries: Array<StoredName>, };
 
@@ -1719,7 +1721,7 @@ function checkPlayedOutcome(v: JsonValue | undefined): boolean {
 }
 
 function checkPlayedResult(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["transitionFired"] === 'boolean' && checkGuardVerdict(v["guard"]) && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && checkPlayedState(v["state"]) && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkPlayedEffect(e))) && (Array.isArray(v["emitted"]) && v["emitted"].every((e) => checkPlayedEmit(e))) && (Array.isArray(v["guards"]) && v["guards"].every((e) => checkPlayedGuard(e))) && (Array.isArray(v["ensures"]) && v["ensures"].every((e) => checkPlayedEnsures(e))) && (v["rendered"] === undefined || (Array.isArray(v["rendered"]) && v["rendered"].every((e) => checkRenderedSlot(e)))) && (v["failure"] === undefined || typeof v["failure"] === 'string') && (accepts((x, q) => rec(x, q), v["entityAfter"]) || v["entityAfter"] === null) && (Array.isArray(v["pendingAsks"]) && v["pendingAsks"].every((e) => checkPendingAsk(e))) && (Array.isArray(v["outcomes"]) && v["outcomes"].every((e) => checkPlayedOutcome(e))) && (v["collapsed"] === undefined || (Array.isArray(v["collapsed"]) && v["collapsed"].every((e) => checkStepCollapsed(e)))) && (v["cost"] === undefined || checkStepCost(v["cost"])));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["transitionFired"] === 'boolean' && checkGuardVerdict(v["guard"]) && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && checkPlayedState(v["state"]) && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkPlayedEffect(e))) && (Array.isArray(v["emitted"]) && v["emitted"].every((e) => checkPlayedEmit(e))) && (Array.isArray(v["guards"]) && v["guards"].every((e) => checkPlayedGuard(e))) && (Array.isArray(v["ensures"]) && v["ensures"].every((e) => checkPlayedEnsures(e))) && (v["rendered"] === undefined || (Array.isArray(v["rendered"]) && v["rendered"].every((e) => checkRenderedSlot(e)))) && (v["failure"] === undefined || typeof v["failure"] === 'string') && (accepts((x, q) => rec(x, q), v["entityAfter"]) || v["entityAfter"] === null) && (Array.isArray(v["pendingAsks"]) && v["pendingAsks"].every((e) => checkPendingAsk(e))) && (Array.isArray(v["outcomes"]) && v["outcomes"].every((e) => checkPlayedOutcome(e))) && (v["cost"] === undefined || checkStepCost(v["cost"])) && (v["refused"] === undefined || (isRecord(v["refused"]) && Object.values(v["refused"]).every((e) => typeof e === 'number'))));
 }
 
 function checkPlayedState(v: JsonValue | undefined): boolean {
@@ -1894,10 +1896,6 @@ function checkStdioKind(v: JsonValue | undefined): boolean {
   return (v === "in" || v === "out" || v === "err");
 }
 
-function checkStepCollapsed(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && (accepts((x, q) => rec(x, q), v["payload"]) || v["payload"] === null));
-}
-
 function checkStepCost(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["startNs"] === 'number' && typeof v["ns"] === 'number' && typeof v["allocs"] === 'number' && typeof v["allocBytes"] === 'number' && (v["peakBytes"] === undefined || typeof v["peakBytes"] === 'number'));
 }
@@ -1911,7 +1909,7 @@ function checkStepGuard(v: JsonValue | undefined): boolean {
 }
 
 function checkStepOutcome(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["executed"] === 'boolean' && typeof v["previousState"] === 'string' && typeof v["newState"] === 'string' && (Array.isArray(v["emits"]) && v["emits"].every((e) => checkStepEmit(e))) && (typeof v["firedArm"] === 'number' || v["firedArm"] === null) && (Array.isArray(v["guards"]) && v["guards"].every((e) => checkStepGuard(e))) && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkPlayedEffect(e))) && (typeof v["failure"] === 'string' || v["failure"] === null) && typeof v["orbital"] === 'string' && typeof v["event"] === 'string' && (Array.isArray(v["ensures"]) && v["ensures"].every((e) => checkPlayedEnsures(e))) && (v["collapsed"] === undefined || (Array.isArray(v["collapsed"]) && v["collapsed"].every((e) => checkStepCollapsed(e)))) && (v["cost"] === undefined || checkStepCost(v["cost"])));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["executed"] === 'boolean' && typeof v["previousState"] === 'string' && typeof v["newState"] === 'string' && (Array.isArray(v["emits"]) && v["emits"].every((e) => checkStepEmit(e))) && (typeof v["firedArm"] === 'number' || v["firedArm"] === null) && (Array.isArray(v["guards"]) && v["guards"].every((e) => checkStepGuard(e))) && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkPlayedEffect(e))) && (typeof v["failure"] === 'string' || v["failure"] === null) && typeof v["orbital"] === 'string' && typeof v["event"] === 'string' && (Array.isArray(v["ensures"]) && v["ensures"].every((e) => checkPlayedEnsures(e))) && (v["cost"] === undefined || checkStepCost(v["cost"])));
 }
 
 function checkStepRefusal(v: JsonValue | undefined): boolean {
@@ -1923,7 +1921,7 @@ function checkStepReport(v: JsonValue | undefined): boolean {
 }
 
 function checkStepResult(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (Array.isArray(v["outcomes"]) && v["outcomes"].every((e) => checkStepOutcome(e))) && (isRecord(v["states"]) && Object.values(v["states"]).every((e) => typeof e === 'string')) && (isRecord(v["entities"]) && Object.values(v["entities"]).every((e) => accepts((x, q) => any(x, q), e))) && (accepts((x, q) => rec(x, q), v["entityAfter"]) || v["entityAfter"] === null) && (Array.isArray(v["pendingAsks"]) && v["pendingAsks"].every((e) => checkPendingAsk(e))));
+  return (isRecord(v) && (Array.isArray(v["outcomes"]) && v["outcomes"].every((e) => checkStepOutcome(e))) && (isRecord(v["states"]) && Object.values(v["states"]).every((e) => typeof e === 'string')) && (isRecord(v["entities"]) && Object.values(v["entities"]).every((e) => accepts((x, q) => any(x, q), e))) && (accepts((x, q) => rec(x, q), v["entityAfter"]) || v["entityAfter"] === null) && (Array.isArray(v["pendingAsks"]) && v["pendingAsks"].every((e) => checkPendingAsk(e))) && (v["refused"] === undefined || (isRecord(v["refused"]) && Object.values(v["refused"]).every((e) => typeof e === 'number'))));
 }
 
 function checkStoreListing(v: JsonValue | undefined): boolean {
@@ -2495,7 +2493,7 @@ function buildPlayedOutcome(v: JsonValue | undefined, p: string): PlayedOutcome 
 }
 
 function buildPlayedResult(v: JsonValue | undefined, p: string): PlayedResult {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "transitionFired": bool(r0["transitionFired"], p + '.transitionFired'), "guard": buildGuardVerdict(r0["guard"], p + '.guard'), ...(r0["firedArm"] === undefined || r0["firedArm"] === null ? {} : { "firedArm": int(r0["firedArm"], p + '.firedArm', 0, 4294967295, "u32") }), "state": buildPlayedState(r0["state"], p + '.state'), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildPlayedEffect(e1, q1)), "emitted": list(r0["emitted"], p + '.emitted', (e1, q1) => buildPlayedEmit(e1, q1)), "guards": list(r0["guards"], p + '.guards', (e1, q1) => buildPlayedGuard(e1, q1)), "ensures": list(r0["ensures"], p + '.ensures', (e1, q1) => buildPlayedEnsures(e1, q1)), ...(r0["rendered"] === undefined || r0["rendered"] === null ? {} : { "rendered": list(r0["rendered"], p + '.rendered', (e1, q1) => buildRenderedSlot(e1, q1)) }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), "entityAfter": (r0["entityAfter"] === null ? null : rec(r0["entityAfter"], p + '.entityAfter')), "pendingAsks": list(r0["pendingAsks"], p + '.pendingAsks', (e1, q1) => buildPendingAsk(e1, q1)), "outcomes": list(r0["outcomes"], p + '.outcomes', (e1, q1) => buildPlayedOutcome(e1, q1)), ...(r0["collapsed"] === undefined || r0["collapsed"] === null ? {} : { "collapsed": list(r0["collapsed"], p + '.collapsed', (e1, q1) => buildStepCollapsed(e1, q1)) }), ...(r0["cost"] === undefined || r0["cost"] === null ? {} : { "cost": buildStepCost(r0["cost"], p + '.cost') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "transitionFired": bool(r0["transitionFired"], p + '.transitionFired'), "guard": buildGuardVerdict(r0["guard"], p + '.guard'), ...(r0["firedArm"] === undefined || r0["firedArm"] === null ? {} : { "firedArm": int(r0["firedArm"], p + '.firedArm', 0, 4294967295, "u32") }), "state": buildPlayedState(r0["state"], p + '.state'), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildPlayedEffect(e1, q1)), "emitted": list(r0["emitted"], p + '.emitted', (e1, q1) => buildPlayedEmit(e1, q1)), "guards": list(r0["guards"], p + '.guards', (e1, q1) => buildPlayedGuard(e1, q1)), "ensures": list(r0["ensures"], p + '.ensures', (e1, q1) => buildPlayedEnsures(e1, q1)), ...(r0["rendered"] === undefined || r0["rendered"] === null ? {} : { "rendered": list(r0["rendered"], p + '.rendered', (e1, q1) => buildRenderedSlot(e1, q1)) }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), "entityAfter": (r0["entityAfter"] === null ? null : rec(r0["entityAfter"], p + '.entityAfter')), "pendingAsks": list(r0["pendingAsks"], p + '.pendingAsks', (e1, q1) => buildPendingAsk(e1, q1)), "outcomes": list(r0["outcomes"], p + '.outcomes', (e1, q1) => buildPlayedOutcome(e1, q1)), ...(r0["cost"] === undefined || r0["cost"] === null ? {} : { "cost": buildStepCost(r0["cost"], p + '.cost') }), ...(r0["refused"] === undefined || r0["refused"] === null ? {} : { "refused": dict(r0["refused"], p + '.refused', (e1, q1) => int(e1, q1, 0, 4294967295, "u32")) }) }));
 }
 
 function buildPlayedState(v: JsonValue | undefined, p: string): PlayedState {
@@ -2670,10 +2668,6 @@ function buildStdioKind(v: JsonValue | undefined, p: string): StdioKind {
   return oneOf(v, p, ["in", "out", "err"]);
 }
 
-function buildStepCollapsed(v: JsonValue | undefined, p: string): StepCollapsed {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "payload": (r0["payload"] === null ? null : rec(r0["payload"], p + '.payload')) }));
-}
-
 function buildStepCost(v: JsonValue | undefined, p: string): StepCost {
   return obj(v, p, null, (r0) => ({ "startNs": int(r0["startNs"], p + '.startNs', 0, Number.MAX_SAFE_INTEGER, "u64"), "ns": int(r0["ns"], p + '.ns', 0, Number.MAX_SAFE_INTEGER, "u64"), "allocs": int(r0["allocs"], p + '.allocs', 0, Number.MAX_SAFE_INTEGER, "u64"), "allocBytes": int(r0["allocBytes"], p + '.allocBytes', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["peakBytes"] === undefined || r0["peakBytes"] === null ? {} : { "peakBytes": int(r0["peakBytes"], p + '.peakBytes', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
 }
@@ -2687,7 +2681,7 @@ function buildStepGuard(v: JsonValue | undefined, p: string): StepGuard {
 }
 
 function buildStepOutcome(v: JsonValue | undefined, p: string): StepOutcome {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "executed": bool(r0["executed"], p + '.executed'), "previousState": str(r0["previousState"], p + '.previousState'), "newState": str(r0["newState"], p + '.newState'), "emits": list(r0["emits"], p + '.emits', (e1, q1) => buildStepEmit(e1, q1)), "firedArm": r0["firedArm"] === undefined ? null : (r0["firedArm"] === null ? null : int(r0["firedArm"], p + '.firedArm', 0, Number.MAX_SAFE_INTEGER, "usize")), "guards": list(r0["guards"], p + '.guards', (e1, q1) => buildStepGuard(e1, q1)), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildPlayedEffect(e1, q1)), "failure": r0["failure"] === undefined ? null : (r0["failure"] === null ? null : str(r0["failure"], p + '.failure')), "orbital": str(r0["orbital"], p + '.orbital'), "event": str(r0["event"], p + '.event'), "ensures": list(r0["ensures"], p + '.ensures', (e1, q1) => buildPlayedEnsures(e1, q1)), ...(r0["collapsed"] === undefined || r0["collapsed"] === null ? {} : { "collapsed": list(r0["collapsed"], p + '.collapsed', (e1, q1) => buildStepCollapsed(e1, q1)) }), ...(r0["cost"] === undefined || r0["cost"] === null ? {} : { "cost": buildStepCost(r0["cost"], p + '.cost') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "executed": bool(r0["executed"], p + '.executed'), "previousState": str(r0["previousState"], p + '.previousState'), "newState": str(r0["newState"], p + '.newState'), "emits": list(r0["emits"], p + '.emits', (e1, q1) => buildStepEmit(e1, q1)), "firedArm": r0["firedArm"] === undefined ? null : (r0["firedArm"] === null ? null : int(r0["firedArm"], p + '.firedArm', 0, Number.MAX_SAFE_INTEGER, "usize")), "guards": list(r0["guards"], p + '.guards', (e1, q1) => buildStepGuard(e1, q1)), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildPlayedEffect(e1, q1)), "failure": r0["failure"] === undefined ? null : (r0["failure"] === null ? null : str(r0["failure"], p + '.failure')), "orbital": str(r0["orbital"], p + '.orbital'), "event": str(r0["event"], p + '.event'), "ensures": list(r0["ensures"], p + '.ensures', (e1, q1) => buildPlayedEnsures(e1, q1)), ...(r0["cost"] === undefined || r0["cost"] === null ? {} : { "cost": buildStepCost(r0["cost"], p + '.cost') }) }));
 }
 
 function buildStepRefusal(v: JsonValue | undefined, p: string): StepRefusal {
@@ -2699,7 +2693,7 @@ function buildStepReport(v: JsonValue | undefined, p: string): StepReport {
 }
 
 function buildStepResult(v: JsonValue | undefined, p: string): StepResult {
-  return obj(v, p, null, (r0) => ({ "outcomes": list(r0["outcomes"], p + '.outcomes', (e1, q1) => buildStepOutcome(e1, q1)), "states": dict(r0["states"], p + '.states', (e1, q1) => str(e1, q1)), "entities": dict(r0["entities"], p + '.entities', (e1, q1) => any(e1, q1)), "entityAfter": (r0["entityAfter"] === null ? null : rec(r0["entityAfter"], p + '.entityAfter')), "pendingAsks": list(r0["pendingAsks"], p + '.pendingAsks', (e1, q1) => buildPendingAsk(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "outcomes": list(r0["outcomes"], p + '.outcomes', (e1, q1) => buildStepOutcome(e1, q1)), "states": dict(r0["states"], p + '.states', (e1, q1) => str(e1, q1)), "entities": dict(r0["entities"], p + '.entities', (e1, q1) => any(e1, q1)), "entityAfter": (r0["entityAfter"] === null ? null : rec(r0["entityAfter"], p + '.entityAfter')), "pendingAsks": list(r0["pendingAsks"], p + '.pendingAsks', (e1, q1) => buildPendingAsk(e1, q1)), ...(r0["refused"] === undefined || r0["refused"] === null ? {} : { "refused": dict(r0["refused"], p + '.refused', (e1, q1) => int(e1, q1, 0, 4294967295, "u32")) }) }));
 }
 
 function buildStoreListing(v: JsonValue | undefined, p: string): StoreListing {
