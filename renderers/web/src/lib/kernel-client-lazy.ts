@@ -36,6 +36,7 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     traitState: (traitName) => loaded?.traitState(traitName),
     sessionTheme: () => loaded?.sessionTheme(),
     sessionLocale: () => loaded?.sessionLocale(),
+    sessionViewer: () => loaded?.sessionViewer(),
     traitConfig: (traitName) => loaded?.traitConfig(traitName),
     traitSurface: (traitName) => loaded?.traitSurface(traitName),
     traceStream: (traits, onItem, cost) => {

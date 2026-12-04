@@ -8,7 +8,7 @@
  *
  * @packageDocumentation
  */
-import { isJsonObject, type EmittedEvent, type EventPayload, type JsonObject, type JsonValue, type MountSeed, type EventRequest, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
+import { isJsonObject, type EmittedEvent, type EventPayload, type JsonObject, type JsonValue, type MountSeed, type EventRequest, type EventResponse, type TraitConfig, type TransitionRejection, type UserContext } from '@almadar/core';
 import {
   createLocalFold,
   paintResponse,
@@ -42,7 +42,7 @@ import { decodeHeldCompletion } from '@almadar/shell-runtime/kernel/decode';
 import { blobs, handedJson } from '@almadar/shell-runtime/kernel/blobs';
 import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 import { createKvWebPort } from '@almadar/shell-browser/kv';
-import { identityKeeper, localeKeeper, seedCachedIdentity, seedCachedLocale } from './identity-cache';
+import { identityKeeper, localeKeeper, seedCachedIdentity, seedCachedLocale, viewerReader } from './identity-cache';
 import { kvHostAction, registerHostKv } from './host-actions';
 
 const log = createLogger('almadar:ui:kernel-client');
@@ -81,6 +81,8 @@ export interface KernelClient extends ClientKernel {
   sessionTheme(): string | undefined;
   /** The locale bound to this session with `locale/set`; `undefined` when none is, or until the WebAssembly is loaded. */
   sessionLocale(): string | undefined;
+  /** The signed-in viewer the kernel mirrors from the server's identity frames (EXEC-IDENTITY-4), as `@user`; the same object while unchanged. */
+  sessionViewer(): UserContext | undefined;
   /** The config the kernel binds as `@config` for a trait (render markers resolve against it); `undefined` until the WebAssembly is loaded. */
   traitConfig(traitName: string): TraitConfig | undefined;
   /** One trait's whole surface, its transitions' guards included (the program surface leaves them out); `undefined` until the WebAssembly is loaded. */
@@ -189,6 +191,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   let gpuCompletion: ((json: string) => void) | undefined;
   let keepIdentity: (() => Promise<boolean>) | undefined;
   let keepLocale: (() => Promise<boolean>) | undefined;
+  const sessionViewer = viewerReader(() => loaded?.sessionIdentity());
   const ready = Promise.all([opts.instance, opts.gpu]).then(async ([k, gpu]) => {
     loaded = k;
     liveStoreByKernel.set(k, opts.store);
@@ -929,6 +932,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     traitState: (traitName) => loaded?.getState(traitName),
     sessionTheme: () => loaded?.sessionTheme(),
     sessionLocale: () => loaded?.sessionLocale(),
+    sessionViewer,
     traitConfig: (traitName) => {
       if (loaded === undefined) return undefined;
       const held = configs.get(traitName);

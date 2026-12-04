@@ -47,7 +47,7 @@ import { registerTraitSource, type TraitDebugInfo } from '../lib/traitRegistry';
 import { bindTraitStateGetter, registerTraitSnapshot } from '../lib/verificationRegistry';
 import { createCircuitVerificationObserver, recordDispatchVerdict } from '../lib/circuitVerificationObserver';
 import { hostDispatchInView } from '../lib/hostDispatchInView';
-import { TRAIT_MOUNT_ERROR_TESTID, type TraitStateSnapshot, type PersistenceAdapter, type TransitionRejection } from '@almadar/core';
+import { TRAIT_MOUNT_ERROR_TESTID, type TraitStateSnapshot, type PersistenceAdapter, type TransitionRejection, type UserContext } from '@almadar/core';
 import type { useUISlots } from '../providers/UISlotContext';
 import { getTabClientId, useCircuitKernel, type ProgramStamp } from './circuit/useCircuitKernel';
 import type { CircuitState } from './circuit/useCircuitKernel';
@@ -77,6 +77,8 @@ export interface TraitStateMachineResult {
   sessionTheme: string | undefined;
   /** The locale bound to this session with `locale/set`; `undefined` while the address's locale applies. */
   sessionLocale: string | undefined;
+  /** The signed-in viewer the kernel mirrors, `@user` for every expression the page evaluates in the browser. */
+  sessionViewer: UserContext | undefined;
 }
 
 export interface UseTraitStateMachineOptions {
@@ -534,6 +536,7 @@ export function useTraitStateMachine(
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
   const traitStates = useMemo(() => store.states.getAllStates(), [store, store.getVersion()]);
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
+  const sessionViewer = useSyncExternalStore(store.subscribe, () => kernelClient.sessionViewer(), () => undefined);
 
-  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale };
+  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer };
 }

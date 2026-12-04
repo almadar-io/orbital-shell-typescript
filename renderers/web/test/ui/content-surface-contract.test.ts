@@ -26,6 +26,7 @@ const ALLOWED: Record<string, string> = {
   'molecules/TopNavItem.tsx': 'floating nav submenu panel (overlay)',
   'molecules/GraphCanvas.tsx': 'floating toolbar positioned over the canvas (overlay)',
   'molecules/SearchInput.tsx': 'floating suggestions dropdown under the input (overlay)',
+  'molecules/AnnotatedMedia.tsx': 'floating draft-pin card over the media (overlay)',
 };
 
 // exact literals that are control chrome, not a content block

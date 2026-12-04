@@ -6,6 +6,7 @@
  * page's first paint is in the viewer's language instead of the program's first (G-CROSS-941).
  */
 import type { KvHostPort } from '@almadar/shell-browser/kv';
+import { normalizeUserContext, RawUserClaimsSchema, type JsonValue, type UserContext } from '@almadar/core';
 
 export interface IdentityKernel {
   seedIdentity(identityJson: string): boolean;
@@ -71,5 +72,27 @@ export function identityKeeper(kernel: IdentityKernel, port: KvHostPort): () => 
     if (signedIn(now)) await port.answer('kv/put', [STORE, KEY, now]);
     else await port.answer('kv/delete', [STORE, KEY]);
     return true;
+  };
+}
+
+/** The `@user` a signed-in identity frame (`FrameIdentity` JSON) holds; `undefined` when signed out, absent or id-less. */
+export function viewerOfIdentity(identityJson: string | undefined): UserContext | undefined {
+  if (identityJson === undefined) return undefined;
+  const frame: { user?: JsonValue | null } = JSON.parse(identityJson);
+  const claims = RawUserClaimsSchema.safeParse(frame.user);
+  return claims.success ? normalizeUserContext(claims.data) : undefined;
+}
+
+/** A reader of the kernel's viewer that answers the same object while the identity text is unchanged (a React store snapshot). */
+export function viewerReader(identity: () => string | undefined): () => UserContext | undefined {
+  let text: string | undefined;
+  let viewer: UserContext | undefined;
+  return () => {
+    const now = identity();
+    if (now !== text) {
+      text = now;
+      viewer = viewerOfIdentity(now);
+    }
+    return viewer;
   };
 }

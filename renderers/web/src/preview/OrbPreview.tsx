@@ -35,6 +35,7 @@ import { orbitalInlineEntities, storesRowsInBrowser, isHostSignInRoute, notFound
 import { isAbsoluteHref, matchPathAmong } from '../core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
+import { UserProvider } from '../providers/UserContext';
 import { EntityBindingContext } from '../providers/EntityBindingContext';
 import { AwaitingSkeletonContext } from '../providers/AwaitingSkeletonContext';
 import { ServerBridgeProvider, useServerBridge, type ServerBridgeTransport, type AccessTokenProvider } from '../providers/ServerBridge';
@@ -174,7 +175,7 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
     return () => clearTimeout(timer);
   }, [hasBridge, bridge.connected, onLocalFallback, localFallbackTimeoutMs]);
 
-  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale } = useTraitStateMachine(uiSlots, {
+  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer } = useTraitStateMachine(uiSlots, {
     orbitals,
     ...(pageName !== undefined ? { page: pageName } : {}),
     ...(routePath !== undefined ? { routePath } : {}),
@@ -226,7 +227,9 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
       </AwaitingSkeletonContext.Provider>
     </EntityBindingContext.Provider>
   );
-  const localized = sessionI18n === undefined ? page : <I18nProvider value={sessionI18n}>{page}</I18nProvider>;
+  // The viewer the kernel mirrors is `@user` for what the page evaluates in the browser (row-action `when`, G-CROSS-999).
+  const viewed = sessionViewer === undefined ? page : <UserProvider user={sessionViewer}>{page}</UserProvider>;
+  const localized = sessionI18n === undefined ? viewed : <I18nProvider value={sessionI18n}>{viewed}</I18nProvider>;
   return themeScope === undefined ? localized : <ThemeScopeContext.Provider value={themeScope}>{localized}</ThemeScopeContext.Provider>;
 }
 
