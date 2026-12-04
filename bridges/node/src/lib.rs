@@ -390,6 +390,16 @@ impl Server {
     }
 
     #[napi]
+    pub fn completion_request(&self, completion_json: String) -> napi::Result<String> {
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .completion_request(&completion_json)
+            .map_err(js)
+    }
+
+    #[napi]
     pub fn route_mounts(&self, route_path: String) -> napi::Result<String> {
         self.api
             .get()
@@ -840,20 +850,6 @@ pub fn os_stream_ops() -> napi::Result<String> {
 }
 
 #[napi]
-pub fn os_completion_event(
-    site_json: String,
-    key: String,
-    outcome_json: String,
-) -> napi::Result<String> {
-    api::os_completion_event(&site_json, &key, &outcome_json).map_err(js)
-}
-
-#[napi]
-pub fn call_completion_event(site_json: String, key: Option<String>, outcome_json: String) -> napi::Result<String> {
-    api::call_completion_event(&site_json, key, &outcome_json).map_err(js)
-}
-
-#[napi]
 pub fn expand_fx_layer(
     layer_json: String,
     epoch_now_ms: f64,
@@ -953,17 +949,6 @@ pub fn check_mutation_access(
 #[napi]
 pub fn resolve_row_binding(term: String, bindings_json: String) -> napi::Result<String> {
     api::resolve_row_binding(&term, &bindings_json).map_err(js)
-}
-
-#[napi]
-pub fn substrate_completion_event(
-    site_json: String,
-    key: String,
-    op: String,
-    args_json: String,
-    outcome_json: String,
-) -> napi::Result<String> {
-    api::substrate_completion_event(&site_json, &key, &op, &args_json, &outcome_json).map_err(js)
 }
 
 use orbital_wasm::MemoryStoreApi;

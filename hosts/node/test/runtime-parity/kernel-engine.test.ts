@@ -10,7 +10,7 @@ import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { EntityRow, EventPayload, JsonValue, OrbitalSchema, PersistenceAdapter, ServiceHostPorts } from '@almadar/core';
 import { OrbitalServerRuntime, type LiveBroadcastItem } from '../../src/runtime/OrbitalServerRuntime.js';
 import { InFlightCalls, type NativeMemoryPersistenceAdapter } from '@almadar/shell-runtime';
-import { answerRequest, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from '@almadar/shell-runtime';
+import { answerRequest, decodeCompletionRequest, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from '@almadar/shell-runtime';
 import type { KernelModule } from '@almadar/shell-runtime';
 import { KERNEL_DIR } from './helpers/kernel-module.js';
 import { MEMORY_KERNEL_PATH, memoryKernel, nativeMemory } from './helpers/native-memory.js';
@@ -502,7 +502,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('no input channel'); }, read: async () => [] }),
       deliverLive: () => undefined,
       deferCallOutcome: () => undefined,
-      callCompletion: (site, key, outcome) => JSON.parse(kernel.callCompletionEvent(JSON.stringify(site), key, JSON.stringify(outcome))),
+      completionRequest: (completion) => decodeCompletionRequest(new kernel.Server(JSON.stringify(notes())).completionRequest(JSON.stringify(completion))),
       ...over,
     });
     const scope = (over: Partial<KernelAnswerScope> = {}): KernelAnswerScope => ({ orbital: 'Main', ...over });
@@ -579,7 +579,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       const answer = await answerRequest(p, { kind: 'callService', service: 's', method: 'm', args: {}, site }, scope({ originClientId: 'tab-1', entityId: 'e1' }));
       expect(answer).toEqual({ kind: 'serviceDeferred' });
       await new Promise((r) => setTimeout(r, 5));
-      expect(outcomes).toEqual([{ orbital: 'Main', traitName: 'Helper', event: 'ANSWERED', payload: { value: { answer: 42 } }, entityId: 'e1', originClientId: 'tab-1', locale: undefined }]);
+      expect(outcomes).toEqual([{ orbital: 'Main', request: { event: 'ANSWERED', payload: { value: { answer: 42 } }, targetTrait: 'Helper' } }]);
     });
 
     it('control: a follow-on call with no sink to deliver to holds the request', async () => {
@@ -598,7 +598,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       await answerRequest(keyed, { kind: 'callService', service: 's', method: 'm', args: {}, key: 'job', site }, scope());
       inFlightCalls.cancel('job');
       await new Promise((r) => setTimeout(r, 5));
-      expect(outcomes.map((o) => [o.event, o.payload])).toEqual([['FAILED', { error: 'model down' }], ['STOPPED', { key: 'job' }]]);
+      expect(outcomes.map((o) => [o.request.event, o.request.payload])).toEqual([['FAILED', { error: 'model down' }], ['STOPPED', { key: 'job' }]]);
     });
 
     it('a substrate operator is refused without a program host, and carries issues when it fails', async () => {

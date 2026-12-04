@@ -65,17 +65,10 @@ export interface OsHostPort {
   close(): void;
 }
 
-/** The event a deferred `os` call's outcome fires on its call site, as the kernel shapes it. */
-export interface OsCompletionEvent {
-  event: string;
-  payload: JsonValue;
-}
-
-/** What the wasm kernel decides about a deferred `os` call: which ops defer, and the event an outcome fires. */
+/** What the kernel decides about an `os` call: which ops defer and which stream (the request an outcome starts is the server's `completionRequest`). */
 export interface OsCompletionPort {
   defers(op: OsOp): boolean;
   streams(op: OsOp): boolean;
-  event(site: CallSiteWire, key: string, outcome: Settled<JsonValue, OsError>): OsCompletionEvent | null;
 }
 
 /** The next step of a TLS operation the kernel parked on a deferred raw ask. */
@@ -106,20 +99,15 @@ export function kernelOsTls(server: () => OsTlsKernel): OsTlsPort {
 export interface OsCompletionMatchers {
   osDeferringOps(): string;
   osStreamOps(): string;
-  osCompletionEvent(siteJson: string, key: string, outcomeJson: string): string;
 }
 
-/** The completion port over the wasm kernel: `OsOp::defers_completion`, `OsOp::is_stream` and `completion_event`, not copied. */
+/** The completion port over the wasm kernel: `OsOp::defers_completion` and `OsOp::is_stream`, not copied. */
 export function kernelOsCompletions(kernel: OsCompletionMatchers): OsCompletionPort {
   const deferring: string[] = JSON.parse(kernel.osDeferringOps());
   const streaming: string[] = JSON.parse(kernel.osStreamOps());
   return {
     defers: (op) => deferring.includes(op),
     streams: (op) => streaming.includes(op),
-    event: (site, key, outcome) => {
-      const fired: OsCompletionEvent | null = JSON.parse(kernel.osCompletionEvent(JSON.stringify(site), key, JSON.stringify(outcome)));
-      return fired;
-    },
   };
 }
 

@@ -303,20 +303,11 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   const local = createLocalStoreTransport({ kernelEngine });
   transport = local;
   // A follow-on call's outcome runs as a dispatch of its own, which the kernel queues behind the lane, and shows in open views.
-  deferred = (call) => {
-    const request: EventRequest = {
-      event: call.event,
-      ...(call.payload !== undefined ? { payload: call.payload } : {}),
-      ...(call.heldPayload !== undefined ? { heldPayload: call.heldPayload } : {}),
-      targetTrait: call.traitName,
-      ...(call.entityId !== undefined ? { entityId: call.entityId } : {}),
-      ...(call.originClientId !== undefined ? { clientId: call.originClientId } : {}),
-      ...(call.locale !== undefined ? { locale: call.locale } : {}),
-    };
-    void local.send(call.orbital, request).then((response) => {
-      for (const listener of listeners) listener(call.orbital, request, response);
+  deferred = ({ orbital, request }) => {
+    void local.send(orbital, request).then((response) => {
+      for (const listener of listeners) listener(orbital, request, response);
     }).catch((error: Error) => {
-      queueLog.error('deferred-outcome:failed', { orbital: call.orbital, event: call.event, trait: call.traitName, error: error.message });
+      queueLog.error('deferred-outcome:failed', { orbital, event: request.event, trait: request.targetTrait, error: error.message });
     }).finally(() => arm());
   };
 

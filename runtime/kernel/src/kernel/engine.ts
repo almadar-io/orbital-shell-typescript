@@ -6,9 +6,8 @@
 import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
 import { decodeEventRequest, decodeEventResponse, type ProgramSurface } from '@almadar/core/kernel-wire';
 
-import { decodeAnswer, decodeWake, decodeHeldCompletion, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, type KernelWake } from './decode.js';
-import { answerRequest, declareCapabilities, type KernelAnswerScope, type KernelHostPorts } from './host.js';
-import type { OsCompletionEvent } from './os-port.js';
+import { decodeAnswer, decodeWake, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, type KernelWake } from './decode.js';
+import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
 
 /** A server the engine runs on; `gpu` is the same server when it holds `gpu/` asks for an installed answerer. */
@@ -128,15 +127,23 @@ export interface BootRequest {
   request: EventRequest;
 }
 
+function decodeOrbitalRequest(item: JsonValue, what: string): BootRequest {
+  const request = isJsonObject(item) ? item['request'] : undefined;
+  const orbital = isJsonObject(item) ? item['orbital'] : undefined;
+  if (typeof orbital !== 'string' || request === undefined) throw new Error(`${what}: not { orbital, request }: ${JSON.stringify(item)}`);
+  return { orbital, request: decodeEventRequest(request) };
+}
+
 function decodeBootRequests(text: string): BootRequest[] {
   const value: JsonValue = JSON.parse(text);
   if (!Array.isArray(value)) throw new Error(`bootRequests: not an array: ${text}`);
-  return value.map((item) => {
-    const request = isJsonObject(item) ? item['request'] : undefined;
-    const orbital = isJsonObject(item) ? item['orbital'] : undefined;
-    if (typeof orbital !== 'string' || request === undefined) throw new Error(`bootRequests: not { orbital, request }: ${JSON.stringify(item)}`);
-    return { orbital, request: decodeEventRequest(request) };
-  });
+  return value.map((item) => decodeOrbitalRequest(item, 'bootRequests'));
+}
+
+/** The kernel's `completionRequest` answer: the request a deferred outcome starts, or `null`. */
+export function decodeCompletionRequest(text: string): DeferredCallOutcome | null {
+  const value: JsonValue = JSON.parse(text);
+  return value === null ? null : decodeOrbitalRequest(value, 'completionRequest');
 }
 
 export class KernelEngine {
@@ -158,12 +165,10 @@ export class KernelEngine {
     installKernelEvaluator(kernel);
     this.ports = {
       ...ports,
-      substrateMessage: (site, key, value): OsCompletionEvent | null => JSON.parse(kernel.osCompletionEvent(JSON.stringify({ ...site, emit: { success: site.emit.onMessage } }), key, JSON.stringify({ ok: value }))),
-      substrateCompletion: (site, key, op, args, outcome): OsCompletionEvent | null => JSON.parse(kernel.substrateCompletionEvent(JSON.stringify(site), key, op, JSON.stringify(args), JSON.stringify(outcome))),
-      callCompletion: (site, key, outcome): OsCompletionEvent | null => JSON.parse(kernel.callCompletionEvent(JSON.stringify(site), key, JSON.stringify(outcome))),
+      completionRequest: (completion) => decodeCompletionRequest(this.handle.completionRequest(JSON.stringify(completion))),
       ...(ports.gpu !== undefined ? {
         heldGpu: {
-          answer: async (ticket, completed) => decodeAnswer(await this.gpuHandle().answerGpu(ticket, (json) => completed(decodeHeldCompletion(json)))),
+          answer: async (ticket, completed) => decodeAnswer(await this.gpuHandle().answerGpu(ticket, (json) => completed(decodeCompletionRequest(json)))),
           drop: (heldPayload) => { this.handle.dropHeldPayload(heldPayload); },
         },
       } : {}),

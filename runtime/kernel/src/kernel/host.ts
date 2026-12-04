@@ -37,7 +37,7 @@ import { embedOnDevice, OnDeviceModelFailure, promptOnDevice } from '../effects/
 import { base64Standard, systemRandom, type CredentialAdminPort, type SecretPorts } from './secret-ports.js';
 import type { EventRequest, FailureKind, OsError } from '@almadar/core/kernel-wire';
 import type { CallSiteWire, IoAnswerWire, IoRequestWire, KernelGpuHost, KernelGpuServerClass, KernelModule, Settled, SubstrateFailureWire } from './wire.js';
-import type { OsCompletionEvent, OsCompletionPort, OsHostPort, OsTlsPort } from './os-port.js';
+import type { OsCompletionPort, OsHostPort, OsTlsPort } from './os-port.js';
 import { TabHostFailure, type BrowserTabPort, type ExternalInputRequest } from '@almadar/core';
 
 /** The service caller the kernel carried on its ask, as the viewer a service host reads rows for. */
@@ -62,17 +62,18 @@ export type KernelCallService = (
 ) => Promise<EventPayload | null>;
 
 /** A follow-on step's `call-service` outcome, run later as a dispatch of its own on `traitName`. */
+/** The request a deferred ask's outcome starts, built by the kernel for the tab that asked (EXEC-QUEUE-10); the host sends it as it is. */
 export interface DeferredCallOutcome {
   orbital: string;
-  traitName: string;
-  event: string;
-  payload: EventPayload | undefined;
-  /** The payload is held in the kernel under this ticket (a `gpu/` completion): the request names it instead of carrying it. */
-  heldPayload?: number;
-  entityId: string | undefined;
-  originClientId: string | undefined;
-  locale: string | undefined;
+  request: EventRequest;
 }
+
+/** A deferred keyed ask's outcome as the host reports it to the kernel (`CompletionWire`). */
+export type KernelCompletion =
+  | { kind: 'os'; site: CallSiteWire; key: string; outcome: Settled<JsonValue, OsError> }
+  | { kind: 'message'; site: CallSiteWire; key: string; value: JsonValue }
+  | { kind: 'substrate'; site: CallSiteWire; key: string; op: string; args: readonly JsonValue[]; outcome: Settled<JsonValue, SubstrateFailureWire> }
+  | { kind: 'call'; site: CallSiteWire; key?: string; outcome: CallOutcomeWire };
 
 export interface SubstrateStreamSource {
   subscribe(message: (value: JsonValue) => void, ended: () => void): () => void;
@@ -248,10 +249,8 @@ export interface KernelHostPorts {
   /** The kernel's typed parse of a `program/dispatch` event request; absent, that ask is refused. */
   parseEventRequest?: EventRequestParser;
   substrateStream?: (op: string, args: readonly JsonValue[], scope: KernelAnswerScope) => SubstrateStreamSource | undefined;
-  substrateMessage?: (site: CallSiteWire, key: string, value: JsonValue) => OsCompletionEvent | null;
-  substrateCompletion?: (site: CallSiteWire, key: string, op: string, args: readonly JsonValue[], outcome: Settled<JsonValue, SubstrateFailureWire>) => OsCompletionEvent | null;
-  /** The event a deferred keyed `call-service` outcome fires, built by the kernel (the program's key, EXEC-QUEUE-10); absent, a follow-on call is answered in place. */
-  callCompletion?: (site: CallSiteWire, key: string | undefined, outcome: CallOutcomeWire) => OsCompletionEvent | null;
+  /** The request a deferred keyed ask's outcome starts, built by the kernel; absent, every deferrable ask is answered in place. */
+  completionRequest?: (completion: KernelCompletion) => DeferredCallOutcome | null;
   /** The host clock in epoch milliseconds, answering the kernel's `clock` ask; absent, the system clock. */
   now?: () => number;
   /** The browser's GPU answerer, installed into the kernel: every `gpu/` ask is then held and answered there. */
@@ -266,19 +265,10 @@ export interface KernelGpuPort {
   Server: KernelGpuServerClass;
 }
 
-/** A deferred held `gpu/` ask's completion: the route event and the ticket its payload is held under in the kernel. */
-export interface HeldGpuCompletion {
-  orbital?: string;
-  traitName: string;
-  entityId?: string;
-  event: string;
-  heldPayload: number;
-}
-
 /** The kernel's own GPU answerer (orbital-wasm `Server.answerGpu`), bound to the kernel the host runs. */
 export interface HeldGpuPort {
-  /** `completed` runs once for a deferred ask: its completion, or `null` when the outcome takes no declared route. */
-  answer(ticket: number, completed: (completion: HeldGpuCompletion | null) => void): Promise<IoAnswerWire>;
+  /** `completed` runs once for a deferred ask: the request its completion starts (naming the held payload), or `null` when the outcome takes no declared route. */
+  answer(ticket: number, completed: (completion: DeferredCallOutcome | null) => void): Promise<IoAnswerWire>;
   /** Drop a held completion payload no request will start. */
   drop(heldPayload: number): void;
 }
@@ -360,9 +350,9 @@ async function callService(
     return result;
   };
   const deferred = site?.followOn === true ? ports.deferCallOutcome() : undefined;
-  const complete = ports.callCompletion;
+  const complete = ports.completionRequest;
   if (site !== undefined && deferred !== undefined && complete !== undefined) {
-    startDeferredCall(deferred, site, key, call, { ports, orbital, scope, complete });
+    startDeferredCall(deferred, site, key, call, { ports, complete });
     return { kind: 'serviceDeferred' };
   }
   const run = async (): Promise<IoAnswerWire> => {
@@ -377,30 +367,21 @@ async function callService(
   }
 }
 
-/** How a deferred `call-service` settled, as the kernel's `callCompletionEvent` reads it. */
+/** How a deferred `call-service` settled, as the kernel's `completionRequest` reads it. */
 export type CallOutcomeWire = { ok: JsonValue } | { error: string } | { cancelled: true };
 
-/** A follow-on step's call: started, not awaited; its outcome event, built by the kernel with the program's key (EXEC-QUEUE-10), goes to the host as a dispatch of its own. */
+/** A follow-on step's call: started, not awaited; the request its outcome starts, built by the kernel with the program's key (EXEC-QUEUE-10), goes to the host as a dispatch of its own. */
 function startDeferredCall(
   defer: (call: DeferredCallOutcome) => void,
   site: CallSiteWire,
   key: string | undefined,
   call: (signal?: AbortSignal, outsideRequest?: true) => Promise<JsonValue>,
-  context: { ports: KernelHostPorts; orbital: string; scope: KernelAnswerScope; complete: NonNullable<KernelHostPorts['callCompletion']> },
+  context: { ports: KernelHostPorts; complete: NonNullable<KernelHostPorts['completionRequest']> },
 ): void {
-  const { ports, orbital, scope, complete } = context;
+  const { ports, complete } = context;
   const deliver = (outcome: CallOutcomeWire): void => {
-    const fired = complete(site, key, outcome);
-    if (fired === null) return;
-    defer({
-      orbital,
-      traitName: site.trait,
-      event: fired.event,
-      payload: isJsonObject(fired.payload) ? fired.payload : undefined,
-      entityId: scope.entityId,
-      originClientId: scope.originClientId,
-      locale: scope.locale,
-    });
+    const made = complete({ kind: 'call', site, ...(key !== undefined ? { key } : {}), outcome });
+    if (made !== null) defer(made);
   };
   const outcome = key === undefined
     ? call(undefined, true).then((value) => ({ cancelled: false as const, value }))
@@ -418,16 +399,15 @@ async function substrate(
 ): Promise<IoAnswerWire> {
   const { key, site } = request;
   const sink = ports.deferCallOutcome();
-  const complete = ports.substrateCompletion;
+  const complete = ports.completionRequest;
   if (key === undefined || site === undefined || sink === undefined || complete === undefined) return substrateInPlace(ports, request, scope);
   const source = site.emit.onMessage !== undefined ? ports.substrateStream?.(request.op, request.args, scope) : undefined;
   if (ports.inFlightCalls.inFlight(key)) return { kind: 'substrate', result: { error: { message: source !== undefined ? `key ${key} already has a stream open` : `key ${key} already has a completion pending`, errors: [] } } };
-  const deliver = (fired: OsCompletionEvent | null): void => {
-    if (fired !== null) sink({ orbital: site.orbital ?? scope.orbital, traitName: site.trait, event: fired.event, payload: isJsonObject(fired.payload) ? fired.payload : undefined, entityId: site.entityId, originClientId: scope.originClientId, locale: scope.locale });
+  const deliver = (made: DeferredCallOutcome | null): void => {
+    if (made !== null) sink(made);
   };
-  const failed = <T>(error: T): void => deliver(complete(site, key, request.op, request.args, { error: { message: failureMessage(error), errors: [] } }));
-  if (source !== undefined && ports.substrateMessage !== undefined) {
-    const message = ports.substrateMessage;
+  const failed = <T>(error: T): void => deliver(complete({ kind: 'substrate', site, key, op: request.op, args: request.args, outcome: { error: { message: failureMessage(error), errors: [] } } }));
+  if (source !== undefined) {
     void ports.inFlightCalls.run(key, (signal) => new Promise<void>((resolve) => {
       let unsubscribe: (() => void) | undefined;
       let ended = false;
@@ -435,8 +415,7 @@ async function substrate(
       signal.addEventListener('abort', end, { once: true });
       unsubscribe = source.subscribe((value) => {
         if (signal.aborted) return;
-        const fired = message(site, key, value);
-        deliver(fired);
+        deliver(complete({ kind: 'message', site, key, value }));
       }, end);
       if (ended) unsubscribe();
     })).catch(failed);
@@ -445,7 +424,7 @@ async function substrate(
   const pending = ports.inFlightCalls.run(key, (signal) => untilAborted(signal, substrateInPlace(ports, request, scope)));
   void pending.then((outcome) => {
     if (outcome.cancelled || outcome.value.kind !== 'substrate') return;
-    deliver(complete(site, key, request.op, request.args, outcome.value.result));
+    deliver(complete({ kind: 'substrate', site, key, op: request.op, args: request.args, outcome: outcome.value.result }));
   }, failed);
   return { kind: 'serviceDeferred' };
 }
@@ -996,15 +975,15 @@ async function withCredentialSegments(ports: KernelHostPorts, op: string, args: 
   return { args: [args[0] ?? null, base64Standard(bytes), ...args.slice(2)] };
 }
 
-async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, { kind: 'os' }>, scope: KernelAnswerScope): Promise<IoAnswerWire> {
+async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, { kind: 'os' }>): Promise<IoAnswerWire> {
   const { os } = ports;
   if (os === undefined) return UNPROVIDED;
   const { op, key, site, orbital: asking } = request;
   const completions = ports.osCompletions;
   const sink = ports.deferCallOutcome();
-  const message = ports.substrateMessage;
-  const streaming = key !== undefined && site !== undefined && completions !== undefined && sink !== undefined && message !== undefined && os.stream !== undefined && completions.streams(op);
-  const deferring = !streaming && key !== undefined && site !== undefined && completions !== undefined && sink !== undefined && os.defer !== undefined && completions.defers(op);
+  const complete = ports.completionRequest;
+  const streaming = key !== undefined && site !== undefined && completions !== undefined && sink !== undefined && complete !== undefined && os.stream !== undefined && completions.streams(op);
+  const deferring = !streaming && key !== undefined && site !== undefined && completions !== undefined && sink !== undefined && complete !== undefined && os.defer !== undefined && completions.defers(op);
   const lease = (streaming || deferring) && key !== undefined ? ports.inFlightCalls.reserve(key) : undefined;
   if ((streaming || deferring) && lease === undefined) {
     return { kind: 'os', result: { error: { kind: 'invalid', message: `${op}: key ${key} already has ${streaming ? 'a stream open' : 'a completion pending'}` } } };
@@ -1019,46 +998,35 @@ async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, 
     return { kind: 'serviceCancelled' };
   }
   const { args } = segmented;
-  if (lease !== undefined && streaming && key !== undefined && site !== undefined && completions !== undefined && sink !== undefined && message !== undefined && os.stream !== undefined) {
-    const orbital = site.orbital ?? scope.orbital;
+  if (lease !== undefined && streaming && key !== undefined && site !== undefined && sink !== undefined && complete !== undefined && os.stream !== undefined) {
     const stop = (): void => { os.cancel?.(key); lease.release(); };
     lease.signal.addEventListener('abort', stop, { once: true });
-    const deliver = (fired: OsCompletionEvent | null): boolean => {
-      if (fired === null || lease.signal.aborted) return false;
-      sink({ orbital, traitName: site.trait, event: fired.event, payload: isJsonObject(fired.payload) ? fired.payload : undefined, entityId: site.entityId, originClientId: scope.originClientId, locale: scope.locale });
+    const deliver = (made: DeferredCallOutcome | null): boolean => {
+      if (made === null || lease.signal.aborted) return false;
+      sink(made);
       return true;
     };
-    const started = await os.stream(op, args, key, site, (value) => deliver(message(site, key, value)), (error) => {
+    const started = await os.stream(op, args, key, site, (value) => deliver(complete({ kind: 'message', site, key, value })), (error) => {
       lease.release();
       lease.signal.removeEventListener('abort', stop);
-      deliver(completions.event(site, key, { error }));
+      deliver(complete({ kind: 'os', site, key, outcome: { error } }));
     }, (final) => {
       lease.release();
       lease.signal.removeEventListener('abort', stop);
-      if (final !== null) deliver(completions.event(site, key, final));
+      if (final !== null) deliver(complete({ kind: 'os', site, key, outcome: final }));
     }, asking);
     if ('error' in started) { lease.release(); lease.signal.removeEventListener('abort', stop); }
     return { kind: 'os', result: started };
   }
-  if (lease !== undefined && deferring && key !== undefined && site !== undefined && completions !== undefined && sink !== undefined && os.defer !== undefined) {
-    const orbital = site.orbital ?? scope.orbital;
+  if (lease !== undefined && deferring && key !== undefined && site !== undefined && sink !== undefined && complete !== undefined && os.defer !== undefined) {
     const cancel = (): void => { os.cancel?.(key); lease.release(); };
     lease.signal.addEventListener('abort', cancel, { once: true });
     const finish = (outcome: Settled<JsonValue, OsError>): void => {
       lease.release();
       lease.signal.removeEventListener('abort', cancel);
       if (lease.signal.aborted) return;
-      const fired = completions.event(site, key, outcome);
-      if (fired === null) return;
-      sink({
-        orbital,
-        traitName: site.trait,
-        event: fired.event,
-        payload: isJsonObject(fired.payload) ? fired.payload : undefined,
-        entityId: site.entityId,
-        originClientId: scope.originClientId,
-        locale: scope.locale,
-      });
+      const made = complete({ kind: 'os', site, key, outcome });
+      if (made !== null) sink(made);
     };
     const started = os.defer(op, args, key, site, (raw) => {
       completeTls(ports, os, key, raw, finish);
@@ -1074,7 +1042,7 @@ async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, 
  * arguments or the answer. A deferred completion runs as a dispatch of its own through the follow-on sink, naming the
  * payload the kernel holds; a cancelled key's completion is dropped.
  */
-async function heldGpuAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, { kind: 'gpu' }>, scope: KernelAnswerScope): Promise<IoAnswerWire> {
+async function heldGpuAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, { kind: 'gpu' }>): Promise<IoAnswerWire> {
   const held = ports.heldGpu;
   if (held === undefined) return { kind: 'os', result: { error: { kind: 'unsupported', message: `${request.op}: this host installed no gpu answerer` } } };
   const { key } = request;
@@ -1088,19 +1056,10 @@ async function heldGpuAnswer(ports: KernelHostPorts, request: Extract<IoRequestW
     if (completion === null) return;
     const sink = ports.deferCallOutcome();
     if (aborted || sink === undefined) {
-      held.drop(completion.heldPayload);
+      if (completion.request.heldPayload !== undefined) held.drop(completion.request.heldPayload);
       return;
     }
-    sink({
-      orbital: completion.orbital ?? scope.orbital,
-      traitName: completion.traitName,
-      event: completion.event,
-      payload: undefined,
-      heldPayload: completion.heldPayload,
-      entityId: completion.entityId,
-      originClientId: scope.originClientId,
-      locale: scope.locale,
-    });
+    sink(completion);
   });
   if (answer.kind !== 'serviceDeferred') lease?.release();
   return answer;
@@ -1316,9 +1275,9 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
     case 'random':
       return random(ports, request);
     case 'os':
-      return osAnswer(ports, request, scope);
+      return osAnswer(ports, request);
     case 'gpu':
-      return heldGpuAnswer(ports, request, scope);
+      return heldGpuAnswer(ports, request);
     case 'clock':
       return { kind: 'clock', result: { ok: (ports.now ?? Date.now)() } };
     case 'sealed':

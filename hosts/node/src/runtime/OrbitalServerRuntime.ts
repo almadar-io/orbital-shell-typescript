@@ -573,15 +573,7 @@ export class OrbitalServerRuntime {
       },
       servicePorts: (caller, user, message) => this.servicePorts(caller, user, message),
       deliverLive: (site, payload, originClientId) => this.deliverLiveMessage(site, payload, originClientId),
-      deferCallOutcome: () => this.hostDispatchSink === null ? undefined : (call) => this.runDeferredOutcome(call.orbital, {
-        event: call.event,
-        ...(call.payload !== undefined ? { payload: call.payload } : {}),
-        ...(call.heldPayload !== undefined ? { heldPayload: call.heldPayload } : {}),
-        targetTrait: call.traitName,
-        ...(call.entityId !== undefined ? { entityId: call.entityId } : {}),
-        ...(call.originClientId !== undefined ? { clientId: call.originClientId } : {}),
-        ...(call.locale !== undefined ? { locale: call.locale } : {}),
-      }),
+      deferCallOutcome: () => this.hostDispatchSink === null ? undefined : (call) => this.runDeferredOutcome(call.orbital, call.request),
     };
   }
 

@@ -56,6 +56,8 @@ resync?: FramesResync | null,
  */
 surfaced: Array<TransitionRejection>, };
 
+export type AskerWire = { clientId?: string, locale?: string, };
+
 export type AssertionSpec = { signingKey: string, subject?: string | null, audience: string, ttlSeconds: number, };
 
 export type AwaitingTrait = { trait: string, event: string, from: string }
@@ -82,7 +84,11 @@ export type CallSiteWire = { orbital?: string, trait: string, followOn: boolean,
 /**
  * The frame the call was made on; absent for the singleton (an id-less dispatch).
  */
-entityId?: string, emit: CallRoutesWire, };
+entityId?: string, emit: CallRoutesWire, 
+/**
+ * Who the asking dispatch served, stamped by the kernel on the ask: a deferred outcome's request is theirs.
+ */
+asker?: AskerWire, };
 
 export type CallerWire = { principal: string, role?: string, };
 
@@ -1272,6 +1278,10 @@ function checkAppliedWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && (Array.isArray(v["applied"]) && v["applied"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && checkEventResponse(v["response"]) && (Array.isArray(v["hostPaints"]) && v["hostPaints"].every((e) => checkClientEffectByTrait(e))) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && (v["resync"] === undefined || (checkFramesResync(v["resync"]) || v["resync"] === null)) && (Array.isArray(v["surfaced"]) && v["surfaced"].every((e) => checkTransitionRejection(e))));
 }
 
+function checkAskerWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string'));
+}
+
 function checkAssertionSpec(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["signingKey"] === 'string' && (v["subject"] === undefined || (typeof v["subject"] === 'string' || v["subject"] === null)) && typeof v["audience"] === 'string' && typeof v["ttlSeconds"] === 'number');
 }
@@ -1289,7 +1299,7 @@ function checkCallRoutesWire(v: JsonValue | undefined): boolean {
 }
 
 function checkCallSiteWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["trait"] === 'string' && typeof v["followOn"] === 'boolean' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && checkCallRoutesWire(v["emit"]));
+  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["trait"] === 'string' && typeof v["followOn"] === 'boolean' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && checkCallRoutesWire(v["emit"]) && (v["asker"] === undefined || checkAskerWire(v["asker"])));
 }
 
 function checkCallerWire(v: JsonValue | undefined): boolean {
@@ -2044,6 +2054,10 @@ function buildAppliedWire(v: JsonValue | undefined, p: string): AppliedWire {
   return obj(v, p, null, (r0) => ({ "applied": list(r0["applied"], p + '.applied', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "response": buildEventResponse(r0["response"], p + '.response'), "hostPaints": list(r0["hostPaints"], p + '.hostPaints', (e1, q1) => buildClientEffectByTrait(e1, q1)), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), ...(r0["resync"] === undefined || r0["resync"] === null ? {} : { "resync": (r0["resync"] === null ? null : buildFramesResync(r0["resync"], p + '.resync')) }), "surfaced": list(r0["surfaced"], p + '.surfaced', (e1, q1) => buildTransitionRejection(e1, q1)) }));
 }
 
+function buildAskerWire(v: JsonValue | undefined, p: string): AskerWire {
+  return obj(v, p, null, (r0) => ({ ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }) }));
+}
+
 function buildAssertionSpec(v: JsonValue | undefined, p: string): AssertionSpec {
   return obj(v, p, null, (r0) => ({ "signingKey": str(r0["signingKey"], p + '.signingKey'), ...(r0["subject"] === undefined || r0["subject"] === null ? {} : { "subject": (r0["subject"] === null ? null : str(r0["subject"], p + '.subject')) }), "audience": str(r0["audience"], p + '.audience'), "ttlSeconds": int(r0["ttlSeconds"], p + '.ttlSeconds', 0, 4294967295, "u32") }));
 }
@@ -2061,7 +2075,7 @@ function buildCallRoutesWire(v: JsonValue | undefined, p: string): CallRoutesWir
 }
 
 function buildCallSiteWire(v: JsonValue | undefined, p: string): CallSiteWire {
-  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "trait": str(r0["trait"], p + '.trait'), "followOn": bool(r0["followOn"], p + '.followOn'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "emit": buildCallRoutesWire(r0["emit"], p + '.emit') }));
+  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "trait": str(r0["trait"], p + '.trait'), "followOn": bool(r0["followOn"], p + '.followOn'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "emit": buildCallRoutesWire(r0["emit"], p + '.emit'), ...(r0["asker"] === undefined || r0["asker"] === null ? {} : { "asker": buildAskerWire(r0["asker"], p + '.asker') }) }));
 }
 
 function buildCallerWire(v: JsonValue | undefined, p: string): CallerWire {

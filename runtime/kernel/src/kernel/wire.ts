@@ -154,6 +154,8 @@ export interface KernelServerHandle {
   /** The kernel's mounts for a host start on `side` (`client|server|process|start`): `MountSeed[]` as JSON. */
   /** `[{ orbital, request }]` JSON: the requests a host start on `side` runs, one mount batch per owning orbital. */
   bootRequests(side: string): string;
+  /** `{ orbital, request }` JSON, or `null`: the request a deferred keyed ask's outcome (a `CompletionWire` as JSON) starts, for the tab that asked. */
+  completionRequest(completionJson: string): string;
   /** The kernel's mounts for a client opening `routePath`: `MountSeed[]` as JSON. */
   routeMounts(routePath: string): string;
   /** What a browser is told of an `EventResponse` (JSON): the kernel's client view (EXEC-DIST-8), as JSON. */
@@ -199,7 +201,7 @@ export interface KernelServerHandle {
 export interface KernelGpuServerHandle extends KernelServerHandle {
   /** Install the GPU answerer: the server then holds every `gpu/` ask, and the host answers it by ticket. */
   installGpu(gpu: KernelGpuHost): void;
-  /** Answer the held `gpu` ask `ticket`: the `IoAnswerWire` JSON to reply with. A deferred completion reaches `completed` as `HeldGpuCompletion` JSON, or `null`. */
+  /** Answer the held `gpu` ask `ticket`: the `IoAnswerWire` JSON to reply with. A deferred completion reaches `completed` as the `{ orbital, request }` JSON it starts, or `null`. */
   answerGpu(ticket: number, completed: (completionJson: string) => void): Promise<string>;
   /** A fork keeps the answerer installed. */
   fork(): KernelGpuServerHandle;
@@ -251,11 +253,6 @@ export interface KernelModule extends KernelEvaluatorExports {
   osDeferringOps(): string;
   /** The `os/` operations whose keyed call is a stream (`OsOp::is_stream`), as a JSON array of names. */
   osStreamOps(): string;
-  /** The `{ event, payload }` JSON a deferred keyed `os/` call's outcome fires on its call site, or `null` when it declares no route. */
-  osCompletionEvent(siteJson: string, key: string, outcomeJson: string): string;
-  substrateCompletionEvent(siteJson: string, key: string, op: string, argsJson: string, outcomeJson: string): string;
-  /** The `{ event, payload }` JSON a deferred keyed `call-service` outcome (`{ ok }`, `{ error }` or `{ cancelled: true }`) fires on its call site, its payload carrying the program's key, or `null` when it declares no route. */
-  callCompletionEvent(siteJson: string, key: string | undefined, outcomeJson: string): string;
   /** Whether the Chrome match pattern matches the URL: the one rule a browser-tab host filters tabs with. */
   tabUrlMatches(pattern: string, url: string): boolean;
   /** The typed event request a `program/dispatch` call names (`EventRequest::from_dispatch`); a record that is no event request throws the reason. */

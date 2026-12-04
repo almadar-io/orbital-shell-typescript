@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventPayload, PersistenceAdapter } from '@almadar/core';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
-import { answerRequest, kernelEventRequestParser, type CallOutcomeWire, type DeferredCallOutcome, type KernelCallService, type KernelHostPorts } from '../src/kernel/host.js';
-import type { OsCompletionEvent } from '../src/kernel/os-port.js';
-import type { CallSiteWire } from '../src/kernel/wire.js';
+import { answerRequest, kernelEventRequestParser, type CallOutcomeWire, type DeferredCallOutcome, type KernelCallService, type KernelCompletion, type KernelHostPorts } from '../src/kernel/host.js';
 import { decodeRequest } from '../src/kernel/decode.js';
 import { inputAdmissionQuery, kernelRequest } from '../src/kernel/engine.js';
 
@@ -19,52 +17,51 @@ const request = (key: string | undefined) => decodeRequest({
 
 type Asked = { key: string | undefined; outcome: CallOutcomeWire };
 
-/** The kernel's `callCompletionEvent` stand-in: it records what the host handed it and answers `fired`. The payload rules (the program's key) are the kernel's and are tested there (`call_completion_tests`) and on the node host. */
-function hostWith(callService: KernelCallService, fired: OsCompletionEvent | null, complete = true) {
+/** The kernel's `completionRequest` stand-in: it records the call outcome the host handed it and answers `made`. The request rules (the program's key, the asking tab) are the kernel's and are tested there (`a_deferred_os_outcome_is_the_kernels_request_for_the_tab_that_asked`, `call_completion_tests`). */
+function hostWith(callService: KernelCallService, made: DeferredCallOutcome | null, complete = true) {
   const delivered: DeferredCallOutcome[] = [];
   const asked: Asked[] = [];
+  const completionRequest = (completion: KernelCompletion): DeferredCallOutcome | null => {
+    if (completion.kind === 'call') asked.push({ key: completion.key, outcome: completion.outcome });
+    return made;
+  };
   const host: KernelHostPorts = {
     persistence, inFlightCalls: new InFlightCalls(), callService,
     programEffect: () => undefined,
     servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
     deliverLive: () => undefined,
     deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
-    ...(complete ? { callCompletion: (_site: CallSiteWire, key: string | undefined, outcome: CallOutcomeWire) => { asked.push({ key, outcome }); return fired; } } : {}),
+    ...(complete ? { completionRequest } : {}),
   };
   return { host, delivered, asked };
 }
 
 const answer = (payload: EventPayload | null): KernelCallService => async () => payload;
 const down: KernelCallService = async () => { throw new Error('down'); };
+const made = (event: string, payload: EventPayload): DeferredCallOutcome => ({ orbital: 'Main', request: { event, payload, targetTrait: 'Helper', clientId: 'tab-1' } });
 
-describe('a deferred call-service completion is the event the kernel builds', () => {
-  it('a keyed success hands the kernel the answer and the ask key, and delivers the event it returns', async () => {
-    const { host, delivered, asked } = hostWith(answer({ answer: 42 }), { event: 'OK', payload: { answer: 42, key: 'job' } });
+describe('a deferred call-service completion is the request the kernel builds', () => {
+  it('a keyed success hands the kernel the answer and the ask key, and delivers the request it returns as it is', async () => {
+    const built = made('OK', { answer: 42, key: 'job' });
+    const { host, delivered, asked } = hostWith(answer({ answer: 42 }), built);
     expect(await answerRequest(host, request('job'), { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
     await flush();
     expect(asked).toEqual([{ key: 'job', outcome: { ok: { answer: 42 } } }]);
-    expect(delivered.map((d) => [d.event, d.payload, d.traitName])).toEqual([['OK', { answer: 42, key: 'job' }, 'Helper']]);
+    expect(delivered).toEqual([built]);
   });
 
   it('a failure hands the kernel the error message', async () => {
-    const { host, asked } = hostWith(down, { event: 'BAD', payload: { error: 'down', key: 'job' } });
+    const { host, asked } = hostWith(down, made('BAD', { error: 'down', key: 'job' }));
     await answerRequest(host, request('job'), { orbital: 'Main' });
     await flush();
     expect(asked).toEqual([{ key: 'job', outcome: { error: 'down' } }]);
   });
 
   it('edge: a keyless call hands the kernel no key', async () => {
-    const { host, asked } = hostWith(answer({ answer: 42 }), { event: 'OK', payload: { answer: 42 } });
+    const { host, asked } = hostWith(answer({ answer: 42 }), made('OK', { answer: 42 }));
     await answerRequest(host, request(undefined), { orbital: 'Main' });
     await flush();
     expect(asked).toEqual([{ key: undefined, outcome: { ok: { answer: 42 } } }]);
-  });
-
-  it('edge: a payload that is not a record is delivered as no payload', async () => {
-    const { host, delivered } = hostWith(answer(null), { event: 'OK', payload: null });
-    await answerRequest(host, request('job'), { orbital: 'Main' });
-    await flush();
-    expect(delivered.map((d) => d.payload)).toEqual([undefined]);
   });
 
   it('control: an outcome the site declares no route for delivers nothing', async () => {
