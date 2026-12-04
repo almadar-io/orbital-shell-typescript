@@ -68,7 +68,7 @@ function KernelApp({ programPath }: { programPath: string }): React.ReactElement
       schemaPath={APP_ROOT}
       height="100dvh"
       frame="page"
-      initialPagePath={location.pathname}
+      initialPagePath={`${location.pathname}${location.search}`}
       onPageChange={(path) => navigate(path)}
       authority={authority}
       onSignIn={(returnTo) => navigate('/login', { state: returnTo !== undefined ? { returnTo } : undefined })}

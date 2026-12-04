@@ -758,7 +758,7 @@ export function OrbPreview({
   // page NAME (the keying useResolvedSchema expects). Falls back to
   // undefined → SchemaRunner picks the schema's first page.
   const initialRoute = useMemo(
-    () => (initialPagePath ? matchRoute(initialPagePath.split(/[?#]/)[0] ?? initialPagePath) : null),
+    () => (initialPagePath ? matchRoute(initialPagePath) : null),
     [matchRoute, initialPagePath],
   );
   const notFoundEntry = useMemo(() => (parsedSchema ? notFoundPage(parsedSchema) : null), [parsedSchema]);
@@ -864,8 +864,10 @@ export function OrbPreview({
     [pages],
   );
   const concreteCurrentPath = useMemo(() => {
-    const pattern = currentPagePath ?? '/';
-    return pattern.replace(/:([A-Za-z0-9_]+)/g, (whole, key: string) => routeParams[key] ?? whole);
+    const [pattern = '/', declared = ''] = (currentPagePath ?? '/').split('?');
+    const concrete = pattern.replace(/:([A-Za-z0-9_]+)/g, (whole, key: string) => routeParams[key] ?? whole);
+    const query = declared.split('&').filter(Boolean).map((name) => `${encodeURIComponent(name)}=${encodeURIComponent(routeParams[name] ?? '')}`).join('&');
+    return query ? `${concrete}?${query}` : concrete;
   }, [currentPagePath, routeParams]);
   const navStackRef = useRef<NavStackApi | null>(null);
   const [crumbedNavigate, setCrumbedNavigate] = useState<{ path: string; crumb: string } | null>(null);
@@ -917,7 +919,7 @@ export function OrbPreview({
       window.open(path, isolated && /^https?:/i.test(path) ? '_blank' : '_self', 'noopener');
       return;
     }
-    const route = matchRoute(path.split(/[?#]/)[0] ?? path);
+    const route = matchRoute(path);
     if (!route) {
       if (notFoundEntry?.page.name) {
         setLazyRoute(null);

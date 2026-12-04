@@ -17,6 +17,33 @@ import { isPageReference, isRoutePage, type OrbitalSchema, type Page } from './t
  * matchPath('/about', '/about') // {}
  * matchPath('/about', '/contact') // null
  */
+/** The path part of a concrete path or a pattern: a query, a fragment and a pattern's declared query names never match. */
+const pathPart = (text: string): string => text.split(/[?#]/)[0] ?? '';
+
+const decodeOrKeep = (text: string): string => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+};
+
+/** The value of each query name the pattern declares after `?` (EXEC-ENDPOINT-7), empty text when absent. */
+function declaredQueryValues(pattern: string, path: string): Record<string, string> {
+  const names = (pattern.split('?')[1] ?? '').split('&').filter(Boolean);
+  const query = (path.split('#')[0] ?? '').split('?')[1] ?? '';
+  const pairs = query.split('&').filter(Boolean).map((pair) => {
+    const at = pair.indexOf('=');
+    return at === -1 ? [pair, ''] : [pair.slice(0, at), pair.slice(at + 1)];
+  });
+  const values: Record<string, string> = {};
+  for (const name of names) {
+    const pair = pairs.find(([key]) => decodeOrKeep(key) === name);
+    values[name] = decodeOrKeep(pair?.[1] ?? '');
+  }
+  return values;
+}
+
 export function matchPath(
   pattern: string,
   path: string
@@ -31,8 +58,8 @@ export function matchPath(
     return normalized;
   };
 
-  const normalizedPattern = normalizeSegment(pattern);
-  const normalizedPath = normalizeSegment(path);
+  const normalizedPattern = normalizeSegment(pathPart(pattern));
+  const normalizedPath = normalizeSegment(pathPart(path));
 
   const patternParts = normalizedPattern.split('/').filter(Boolean);
   const pathParts = normalizedPath.split('/').filter(Boolean);
@@ -58,7 +85,7 @@ export function matchPath(
     }
   }
 
-  return params;
+  return { ...params, ...declaredQueryValues(pattern, path) };
 }
 
 /**
@@ -70,8 +97,8 @@ export function matchPath(
  * its static sibling, because every `:param` matches any segment.
  */
 export function comparePathSpecificity(a: string, b: string): number {
-  const aParts = a.split('/').filter(Boolean);
-  const bParts = b.split('/').filter(Boolean);
+  const aParts = pathPart(a).split('/').filter(Boolean);
+  const bParts = pathPart(b).split('/').filter(Boolean);
   const shared = Math.min(aParts.length, bParts.length);
 
   for (let i = 0; i < shared; i++) {
