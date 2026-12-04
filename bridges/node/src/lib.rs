@@ -174,9 +174,9 @@ impl Server {
             .map_err(|refusal| refused(env, refusal))
     }
 
-    /// [`Self::start`] as a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request, `client` came through a client's door (G-CROSS-959).
+    /// [`Self::start`] as a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request, `client` is the door's stated `client` option, absent when it states none (G-CROSS-959).
     #[napi]
-    pub fn start_as(&self, env: Env, orbital: String, request_json: String, input: bool, wire: bool, client: bool) -> napi::Result<String> {
+    pub fn start_as(&self, env: Env, orbital: String, request_json: String, input: bool, wire: bool, client: Option<bool>) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?

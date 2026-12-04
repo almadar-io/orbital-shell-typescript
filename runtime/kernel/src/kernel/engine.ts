@@ -547,7 +547,7 @@ export class KernelEngine {
   async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope, caller: KernelRequestCaller = { input: false, wire: false }): Promise<EventResponse> {
     const handle = this.handle;
     const streams = scope.onStream !== undefined;
-    let running = await this.ran(handle.startAs(orbital, JSON.stringify(request), caller.input, caller.wire, caller.client === true), streams);
+    let running = await this.ran(handle.startAs(orbital, JSON.stringify(request), caller.input, caller.wire, caller.client), streams);
     try {
       while (running.progress.status === 'await') {
         const { flight, requests } = running.progress;
@@ -612,7 +612,7 @@ export class KernelEngine {
 export interface KernelRequestCaller {
   input: boolean;
   wire: boolean;
-  /** A client's door (an events route): the kernel admits only what a client can send or a declared input (G-CROSS-959). */
+  /** The door's stated `client` option: `true` a client's door, `false` the program's own; unstated, a `wire` request is a client's (G-CROSS-959). */
   client?: boolean;
 }
 
