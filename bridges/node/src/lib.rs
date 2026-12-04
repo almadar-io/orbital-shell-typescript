@@ -380,12 +380,12 @@ impl Server {
     }
 
     #[napi]
-    pub fn boot_mounts(&self, side: String) -> napi::Result<String> {
+    pub fn boot_requests(&self, side: String) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .api()
-            .boot_mounts(&side)
+            .boot_requests(&side)
             .map_err(js)
     }
 

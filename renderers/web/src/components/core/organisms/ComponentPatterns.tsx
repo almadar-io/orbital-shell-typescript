@@ -20,7 +20,7 @@ import { useEventBus } from '../../../core';
 import { Button, type ButtonProps } from '../../../core';
 import { Label } from '../../../core';
 import { Typography } from '../../../core';
-import { Alert, type AlertVariant } from '../molecules/Alert';
+import { Alert, type AlertProps, type AlertVariant } from '../molecules/Alert';
 import { FloatingActionButton } from '../molecules/FloatingActionButton';
 import { IconButton } from '../molecules/IconButton';
 
@@ -257,7 +257,7 @@ LabelPattern.displayName = 'LabelPattern';
 // Feedback Components
 // ============================================================================
 
-export interface AlertPatternProps extends ClosedCircuitProps {
+export interface AlertPatternProps extends ClosedCircuitProps, Pick<AlertProps, 'children' | 'actions' | 'icon' | 'dismissEvent'> {
   message: string;
   title?: string;
   variant?: AlertVariant;
@@ -276,6 +276,10 @@ export function AlertPattern({
   dismissible = false,
   onDismiss,
   className,
+  children,
+  actions,
+  icon,
+  dismissEvent,
 }: AlertPatternProps): React.ReactElement {
   const { emit } = useEventBus();
 
@@ -293,7 +297,12 @@ export function AlertPattern({
       dismissible={dismissible}
       onDismiss={dismissible ? handleDismiss : undefined}
       className={className}
-    />
+      actions={actions}
+      icon={icon}
+      dismissEvent={dismissEvent}
+    >
+      {children}
+    </Alert>
   );
 }
 

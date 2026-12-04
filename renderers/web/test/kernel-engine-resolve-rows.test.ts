@@ -66,7 +66,7 @@ function scripted(log: string[], service = false): KernelModule {
     clientView(_responseJson: string): string { throw new Error('not used by this test'); }
     browserRuns(_traitName: string): boolean { throw new Error('not used by this test'); }
     browserCompletionPayload(_traitName: string, _payloadJson: string): string { throw new Error('not used by this test'); }
-    bootMounts(): string { return '[]'; }
+    bootRequests(): string { return '[]'; }
     routeMounts(_routePath: string): string { return '[]'; }
     pageCircuit(_page?: string, _route?: string): string { throw new Error('not used by this test'); }
     contractQuery(_queryJson: string): string { return 'null'; }

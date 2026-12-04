@@ -195,16 +195,6 @@ function getComponentForPattern(
 // stack (the wrapper's + the component's). Render the self-overlaying content
 // bare so exactly one backdrop paints. Single owner: @almadar/core/patterns.
 
-// Named node-slot props that carry pattern-descriptor arrays (same set as
-// lolo-ui.ts CONTENT_NODE_SLOTS). These must be converted to React elements
-// via renderPatternChildren — the same path children uses — so they never
-// reach the component as raw {type,content} objects regardless of whether
-// isPatternConfig can resolve the type.
-const CONTENT_NODE_SLOTS = new Set([
-  'logo', 'master', 'detail', 'trigger', 'content', 'addons', 'hud', 'fallback',
-  'controls', 'overlay',
-]);
-
 // Patterns that support nested children
 const PATTERNS_WITH_CHILDREN = new Set([
   "stack",
@@ -1962,16 +1952,15 @@ function SlotContentRenderer({
       ? { ...restPropsNoChildren, children: incomingChildren }
       : restPropsNoChildren;
 
-    // Node-slot props (hud, logo, master, detail, trigger, content, addons,
-    // fallback) carry pattern-descriptor arrays authored by lolo-ui as
-    // `[{ content: "X", type: typography }]`. Route them through
-    // renderPatternChildren — the same path `children` uses — so they become
-    // React elements before reaching the component. This path is unconditional
-    // and does NOT depend on isPatternConfig resolving the type, closing the
-    // crash where isKnownPattern returned false and the raw objects propagated
-    // through substituteTraitRefsDeep unchanged into the component's JSX.
+    // Every prop the registry types `node` (besides `children`) is a render node: its pattern descriptors, or a
+    // typeless `{ children: [...] }` body, go through renderPatternChildren like `children`, whatever the prop's name.
+    const patternDef = getPatternRuntimeDefinition(content.pattern);
+    const propsSchema = patternDef?.propsSchema;
+    const nodeSlotKeys = Object.entries(propsSchema ?? {})
+      .filter(([key, def]) => key !== 'children' && def.types?.includes('node') === true)
+      .map(([key]) => key);
     const nodeSlotOverrides: SlotProps = {};
-    for (const slotKey of CONTENT_NODE_SLOTS) {
+    for (const slotKey of nodeSlotKeys) {
       const slotVal = restProps[slotKey];
       if (slotVal === undefined || slotVal === null) continue;
       if (React.isValidElement(slotVal) || typeof slotVal === 'string' || typeof slotVal === 'number' || typeof slotVal === 'boolean') continue;
@@ -1999,8 +1988,6 @@ function SlotContentRenderer({
     }
 
     // Recursively render any named props that are pattern configs
-    const patternDef = getPatternRuntimeDefinition(content.pattern);
-    const propsSchema = patternDef?.propsSchema;
     const renderedProps = renderPatternProps(restProps, onDismiss, propsSchema);
 
     // C2 runtime path: any callback-kind prop whose schema value is still a

@@ -79,7 +79,6 @@ import type {
   InboundAnswer,
   InboundDelivery,
 } from "@almadar/core";
-import type { MountSeed } from "@almadar/core";
 import type { ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { dispatchInbound } from "@almadar/shell-runtime";
 import { orbitalInlineEntities } from "@almadar/core";
@@ -637,23 +636,10 @@ export class OrbitalServerRuntime {
 
   /** Run the kernel's boot mounts for the server side (EXEC-ENDPOINT-3): the host sends what the kernel lists and chooses nothing. */
   private async mountBootEndpoints(): Promise<void> {
-    const owners = new Map<string, RegisteredOrbital>();
-    for (const trait of this.programSurface?.traits ?? []) {
-      const registered = this.orbitals.get(trait.orbital);
-      if (registered !== undefined) owners.set(trait.name, registered);
-    }
-    const batches = new Map<RegisteredOrbital, MountSeed[]>();
-    for (const seed of this.requireKernelEngine().bootMounts('server')) {
-      const owner = owners.get(seed.trait);
-      if (owner === undefined) continue;
-      batches.set(owner, [...(batches.get(owner) ?? []), seed]);
-    }
-    for (const [registered, mount] of batches) {
-      const first = mount[0];
-      if (first === undefined) continue;
-      const response = await this.evaluateForOrbital(registered.schema.name, { event: first.event, mount, payload: {} });
+    for (const { orbital, request } of this.requireKernelEngine().bootRequests('server')) {
+      const response = await this.evaluateForOrbital(orbital, request);
       if (!response.success) {
-        throw new Error(`OrbitalServerRuntime: the boot mount of orbital "${registered.schema.name}" failed: ${response.error ?? 'the kernel refused it'}`);
+        throw new Error(`OrbitalServerRuntime: the boot mount of orbital "${orbital}" failed: ${response.error ?? 'the kernel refused it'}`);
       }
     }
   }

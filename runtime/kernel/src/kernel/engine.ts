@@ -122,6 +122,23 @@ function contractAnswers(ask: ContractAsk) {
 /** The declared-contract answers of a host holding no program: the kernel's own answers on an empty kernel. */
 export type ProgramlessContract = ReturnType<typeof contractAnswers>;
 
+/** One request a host start sends: a mount batch of `orbital`'s boot traits, as the kernel built it. */
+export interface BootRequest {
+  orbital: string;
+  request: EventRequest;
+}
+
+function decodeBootRequests(text: string): BootRequest[] {
+  const value: JsonValue = JSON.parse(text);
+  if (!Array.isArray(value)) throw new Error(`bootRequests: not an array: ${text}`);
+  return value.map((item) => {
+    const request = isJsonObject(item) ? item['request'] : undefined;
+    const orbital = isJsonObject(item) ? item['orbital'] : undefined;
+    if (typeof orbital !== 'string' || request === undefined) throw new Error(`bootRequests: not { orbital, request }: ${JSON.stringify(item)}`);
+    return { orbital, request: decodeEventRequest(request) };
+  });
+}
+
 export class KernelEngine {
   private handle: KernelServerHandle;
   private gpu: KernelGpuServerHandle | undefined;
@@ -327,9 +344,9 @@ export class KernelEngine {
     return this.handle.tickPaused();
   }
 
-  /** What this host mounts when it starts: the kernel's boot mounts for the side it serves (EXEC-ENDPOINT-3). */
-  bootMounts(side: 'server' | 'process'): MountSeed[] {
-    return MountSeedSchema.array().parse(JSON.parse(this.handle.bootMounts(side)));
+  /** What this host sends when it starts: the kernel's boot mounts for the side it serves, one request per owning orbital (EXEC-ENDPOINT-3). */
+  bootRequests(side: 'server' | 'process'): BootRequest[] {
+    return decodeBootRequests(this.handle.bootRequests(side));
   }
 
   /** What a browser is told of `response`: the kernel's client view (EXEC-DIST-8). */
