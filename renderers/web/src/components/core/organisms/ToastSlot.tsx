@@ -120,7 +120,7 @@ export const ToastSlot: React.FC<ToastSlotProps> = ({
   const isCustomContent = React.isValidElement(children) && !message;
 
   const toast = (
-      <Box {...domPassthrough(rest)} className={contained ? "absolute bottom-4 right-4 z-50" : "fixed bottom-4 right-4 z-50"}>
+      <Box {...domPassthrough(rest)} className={contained ? "absolute bottom-4 right-4 z-[1100]" : "fixed bottom-4 right-4 z-[1100]"}>
         {isCustomContent ? (
           children
         ) : (
