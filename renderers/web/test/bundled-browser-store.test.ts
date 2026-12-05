@@ -5,8 +5,8 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { parseOrbitalSchema, type OrbitalDefinition, type OrbitalEntity, type OrbitalSchema } from '@almadar/core';
-import { openBrowserStore, openBundledBrowserStore } from '../src/runtime/index.js';
-import { KERNEL_AVAILABLE, loadTestKernel } from '../src/test-support/kernel-engine.js';
+import { openBrowserStore as openStore, openBundledBrowserStore } from '../src/runtime/index.js';
+import { KERNEL_AVAILABLE, loadTestKernel, TEST_STAMP } from '../src/test-support/kernel-engine.js';
 
 const unparsable: OrbitalSchema = JSON.parse('{"name":5,"orbitals":[]}');
 
@@ -29,6 +29,9 @@ const stored = (name: string, collection?: string): OrbitalEntity => ({
   fields: [{ name: 'id', type: 'string', required: true }],
 });
 const orbital = (name: string, entity: OrbitalEntity): OrbitalDefinition => ({ name, entity, traits: [], pages: [] });
+async function openBrowserStore(name: string, orbitals: OrbitalDefinition[]) {
+  return openStore(name, { name: 'bundled', ...TEST_STAMP, orbitals }, await loadTestKernel());
+}
 const dbName = () => `bs-${Math.random()}`;
 
 function rawStore(name: string, stores: Record<string, { id: string }[]>, version = 1): Promise<void> {
@@ -60,7 +63,7 @@ function storeNames(name: string): Promise<string[]> {
   });
 }
 
-describe('openBrowserStore files rows by collection', () => {
+describe.skipIf(!KERNEL_AVAILABLE)('openBrowserStore files rows by collection', () => {
   it('entities bound to one collection share its rows across pages and reopens', async () => {
     const name = dbName();
     const home = await openBrowserStore(name, [orbital('Home', stored('HomeOsamaTypePick', 'osama_type_picks'))]);

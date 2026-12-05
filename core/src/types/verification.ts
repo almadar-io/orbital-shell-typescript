@@ -110,7 +110,8 @@ export interface TransitionTrace {
   traitName: string;
   from: string;
   to: string;
-  event: string;
+  /** Absent for a tick's step, which runs on no event. */
+  event?: string;
   /** The arm that fired, by its position among the state's arms for the event (the kernel's hop). */
   firedArm?: number;
   guardExpression?: string;

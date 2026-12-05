@@ -38,7 +38,7 @@ export function traceResponse(observer: TransitionObserver | undefined, response
       traitName: hop.trait,
       from: hop.from,
       to: hop.to,
-      event: hop.event,
+      ...(hop.event !== undefined ? { event: hop.event } : {}),
       ...(hop.firedArm !== undefined ? { firedArm: hop.firedArm } : {}),
       ...(hop.guardResult !== undefined ? { guardResult: hop.guardResult } : {}),
       effects: hop.effects,

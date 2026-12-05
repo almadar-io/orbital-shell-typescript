@@ -54,6 +54,7 @@ function scripted(log: string[], service = false): KernelModule {
     }
     abandon(flight: number): boolean { log.push(`abandon ${flight}`); return true; }
     resolveReady(): boolean { throw new Error('not used by this test'); }
+    readEntityRows(): string { throw new Error('not used by this test'); }
     liveItems(): string { throw new Error('not used by this test'); }
     liveMessageItem(): string { throw new Error('not used by this test'); }
     liveItemsCompletion(): string { throw new Error('not used by this test'); }

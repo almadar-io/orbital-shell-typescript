@@ -17,8 +17,8 @@ const none = (): FrameDelta => ({ session: '$program', from: 0, to: 0, ops: [] }
 describe('local paint', () => {
   it('mirrors states and rows, and traces only when asked', () => {
     const store = createMemoryCircuitStore([{ name: 'T', states: [{ name: 'idle', isInitial: true }, { name: 'running' }], transitions: [{ from: 'idle', to: 'running', event: 'GO' }] }]);
-    const hops: string[] = [];
-    const observer = { onTransition: (t: { event: string }) => { hops.push(t.event); } };
+    const hops: Array<string | undefined> = [];
+    const observer = { onTransition: (t: { event?: string }) => { hops.push(t.event); } };
     paintResponse(store, () => ({ session: '$program', from: 0, to: 1, ops: [['clear']] }), response);
     expect(hops).toEqual([]);
     expect(store.states.getState('T')?.currentState).toBe('running');

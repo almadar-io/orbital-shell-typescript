@@ -3,11 +3,12 @@
  * host (`useBrowserStore`) and compiled static clients both open it here.
  */
 import type { BrowserTabPort, EntityRow, MountSeed, OnDeviceModelPorts, OrbitalEntity, OrbitalDefinition, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
-import { entityStore, orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
+import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { SecretPorts } from '@almadar/shell-runtime/kernel/secret-ports';
 import type { KernelModule } from '../../lib/kernel-wire.js';
+import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { EffectHandlers } from '@almadar/shell-runtime/runtime/types';
 import type { DeferredCallOutcome } from '../../kernel/host.js';
@@ -25,22 +26,27 @@ export function browserStoreName(appName: string, locale: string | undefined): s
 
 /** The rows of a browser-stored program, filed by collection: `persistedMemory`'s database over the app's IndexedDB. */
 export interface BrowserStore extends BrowserDatabase {
+  /** The kernel's store for each browser-stored entity. */
+  stores: StoreNames;
   close(): void;
 }
 
+/** Each browser-stored entity and the store its rows live in, as the kernel names them (`KernelEngine.browserStores`). */
+export type StoreNames = Readonly<Record<string, string>>;
+
 /**
- * Rows once filed under an entity's type name move into the entity's collection store. A type-named store that is also
- * some entity's collection already holds collection rows and stays. A row already in the collection store wins over its
- * old copy.
+ * One-off migration of browser data stored before the kernel named stores. Rows once filed under an entity's type name
+ * move into the entity's collection store. A type-named store that is also some entity's collection already holds
+ * collection rows and stays. A row already in the collection store wins over its old copy.
  */
-async function moveTypeStores(factory: IDBFactory, databaseName: string, entities: readonly OrbitalEntity[]): Promise<void> {
-  const collections = new Set(entities.map(entityStore));
+async function moveTypeStores(factory: IDBFactory, databaseName: string, stores: StoreNames): Promise<void> {
+  const collections = new Set(Object.values(stores));
   const current = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = factory.open(databaseName);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
-  const stale = entities.filter((e) => entityStore(e) !== e.name && !collections.has(e.name) && current.objectStoreNames.contains(e.name));
+  const stale = Object.entries(stores).filter(([entity, store]) => store !== entity && !collections.has(entity) && current.objectStoreNames.contains(entity));
   const next = current.version + 1;
   current.close();
   if (stale.length === 0) return;
@@ -51,11 +57,11 @@ async function moveTypeStores(factory: IDBFactory, databaseName: string, entitie
       const tx = req.transaction;
       if (tx === null) return;
       const moveOne = (index: number): void => {
-        const entity = stale[index];
-        if (entity === undefined) return;
-        const target = entityStore(entity);
+        const move = stale[index];
+        if (move === undefined) return;
+        const [entity, target] = move;
         if (!db.objectStoreNames.contains(target)) db.createObjectStore(target, { keyPath: 'id' });
-        const old = tx.objectStore(entity.name);
+        const old = tx.objectStore(entity);
         const destination = tx.objectStore(target);
         const rows = old.getAll();
         rows.onsuccess = () => {
@@ -63,7 +69,7 @@ async function moveTypeStores(factory: IDBFactory, databaseName: string, entitie
           keys.onsuccess = () => {
             const present = new Set(keys.result);
             for (const row of rows.result) if (!present.has(row.id)) destination.put(row);
-            db.deleteObjectStore(entity.name);
+            db.deleteObjectStore(entity);
             moveOne(index + 1);
           };
         };
@@ -79,15 +85,15 @@ async function moveTypeStores(factory: IDBFactory, databaseName: string, entitie
   });
 }
 
-/** Rows a lazily loaded page once kept in a database of its own move into its app's database; a row the app's database already holds wins. */
+/** One-off migration of browser data stored before the kernel named stores: rows a lazily loaded page once kept in a database of its own move into its app's database; a row the app's database already holds wins. */
 async function adoptDatabase(
   factory: IDBFactory,
   formerName: string,
-  entities: readonly OrbitalEntity[],
+  stores: StoreNames,
   target: { list(table: string): Promise<EntityRow[]>; create(table: string, row: EntityRow): Promise<{ id: string }> },
 ): Promise<void> {
-  await moveTypeStores(factory, formerName, entities);
-  const tables = [...new Set(entities.map(entityStore))];
+  await moveTypeStores(factory, formerName, stores);
+  const tables = [...new Set(Object.values(stores))];
   const former = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = factory.open(formerName);
     req.onsuccess = () => resolve(req.result);
@@ -119,33 +125,34 @@ async function adoptDatabase(
   });
 }
 
-/** Open the store; `null` when no entity is browser-stored. Every entity bound to one collection shares its rows. A program once filed under `formerDatabaseName` has its rows moved in. */
+/** Open the store, its object stores the kernel's own list; `null` when no entity is browser-stored. Every entity bound to one collection shares its rows. A program once filed under `formerDatabaseName` has its rows moved in. */
 export async function openBrowserStore(
   databaseName: string,
-  orbitals: readonly OrbitalDefinition[],
+  schema: OrbitalSchema,
+  kernel: KernelModule,
   factory?: IDBFactory,
   formerDatabaseName?: string,
 ): Promise<BrowserStore | null> {
-  const entities = orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser);
-  if (entities.length === 0) return null;
+  const stores = KernelEngine.browserStores(kernel, schema);
+  if (Object.keys(stores).length === 0) return null;
   const idb = factory ?? globalThis.indexedDB;
   if (!idb) throw new Error('IndexedDbPersistence: this environment has no IndexedDB');
-  await moveTypeStores(idb, databaseName, entities);
-  const tables = new Map(entities.map((e) => [e.name, entityStore(e)]));
-  const table = (entityType: string): string => tables.get(entityType) ?? entityType;
+  await moveTypeStores(idb, databaseName, stores);
+  const table = (entityType: string): string => stores[entityType] ?? entityType;
   const database = await IndexedDbPersistence.open({
     databaseName,
-    entityTypes: [...new Set(tables.values())],
+    entityTypes: [...new Set(Object.values(stores))],
     factory: idb,
   });
   if (formerDatabaseName !== undefined && formerDatabaseName !== databaseName) {
-    await adoptDatabase(idb, formerDatabaseName, entities, database);
+    await adoptDatabase(idb, formerDatabaseName, stores, database);
   }
   return {
     create: (entityType, data) => database.create(table(entityType), data),
     delete: (entityType, id) => database.delete(table(entityType), id),
     list: (entityType) => database.list(table(entityType)),
     changes: () => database.changes(),
+    stores,
     close: () => database.close(),
   };
 }
@@ -173,13 +180,13 @@ export interface BrowserStoreTransportOptions {
 }
 
 export async function openBrowserStoreTransport(options: BrowserStoreTransportOptions): Promise<EventTransport> {
-  const stored = await openBrowserStore(options.databaseName, options.schema.orbitals, options.factory);
+  const stored = await openBrowserStore(options.databaseName, options.schema, options.kernel, options.factory);
   if (stored === null && options.callService === undefined) {
     throw new Error(`openBrowserStoreTransport: schema "${options.schema.name}" declares no browser-stored entity`);
   }
   // Legs that only call browser-only services keep no rows of their own.
   const memory = nativeMemoryPersistence(options.kernel);
-  const persistence = localStorePersistence(options.schema, stored === null ? memory : await persistedMemory(options.kernel, stored, browserEntities(options.schema.orbitals), options.locale), memory);
+  const persistence = stored === null ? memory : localStorePersistence(stored.stores, await persistedMemory(options.kernel, stored, browserEntities(options.schema.orbitals), stored.stores, options.locale), memory);
   return createLocalStoreTransport({
     kernelEngine: openLocalKernel({
       kernel: options.kernel,
@@ -254,9 +261,9 @@ const queueLog = createLogger('almadar:runtime:browser-host:queue');
  * by `callService`. The host holds the circuit state itself.
  */
 export async function openBrowserHost(options: BrowserHostOptions): Promise<BrowserHost> {
-  const browserStore = await openBrowserStore(options.databaseName, options.schema.orbitals, options.factory);
+  const browserStore = await openBrowserStore(options.databaseName, options.schema, options.kernel, options.factory);
   const memory = nativeMemoryPersistence(options.kernel);
-  const persistence = localStorePersistence(options.schema, browserStore === null ? memory : await persistedMemory(options.kernel, browserStore, browserEntities(options.schema.orbitals), options.locale), memory);
+  const persistence = browserStore === null ? memory : localStorePersistence(browserStore.stores, await persistedMemory(options.kernel, browserStore, browserEntities(options.schema.orbitals), browserStore.stores, options.locale), memory);
   const { schema } = options;
   let transport: EventTransport | undefined;
   const listeners = new Set<InputDispatchListener>();

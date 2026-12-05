@@ -135,6 +135,8 @@ export interface KernelServerHandle {
   livePublish(itemJson: string): string;
   /** A row-set reference resolved through the host-answered store for the identity `clientId`'s session bound (the anonymous viewer with none); a `ResolveProgressWire` as JSON. */
   resolveRows(refJson: string, clientId?: string): string;
+  /** Every row of `entity` as the viewer `viewerJson` (a `UserContext`; none: no viewer) reads it, the entity's `@read` applied by the kernel; a `ResolveProgressWire` as JSON, resumed with `resumeResolve`. */
+  readEntityRows(entity: string, viewerJson?: string): string;
   resumeResolve(flight: number, repliesJson: string): string;
   /** `onReady` runs once a resolve flight that awaited no host request has the reply it is parked on (the kernel's wake); `false` when no resolve waits as `flight`. */
   resolveReady(flight: number, onReady: () => void): boolean;

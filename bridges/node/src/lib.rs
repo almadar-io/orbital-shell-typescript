@@ -322,6 +322,20 @@ impl Server {
     }
 
     #[napi]
+    pub fn read_entity_rows(
+        &self,
+        env: Env,
+        entity: String,
+        viewer_json: Option<String>,
+    ) -> napi::Result<String> {
+        self.api
+            .get()
+            .map_err(js)?
+            .read_entity_rows(&entity, viewer_json.as_deref())
+            .map_err(|refusal| refused(env, refusal))
+    }
+
+    #[napi]
     pub fn resume_resolve(&self, env: Env, flight: f64, replies_json: String) -> napi::Result<String> {
         self.api
             .get()

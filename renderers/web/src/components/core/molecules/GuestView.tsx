@@ -196,7 +196,7 @@ function programOf(program: OrbitalSchema | BlobMarker): OrbitalSchema {
 }
 
 /** A split guest: its client program runs here, its server legs travel to the opener as `leg` events. */
-type GuestMove = { trait: string; event: string; from: string; to: string; fired: boolean };
+type GuestMove = { trait: string; event?: string; from: string; to: string; fired: boolean };
 
 function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, lazyTaken, lazyAnswers, hostDispatches, dispatchesTaken, moved, signIn, signedIn, route, themeOverride }: {
   guest: string;
@@ -296,7 +296,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
   const onViewerInput = useCallback(() => { acted.current = true; }, []);
   const onTransition = useCallback((trace: TransitionTrace) => {
     if (moved === undefined) return;
-    pendingMoves.current.push({ trait: trace.traitName, event: trace.event, from: trace.from, to: trace.to, fired: trace.firedArm !== undefined });
+    pendingMoves.current.push({ trait: trace.traitName, ...(trace.event !== undefined ? { event: trace.event } : {}), from: trace.from, to: trace.to, fired: trace.firedArm !== undefined });
     if (pendingMoves.current.length > 1) return;
     queueMicrotask(() => {
       const moves = pendingMoves.current;

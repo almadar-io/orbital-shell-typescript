@@ -1,4 +1,4 @@
-import { entityStore, instancesForLocale, type EntityRow, type OrbitalEntity, type PersistenceAdapter, RowWriteBatch, RowWriteOp, RowWriteOutcome } from '@almadar/core';
+import { instancesForLocale, type EntityRow, type OrbitalEntity, type PersistenceAdapter, RowWriteBatch, RowWriteOp, RowWriteOutcome } from '@almadar/core';
 import type { ChangeRecord } from '@almadar/shell-browser/storage';
 import type { KernelModule } from '../../lib/kernel-wire.js';
 import { nativeMemoryPersistence } from './native-memory.js';
@@ -13,11 +13,12 @@ export interface BrowserDatabase extends Pick<PersistenceAdapter, 'create' | 'de
  * Browser-stored rows held in the kernel's native memory store, persisted to the browser database: the kernel answers every
  * read and query by its own row predicates and decides every write; the database only receives the rows the kernel kept.
  */
-export async function persistedMemory(kernel: KernelModule, database: BrowserDatabase, entities: readonly OrbitalEntity[], locale?: string): Promise<PersistenceAdapter> {
+export async function persistedMemory(kernel: KernelModule, database: BrowserDatabase, entities: readonly OrbitalEntity[], stores: Readonly<Record<string, string>>, locale?: string): Promise<PersistenceAdapter> {
   const memory = nativeMemoryPersistence(kernel);
   const firstVisit = (await database.changes()).length === 0;
   for (const entity of entities) {
-    const store = entityStore(entity);
+    const store = stores[entity.name];
+    if (store === undefined) throw new Error(`persistedMemory: the kernel names no browser store for ${entity.name}`);
     if (firstVisit) {
       for (const row of instancesForLocale(entity, locale)) await database.create(store, row);
     }

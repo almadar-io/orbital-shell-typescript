@@ -292,8 +292,8 @@ describeKernel('useCircuitKernel on the kernel engine', () => {
   });
 
   it('hands the observer every executed hop of a dispatch', async () => {
-    const hops: Array<{ traitName: string; from: string; to: string; event: string }> = [];
-    const observer = { onTransition: (trace: { traitName: string; from: string; to: string; event: string }) => { hops.push({ traitName: trace.traitName, from: trace.from, to: trace.to, event: trace.event }); } };
+    const hops: Array<{ traitName: string; from: string; to: string; event?: string }> = [];
+    const observer = { onTransition: (trace: { traitName: string; from: string; to: string; event?: string }) => { hops.push({ traitName: trace.traitName, from: trace.from, to: trace.to, event: trace.event }); } };
     const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', [['set', '@entity.score', 5]]), observer, engine: KERNEL_ENGINE }));
     await circuitReady(result);
     await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }); });
@@ -301,8 +301,8 @@ describeKernel('useCircuitKernel on the kernel engine', () => {
   });
 
   it('control: a rejected dispatch leaves the observer silent', async () => {
-    const hops: string[] = [];
-    const observer = { onTransition: (trace: { event: string }) => { hops.push(trace.event); } };
+    const hops: Array<string | undefined> = [];
+    const observer = { onTransition: (trace: { event?: string }) => { hops.push(trace.event); } };
     const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', []), observer, engine: KERNEL_ENGINE }));
     await circuitReady(result);
     await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }).catch(() => undefined); });

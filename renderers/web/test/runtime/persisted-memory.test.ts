@@ -4,10 +4,14 @@ import type { RowQuery } from '@almadar/core';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { OrbitalEntity } from '@almadar/core';
 import { persistedMemory } from '../../src/runtime/evaluation/persisted-memory';
-import { loadTestKernel } from '../../src/test-support/kernel-engine';
+import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
+import type { KernelModule } from '../../src/lib/kernel-wire';
+import { loadTestKernel, TEST_STAMP } from '../../src/test-support/kernel-engine';
 
 const invoice: OrbitalEntity = { name: 'Invoice', persistence: 'persistent', collection: 'invoices', browser: true, fields: [{ name: 'id', type: 'string', required: true }] };
 const all: RowQuery = { offset: 0, limit: 10, total: 'exact' };
+const storesOf = (kernel: KernelModule, entity: OrbitalEntity) =>
+  KernelEngine.browserStores(kernel, { name: 'pm', ...TEST_STAMP, orbitals: [{ name: 'Billing', entity, traits: [], pages: [] }] });
 const open = (name: string) => IndexedDbPersistence.open({ databaseName: name, entityTypes: ['invoices'] });
 
 describe('persistedMemory', () => {
@@ -16,7 +20,7 @@ describe('persistedMemory', () => {
     const name = `pm-${Math.random()}`;
     const first = await open(name);
     await first.create('invoices', { id: 'a', client: 'Noor', amount: 5 });
-    const store = await persistedMemory(kernel, first, [invoice]);
+    const store = await persistedMemory(kernel, first, [invoice], storesOf(kernel, invoice));
 
     expect((await store.queryPage?.('invoices', { ...all, filter: { kind: 'compare', field: 'amount', op: '>', value: 1 } }))?.rows).toHaveLength(1);
     expect(store.queryCapabilities?.('invoices')).toBeDefined();
@@ -31,7 +35,7 @@ describe('persistedMemory', () => {
     const rows = await second.list('invoices');
     expect(rows.map((row) => row.id).sort()).toEqual(['a', 'd']);
     expect(rows.find((row) => row.id === 'a')).toMatchObject({ client: 'Noor 2' });
-    const reopened = await persistedMemory(kernel, second, [invoice]);
+    const reopened = await persistedMemory(kernel, second, [invoice], storesOf(kernel, invoice));
     expect((await reopened.queryPage?.('invoices', all))?.rows).toHaveLength(2);
     second.close();
   });
@@ -39,7 +43,7 @@ describe('persistedMemory', () => {
   it('control: a write the kernel refuses is not persisted', async () => {
     const kernel = await loadTestKernel();
     const database = await open(`pm-${Math.random()}`);
-    const store = await persistedMemory(kernel, database, [invoice]);
+    const store = await persistedMemory(kernel, database, [invoice], storesOf(kernel, invoice));
     await store.writeWhere?.({ kind: 'create', entityType: 'invoices', data: { id: 'a', client: 'one' } });
     const outcome = await store.writeWhere?.({ kind: 'create', entityType: 'invoices', data: { id: 'a', client: 'two' } });
     expect(outcome?.kind).toBe('duplicate-id');
@@ -52,13 +56,13 @@ describe('persistedMemory', () => {
     const name = `pm-${Math.random()}`;
     const seeded: OrbitalEntity = { ...invoice, instances: [{ id: 'en-1', client: 'Noor' }], localeInstances: { ar: [{ id: 'ar-1', client: 'نور' }] } };
     const first = await open(name);
-    const store = await persistedMemory(kernel, first, [seeded], 'ar');
+    const store = await persistedMemory(kernel, first, [seeded], storesOf(kernel, seeded), 'ar');
     expect((await store.list('invoices')).map((row) => row.id)).toEqual(['ar-1']);
     await store.delete('invoices', 'ar-1');
     first.close();
 
     const second = await open(name);
-    const again = await persistedMemory(kernel, second, [seeded], 'ar');
+    const again = await persistedMemory(kernel, second, [seeded], storesOf(kernel, seeded), 'ar');
     expect(await again.list('invoices')).toEqual([]);
     second.close();
   });

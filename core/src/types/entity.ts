@@ -250,11 +250,6 @@ export function storesRowsInBrowser(entity: Pick<OrbitalEntity, 'browser'>): boo
     return entity.browser === true;
 }
 
-/** The store an entity's rows live in, as every row ask names it: its declared collection, else its name (`IoPort::store_of`). */
-export function entityStore(entity: Pick<OrbitalEntity, 'name' | 'collection'>): string {
-    return entity.collection ?? entity.name;
-}
-
 /**
  * Checks whether an entity's persistence mode allows `persistence` /
  * `collection` overrides at the factory call site.

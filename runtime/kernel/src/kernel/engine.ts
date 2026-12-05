@@ -3,12 +3,12 @@
  * (`@almadar/kernel`, WebAssembly) decides every execution step; this host answers the I/O it asks for
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
-import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
+import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, orbitalInlineEntities, storesRowsInBrowser, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
 import { decodeEventRequest, decodeEventResponse, type ProgramSurface } from '@almadar/core/kernel-wire';
 
 import { decodeAnswer, decodeWake, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, type KernelWake } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
-import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ServerProgressWire } from './wire.js';
+import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ResolveProgressWire, ServerProgressWire } from './wire.js';
 
 /** A server the engine runs on; `gpu` is the same server when it holds `gpu/` asks for an installed answerer. */
 export interface OpenedServer {
@@ -234,6 +234,27 @@ export class KernelEngine {
   /** The contract answers for a host with no program registered yet: the kernel's, asked with no program. */
   static withoutProgram(kernel: KernelModule): ProgramlessContract {
     return contractAnswers((schema, query) => schema.parse(JSON.parse(kernel.contractQueryWithoutProgram(JSON.stringify(query)))));
+  }
+
+  /** Every browser-stored entity of `schema` and the store its rows live in, as the kernel names them: the object stores a browser host opens. */
+  static browserStores(kernel: KernelModule, schema: OrbitalSchema): Record<string, string> {
+    const entities = schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser);
+    if (entities.length === 0) return {};
+    // The store map reads entity declarations only: the kernel asked holds those, never the whole program again.
+    const declared = entities.map((entity) => ({ name: entity.name, entity, traits: [], pages: [] }));
+    const handle = new kernel.Server(JSON.stringify({ name: schema.name, typeContractVersion: schema.typeContractVersion, orbitals: declared }));
+    try {
+      const answer: JsonValue = JSON.parse(handle.contractQuery(JSON.stringify({ kind: 'browserStores' })));
+      if (!isJsonObject(answer)) throw new Error(`kernel wire: browserStores answered ${JSON.stringify(answer)}`);
+      const stores: Record<string, string> = {};
+      for (const [entity, store] of Object.entries(answer)) {
+        if (typeof store !== 'string') throw new Error(`kernel wire: browserStores answered ${JSON.stringify(store)} for ${entity}`);
+        stores[entity] = store;
+      }
+      return stores;
+    } finally {
+      handle.free();
+    }
   }
 
   static open(kernel: KernelModule, schema: OrbitalSchema, ports: KernelHostPorts, lazyDir?: string): KernelEngine {
@@ -552,8 +573,22 @@ export class KernelEngine {
    * kernel makes is answered here, as in `evaluate`.
    */
   async resolveRows(reference: RowSetRef, scope: KernelAnswerScope): Promise<RowQueryPage> {
+    return this.settleResolve(decodeResolveProgress(this.handle.resolveRows(JSON.stringify(reference), scope.originClientId)), scope);
+  }
+
+  /**
+   * Every row of `entity` as `user` reads it (no viewer with none): the kernel asks the store `entity` is bound to and narrows the
+   * rows by the entity's declared `@read`, `@user` bound to `user`. Each read the kernel makes is answered here, as in `evaluate`.
+   */
+  async readEntityRows(entity: string, user: UserContext | undefined, scope: KernelAnswerScope): Promise<EntityRow[]> {
+    const viewer = user === undefined ? undefined : JSON.stringify(user);
+    const page = await this.settleResolve(decodeResolveProgress(this.handle.readEntityRows(entity, viewer)), scope);
+    return EntityRowSchema.array().parse(page.rows);
+  }
+
+  private async settleResolve(first: ResolveProgressWire, scope: KernelAnswerScope): Promise<RowQueryPage> {
     const handle = this.handle;
-    let progress = decodeResolveProgress(handle.resolveRows(JSON.stringify(reference), scope.originClientId));
+    let progress = first;
     while (progress.status === 'await') {
       const { flight, requests } = progress;
       let replies: IoReplyWire[];

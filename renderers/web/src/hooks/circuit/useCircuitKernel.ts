@@ -49,6 +49,7 @@ import type { KernelClient } from '../../lib/kernel-client';
 import type { KernelInstance } from '../../lib/kernel-wire';
 import { kernelOrbitals } from '../../lib/kernel-schema';
 import { KernelLoaderMissingError, type KernelEngineValue } from '../../providers/KernelEngineContext';
+import { KernelEngine } from '../../kernel/engine.js';
 import { useTranslate, useRenderI18n } from '../../core';
 
 /** A program's type-contract stamp: the kernel refuses to register a program carrying neither field. */
@@ -249,7 +250,7 @@ export function useCircuitKernel(
       const kernelEngine = loadModule().then((kernel) => openLocalKernel({
           kernel,
           schema,
-          persistence: localStorePersistence(schema, store, nativeMemoryPersistence(kernel)),
+          persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)),
           ...(options.callService !== undefined ? { callService: options.callService } : {}),
           ...(options.engine?.os !== undefined ? { os: options.engine.os } : {}),
         }));

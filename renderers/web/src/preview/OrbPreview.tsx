@@ -228,7 +228,6 @@ function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, 
  * out at `CONTENT_STAGE_WIDTH` — and centers it (a palette tile, a drag image).
  */
 const CONTENT_STAGE_WIDTH = 480;
-const NO_ORBITALS: readonly OrbitalDefinition[] = [];
 
 /** True only around the lazy page a preview renders: that page is part of the program its parent already registered. */
 /** The app whose browser database a lazily loaded page files its rows in. */
@@ -352,7 +351,8 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, 
   // A host that runs the whole program keeps its browser-stored entities; this view opens none and resolves none.
   const hostKeepsBrowserRows = transport?.hostsBrowserStore === true;
   const storeApp = useContext(BrowserStoreApp);
-  const browserStore = useBrowserStore(storeApp ?? schema.name ?? 'app', hostKeepsBrowserRows ? NO_ORBITALS : schema.orbitals, locale, storeApp !== undefined && schema.name !== undefined && schema.name !== storeApp ? schema.name : undefined);
+  const storeSchema = useMemo<OrbitalSchema>(() => (hostKeepsBrowserRows ? { ...schema, orbitals: [] } : schema), [hostKeepsBrowserRows, schema]);
+  const browserStore = useBrowserStore(storeApp ?? schema.name ?? 'app', storeSchema, locale, storeApp !== undefined && schema.name !== undefined && schema.name !== storeApp ? schema.name : undefined);
 
   const bridge = useServerBridge();
   const kernelEngine = useKernelEngine();
