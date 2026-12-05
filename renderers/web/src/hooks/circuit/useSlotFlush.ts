@@ -57,7 +57,7 @@ export interface SlotFlushHandle {
   flushSlot: (traitName: string, slot: string, patterns: SlotPatternEntry[], source?: FlushSlotSource) => void;
   applyClientEffects: (
     clientEffectsByTrait: ReadonlyArray<ClientEffectByTrait> | undefined,
-    onNavigate?: (path: string, params?: Record<string, string>, crumb?: string) => void,
+    onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void,
     onNavigateBack?: () => void,
     activeTraits?: ReadonlySet<string>,
   ) => void;
@@ -143,7 +143,7 @@ export function useSlotFlush(
 
   const applyClientEffects = useCallback((
     clientEffectsByTrait: ReadonlyArray<ClientEffectByTrait> | undefined,
-    onNavigate?: (path: string, params?: Record<string, string>, crumb?: string) => void,
+    onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void,
     onNavigateBack?: () => void,
     /**
      * Traits mounted on THIS page (`useCircuitKernel`'s page circuit,
@@ -192,7 +192,7 @@ export function useSlotFlush(
         if (repaint === 'rows-changed') notifyRowsChanged(rowSetsRef.current, props);
       } else if (kind === 'navigate') {
         const [, route, params, options] = effect;
-        onNavigate?.(route, params ?? undefined, options?.crumb);
+        onNavigate?.(route, params ?? undefined, options?.crumb, options?.replace);
       } else if (kind === 'navigate-back') {
         onNavigateBack?.();
       } else if (kind === 'host-ask') {

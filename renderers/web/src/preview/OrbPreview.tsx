@@ -129,7 +129,7 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
   messages?: OrbitalSchema['messages'];
   /** The program's type-contract stamp: the kernel refuses to register a program without it. */
   stamp?: ProgramStamp;
-  onNavigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
+  onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   /** navigate-back effect handler: pop the orbital's navigation stack. */
   onNavigateBack?: () => void;
   /**
@@ -337,7 +337,7 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, 
   crumb?: string;
   /** Route params extracted from a parameterized page path (`/x/:id`) — merged into INIT payloads. */
   routeParams?: Record<string, string>;
-  onNavigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
+  onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   /** navigate-back effect handler: pop the orbital's navigation stack. */
   onNavigateBack?: () => void;
   /** GAP-19: forwarded to TraitInitializer to surface server-bridge fallback. */
@@ -540,7 +540,7 @@ export interface OrbPreviewProps {
    * navigate effect, `navigatesTo`), for a host that tracks the page in its
    * own router. When set, it replaces the built-in `?page=` URL sync.
    */
-  onPageChange?: (path: string) => void;
+  onPageChange?: (path: string, replace?: boolean) => void;
   /** Hears every transition the preview's kernel takes (a split guest's view reports them to its opener). */
   onTransition?: TransitionTap;
   /**
@@ -884,12 +884,16 @@ export function OrbPreview({
   // sync to the URL on its own — we drive that explicitly here.
   // A sandboxed preview navigates in memory only — the host page's URL and
   // history belong to the host.
-  const announcePage = useCallback((path: string) => {
+  const announcePage = useCallback((path: string, replace?: boolean) => {
     if (onPageChange) {
-      onPageChange(path);
+      onPageChange(path, replace);
     } else if (!isolated && typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('page', path);
+      if (replace === true) {
+        window.history.replaceState({}, '', url.toString());
+        return;
+      }
       window.history.pushState({}, '', url.toString());
       // Notify the host's popstate listener (main.tsx App) so its
       // `initialPagePath` state reflects the new URL. Without this,
@@ -996,12 +1000,17 @@ export function OrbPreview({
   // effect carried one) before the page switch; the provider's sync consumes
   // it on arrival. Anchor clicks / navigatesTo keep plain handleNavigate.
   const handleNavigateEffect = useCallback(
-    (path: string, params?: Record<string, string>, crumb?: string) => {
+    (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => {
+      if (replace === true) {
+        const target = path.startsWith('?') ? `${concreteCurrentPath.split('?')[0]}${path === '?' ? '' : path}` : path;
+        announcePage(target, true);
+        return;
+      }
       navStackRef.current?.beginNavigate(path, crumb);
       setCrumbedNavigate(crumb !== undefined && crumb !== '' ? { path, crumb } : null);
       handleNavigate(path, params);
     },
-    [handleNavigate],
+    [handleNavigate, announcePage, concreteCurrentPath],
   );
 
   // navigate-back effect: pop the current orbital's stack.

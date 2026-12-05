@@ -810,6 +810,7 @@
   "chatBar.cancelGeneration": "Cancel generation",
   "chatBar.clearSelection": "Clear selection",
   "chatBar.editing": "Editing",
+  "chatBar.page": "Page",
   "chatBar.pauseTheAgentYouCanEdit": "Pause the agent — you can edit the canvas while it waits",
   "chatBar.resume": "Resume",
   "chatBar.resumeTheAgentYourCanvasEdits": "Resume the agent — your canvas edits are kept",

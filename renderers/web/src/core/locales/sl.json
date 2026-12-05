@@ -810,6 +810,7 @@
   "chatBar.cancelGeneration": "Prekliči generiranje",
   "chatBar.clearSelection": "Počisti izbor",
   "chatBar.editing": "Urejanje",
+  "chatBar.page": "Stran",
   "chatBar.pauseTheAgentYouCanEdit": "Zaustavi agenta — med čakanjem lahko urejate platno",
   "chatBar.resume": "Nadaljuj",
   "chatBar.resumeTheAgentYourCanvasEdits": "Nadaljuj z agentom — vaši popravki platna ostanejo",

@@ -87,7 +87,7 @@ export interface UseTraitStateMachineOptions {
   /** Called with the route once its traits have mounted: their lifecycle seeds ran and painted, or failed and say so. */
   onMountSettled?: (route: string) => void;
   onEventProcessed?: (eventKey: string, payload?: EventPayload) => void;
-  navigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
+  navigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   navigateBack?: () => void;
   initPayload?: EventPayload;
   /** The mounted page's identity; with `initPayload` it keys the once-per-mount lifecycle guard (Runtime Spec Clause 4.1). */

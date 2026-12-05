@@ -810,6 +810,7 @@
   "chatBar.cancelGeneration": "إلغاء التوليد",
   "chatBar.clearSelection": "مسح التحديد",
   "chatBar.editing": "تحرير",
+  "chatBar.page": "الصفحة",
   "chatBar.pauseTheAgentYouCanEdit": "أوقف الوكيل مؤقتًا — يمكنك تحرير اللوحة أثناء انتظاره",
   "chatBar.resume": "استئناف",
   "chatBar.resumeTheAgentYourCanvasEdits": "استأنف الوكيل — تُحفظ تعديلاتك على اللوحة",
