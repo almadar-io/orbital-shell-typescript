@@ -17,7 +17,8 @@
  */
 
 import { actionTestId } from '@almadar/core';
-import React, { useEffect, useId, useRef } from "react";
+import React, { useContext, useEffect, useId, useRef } from "react";
+import { SlotContainedContext } from "../../../lib/slotContained";
 import type { EventKey, A11yProps } from "@almadar/core";
 import { Box } from '../../../core';
 import { Button } from '../../../core';
@@ -49,7 +50,7 @@ export interface DrawerProps extends A11yProps {
    * @notification
    */
   onExited?: () => void;
-  /** Render inside the nearest positioned ancestor (a preview frame) instead of over the window. */
+  /** Render inside the nearest positioned ancestor (a preview frame) instead of over the window. Unset: follows the slot frame (`SlotContainedContext`). */
   contained?: boolean;
   /** Callback when drawer should close (injected by slot wrapper) */
   onClose?: () => void;
@@ -108,7 +109,7 @@ const sizeWidths: Record<DrawerSize, string> = {
 export const Drawer: React.FC<DrawerProps> = ({
   isOpen = true,
   onExited,
-  contained = false,
+  contained: containedProp,
   onClose = () => {},
   title,
   children = null,
@@ -126,6 +127,8 @@ export const Drawer: React.FC<DrawerProps> = ({
   fill = false,
   ...rest
 }) => {
+  const frameContained = useContext(SlotContainedContext);
+  const contained = containedProp ?? frameContained;
   const eventBus = useEventBus();
   const { t } = useTranslate();
   const drawerRef = useRef<HTMLDivElement>(null);

@@ -6,6 +6,7 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Drawer } from '../Drawer';
+import { SlotContainedContext } from '../../../../lib/slotContained';
 
 describe('Drawer layer', () => {
   it('its panel sits above z-50 floating chrome', () => {
@@ -61,5 +62,25 @@ describe('Drawer layer', () => {
       </div>,
     );
     expect(container.contains(screen.getByRole('dialog'))).toBe(true);
+  });
+
+  it('G-ORB-687: a drawer inside a contained slot frame (a map card preview) stays inside it without the prop', () => {
+    const { container } = render(
+      <SlotContainedContext.Provider value={true}>
+        <div style={{ position: 'relative' }}>
+          <Drawer isOpen onClose={() => undefined} title="Step drawer"><div data-testid="content" /></Drawer>
+        </div>
+      </SlotContainedContext.Provider>,
+    );
+    expect(container.contains(screen.getByRole('dialog'))).toBe(true);
+  });
+
+  it('G-ORB-687 control: an explicit contained={false} still portals out of a contained frame', () => {
+    const { container } = render(
+      <SlotContainedContext.Provider value={true}>
+        <Drawer isOpen contained={false} onClose={() => undefined} title="Page drawer"><div /></Drawer>
+      </SlotContainedContext.Provider>,
+    );
+    expect(container.contains(screen.getByRole('dialog'))).toBe(false);
   });
 });

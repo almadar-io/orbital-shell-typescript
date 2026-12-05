@@ -10,6 +10,7 @@ import React from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Modal } from '../Modal';
+import { SlotContainedContext } from '../../../../lib/slotContained';
 import { EventBusProvider } from '../../../../core';
 
 const TestWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -158,5 +159,27 @@ describe('Modal', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.className).toContain('max-h-[80vh]');
     expect(dialog.parentElement?.className).toContain('pt-[10vh]');
+  });
+
+  it('G-ORB-687: a modal inside a contained slot frame (a map card preview) stays inside it without the prop', () => {
+    const { container } = render(
+      <TestWrapper>
+        <SlotContainedContext.Provider value={true}>
+          <div style={{ position: 'relative' }}>
+            <Modal isOpen title="Step notes"><p>Body</p></Modal>
+          </div>
+        </SlotContainedContext.Provider>
+      </TestWrapper>,
+    );
+    expect(container.contains(screen.getByRole('dialog'))).toBe(true);
+  });
+
+  it('G-ORB-687 control: outside a contained frame a modal portals out', () => {
+    const { container } = render(
+      <TestWrapper>
+        <div><Modal isOpen title="Page modal"><p>Body</p></Modal></div>
+      </TestWrapper>,
+    );
+    expect(container.contains(screen.getByRole('dialog'))).toBe(false);
   });
 });

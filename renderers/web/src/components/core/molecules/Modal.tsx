@@ -7,7 +7,8 @@
  */
 
 import { actionTestId } from '@almadar/core';
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useRef, useState } from "react";
+import { SlotContainedContext } from "../../../lib/slotContained";
 import type { EventEmit, A11yProps } from "@almadar/core";
 import { Box } from '../../../core';
 import { Button } from '../../../core';
@@ -63,7 +64,8 @@ export interface ModalProps extends A11yProps {
   look?: ModalLook;
   /**
    * Render inside the nearest positioned ancestor (a preview frame) instead of
-   * portaling over the whole window; page scroll is left alone.
+   * portaling over the whole window; page scroll is left alone. Unset: follows
+   * the slot frame (`SlotContainedContext`).
    */
   contained?: boolean;
 }
@@ -116,9 +118,11 @@ export const Modal: React.FC<ModalProps> = ({
   closeEvent,
   swipeDownToClose = true,
   look = "centered-card",
-  contained = false,
+  contained: containedProp,
   ...rest
 }) => {
+  const frameContained = useContext(SlotContainedContext);
+  const contained = containedProp ?? frameContained;
   const eventBus = useEventBus();
   const { t } = useTranslate();
   const sheet = useMediaQuery(MOBILE_MEDIA_QUERY) && look === "centered-card";
