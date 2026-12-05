@@ -125,9 +125,9 @@ callsitePayload?: EventPayload,
  */
 repaint?: RepaintReason, };
 
-export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "emit", event: string, payload?: EventPayload, source?: BusEventSource, };
+export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "navigate", path: string, params?: EventPayload, crumb?: string, } | { "kind": "back" } | { "kind": "location", path: string, } | { "kind": "emit", event: string, payload?: EventPayload, source?: BusEventSource, };
 
-export type ClientOut = { "kind": "register" } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, } | { "kind": "awaiting", input: number, awaiting: Array<AwaitingTrait>, } | { "kind": "entered", input: number, seeds: Array<MountSeed>, left: Array<string>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
+export type ClientOut = { "kind": "register" } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, } | { "kind": "awaiting", input: number, awaiting: Array<AwaitingTrait>, } | { "kind": "entered", input: number, seeds: Array<MountSeed>, left: Array<string>, } | { "kind": "page", input: number, path: string, page?: string, label?: string, params: EventPayload, notFound: boolean, access: PageAccessVerdict, ancestors: Array<PageAncestor>, history: HistoryStep, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
 /**
  * Why a post failed, when one did: the host refused it, or no answer came.
  */
@@ -434,6 +434,8 @@ export type GuestReply = { events: Array<string>, field: string, value: JsonValu
 
 export type HeldGpuCompletion = { orbital?: string, traitName: string, entityId?: string, event: string, heldPayload: number, };
 
+export type HistoryStep = "push" | "replace" | "back" | "keep";
+
 export type HopEffect = { type: string, args: Array<JsonValue>, status: HopEffectStatus, error?: string, };
 
 export type HopEffectStatus = "executed" | "failed" | "skipped";
@@ -584,6 +586,10 @@ export type PageAncestor = { path: string, page: string,
 label?: string, };
 
 export type PageCircuit = { route?: string, page?: string, 
+/**
+ * The resolved page's declared path, whose `:params` the route fills; absent when no page resolved.
+ */
+pattern?: string, 
 /**
  * The resolved page's declared nav `@label`; absent when it declares none.
  */
