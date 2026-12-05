@@ -180,7 +180,7 @@ export type DispatchMode = "persistedAwaited" | "hybridClientOnly" | "runtimeOpt
 export type DispatchWire = { orbital: string, 
 /**
  * The flight this dispatch holds while it owes the host a leg: its answers fold in flight order
- * (`foldInOrder`) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
+ * (the client port orders them) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
  */
 flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, snapshot: TraitSnapshot | null, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
 /**
@@ -373,10 +373,6 @@ export type FfiGrant = { library: string, symbol: string, signature: string, };
 
 export type FiredTick = { trait: string, tick: string, };
 
-export type FoldProgressWire = { "status": "applied", fold: AppliedWire, } | { "status": "queued", ticket: number, };
-
-export type FoldedNextWire = { "outcome": "applied", ticket: number, fold: AppliedWire, } | { "outcome": "failed", ticket: number, error: string, };
-
 export type FrameDelta = { session?: string, 
 /**
  * The incarnation of `session`'s record the versions count in; `None` with no `session`. A client that holds
@@ -402,7 +398,7 @@ locale?: FrameLocale, };
 export type FrameDispatch = { trait: string, orbital: string, 
 /**
  * The flight this dispatch holds while it owes the host a leg: its answers fold in flight order
- * (`foldInOrder`) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
+ * (the client port orders them) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
  */
 flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, snapshot: TraitSnapshot | null, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
 /**
@@ -1500,14 +1496,6 @@ function checkFiredTick(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["tick"] === 'string');
 }
 
-function checkFoldProgressWire(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["status"] === "applied" && checkAppliedWire(v["fold"])) || (isRecord(v) && v["status"] === "queued" && typeof v["ticket"] === 'number'));
-}
-
-function checkFoldedNextWire(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["outcome"] === "applied" && typeof v["ticket"] === 'number' && checkAppliedWire(v["fold"])) || (isRecord(v) && v["outcome"] === "failed" && typeof v["ticket"] === 'number' && typeof v["error"] === 'string'));
-}
-
 function checkFrameDelta(v: JsonValue | undefined): boolean {
   return (isRecord(v) && (v["session"] === undefined || typeof v["session"] === 'string') && (v["epoch"] === undefined || checkFrameEpoch(v["epoch"])) && typeof v["from"] === 'number' && typeof v["to"] === 'number' && (Array.isArray(v["ops"]) && v["ops"].every((e) => checkFrameOp(e))) && (v["identity"] === undefined || checkFrameIdentity(v["identity"])) && (v["theme"] === undefined || checkFrameTheme(v["theme"])) && (v["locale"] === undefined || checkFrameLocale(v["locale"])));
 }
@@ -2272,14 +2260,6 @@ function buildFiredTick(v: JsonValue | undefined, p: string): FiredTick {
   return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "tick": str(r0["tick"], p + '.tick') }));
 }
 
-function buildFoldProgressWire(v: JsonValue | undefined, p: string): FoldProgressWire {
-  return (rec(v, p)["status"] === "applied" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "applied"), "fold": buildAppliedWire(r0["fold"], p + '.fold') })) : rec(v, p)["status"] === "queued" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "queued"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64") })) : fail(unknownTag(p, "status", rec(v, p)["status"])));
-}
-
-function buildFoldedNextWire(v: JsonValue | undefined, p: string): FoldedNextWire {
-  return (rec(v, p)["outcome"] === "applied" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "applied"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "fold": buildAppliedWire(r0["fold"], p + '.fold') })) : rec(v, p)["outcome"] === "failed" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "failed"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "error": str(r0["error"], p + '.error') })) : fail(unknownTag(p, "outcome", rec(v, p)["outcome"])));
-}
-
 function buildFrameDelta(v: JsonValue | undefined, p: string): FrameDelta {
   return obj(v, p, null, (r0) => ({ ...(r0["session"] === undefined || r0["session"] === null ? {} : { "session": str(r0["session"], p + '.session') }), ...(r0["epoch"] === undefined || r0["epoch"] === null ? {} : { "epoch": buildFrameEpoch(r0["epoch"], p + '.epoch') }), "from": int(r0["from"], p + '.from', 0, Number.MAX_SAFE_INTEGER, "u64"), "to": int(r0["to"], p + '.to', 0, Number.MAX_SAFE_INTEGER, "u64"), "ops": list(r0["ops"], p + '.ops', (e1, q1) => buildFrameOp(e1, q1)), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }), ...(r0["theme"] === undefined || r0["theme"] === null ? {} : { "theme": buildFrameTheme(r0["theme"], p + '.theme') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": buildFrameLocale(r0["locale"], p + '.locale') }) }));
 }
@@ -2910,26 +2890,6 @@ export function isFiredTick(value: JsonValue): value is JsonValue & FiredTick {
 /** The `FiredTick` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeFiredTick(value: JsonValue): FiredTick {
   return buildFiredTick(value, 'FiredTick');
-}
-
-/** The check of a kernel `FoldProgressWire` at the host boundary: every field, and every wire type nested in it. */
-export function isFoldProgressWire(value: JsonValue): value is JsonValue & FoldProgressWire {
-  return checkFoldProgressWire(value);
-}
-
-/** The `FoldProgressWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
-export function decodeFoldProgressWire(value: JsonValue): FoldProgressWire {
-  return buildFoldProgressWire(value, 'FoldProgressWire');
-}
-
-/** The check of a kernel `FoldedNextWire` at the host boundary: every field, and every wire type nested in it. */
-export function isFoldedNextWire(value: JsonValue): value is JsonValue & FoldedNextWire {
-  return checkFoldedNextWire(value);
-}
-
-/** The `FoldedNextWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
-export function decodeFoldedNextWire(value: JsonValue): FoldedNextWire {
-  return buildFoldedNextWire(value, 'FoldedNextWire');
 }
 
 /** The check of a kernel `FrameWire` at the host boundary: every field, and every wire type nested in it. */

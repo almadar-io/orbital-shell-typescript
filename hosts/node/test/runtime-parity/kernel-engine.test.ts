@@ -27,7 +27,7 @@ function notes(): OrbitalSchema {
     orbitals: [{
       name: 'Main',
       pages: [],
-      entity: { name: 'Note', persistence: 'persistent', collection: 'notes', fields: [{ name: 'id', type: 'string', primaryKey: true }, { name: 'title', type: 'string' }] },
+      entity: { name: 'Note', persistence: 'persistent', collection: 'notes', read_policy: true, create_policy: true, fields: [{ name: 'id', type: 'string', primaryKey: true }, { name: 'title', type: 'string' }] },
       traits: [{
         name: 'Draft',
         linkedEntity: 'Note',
@@ -510,9 +510,9 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     it('a write upserts and merges into the existing row', async () => {
       const persistence = await nativeMemory();
       const p = ports({ persistence });
-      const first = await answerRequest(p, { kind: 'writeRow', entityType: 'N', id: 'a', data: { title: 'x', n: 1 } }, scope());
+      const first = await answerRequest(p, { kind: 'writeRow', entityType: 'N', collection: 'N', id: 'a', data: { title: 'x', n: 1 } }, scope());
       expect(first).toEqual({ kind: 'row', result: { ok: { title: 'x', n: 1, id: 'a' } } });
-      const second = await answerRequest(p, { kind: 'writeRow', entityType: 'N', id: 'a', data: { n: 2 } }, scope());
+      const second = await answerRequest(p, { kind: 'writeRow', entityType: 'N', collection: 'N', id: 'a', data: { n: 2 } }, scope());
       expect(second).toEqual({ kind: 'row', result: { ok: { title: 'x', n: 2, id: 'a' } } });
       const stored: EntityRow | null = await persistence.getById('N', 'a');
       expect(stored).toEqual({ title: 'x', n: 2, id: 'a' });

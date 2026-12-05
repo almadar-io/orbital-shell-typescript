@@ -215,9 +215,7 @@ async function play(twin: Twin): Promise<string[]> {
   return differences;
 }
 
-// G-ORBITAL-CORE-334: the embedded server steps an idle process's dispatch off the mailbox, so its schedule is empty.
-// Runs, once unblocked, under: describe.skipIf(NATIVE_ADDON === undefined || ORB === undefined || !existsSync(ORB)).
-describe.skip('host twins on the node host', () => {
+describe.skipIf(NATIVE_ADDON === undefined || ORB === undefined || !existsSync(ORB))('host twins on the node host', () => {
   it('the process-model twin plays on the node host as recorded', async () => {
     const differences = await play(readTwin('process-model.twin.json'));
     expect(differences, `the node host differs from the twin:\n${differences.join('\n')}`).toEqual([]);

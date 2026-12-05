@@ -3,8 +3,8 @@
  * host's kernel engine over the real wasm kernel, as `orbital-integration-tests/tests/it/host_twins.rs` plays them on the
  * Rust host and `hosts/node/test/runtime-parity/host-twin.test.ts` on the node host. Each step's expect is compared
  * exactly, key by key; a difference is a host defect (CLAUDE.md rule 8), never the scenario's.
- * The engine, the persistence adapter and the wasm kernel are the ones `renderers/web` runs (this package has none of
- * them installed); `orb` (ORB_BIN) lowers the scenario's `.lolo`. The wasm `Server` must answer `recordSchedule()` and
+ * The web twin lives with the web renderer: the engine, the persistence adapter and the wasm kernel are the ones it
+ * runs; `orb` (ORB_BIN) lowers the scenario's `.lolo`. The wasm `Server` must answer `recordSchedule()` and
  * `recordedSchedule()` (JSON of the recorded entries). Skipped without the kernel and `orb`.
  */
 import { spawn } from 'node:child_process';
@@ -16,18 +16,18 @@ import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { installKernelEvaluator, isJsonObject, tickEventKey, type EventRequest, type EventResponse, type JsonObject, type JsonValue, type KernelMemoryStoreExports, type OrbitalSchema } from '@almadar/core';
 import { readLanguageBundle } from '@almadar/core/language-data';
-import { KernelEngine } from '../../../renderers/web/src/kernel/engine.js';
-import { InFlightCalls } from '../../../renderers/web/node_modules/@almadar/shell-runtime/dist/effects/in-flight-calls.js';
-import { NativeMemoryPersistenceAdapter } from '../../../renderers/web/node_modules/@almadar/shell-runtime/dist/persistence/native-memory.js';
-import { readDefsJson } from '../../../renderers/web/node_modules/@almadar/shell-runtime/dist/kernel/blobs.js';
-import type { KernelHostPorts } from '../../../renderers/web/node_modules/@almadar/shell-runtime/dist/kernel/host.js';
+import { KernelEngine } from '../src/kernel/engine.js';
+import { InFlightCalls } from '../node_modules/@almadar/shell-runtime/dist/effects/in-flight-calls.js';
+import { NativeMemoryPersistenceAdapter } from '../node_modules/@almadar/shell-runtime/dist/persistence/native-memory.js';
+import { readDefsJson } from '../node_modules/@almadar/shell-runtime/dist/kernel/blobs.js';
+import type { KernelHostPorts } from '../node_modules/@almadar/shell-runtime/dist/kernel/host.js';
 
 type OpenedEngine = ReturnType<typeof KernelEngine.open>;
 type WebKernel = Parameters<typeof KernelEngine.open>[0];
 type LoadedWasm = WebKernel & KernelMemoryStoreExports & { initSync(input: { module: WebAssembly.Module }): void; installLanguage(bundleJson: string): void };
 
 const ORB = process.env['ORB_BIN'];
-const WEB_ROOT = join(import.meta.dirname, '../../../renderers/web');
+const WEB_ROOT = join(import.meta.dirname, '..');
 const TWINS = join(import.meta.dirname, '../../../../orbital-integration-tests/fixtures/host-twins');
 const KERNEL_DIR = process.env['ALMADAR_KERNEL_DIR'];
 const resolveFromWeb = createRequire(join(WEB_ROOT, 'package.json')).resolve;
@@ -274,9 +274,7 @@ async function play(twin: Twin): Promise<string[]> {
   return differences;
 }
 
-// G-ORBITAL-CORE-334, and a wasm32 kernel records no schedule yet (`kernel::schedule` is native-only).
-// Runs, once unblocked, under: describe.skipIf(!kernelAvailable() || ORB === undefined || !existsSync(ORB)).
-describe.skip('host twins on the web host', () => {
+describe.skipIf(!kernelAvailable() || ORB === undefined || !existsSync(ORB))('host twins on the web host', () => {
   it('the process-model twin plays on the web host as recorded', async () => {
     const differences = await play(readTwin('process-model.twin.json'));
     expect(differences, `the web host differs from the twin:\n${differences.join('\n')}`).toEqual([]);
