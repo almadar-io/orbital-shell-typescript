@@ -12,7 +12,7 @@
 import type { AsyncLocalStorage as BracketAsyncLocalStorage } from "node:async_hooks";
 import { EventBus } from "@almadar/shell-runtime";
 import { eventRouteKey } from "@almadar/shell-runtime";
-import { evaluateOnKernel } from "@almadar/shell-runtime";
+import { evaluateOnKernel, kernelRequest } from "@almadar/shell-runtime";
 import { tickEventKey, toPayloadValue } from "@almadar/core";
 import { createLogger } from '@almadar/logger';
 import type { createProgramHandlers as CreateProgramHandlersFn } from "../program/createProgramHandlers.js";
@@ -637,7 +637,7 @@ export class OrbitalServerRuntime {
   }
 
   /** What answers the declared contract: the registered program's kernel, else the kernel's own program-less answers, which refuse every input and hook. */
-  private async contractEngine(): Promise<Pick<KernelEngine, 'admitInput'> & InboundContract> {
+  private async contractEngine(): Promise<Pick<KernelEngine, 'admitInput' | 'dispatchRefusal'> & InboundContract> {
     return this.kernelEngine ?? KernelEngine.withoutProgram(await this.kernelModule());
   }
 
@@ -1102,6 +1102,10 @@ export class OrbitalServerRuntime {
     await this.ensureProgramHandlers();
 
     await this.resolveRegisteredOrbital(orbitalName);
+
+    if (this.kernelEngine === null) {
+      return (await this.contractEngine()).dispatchRefusal(orbitalName, kernelRequest(request, request.locale), caller);
+    }
 
     const response = await this.evaluateForOrbital(orbitalName, request, onPush, caller);
 

@@ -87,6 +87,12 @@ type ContractAsk = <T>(schema: { parse(input: ReturnType<typeof JSON.parse>): T 
 /** The kernel's verdict on an outside input: the request to send its trait, or the kernel's refusal. */
 export type InputAdmission = { admitted: EventRequest } | { refused: EventResponse };
 
+const EVENT_RESPONSE = {
+  parse(input: ReturnType<typeof JSON.parse>): EventResponse {
+    return decodeEventResponse(input);
+  },
+};
+
 const INPUT_ADMISSION = {
   parse(input: ReturnType<typeof JSON.parse>): InputAdmission {
     if (isJsonObject(input) && input['admitted'] !== undefined) return { admitted: decodeEventRequest(input['admitted']) };
@@ -108,6 +114,9 @@ function contractAnswers(ask: ContractAsk) {
   return {
     admitInput(orbital: string, request: ExternalInputRequest): InputAdmission {
       return ask(INPUT_ADMISSION, inputAdmissionQuery(orbital, request));
+    },
+    dispatchRefusal(orbital: string, request: EventRequest, caller: KernelRequestCaller): EventResponse {
+      return ask(EVENT_RESPONSE, { kind: 'dispatchRefusal', orbital, request, input: caller.input, wire: caller.wire, ...(caller.client !== undefined ? { client: caller.client } : {}) });
     },
     findInbound(name: string): { route: InboundRoute } | { answer: InboundAnswer } {
       return ask(InboundFoundSchema, { kind: 'findInbound', name });
@@ -451,6 +460,11 @@ export class KernelEngine {
   /** The declared input of `trait.event` in `orbital`, when there is one. */
   admitInput(orbital: string, request: ExternalInputRequest): InputAdmission {
     return this.answers.admitInput(orbital, request);
+  }
+
+  /** The kernel's answer to a dispatch of `request` to an orbital it does not hold. */
+  dispatchRefusal(orbital: string, request: EventRequest, caller: KernelRequestCaller): EventResponse {
+    return this.answers.dispatchRefusal(orbital, request, caller);
   }
 
   /** The declared input a `listens`-addressed event names from `caller`'s position (`EVENT`, `Trait.EVENT`, `Orbital.Trait.EVENT`), when there is one. */
