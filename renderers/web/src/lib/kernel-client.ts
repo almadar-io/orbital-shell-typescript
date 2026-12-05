@@ -100,6 +100,8 @@ export interface KernelClient extends ClientKernel {
   navLabel(label: string): void;
   /** The app shell's navigation items (nested items beside their parents); `onTrail` hears the trail they relabel. */
   navItems(items: readonly NavItem[]): void;
+  /** The viewer is about to open `path`: the kernel asks for its lazy page's program now, once. */
+  prefetch(path: string): void;
   onTrail(listener: (trail: Crumb[]) => void): () => void;
 }
 
@@ -652,6 +654,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     },
     navItems: (items) => {
       void ready.then(({ shared }) => shared.driver.send({ kind: 'navItems', items: [...items] }, trailSink(shared))).catch((error: Error) => log.error('nav-items-failed', { error: error.message }));
+    },
+    prefetch: (path) => {
+      void ready.then(({ shared }) => shared.driver.send({ kind: 'prefetch', path }, () => undefined)).catch((error: Error) => log.error('prefetch-failed', { path, error: error.message }));
     },
     onTrail: (listener) => {
       let stopped = false;

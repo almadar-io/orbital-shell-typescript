@@ -17,7 +17,7 @@ describe('G-ORBITAL-SHELL-TYPESCRIPT-106 red: routing is the kernel circuit', ()
     expect(preview).not.toMatch(/matchPathAmong|notFoundPage|comparePathSpecificity|matchRoute|matchPath\b/);
   });
 
-  it.fails('keeps no nav-stack derivation in the host', () => {
+  it('keeps no nav-stack derivation in the host', () => {
     expect(existsSync(src('core/lib/navStack.ts'))).toBe(false);
   });
 
@@ -27,7 +27,7 @@ describe('G-ORBITAL-SHELL-TYPESCRIPT-106 red: routing is the kernel circuit', ()
 });
 
 describe('G-ORBITAL-SHELL-TYPESCRIPT-107 red: access is the kernel verdict', () => {
-  it.fails('has no React page-access gate', () => {
+  it('has no React page-access gate', () => {
     expect(existsSync(src('providers/PageAccessHost.tsx'))).toBe(false);
   });
 

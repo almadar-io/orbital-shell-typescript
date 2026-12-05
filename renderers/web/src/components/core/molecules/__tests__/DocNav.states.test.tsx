@@ -8,7 +8,7 @@ import { NavStackProvider } from '../../../../core';
 
 const withNav = (ui: React.ReactElement) =>
   render(
-    <NavStackProvider pages={[]} currentPath="/" navigate={vi.fn()}>
+    <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={vi.fn()}>
       {ui}
     </NavStackProvider>,
   );

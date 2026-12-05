@@ -5,8 +5,7 @@
 // timeline frame carried the rows, the client's INIT-payload repaint erased them.
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
-import { machineReady } from '../../src/test-support/circuit';
+import { mountsSettled, usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import { useEventBus } from '../../src/core';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import type { EventTransport, EventTransportRegisterResult } from '../../src';
@@ -98,13 +97,12 @@ async function mounted() {
   const slots = stubSlots();
   let bus!: ReturnType<typeof useEventBus>;
   const transport = new Server();
-  const hook = renderHook(() => { bus = useEventBus(); return useTraitStateMachine(slots, {
+  const hook = renderHook(() => { bus = useEventBus(); return usePortedTraitStateMachine(slots, {
     stamp: TEST_STAMP,
     orbitals,
-    routePath: '/diary',
     transport,
-  }); });
-  await machineReady(hook.result);
+  }, { path: '/diary' }); });
+  await mountsSettled(hook.result, 1);
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const lastBody = () => {
     const calls = slots.render.mock.calls.filter(([arg]) => (arg as { sourceTrait?: string }).sourceTrait === 'Body');

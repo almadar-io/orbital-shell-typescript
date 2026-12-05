@@ -53,6 +53,7 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     mountOpened: (opened, hooks) => client.then((c) => c.mountOpened(opened, hooks)),
     onOpened: (listener) => hold((c) => c.onOpened(listener)),
     navLabel: (label) => { void client.then((c) => c.navLabel(label)); },
+    prefetch: (path) => { void client.then((c) => c.prefetch(path)); },
     navItems: (items) => { void client.then((c) => c.navItems(items)); },
     onTrail: (listener) => hold((c) => c.onTrail(listener)),
   };

@@ -1,0 +1,121 @@
+/**
+ * A host's side of the kernel's navigation (EXEC-ENDPOINT-3, EXEC-NAV-1): it posts what the person did (the first
+ * path, a link, the navigate effect, `navigate-back`, a changed address) and what the host's auth provider says of its
+ * credential, and follows each page the kernel opens. The kernel resolves the route, the not-found page, the access
+ * verdict, the history step and the trail; the host keeps none of them.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { OrbitalDefinition, OrbitalSchema } from '@almadar/core';
+import type { Crumb, HostCredential } from '@almadar/core/kernel-wire';
+import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
+
+export interface PortNavigationOptions {
+  /** The program (its schema, or its orbitals): a new one is a new kernel and port, so navigation starts again. */
+  program: OrbitalSchema | readonly OrbitalDefinition[] | null;
+  /** The path the host's address names; absent: the kernel's first page. A later change opens it. */
+  path?: string;
+  /** What the host's auth provider says of its credential. */
+  credential: HostCredential;
+  /** A page opened: the host applies its history step to its address. */
+  onPage?: (page: PageOut) => void;
+  /** The kernel opened the host's own sign-in screen, with the path to return to. */
+  onSignIn?: (returnTo: string | undefined) => void;
+  /** A path no page and no not-found page answers. */
+  onUnmatched?: (path: string) => void;
+}
+
+export interface PortNavigation {
+  /** The page shown, with the navigation whose mount it paints; null until the first page opens. */
+  shown: { page: PageOut; opened: Opened } | null;
+  /** The open page's trail, root first. */
+  trail: readonly Crumb[];
+  /** Hand each page's kernel client here (`useTraitStateMachine`'s `onClient`). */
+  onClient: (client: KernelClient) => void;
+  navigate: (path: string, params?: Record<string, string>, crumb?: string) => void;
+  navigateBack: () => void;
+  navLabel: (label: string) => void;
+  navItems: (items: readonly Crumb[]) => void;
+  /** The viewer is about to open `path` (the pointer reached a link): the kernel reads its lazy program ahead. */
+  prefetch: (path: string) => void;
+}
+
+export function usePortNavigation(options: PortNavigationOptions): PortNavigation {
+  const { program, path, credential } = options;
+  const [shown, setShown] = useState<{ page: PageOut; opened: Opened } | null>(null);
+  const [trail, setTrail] = useState<readonly Crumb[]>([]);
+  const [client, setClient] = useState<KernelClient | null>(null);
+  const clientRef = useRef<KernelClient | null>(null);
+  // Every page's client posts to the program's one port: the first one starts it, later ones only replace the door.
+  // Each post goes through the newest client, so the port answers asks with that client's transport and store.
+  const onClient = useCallback((next: KernelClient) => {
+    clientRef.current = next;
+    setClient((held) => held ?? next);
+  }, []);
+
+  const startedOn = useRef<string | undefined | null>(null);
+  const [startedFor, setStartedFor] = useState(program);
+  if (startedFor !== program) {
+    setStartedFor(program);
+    setClient(null);
+    setShown(null);
+    setTrail([]);
+    startedOn.current = null;
+  }
+
+  const hooks = useRef(options);
+  hooks.current = options;
+  const shownPath = useRef<string | undefined>(undefined);
+  const follow = useCallback((opened: Opened) => {
+    void opened.page.then((page) => {
+      if (page === undefined) return;
+      if (page.hostSignIn) {
+        const returnTo = page.params.returnTo;
+        hooks.current.onSignIn?.(typeof returnTo === 'string' ? returnTo : undefined);
+        return;
+      }
+      if (page.page === undefined) {
+        hooks.current.onUnmatched?.(page.path);
+        return;
+      }
+      shownPath.current = page.path;
+      setShown({ page, opened });
+      setTrail(page.trail);
+      hooks.current.onPage?.(page);
+    });
+  }, []);
+
+  useEffect(() => client?.onOpened(follow), [client, follow]);
+  useEffect(() => client?.onTrail(setTrail), [client]);
+  useEffect(() => {
+    if (client !== null) follow((clientRef.current ?? client).open({ kind: 'credential', credential }));
+  }, [client, credential, follow]);
+
+  // The first page opens once a client exists; afterwards the address is followed only when the host changes it.
+  useEffect(() => {
+    if (client === null || startedOn.current === path) return;
+    const first = startedOn.current === null;
+    startedOn.current = path;
+    if (!first && path === shownPath.current) return;
+    follow((clientRef.current ?? client).open(path === undefined ? { kind: 'start' } : { kind: 'location', path }));
+  }, [client, path, follow]);
+
+  const navigate = useCallback((to: string, params?: Record<string, string>, crumb?: string) => {
+    const current = clientRef.current;
+    if (current === null) return;
+    follow(current.open({
+      kind: 'navigate',
+      path: to,
+      ...(params !== undefined ? { params } : {}),
+      ...(crumb !== undefined && crumb !== '' ? { crumb } : {}),
+    }));
+  }, [follow]);
+  const navigateBack = useCallback(() => {
+    const current = clientRef.current;
+    if (current !== null) follow(current.open({ kind: 'navigateBack' }));
+  }, [follow]);
+  const navLabel = useCallback((label: string) => clientRef.current?.navLabel(label), []);
+  const navItems = useCallback((items: readonly Crumb[]) => clientRef.current?.navItems(items), []);
+  const prefetch = useCallback((to: string) => clientRef.current?.prefetch(to), []);
+
+  return { shown, trail, onClient, navigate, navigateBack, navLabel, navItems, prefetch };
+}

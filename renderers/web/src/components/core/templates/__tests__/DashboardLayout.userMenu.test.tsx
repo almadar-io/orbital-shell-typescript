@@ -25,7 +25,7 @@ function renderLayout(userMenuItems: TopBarAction[] | undefined, seen: string[] 
   return render(
     <EventBusProvider isolated>
       <MemoryRouter>
-        <NavStackProvider pages={[]} currentPath="/" navigate={(path) => seen.push(`NAVIGATE:${path}`)}>
+        <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={(path) => seen.push(`NAVIGATE:${path}`)}>
           <Probe seen={seen} />
           <DashboardLayout appName="Studio" user={{ name: 'Dana Designer', email: 'dana@example.com' }} userMenuItems={userMenuItems} onSignOut={onSignOut}>
             <span>content</span>

@@ -2,10 +2,9 @@
 // Runtime Spec Clause 4.1: a trait's mount lifecycle event fires exactly once per mount and again on remount.
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { machineReady } from '../../src/test-support/circuit';
-import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
+import { mountsSettled, usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
-import type { EventPayload, EventResponse, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
+import type { EventResponse, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
 import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type FeedSink, type LegReply } from '../../src';
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
@@ -56,28 +55,33 @@ function stubSlots(): UISlotManager & { render: ReturnType<typeof vi.fn> } {
 
 const ROUTES: Record<string, string> = { DetailPage: '/detail', PageA: '/a', PageB: '/b' };
 
-type Props = { mountKey?: string; initPayload?: EventPayload };
+type Props = { mountKey?: string; initPayload?: Record<string, string> };
 
 function mount(initial: Props) {
   const slots = stubSlots();
   const orbs = orbitals();
   const hook = renderHook(
     ({ mountKey, initPayload }: Props) =>
-      useTraitStateMachine(slots, {
-        stamp: TEST_STAMP,
-        orbitals: orbs,
-        ...(mountKey !== undefined ? { mountKey, routePath: ROUTES[mountKey] } : {}),
-        ...(initPayload !== undefined ? { initPayload } : {}),
+      usePortedTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: orbs }, {
+        ...(mountKey !== undefined ? { path: ROUTES[mountKey] } : {}),
+        ...(initPayload !== undefined ? { params: initPayload } : {}),
       }),
     { initialProps: initial },
   );
   const inits = (trait: string) =>
     slots.render.mock.calls.filter(([arg]) => (arg as { sourceTrait?: string }).sourceTrait === trait).length;
+  const key = (p: Props) => JSON.stringify([p.mountKey, Object.entries(p.initPayload ?? {}).sort(([a], [b]) => a.localeCompare(b))]);
+  let current = initial;
+  // A rerender that changes nothing opens nothing; one that changes the page or its params settles one more mount.
   const rerender = async (next: Props) => {
+    const changed = key(next) !== key(current);
+    current = next;
+    const before = hook.result.current.mounts;
     hook.rerender(next);
-    await machineReady(hook.result);
+    if (changed) await mountsSettled(hook.result, before + 1);
+    else await act(async () => undefined);
   };
-  return { inits, rerender, ready: () => machineReady(hook.result) };
+  return { inits, rerender, ready: () => mountsSettled(hook.result, 1) };
 }
 
 async function mounted(initial: Props) {
@@ -186,7 +190,7 @@ function mountLive(transport: LiveTransport) {
   const orbs = orbitals();
   const hook = renderHook(
     ({ mountKey }: { mountKey: string }) =>
-      useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: orbs, mountKey, routePath: ROUTES[mountKey], transport }),
+      usePortedTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: orbs, transport }, { path: ROUTES[mountKey] }),
     { initialProps: { mountKey: 'PageA' } },
   );
   const inits = (trait: string) =>
@@ -198,10 +202,10 @@ describe('useTraitStateMachine — the live stream outlives a page change', () =
   it('a page change keeps the one live stream it opened at mount, never closing it', async () => {
     const transport = new LiveTransport();
     const { hook } = mountLive(transport);
-    await machineReady(hook.result);
+    await mountsSettled(hook.result, 1);
     await vi.waitFor(() => expect(transport.open).toBe(1));
     hook.rerender({ mountKey: 'PageB' });
-    await machineReady(hook.result);
+    await mountsSettled(hook.result, 2);
     expect(transport.open).toBe(1);
     expect(transport.opened).toBe(1);
   });
@@ -209,7 +213,7 @@ describe('useTraitStateMachine — the live stream outlives a page change', () =
   it('control: unmounting the view closes the stream', async () => {
     const transport = new LiveTransport();
     const { hook } = mountLive(transport);
-    await machineReady(hook.result);
+    await mountsSettled(hook.result, 1);
     await vi.waitFor(() => expect(transport.open).toBe(1));
     hook.unmount();
     await vi.waitFor(() => expect(transport.open).toBe(0));
@@ -218,9 +222,9 @@ describe('useTraitStateMachine — the live stream outlives a page change', () =
   it('a host dispatch after a page change is judged against the page now shown', async () => {
     const transport = new LiveTransport();
     const { hook, inits } = mountLive(transport);
-    await machineReady(hook.result);
+    await mountsSettled(hook.result, 1);
     hook.rerender({ mountKey: 'PageB' });
-    await machineReady(hook.result);
+    await mountsSettled(hook.result, 2);
     expect(inits('Sidebar')).toBe(1);
     await act(async () => {
       transport.hostDispatch('Sidebar');
@@ -232,9 +236,9 @@ describe('useTraitStateMachine — the live stream outlives a page change', () =
   it('control: a host dispatch for a trait that left with the old page paints nothing', async () => {
     const transport = new LiveTransport();
     const { hook, inits } = mountLive(transport);
-    await machineReady(hook.result);
+    await mountsSettled(hook.result, 1);
     hook.rerender({ mountKey: 'PageB' });
-    await machineReady(hook.result);
+    await mountsSettled(hook.result, 2);
     await act(async () => {
       transport.hostDispatch('Detail');
       await new Promise((resolve) => setTimeout(resolve, 0));

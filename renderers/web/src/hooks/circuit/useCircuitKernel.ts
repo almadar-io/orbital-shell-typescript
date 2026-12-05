@@ -34,7 +34,7 @@ import { mintUlid } from '@almadar/core';
 import { createMemoryCircuitStore, type CircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 import type { ClientKernel, ClientKernelOutcome } from '@almadar/shell-runtime/client/client-kernel';
 import { registeredInProcess, type EventTransport } from '@almadar/shell-runtime/client/EventTransport';
-import type { LegAnswer } from '@almadar/core/kernel-wire';
+import type { LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
 import { writeDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { TransitionObserver } from '@almadar/shell-runtime/client/trait-types';
 import { createLocalStoreTransport, createResidenceTransport, localStorePersistence, nativeMemoryPersistence, openLocalKernel } from '../../runtime';
@@ -48,15 +48,14 @@ import { createLazyKernelClient } from '../../lib/kernel-client-lazy';
 import type { KernelClient } from '../../lib/kernel-client';
 import type { KernelInstance } from '../../lib/kernel-wire';
 import { kernelOrbitals } from '../../lib/kernel-schema';
-import { ProgramKernelContext } from './programKernel';
 import { KernelLoaderMissingError, type KernelEngineValue } from '../../providers/KernelEngineContext';
 import { useTranslate, useRenderI18n } from '../../core';
 
 /** A program's type-contract stamp: the kernel refuses to register a program carrying neither field. */
-export type ProgramStamp = Pick<OrbitalSchema, 'resolved' | 'typeContractVersion' | 'theme' | 'themes' | 'locales' | 'messages' | 'osGrants' | 'egress'>;
+export type ProgramStamp = Pick<OrbitalSchema, 'resolved' | 'typeContractVersion' | 'theme' | 'themes' | 'locales' | 'messages' | 'osGrants' | 'egress' | 'site' | 'lazyPages'>;
 
 /** The program-level fields a kernel registration carries, field for field; nothing is minted. The app's `theme` and
- *  `themes` are the keys `theme/set` may bind and `@currentTheme` falls back to; `locales` and `messages` are the text
+ *  `themes` are the keys `theme/set` may bind and `@currentTheme` falls back to; `site` names the sign-in page the kernel sends a denied viewer to; `lazyPages` are the pages whose program the kernel asks the host to read; `locales` and `messages` are the text
  *  `i18n/t` paints; `osGrants` and `egress` are the app-level grants every orbital's own grants extend (a browser-run `program/open { local }` needs the app's kernel guest grant). */
 export function programStamp(schema: ProgramStamp): ProgramStamp {
   return {
@@ -68,6 +67,8 @@ export function programStamp(schema: ProgramStamp): ProgramStamp {
     ...(schema.messages !== undefined ? { messages: schema.messages } : {}),
     ...(schema.osGrants !== undefined ? { osGrants: schema.osGrants } : {}),
     ...(schema.egress !== undefined ? { egress: schema.egress } : {}),
+    ...(schema.site !== undefined ? { site: schema.site } : {}),
+    ...(schema.lazyPages !== undefined ? { lazyPages: schema.lazyPages } : {}),
   };
 }
 
@@ -97,6 +98,8 @@ export interface UseCircuitKernelOptions {
   callService?: (service: string, action: string, params?: ServiceParams) => Promise<EventPayload>;
   /** Verification/perf recording of each transition and rollback. */
   observer?: TransitionObserver;
+  /** Reads a lazy page's program file as text when the kernel asks for it (EXEC-LOAD-2). */
+  readLazy?: (file: string) => Promise<LazyAnswer>;
   /** The kernel the circuit runs on: `useKernelEngine()` under a `KernelEngineProvider`; `null` throws `KernelLoaderMissingError`. */
   engine: KernelEngineValue | null;
 }
@@ -119,6 +122,8 @@ export interface CircuitKernelHandle {
   transport: EventTransport | undefined;
   /** The WebAssembly-backed client the circuit runs on. */
   engine: KernelClient;
+  /** False while a declared browser store's entities are unread: the client has no transport yet and opens no page. */
+  engineSettled: boolean;
 }
 
 /**
@@ -164,7 +169,6 @@ export function useCircuitKernel(
   const metadata = options.metadata;
   const stamp = options.stamp;
 
-  const programKernel = useContext(ProgramKernelContext);
   const kernelInstance = useMemo<Promise<KernelInstance>>(() => {
     const program = (): Uint8Array => new TextEncoder().encode(writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) }));
     const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
@@ -179,13 +183,11 @@ export function useCircuitKernel(
       }
       return kernel;
     });
-    const instance = programKernel === null
-      ? make()
-      : programKernel.open(orbitals.map((o) => o.name).join('\u0000'), make, (kernel) => kernel.registerLazy(program()));
+    const instance = make();
     // A failure surfaces on the first dispatch that awaits it; a circuit with nothing to run never does.
     instance.catch((err) => log.error('kernel-load-failed', { error: String(err) }));
     return instance;
-  }, [loadModule, orbitalName, orbitals, metadata, stamp, programKernel]);
+  }, [loadModule, orbitalName, orbitals, metadata, stamp]);
 
   // The kernel's answer for the page, asked of the one instance: the traits it mounts and what it holds of each.
   const [answered, setAnswered] = useState<{ instance: Promise<KernelInstance>; page: string | undefined; route: string | undefined; state: { status: 'ready'; resolved: ResolvedCircuit } | { status: 'failed'; error: Error } } | undefined>(undefined);
@@ -200,12 +202,19 @@ export function useCircuitKernel(
     return () => { live = false; };
   }, [kernelInstance, facts]);
   const program = heldFacts !== undefined && heldFacts.instance === kernelInstance ? heldFacts.facts : undefined;
+  const newestFacts = useRef<{ instance: Promise<KernelInstance>; facts: ProgramFacts } | undefined>(undefined);
   useEffect(() => {
     let live = true;
     Promise.all([kernelInstance, facts]).then(
-      ([k, program]) => {
-        const resolved = resolveCircuit(k, program, page, route);
-        if (live) setAnswered({ instance: kernelInstance, page, route, state: { status: 'ready', resolved } });
+      ([k, first]) => {
+        const known = newestFacts.current?.instance === kernelInstance ? newestFacts.current.facts : first;
+        const resolved = resolveCircuit(k, known, page, route);
+        if (!live) return;
+        if (resolved.program !== known) {
+          newestFacts.current = { instance: kernelInstance, facts: resolved.program };
+          setHeldFacts(newestFacts.current);
+        }
+        setAnswered({ instance: kernelInstance, page, route, state: { status: 'ready', resolved } });
       },
     ).catch((error: Error) => {
       log.error('circuit:failed', { error: error.message });
@@ -295,6 +304,7 @@ export function useCircuitKernel(
     if (current === undefined) throw new Error('kv: the page has no locale');
     return current;
   }, []);
+  const readLazy = options.readLazy;
   const makeGpu = options.engine.gpu;
   const clock = options.engine.clock;
   const gpu = useMemo(() => (makeGpu === undefined ? undefined : kernelInstance.then(() => makeGpu())), [kernelInstance, makeGpu]);
@@ -308,9 +318,10 @@ export function useCircuitKernel(
     ...(options.observer !== undefined ? { observer: options.observer } : {}),
     ...(effectiveTransport !== undefined ? { transport: effectiveTransport } : {}),
     ...(gpu !== undefined ? { gpu } : {}),
+    ...(readLazy !== undefined ? { readLazy } : {}),
     // The kv store reads the page's locale per ask, so a locale switch keeps this client (and its local legs) open.
     ...(orbitalName !== '' && hasLocale ? { kvStore: { app: orbitalName, locale: pageKvLocale } } : {}),
-  }), [kernelInstance, store, traitIndex, registered, clock, effectiveTransport, options.observer, gpu, orbitalName, hasLocale, pageKvLocale]);
+  }), [kernelInstance, store, traitIndex, registered, clock, effectiveTransport, options.observer, gpu, orbitalName, hasLocale, pageKvLocale, readLazy]);
   useEffect(() => {
     if (viewerLocale === undefined) return;
     kernelClient.viewerLocale(viewerLocale).catch((err: Error) => log.error('locale:refused', { locale: viewerLocale, error: err.message }));
@@ -334,5 +345,6 @@ export function useCircuitKernel(
     };
   }, [rawKernel, locale]);
 
-  return { kernel, store, traitIndex, circuit, appTraitNames, transport: effectiveTransport, engine: kernelClient };
+  const engineSettled = options.browserStore === undefined || browserEntities !== undefined;
+  return { kernel, store, traitIndex, circuit, appTraitNames, transport: effectiveTransport, engine: kernelClient, engineSettled };
 }

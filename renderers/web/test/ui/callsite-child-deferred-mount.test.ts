@@ -5,7 +5,7 @@
 // before DEALS_LOADED delivered any (a TypeMismatch under the strict array rule).
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
+import { mountsSettled, usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import { useEventBus } from '../../src/core';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import type { EventPayload, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
@@ -64,12 +64,11 @@ function stubSlots(): UISlotManager & { render: ReturnType<typeof vi.fn> } {
 async function mounted() {
   const slots = stubSlots();
   let bus!: ReturnType<typeof useEventBus>;
-  const hook = renderHook(() => { bus = useEventBus(); return useTraitStateMachine(slots, {
+  const hook = renderHook(() => { bus = useEventBus(); return usePortedTraitStateMachine(slots, {
     stamp: TEST_STAMP,
     orbitals,
-    routePath: '/deals',
-  }); });
-  await act(async () => undefined);
+  }, { path: '/deals' }); });
+  await mountsSettled(hook.result, 1);
   const rendersOf = (trait: string) => slots.render.mock.calls
     .map(([arg]) => arg as { sourceTrait?: string; pattern?: string; props?: Record<string, unknown> })
     .filter((c) => c.sourceTrait === trait);

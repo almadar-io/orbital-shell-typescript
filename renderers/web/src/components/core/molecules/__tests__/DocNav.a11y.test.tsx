@@ -10,7 +10,7 @@ import { axeViolations, describeViolations } from '../../../../../test/ui/axe';
 
 const withNav = (ui: React.ReactElement, navigate = vi.fn()) => {
   const out = render(
-    <NavStackProvider pages={[]} currentPath="/" navigate={navigate}>
+    <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={navigate}>
       {ui}
     </NavStackProvider>,
   );

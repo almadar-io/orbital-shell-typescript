@@ -34,7 +34,7 @@ import type {
 } from '@almadar/core';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import { TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
-import type { LegAnswer } from '@almadar/core/kernel-wire';
+import type { LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '../index';
 import type { ClientKernelOutcome, TraitState } from '../index';
 import { createLogger } from '@almadar/logger';
@@ -55,7 +55,8 @@ import { useBusIngress } from './circuit/useBusIngress';
 import { useSlotFlush, type SlotCheckpoint } from './circuit/useSlotFlush';
 import type { HostAskDispatch } from '../lib/host-actions';
 import { useClientTicks } from './circuit/useClientTicks';
-import type { FeedOutcome } from '../lib/kernel-client';
+import type { FeedOutcome, KernelClient, Opened } from '../lib/kernel-client';
+import type { ClientMountHooks as MountHooks, ClientMountOutcome as MountOutcome } from '@almadar/shell-runtime';
 import { useEntityBindingSource } from './circuit/useEntityBindingSource';
 import { useAwaitingSkeletonSource } from './circuit/useAwaitingSkeletonSource';
 
@@ -89,14 +90,16 @@ export interface UseTraitStateMachineOptions {
   navigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
   navigateBack?: () => void;
   initPayload?: EventPayload;
-  /** The mounted page's identity; with `initPayload` it keys the once-per-mount lifecycle guard (Runtime Spec Clause 4.1). */
-  mountKey?: string;
   /** The route the page is opened at; the kernel's mounts for it are what the hook runs (EXEC-ENDPOINT-3). */
   routePath?: string;
-  /** The crumb of the `(navigate path payload { crumb })` that opened `routePath`, passed to the kernel as declared data (`$MOUNT.crumb`, EXEC-SEED-7). */
-  crumb?: string;
   /** The program's orbitals: the kernel is built from them. */
   orbitals: readonly OrbitalDefinition[];
+  /** The navigation that opened this page (EXEC-ENDPOINT-3): its mount is what the page paints; the hook enters nothing itself. */
+  opened?: Opened;
+  /** Hears the kernel client of each page, through which its host posts navigation to the program's one port. */
+  onClient?: (client: KernelClient) => void;
+  /** Reads a lazy page's program file as text when the kernel asks for it (EXEC-LOAD-2). */
+  readLazy?: (file: string) => Promise<LazyAnswer>;
   /** The program's `_metadata` (a compiled client program's operator sites and dispatch facts), handed to the kernel. */
   metadata?: SchemaMetadata;
   /** The program's type-contract stamp, carried into the browser kernel's registration. */
@@ -138,7 +141,7 @@ export function useTraitStateMachine(
   }, []);
 
   const engine = useKernelEngine();
-  const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, circuit } = useCircuitKernel({
+  const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, engineSettled, circuit } = useCircuitKernel({
     orbitals: options.orbitals,
     ...(options.page !== undefined ? { page: options.page } : {}),
     ...(options.routePath !== undefined ? { route: options.routePath } : {}),
@@ -153,8 +156,13 @@ export function useTraitStateMachine(
     ...(options.callService !== undefined ? { callService: options.callService } : {}),
     ...(options.debug !== undefined ? { debug: options.debug } : {}),
     ...(options.logContext !== undefined ? { logContext: options.logContext } : {}),
+    ...(options.readLazy !== undefined ? { readLazy: options.readLazy } : {}),
     observer,
   });
+  const onClient = options.onClient;
+  useEffect(() => {
+    if (engineSettled) onClient?.(kernelClient);
+  }, [onClient, kernelClient, engineSettled]);
 
   const hostAskDispatchRef = useRef<HostAskDispatch | undefined>(undefined);
   // Every trait some sibling embeds through `@trait.X` paints in its frame, never in a top-level slot: the kernel's list.
@@ -361,16 +369,13 @@ export function useTraitStateMachine(
   // paints at once, then one mount leg is posted and folded.
   // Resolves with the first seed whose lifecycle arm failed (a contained `effect-failed`), so the
   // mount site can name it on the card the same way as a thrown mount error.
-  const crumbRef = useRef(options.crumb);
-  crumbRef.current = options.crumb;
   const onMountSettledRef = useRef(options.onMountSettled);
   onMountSettledRef.current = options.onMountSettled;
-  const mountAndSettle = useCallback(async (seeds: MountSeed[], payload: EventPayload, route: string | undefined): Promise<TransitionRejection | undefined> => {
-    const crumb = crumbRef.current;
+  const mountAndSettle = useCallback(async (opened: Opened, seeds: readonly MountSeed[], payload: EventPayload): Promise<TransitionRejection | undefined> => {
     let beforeLocalPaint: SlotCheckpoint | undefined;
-    let outcome: Awaited<ReturnType<typeof kernel.dispatchMount>>;
+    let outcome: MountOutcome;
     try {
-      outcome = await kernel.dispatchMount(seeds, {
+      outcome = await kernelClient.mountOpened(opened, {
         onLocal: (_trait, local) => {
           if (beforeLocalPaint === undefined) beforeLocalPaint = slotFlush.checkpoint();
           slotFlush.applyClientEffects(local.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
@@ -378,7 +383,7 @@ export function useTraitStateMachine(
         onServer: (effects) => {
           slotFlush.applyClientEffects(effects, options.navigate, options.navigateBack, activeTraitNamesRef.current);
         },
-      }, { payload, ...(route !== undefined ? { route } : {}), ...(crumb !== undefined ? { crumb } : {}) });
+      } satisfies MountHooks);
     } catch (err: unknown) {
       if (beforeLocalPaint !== undefined) slotFlush.rollback(beforeLocalPaint);
       for (const seed of seeds) {
@@ -408,7 +413,7 @@ export function useTraitStateMachine(
       await afterSettle(seed.event, payload);
     }
     return [...outcome.seeds.flatMap((seed) => seed.local.rejections ?? []), ...outcome.rejections].find((r) => r.code === 'effect-failed');
-  }, [kernel, slotFlush, traitIndex, store, eventBus, options.navigate, options.navigateBack, afterSettle]);
+  }, [kernelClient, slotFlush, traitIndex, store, eventBus, options.navigate, options.navigateBack, afterSettle]);
 
   useBusIngress(traitIndex.byName, traitIndex, dispatchAndSettle, deliverAndSettle, eventBus, appTraitNames);
 
@@ -432,57 +437,56 @@ export function useTraitStateMachine(
   useEffect(() => () => {
     void kernelClientRef.current.leave().catch((err: Error) => stateLog.warn('unmount:failed', { error: err.message }));
   }, []);
-  // A new page, new route params or a new circuit store is a new mount; identity churn is not.
-  const mountKey = `${options.mountKey ?? ''}\u0000${JSON.stringify(Object.entries(options.initPayload ?? {}).sort(([a], [b]) => a.localeCompare(b)))}`;
+  // The page paints the mount of the navigation that opened it, once: the kernel decided what enters and what left.
+  const opened = options.opened;
+  const paintedOpened = useRef<Opened | undefined>(undefined);
   useEffect(() => {
-    const settled = (route: string | undefined): void => {
+    if (circuit.status !== 'ready' || opened === undefined || paintedOpened.current === opened) return;
+    paintedOpened.current = opened;
+    const route = circuit.page.route;
+    const seeds = circuit.page.mounts;
+    const settled = (): void => {
       if (aliveRef.current) onMountSettledRef.current?.(route ?? '');
     };
-    function mountEntering(entering: MountSeed[], route: string | undefined): void {
-      uiSlots.clearBySource('main', MOUNT_ERROR_SOURCE);
-      void mountAndSettle(entering, { ...(options.initPayload ?? {}) }, route).then((failure) => {
-        settled(route);
-        if (failure === undefined || !aliveRef.current) return;
-        const failed = failure.trait ?? entering.map((e) => e.trait).join(', ');
-        const message = failure.error ?? failure.code;
-        stateLog.warn('mount:effect-failed', { failed, event: failure.event, error: message });
-        uiSlots.render({
-          target: 'main',
-          pattern: 'error-state',
-          props: { title: t('error.traitMountFailed', { trait: failed }), message, 'data-testid': TRAIT_MOUNT_ERROR_TESTID },
-          sourceTrait: MOUNT_ERROR_SOURCE,
-        });
-      }, (err) => {
-        const traits = entering.map((e) => e.trait);
-        const message = err instanceof Error ? err.message : String(err);
-        const failed = err instanceof TraitMountError ? err.trait : traits.join(', ');
-        const cause = err instanceof TraitMountError ? err.original : err;
-        stateLog.warn('mount:failed', { traits, failed, error: message, stack: cause instanceof Error ? cause.stack : undefined });
-        settled(route);
-        if (!aliveRef.current) return;
-        const refused = cause instanceof TransportStatusError ? cause : undefined;
-        uiSlots.render({
-          target: 'main',
-          pattern: 'error-state',
-          props: {
-            title: refused !== undefined ? t('error.serverRefused') : t('error.traitMountFailed', { trait: failed }),
-            message: refused?.refusal?.error ?? message,
-            'data-testid': TRAIT_MOUNT_ERROR_TESTID,
-          },
-          sourceTrait: MOUNT_ERROR_SOURCE,
-        });
-      });
-    }
-    if (circuit.status !== 'ready') return;
-    void kernelClient.enter(circuit.page.route, mountKey, [...traitIndex.byName.keys()]).then(({ seeds, left }) => {
-      for (const traitName of left) {
+    void opened.page.then((page) => {
+      for (const traitName of page?.left ?? []) {
         for (const slot of ALL_SLOTS) uiSlots.clearBySource(slot, traitName);
       }
-      if (seeds.length > 0) mountEntering(seeds, circuit.page.route);
-      else settled(circuit.page.route);
-    }, (err: Error) => stateLog.warn('mount:enter-failed', { error: err.message }));
-    // A changed session locale enters the page again; the kernel answers whether that is a new mount (EXEC-SEED-9).
-  }, [circuit, traitIndex, mountAndSettle, mountKey, uiSlots, t, kernelClient, sessionLocale]);
+      uiSlots.clearBySource('main', MOUNT_ERROR_SOURCE);
+      return mountAndSettle(opened, seeds, { ...(options.initPayload ?? {}) });
+    }).then((failure) => {
+      settled();
+      if (failure === undefined || !aliveRef.current) return;
+      const failed = failure.trait ?? seeds.map((e) => e.trait).join(', ');
+      const message = failure.error ?? failure.code;
+      stateLog.warn('mount:effect-failed', { failed, event: failure.event, error: message });
+      uiSlots.render({
+        target: 'main',
+        pattern: 'error-state',
+        props: { title: t('error.traitMountFailed', { trait: failed }), message, 'data-testid': TRAIT_MOUNT_ERROR_TESTID },
+        sourceTrait: MOUNT_ERROR_SOURCE,
+      });
+    }, (err) => {
+      const traits = seeds.map((e) => e.trait);
+      const message = err instanceof Error ? err.message : String(err);
+      const failed = err instanceof TraitMountError ? err.trait : traits.join(', ');
+      const cause = err instanceof TraitMountError ? err.original : err;
+      stateLog.warn('mount:failed', { traits, failed, error: message, stack: cause instanceof Error ? cause.stack : undefined });
+      settled();
+      if (!aliveRef.current) return;
+      const refused = cause instanceof TransportStatusError ? cause : undefined;
+      uiSlots.render({
+        target: 'main',
+        pattern: 'error-state',
+        props: {
+          title: refused !== undefined ? t('error.serverRefused') : t('error.traitMountFailed', { trait: failed }),
+          message: refused?.refusal?.error ?? message,
+          'data-testid': TRAIT_MOUNT_ERROR_TESTID,
+        },
+        sourceTrait: MOUNT_ERROR_SOURCE,
+      });
+    });
+  }, [circuit, opened, mountAndSettle, uiSlots, t]);
 
   // Re-render on every committed circuit change (mirrors the old hook's own
   // `setTraitStates(manager.getAllStates())` after each dispatch) — the

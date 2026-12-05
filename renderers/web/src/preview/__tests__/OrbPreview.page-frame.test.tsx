@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { OrbitalSchema } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
 import { TEST_TYPE_CONTRACT_VERSION } from '../../test-support/kernel-engine';
@@ -52,7 +52,8 @@ describe('OrbPreview — frame', () => {
     const dock = await screen.findByRole('complementary');
     expect(screen.getByText('docked body')).toBeInTheDocument();
     expect(dock.className).toMatch(/\bfixed\b/);
-    expect(inset()).toBe('384px');
+    // The dock sets the inset in an effect after it paints.
+    await waitFor(() => expect(inset()).toBe('384px'));
   });
 
   it('control: by default the dock stays inside the preview box and leaves the page alone', async () => {

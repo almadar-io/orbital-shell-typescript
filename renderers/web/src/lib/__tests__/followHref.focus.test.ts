@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { followHref } from '../../core';
 import type { NavStackApi } from '../../core';
 
-const inertStack: NavStackApi = { entries: [], canGoBack: false, beginNavigate: vi.fn(), back: vi.fn(), goTo: vi.fn(), setCurrentLabel: vi.fn(), registerNavItems: vi.fn() };
+const inertStack: NavStackApi = { entries: [], canGoBack: false, back: vi.fn(), goTo: vi.fn(), setCurrentLabel: vi.fn(), registerNavItems: vi.fn() };
 
 function focusStart(): void {
   const start = document.getElementById('start');

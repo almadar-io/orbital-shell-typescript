@@ -8,7 +8,7 @@ import type { OrbitalSchema } from '@almadar/core';
 import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type LegReply } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
 import { useCircuitKernel } from '../../src/hooks/circuit/useCircuitKernel';
-import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
+import { usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import { useEntityBindingSource } from '../../src/hooks/circuit/useEntityBindingSource';
 import type { KernelClock } from '../../src/lib/kernel-frames';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
@@ -375,7 +375,8 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()} clock={frames.clock}>{children}</KernelEngineProvider>
     );
-    return renderHook(() => useTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbitals('runtime', []), routePath: '/' }), { wrapper });
+    const orbs = orbitals('runtime', []);
+    return renderHook(() => usePortedTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbs }, { path: '/' }), { wrapper });
   };
 
   it('runs a declared tick from the kernel frame and shows its row to the binding source', async () => {
@@ -449,7 +450,7 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
       <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()} clock={frames.clock}>{children}</KernelEngineProvider>
     );
     const orbs = rivalOrbitals(withInit);
-    return renderHook(() => useTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbs, routePath: route }), { wrapper });
+    return renderHook(() => usePortedTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbs }, { path: route }), { wrapper });
   };
 
   const settle = async (frames: ReturnType<typeof clock>): Promise<void> => {

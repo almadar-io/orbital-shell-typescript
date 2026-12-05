@@ -162,6 +162,9 @@ describe('OrbPreview lazy page prefetch', () => {
     fireEvent.pointerOver(link);
     fireEvent.pointerDown(link);
     fireEvent.pointerOver(link);
+    // The kernel asks for the file: it lands a moment later, and only once.
+    await waitFor(() => expect(asked).toEqual(['lazy/Docs.orb']));
+    await new Promise((r) => setTimeout(r, 50));
     expect(asked).toEqual(['lazy/Docs.orb']);
   });
 
@@ -171,6 +174,7 @@ describe('OrbPreview lazy page prefetch', () => {
     const link = await screen.findByText('Read on');
     fireEvent.pointerOver(link);
     fireEvent.pointerDown(link);
+    await new Promise((r) => setTimeout(r, 50));
     expect(asked).toEqual([]);
   });
 });

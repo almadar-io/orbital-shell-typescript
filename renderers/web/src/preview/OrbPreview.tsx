@@ -29,9 +29,11 @@ import { UISlotProvider, useUISlots } from '../providers/UISlotContext';
 import { UISlotRenderer } from '../components/core/organisms/UISlotRenderer';
 import { useTranslate } from '../core';
 import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTranslate';
-import { routeLocaleValue } from './routeLocale';
-import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, LazyPage, ViewerAuthority, SchemaMetadata } from '@almadar/core';
-import { orbitalInlineEntities, storesRowsInBrowser, isHostSignInRoute, localeDirection, resolveRoute } from '@almadar/core';
+import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, ViewerAuthority, SchemaMetadata, EventPayload } from '@almadar/core';
+import type { LazyAnswer } from '@almadar/core/kernel-wire';
+import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
+import { usePortNavigation } from '../hooks/usePortNavigation';
+import { orbitalInlineEntities, storesRowsInBrowser, localeDirection } from '@almadar/core';
 import { isAbsoluteHref } from '../core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
@@ -41,10 +43,9 @@ import { ServerBridgeProvider, useServerBridge, type ServerBridgeTransport, type
 import { OrbitalThemeProvider } from '../providers/OrbitalThemeProvider';
 import { ThemeScopeContext, registryKeyMode, useTheme, useThemeScope } from '../core';
 import { getAllPages } from '../core';
-import { PageAccessHost } from '../providers/PageAccessHost';
 import { usePageHead } from '../hooks/usePageHead';
-import { NavStackProvider, useNavStack, type NavStackApi, type NavPageDecl } from '../core';
-import { loadLazyPage, type SchemaLoader } from '@almadar/shell-runtime';
+import { NavStackProvider } from '../core';
+import type { SchemaLoader } from '@almadar/shell-runtime';
 import type { PersistenceAdapter } from '@almadar/core';
 import { Skeleton } from '../components/core/molecules/Skeleton';
 import { ErrorState } from '../components/core/molecules/ErrorState';
@@ -59,7 +60,6 @@ import { RowSetResolverProvider } from '../providers/RowSetResolverContext';
 import { createCircuitRowSetResolver } from '../lib/store-row-set-resolver';
 import { browserRowSets } from '../lib/browser-row-sets';
 import { createLogger } from '@almadar/logger';
-import { createProgramKernel, ProgramKernelContext } from '../hooks/circuit/programKernel';
 import { fitContentTransform, slotContentRect, type FitTransform } from './fitContent';
 
 // Gap #11 (Almadar_Std_Verification.md): cross-orbital cascade tracing on
@@ -81,21 +81,6 @@ function PageOpening(): React.ReactElement {
   );
 }
 
-/**
- * Exposes the mounted NavStackProvider's api to OrbPreview through a ref —
- * OrbPreview sits OUTSIDE the provider but its effect handlers
- * (crumb-carrying navigate, navigate-back) need the api.
- */
-function NavStackRefBridge({ apiRef }: { apiRef: React.MutableRefObject<NavStackApi | null> }) {
-  const api = useNavStack();
-  useEffect(() => {
-    apiRef.current = api;
-    return () => {
-      apiRef.current = null;
-    };
-  }, [api, apiRef]);
-  return null;
-}
 
 /**
  * Mounts the client-role trait state machine for the active page's trait
@@ -109,17 +94,19 @@ function NavStackRefBridge({ apiRef }: { apiRef: React.MutableRefObject<NavStack
  * its own `sendEvent`/mount-time dispatch resolves — this component only
  * decides WHICH transport (or none) the kernel dispatches through.
  */
-function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, orbitals, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
+function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, readLazy, orbitals, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
   /** The page the kernel answers the circuit of; absent: the initial page. */
   pageName?: string;
   /** The concrete path the page is opened at: `$MOUNT.route` and the declared ancestors derive from it. */
   routePath?: string;
-  /** The crumb of the navigate that opened `routePath`, passed through to the kernel's `$MOUNT`. */
-  crumb?: string;
-  /** Route params from a parameterized page path — merged into every INIT payload. */
-  routeParams?: Record<string, string>;
-  /** The mounted page's identity — keys the once-per-mount INIT guard. */
-  mountKey?: string;
+  /** The params the kernel opened the page with: its seeds' payload. */
+  routeParams?: EventPayload;
+  /** The navigation that opened the page: its mount is what the page paints. */
+  opened?: Opened;
+  /** Hears the kernel client of each page (the host posts navigation through it). */
+  onClient?: (client: KernelClient) => void;
+  /** Reads a lazy page's program file when the kernel asks for it. */
+  readLazy?: (file: string) => Promise<LazyAnswer>;
   /** The resolved schema's full orbital set — `useCircuitKernel`'s one input. */
   orbitals: readonly OrbitalDefinition[];
   /** The program's `_metadata`: a compiled client program's operator sites and dispatch facts ride it into the kernel. */
@@ -178,13 +165,14 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
     orbitals,
     ...(pageName !== undefined ? { page: pageName } : {}),
     ...(routePath !== undefined ? { routePath } : {}),
-    ...(crumb !== undefined ? { crumb } : {}),
+    ...(opened !== undefined ? { opened } : {}),
+    ...(onClient !== undefined ? { onClient } : {}),
+    ...(readLazy !== undefined ? { readLazy } : {}),
     ...(metadata !== undefined ? { metadata } : {}),
     ...(stamp !== undefined ? { stamp } : {}),
     ...(onNavigate !== undefined ? { navigate: onNavigate } : {}),
     ...(onNavigateBack !== undefined ? { navigateBack: onNavigateBack } : {}),
-    initPayload: routeParams,
-    ...(mountKey !== undefined ? { mountKey } : {}),
+    ...(routeParams !== undefined ? { initPayload: routeParams } : {}),
     ...(hasBridge ? { transport: bridge.transport, ...(bridge.registered !== undefined ? { registered: bridge.registered } : {}), awaitTopology: !bridge.topologyKnown } : {}),
     ...(browserStore !== undefined ? { browserStore } : {}),
     ...(onMountSettled !== undefined ? { onMountSettled } : {}),
@@ -243,7 +231,6 @@ const CONTENT_STAGE_WIDTH = 480;
 const NO_ORBITALS: readonly OrbitalDefinition[] = [];
 
 /** True only around the lazy page a preview renders: that page is part of the program its parent already registered. */
-const LazyPageOfRegisteredProgram = createContext(false);
 /** The app whose browser database a lazily loaded page files its rows in. */
 const BrowserStoreApp = createContext<string | undefined>(undefined);
 
@@ -319,7 +306,7 @@ function FitToBox({ children, mode = 'box' }: { children: React.ReactNode; mode?
  * When `serverUrl` is provided, wraps with ServerBridgeProvider and
  * forwards events to the server after local processing.
  */
-function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, pageName, routePath, crumb, routeParams, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
+function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, pageName, routePath, routeParams, opened, onClient, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
   schema: OrbitalSchema;
   /** See OrbPreviewProps.frame. */
   frame: 'contained' | 'page';
@@ -330,10 +317,12 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, 
   pageName?: string;
   /** The concrete path the page is opened at, forwarded to TraitInitializer. */
   routePath?: string;
-  /** The crumb of the navigate that opened `routePath`, forwarded to TraitInitializer. */
-  crumb?: string;
-  /** Route params extracted from a parameterized page path (`/x/:id`) — merged into INIT payloads. */
-  routeParams?: Record<string, string>;
+  /** The params the kernel opened the page with, forwarded to TraitInitializer. */
+  routeParams?: EventPayload;
+  /** The navigation that opened the page, forwarded to TraitInitializer. */
+  opened?: Opened;
+  onClient?: (client: KernelClient) => void;
+  readLazy?: (file: string) => Promise<LazyAnswer>;
   onNavigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
   /** navigate-back effect handler: pop the orbital's navigation stack. */
   onNavigateBack?: () => void;
@@ -392,9 +381,10 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, 
               <TraitInitializer
           pageName={pageName}
           {...(routePath !== undefined ? { routePath } : {})}
-          {...(crumb !== undefined ? { crumb } : {})}
-          routeParams={routeParams}
-          mountKey={pageName}
+          {...(routeParams !== undefined ? { routeParams } : {})}
+          {...(opened !== undefined ? { opened } : {})}
+          {...(onClient !== undefined ? { onClient } : {})}
+          {...(readLazy !== undefined ? { readLazy } : {})}
           orbitals={schema.orbitals}
           {...(schema._metadata !== undefined ? { metadata: schema._metadata } : {})}
           {...(schema.messages !== undefined ? { messages: schema.messages } : {})}
@@ -429,7 +419,8 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, 
             anchor the bar at the bottom of the viewport. */}
         <OrbitalThemeProvider theme={activeOrbitalTheme} override={themeOverride}>
           <Box className={`h-full min-h-full overflow-auto ${frame === 'page' ? '' : 'p-4'}`} {...(mountedRoute !== undefined ? { 'data-orb-mounted': mountedRoute } : {})}>
-            <UISlotRenderer includeHud hudMode={frame === 'page' ? 'fixed' : 'inline'} includeFloating pageKey={pageName} />
+            {/* Slots are keyed by the page: none is drawn before the kernel opens one, so the first page builds them once. */}
+            {pageName !== undefined && <UISlotRenderer includeHud hudMode={frame === 'page' ? 'fixed' : 'inline'} includeFloating pageKey={pageName} />}
           </Box>
         </OrbitalThemeProvider>
         </TraitInitializer>
@@ -581,21 +572,6 @@ export interface OrbPreviewProps {
   onConsentAsk?: (request: HostConsentRequest) => Promise<HostConsentAnswer>;
 }
 
-type LazyLoad =
-  | { status: 'loading' }
-  | { status: 'ready'; schema: OrbitalSchema }
-  | { status: 'error'; error: string };
-
-type RouteHit<P> =
-  | { kind: 'page'; entry: P; params: Record<string, string> }
-  | { kind: 'lazy'; page: LazyPage; params: Record<string, string> };
-
-/** Same keys with the same string values. */
-function sameRecord(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): boolean {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
-}
-
 /**
  * The theme a preview page's orbital declares: the orbital owning `pageName`
  * (falling back to the app theme), or the first orbital's before a page is
@@ -698,8 +674,6 @@ function OrbPreviewRouted({
     | { ok: true; schema: OrbitalSchema; mockData: EntityData }
     | { ok: false; error: string };
 
-  const isLazyPageOfRegisteredProgram = useContext(LazyPageOfRegisteredProgram);
-  const inheritedStoreApp = useContext(BrowserStoreApp);
   const parseResult = useMemo<ParsedResult>(() => {
     let parsed: OrbitalSchema;
     if (typeof schema === 'string') {
@@ -730,232 +704,63 @@ function OrbPreviewRouted({
     }
   }, [parsedSchema]);
 
-  const lazyPages = useMemo<LazyPage[]>(() => parsedSchema?.lazyPages ?? [], [parsedSchema]);
-  // A program with lazy pages runs them in its own one kernel (EXEC-LOAD-2); a lazy page runs in its program's.
-  const inheritedProgramKernel = useContext(ProgramKernelContext);
-  const ownProgramKernel = useMemo(() => (lazyPages.length > 0 ? createProgramKernel() : null), [lazyPages]);
-  const programKernel = isLazyPageOfRegisteredProgram ? inheritedProgramKernel : ownProgramKernel;
-
-  // One ranking over the schema's own pages and its lazy pages: a static
-  // route outranks a `:param` sibling whichever side declares it.
-  const routeOf = useCallback((path: string): RouteHit<(typeof pages)[number]> | null => {
-    const candidates = [
-      ...pages.map((entry) => ({ kind: 'page' as const, entry, path: entry.page.path })),
-      ...lazyPages.map((page) => ({ kind: 'lazy' as const, page, path: page.path })),
-    ];
-    const hit = resolveRoute(candidates, path, (c) => c.path);
-    if (!hit) return null;
-    return hit.candidate.kind === 'page'
-      ? { kind: 'page', entry: hit.candidate.entry, params: hit.params }
-      : { kind: 'lazy', page: hit.candidate.page, params: hit.params };
-  }, [pages, lazyPages]);
-
-  // Seed from `initialPagePath` (gap #13 / runtime-verify per-trait
-  // navigation): resolve the path against the schema's pages to get the
-  // page NAME (the keying useResolvedSchema expects). Falls back to
-  // undefined → SchemaRunner picks the schema's first page.
-  const initialRoute = useMemo(
-    () => (initialPagePath ? routeOf(initialPagePath) : null),
-    [routeOf, initialPagePath],
-  );
-  const notFoundEntry = useMemo(() => pages.find((entry) => entry.page.isNotFound === true) ?? null, [pages]);
-  const initialPageMatch = useMemo(() => {
-    // Pattern-aware: a concrete `/threads/abc` URL must land on the declared
-    // `/threads/:id` page, with the route params extracted for INIT — and a
-    // static sibling outranks the `:param` route whatever the declaration order.
-    if (initialRoute === null && initialPagePath && notFoundEntry?.page.name) {
-      return { name: notFoundEntry.page.name, params: {} };
-    }
-    if (initialRoute?.kind !== 'page' || !initialRoute.entry.page.name) return undefined;
-    return { name: initialRoute.entry.page.name, params: initialRoute.params };
-  }, [initialRoute, initialPagePath, notFoundEntry]);
-  const [lazyRoute, setLazyRoute] = useState<{ page: LazyPage; path: string } | null>(
-    initialRoute?.kind === 'lazy' && initialPagePath ? { page: initialRoute.page, path: initialPagePath } : null,
-  );
-  const [lazyLoad, setLazyLoad] = useState<LazyLoad>({ status: 'loading' });
-  // The page on screen stays until the next lazy page's program has loaded: the lazy page last shown, or (null) the
-  // schema's own pages once they have rendered.
-  const [shownLazy, setShownLazy] = useState<{ page: LazyPage; path: string; schema: OrbitalSchema } | null>(null);
-  const eagerShownRef = useRef(false);
-  useEffect(() => {
-    if (lazyRoute === null) setShownLazy(null);
-  }, [lazyRoute]);
-  // The pointer reaching or pressing a link to a lazy page asks for that page's program ahead of the click (owner 2026-11-16).
-  const prefetchedRef = useRef(new Set<string>());
-  const prefetchLinkedLazy = useCallback((event: React.PointerEvent) => {
-    if (!lazyLoader || !(event.target instanceof Element)) return;
-    const href = event.target.closest('a[href]')?.getAttribute('href');
-    if (!href?.startsWith('/')) return;
-    const hit = routeOf(href);
-    if (hit?.kind !== 'lazy' || prefetchedRef.current.has(hit.page.orbRef)) return;
-    prefetchedRef.current.add(hit.page.orbRef);
-    void loadLazyPage(lazyLoader, hit.page, schemaPath);
-  }, [lazyLoader, routeOf, schemaPath]);
-  useEffect(() => {
-    if (!lazyRoute) return;
-    if (!lazyLoader) {
-      setLazyLoad({ status: 'error', error: `No loader for lazy page ${lazyRoute.page.path} (${lazyRoute.page.orbRef})` });
+  // The host's address follows the step the kernel answered; a sandboxed preview keeps the host page's own history.
+  const announce = useCallback((page: PageOut) => {
+    if (page.history === 'keep') return;
+    if (onPageChange) {
+      onPageChange(page.path);
       return;
     }
-    let cancelled = false;
-    setLazyLoad({ status: 'loading' });
-    const route = lazyRoute;
-    void loadLazyPage(lazyLoader, route.page, schemaPath).then((result) => {
-      if (cancelled) return;
-      setLazyLoad(result.success ? { status: 'ready', schema: result.data } : { status: 'error', error: result.error });
-      if (result.success) setShownLazy({ page: route.page, path: route.path, schema: result.data });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [lazyRoute?.page, lazyLoader, schemaPath]);
-  const initialPageName = initialPageMatch?.name;
-  const [currentPage, setCurrentPage] = useState<string | undefined>(initialPageName);
-  const [routeParams, setRouteParams] = useState<Record<string, string>>(initialPageMatch?.params ?? {});
-
-  // When the parent passes a different initialPagePath later (e.g. the host
-  // syncs `?page=` on browser back/forward / popstate), follow it — INCLUDING
-  // when it clears to undefined (a back to a URL without `?page`), which must
-  // reset to the schema's first page. Keying on `initialPagePath` (not
-  // `currentPage`) means an in-preview nav click — which sets `currentPage`
-  // before its synthetic popstate round-trips the prop — does NOT trigger this
-  // effect, so there's no revert race. Previously the `initialPageName &&`
-  // guard skipped the undefined case, leaving the prior page rendered stale
-  // (or empty) after back/forward.
-  const prevInitialPagePathRef = useRef(initialPagePath);
-  useEffect(() => {
-    if (prevInitialPagePathRef.current !== initialPagePath) {
-      prevInitialPagePathRef.current = initialPagePath;
-      // The host echoes the path of a page this preview just opened: keep the same state so nothing re-mounts.
-      const nextParams = initialPageMatch?.params ?? {};
-      const nextLazy = initialRoute?.kind === 'lazy' && initialPagePath ? { page: initialRoute.page, path: initialPagePath } : null;
-      setCurrentPage(initialPageName);
-      setRouteParams((prev) => (sameRecord(prev, nextParams) ? prev : nextParams));
-      setLazyRoute((prev) => (prev?.page === nextLazy?.page && prev?.path === nextLazy?.path ? prev : nextLazy));
+    if (isolated || typeof window === 'undefined') return;
+    if (page.history === 'back') {
+      window.history.back();
+      return;
     }
-  }, [initialPagePath, initialPageName, initialPageMatch, initialRoute]);
-
-  // Resolved path of the page actually on screen (currentPage is a page
-  // NAME, not a path — DashboardLayout's sidebar highlighting needs the
-  // PATH). Falls back to the first declared page when currentPage hasn't
-  // been set yet (initial mount, no initialPagePath), mirroring
-  // SchemaRunner's own first-page default so the highlight matches what
-  // actually renders instead of staying blank. Fed to
-  // `CurrentPagePathProvider` below — `DashboardLayout` prefers this over
-  // `useLocation().pathname`, which never changes here because in-preview
-  // nav is intercepted client-side and never touches the MemoryRouter.
-  const currentPagePath = useMemo(() => {
-    const activePageName = currentPage ?? pages[0]?.page.name;
-    const resolved = pages.find((p) => p.page.name === activePageName)?.page.path;
-    return resolved ?? initialPagePath;
-  }, [pages, currentPage, initialPagePath]);
-
-  // Nav-stack host wiring (runtime-path mirror of the compiled App.tsx's
-  // NavStackRouterBridge): page manifest + the CONCRETE current path
-  // (route params substituted into the pattern) drive NavStackProvider.
-  const navPages = useMemo<NavPageDecl[]>(
-    () =>
-      pages
-        .filter((p) => typeof p.page.path === 'string' && p.page.path.length > 0)
-        .map((p) => ({ path: p.page.path as string, name: p.page.name, orbital: p.orbitalName, label: p.page.label })),
-    [pages],
-  );
-  const concreteCurrentPath = useMemo(() => {
-    const pattern = currentPagePath ?? '/';
-    return pattern.replace(/:([A-Za-z0-9_]+)/g, (whole, key: string) => routeParams[key] ?? whole);
-  }, [currentPagePath, routeParams]);
-  const navStackRef = useRef<NavStackApi | null>(null);
-  const [crumbedNavigate, setCrumbedNavigate] = useState<{ path: string; crumb: string } | null>(null);
-  const openedCrumb = crumbedNavigate !== null && crumbedNavigate.path === concreteCurrentPath ? crumbedNavigate.crumb : undefined;
-
-  // Navigate handler: when a ['navigate', '/path'] effect fires OR a
-  // sidebar `<Link>` click is intercepted, find the matching page and
-  // switch to it. Also pushes `?page=/path` into the host URL so a
-  // page refresh lands on the same orbital page (the playground reads
-  // `?page=...` on mount as `initialPagePath`). MemoryRouter doesn't
-  // sync to the URL on its own — we drive that explicitly here.
-  // A sandboxed preview navigates in memory only — the host page's URL and
-  // history belong to the host.
-  const announcePage = useCallback((path: string) => {
-    if (onPageChange) {
-      onPageChange(path);
-    } else if (!isolated && typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('page', path);
-      window.history.pushState({}, '', url.toString());
-      // Notify the host's popstate listener (main.tsx App) so its
-      // `initialPagePath` state reflects the new URL. Without this,
-      // OrbPreview's "sync from initialPageName" useEffect would see
-      // a stale initialPageName and force currentPage back to the
-      // mount-time page right after the user-driven swap.
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('page', page.path);
+    if (page.history === 'replace') window.history.replaceState({}, '', url.toString());
+    else window.history.pushState({}, '', url.toString());
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }, [isolated, onPageChange]);
 
-  const handleNavigate = useCallback((path: string, navState?: Record<string, string>) => {
-    // Pattern-aware page matching: `/threads/abc` matches the declared
-    // `/threads/:id` (exact paths still match — the kernel's route resolution handles both).
-    // Route params merge into the target page's INIT payload downstream.
-    // A static route outranks a `:param` sibling whatever the declaration order.
-    //
-    // `navState` is the navigate effect's second argument — `(navigate path
-    // { k: v } { crumb })`. It used to be dropped at this signature, so the
-    // runtime path delivered ONLY keys that happened to also be route params
-    // while the compiled path merged the whole object (codegen emits
-    // `initPayload: useLocation().state`, merged as
-    // `{...routeParams, ...initPayload}` — orbital-shell-typescript
-    // backend/pages.rs + codegen/effect/client.rs). Explicit state wins over
-    // the pattern match, same precedence as the compiled merge.
-    if (isHostSignInRoute(path)) {
-      onSignIn?.(navState?.returnTo);
-      return;
-    }
+  // The page the kernel opened (EXEC-ENDPOINT-3), with the navigation whose mount the page paints.
+  const nav = usePortNavigation({
+    program: parsedSchema,
+    ...(initialPagePath !== undefined ? { path: initialPagePath } : {}),
+    credential: authority === 'pending' ? 'restoring' : authority === 'authenticated' ? 'held' : 'absent',
+    onPage: announce,
+    ...(onSignIn !== undefined ? { onSignIn } : {}),
+    ...(onUnmatchedNavigate !== undefined ? { onUnmatched: onUnmatchedNavigate } : {}),
+  });
+  const { shown, trail, onClient, navigate, navigateBack: handleNavigateBack, navLabel: postNavLabel, navItems: postNavItems, prefetch } = nav;
+  // The pointer reaching or pressing a link names its path to the kernel, which reads a lazy page's program ahead of the click (owner 2026-11-16).
+  const prefetchLinked = useCallback((event: React.PointerEvent) => {
+    if (lazyLoader === undefined || !(event.target instanceof Element)) return;
+    const href = event.target.closest('a[href]')?.getAttribute('href');
+    if (href?.startsWith('/')) prefetch(href);
+  }, [lazyLoader, prefetch]);
+
+  const handleNavigate = useCallback((path: string, params?: Record<string, string>, crumb?: string) => {
     if (isAbsoluteHref(path)) {
       window.open(path, isolated && /^https?:/i.test(path) ? '_blank' : '_self', 'noopener');
       return;
     }
-    const route = routeOf(path);
-    if (!route) {
-      if (notFoundEntry?.page.name) {
-        setLazyRoute(null);
-        setRouteParams({});
-        setCurrentPage(notFoundEntry.page.name);
-        announcePage(path);
-        return;
-      }
-      onUnmatchedNavigate?.(path);
-      return;
-    }
-    if (route.kind === 'lazy') {
-      setLazyRoute({ page: route.page, path });
-      announcePage(path);
-      return;
-    }
-    setLazyRoute(null);
-    const match: { page: { name?: string; path?: string } } = route.entry;
-    const params: Record<string, string> = { ...route.params, ...(navState ?? {}) };
-    navLog.debug('handleNavigate', () => ({
-      path,
-      matched: match?.page.name ?? null,
-      params,
-      navState: navState ? JSON.stringify(navState) : undefined,
-      availablePaths: pages.map((p) => p.page.path),
-    }));
-    if (match.page.name) {
-      setRouteParams(params);
-      setCurrentPage(match.page.name);
-      announcePage(path);
-    }
-  }, [pages, routeOf, notFoundEntry, announcePage, onUnmatchedNavigate, onSignIn, isolated]);
+    navLog.debug('navigate', () => ({ path, params: params ? JSON.stringify(params) : undefined, crumb }));
+    navigate(path, params, crumb);
+  }, [navigate, isolated]);
+  const handleLink = useCallback((path: string) => handleNavigate(path), [handleNavigate]);
 
-  const activePage = useMemo(() => {
-    const activePageName = currentPage ?? pages[0]?.page.name;
-    return pages.find((p) => p.page.name === activePageName)?.page;
-  }, [pages, currentPage]);
-  const handleAccessDenied = useCallback(
-    (signIn: string, returnTo: string) => handleNavigate(signIn, { returnTo }),
-    [handleNavigate],
-  );
+  // A lazy page's program is read when the kernel asks for it, by the file the kernel names (EXEC-LOAD-2).
+  const readLazy = useMemo(() => (lazyLoader === undefined ? undefined : async (file: string): Promise<LazyAnswer> => {
+    const loaded = await lazyLoader.load(file, schemaPath);
+    return loaded.success ? { kind: 'read', text: JSON.stringify(loaded.data.schema) } : { kind: 'unreadable', message: loaded.error };
+  }), [lazyLoader, schemaPath]);
+
+  const currentPage = shown?.page.page;
+  const routeParams = shown?.page.params;
+  const concreteCurrentPath = shown?.page.path ?? initialPagePath ?? '/';
+  const activePage = useMemo(() => pages.find((p) => p.page.name === currentPage)?.page, [pages, currentPage]);
+  const currentPagePath = activePage?.path ?? concreteCurrentPath;
   const site = parsedSchema?.site;
   const locales = parsedSchema?.locales;
   // The head a build stamped on the page (routes.json's): applied as written, never recomputed here.
@@ -969,7 +774,7 @@ function OrbPreviewRouted({
       activePage.access !== undefined ||
       activePage.indexing !== undefined);
   usePageHead(
-    !isolated && !lazyRoute && declaresHead
+    !isolated && declaresHead
       ? {
           title: stampedHead?.title ?? activePage.title,
           description: stampedHead?.description ?? activePage.description,
@@ -984,22 +789,10 @@ function OrbPreviewRouted({
       : null,
   );
 
-  // Effect-facing navigate: stages the nav-stack crumb (when the navigate
-  // effect carried one) before the page switch; the provider's sync consumes
-  // it on arrival. Anchor clicks / navigatesTo keep plain handleNavigate.
-  const handleNavigateEffect = useCallback(
-    (path: string, params?: Record<string, string>, crumb?: string) => {
-      navStackRef.current?.beginNavigate(path, crumb);
-      setCrumbedNavigate(crumb !== undefined && crumb !== '' ? { path, crumb } : null);
-      handleNavigate(path, params);
-    },
-    [handleNavigate],
-  );
-
-  // navigate-back effect: pop the current orbital's stack.
-  const handleNavigateBack = useCallback(() => {
-    navStackRef.current?.back();
-  }, []);
+  // Intercept <a> clicks inside the preview to route through the kernel instead of causing real browser navigation. A
+  // sandbox intercepts every in-app link, even with one page, so a raw `<a href>` can never navigate the host.
+  const containerRef = useRef<HTMLDivElement>(null);
+  useInAppLinkInterceptor(containerRef, { enabled: pages.length > 1 || (parsedSchema?.lazyPages?.length ?? 0) > 0 || isolated, isolated, hostHrefBase, onPath: handleLink });
 
   if (!parseResult.ok) {
     return (
@@ -1011,81 +804,44 @@ function OrbPreviewRouted({
     );
   }
 
-  // Intercept <a> clicks inside the preview to route through handleNavigate
-  // instead of causing real browser navigation. A sandbox intercepts every
-  // in-app link, even with one page, so a raw `<a href>` can never navigate the host.
-  const containerRef = useRef<HTMLDivElement>(null);
-  useInAppLinkInterceptor(containerRef, { enabled: pages.length > 1 || isolated, isolated, hostHrefBase, onPath: handleNavigate });
-
-  // One registration per program, above the lazy switch: the server runs the lazy behaviors as part of it.
-  const routeLocale = useMemo(
-    () => routeLocaleValue(lazyRoute?.path ?? concreteCurrentPath, parsedSchema ?? undefined, locale),
-    [lazyRoute?.path, concreteCurrentPath, parsedSchema, locale],
+  const runner = (
+    <SchemaRunner
+      schema={parseResult.schema}
+      frame={frame}
+      serverUrl={serverUrl}
+      transport={transport}
+      getAccessToken={getAccessToken}
+      mockData={effectiveMockData}
+      pageName={currentPage}
+      routePath={concreteCurrentPath}
+      {...(routeParams !== undefined ? { routeParams } : {})}
+      {...(shown !== null ? { opened: shown.opened } : {})}
+      onClient={onClient}
+      {...(readLazy !== undefined ? { readLazy } : {})}
+      onNavigate={handleNavigate}
+      onNavigateBack={handleNavigateBack}
+      onLocalFallback={handleLocalFallback}
+      localFallbackTimeoutMs={localFallbackTimeoutMs}
+      themeOverride={themeOverride}
+    />
   );
-  const withBridge = (node: React.ReactElement): React.ReactElement => {
-    const bridged = (serverUrl || transport) && !isLazyPageOfRegisteredProgram ? (
-      <ServerBridgeProvider schema={parseResult.schema} serverUrl={serverUrl} transport={transport} getAccessToken={getAccessToken}>
-        {node}
-      </ServerBridgeProvider>
-    ) : node;
-    const ticked = <ClientTicksPausedContext.Provider value={paused}>{bridged}</ClientTicksPausedContext.Provider>;
-    const tapped = onTransition === undefined ? ticked : <TransitionTapContext.Provider value={onTransition}>{ticked}</TransitionTapContext.Provider>;
-    const formatted = <FormatLocale value={parsedSchema?.formatLocale}>{tapped}</FormatLocale>;
-    const localized = routeLocale === undefined ? formatted : <I18nProvider value={routeLocale}>{formatted}</I18nProvider>;
-    // A preview nested inside this one is its own program unless it is marked as this program's lazy page.
-    return (
-      <ProgramKernelContext.Provider value={programKernel}>
-        <LazyPageOfRegisteredProgram.Provider value={false}>{localized}</LazyPageOfRegisteredProgram.Provider>
-      </ProgramKernelContext.Provider>
-    );
-  };
+  const bridged = serverUrl || transport ? (
+    <ServerBridgeProvider schema={parseResult.schema} serverUrl={serverUrl} transport={transport} getAccessToken={getAccessToken}>
+      {runner}
+    </ServerBridgeProvider>
+  ) : runner;
+  const ticked = <ClientTicksPausedContext.Provider value={paused}>{bridged}</ClientTicksPausedContext.Provider>;
+  const tapped = onTransition === undefined ? ticked : <TransitionTapContext.Provider value={onTransition}>{ticked}</TransitionTapContext.Provider>;
 
-  if (lazyRoute && (lazyLoad.status === 'error' || shownLazy !== null || !eagerShownRef.current)) {
-    return withBridge(
-      <Box ref={containerRef} className={`overflow-auto ${className ?? ''}`} style={{ height }} onPointerOver={prefetchLinkedLazy} onPointerDown={prefetchLinkedLazy}>
-        {lazyLoad.status === 'error' && <ErrorState data-testid="lazy-page-error" message={lazyLoad.error} />}
-        {lazyLoad.status !== 'error' && shownLazy === null && <PageOpening />}
-        {lazyLoad.status !== 'error' && shownLazy !== null && (
-          <BrowserStoreApp.Provider value={inheritedStoreApp ?? parsedSchema?.name ?? 'app'}>
-          <LazyPageOfRegisteredProgram.Provider value={true}>
-          <OrbPreview
-            key={shownLazy.page.orbRef}
-            schema={shownLazy.schema}
-            height="100%"
-            frame={frame}
-            className="border-0"
-            serverUrl={serverUrl}
-            transport={transport}
-            getAccessToken={getAccessToken}
-            initialPagePath={shownLazy.path}
-            authority={authority}
-            isolated={isolated}
-            fit={fit}
-            onPageChange={announcePage}
-            themeOverride={themeOverride}
-            lazyLoader={lazyLoader}
-            onUnmatchedNavigate={handleNavigate}
-          />
-          </LazyPageOfRegisteredProgram.Provider>
-          </BrowserStoreApp.Provider>
-        )}
-      </Box>
-    );
-  }
-
-  eagerShownRef.current = true;
-  return withBridge(
+  return (
     <Box
       ref={containerRef}
       className={`${fit ? 'overflow-hidden' : 'overflow-auto'} ${frame === 'page' ? '' : 'border border-[var(--color-border)] rounded-[var(--radius-md)]'} ${className ?? ''}`}
       style={{ height }}
-      onPointerOver={prefetchLinkedLazy}
-      onPointerDown={prefetchLinkedLazy}
+      onPointerOver={prefetchLinked}
+      onPointerDown={prefetchLinked}
     >
-      {/* GAP-19: visible banner when the preview server bridge fell back to local execution.
-          The 5s timeout in TraitInitializer fires this when serverUrl was set but the
-          ServerBridge never connected. Without this, the user couldn't tell why state
-          wasn't persisting to the server. */}
+      {/* GAP-19: visible banner when the preview server bridge fell back to local execution. */}
       {localFallback && (
         <Box className="px-3 py-2 bg-[var(--color-warning)] bg-opacity-10 border-b border-[var(--color-warning)] flex items-center gap-2">
           <Typography variant="caption" className="text-[var(--color-warning-foreground)] flex-1">
@@ -1095,67 +851,17 @@ function OrbPreviewRouted({
       )}
       {inHostRouter ? <HostHrefBaseProbe onBase={setHostHrefBase} /> : null}
       <CurrentPagePathProvider value={currentPagePath}>
-        <NavStackProvider
-          pages={navPages}
-          currentPath={concreteCurrentPath}
-          navigate={handleNavigate}
-          storageKey={`almadar:navstack:${parseResult.schema.name ?? 'preview'}`}
-        >
-        <NavStackRefBridge apiRef={navStackRef} />
-        <OrbitalProvider initialData={effectiveMockData} skipTheme verification isolated={isolated}>
-          {onSignOut !== undefined && <SignOutHost onSignOut={onSignOut} />}
-          {onSignInAsk !== undefined && <SignInHost onSignInAsk={onSignInAsk} />}
-          {onConsentAsk !== undefined && <ConsentHost onConsentAsk={onConsentAsk} />}
-          <UISlotProvider>
-            <PageAccessHost
-              access={activePage?.access}
-              authority={authority}
-              signIn={parseResult.schema.site?.signIn}
-              path={concreteCurrentPath}
-              onDenied={handleAccessDenied}
-            >
-              {fit ? (
-                <FitToBox mode={fit === 'content' ? 'content' : 'box'}>
-                  <SchemaRunner
-                    schema={parseResult.schema}
-                    frame={frame}
-                    serverUrl={serverUrl}
-                    transport={transport}
-                    getAccessToken={getAccessToken}
-                    mockData={effectiveMockData}
-                    pageName={currentPage}
-                    routePath={concreteCurrentPath}
-                    {...(openedCrumb !== undefined ? { crumb: openedCrumb } : {})}
-                    routeParams={routeParams}
-                    onNavigate={handleNavigateEffect}
-                    onNavigateBack={handleNavigateBack}
-                    onLocalFallback={handleLocalFallback}
-                    localFallbackTimeoutMs={localFallbackTimeoutMs}
-                    themeOverride={themeOverride}
-                  />
-                </FitToBox>
-              ) : (
-                <SchemaRunner
-                  schema={parseResult.schema}
-                  frame={frame}
-                  serverUrl={serverUrl}
-                  transport={transport}
-                  getAccessToken={getAccessToken}
-                  mockData={effectiveMockData}
-                  pageName={currentPage}
-                  routePath={concreteCurrentPath}
-                  {...(openedCrumb !== undefined ? { crumb: openedCrumb } : {})}
-                  routeParams={routeParams}
-                  onNavigate={handleNavigateEffect}
-                  onNavigateBack={handleNavigateBack}
-                  onLocalFallback={handleLocalFallback}
-                  localFallbackTimeoutMs={localFallbackTimeoutMs}
-                  themeOverride={themeOverride}
-                />
-              )}
-            </PageAccessHost>
-          </UISlotProvider>
-        </OrbitalProvider>
+        <NavStackProvider trail={trail} navigate={handleLink} back={handleNavigateBack} navLabel={postNavLabel} navItems={postNavItems}>
+          <OrbitalProvider initialData={effectiveMockData} skipTheme verification isolated={isolated}>
+            {onSignOut !== undefined && <SignOutHost onSignOut={onSignOut} />}
+            {onSignInAsk !== undefined && <SignInHost onSignInAsk={onSignInAsk} />}
+            {onConsentAsk !== undefined && <ConsentHost onConsentAsk={onConsentAsk} />}
+            <UISlotProvider>
+              <FormatLocale value={parsedSchema?.formatLocale}>
+                {fit ? <FitToBox mode={fit === 'content' ? 'content' : 'box'}>{tapped}</FitToBox> : tapped}
+              </FormatLocale>
+            </UISlotProvider>
+          </OrbitalProvider>
         </NavStackProvider>
       </CurrentPagePathProvider>
     </Box>

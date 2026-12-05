@@ -79,7 +79,6 @@ export * from './lib/iconFamily.js';
 export * from './lib/inlineText.js';
 export * from './lib/lucideIcons.js';
 export * from './lib/motion-tokens.js';
-export * from './lib/navStack.js';
 export * from './lib/pendingDispatch.js';
 export * from './lib/pressable.js';
 export * from './lib/render-eval.js';

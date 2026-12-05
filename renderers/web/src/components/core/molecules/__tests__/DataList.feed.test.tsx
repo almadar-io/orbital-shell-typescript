@@ -108,7 +108,7 @@ describe('DataList feed field hrefField', () => {
   const renderFeed = (rows: ReadonlyArray<Record<string, string>>, urls: string[], fieldDefs: typeof linkFields) =>
     render(
       <EventBusProvider>
-        <NavStackProvider pages={[]} currentPath="/" navigate={(url) => { urls.push(url); }}>
+        <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={(url) => { urls.push(url); }}>
           <DataList entity={rows} variant="feed" fields={fieldDefs} senderField="sender" senderLabelField="senderName" />
         </NavStackProvider>
       </EventBusProvider>,
