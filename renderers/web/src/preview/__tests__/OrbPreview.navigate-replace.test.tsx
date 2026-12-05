@@ -45,7 +45,44 @@ function app(navigate: unknown[]): OrbitalSchema {
 
 afterEach(() => vi.restoreAllMocks());
 
+function Host({ schema, start, onChange }: { schema: OrbitalSchema; start: string; onChange: (path: string, replace?: boolean) => void }): React.ReactElement {
+  const [path, setPath] = React.useState(start);
+  return (
+    <MemoryRouter>
+      <button onClick={() => setPath('/board')}>host back</button>
+      <OrbPreview
+        schema={schema}
+        initialPagePath={path}
+        onPageChange={(next, replace) => {
+          onChange(next, replace);
+          setPath(next);
+        }}
+      />
+    </MemoryRouter>
+  );
+}
+
 describe('navigate replace', () => {
+  // The INIT carries the navigate effect, so a second INIT would announce again: one announcement means no echo re-ran the page.
+  it.skipIf(!process.env.ALMADAR_KERNEL_DIR)('the host echoing the replaced path does not re-run the page', async () => {
+    const changes: Array<[string, boolean | undefined]> = [];
+    render(<Host schema={app(['navigate', '?open=task:t1', null, { replace: true }])} start="/board" onChange={(p, r) => changes.push([p, r])} />);
+    expect(await screen.findByText('Board page')).toBeTruthy();
+    await vi.waitFor(() => expect(changes.length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(changes).toEqual([['/board?open=task:t1', true]]);
+    expect(screen.queryByText('Other page')).toBeNull();
+  });
+
+  it('control: a host path change that no replace announced still switches the page', async () => {
+    const changes: Array<[string, boolean | undefined]> = [];
+    render(<Host schema={app(['navigate', '/other'])} start="/board" onChange={(p, r) => changes.push([p, r])} />);
+    expect(await screen.findByText('Other page')).toBeTruthy();
+    expect(changes[0]).toEqual(['/other', undefined]);
+    screen.getByText('host back').click();
+    expect(await screen.findByText('Other page')).toBeTruthy();
+  });
+
   // Needs a kernel carrying `replace` on the wire: run with ALMADAR_KERNEL_DIR set to a fresh orbital-wasm build.
   it.skipIf(!process.env.ALMADAR_KERNEL_DIR)('rewrites the address in place and keeps the page mounted', async () => {
     const push = vi.spyOn(window.history, 'pushState');

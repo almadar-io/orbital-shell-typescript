@@ -594,6 +594,17 @@ type RouteHit<P> =
   | { kind: 'lazy'; page: LazyPage; params: Record<string, string> };
 
 /** Same keys with the same string values. */
+function samePath(a: string, b: string): boolean {
+  const decode = (value: string): string => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
+  return decode(a) === decode(b);
+}
+
 function sameRecord(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): boolean {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
@@ -829,9 +840,14 @@ export function OrbPreview({
   // guard skipped the undefined case, leaving the prior page rendered stale
   // (or empty) after back/forward.
   const prevInitialPagePathRef = useRef(initialPagePath);
+  const replacedPathRef = useRef<string | null>(null);
   useEffect(() => {
     if (prevInitialPagePathRef.current !== initialPagePath) {
       prevInitialPagePathRef.current = initialPagePath;
+      // The host's echo of a replace navigation (EXEC-ENDPOINT-7): the address already changed in place, the page stays as it is.
+      const replaced = replacedPathRef.current;
+      replacedPathRef.current = null;
+      if (replaced !== null && initialPagePath !== undefined && samePath(replaced, initialPagePath)) return;
       // The host echoes the path of a page this preview just opened: keep the same state so nothing re-mounts.
       const nextParams = initialPageMatch?.params ?? {};
       const nextLazy = initialRoute?.kind === 'lazy' && initialPagePath ? { page: initialRoute.page, path: initialPagePath } : null;
@@ -885,6 +901,7 @@ export function OrbPreview({
   // A sandboxed preview navigates in memory only — the host page's URL and
   // history belong to the host.
   const announcePage = useCallback((path: string, replace?: boolean) => {
+    replacedPathRef.current = replace === true ? path : null;
     if (onPageChange) {
       onPageChange(path, replace);
     } else if (!isolated && typeof window !== 'undefined') {

@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
-import { documentFiles, sitemap, robots, scenesReady, readySnapshot } from './prerender-lib.mjs';
+import { documentFiles, sitemap, robots, scenesReady, readySnapshot, leaksLocalOrigin } from './prerender-lib.mjs';
 import { APP_SHELL } from './route-documents.mjs';
 
 const { values } = parseArgs({
@@ -60,6 +60,7 @@ for (const route of routes) {
   if (!laidOut) failures.push(`${route.path}: a scene canvas never said its program laid it out (data-orb-ready)`);
   if (errors.length > 0) failures.push(`${route.path}: ${errors.join(' | ')}`);
   const html = await page.evaluate(readySnapshot);
+  if (leaksLocalOrigin(html, local)) failures.push(`${route.path}: the written page names the prerender server ${local}`);
   for (const file of files) rendered.set(file, html);
   await page.close();
 }

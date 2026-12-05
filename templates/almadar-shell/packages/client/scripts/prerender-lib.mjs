@@ -28,3 +28,8 @@ export function readySnapshot() {
   root.querySelector('#ui-slot-portal-root')?.setAttribute('data-orb-prerendered', '');
   return '<!DOCTYPE html>' + root.outerHTML;
 }
+
+/** A written document must never name the prerender server: a public page that loads from 127.0.0.1 asks the visitor for local network access. */
+export function leaksLocalOrigin(html, localOrigin) {
+  return html.includes(localOrigin);
+}

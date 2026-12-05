@@ -40,9 +40,13 @@ async function boot(): Promise<void> {
  * its theme tokens on mount (a canvas reads them once) and would read none before the sheet applies.
  */
 function linkThemes(): Promise<void> {
+  // Root-relative, so a prerendered page keeps the address of the origin that serves it, never the prerender server's.
+  const href = '/themes.css';
+  const prerendered = document.head.querySelector<HTMLLinkElement>(`link[rel="stylesheet"][href="${href}"]`);
+  if (prerendered?.sheet) return Promise.resolve();
   const themes = document.createElement('link');
   themes.rel = 'stylesheet';
-  themes.href = `${APP_ROOT}themes.css`;
+  themes.setAttribute('href', href);
   const settledSheet = new Promise<void>((resolve) => {
     themes.addEventListener('load', () => resolve());
     themes.addEventListener('error', () => {
