@@ -8,6 +8,8 @@ import type { OrbitalSchema } from '@almadar/core';
 import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type LegReply } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
 import { useCircuitKernel } from '../../src/hooks/circuit/useCircuitKernel';
+import { usePortNavigation } from '../../src/hooks/usePortNavigation';
+import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
 import { usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import { useEntityBindingSource } from '../../src/hooks/circuit/useEntityBindingSource';
 import type { KernelClock } from '../../src/lib/kernel-frames';
@@ -456,6 +458,28 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
   const settle = async (frames: ReturnType<typeof clock>): Promise<void> => {
     for (let i = 0; i < 500 && frames.pending() === 0; i++) await act(async () => { await Promise.resolve(); });
   };
+
+  it('opens the page the address names when the browser goes back, posting a location', async () => {
+    const frames = clock();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()} clock={frames.clock}>{children}</KernelEngineProvider>
+    );
+    const orbs = rivalOrbitals();
+    let address = '/';
+    const { result } = renderHook(() => {
+      const nav = usePortNavigation({ program: orbs, path: '/', credential: 'absent', readAddress: () => address });
+      const machine = useTraitStateMachine(stubSlots(), {
+        stamp: TEST_STAMP, orbitals: orbs, onClient: nav.onClient,
+        ...(nav.shown !== null ? { page: nav.shown.page.page, routePath: nav.shown.page.path, initPayload: nav.shown.page.params, opened: nav.shown.opened } : { routePath: '/' }),
+      });
+      return { nav, machine };
+    }, { wrapper });
+    await waitFor(() => expect(result.current.nav.shown?.page.path).toBe('/'));
+    address = '/both';
+    await act(async () => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    await waitFor(() => expect(result.current.nav.shown?.page.path).toBe('/both'));
+    expect(result.current.nav.shown?.page.history).toBe('keep');
+  });
 
   it('a frame before any mount seed ticks no unmounted trait', async () => {
     const frames = clock();

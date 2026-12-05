@@ -31,7 +31,7 @@ describe('G-ORBITAL-SHELL-TYPESCRIPT-107 red: access is the kernel verdict', () 
     expect(existsSync(src('providers/PageAccessHost.tsx'))).toBe(false);
   });
 
-  it.fails('UserContext evaluates no role or permission', () => {
+  it('UserContext evaluates no role or permission', () => {
     expect(text('providers/UserContext.tsx')).not.toMatch(/hasPermission|hasAnyRole|hasAllPermissions|hasRole/);
   });
 });

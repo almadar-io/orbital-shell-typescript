@@ -705,6 +705,7 @@ function OrbPreviewRouted({
   }, [parsedSchema]);
 
   // The host's address follows the step the kernel answered; a sandboxed preview keeps the host page's own history.
+  const announcing = useRef(false);
   const announce = useCallback((page: PageOut) => {
     if (page.history === 'keep') return;
     if (onPageChange) {
@@ -720,8 +721,16 @@ function OrbPreviewRouted({
     url.searchParams.set('page', page.path);
     if (page.history === 'replace') window.history.replaceState({}, '', url.toString());
     else window.history.pushState({}, '', url.toString());
+    announcing.current = true;
     window.dispatchEvent(new PopStateEvent('popstate'));
+    announcing.current = false;
   }, [isolated, onPageChange]);
+  // Back and forward move the address this preview writes; its own popstate above is not one of them.
+  const readAddress = useCallback(
+    () => (announcing.current ? undefined : new URL(window.location.href).searchParams.get('page') ?? undefined),
+    [],
+  );
+  const ownsAddress = onPageChange === undefined && !isolated && typeof window !== 'undefined';
 
   // The page the kernel opened (EXEC-ENDPOINT-3), with the navigation whose mount the page paints.
   const nav = usePortNavigation({
@@ -729,6 +738,7 @@ function OrbPreviewRouted({
     ...(initialPagePath !== undefined ? { path: initialPagePath } : {}),
     credential: authority === 'pending' ? 'restoring' : authority === 'authenticated' ? 'held' : 'absent',
     onPage: announce,
+    ...(ownsAddress ? { readAddress } : {}),
     ...(onSignIn !== undefined ? { onSignIn } : {}),
     ...(onUnmatchedNavigate !== undefined ? { onUnmatched: onUnmatchedNavigate } : {}),
   });

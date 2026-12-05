@@ -20,6 +20,8 @@ export interface PortNavigationOptions {
   onPage?: (page: PageOut) => void;
   /** The kernel opened the host's own sign-in screen, with the path to return to. */
   onSignIn?: (returnTo: string | undefined) => void;
+  /** Set only by a host that owns the browser address: reads the path the address now names; each `popstate` posts it as a location. */
+  readAddress?: () => string | undefined;
   /** A path no page and no not-found page answers. */
   onUnmatched?: (path: string) => void;
 }
@@ -98,6 +100,18 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
     if (!first && path === shownPath.current) return;
     follow((clientRef.current ?? client).open(path === undefined ? { kind: 'start' } : { kind: 'location', path }));
   }, [client, path, follow]);
+
+  const owned = options.readAddress !== undefined;
+  useEffect(() => {
+    if (!owned || client === null) return;
+    const onPopState = () => {
+      const address = hooks.current.readAddress?.();
+      if (address === undefined) return;
+      follow((clientRef.current ?? client).open({ kind: 'location', path: address }));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [owned, client, follow]);
 
   const navigate = useCallback((to: string, params?: Record<string, string>, crumb?: string) => {
     const current = clientRef.current;

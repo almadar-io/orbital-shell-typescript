@@ -13,9 +13,7 @@
  * </UserProvider>
  *
  * // In components - access via hook
- * const { user, hasRole, hasPermission } = useUser();
- * if (hasRole('admin')) { ... }
- * if (hasPermission('delete')) { ... }
+ * const { user } = useUser();
  * ```
  *
  * @packageDocumentation
@@ -43,14 +41,6 @@ export interface UserContextValue {
   user: UserData | null;
   /** Check if user is logged in */
   isLoggedIn: boolean;
-  /** Check if user has a specific role */
-  hasRole: (role: string) => boolean;
-  /** Check if user has a specific permission */
-  hasPermission: (permission: string) => boolean;
-  /** Check if user has any of the specified roles */
-  hasAnyRole: (roles: string[]) => boolean;
-  /** Check if user has all of the specified permissions */
-  hasAllPermissions: (permissions: string[]) => boolean;
   /** Get a user field by path (for @user.field bindings) */
   getUserField: (path: string) => FieldValue | undefined;
 }
@@ -75,48 +65,12 @@ export interface UserProviderProps {
 /**
  * Provider component that provides user context to the application.
  *
- * Provides RBAC helpers and field access for @user bindings.
+ * Provides field access for @user bindings.
  */
 export function UserProvider({
   user = null,
   children,
 }: UserProviderProps): React.ReactElement {
-  // Role check helper
-  const hasRole = useCallback(
-    (role: string): boolean => {
-      if (!user) return role === 'anonymous';
-      return user.role === role;
-    },
-    [user]
-  );
-
-  // Permission check helper
-  const hasPermission = useCallback(
-    (permission: string): boolean => {
-      if (!user) return false;
-      return user.permissions?.includes(permission) ?? false;
-    },
-    [user]
-  );
-
-  // Multiple role check
-  const hasAnyRole = useCallback(
-    (roles: string[]): boolean => {
-      if (!user) return roles.includes('anonymous');
-      return user.role ? roles.includes(user.role) : false;
-    },
-    [user]
-  );
-
-  // Multiple permission check
-  const hasAllPermissions = useCallback(
-    (permissions: string[]): boolean => {
-      if (!user || !user.permissions) return false;
-      return permissions.every((p) => user.permissions?.includes(p));
-    },
-    [user]
-  );
-
   // Field access for @user.field bindings
   const getUserField = useCallback(
     (path: string): FieldValue | undefined => {
@@ -147,13 +101,9 @@ export function UserProvider({
     () => ({
       user,
       isLoggedIn: user !== null,
-      hasRole,
-      hasPermission,
-      hasAnyRole,
-      hasAllPermissions,
       getUserField,
     }),
-    [user, hasRole, hasPermission, hasAnyRole, hasAllPermissions, getUserField]
+    [user, getUserField]
   );
 
   return <UserContext.Provider value={contextValue}>{children}</UserContext.Provider>;
@@ -171,11 +121,7 @@ export function UserProvider({
  * @example
  * ```tsx
  * function AdminPanel() {
- *   const { user, hasRole, hasPermission } = useUser();
- *
- *   if (!hasRole('admin') && !hasPermission('admin:access')) {
- *     return <AccessDenied />;
- *   }
+ *   const { user } = useUser();
  *
  *   return <div>Welcome, {user?.name}</div>;
  * }
@@ -189,37 +135,11 @@ export function useUser(): UserContextValue {
     return {
       user: null,
       isLoggedIn: false,
-      hasRole: (role) => role === 'anonymous',
-      hasPermission: () => false,
-      hasAnyRole: (roles) => roles.includes('anonymous'),
-      hasAllPermissions: () => false,
       getUserField: (): FieldValue | undefined => undefined,
     };
   }
 
   return context;
-}
-
-// ============================================================================
-// Utility Hooks
-// ============================================================================
-
-/**
- * Hook to check if user has a specific role.
- * Convenience wrapper around useUser().hasRole().
- */
-export function useHasRole(role: string): boolean {
-  const { hasRole } = useUser();
-  return hasRole(role);
-}
-
-/**
- * Hook to check if user has a specific permission.
- * Convenience wrapper around useUser().hasPermission().
- */
-export function useHasPermission(permission: string): boolean {
-  const { hasPermission } = useUser();
-  return hasPermission(permission);
 }
 
 /**
