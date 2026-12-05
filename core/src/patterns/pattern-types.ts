@@ -2133,6 +2133,7 @@ export interface PatternPropsMap {
     notifications?: unknown[] | string | SExpr;
     notificationClickEvent?: string | SExpr;
     notificationItemEvent?: string | SExpr;
+    notificationPopover?: boolean | string | SExpr;
     onNotificationClick?: ((...args: never[]) => unknown) | string | SExpr;
     showThemeToggle?: boolean | string | SExpr;
     sidebarFooter?: unknown | string | SExpr;

@@ -72,7 +72,7 @@ export function connectAppAuth(): Promise<BrowserAuth | null> {
       if (auth !== null && emulatorHost) {
         window.__almadarAuth = {
           signInWithCustomToken: async (customToken) => (await auth.signInWithCustomToken(customToken)).uid,
-          currentUid: () => auth.currentUid(),
+          currentUid: async () => (await auth.currentUser())?.uid ?? null,
         };
       }
       return auth;

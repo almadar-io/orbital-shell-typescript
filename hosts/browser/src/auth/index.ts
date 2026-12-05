@@ -51,7 +51,8 @@ export interface SignedInUser {
 export interface BrowserAuth {
   /** The Firebase auth object, or null when the surface signs in on our issuer. */
   readonly auth: Auth | null;
-  currentUid(): Promise<string | null>;
+  /** Who is signed in, read once a saved session is restored; null when nobody is. */
+  currentUser(): Promise<SignedInUser | null>;
   signInWithCustomToken(customToken: string): Promise<SignedInUser>;
   signInWithEmail(email: string, password: string): Promise<SignedInUser>;
   signUpWithEmail(email: string, password: string, displayName?: string): Promise<SignedInUser>;
@@ -131,9 +132,9 @@ export async function connectAuth(config: BrowserAuthConfig): Promise<BrowserAut
   await setPersistence(auth, config.persistence === 'memory' ? inMemoryPersistence : browserLocalPersistence);
   return {
     auth,
-    async currentUid() {
+    async currentUser() {
       await auth.authStateReady();
-      return auth.currentUser?.uid ?? null;
+      return auth.currentUser ? signedIn(auth.currentUser) : null;
     },
     async signInWithCustomToken(customToken) {
       return signedIn((await signInWithCustomToken(auth, customToken)).user);

@@ -34316,6 +34316,13 @@
             }
           ]
         },
+        "notificationPopover": {
+          "types": [
+            "boolean"
+          ],
+          "description": "The bell opens a dropdown of the notifications (default `true`); `false` makes it a plain button that only emits `UI:{notificationClickEvent}`.",
+          "default": true
+        },
         "onNotificationClick": {
           "types": [
             "function"

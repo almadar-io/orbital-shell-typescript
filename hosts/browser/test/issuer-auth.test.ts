@@ -38,7 +38,7 @@ describe('issuer sign-in endpoints', () => {
     expect(signed.uid).toBe('u1');
     expect(signed.claims.aud).toBe('kflow');
     expect(await auth.idToken()).toBe(answer(1).idToken);
-    expect(await auth.currentUid()).toBe('u1');
+    expect((await auth.currentUser())?.uid).toBe('u1');
   });
 
   it('password sign-in and sign-up post their bodies; sign-up carries the name', async () => {
@@ -55,7 +55,7 @@ describe('issuer sign-in endpoints', () => {
     const auth = h.make();
     await expect(auth.signInWithEmail('a@b.c', 'x')).rejects.toMatchObject({ code: 'auth/invalid-credential' });
     await expect(auth.signInWithEmail('a@b.c', 'x')).rejects.toMatchObject({ code: 'auth/password-reset-required' });
-    expect(await auth.currentUid()).toBeNull();
+    expect(await auth.currentUser()).toBeNull();
   });
 
   it('a declared issuer error reads as a sentence a person can act on', async () => {
@@ -101,7 +101,7 @@ describe('issuer sign-in endpoints', () => {
     const auth = h.make();
     await auth.completePasswordSet('a@b.c', 'https://app.test/p?authCode=c9&email=a%40b.c&set=1', 'new-pw');
     expect(h.calls[0]).toEqual({ path: '/v1/password/set', body: { app: 'kflow', email: 'a@b.c', code: 'c9', password: 'new-pw' } });
-    expect(await auth.currentUid()).toBe('u1');
+    expect((await auth.currentUser())?.uid).toBe('u1');
   });
 
   it('a rejected link code is auth/invalid-action-code', async () => {
@@ -115,11 +115,11 @@ describe('issuer sign-in endpoints', () => {
     const cred = await auth.googleCredential();
     expect(cred.idToken).toBe(answer(1).idToken);
     expect(h.calls[1]).toEqual({ path: '/v1/sign-out', body: { refreshToken: 'r1' } });
-    expect(await auth.currentUid()).toBeNull();
+    expect(await auth.currentUser()).toBeNull();
     const device = await auth.googleDeviceCredential();
     expect(device.refreshToken).toBe('r2');
     expect(h.calls).toHaveLength(3);
-    expect(await auth.currentUid()).toBeNull();
+    expect(await auth.currentUser()).toBeNull();
   });
 
   it('sign-out clears the session and posts the refresh token', async () => {
@@ -167,7 +167,7 @@ describe('issuer session lifetime', () => {
     await auth.signInWithEmail('a@b.c', 'pw');
     h.clock.t += 3_600_000;
     expect(await auth.idToken()).toBeUndefined();
-    expect(await auth.currentUid()).toBeNull();
+    expect(await auth.currentUser()).toBeNull();
     expect(h.store.size).toBe(0);
     expect(seen).toContain('u1');
     expect(seen.at(-1)).toBeNull();
@@ -179,7 +179,7 @@ describe('issuer session lifetime', () => {
     await auth.signInWithEmail('a@b.c', 'pw');
     h.clock.t += 3_600_000;
     await expect(auth.idToken()).rejects.toMatchObject({ code: 'auth/internal-error' });
-    expect(await auth.currentUid()).toBe('u1');
+    expect((await auth.currentUser())?.uid).toBe('u1');
   });
 
   it('restores a saved session after a reload and reports it to a new listener', async () => {
