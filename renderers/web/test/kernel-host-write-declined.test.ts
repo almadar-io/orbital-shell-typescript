@@ -4,7 +4,7 @@ import { WriteDeclinedError, type PersistenceAdapter, type RowWriteBatch } from 
 import { writeRows } from '@almadar/shell-runtime/kernel/host';
 
 const batch: RowWriteBatch = { ops: [{ kind: 'delete', entityType: 'Note', id: 'n1' }, { kind: 'delete', entityType: 'Note', id: 'n2' }], onFailure: 'atomic' };
-const request = { kind: 'writeRows' as const, batch };
+const request = { kind: 'writeRows' as const, batch, collections: { Note: 'notes' } };
 
 function declining(error: Error): PersistenceAdapter {
   return { ...untouchedPersistence(), writeBatch: async () => { throw error; } };

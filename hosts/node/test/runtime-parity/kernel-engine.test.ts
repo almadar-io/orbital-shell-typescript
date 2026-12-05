@@ -519,7 +519,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     });
 
     it('reading a missing row answers null, which the kernel reads as absent', async () => {
-      const answer = await answerRequest(ports(), { kind: 'readRow', entityType: 'N', id: 'zz' }, scope());
+      const answer = await answerRequest(ports(), { kind: 'readRow', entityType: 'N', collection: 'N', id: 'zz' }, scope());
       expect(answer).toEqual({ kind: 'row', result: { ok: null } });
     });
 
@@ -528,7 +528,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       failing.persistence.getById = async () => {
         throw new Error('backend down');
       };
-      const answer = await answerRequest(failing, { kind: 'readRow', entityType: 'N', id: 'a' }, scope());
+      const answer = await answerRequest(failing, { kind: 'readRow', entityType: 'N', collection: 'N', id: 'a' }, scope());
       expect(answer).toEqual({ kind: 'row', result: { error: 'backend down' } });
     });
 

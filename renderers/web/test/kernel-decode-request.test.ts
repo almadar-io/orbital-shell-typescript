@@ -8,14 +8,14 @@ const ref = { instance: 'i', orbital: 'O', trait: 'T' };
 
 /** One sample per wire kind; keyed by the generated union, so a kind the wire gains cannot go unsampled. */
 const SAMPLES: { readonly [K in IoRequestWire['kind']]: Extract<IoRequestWire, { kind: K }> } = {
-  readRow: { kind: 'readRow', entityType: 'E', id: '1' },
-  listRows: { kind: 'listRows', entityType: 'E' },
-  queryRows: { kind: 'queryRows', entityType: 'E', query: {}, project: 'rows' },
-  writeRows: { kind: 'writeRows', batch: { ops: [], onFailure: 'atomic' } },
-  commitRows: { kind: 'commitRows', rows: [{ entityType: 'E', id: '1', expected: null, write: { kind: 'put', row: { id: '1' } } }] },
-  createRow: { kind: 'createRow', entityType: 'E', data: { a: 1 } },
-  writeRow: { kind: 'writeRow', entityType: 'E', id: '1', data: { a: 1 } },
-  deleteRow: { kind: 'deleteRow', entityType: 'E', id: '1' },
+  readRow: { kind: 'readRow', entityType: 'E', collection: 'es', id: '1' },
+  listRows: { kind: 'listRows', entityType: 'E', collection: 'es' },
+  queryRows: { kind: 'queryRows', entityType: 'E', collection: 'es', query: {}, project: 'rows' },
+  writeRows: { kind: 'writeRows', batch: { ops: [], onFailure: 'atomic' }, collections: {} },
+  commitRows: { kind: 'commitRows', rows: [{ entityType: 'E', id: '1', expected: null, write: { kind: 'put', row: { id: '1' } } }], collections: { E: 'es' } },
+  createRow: { kind: 'createRow', entityType: 'E', collection: 'es', data: { a: 1 } },
+  writeRow: { kind: 'writeRow', entityType: 'E', collection: 'es', id: '1', data: { a: 1 } },
+  deleteRow: { kind: 'deleteRow', entityType: 'E', collection: 'es', id: '1' },
   callService: { kind: 'callService', service: 's', method: 'm', args: {}, key: 'k', site },
   cancelCall: { kind: 'cancelCall', key: 'k' },
   substrate: { kind: 'substrate', op: 'program/eval', args: [] },
@@ -71,7 +71,7 @@ describe('decodeRequest follows what the Rust deserializer accepts and produces'
   });
 
   it('rule 2: a field the type does not declare is dropped, as serde drops it', () => {
-    expect(decodeRequest({ kind: 'listRows', entityType: 'E', extra: 1 })).toEqual({ kind: 'listRows', entityType: 'E' });
+    expect(decodeRequest({ kind: 'listRows', entityType: 'E', collection: 'es', extra: 1 })).toEqual({ kind: 'listRows', entityType: 'E', collection: 'es' });
   });
 
   it('a missing Option decodes to its absence, and a null Option is absent too', () => {

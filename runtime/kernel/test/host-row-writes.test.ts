@@ -37,8 +37,8 @@ function ports(store: Map<string, Row>, calls: string[], opts: { failUpdate?: bo
 }
 
 const scope = { orbital: 'Main' };
-const write = { kind: 'writeRow' as const, entityType: 'Beat', id: 'r1', data: { n: 2 } };
-const create = { kind: 'createRow' as const, entityType: 'Beat', data: { id: 'r2', n: 3 } };
+const write = { kind: 'writeRow' as const, entityType: 'Beat', collection: 'beats', id: 'r1', data: { n: 2 } };
+const create = { kind: 'createRow' as const, entityType: 'Beat', collection: 'beats', data: { id: 'r2', n: 3 } };
 
 describe('row writes follow the kernel op', () => {
   it('answers a failed update as the error and never creates', async () => {

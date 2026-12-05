@@ -1237,35 +1237,42 @@ function rowData(value: JsonValue): EntityRow {
 
 /** A pushed-down query: the adapter runs it where the data lives; a decline leaves nothing read. */
 async function queryRows(persistence: PersistenceAdapter, request: Extract<IoRequestWire, { kind: 'queryRows' }>): Promise<IoAnswerWire> {
-  const { entityType, query, project } = request;
+  const { collection, query, project } = request;
   try {
     if (project === 'ids') {
       if (!persistence.queryIds) return { kind: 'queryUnsupported', reason: 'no-ids-capability' };
-      return { kind: 'idPage', result: { ok: await persistence.queryIds(entityType, query) } };
+      return { kind: 'idPage', result: { ok: await persistence.queryIds(collection, query) } };
     }
     if (!persistence.queryPage) return { kind: 'queryUnsupported', reason: 'no-query-capability' };
-    return { kind: 'page', result: { ok: await persistence.queryPage(entityType, query) } };
+    return { kind: 'page', result: { ok: await persistence.queryPage(collection, query) } };
   } catch (error) {
     if (error instanceof QueryDeclinedError) return { kind: 'queryUnsupported', reason: error.reason };
     return { kind: project === 'ids' ? 'idPage' : 'page', result: { error: failureMessage(error) } };
   }
 }
 
-/** Pushed-down writes: one op is a `writeWhere`, a run or a batch is a `writeBatch`. */
+/** The store the kernel named for `entityType` in a write ask (P-058 W19b-4): the adapter keys rows by it. */
+function storeNamed(collections: { [key in string]: string }, entityType: string): string {
+  const store = collections[entityType];
+  if (store === undefined) throw new Error(`the row ask names no store for ${entityType}`);
+  return store;
+}
+
 /** A compare-and-commit of rows the kernel decided (EXEC-STORE-5): the store applies them together or reports a conflict. */
 async function commitRows(persistence: PersistenceAdapter, request: Extract<IoRequestWire, { kind: 'commitRows' }>): Promise<IoAnswerWire> {
   if (!persistence.commitRows) return { kind: 'committed', result: { error: 'this store does not commit rows' } };
   try {
-    return { kind: 'committed', result: { ok: await persistence.commitRows(request.rows) } };
+    const rows = request.rows.map((row) => ({ ...row, entityType: storeNamed(request.collections, row.entityType) }));
+    return { kind: 'committed', result: { ok: await persistence.commitRows(rows) } };
   } catch (error) {
     return { kind: 'committed', result: { error: failureMessage(error) } };
   }
 }
 
 export async function writeRows(persistence: PersistenceAdapter, request: Extract<IoRequestWire, { kind: 'writeRows' }>): Promise<IoAnswerWire> {
-  const { batch } = request;
   try {
     if (!persistence.writeBatch) return { kind: 'writeUnsupported', reason: 'no-write-capability' };
+    const batch = { ...request.batch, ops: request.batch.ops.map((op) => ({ ...op, entityType: storeNamed(request.collections, op.entityType) })) };
     return { kind: 'wrote', result: { ok: await persistence.writeBatch(batch) } };
   } catch (error) {
     if (error instanceof WriteDeclinedError) return { kind: 'writeUnsupported', reason: error.reason };
@@ -1291,14 +1298,14 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
       return {
         kind: 'row',
         result: await settle(async () => {
-          const row = await persistence.getById(request.entityType, request.id);
+          const row = await persistence.getById(request.collection, request.id);
           return row;
         }),
       };
     case 'listRows':
       return {
         kind: 'rows',
-        result: await settle(async () => await persistence.list(request.entityType)),
+        result: await settle(async () => await persistence.list(request.collection)),
       };
     case 'queryRows':
       return queryRows(persistence, request);
@@ -1311,9 +1318,9 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
         kind: 'row',
         result: await settle(async () => {
           const data = rowData(request.data);
-          const { id } = await persistence.create(request.entityType, data);
-          const written = await persistence.getById(request.entityType, id);
-          if (written === null) throw new Error(`created ${request.entityType}:${id} but the store does not return it`);
+          const { id } = await persistence.create(request.collection, data);
+          const written = await persistence.getById(request.collection, id);
+          if (written === null) throw new Error(`created ${request.collection}:${id} but the store does not return it`);
           return written;
         }),
       };
@@ -1322,11 +1329,11 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
         kind: 'row',
         result: await settle(async () => {
           const data = rowData(request.data);
-          const existing = await persistence.getById(request.entityType, request.id);
-          if (existing === null) await persistence.create(request.entityType, { ...data, id: request.id });
-          else await persistence.update(request.entityType, request.id, { ...data, id: request.id });
-          const written = await persistence.getById(request.entityType, request.id);
-          if (written === null) throw new Error(`wrote ${request.entityType}:${request.id} but the store does not return it`);
+          const existing = await persistence.getById(request.collection, request.id);
+          if (existing === null) await persistence.create(request.collection, { ...data, id: request.id });
+          else await persistence.update(request.collection, request.id, { ...data, id: request.id });
+          const written = await persistence.getById(request.collection, request.id);
+          if (written === null) throw new Error(`wrote ${request.collection}:${request.id} but the store does not return it`);
           return written;
         }),
       };
@@ -1334,7 +1341,7 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
       return {
         kind: 'deleted',
         result: await settle(async () => {
-          await persistence.delete(request.entityType, request.id);
+          await persistence.delete(request.collection, request.id);
           return null;
         }),
       };

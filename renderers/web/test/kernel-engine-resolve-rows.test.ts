@@ -43,7 +43,7 @@ function scripted(log: string[], service = false): KernelModule {
     private tickets = 100;
     resolveRows(_ref: string, _clientId?: string): string {
       log.push('resolveRows');
-      return JSON.stringify({ status: 'await', flight: 7, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket' } }] });
+      return JSON.stringify({ status: 'await', flight: 7, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket', collection: 'Ticket' } }] });
     }
     resumeResolve(flight: number, repliesJson: string): string {
       log.push(`resumeResolve ${flight}`);
@@ -89,7 +89,7 @@ function scripted(log: string[], service = false): KernelModule {
       log.push(`start ${JSON.parse(request).event}`);
       this.held = true;
       if (service) return JSON.stringify({ status: 'await', flight: 1, requests: [{ id: 0, request: { kind: 'callService', service: 'test', method: 'again', args: {}, site: { orbital: 'Main', trait: 'Worker', followOn: false, emit: {} } } }] });
-      return JSON.stringify({ status: 'await', flight: 1, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket' } }] });
+      return JSON.stringify({ status: 'await', flight: 1, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket', collection: 'Ticket' } }] });
     }
     next(): string {
       const waiting = this.held ? undefined : this.queued.shift();
