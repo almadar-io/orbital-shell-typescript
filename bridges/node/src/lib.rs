@@ -10,6 +10,7 @@ use napi::{Env, JsFunction};
 use napi_derive::napi;
 use orbital_core::embed::wire::{CallSiteWire, Settled};
 use orbital_core::js_readable::to_js_readable_json;
+use orbital_core::runtime::kernel::schedule::Schedule;
 use orbital_core::runtime::os::{OsError, OsOp};
 use orbital_core::runtime::os_grants::{EnvSnapshot, OsAnchors};
 use orbital_core::runtime::os_host::completion::OsCompletionSink;
@@ -70,6 +71,7 @@ impl orbital_wasm::LazySource for DirLazySource {
 #[napi]
 pub struct Server {
     api: Slot<ServerHandle>,
+    schedule: std::sync::Mutex<Option<std::sync::Arc<Schedule>>>,
 }
 
 #[napi]
@@ -87,6 +89,7 @@ impl Server {
         };
         Ok(Self {
             api: Slot::new(handle.map_err(js)?),
+            schedule: std::sync::Mutex::new(None),
         })
     }
 
@@ -100,6 +103,7 @@ impl Server {
     pub fn fork(&self) -> napi::Result<Server> {
         Ok(Server {
             api: Slot::new(self.api.get().map_err(js)?.fork().map_err(js)?),
+            schedule: std::sync::Mutex::new(None),
         })
     }
 
@@ -113,6 +117,7 @@ impl Server {
                     .fork_program(&program_json)
                     .map_err(js)?,
             ),
+            schedule: std::sync::Mutex::new(None),
         })
     }
 
@@ -551,6 +556,34 @@ impl Server {
     #[napi]
     pub fn tick_paused(&self) -> napi::Result<bool> {
         Ok(self.api.get().map_err(js)?.api().tick_paused())
+    }
+
+    /// Record the order this server's processes start their messages (EXEC-CONC-2): the kernel follows a one-slot
+    /// picking schedule that runs free, the canonical schedule every host reports (host twins, G-CROSS-993).
+    #[napi]
+    pub fn record_schedule(&self) -> napi::Result<()> {
+        let schedule = Schedule::new();
+        schedule.pick_runnables();
+        schedule.run_free();
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .embedded()
+            .kernel()
+            .follow_schedule(schedule.clone(), "program");
+        *self.schedule.lock().map_err(js)? = Some(schedule);
+        Ok(())
+    }
+
+    /// The messages the processes started since `record_schedule`, in order, as `RecordedEntry` JSON.
+    #[napi]
+    pub fn recorded_schedule(&self) -> napi::Result<String> {
+        let held = self.schedule.lock().map_err(js)?;
+        let schedule = held
+            .as_ref()
+            .ok_or_else(|| js("recordSchedule was not called on this server"))?;
+        serde_json::to_string(&schedule.recorded()).map_err(js)
     }
 
     #[napi]

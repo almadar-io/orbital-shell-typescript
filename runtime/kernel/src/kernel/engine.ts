@@ -3,7 +3,7 @@
  * (`@almadar/kernel`, WebAssembly) decides every execution step; this host answers the I/O it asks for
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
-import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue } from '@almadar/core';
+import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
 import { decodeEventRequest, decodeEventResponse, type ProgramSurface } from '@almadar/core/kernel-wire';
 
 import { decodeAnswer, decodeWake, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, type KernelWake } from './decode.js';
@@ -18,6 +18,16 @@ export interface OpenedServer {
 
 function gpuServer(gpu: KernelGpuServerHandle): OpenedServer {
   return { handle: gpu, gpu };
+}
+
+/** The native add-on's server: it can record the order its processes start their messages. */
+interface ScheduleServerHandle extends KernelServerHandle {
+  recordSchedule(): void;
+  recordedSchedule(): string;
+}
+
+function recordsSchedule(handle: KernelServerHandle): handle is ScheduleServerHandle {
+  return 'recordSchedule' in handle && 'recordedSchedule' in handle;
 }
 
 /** A dispatch the host ran on its own, as the kernel's live item carries it. */
@@ -293,6 +303,23 @@ export class KernelEngine {
   /** How long after monotonic `nowMs` the host wakes the clock next; `undefined` while nothing is ever due. */
   nextWakeInMs(nowMs: number): number | undefined {
     return this.handle.nextWakeInMs(nowMs) ?? undefined;
+  }
+
+  /** Start recording the order the kernel's processes start their messages (EXEC-CONC-2): a one-slot picking schedule that runs free. Only the native add-on records; the wasm module refuses. */
+  recordSchedule(): void {
+    this.scheduleHandle().recordSchedule();
+  }
+
+  /** The messages the processes started since `recordSchedule`, in the order the kernel started them, as `RecordedEntry` (the host twins' `recordedEntry`). */
+  recordedSchedule(): JsonObject[] {
+    const entries: JsonValue = JSON.parse(this.scheduleHandle().recordedSchedule());
+    if (!Array.isArray(entries) || !entries.every(isJsonObject)) throw new Error(`recordedSchedule: the kernel answered a non-list of entries: ${JSON.stringify(entries)}`);
+    return entries;
+  }
+
+  private scheduleHandle(): ScheduleServerHandle {
+    if (!recordsSchedule(this.handle)) throw new Error('this kernel records no schedule: load the native add-on (ALMADAR_KERNEL_NODE)');
+    return this.handle;
   }
 
   /** The live items a request's response makes for the connection `clientId`: its persisted rows and the program-wide emits a browser listens to (EXEC-DIST-9). */

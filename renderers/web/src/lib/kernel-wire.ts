@@ -39,8 +39,6 @@ export interface KernelInstance {
   getState(traitName: string, entityId?: string): string;
   /** The page's locale `i18n/t` paints in when a dispatch names none; the program carries its own messages. */
   setViewerLocale(locale: string | undefined): void;
-  /** The host runs the listeners of every emit it marks `dispatched` (the JS runtime, `orbital-server`). */
-  setHostFansOut(fansOut: boolean): void;
   /** Carry each hop's `@entity` before and after it on the dispatch's transitions, for a verifier (EXEC-STEP-10). */
   setRecordEntityAfter(record: boolean): void;
   /** Carry each executed hop's effects on the dispatch's transitions, for a verifier or debugger; off by default (P-049). */
