@@ -39,8 +39,8 @@ describe('decodeProgress on a done response', () => {
     const nested = [
       { ...response, emittedEvents: [{ event: 5 }] },
       { ...response, emittedEvents: [{ event: 'X', source: { trait: 3 } }] },
-      { ...response, transitions: [{ trait: 'a', from: 'x', to: 'y', event: 'e', effects: [{ type: 1, args: [], status: 'executed' }] }] },
-      { ...response, transitions: [{ trait: 'a', from: 'x', to: 'y', event: 'e', effects: [{ type: 'set', args: [], status: 'maybe' }] }] },
+      { ...response, transitions: [{ trait: 'a', from: 'x', to: 'y', event: 'e', owner: 'session', crossing: false, effects: [{ type: 1, args: [], status: 'executed' }] }] },
+      { ...response, transitions: [{ trait: 'a', from: 'x', to: 'y', event: 'e', owner: 'session', crossing: false, effects: [{ type: 'set', args: [], status: 'maybe' }] }] },
       { ...response, clientEffectsByTrait: [{ traitName: 'a', effect: ['navigate', 5] }] },
       { ...response, clientEffectsByTrait: [{ traitName: 'a', effect: ['render-ui', 'main'] }] },
       { ...response, rejections: [{ code: 'not-a-code' }] },
@@ -61,7 +61,7 @@ describe('decodeProgress on a done response', () => {
         { traitName: 'a', effect: ['navigate', '/a'] },
         { traitName: 'a', effect: ['navigate-back'] },
       ],
-      transitions: [{ trait: 'a', from: 'x', to: 'y', event: 'e', guardResult: true, effects: [{ type: 'set', args: [1, 'a'], status: 'executed' }] }],
+      transitions: [{ trait: 'a', from: 'x', to: 'y', event: 'e', owner: 'session', crossing: false, guardResult: true, effects: [{ type: 'set', args: [1, 'a'], status: 'executed' }] }],
       rejections: [{ code: 'guard-rejected', trait: 'a' }],
       dataRefs: { Item: { entityType: 'Item', ids: ['1'], total: 1, query: { limit: 3 } } },
     };

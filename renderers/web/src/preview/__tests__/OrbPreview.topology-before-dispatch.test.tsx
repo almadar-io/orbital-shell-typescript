@@ -24,7 +24,7 @@ function schema(): OrbitalSchema {
     version: '1.0.0',
     orbitals: [{
       name: 'NoteOrbital',
-      entity: { name: 'Note', persistence: 'persistent', fields: [{ name: 'id', type: 'string' }, { name: 'title', type: 'string' }] },
+      entity: { name: 'Note', persistence: 'persistent', read_policy: true, fields: [{ name: 'id', type: 'string' }, { name: 'title', type: 'string' }] },
       traits: [{
         name: 'NoteList',
         linkedEntity: 'Note',

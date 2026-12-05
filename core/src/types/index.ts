@@ -168,6 +168,7 @@ export {
   isRuntimeEntity,
   isClientResident,
   storesRowsInBrowser,
+  entityStore,
   instancesForLocale,
   persistenceModeAllowsOverrides,
   isFieldValue,

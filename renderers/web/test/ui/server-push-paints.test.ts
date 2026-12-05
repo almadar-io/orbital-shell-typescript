@@ -364,8 +364,8 @@ describe('a host-run dispatch whose emit the host already delivered', () => {
 
 // The host lists the steps it ran (`transitions`). An optimistic listener on a page this view does not show is run
 // here only when that list shows the host did not run it (G-CROSS-768: The Orb's catalog command was started twice).
-const workerHop = { trait: 'Worker', from: 'idle', to: 'idle', event: 'TICKED', effects: [] };
-const relayHop = { trait: 'Relay', from: 'idle', to: 'idle', event: 'STEP', effects: [] };
+const workerHop = { trait: 'Worker', from: 'idle', to: 'idle', event: 'TICKED', owner: 'session', crossing: false, effects: [] };
+const relayHop = { trait: 'Relay', from: 'idle', to: 'idle', event: 'STEP', owner: 'session', crossing: false, effects: [] };
 
 describe('a host-run dispatch that lists the steps it ran', () => {
   it('runs no optimistic listener the list shows the host ran', async () => {

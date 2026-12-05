@@ -9,7 +9,7 @@ const response: EventResponse = {
   states: { T: 'running' },
   frames: { session: '$program', from: 0, to: 1, ops: [['clear'], ['put', 'T-frame', { n: 2 }]] },
   emittedEvents: [],
-  transitions: [{ trait: 'T', from: 'idle', to: 'running', event: 'GO', effects: [] }],
+  transitions: [{ trait: 'T', from: 'idle', to: 'running', event: 'GO', owner: 'session', crossing: false, effects: [] }],
 };
 
 const none = (): FrameDelta => ({ session: '$program', from: 0, to: 0, ops: [] });

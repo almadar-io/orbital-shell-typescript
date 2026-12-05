@@ -8,31 +8,31 @@ import { loadTestKernel } from '../../src/test-support/kernel-engine';
 
 const invoice: OrbitalEntity = { name: 'Invoice', persistence: 'persistent', collection: 'invoices', browser: true, fields: [{ name: 'id', type: 'string', required: true }] };
 const all: RowQuery = { offset: 0, limit: 10, total: 'exact' };
-const open = (name: string) => IndexedDbPersistence.open({ databaseName: name, entityTypes: ['Invoice'] });
+const open = (name: string) => IndexedDbPersistence.open({ databaseName: name, entityTypes: ['invoices'] });
 
 describe('persistedMemory', () => {
   it('serves queries from the kernel store, hydrated from the browser database, and persists writes across a reopen', async () => {
     const kernel = await loadTestKernel();
     const name = `pm-${Math.random()}`;
     const first = await open(name);
-    await first.create('Invoice', { id: 'a', client: 'Noor', amount: 5 });
+    await first.create('invoices', { id: 'a', client: 'Noor', amount: 5 });
     const store = await persistedMemory(kernel, first, [invoice]);
 
-    expect((await store.queryPage?.('Invoice', { ...all, filter: { kind: 'compare', field: 'amount', op: '>', value: 1 } }))?.rows).toHaveLength(1);
-    expect(store.queryCapabilities?.('Invoice')).toBeDefined();
-    await store.create('Invoice', { id: 'b', client: 'Bled', amount: 9 });
-    await store.update('Invoice', 'a', { client: 'Noor 2' });
-    await store.writeWhere?.({ kind: 'upsert', entityType: 'Invoice', data: { id: 'c', client: 'Koz', amount: 1 } });
-    await store.writeWhere?.({ kind: 'rekey', entityType: 'Invoice', id: 'c', newId: 'd' });
-    await store.delete('Invoice', 'b');
+    expect((await store.queryPage?.('invoices', { ...all, filter: { kind: 'compare', field: 'amount', op: '>', value: 1 } }))?.rows).toHaveLength(1);
+    expect(store.queryCapabilities?.('invoices')).toBeDefined();
+    await store.create('invoices', { id: 'b', client: 'Bled', amount: 9 });
+    await store.update('invoices', 'a', { client: 'Noor 2' });
+    await store.writeWhere?.({ kind: 'upsert', entityType: 'invoices', data: { id: 'c', client: 'Koz', amount: 1 } });
+    await store.writeWhere?.({ kind: 'rekey', entityType: 'invoices', id: 'c', newId: 'd' });
+    await store.delete('invoices', 'b');
     first.close();
 
     const second = await open(name);
-    const rows = await second.list('Invoice');
+    const rows = await second.list('invoices');
     expect(rows.map((row) => row.id).sort()).toEqual(['a', 'd']);
     expect(rows.find((row) => row.id === 'a')).toMatchObject({ client: 'Noor 2' });
     const reopened = await persistedMemory(kernel, second, [invoice]);
-    expect((await reopened.queryPage?.('Invoice', all))?.rows).toHaveLength(2);
+    expect((await reopened.queryPage?.('invoices', all))?.rows).toHaveLength(2);
     second.close();
   });
 
@@ -40,10 +40,10 @@ describe('persistedMemory', () => {
     const kernel = await loadTestKernel();
     const database = await open(`pm-${Math.random()}`);
     const store = await persistedMemory(kernel, database, [invoice]);
-    await store.writeWhere?.({ kind: 'create', entityType: 'Invoice', data: { id: 'a', client: 'one' } });
-    const outcome = await store.writeWhere?.({ kind: 'create', entityType: 'Invoice', data: { id: 'a', client: 'two' } });
+    await store.writeWhere?.({ kind: 'create', entityType: 'invoices', data: { id: 'a', client: 'one' } });
+    const outcome = await store.writeWhere?.({ kind: 'create', entityType: 'invoices', data: { id: 'a', client: 'two' } });
     expect(outcome?.kind).toBe('duplicate-id');
-    expect(await database.list('Invoice')).toMatchObject([{ id: 'a', client: 'one' }]);
+    expect(await database.list('invoices')).toMatchObject([{ id: 'a', client: 'one' }]);
     database.close();
   });
 
@@ -53,13 +53,13 @@ describe('persistedMemory', () => {
     const seeded: OrbitalEntity = { ...invoice, instances: [{ id: 'en-1', client: 'Noor' }], localeInstances: { ar: [{ id: 'ar-1', client: 'نور' }] } };
     const first = await open(name);
     const store = await persistedMemory(kernel, first, [seeded], 'ar');
-    expect((await store.list('Invoice')).map((row) => row.id)).toEqual(['ar-1']);
-    await store.delete('Invoice', 'ar-1');
+    expect((await store.list('invoices')).map((row) => row.id)).toEqual(['ar-1']);
+    await store.delete('invoices', 'ar-1');
     first.close();
 
     const second = await open(name);
     const again = await persistedMemory(kernel, second, [seeded], 'ar');
-    expect(await again.list('Invoice')).toEqual([]);
+    expect(await again.list('invoices')).toEqual([]);
     second.close();
   });
 });

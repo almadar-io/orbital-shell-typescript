@@ -4,7 +4,7 @@
  * residence-routed host both use it.
  */
 import type { BrowserTabPort, OnDeviceModelPorts, EventRequest, OrbitalSchema, PersistenceAdapter, RowQueryPage, RowSetRef } from '@almadar/core';
-import { inlineTraitRefs, orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
+import { entityStore, inlineTraitRefs, orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import type { EffectHandlers } from '../types.js';
 import { KernelEngine, evaluateOnKernel } from '../../kernel/engine.js';
 import type { KernelHostPorts } from '../../kernel/host.js';
@@ -44,7 +44,7 @@ export interface LocalKernelOptions {
 
 /** A local store's rows as the kernel holds them: browser-stored entities in `store`, every other entity in `memory` (a native `MemoryStore` adapter). */
 export function localStorePersistence(schema: OrbitalSchema, store: PersistenceAdapter, memory: PersistenceAdapter): PersistenceAdapter {
-  const browserStored = new Set(schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser).map((entity) => entity.name));
+  const browserStored = new Set(schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser).map(entityStore));
   return routeByEntity(browserStored, store, memory);
 }
 

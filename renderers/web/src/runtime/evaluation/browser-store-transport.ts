@@ -3,7 +3,7 @@
  * host (`useBrowserStore`) and compiled static clients both open it here.
  */
 import type { BrowserTabPort, EntityRow, MountSeed, OnDeviceModelPorts, OrbitalEntity, OrbitalDefinition, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
-import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
+import { entityStore, orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { SecretPorts } from '@almadar/shell-runtime/kernel/secret-ports';
@@ -28,24 +28,19 @@ export interface BrowserStore extends BrowserDatabase {
   close(): void;
 }
 
-/** The table an entity's rows live in: its declared collection, else its name (`EntitySource::entity_types`, `bind_program_rows`). */
-function tableOf(entity: OrbitalEntity): string {
-  return entity.collection ?? entity.name;
-}
-
 /**
  * Rows once filed under an entity's type name move into the entity's collection store. A type-named store that is also
  * some entity's collection already holds collection rows and stays. A row already in the collection store wins over its
  * old copy.
  */
 async function moveTypeStores(factory: IDBFactory, databaseName: string, entities: readonly OrbitalEntity[]): Promise<void> {
-  const collections = new Set(entities.map(tableOf));
+  const collections = new Set(entities.map(entityStore));
   const current = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = factory.open(databaseName);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
-  const stale = entities.filter((e) => tableOf(e) !== e.name && !collections.has(e.name) && current.objectStoreNames.contains(e.name));
+  const stale = entities.filter((e) => entityStore(e) !== e.name && !collections.has(e.name) && current.objectStoreNames.contains(e.name));
   const next = current.version + 1;
   current.close();
   if (stale.length === 0) return;
@@ -58,7 +53,7 @@ async function moveTypeStores(factory: IDBFactory, databaseName: string, entitie
       const moveOne = (index: number): void => {
         const entity = stale[index];
         if (entity === undefined) return;
-        const target = tableOf(entity);
+        const target = entityStore(entity);
         if (!db.objectStoreNames.contains(target)) db.createObjectStore(target, { keyPath: 'id' });
         const old = tx.objectStore(entity.name);
         const destination = tx.objectStore(target);
@@ -92,7 +87,7 @@ async function adoptDatabase(
   target: { list(table: string): Promise<EntityRow[]>; create(table: string, row: EntityRow): Promise<{ id: string }> },
 ): Promise<void> {
   await moveTypeStores(factory, formerName, entities);
-  const tables = [...new Set(entities.map(tableOf))];
+  const tables = [...new Set(entities.map(entityStore))];
   const former = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = factory.open(formerName);
     req.onsuccess = () => resolve(req.result);
@@ -136,7 +131,7 @@ export async function openBrowserStore(
   const idb = factory ?? globalThis.indexedDB;
   if (!idb) throw new Error('IndexedDbPersistence: this environment has no IndexedDB');
   await moveTypeStores(idb, databaseName, entities);
-  const tables = new Map(entities.map((e) => [e.name, tableOf(e)]));
+  const tables = new Map(entities.map((e) => [e.name, entityStore(e)]));
   const table = (entityType: string): string => tables.get(entityType) ?? entityType;
   const database = await IndexedDbPersistence.open({
     databaseName,

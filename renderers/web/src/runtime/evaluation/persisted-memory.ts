@@ -1,4 +1,4 @@
-import { instancesForLocale, type EntityRow, type OrbitalEntity, type PersistenceAdapter, RowWriteBatch, RowWriteOp, RowWriteOutcome } from '@almadar/core';
+import { entityStore, instancesForLocale, type EntityRow, type OrbitalEntity, type PersistenceAdapter, RowWriteBatch, RowWriteOp, RowWriteOutcome } from '@almadar/core';
 import type { ChangeRecord } from '@almadar/shell-browser/storage';
 import type { KernelModule } from '../../lib/kernel-wire.js';
 import { nativeMemoryPersistence } from './native-memory.js';
@@ -17,11 +17,12 @@ export async function persistedMemory(kernel: KernelModule, database: BrowserDat
   const memory = nativeMemoryPersistence(kernel);
   const firstVisit = (await database.changes()).length === 0;
   for (const entity of entities) {
+    const store = entityStore(entity);
     if (firstVisit) {
-      for (const row of instancesForLocale(entity, locale)) await database.create(entity.name, row);
+      for (const row of instancesForLocale(entity, locale)) await database.create(store, row);
     }
-    for (const row of await database.list(entity.name)) {
-      await memory.writeWhere({ kind: 'upsert', entityType: entity.name, data: row });
+    for (const row of await database.list(store)) {
+      await memory.writeWhere({ kind: 'upsert', entityType: store, data: row });
     }
   }
 

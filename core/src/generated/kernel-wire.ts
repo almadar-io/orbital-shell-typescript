@@ -1041,6 +1041,14 @@ paintsGuestViews: boolean, };
 
 export type TransitionHop = { trait: string, from: string, to: string, event: string, 
 /**
+ * The owner class the step ran on (`session`, `shared`, `row`), as `RuntimeKernel::outcome_owners` decides it.
+ */
+owner: string, 
+/**
+ * Whether the step ran on another owner than its dispatch's first step (EXEC-CONC-10).
+ */
+crossing: boolean, 
+/**
  * The arm that fired, by its position among the state's arms for the event (declaration order).
  */
 firedArm?: number, 
@@ -1997,7 +2005,7 @@ function checkTraitSnapshot(v: JsonValue | undefined): boolean {
 }
 
 function checkTransitionHop(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["to"] === 'string' && typeof v["event"] === 'string' && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && (v["guardResult"] === undefined || typeof v["guardResult"] === 'boolean') && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkHopEffect(e))) && (v["observed"] === undefined || checkHopObservation(v["observed"])));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["to"] === 'string' && typeof v["event"] === 'string' && typeof v["owner"] === 'string' && typeof v["crossing"] === 'boolean' && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && (v["guardResult"] === undefined || typeof v["guardResult"] === 'boolean') && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkHopEffect(e))) && (v["observed"] === undefined || checkHopObservation(v["observed"])));
 }
 
 function checkTransitionRejection(v: JsonValue | undefined): boolean {
@@ -2769,7 +2777,7 @@ function buildTraitSnapshot(v: JsonValue | undefined, p: string): TraitSnapshot 
 }
 
 function buildTransitionHop(v: JsonValue | undefined, p: string): TransitionHop {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "to": str(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), ...(r0["firedArm"] === undefined || r0["firedArm"] === null ? {} : { "firedArm": int(r0["firedArm"], p + '.firedArm', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["guardResult"] === undefined || r0["guardResult"] === null ? {} : { "guardResult": bool(r0["guardResult"], p + '.guardResult') }), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildHopEffect(e1, q1)), ...(r0["observed"] === undefined || r0["observed"] === null ? {} : { "observed": buildHopObservation(r0["observed"], p + '.observed') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "to": str(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), "owner": str(r0["owner"], p + '.owner'), "crossing": bool(r0["crossing"], p + '.crossing'), ...(r0["firedArm"] === undefined || r0["firedArm"] === null ? {} : { "firedArm": int(r0["firedArm"], p + '.firedArm', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["guardResult"] === undefined || r0["guardResult"] === null ? {} : { "guardResult": bool(r0["guardResult"], p + '.guardResult') }), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildHopEffect(e1, q1)), ...(r0["observed"] === undefined || r0["observed"] === null ? {} : { "observed": buildHopObservation(r0["observed"], p + '.observed') }) }));
 }
 
 function buildTransitionRejection(v: JsonValue | undefined, p: string): TransitionRejection {
