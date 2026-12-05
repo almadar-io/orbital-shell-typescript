@@ -46,5 +46,14 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     traitConfig: (traitName) => loaded?.traitConfig(traitName),
     traitSurface: (traitName) => loaded?.traitSurface(traitName),
     traceStream: (traits, onItem, cost) => hold((c) => c.traceStream(traits, onItem, cost)),
+    open: (message) => {
+      const inner = client.then((c) => c.open(message));
+      return { page: inner.then((opened) => opened.page), attach: (sink) => { void inner.then((opened) => opened.attach(sink)); } };
+    },
+    mountOpened: (opened, hooks) => client.then((c) => c.mountOpened(opened, hooks)),
+    onOpened: (listener) => hold((c) => c.onOpened(listener)),
+    navLabel: (label) => { void client.then((c) => c.navLabel(label)); },
+    navItems: (items) => { void client.then((c) => c.navItems(items)); },
+    onTrail: (listener) => hold((c) => c.onTrail(listener)),
   };
 }

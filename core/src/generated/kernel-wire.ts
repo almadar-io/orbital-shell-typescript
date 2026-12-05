@@ -125,7 +125,11 @@ callsitePayload?: EventPayload,
  */
 repaint?: RepaintReason, };
 
-export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "navigate", path: string, params?: EventPayload, crumb?: string, } | { "kind": "start" } | { "kind": "viewerChanged" } | { "kind": "back" } | { "kind": "location", path: string, } | { "kind": "lazyRead", ask: number, answer: LazyAnswer, } | { "kind": "emit", event: string, payload?: EventPayload, source?: BusEventSource, };
+export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, 
+/**
+ * The trails kept from [`ClientOut::KeepTrails`]: taken only while no page has opened.
+ */
+trails?: { [key in string]: Array<TrailEntry> }, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "navigate", path: string, params?: EventPayload, crumb?: string, } | { "kind": "start" } | { "kind": "viewerChanged" } | { "kind": "credential", credential: HostCredential, } | { "kind": "back" } | { "kind": "navigateBack" } | { "kind": "navLabel", label: string, } | { "kind": "navItems", items: Array<NavItem>, } | { "kind": "location", path: string, } | { "kind": "lazyRead", ask: number, answer: LazyAnswer, } | { "kind": "emit", event: string, payload?: EventPayload, source?: BusEventSource, };
 
 export type ClientOut = { "kind": "register" } | { "kind": "readLazy", ask: number, file: string, } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, } | { "kind": "awaiting", input: number, awaiting: Array<AwaitingTrait>, } | { "kind": "entered", input: number, seeds: Array<MountSeed>, left: Array<string>, } | { "kind": "page", input: number, path: string, page?: string, label?: string, params: EventPayload, notFound: boolean, 
 /**
@@ -135,11 +139,15 @@ hostSignIn: boolean, access: PageAccessVerdict, ancestors: Array<PageAncestor>, 
 /**
  * The traits of the page left behind that no longer run: the host clears what they painted.
  */
-left: Array<string>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
+left: Array<string>, 
+/**
+ * The open page's orbital trail, root first, the open page last; empty for a page no orbital owns.
+ */
+trail: Array<Crumb>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
 /**
  * Why a post failed, when one did: the host refused it, or no answer came.
  */
-cause?: FailedCause, item?: FeedFolded, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" } | { "kind": "keepIdentity", identity?: FrameIdentity, } | { "kind": "keepLocale", locale?: string, };
+cause?: FailedCause, item?: FeedFolded, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" } | { "kind": "keepIdentity", identity?: FrameIdentity, } | { "kind": "keepTrails", trails: { [key in string]: Array<TrailEntry> }, } | { "kind": "trail", input: number, trail: Array<Crumb>, } | { "kind": "keepLocale", locale?: string, };
 
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
@@ -150,6 +158,8 @@ export type CredentialGrantWire = { name: string, principal?: string, tokenEndpo
 export type CredentialKind = "admin";
 
 export type CredentialStanding = { connected: boolean, label?: string | null, };
+
+export type Crumb = { href: string, label: string, };
 
 export type DeliverRefusal = { kind: DeliverRefusalKind, id: string, };
 
@@ -452,6 +462,8 @@ export type HopObservation = { payload: JsonValue, entityBefore: JsonValue, enti
 
 export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, onMessage?: string, };
 
+export type HostCredential = "restoring" | "held" | "absent";
+
 export type HostDispatch = { orbitalName: string, request: EventRequest, response: EventResponse, };
 
 export type IndexRealization = "runtime" | "deploy" | "none";
@@ -551,6 +563,8 @@ export type MutationOpWire = "create" | "update" | "delete";
 
 export type MutationVerdictWire = { allowed: boolean, message?: string, };
 
+export type NavItem = { href: string, label: string, };
+
 export type NavigateOptions = { crumb?: string, };
 
 export type NetGrant = { target: string, kinds: Array<NetKind>, };
@@ -603,7 +617,11 @@ pattern?: string,
 /**
  * The resolved page's declared nav `@label`; absent when it declares none.
  */
-label?: string, notFound: boolean, mounts: Array<MountSeed>, embedded: Array<string>, embeddedBy: Array<string>, orbitalByTrait: { [key in string]: string }, linkedEntityByTrait: { [key in string]: string }, 
+label?: string, 
+/**
+ * The orbital that declares the resolved page; absent when no page resolved.
+ */
+orbital?: string, notFound: boolean, mounts: Array<MountSeed>, embedded: Array<string>, embeddedBy: Array<string>, orbitalByTrait: { [key in string]: string }, linkedEntityByTrait: { [key in string]: string }, 
 /**
  * The traits the page binds: its own, then the ones it embeds.
  */
@@ -1033,6 +1051,16 @@ export type TabStyle = { property: string, value: string, };
 export type TokenParam = { name: string, value: string, };
 
 export type TraceEffectsWire = { effects: Array<EffectTraceWire>, emitted: Array<EmittedEffectWire>, writes: Array<EntityWriteWire>, entity: JsonValue, };
+
+export type TrailEntry = { href: string, page: string, 
+/**
+ * The entry's own label: the crumb of the navigate that opened it, or the title its page gave it.
+ */
+label?: string, 
+/**
+ * The page's declared nav `@label`.
+ */
+pageLabel?: string, };
 
 export type TraitFrom = { trait: string, from: string, event?: string, };
 

@@ -47,6 +47,8 @@ function host(over: Partial<PortHost> = {}): PortHost & { wakes: Array<{ inMs: n
     openFeed: () => () => undefined,
     keepIdentity: () => undefined,
     keepLocale: () => undefined,
+    keepTrails: () => undefined,
+    readLazy: (file) => Promise.resolve({ kind: 'unreadable', message: `no lazy program ${file}` }),
     ...over,
   };
 }
@@ -56,6 +58,43 @@ const quiet = { unclaimed: () => undefined, drained: () => undefined };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the port driver', () => {
+  it('reads a lazy program the kernel asks for and posts the text back; a failed read posts it unreadable', async () => {
+    const kernel = new ScriptedKernel((message) => message.kind === 'navigate'
+      ? [{ kind: 'readLazy', ask: 1, file: 'lazy/Blog.orb' }, { kind: 'readLazy', ask: 2, file: 'lazy/Gone.orb' }]
+      : []);
+    const driver = new PortDriver(kernel, host({
+      readLazy: (file) => file === 'lazy/Blog.orb' ? Promise.resolve({ kind: 'read', text: '{}' }) : Promise.reject(new Error('404')),
+    }), read, quiet);
+    driver.send({ kind: 'navigate', path: '/blog' });
+    await flush();
+    expect(kernel.posted.filter((m) => m.kind === 'lazyRead')).toEqual([
+      { kind: 'lazyRead', ask: 1, answer: { kind: 'read', text: '{}' } },
+      { kind: 'lazyRead', ask: 2, answer: { kind: 'unreadable', message: '404' } },
+    ]);
+  });
+
+  it('a page the kernel opens on its own reaches the page sink with every later out of its input; control: without one it is unclaimed', () => {
+    const script = (message: ClientIn): ClientOut[] => message.kind === 'wake'
+      ? [{ kind: 'page', input: 9, path: '/', params: {}, notFound: false, hostSignIn: false, access: { verdict: 'admitted' }, ancestors: [], history: 'keep', left: [], trail: [] }, { kind: 'done', input: 9, responses: [], rejections: [] }]
+      : [];
+    const heard: string[] = [];
+    const driver = new PortDriver(new ScriptedKernel(script), host(), read, quiet);
+    driver.pageSink = () => (out) => heard.push(out.kind);
+    driver.send({ kind: 'wake' });
+    expect(heard).toEqual(['page', 'done']);
+    const unclaimed: string[] = [];
+    const bare = new PortDriver(new ScriptedKernel(script), host(), read, { unclaimed: (out) => unclaimed.push(out.kind), drained: () => undefined });
+    bare.send({ kind: 'wake' });
+    expect(unclaimed).toEqual(['page', 'done']);
+  });
+
+  it('keeps the trails the kernel hands it', () => {
+    const kept: unknown[] = [];
+    const kernel = new ScriptedKernel((message) => message.kind === 'wake' ? [{ kind: 'keepTrails', trails: { Notes: [{ href: '/notes', page: 'ListPage' }] } }] : []);
+    new PortDriver(kernel, host({ keepTrails: (trails) => kept.push(trails) }), read, quiet).send({ kind: 'wake' });
+    expect(kept).toEqual([{ Notes: [{ href: '/notes', page: 'ListPage' }] }]);
+  });
+
   it('runs the kernel at the host clock and hands each input its own outs until its last', () => {
     const kernel = new ScriptedKernel((message, input) => message.kind === 'dispatch'
       ? [{ kind: 'local', input, responses: [], awaiting: [] }, { kind: 'done', input, responses: [], rejections: [] }]

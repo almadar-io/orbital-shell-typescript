@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import type { EventRequest } from '@almadar/core';
-import type { ClientIn, ClientOut, FrameIdentity, LegAnswer } from '@almadar/core/kernel-wire';
+import type { ClientIn, ClientOut, FrameIdentity, LazyAnswer, LegAnswer, TrailEntry } from '@almadar/core/kernel-wire';
 import type { LegReply } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
 
@@ -43,6 +43,9 @@ export interface PortHost {
   openFeed(since: string | undefined, sink: FeedSink): () => void;
   keepIdentity(identity: FrameIdentity | undefined): void;
   keepLocale(locale: string | undefined): void;
+  keepTrails(trails: Record<string, TrailEntry[]>): void;
+  /** Read the lazy program `file` names, as text. */
+  readLazy(file: string): Promise<LazyAnswer>;
 }
 
 /** An out that belongs to one input. */
@@ -64,6 +67,8 @@ export class PortDriver {
   wakeSink: (() => InputSink) | undefined;
   /** Makes the sink of each live frame posted. */
   feedSink: (() => InputSink) | undefined;
+  /** Makes the sink of a page the kernel opens on its own (the open page entering again). */
+  pageSink: (() => InputSink) | undefined;
 
   constructor(
     private readonly kernel: PortKernel,
@@ -147,11 +152,21 @@ export class PortDriver {
       case 'keepLocale':
         this.host.keepLocale(out.locale);
         return;
+      case 'keepTrails':
+        this.host.keepTrails(out.trails);
+        return;
+      case 'readLazy':
+        this.host.readLazy(out.file).then(
+          (answer) => this.send({ kind: 'lazyRead', ask: out.ask, answer }),
+          (error: Error) => this.send({ kind: 'lazyRead', ask: out.ask, answer: { kind: 'unreadable', message: error.message } }),
+        );
+        return;
     }
     if (!belongsToInput(out)) {
       log.error('port-out-unknown', { out: JSON.stringify(out) });
       return;
     }
+    if (out.kind === 'page' && !this.sinks.has(out.input) && this.pageSink !== undefined) this.sinks.set(out.input, this.pageSink());
     const sink = this.sinks.get(out.input);
     if (out.kind === 'done' || out.kind === 'failed' || out.kind === 'entered') this.sinks.delete(out.input);
     if (sink !== undefined) sink(out);

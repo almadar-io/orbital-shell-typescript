@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
-import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, LegAnswer, MountedSeed, PageCircuit, TraitSurface } from '@almadar/core/kernel-wire';
+import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, LazyAnswer, LegAnswer, MountedSeed, PageCircuit, TrailEntry, TraitSurface, Crumb, NavItem } from '@almadar/core/kernel-wire';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import {
   paintResponse,
@@ -90,6 +90,61 @@ export interface KernelClient extends ClientKernel {
    * `onItem` as its trace item, after the dispatch settles, until the returned function ends it.
    */
   traceStream(traits: readonly string[], onItem: (item: JsonObject) => void, cost?: boolean): () => void;
+  /** Post a navigation: the kernel resolves the page, its access, history and trail, enters and mounts it (EXEC-ENDPOINT-3). */
+  open(message: NavigationIn): Opened;
+  /** Paint the mount of a page `open` (or the kernel on its own) opened, through this client's store. */
+  mountOpened(opened: Opened, hooks?: MountHooks): Promise<MountOutcome>;
+  /** Hear each page the kernel opens on its own (the open page entering again); returns the stop. */
+  onOpened(listener: (opened: Opened) => void): () => void;
+  /** The open page names itself `label` in its trail; `onTrail` hears the trail it changes. */
+  navLabel(label: string): void;
+  /** The app shell's navigation items (nested items beside their parents); `onTrail` hears the trail they relabel. */
+  navItems(items: readonly NavItem[]): void;
+  onTrail(listener: (trail: Crumb[]) => void): () => void;
+}
+
+/** The inputs that open a page. */
+export type NavigationIn = Extract<ClientIn, { kind: 'start' | 'navigate' | 'location' | 'back' | 'navigateBack' | 'viewerChanged' | 'credential' }>;
+export type PageOut = Extract<ClientOut, { kind: 'page' }>;
+
+/** One navigation's answer: the page it showed, and its mount for the page that renders it to paint. */
+export interface Opened {
+  /** The page shown last, once its mount begins or the navigation ends; undefined when it opened none. */
+  readonly page: Promise<PageOut | undefined>;
+  /** Hand the rest of the navigation to `sink`: what came already at once, then each out as it lands. */
+  attach(sink: InputSink): void;
+}
+
+/** Hold a navigation's outs until a page attaches to paint them. */
+function openedRecorder(): { sink: InputSink; opened: Opened } {
+  const held: InputOut[] = [];
+  let live: InputSink | undefined;
+  let shown: PageOut | undefined;
+  let settle: (page: PageOut | undefined) => void = () => undefined;
+  let settled = false;
+  const page = new Promise<PageOut | undefined>((resolve) => { settle = resolve; });
+  const sink: InputSink = (out) => {
+    if (out.kind === 'page') {
+      shown = out;
+      return;
+    }
+    if (!settled && (out.kind === 'mounted' || out.kind === 'done' || out.kind === 'failed')) {
+      settled = true;
+      settle(shown);
+    }
+    if (live !== undefined) live(out);
+    else held.push(out);
+  };
+  return {
+    sink,
+    opened: {
+      page,
+      attach: (next) => {
+        live = next;
+        for (const out of held.splice(0)) next(out);
+      },
+    },
+  };
 }
 
 /** What entering a page's traits answered: the seeds to mount, and the names of the traits that left. */
@@ -117,6 +172,10 @@ export interface KernelClientOptions {
   clock?: KernelClock;
   /** This tab's client id, which addresses its live stream. */
   clientId: string;
+  /** Reads a lazy program the kernel asks for, as text; absent, the ask answers unreadable. */
+  readLazy?: (file: string) => Promise<LazyAnswer>;
+  /** Keeps the kernel's trails where the next start reads them; absent, they last as long as the kernel. */
+  keepTrails?: (trails: Record<string, TrailEntry[]>) => void;
 }
 
 function parse<T>(text: string): T {
@@ -174,6 +233,9 @@ interface KernelShared {
   driver: PortDriver;
   framePainters: Set<(outcomes: ClientKernelOutcome[]) => void>;
   feedListeners: Set<(outcome: FeedOutcome) => void>;
+  /** Who hears a page the kernel opens on its own, and each trail a label changes. */
+  openedListeners: Set<(opened: Opened) => void>;
+  trailListeners: Set<(trail: Crumb[]) => void>;
   /** The newest client's store: a route change gives the page a new store over the same kernel. */
   store: CircuitStore;
   paint(response: EventResponse): void;
@@ -251,6 +313,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     keepIdentity: (identity) => {
       if (kvPorts !== undefined) keepIdentity(kvPorts.page, identity).catch((err: Error) => log.warn('keep-identity-failed', { error: err.message }));
     },
+    keepTrails: (trails) => opts.keepTrails?.(trails),
+    readLazy: (file) => opts.readLazy?.(file) ?? Promise.resolve({ kind: 'unreadable', message: `no reader for the lazy program ${file}` }),
     keepLocale: (locale) => {
       if (kvPorts !== undefined) keepLocale(kvPorts.session, locale).catch((err: Error) => log.warn('keep-locale-failed', { error: err.message }));
     },
@@ -270,6 +334,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const shared: KernelShared = {
       framePainters,
       feedListeners,
+      openedListeners: new Set(),
+      trailListeners: new Set(),
       store: opts.store,
       paint: (response) => {
         traceResponse(opts.observer, response);
@@ -327,6 +393,11 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     });
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly');
     shared.driver.feedSink = () => feedSink(shared);
+    shared.driver.pageSink = () => {
+      const { sink, opened } = openedRecorder();
+      for (const listener of shared.openedListeners) listener(opened);
+      return sink;
+    };
     sharedByKernel.set(k, shared);
     if (shared.hidden) shared.driver.send({ kind: 'presence', away: true });
     shared.reconcile();
@@ -439,6 +510,60 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     ready.then(({ shared }) => join(shared)).catch((error: Error) => log.error(failed, { error: error.message }));
   };
 
+  /** A mount's outs, wherever they come from: what each seed painted, then each answered leg, settled at its last. */
+  const mountInput = (shared: KernelShared, hooks: MountHooks | undefined, attach: (sink: InputSink) => void): Promise<MountOutcome> => {
+    let mounted: MountedSeed[] = [];
+    const served: EventResponse[] = [];
+    let folds = 0;
+    let awaiting: AwaitingTrait[] = [];
+    const release = (): void => shared.store.awaiting.end(awaiting.map((a) => a.trait));
+    return new Promise<MountOutcome>((resolve, reject) => {
+      attach((out) => {
+        if (out.kind === 'failed') {
+          release();
+          const original = failedError(out);
+          reject(out.trait !== undefined && out.event !== undefined ? new TraitMountError(out.trait, out.event, original) : original);
+          return;
+        }
+        if (out.kind === 'mounted') {
+          mounted = out.seeds;
+          for (const seed of mounted) shared.paint(seed.response);
+          awaiting = out.awaiting;
+          shared.store.awaiting.begin(awaiting);
+          for (const seed of mounted) hooks?.onLocal?.(seed.trait, seed.response);
+        } else if (out.kind === 'awaiting') {
+          awaiting = [...awaiting, ...out.awaiting];
+          shared.store.awaiting.begin(out.awaiting);
+        } else if (out.kind === 'folded') {
+          folds += 1;
+          shared.paint(out.response);
+          served.push(out.response);
+          hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
+        } else if (out.kind === 'done') {
+          for (const response of out.responses) shared.paint(response);
+          served.push(...out.responses);
+          release();
+          const answered = merged(served);
+          resolve({
+            seeds: mounted.map((seed) => ({ trait: seed.trait, event: seed.event, mode: seed.mode, local: seed.response })),
+            // Each leg the mount posted is answered with one fold.
+            posted: folds > 0,
+            success: answered.success,
+            ...(answered.error !== undefined ? { error: answered.error } : {}),
+            rejections: out.rejections,
+            serverEffects: { clientEffectsByTrait: answered.clientEffectsByTrait ?? [] },
+            emittedEvents: answered.emittedEvents,
+          });
+        }
+      });
+    });
+  };
+
+  const trailSink = (shared: KernelShared): InputSink => (out) => {
+    if (out.kind !== 'trail') return;
+    for (const listener of shared.trailListeners) listener(out.trail);
+  };
+
   const clientSerial = nextClientSerial++;
   let enteredKey: string | undefined;
 
@@ -492,55 +617,54 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     dispatchMount: async (seeds, hooks?: MountHooks, base?: MountBase): Promise<MountOutcome> => {
       const { shared } = await ready;
       const baseRequest = base ?? {};
-      let mounted: MountedSeed[] = [];
-      const served: EventResponse[] = [];
-      let folds = 0;
-      let awaiting: AwaitingTrait[] = [];
-      try {
-        return await settle<MountOutcome>(shared, {
-          kind: 'mount',
-          seeds: [...seeds],
-          ...(baseRequest.route !== undefined ? { route: baseRequest.route } : {}),
-          ...(baseRequest.crumb !== undefined ? { crumb: baseRequest.crumb } : {}),
-          ...(baseRequest.payload !== undefined ? { payload: baseRequest.payload } : {}),
-        }, (out) => {
-          if (out.kind === 'mounted') {
-            mounted = out.seeds;
-            for (const seed of mounted) shared.paint(seed.response);
-            awaiting = out.awaiting;
-            shared.store.awaiting.begin(awaiting);
-            for (const seed of mounted) hooks?.onLocal?.(seed.trait, seed.response);
-          } else if (out.kind === 'awaiting') {
-            awaiting = [...awaiting, ...out.awaiting];
-            shared.store.awaiting.begin(out.awaiting);
-          } else if (out.kind === 'folded') {
-            folds += 1;
-            shared.paint(out.response);
-            served.push(out.response);
-            hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
-          } else if (out.kind === 'done') {
-            for (const response of out.responses) shared.paint(response);
-            served.push(...out.responses);
-          }
-        }, (done) => {
-          const answered = merged(served);
-          return {
-            seeds: mounted.map((seed) => ({ trait: seed.trait, event: seed.event, mode: seed.mode, local: seed.response })),
-            // Each leg the mount posted is answered with one fold.
-            posted: folds > 0,
-            success: answered.success,
-            ...(answered.error !== undefined ? { error: answered.error } : {}),
-            rejections: done.rejections,
-            serverEffects: { clientEffectsByTrait: answered.clientEffectsByTrait ?? [] },
-            emittedEvents: answered.emittedEvents,
-          };
-        }, (failed) => {
-          const original = failedError(failed);
-          return failed.trait !== undefined && failed.event !== undefined ? new TraitMountError(failed.trait, failed.event, original) : original;
-        });
-      } finally {
-        shared.store.awaiting.end(awaiting.map((a) => a.trait));
-      }
+      return mountInput(shared, hooks, (sink) => shared.driver.send({
+        kind: 'mount',
+        seeds: [...seeds],
+        ...(baseRequest.route !== undefined ? { route: baseRequest.route } : {}),
+        ...(baseRequest.crumb !== undefined ? { crumb: baseRequest.crumb } : {}),
+        ...(baseRequest.payload !== undefined ? { payload: baseRequest.payload } : {}),
+      }, sink));
+    },
+    open: (message) => {
+      const { sink, opened } = openedRecorder();
+      ready.then(({ shared }) => shared.driver.send(message, sink)).catch((error: Error) => sink({ kind: 'failed', input: -1, message: error.message }));
+      return opened;
+    },
+    mountOpened: async (opened, hooks) => {
+      const { shared } = await ready;
+      return mountInput(shared, hooks, (sink) => opened.attach(sink));
+    },
+    onOpened: (listener) => {
+      let stopped = false;
+      let joined: KernelShared | undefined;
+      whenShared((shared) => {
+        if (stopped) return;
+        joined = shared;
+        shared.openedListeners.add(listener);
+      }, 'opened-listen-failed');
+      return () => {
+        stopped = true;
+        joined?.openedListeners.delete(listener);
+      };
+    },
+    navLabel: (label) => {
+      void ready.then(({ shared }) => shared.driver.send({ kind: 'navLabel', label }, trailSink(shared))).catch((error: Error) => log.error('nav-label-failed', { error: error.message }));
+    },
+    navItems: (items) => {
+      void ready.then(({ shared }) => shared.driver.send({ kind: 'navItems', items: [...items] }, trailSink(shared))).catch((error: Error) => log.error('nav-items-failed', { error: error.message }));
+    },
+    onTrail: (listener) => {
+      let stopped = false;
+      let joined: KernelShared | undefined;
+      whenShared((shared) => {
+        if (stopped) return;
+        joined = shared;
+        shared.trailListeners.add(listener);
+      }, 'trail-listen-failed');
+      return () => {
+        stopped = true;
+        joined?.trailListeners.delete(listener);
+      };
     },
     routeMounts: async (routePath) => parse<MountSeed[]>((await ready).k.routeMounts(routePath)),
     pageCircuit: async (page, route) => parse<PageCircuit>((await ready).k.pageCircuit(page, route)),
