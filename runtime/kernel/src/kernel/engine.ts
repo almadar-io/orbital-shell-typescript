@@ -563,7 +563,7 @@ export class KernelEngine {
         running = await this.ran(handle.resume(flight, JSON.stringify(replies)), streams);
       }
     } finally {
-      this.runQueued();
+      this.takeReady();
     }
     if (scope.onStream !== undefined && running.stream !== undefined) {
       const items: KernelStreamItem[] = JSON.parse(running.stream);
@@ -573,24 +573,24 @@ export class KernelEngine {
     return running.progress.response;
   }
 
-  /** The kernel's answer to a start or resume, once it has run: at once, or when the kernel takes it from its queue. */
+  /** The kernel's answer to a start or resume, once it has run: at once, or when its process's mailbox ran it. */
   private ran(json: string, streams: boolean): Running | Promise<Running> {
     const progress = decodeProgress(json);
     if (progress.status !== 'queued') return this.running(progress, streams);
-    const turn = new Promise<Running>((ran, failed) => {
+    return new Promise<Running>((ran, failed) => {
       this.turns.set(progress.ticket, { streams, ran, failed });
     });
-    // A waiter never relies on one holder's `finally` alone: if the lane is already free, its turn runs now.
-    queueMicrotask(() => this.runQueued());
-    return turn;
   }
 
   private running(progress: Exclude<ServerProgressWire, { status: 'queued' }>, streams: boolean): Running {
     return { progress, stream: streams && progress.status === 'done' ? this.handle.dispatchStream() : undefined };
   }
 
-  /** Run each piece of queued work that can run now, in the kernel's order, handing each to the dispatch it continues. */
-  private runQueued(): void {
+  /**
+   * Hand each answer the kernel holds for work that waited for its process to the dispatch it continues. The kernel ran
+   * that work itself, in its order, inside the call that freed the process (P-058 W19b-3); this host only collects.
+   */
+  private takeReady(): void {
     for (;;) {
       const next = decodeNext(this.handle.next());
       if (next === null) return;
