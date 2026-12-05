@@ -131,7 +131,11 @@ export type ClientOut = { "kind": "register" } | { "kind": "readLazy", ask: numb
 /**
  * The host's own sign-in screen (`HOST_SIGN_IN_ROUTE`): no program page, nothing mounts.
  */
-hostSignIn: boolean, access: PageAccessVerdict, ancestors: Array<PageAncestor>, history: HistoryStep, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
+hostSignIn: boolean, access: PageAccessVerdict, ancestors: Array<PageAncestor>, history: HistoryStep, 
+/**
+ * The traits of the page left behind that no longer run: the host clears what they painted.
+ */
+left: Array<string>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
 /**
  * Why a post failed, when one did: the host refused it, or no answer came.
  */
