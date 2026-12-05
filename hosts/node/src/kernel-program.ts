@@ -153,7 +153,7 @@ export class KernelProgram {
 
   /** The rows the host's in-memory store holds for `entity` (empty when the native kernel keeps its own `store`). */
   async rows(entity: string): Promise<EntityRow[]> {
-    return this.persistence.list(entity);
+    return this.persistence.list(this.engine.storeOf(entity));
   }
 
   close(): void {

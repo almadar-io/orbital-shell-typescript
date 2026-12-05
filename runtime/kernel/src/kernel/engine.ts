@@ -460,6 +460,11 @@ export class KernelEngine {
     return this.contract(OptionalNameSchema, { kind: 'entityOwner', entity }) ?? undefined;
   }
 
+  /** The store `entity`'s rows live in, as every row ask names it: a host reading rows outside an ask lists this store. */
+  storeOf(entity: string): string {
+    return this.contract({ parse: (store: JsonValue) => { if (typeof store !== 'string') throw new Error(`kernel wire: storeOf ${entity} answered ${JSON.stringify(store)}`); return store; } }, { kind: 'storeOf', entity });
+  }
+
   /** `rows` of `entity` as `user` reads them: narrowed by the entity's declared `@read`, which the kernel evaluates with `@user` bound to the viewer. */
   readRows(entity: string, rows: readonly EntityRow[], user: UserContext | undefined): EntityRow[] {
     return this.contract(EntityRowSchema.array(), { kind: 'readRows', entity, rows, viewer: user ?? null });

@@ -63,7 +63,7 @@ export function openLocalKernel(options: LocalKernelOptions): KernelEngine {
       inputs: () => engine.externalInputs(),
       readableEntities: () => engine.readableEntities(),
       dispatchInput: () => Promise.reject(new Error('a local store host takes no input dispatch')),
-      read: async (entity) => engine.readRows(entity, await persistence.list(entity), user),
+      read: async (entity) => engine.readRows(entity, await persistence.list(engine.storeOf(entity)), user),
     })),
     deliverLive: () => undefined,
     deferCallOutcome: options.deferCallOutcome ?? (() => undefined),

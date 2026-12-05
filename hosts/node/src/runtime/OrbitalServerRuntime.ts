@@ -976,7 +976,8 @@ export class OrbitalServerRuntime {
       readableEntities: () => this.kernelEngine?.readableEntities() ?? [],
       dispatchInput: (orbital, request) => this.dispatchExternalInput(orbital, request),
       read: async (entity) => {
-        return this.requireKernelEngine().readRows(entity, await this.persistence.list(entity), user);
+        const engine = this.requireKernelEngine();
+        return engine.readRows(entity, await this.persistence.list(engine.storeOf(entity)), user);
       },
       supportsDispatchStream: true,
       dispatchRequest: (orbital, request, input, stream, wire) => this.dispatchEventRequest(orbital, request, input, stream, wire),
