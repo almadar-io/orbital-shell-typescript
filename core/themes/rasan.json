@@ -1,0 +1,389 @@
+{
+  "name": "rasan",
+  "displayName": "Rasan",
+  "tokens": {
+    "density": {
+      "spacing": {
+        "space0": "0px",
+        "space1": "4px",
+        "space2": "6px",
+        "space3": "10px",
+        "space4": "14px",
+        "space5": "20px",
+        "space6": "28px",
+        "space7": "36px",
+        "space8": "44px",
+        "space9": "52px",
+        "space10": "60px",
+        "space11": "68px",
+        "space12": "80px"
+      },
+      "buttonHeightSm": "36px",
+      "buttonHeightMd": "44px",
+      "buttonHeightLg": "56px",
+      "inputHeightSm": "36px",
+      "inputHeightMd": "44px",
+      "inputHeightLg": "56px",
+      "rowHeightCompact": "48px",
+      "rowHeightNormal": "64px",
+      "rowHeightSpacious": "80px",
+      "cardPaddingSm": "20px",
+      "cardPaddingMd": "32px",
+      "cardPaddingLg": "40px",
+      "dialogPadding": "40px",
+      "sectionGap": "56px"
+    },
+    "typeScale": {
+      "displayFamily": "\"Exo 2\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "bodyFamily": "\"Inter\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "monoFamily": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      "scale": {
+        "xs": {
+          "size": "12px",
+          "lineHeight": "18px"
+        },
+        "sm": {
+          "size": "14px",
+          "lineHeight": "22px"
+        },
+        "base": {
+          "size": "16px",
+          "lineHeight": "26px"
+        },
+        "lg": {
+          "size": "20px",
+          "lineHeight": "30px"
+        },
+        "xl": {
+          "size": "24px",
+          "lineHeight": "32px"
+        },
+        "2xl": {
+          "size": "32px",
+          "lineHeight": "38px"
+        },
+        "3xl": {
+          "size": "40px",
+          "lineHeight": "44px"
+        },
+        "4xl": {
+          "size": "52px",
+          "lineHeight": "56px"
+        },
+        "display-1": {
+          "size": "64px",
+          "lineHeight": "68px"
+        },
+        "display-2": {
+          "size": "80px",
+          "lineHeight": "84px"
+        }
+      },
+      "intents": {
+        "headingMajor": {
+          "slot": "display",
+          "size": "3xl",
+          "weight": "bold"
+        },
+        "headingMinor": {
+          "slot": "display",
+          "size": "xl",
+          "weight": "bold"
+        },
+        "bodyEmphasis": {
+          "slot": "body",
+          "size": "base",
+          "weight": "medium"
+        },
+        "bodyDefault": {
+          "slot": "body",
+          "size": "base",
+          "weight": "normal"
+        },
+        "bodyQuiet": {
+          "slot": "body",
+          "size": "sm",
+          "weight": "normal"
+        },
+        "caption": {
+          "slot": "body",
+          "size": "xs",
+          "weight": "medium"
+        },
+        "numeric": {
+          "slot": "mono",
+          "size": "4xl",
+          "weight": "bold"
+        }
+      },
+      "fontImport": "https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+      "displayFile": "https://raw.githubusercontent.com/google/fonts/main/ofl/exo2/Exo2%5Bwght%5D.ttf",
+      "bodyFile": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf",
+      "monoFile": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+      "headingWeight": "600",
+      "headingTransform": "none",
+      "headingTracking": "-0.01em",
+      "headingStyle": "normal",
+      "headingShadow": "none"
+    },
+    "motion": {
+      "durations": {
+        "instant": "0ms",
+        "fast": "150ms",
+        "normal": "220ms",
+        "slow": "400ms",
+        "dramatic": "900ms"
+      },
+      "easings": {
+        "linear": "linear",
+        "standard": "cubic-bezier(0.2, 0, 0, 1)",
+        "emphasized": "cubic-bezier(0.2, 0, 0, 1)",
+        "spring": "cubic-bezier(0.22, 1.2, 0.36, 1)"
+      },
+      "shapes": {
+        "modalEnter": "translateY(10px)",
+        "modalExit": "translateY(10px)",
+        "pageEnter": "translateY(8px)",
+        "popoverEnter": "translateY(4px)",
+        "popoverExit": "translateY(4px)",
+        "toastEnter": "translateY(10px)",
+        "toastExit": "translateY(10px)"
+      }
+    },
+    "iconography": {
+      "family": "lucide",
+      "strokeWidth": "1.75",
+      "defaultSize": "20px"
+    },
+    "elevation": {
+      "cardElevation": "none",
+      "popoverElevation": "var(--shadow-lg)",
+      "dialogElevation": "var(--shadow-lg)",
+      "toastElevation": "var(--shadow-lg)",
+      "interactiveElevation": "none",
+      "pressedElevation": "none"
+    },
+    "geometry": {
+      "radiusContainer": "12px",
+      "radiusInteractive": "9999px",
+      "radiusPill": "9999px",
+      "borderHairline": "1px",
+      "borderStandard": "1px",
+      "borderHeavy": "1px",
+      "cornerShape": "round",
+      "cornerShapePill": "round",
+      "borderStyle": "solid",
+      "borderStyleInteractive": "solid"
+    },
+    "colors": {
+      "primary": "#FFA51F",
+      "primary-hover": "#F7931A",
+      "primary-foreground": "#0F1C33",
+      "primary-text": "#A66300",
+      "secondary": "#EEF2F8",
+      "secondary-hover": "#E2E8F2",
+      "secondary-foreground": "#0F1C33",
+      "accent": "#25A9D9",
+      "accent-foreground": "#0F1C33",
+      "muted": "#EEF2F8",
+      "muted-foreground": "#55627A",
+      "background": "#F7F9FC",
+      "foreground": "#0F1C33",
+      "card": "#FFFFFF",
+      "card-foreground": "#0F1C33",
+      "surface": "#EEF2F8",
+      "border": "#DDE3EC",
+      "input": "#8592A8",
+      "ring": "#25A9D9",
+      "table-header": "#EEF2F8",
+      "table-border": "#DDE3EC",
+      "table-row-hover": "#F1F5FA",
+      "surface-hover": "#E2E8F2",
+      "border-hover": "#B9C3D3",
+      "placeholder": "#8592A8",
+      "error": "#b91c1c",
+      "error-foreground": "#fafaf7",
+      "success": "#15803d",
+      "success-foreground": "#fafaf7",
+      "warning": "#a16207",
+      "warning-foreground": "#fafaf7",
+      "info": "#0B6E99",
+      "info-foreground": "#FFFFFF",
+      "scrim": "rgba(0, 0, 0, 0.6)",
+      "series-1": "#8c5235",
+      "series-2": "#8c8c35",
+      "series-3": "#358c8c",
+      "series-4": "#35358c",
+      "series-5": "#6f358c",
+      "series-6": "#8c3552",
+      "series-7": "#b86c46",
+      "series-8": "#b89246",
+      "diagram-ink": "#0F1C33",
+      "diagram-label": "#2A3A57",
+      "diagram-guide": "#8592A8",
+      "diagram-axis": "#55627A",
+      "diagram-grid": "#DDE3EC",
+      "diagram-highlight": "#25A9D9",
+      "diagram-fill": "#FFFFFF"
+    },
+    "radii": {
+      "none": "0px",
+      "sm": "6px",
+      "md": "12px",
+      "lg": "18px",
+      "xl": "24px",
+      "full": "9999px"
+    },
+    "shadows": {
+      "main": "0 1px 2px rgba(15, 28, 51, 0.06)",
+      "sm": "0 1px 2px rgba(15, 28, 51, 0.05)",
+      "lg": "0 8px 24px rgba(15, 28, 51, 0.10)",
+      "inner": "none",
+      "none": "none",
+      "hover": "0 1px 2px rgba(15, 28, 51, 0.08)",
+      "active": "none"
+    },
+    "typography": {
+      "border-width": "1px",
+      "border-width-thin": "1px",
+      "border-width-thick": "1px",
+      "font-family": "\"Inter\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "font-weight-normal": "400",
+      "font-weight-medium": "500",
+      "font-weight-bold": "700",
+      "letter-spacing": "0",
+      "line-height": "1.55",
+      "intent-numeric-family": "var(--font-family-display)",
+      "icon-color": "currentColor",
+      "transition-fast": "150ms",
+      "transition-normal": "220ms",
+      "transition-slow": "400ms",
+      "transition-timing": "cubic-bezier(0.2, 0, 0, 1)",
+      "hover-scale": "1",
+      "hover-translate-y": "0",
+      "hover-translate-x": "0",
+      "active-scale": "1",
+      "active-translate-y": "0",
+      "focus-ring-width": "2px",
+      "focus-ring-offset": "3px",
+      "focus-ring-color": "#25A9D9"
+    },
+    "diagram": {
+      "strokeThin": "1px",
+      "strokeNormal": "1.5px",
+      "strokeBold": "2px",
+      "lineCap": "round",
+      "lineJoin": "round",
+      "dash": "4 4",
+      "dot": "1 4",
+      "fillStyle": "outline",
+      "fillOpacity": "0.12",
+      "roughness": "0",
+      "glow": "0",
+      "shadow": "none",
+      "marker": "line",
+      "labelFont": "body",
+      "labelSize": "sm",
+      "labelWeight": "500",
+      "labelCase": "none",
+      "corner": "12px"
+    },
+    "scene": {
+      "materialRoughness": "0.85",
+      "materialMetalness": "0",
+      "materialFlat": "0",
+      "materialOutline": "0",
+      "lightAmbient": "0.7",
+      "lightKey": "0.8",
+      "lightKeyColor": "#ffffff",
+      "fog": "0"
+    },
+    "surface": {
+      "edgeMask": "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 100' preserveAspectRatio='none'><path d='M0 60 C240 100 480 100 720 60 C960 20 1200 20 1440 60 V100 H0 Z'/></svg>\")",
+      "edgeHeight": "clamp(24px, 6vw, 96px)",
+      "textureMask": "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='3' cy='3' r='1.5'/></svg>\")",
+      "textureSize": "24px 24px",
+      "accentImage": "radial-gradient(55% 70% at 80% 10%, color-mix(in oklab, var(--color-primary) 22%, transparent), transparent 70%), radial-gradient(50% 60% at 10% 90%, color-mix(in oklab, var(--color-accent) 18%, transparent), transparent 70%)"
+    }
+  },
+  "variants": {
+    "dark": {
+      "colors": {
+        "primary": "#FFA51F",
+        "primary-hover": "#FFB84D",
+        "primary-foreground": "#0F1C33",
+        "primary-text": "#FFA51F",
+        "secondary": "#1A2B4A",
+        "secondary-hover": "#22375C",
+        "secondary-foreground": "#FFFFFF",
+        "accent": "#25A9D9",
+        "accent-foreground": "#0F1C33",
+        "muted": "#1A2B4A",
+        "muted-foreground": "#A9B6CC",
+        "background": "#0F1C33",
+        "foreground": "#FFFFFF",
+        "card": "#16264A",
+        "card-foreground": "#FFFFFF",
+        "surface": "#1A2B4A",
+        "border": "#2A3D63",
+        "input": "#7F8EAA",
+        "ring": "#25A9D9",
+        "table-header": "#1A2B4A",
+        "table-border": "#2A3D63",
+        "table-row-hover": "#182948",
+        "surface-hover": "#22375C",
+        "border-hover": "#3A5180",
+        "placeholder": "#7F8EAA",
+        "error": "#cf6679",
+        "error-foreground": "#0d0d0d",
+        "success": "#8aa899",
+        "success-foreground": "#0d0d0d",
+        "warning": "#c9a96e",
+        "warning-foreground": "#0d0d0d",
+        "info": "#5CC4EB",
+        "info-foreground": "#0F1C33",
+        "scrim": "rgba(0, 0, 0, 0.7)",
+        "series-1": "#deaa90",
+        "series-2": "#dede90",
+        "series-3": "#90de90",
+        "series-4": "#90dec4",
+        "series-5": "#9090de",
+        "series-6": "#c490de",
+        "series-7": "#de90aa",
+        "series-8": "#6868d3",
+        "diagram-ink": "#FFFFFF",
+        "diagram-label": "#D5DDEA",
+        "diagram-guide": "#7F8EAA",
+        "diagram-axis": "#A9B6CC",
+        "diagram-grid": "#2A3D63",
+        "diagram-highlight": "#25A9D9",
+        "diagram-fill": "#16264A"
+      },
+      "typography": {
+        "border-width": "1px",
+        "border-width-thin": "1px",
+        "border-width-thick": "1px",
+        "font-family": "\"Inter\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "font-weight-normal": "400",
+        "font-weight-medium": "500",
+        "font-weight-bold": "700",
+        "letter-spacing": "0",
+        "line-height": "1.55",
+        "intent-numeric-family": "var(--font-family-display)",
+        "icon-color": "currentColor",
+        "transition-fast": "150ms",
+        "transition-normal": "220ms",
+        "transition-slow": "400ms",
+        "transition-timing": "cubic-bezier(0.2, 0, 0, 1)",
+        "hover-scale": "1",
+        "hover-translate-y": "0",
+        "hover-translate-x": "0",
+        "active-scale": "1",
+        "active-translate-y": "0",
+        "focus-ring-width": "2px",
+        "focus-ring-offset": "3px",
+        "focus-ring-color": "#25A9D9"
+      }
+    }
+  }
+}

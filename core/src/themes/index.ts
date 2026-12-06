@@ -56,6 +56,7 @@ import notionEditorialTheme from '../../themes/notion-editorial.json' with { typ
 import orbTheme from '../../themes/orb.json' with { type: 'json' };
 import pixelTheme from '../../themes/pixel.json' with { type: 'json' };
 import prismTheme from '../../themes/prism.json' with { type: 'json' };
+import rasanTheme from '../../themes/rasan.json' with { type: 'json' };
 import rawiTheme from '../../themes/rawi.json' with { type: 'json' };
 import retroTheme from '../../themes/retro.json' with { type: 'json' };
 import risographTheme from '../../themes/risograph.json' with { type: 'json' };
@@ -124,6 +125,7 @@ export const THEME_PRESETS: Record<string, ThemeDefinition> = {
   orb: ThemeDefinitionSchema.parse(orbTheme),
   pixel: ThemeDefinitionSchema.parse(pixelTheme),
   prism: ThemeDefinitionSchema.parse(prismTheme),
+  rasan: ThemeDefinitionSchema.parse(rasanTheme),
   rawi: ThemeDefinitionSchema.parse(rawiTheme),
   retro: ThemeDefinitionSchema.parse(retroTheme),
   risograph: ThemeDefinitionSchema.parse(risographTheme),

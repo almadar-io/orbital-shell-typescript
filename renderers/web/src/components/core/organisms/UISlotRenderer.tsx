@@ -2345,4 +2345,13 @@ UISlotRenderer.displayName = "UISlotRenderer";
 // Exports
 // ============================================================================
 
+/** One pattern tree drawn as given, with no trait or kernel behind it: a canvas card previewing a program held as data. */
+export function PatternTreeView({ id, pattern }: { id: string; pattern: SlotPropValue }): React.ReactElement | null {
+  if (!isPatternConfig(pattern)) return null;
+  const content: SlotContent = { id, pattern: pattern.type, props: nodePropsOf(pattern, () => propsWithoutType(pattern)), priority: 0 };
+  return <SlotContentRenderer content={content} onDismiss={noDismiss} />;
+}
+
+function noDismiss(): void {}
+
 export { UISlotComponent, SlotContentRenderer, SlotContainedContext };
