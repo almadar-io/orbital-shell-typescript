@@ -87,6 +87,10 @@ export interface TableViewColumn {
   sortable?: boolean;
   /** Show the whole value on as many lines as it needs instead of one truncated line (long text: a reason, a message). */
   wrap?: boolean;
+  /** Fields whose non-empty values this one cell joins, in order, with `separator` (a client, project and task name in one column). */
+  keys?: readonly EntityFieldName[];
+  /** Text between the joined `keys` values; empty when unset. */
+  separator?: string;
 }
 
 // ── Item Action Definition ───────────────────────────────────────────
@@ -178,6 +182,8 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
    * so authors share one knob name across row renderers.
    */
   look?: 'dense' | 'spacious' | 'striped' | 'borderless' | 'bordered';
+  /** `auto` (default) stacks each row into a label-and-value card when the table's own container is narrower than the small breakpoint; `columns` keeps the column layout at any width (a short table in a side panel). */
+  layout?: 'auto' | 'columns';
   /** Relation display data: { fieldName: [{value, label}] } — injected
    *  server-side by the runtime (relation-option injection) or bound by
    *  compiled codegen; resolves stored foreign ids to display names for a
@@ -195,6 +201,13 @@ function renderIconInput(icon: IconInput, props: React.ComponentProps<typeof Ico
 
 function columnLabel(col: TableViewColumn): string {
   return col.header ?? col.label ?? col.key;
+}
+
+/** A column's raw cell value: its field, or, for a column that declares `keys`, the non-empty key values joined by its separator. */
+function cellRaw(row: Parameters<typeof getNestedValue>[0], col: TableViewColumn): FieldValue | undefined {
+  if (col.keys === undefined || col.keys.length === 0) return asFieldValue(getNestedValue(row, col.field ?? col.key));
+  const parts = col.keys.map((k) => asFieldValue(getNestedValue(row, k))).filter((v): v is FieldValue => v !== undefined && v !== null && v !== '').map(String);
+  return parts.join(col.separator ?? '');
 }
 
 function asFieldValue(v: ReturnType<typeof getNestedValue>): FieldValue | undefined {
@@ -237,6 +250,12 @@ const alignClass: Record<NonNullable<TableViewColumn['align']>, string> = {
   left: '@sm/table:justify-start @sm/table:text-left',
   center: '@sm/table:justify-center @sm/table:text-center',
   right: '@sm/table:justify-end @sm/table:text-right',
+};
+
+const alignClassWide: Record<NonNullable<TableViewColumn['align']>, string> = {
+  left: 'justify-start text-left',
+  center: 'justify-center text-center',
+  right: 'justify-end text-right',
 };
 
 const weightClass: Record<NonNullable<TableViewColumn['weight']>, string> = {
@@ -292,6 +311,7 @@ export function TableView({
   children,
   renderItem: _schemaRenderItem,
   look = 'dense',
+  layout = 'auto',
   surface = 'auto',
   // DnD props consumed by useDataDnd.
   dragGroup,
@@ -345,6 +365,7 @@ export function TableView({
   const data = pageSize > 0 ? ordered.slice(0, visibleCount) : ordered;
   const hasMore = pageSize > 0 && visibleCount < ordered.length;
   const hasRenderProp = typeof children === 'function';
+  const wide = layout === 'columns';
   const idField = dndItemIdField ?? 'id';
 
   // `tableViewLog` was declared and never called, so every diagnosis of this
@@ -413,7 +434,7 @@ export function TableView({
   const colFloors = React.useMemo(
     () => colDefs.map((col) => {
       const longest = data.reduce((widest, row) => {
-        const cell = formatCell(asFieldValue(getNestedValue(row, col.field ?? col.key)), col.format, relationsData?.[col.field ?? col.key], fmt);
+        const cell = formatCell(cellRaw(row, col), col.format, relationsData?.[col.field ?? col.key], fmt);
         return Math.max(widest, cell.length);
       }, columnLabel(col).length);
       // A badge wraps its text in padding, so the raw character count
@@ -475,7 +496,8 @@ export function TableView({
       role="row"
       style={{ gridTemplateColumns }}
       className={cn(
-        'hidden @sm/table:grid items-center gap-3 sticky top-0 z-10',
+        wide ? 'grid' : 'hidden @sm/table:grid',
+        'items-center gap-3 sticky top-0 z-10',
         'bg-[var(--color-surface-subtle)] border-b border-[var(--color-border)]',
         // No font size here: track floors are `ch`, resolved per row, so the
         // header row must share the body's font size or columns drift.
@@ -541,13 +563,13 @@ export function TableView({
         style={!hasRenderProp ? { gridTemplateColumns } : undefined}
         className={cn(
           'group relative transition-colors duration-fast',
-          hasRenderProp ? 'flex items-center gap-3' : 'flex flex-col gap-1 @sm/table:grid @sm/table:items-center @sm/table:gap-3',
+          hasRenderProp ? 'flex items-center gap-3' : wide ? 'grid items-center gap-3' : 'flex flex-col gap-1 @sm/table:grid @sm/table:items-center @sm/table:gap-3',
           rowClickEvent && 'cursor-pointer',
           lk.rowPad,
           lk.divider && 'border-b border-[var(--color-border)]',
           lk.striped && index % 2 === 1 && 'bg-[var(--color-surface-subtle)]',
           'hover:bg-[var(--color-surface-subtle)]',
-          look === 'bordered' && '@sm/table:[&>*]:border-r @sm/table:[&>*]:border-[var(--color-border)] @sm/table:[&>*:last-child]:border-r-0',
+          look === 'bordered' && (wide ? '[&>*]:border-r [&>*]:border-[var(--color-border)] [&>*:last-child]:border-r-0' : '@sm/table:[&>*]:border-r @sm/table:[&>*]:border-[var(--color-border)] @sm/table:[&>*:last-child]:border-r-0'),
         )}
       >
         {selectable && (
@@ -574,7 +596,7 @@ export function TableView({
           </Box>
         ) : (
           colDefs.map((col) => {
-            const raw = asFieldValue(getNestedValue(row, col.field ?? col.key));
+            const raw = cellRaw(row, col);
             // The open control lives in the title column (else the first): its
             // ::after stretches over the row, so actions stay sibling cells.
             const opens = onOpen !== undefined && col.key === openColKey;
@@ -586,13 +608,13 @@ export function TableView({
             const isTitle = col.variant === 'h3' || col.variant === 'h4';
             const cellBase = cn(
               'flex items-center min-w-0 gap-3',
-              isTitle ? 'font-medium @sm/table:font-[inherit]' : 'justify-between',
-              isTitle && hasActions && 'pr-10 @sm/table:pr-0',
-              alignClass[col.align ?? 'left'],
+              wide ? (isTitle ? 'font-medium' : '') : (isTitle ? 'font-medium @sm/table:font-[inherit]' : 'justify-between'),
+              !wide && isTitle && hasActions && 'pr-10 @sm/table:pr-0',
+              (wide ? alignClassWide : alignClass)[col.align ?? 'left'],
               weightClass[col.weight ?? 'normal'],
               col.className,
             );
-            const stackedLabel = isTitle ? null : (
+            const stackedLabel = isTitle || wide ? null : (
               <span className="@sm/table:hidden shrink-0 text-xs text-muted-foreground" data-stacked-label>
                 {columnLabel(col)}
               </span>
@@ -630,8 +652,8 @@ export function TableView({
               // column while scrolled cells pass underneath. Narrow: the
               // stacked card's top-right corner.
               'justify-end flex-shrink-0 z-[1] transition-colors',
-              'absolute top-1 right-1 @sm/table:sticky @sm/table:top-auto @sm/table:right-0',
-              '@sm/table:border-l @sm/table:border-[var(--color-border)]',
+              wide ? 'sticky right-0 border-l border-[var(--color-border)]' : 'absolute top-1 right-1 @sm/table:sticky @sm/table:top-auto @sm/table:right-0',
+              !wide && '@sm/table:border-l @sm/table:border-[var(--color-border)]',
               lk.striped && index % 2 === 1
                 ? 'bg-[var(--color-surface-subtle)]'
                 : 'bg-[var(--color-card)] group-hover:bg-[var(--color-surface-subtle)]',

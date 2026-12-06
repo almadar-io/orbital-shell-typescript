@@ -72,10 +72,22 @@ export function fromDateTimeInputValue(local: string): string {
   return isNaN(d.getTime()) ? local : d.toISOString();
 }
 
+const EN_MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** The kernel's `time/format-locale` "date" style for the languages its table covers ("30 Jun 2027", "30. 6. 2027"); null for any other language. */
+function kernelDateStyle(d: Date, locale: string | undefined): string | null {
+  const language = locale?.split('-')[0];
+  if (language === 'en') return `${d.getDate()} ${EN_MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+  if (language === 'sl') return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+  return null;
+}
+
 export function formatDate(value: FieldValue | undefined, locale?: string): string {
   if (!value) return '';
   const d = parseCalendarDate(String(value)) ?? new Date(String(value));
   if (isNaN(d.getTime())) return String(value);
+  const styled = kernelDateStyle(d, locale);
+  if (styled !== null) return styled;
   return d.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 

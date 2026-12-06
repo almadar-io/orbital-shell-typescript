@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-04T15:36:54.353Z",
+  "exportedAt": "2026-12-06T06:17:43.169Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -1020,6 +1020,22 @@
                   "boolean"
                 ]
               },
+              "keys": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "string"
+                  ],
+                  "kind": "field-ref"
+                }
+              },
+              "separator": {
+                "types": [
+                  "string"
+                ]
+              },
               "key": {
                 "types": [
                   "string"
@@ -1298,6 +1314,12 @@
               "label"
             ]
           }
+        },
+        "activeTab": {
+          "types": [
+            "string"
+          ],
+          "description": "Tab shown first (workspace): `overview` or a declared tab id; anything else shows the first tab."
         },
         "enter": {
           "types": [
@@ -10708,8 +10730,7 @@
           "types": [
             "boolean"
           ],
-          "description": "Render inside the nearest positioned ancestor (a preview frame) instead of portaling over the whole window; page scroll is left alone.",
-          "default": false
+          "description": "Render inside the nearest positioned ancestor (a preview frame) instead of portaling over the whole window; page scroll is left alone. Unset: follows the slot frame (`SlotContainedContext`)."
         },
         "enter": {
           "types": [
@@ -11030,8 +11051,7 @@
           "types": [
             "boolean"
           ],
-          "description": "Render inside the nearest positioned ancestor (a preview frame) instead of over the window.",
-          "default": false
+          "description": "Render inside the nearest positioned ancestor (a preview frame) instead of over the window. Unset: follows the slot frame (`SlotContainedContext`)."
         },
         "onClose": {
           "types": [
@@ -87944,6 +87964,22 @@
                 "types": [
                   "boolean"
                 ]
+              },
+              "keys": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "string"
+                  ],
+                  "kind": "field-ref"
+                }
+              },
+              "separator": {
+                "types": [
+                  "string"
+                ]
               }
             },
             "required": [
@@ -88092,6 +88128,22 @@
               "wrap": {
                 "types": [
                   "boolean"
+                ]
+              },
+              "keys": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "string"
+                  ],
+                  "kind": "field-ref"
+                }
+              },
+              "separator": {
+                "types": [
+                  "string"
                 ]
               }
             },
@@ -88447,6 +88499,17 @@
             "bordered"
           ],
           "default": "dense"
+        },
+        "layout": {
+          "types": [
+            "string"
+          ],
+          "description": "`auto` (default) stacks each row into a label-and-value card when the table's own container is narrower than the small breakpoint; `columns` keeps the column layout at any width (a short table in a side panel).",
+          "enumValues": [
+            "auto",
+            "columns"
+          ],
+          "default": "auto"
         },
         "relationsData": {
           "types": [

@@ -22,8 +22,8 @@ const wrap = (ui: React.ReactElement) => render(<EventBusProvider debug={false}>
 describe('DataList groupFormat', () => {
   it('date: same-day rows share one section headed by the formatted day', () => {
     wrap(<DataList entity={rows} groupBy="startTime" groupFormat="date" renderItem={renderRow} />);
-    expect(screen.getAllByText(formatDate(rows[0].startTime))).toHaveLength(1);
-    expect(screen.getByText(formatDate(rows[2].startTime))).toBeInTheDocument();
+    expect(screen.getAllByText(formatDate(rows[0].startTime, 'en'))).toHaveLength(1);
+    expect(screen.getByText(formatDate(rows[2].startTime, 'en'))).toBeInTheDocument();
     expect(screen.queryByText(rows[0].startTime)).toBeNull();
   });
 
