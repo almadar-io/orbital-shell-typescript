@@ -525,6 +525,16 @@ impl Server {
     }
 
     #[napi]
+    pub fn set_unconnected_session_expiry(&self, expiry_ms: Option<f64>) -> napi::Result<()> {
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .set_unconnected_session_expiry(expiry_ms.map(|ms| ms.max(0.0) as u64));
+        Ok(())
+    }
+
+    #[napi]
     pub fn set_tick_relay_interval(&self, interval_ms: f64) -> napi::Result<()> {
         self.api
             .get()

@@ -36,22 +36,10 @@ export {
   type DigestEncoding,
 } from './src/codec';
 
-// Embedded-trait adjacency and `@config.X` forward facts — read by
-// the render substrate (`@almadar/ui`); config itself is the kernel's.
+// Embedded-trait facts read by the render substrate (`@almadar/ui`); config itself is the kernel's.
 export {
-  collectTraitEmbedAdjacency,
-  collectTraitConfigRefAdjacency,
-  traitDeclaresConfigForward,
-  traitReferencesCallsitePayload,
-  collectCallsiteCaptureChildren,
-  collectForwardedConfigKeys,
-  collectOrbitalForwardedConfigKeys,
   traitsEmbeddedByEvent,
-  configReferencesCallsitePayload,
   traitsEmbeddedByEffects,
-  configForwardTokens,
-  filterConfigToForwardedKeys,
-  orbitalFileOf,
 } from './src/embedded-trait-config';
 
 // Dot-notation nested value lookup — shared by `@almadar/ui` and emitted

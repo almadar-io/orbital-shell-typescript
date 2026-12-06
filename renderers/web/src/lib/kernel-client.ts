@@ -37,6 +37,23 @@ import { PortDriver, type InputOut, type InputSink, type PortHost } from './kern
 
 const log = createLogger('almadar:ui:kernel-client');
 
+/** Reports every rejection a dispatch response carried, so a cascade the kernel cut is never silent. */
+export function reportRejections(rejections: readonly TransitionRejection[]): void {
+  for (const rejection of rejections) {
+    log.warn('transition-rejected', {
+      reason: rejection.code,
+      ...(rejection.trait !== undefined ? { trait: rejection.trait } : {}),
+      ...(rejection.event !== undefined ? { event: rejection.event } : {}),
+      ...(rejection.from !== undefined ? { from: rejection.from } : {}),
+      ...(rejection.transition !== undefined ? { transition: rejection.transition } : {}),
+      ...(rejection.statesDeclaringEvent !== undefined ? { statesDeclaringEvent: rejection.statesDeclaringEvent } : {}),
+      ...(rejection.guard !== undefined ? { guard: rejection.guard } : {}),
+      ...(rejection.error !== undefined ? { error: rejection.error } : {}),
+      ...(rejection.slot !== undefined ? { slot: rejection.slot } : {}),
+    });
+  }
+}
+
 type MountOutcome = Awaited<ReturnType<ClientKernel['dispatchMount']>>;
 type MountHooks = Parameters<ClientKernel['dispatchMount']>[1];
 type MountBase = Parameters<ClientKernel['dispatchMount']>[2];
@@ -440,6 +457,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       if (out.kind !== 'done') return;
       for (const response of out.responses) shared.paint(response);
       painted.push(...out.responses);
+      reportRejections(out.rejections);
       if (painted.length === 0 && out.rejections.length === 0 && out.item === undefined) return;
       const outcome: FeedOutcome = { response: merged(painted), rejections: out.rejections, ...(out.item !== undefined ? { item: out.item } : {}) };
       for (const listener of shared.feedListeners) listener(outcome);
@@ -549,6 +567,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           served.push(...out.responses);
           release();
           const answered = merged(served);
+          reportRejections(out.rejections);
           resolve({
             seeds: mounted.map((seed) => ({ trait: seed.trait, event: seed.event, mode: seed.mode, local: seed.response })),
             // Each leg the mount posted is answered with one fold.

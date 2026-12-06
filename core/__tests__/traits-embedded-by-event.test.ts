@@ -5,7 +5,7 @@
  * stat children were repainted with INIT's empty payload (`?data` null).
  */
 import { describe, it, expect } from 'vitest';
-import { configReferencesCallsitePayload, traitsEmbeddedByEvent } from '../src/embedded-trait-config.js';
+import { traitsEmbeddedByEvent } from '../src/embedded-trait-config.js';
 import type { Trait } from '../src/types/index.js';
 
 const panel: Trait = {
@@ -42,19 +42,5 @@ describe('traitsEmbeddedByEvent', () => {
 
   it('edge: an event the trait has no transition for composes nothing', () => {
     expect(traitsEmbeddedByEvent(panel, 'NOPE').size).toBe(0);
-  });
-});
-
-describe('configReferencesCallsitePayload', () => {
-  it('a call-site config value carrying @callsitePayload (a ref\'d atom\'s knob) references it', () => {
-    expect(configReferencesCallsitePayload({ value: ['array/len', ['array/filter', '@callsitePayload.data', ['fn', 'd', true]]] })).toBe(true);
-  });
-
-  it('control: a config with no capture does not', () => {
-    expect(configReferencesCallsitePayload({ label: 'Win Rate', value: '@entity.total' })).toBe(false);
-  });
-
-  it('edge: no config at all does not', () => {
-    expect(configReferencesCallsitePayload(undefined)).toBe(false);
   });
 });

@@ -495,8 +495,9 @@ function determineInputType(field: SchemaField): string {
     case "boolean":
       return "checkbox";
     case "textarea":
+      return "textarea";
     case "text":
-      return field.max && field.max > 200 ? "textarea" : "text";
+      return "text";
     default:
       return "text";
   }
