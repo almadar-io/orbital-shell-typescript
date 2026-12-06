@@ -42,6 +42,8 @@ import { DesignSelectionOverlay } from './DesignSelectionOverlay';
 import { axisPositionFrom, distanceLines, insertionLineRect, layoutBoxOf, marqueeHits, marqueeRect, offsetWithin, renderedAlignment, renderedSpacing, snapMove, spacingScaleOf, type GuideLine, type MeasureLine, type OffsetInParent, type OverlayRect } from '../../../lib/selection-geometry';
 import { DesignGuidesOverlay } from './DesignGuidesOverlay';
 import { OrbPreview } from '../../../preview/OrbPreview';
+import { PatternTreeView } from '../../core/organisms/UISlotRenderer';
+import type { SlotPropValue } from '../../../providers/UISlotContext';
 import { avlSeries } from '../../../lib/avl-theme';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -1938,7 +1940,14 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
             <Typography variant="caption">{t('orbPreview.partOf', { behavior: selectedPartOf })}</Typography>
           </Box>
         )}
-        {orbitalSchema ? (
+        {data._fullSchema !== undefined && data._fullSchema.typeContractVersion === undefined ? (
+          // A program held as data was never resolved, so the kernel refuses it: the card draws its first render tree as given.
+          <Box style={{ minHeight: preset.minHeight }}>
+            {data.patterns.map((entry, i) => (
+              <PatternTreeView key={`${entry.slot}-${i}`} id={`${data.orbitalName}-${entry.slot}-${i}`} pattern={entry.pattern as SlotPropValue} />
+            ))}
+          </Box>
+        ) : orbitalSchema ? (
           // L1 and L2 both auto-grow with content. L2's `buildTransitionSchema`
           // rewrites portal slots (modal/drawer/overlay/center) to `main`, so
           // the rendered pattern lands inline in the main slot and contributes

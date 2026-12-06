@@ -147,6 +147,29 @@ describe('OrbPreviewNode — pause / play', () => {
   });
 });
 
+describe('OrbPreviewNode — a program held as data (no type-contract stamp)', () => {
+  function unstamped(): OrbitalSchema {
+    const stamped = schema();
+    return { name: stamped.name, version: stamped.version, orbitals: stamped.orbitals } as OrbitalSchema;
+  }
+
+  it('draws the card from its first render tree, without the kernel', async () => {
+    renderCard({
+      _fullSchema: unstamped(),
+      patterns: [{ slot: 'main', pattern: { type: 'stack', children: [{ type: 'typography', content: 'Book a visit' }, { type: 'button', label: 'Pick a time' }] } }],
+    });
+    expect(await screen.findByText('Book a visit')).toBeTruthy();
+    expect(screen.getByText('Pick a time')).toBeTruthy();
+    expect(screen.queryByText(/type-contract stamp/)).toBeNull();
+  });
+
+  it('control: a stamped program still runs its trait machine', async () => {
+    renderCard({ patterns: [{ slot: 'main', pattern: { type: 'typography', content: 'Not drawn from patterns' } }] });
+    expect(await screen.findByText('Go')).toBeTruthy();
+    expect(screen.queryByText('Not drawn from patterns')).toBeNull();
+  });
+});
+
 describe('OrbPreviewNode — the inspect tool', () => {
   function renderWithTools(tools: readonly CanvasTool[]) {
     const select = vi.fn();
