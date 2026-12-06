@@ -879,7 +879,7 @@
       },
       {
         "name": "instances",
-        "type": "Vec<orbital_core_base::schema::SObject>",
+        "type": "Option<Vec<orbital_core_base::schema::SObject>>",
         "doc": "`instances [ { … }, … ]` — written-out rows the entity starts with."
       },
       {

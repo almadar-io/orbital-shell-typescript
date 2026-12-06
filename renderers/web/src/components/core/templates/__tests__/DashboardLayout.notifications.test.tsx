@@ -87,7 +87,7 @@ describe('DashboardLayout notificationPopover={false}', () => {
     return render(
       <EventBusProvider isolated>
         <MemoryRouter>
-          <NavStackProvider pages={[]} currentPath="/" navigate={() => undefined}>
+          <NavStackProvider trail={[]} navigate={() => undefined} back={() => undefined} navLabel={() => undefined} navItems={() => undefined}>
             <Pick seen={picked} />
             <DashboardLayout appName="Studio" notifications={items} notificationClickEvent="NOTIFY_PICKED" notificationPopover={popover}>
               <span>content</span>
