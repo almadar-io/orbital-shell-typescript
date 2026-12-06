@@ -937,6 +937,7 @@
   "codeBlock.noCode": "No code to display.",
   "codeBlock.region": "Code",
   "fab.action": "Action",
+  "fab.dismissHint": "Dismiss",
   "fab.closeActions": "Close actions",
   "fab.openActions": "Open actions",
   "featureCard.learnMore": "Learn more",

@@ -937,6 +937,7 @@
   "codeBlock.noCode": "Ni kode za prikaz.",
   "codeBlock.region": "Koda",
   "fab.action": "Dejanje",
+  "fab.dismissHint": "Zapri",
   "fab.closeActions": "Zapri dejanja",
   "fab.openActions": "Odpri dejanja",
   "featureCard.learnMore": "Izvedi več",

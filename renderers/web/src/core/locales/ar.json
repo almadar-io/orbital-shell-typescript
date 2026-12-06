@@ -937,6 +937,7 @@
   "codeBlock.noCode": "لا يوجد كود لعرضه.",
   "codeBlock.region": "الشيفرة البرمجية",
   "fab.action": "إجراء",
+  "fab.dismissHint": "إغلاق",
   "fab.closeActions": "إغلاق الإجراءات",
   "fab.openActions": "فتح الإجراءات",
   "featureCard.learnMore": "اعرف المزيد",

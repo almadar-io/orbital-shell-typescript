@@ -26884,6 +26884,25 @@
           ],
           "description": "Icon: a canonical icon name string (resolved by Button) or a Lucide component."
         },
+        "image": {
+          "types": [
+            "asset"
+          ],
+          "description": "A picture shown on the button in place of the icon (a mascot, an avatar)."
+        },
+        "hint": {
+          "types": [
+            "string"
+          ],
+          "description": "A short line shown in a speech bubble beside the button; empty or omitted shows none."
+        },
+        "hintAction": {
+          "types": [
+            "string"
+          ],
+          "description": "Event the bubble's dismiss button emits, with `{ hint }`, so the composer can stop showing that line.",
+          "kind": "event"
+        },
         "onClick": {
           "types": [
             "function"
