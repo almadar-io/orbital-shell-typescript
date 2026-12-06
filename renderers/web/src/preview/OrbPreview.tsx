@@ -700,7 +700,7 @@ function OrbPreviewRouted({
   const announce = useCallback((page: PageOut) => {
     if (page.history === 'keep') return;
     if (onPageChange) {
-      onPageChange(page.path, page.history === 'replace');
+      onPageChange(page.path, page.history === 'replace' ? true : undefined);
       return;
     }
     if (isolated || typeof window === 'undefined') return;
@@ -741,13 +741,13 @@ function OrbPreviewRouted({
     if (href?.startsWith('/')) prefetch(href);
   }, [lazyLoader, prefetch]);
 
-  const handleNavigate = useCallback((path: string, params?: Record<string, string>, crumb?: string) => {
+  const handleNavigate = useCallback((path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => {
     if (isAbsoluteHref(path)) {
       window.open(path, isolated && /^https?:/i.test(path) ? '_blank' : '_self', 'noopener');
       return;
     }
     navLog.debug('navigate', () => ({ path, params: params ? JSON.stringify(params) : undefined, crumb }));
-    navigate(path, params, crumb);
+    navigate(path, params, crumb, replace);
   }, [navigate, isolated]);
   const handleLink = useCallback((path: string) => handleNavigate(path), [handleNavigate]);
 

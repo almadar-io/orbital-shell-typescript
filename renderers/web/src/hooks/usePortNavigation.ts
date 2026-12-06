@@ -33,7 +33,7 @@ export interface PortNavigation {
   trail: readonly Crumb[];
   /** Hand each page's kernel client here (`useTraitStateMachine`'s `onClient`). */
   onClient: (client: KernelClient) => void;
-  navigate: (path: string, params?: Record<string, string>, crumb?: string) => void;
+  navigate: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   navigateBack: () => void;
   navLabel: (label: string) => void;
   navItems: (items: readonly Crumb[]) => void;
@@ -113,7 +113,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
     return () => window.removeEventListener('popstate', onPopState);
   }, [owned, client, follow]);
 
-  const navigate = useCallback((to: string, params?: Record<string, string>, crumb?: string) => {
+  const navigate = useCallback((to: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => {
     const current = clientRef.current;
     if (current === null) return;
     follow(current.open({
@@ -121,6 +121,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
       path: to,
       ...(params !== undefined ? { params } : {}),
       ...(crumb !== undefined && crumb !== '' ? { crumb } : {}),
+      ...(replace !== undefined ? { replace } : {}),
     }));
   }, [follow]);
   const navigateBack = useCallback(() => {

@@ -75,7 +75,7 @@ describe('page access on the interpreter', () => {
     const onPageChange = open('/account', 'anonymous');
     expect(await screen.findByText('Sign in, then back to /account')).toBeTruthy();
     expect(screen.queryByText('Private account')).toBeNull();
-    expect(onPageChange).toHaveBeenCalledWith('/welcome');
+    expect(onPageChange).toHaveBeenCalledWith('/welcome', true);
   });
 
   it('treats a host with no sign-in (no authority given) as unavailable', async () => {
