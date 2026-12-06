@@ -47,7 +47,7 @@ import { ALL_SLOTS } from './useUISlots';
 import { registerTraitSource, type TraitDebugInfo } from '../lib/traitRegistry';
 import { bindTraitStateGetter, registerTraitSnapshot } from '../lib/verificationRegistry';
 import { createCircuitVerificationObserver, recordDispatchVerdict } from '../lib/circuitVerificationObserver';
-import { TRAIT_MOUNT_ERROR_TESTID, type TraitStateSnapshot, type PersistenceAdapter, type TransitionRejection } from '@almadar/core';
+import { TRAIT_MOUNT_ERROR_TESTID, type TraitStateSnapshot, type PersistenceAdapter, type TransitionRejection, type UserContext } from '@almadar/core';
 import type { useUISlots } from '../providers/UISlotContext';
 import { getTabClientId, useCircuitKernel, type ProgramStamp } from './circuit/useCircuitKernel';
 import type { CircuitState } from './circuit/useCircuitKernel';

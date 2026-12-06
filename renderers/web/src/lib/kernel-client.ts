@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
+import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection, type UserContext } from '@almadar/core';
 import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, LazyAnswer, LegAnswer, MountedSeed, PageCircuit, TrailEntry, TraitSurface, Crumb, NavItem } from '@almadar/core/kernel-wire';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import {
@@ -31,7 +31,7 @@ import { decodeHeldCompletion } from '@almadar/shell-runtime/kernel/decode';
 import { blobs } from '@almadar/shell-runtime/kernel/blobs';
 import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 import { createKvWebPort } from '@almadar/shell-browser/kv';
-import { keepIdentity, keepLocale, readKept } from './identity-cache';
+import { keepIdentity, keepLocale, readKept, viewerReader } from './identity-cache';
 import { kvHostAction, registerHostKv } from './host-actions';
 import { PortDriver, type InputOut, type InputSink, type PortHost } from './kernel-port';
 
@@ -260,6 +260,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   const { traitIndex, transport } = opts;
   const clock = opts.clock ?? pageClock;
   let loaded: KernelInstance | undefined;
+  const sessionViewer = viewerReader(() => loaded?.sessionIdentity());
   const configs = new Map<string, TraitConfig>();
   const traceStreams = new Set<{ traits: ReadonlySet<string>; onItem: (item: JsonObject) => void; cost: boolean }>();
   const costed = (): boolean => [...traceStreams].some((stream) => stream.cost);

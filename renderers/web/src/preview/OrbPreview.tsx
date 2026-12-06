@@ -325,7 +325,7 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, 
   opened?: Opened;
   onClient?: (client: KernelClient) => void;
   readLazy?: (file: string) => Promise<LazyAnswer>;
-  onNavigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
+  onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   /** navigate-back effect handler: pop the orbital's navigation stack. */
   onNavigateBack?: () => void;
   /** GAP-19: forwarded to TraitInitializer to surface server-bridge fallback. */
@@ -712,7 +712,7 @@ function OrbPreviewRouted({
   const announce = useCallback((page: PageOut) => {
     if (page.history === 'keep') return;
     if (onPageChange) {
-      onPageChange(page.path);
+      onPageChange(page.path, page.history === 'replace');
       return;
     }
     if (isolated || typeof window === 'undefined') return;

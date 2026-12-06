@@ -561,7 +561,7 @@ export type MutationVerdictWire = { allowed: boolean, message?: string, };
 
 export type NavItem = { href: string, label: string, };
 
-export type NavigateOptions = { crumb?: string, };
+export type NavigateOptions = { crumb?: string, replace?: boolean, };
 
 export type NetGrant = { target: string, kinds: Array<NetKind>, };
 

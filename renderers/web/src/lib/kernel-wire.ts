@@ -32,6 +32,8 @@ export interface KernelInstance {
   sessionTheme(): string | undefined;
   /** The locale the server bound to this client's session with `locale/set` (mirrored from its frames); `undefined` when none is. */
   sessionLocale(): string | undefined;
+  /** The identity frame (`FrameIdentity` JSON) the kernel mirrored from the server; `undefined` while none arrived. */
+  sessionIdentity(): string | undefined;
   /** The kernel's dispatch mode for a registered trait (`DispatchMode` as JSON text); throws for an unregistered one. */
   dispatchMode(traitName: string): string;
   /** The config the kernel binds as `@config` for a registered trait (JSON text); throws for an unregistered one. */

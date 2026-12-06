@@ -120,23 +120,23 @@ describe('defaultPage — protocol pages are not routes', () => {
   });
 });
 
-describe('declared query names (EXEC-ENDPOINT-7), twin of orbital-core-base route.rs', () => {
+describe('declared query names (EXEC-ENDPOINT-7), read through the kernel's route.rs', () => {
   it('a pattern declaring query names matches the path and delivers their decoded values', () => {
-    const hit = matchPathAmong(['/connect/callback?code&state'], '/connect/callback?state=s1&code=4%2F0Ab&scope=x', (p) => p);
+    const hit = resolveRoute(['/connect/callback?code&state'], '/connect/callback?state=s1&code=4%2F0Ab&scope=x', (p) => p);
     expect(hit?.params).toEqual({ code: '4/0Ab', state: 's1' });
-    expect(pathMatchesPattern('/connect/callback?code=4%2F0Ab', '/connect/callback?code&state')).toBe(true);
+    expect(resolveRoute(['/connect/callback?code&state'], '/connect/callback?code=4%2F0Ab', (p) => p)).not.toBeNull();
   });
 
   it('control: a pattern without a query declaration delivers no query value', () => {
-    expect(matchPathAmong(['/connect/callback'], '/connect/callback?code=1', (p) => p)?.params).toEqual({});
+    expect(resolveRoute(['/connect/callback'], '/connect/callback?code=1', (p) => p)?.params).toEqual({});
   });
 
   it('edge: a declared name the query lacks is empty text, path params still bind, specificity ignores the query', () => {
-    expect(matchPathAmong(['/w/:person?tab'], '/w/ana#top', (p) => p)?.params).toEqual({ person: 'ana', tab: '' });
-    expect(matchPathAmong(['/w/:person?tab', '/w/list?tab'], '/w/list?tab=2', (p) => p)?.candidate).toBe('/w/list?tab');
+    expect(resolveRoute(['/w/:person?tab'], '/w/ana#top', (p) => p)?.params).toEqual({ person: 'ana', tab: '' });
+    expect(resolveRoute(['/w/:person?tab', '/w/list?tab'], '/w/list?tab=2', (p) => p)?.candidate).toBe('/w/list?tab');
   });
 
   it('edge: an undecodable query value is kept as written', () => {
-    expect(matchPathAmong(['/c?code'], '/c?code=%E0%A4', (p) => p)?.params).toEqual({ code: '%E0%A4' });
+    expect(resolveRoute(['/c?code'], '/c?code=%E0%A4', (p) => p)?.params).toEqual({ code: '%E0%A4' });
   });
 });

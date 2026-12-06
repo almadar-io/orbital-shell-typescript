@@ -10,8 +10,9 @@ import { isPageReference, isRoutePage, type OrbitalSchema, type Page } from './t
 
 /**
  * Resolve a concrete path to one of the route-bearing candidates: the kernel ranks the candidates' patterns and reads
- * the params (EXEC-ENDPOINT-3: a query or fragment is ignored, a parameter is taken raw, a static segment outranks a
- * `:param`, the first declared wins a tie). The candidate array is never reordered. Needs the installed kernel.
+ * the params (EXEC-ENDPOINT-3: a query or fragment is ignored in matching, a parameter is taken raw, a static segment
+ * outranks a `:param`, the first declared wins a tie; EXEC-ENDPOINT-7: each query name a pattern declares after `?` is
+ * delivered decoded). The candidate array is never reordered. Needs the installed kernel.
  */
 export function resolveRoute<T>(
   candidates: readonly T[],
