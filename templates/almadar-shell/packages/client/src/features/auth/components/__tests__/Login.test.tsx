@@ -46,4 +46,19 @@ describe('Login sign-up declaration', () => {
     expect(screen.getByPlaceholderText('Email address')).toBeTruthy();
     cleanup();
   });
+
+  it('the sign-in page is one main region with one level-one heading', () => {
+    renderLogin(false);
+    expect(document.querySelectorAll('main').length).toBe(1);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Sign in to your account');
+    cleanup();
+  });
+
+  it('control: the sign-up form keeps the same landmark and heading level', () => {
+    renderLogin(true);
+    fireEvent.click(screen.getByText("Don't have an account? Sign up"));
+    expect(screen.getByRole('main')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Create your account');
+    cleanup();
+  });
 });

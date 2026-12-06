@@ -179,12 +179,12 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({
                   {label}
                 </Box>
               ) : href && !item.event && !fromNavStack ? (
-                <Button variant="link" href={href} className={cn("h-auto gap-1.5 min-w-0 no-underline", tone)}>
+                <Button variant="link" href={href} className={cn("h-auto min-h-[24px] gap-1.5 min-w-0 no-underline", tone)}>
                   {icon}
                   {label}
                 </Button>
               ) : (
-                <Button variant="link" onClick={() => activate(item, index)} className={cn("h-auto gap-1.5 min-w-0 no-underline", tone)}>
+                <Button variant="link" onClick={() => activate(item, index)} className={cn("h-auto min-h-[24px] gap-1.5 min-w-0 no-underline", tone)}>
                   {icon}
                   {label}
                 </Button>

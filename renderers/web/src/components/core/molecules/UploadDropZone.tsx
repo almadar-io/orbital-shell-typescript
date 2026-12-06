@@ -227,7 +227,7 @@ export const UploadDropZone: React.FC<UploadDropZoneProps> = ({
           handleClick();
         }
       }}
-      aria-label={rest['aria-label'] ?? resolvedLabel}
+      aria-label={rest['aria-label']}
     >
       <input
         ref={inputRef}

@@ -52,4 +52,15 @@ describe('Breadcrumb', () => {
     wrap(<Breadcrumb items={ITEMS} />);
     expect(screen.getByText('Acme Holdings International').closest('[aria-current]')?.getAttribute('aria-current')).toBe('page');
   });
+
+  it('every crumb link is a target at least 24px tall (WCAG 2.5.8)', () => {
+    wrap(<Breadcrumb items={[{ label: 'Projects', href: '/projects' }, { label: 'Go', event: 'GO' }, { label: 'Leaf' }]} />);
+    expect(screen.getByRole('link', { name: 'Projects' }).className).toContain('min-h-[24px]');
+    expect(screen.getByRole('button', { name: 'Go' }).className).toContain('min-h-[24px]');
+  });
+
+  it('control: the current crumb is text, not a target', () => {
+    wrap(<Breadcrumb items={[{ label: 'Projects', href: '/projects' }, { label: 'Leaf' }]} />);
+    expect(screen.getByText('Leaf').closest('[aria-current="page"]')?.className ?? '').not.toContain('min-h-[24px]');
+  });
 });

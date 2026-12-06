@@ -13,7 +13,8 @@
  */
 
 import React, { useMemo, useState, useCallback, useContext, createContext, useRef, useEffect } from 'react';
-import { Handle, NodeResizeControl, Position, ResizeControlVariant, useReactFlow, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizeControl, Position, ResizeControlVariant, useReactFlow, useStore, type NodeProps } from '@xyflow/react';
+import { legibleBarStyle } from '../../../lib/avl-legible-fit';
 import type { OrbitalSchema, OrbitalDefinition, Trait, Transition, Effect, EntityData, EntityRow, EventPayloadField, TraitEventContract, EventPayload, EventPayloadValue, PageRef } from '@almadar/core';
 import { isInlineTrait, isPageReference, toPayloadValue } from '@almadar/core';
 import type { EditFocus, EntityRef, TraitRef } from '@almadar/core';
@@ -112,6 +113,9 @@ export const PatternSelectionContext = createContext<{
 
 /** The canvas editing tools the host turned on (a persona's shell manifest declares them); all by default. */
 export const CanvasToolsContext = createContext<readonly CanvasTool[]>(CANVAS_TOOLS);
+
+/** True when the canvas shows each card's preview as a picture: inert, with no Play (`FlowCanvas` `inertPreviews`). */
+export const CardPreviewInertContext = createContext<boolean>(false);
 
 /** The state dropdown each orbital card shows in its header (FlowCanvas provides it). */
 export interface CanvasStatePicker {
@@ -764,6 +768,9 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
   const eventBus = useEventBus();
   const setCardWidth = useContext(CanvasCardWidthContext);
   const reactFlow = useReactFlow();
+  const previewInert = useContext(CardPreviewInertContext);
+  const viewZoom = useStore((st) => st.transform[2]);
+  const barStyle = useMemo(() => legibleBarStyle(viewZoom), [viewZoom]);
   const cameraMs = usePrefersReducedMotion() ? 0 : 200;
   const contentRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
@@ -1745,7 +1752,7 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
       )}
 
       {/* Header - this is the drag handle */}
-      <Box className="flex items-center gap-2 px-3 py-1.5 border-b border-border/40 drag-handle cursor-grab">
+      <Box className="flex items-center gap-2 px-3 py-1.5 border-b border-border/40 drag-handle cursor-grab bg-card" style={barStyle}>
         <Box
           className="rounded-full shrink-0"
           style={{ width: 8, height: 8, backgroundColor: colors.dot }}
@@ -1811,15 +1818,17 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
             )}
           </Box>
         )}
-        <IconButton
-          icon={playing ? 'pause' : 'play'}
-          label={t(playing ? 'orbPreview.pause' : 'orbPreview.play')}
-          tooltipPosition="top"
-          className="nodrag shrink-0 w-6 h-6"
-          aria-pressed={playing}
-          data-testid="orb-preview-play-toggle"
-          onClick={togglePlaying}
-        />
+        {!previewInert && (
+          <IconButton
+            icon={playing ? 'pause' : 'play'}
+            label={t(playing ? 'orbPreview.pause' : 'orbPreview.play')}
+            tooltipPosition="top"
+            className="nodrag shrink-0 w-6 h-6"
+            aria-pressed={playing}
+            data-testid="orb-preview-play-toggle"
+            onClick={togglePlaying}
+          />
+        )}
         {eventSources.length > 0 && (
           <Box className="flex gap-0.5 shrink-0">
             {eventSources.slice(0, 3).map((src) => (
@@ -1849,6 +1858,7 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
           reorder / marquee / drop gestures always reach the preview. */}
       <Box
         ref={setContentRef}
+        inert={previewInert || undefined}
         className={`orb-preview-live nodrag nopan relative outline-none focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring focus-visible:ring-inset${dragActive || reorderDragActive || l2IsOver ? ' drag-active' : ''}`}
         data-playing={playing}
         onClick={playing && inspecting ? handleContentClick : undefined}

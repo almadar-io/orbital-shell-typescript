@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-06T06:17:43.169Z",
+  "exportedAt": "2026-12-06T21:27:18.440Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -26901,7 +26901,8 @@
             "string"
           ],
           "description": "Event the bubble's dismiss button emits, with `{ hint }`, so the composer can stop showing that line.",
-          "kind": "event"
+          "kind": "event",
+          "payloadFor": "hint"
         },
         "onClick": {
           "types": [
@@ -84841,6 +84842,13 @@
             "right"
           ]
         },
+        "responsive": {
+          "types": [
+            "boolean"
+          ],
+          "description": "When true, a horizontal split stacks its panes (left on top) below the md breakpoint (768px), without the resize handle.",
+          "default": false
+        },
         "enter": {
           "types": [
             "string"
@@ -132603,6 +132611,13 @@
             "boolean"
           ],
           "description": "Enable editing in the inspector. When true, fields become inputs."
+        },
+        "inertPreviews": {
+          "types": [
+            "boolean"
+          ],
+          "description": "When true, each card's preview is a picture: it cannot be focused or clicked and has no Play; the card itself still opens on double-click.",
+          "default": false
         },
         "onSchemaChange": {
           "types": [

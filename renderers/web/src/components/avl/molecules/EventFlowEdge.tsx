@@ -127,7 +127,7 @@ const EventFlowEdgeInner: React.FC<EdgeProps> = (props) => {
             className="nodrag nopan"
           >
             {data?.triggerPatternType && (
-              <span style={{ opacity: 0.5, fontSize: 10 }}>
+              <span style={{ fontSize: 10, fontWeight: 400 }}>
                 [{data.triggerPatternType}]
               </span>
             )}
