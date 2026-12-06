@@ -116,6 +116,11 @@
         "doc": "`formatLocale: \"sl-SI\"` — the region whose date, time and number rules the app follows."
       },
       {
+        "name": "sign_up",
+        "type": "bool",
+        "doc": "`signUp: true` — the web sign-in page offers creating an account (default false)."
+      },
+      {
         "name": "store",
         "type": "Option<String>",
         "doc": "`store: Driver` — the default store-driver orbital for persistent entities that name none."
@@ -273,6 +278,11 @@
       },
       {
         "name": "scene",
+        "type": "Vec<(String, String)>",
+        "doc": ""
+      },
+      {
+        "name": "density",
         "type": "Vec<(String, String)>",
         "doc": ""
       }
@@ -869,7 +879,7 @@
       },
       {
         "name": "instances",
-        "type": "Vec<orbital_core_base::schema::SObject>",
+        "type": "Option<Vec<orbital_core_base::schema::SObject>>",
         "doc": "`instances [ { … }, … ]` — written-out rows the entity starts with."
       },
       {
@@ -1015,6 +1025,11 @@
         "name": "display",
         "type": "Option<String>",
         "doc": "Trailing `@display <field>` annotation on a relation field: the target field a related record is shown by."
+      },
+      {
+        "name": "on_delete",
+        "type": "Option<orbital_core_base::schema::types::OnDelete>",
+        "doc": "Trailing `@onDelete cascade|nullify|restrict` on a to-one relation field: what deleting the target row does."
       },
       {
         "name": "span",

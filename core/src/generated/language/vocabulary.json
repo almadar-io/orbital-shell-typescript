@@ -147,7 +147,8 @@
     "ensures",
     "index",
     "derived",
-    "display"
+    "display",
+    "onDelete"
   ],
   "sigils": [
     "entity",
@@ -543,6 +544,7 @@
     "shape": "shape",
     "shared": "shared",
     "signIn": "signIn",
+    "signUp": "signUp",
     "singleton": "singleton",
     "site": "site",
     "skeleton": "skeleton",
