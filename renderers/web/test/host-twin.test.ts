@@ -4,7 +4,7 @@
  * Rust host and `hosts/node/test/runtime-parity/host-twin.test.ts` on the node host. Each step's expect is compared
  * exactly, key by key; a difference is a host defect (CLAUDE.md rule 8), never the scenario's.
  * The web twin lives with the web renderer: the engine, the persistence adapter and the wasm kernel are the ones it
- * runs; `orb` (ORB_BIN) lowers the scenario's `.lolo`. The wasm `Server` must answer `recordSchedule()` and
+ * runs; `orb` (ORB_BIN) lowers the scenario's `.lolo`; the runner sets ALMADAR_HOST_TWINS_DIR to the fixture folder. The wasm `Server` must answer `recordSchedule()` and
  * `recordedSchedule()` (JSON of the recorded entries). Skipped without the kernel and `orb`.
  */
 import { spawn } from 'node:child_process';
@@ -28,7 +28,7 @@ type LoadedWasm = WebKernel & KernelMemoryStoreExports & { initSync(input: { mod
 
 const ORB = process.env['ORB_BIN'];
 const WEB_ROOT = join(import.meta.dirname, '..');
-const TWINS = join(import.meta.dirname, '../../../../orbital-integration-tests/fixtures/host-twins');
+const TWINS = process.env['ALMADAR_HOST_TWINS_DIR'] ?? '';
 const KERNEL_DIR = process.env['ALMADAR_KERNEL_DIR'];
 const resolveFromWeb = createRequire(join(WEB_ROOT, 'package.json')).resolve;
 
@@ -273,6 +273,13 @@ async function play(twin: Twin): Promise<string[]> {
   }
   return differences;
 }
+
+describe('the host twin fixtures', () => {
+  it('ALMADAR_HOST_TWINS_DIR names the fixture folder the runner sets', () => {
+    expect(TWINS, 'ALMADAR_HOST_TWINS_DIR is not set').not.toBe('');
+    expect(existsSync(join(TWINS, 'process-model.twin.json')), `${TWINS} holds no process-model.twin.json`).toBe(true);
+  });
+});
 
 describe.skipIf(!kernelAvailable() || ORB === undefined || !existsSync(ORB))('host twins on the web host', () => {
   it('the process-model twin plays on the web host as recorded', async () => {

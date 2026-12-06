@@ -4,12 +4,16 @@
 # Each check is zero-tolerance (empty known-failures file) except where a gap is named in the header of its
 # known-failures file; the gate fails on any failure not listed there.
 # Requires: ORB (the orb binary, for `orb gate`), ORB_BIN and ALMADAR_KERNEL_DIR (the rebuilt wasm kernel, for vitest),
+# ALMADAR_HOST_TWINS_DIR (orbital-integration-tests/fixtures/host-twins) and ALMADAR_SHELL_TEMPLATES_DIR
+# (orbital-shell-typescript/templates), the fixtures two tests read from outside this package,
 # and a full `pnpm build` of this package (dist with .d.ts; `build:dev` skips declarations and is refused).
 set -u
 cd "$(dirname "$0")/../.."
 : "${ORB:?set ORB to the orb binary}"
 : "${ORB_BIN:?set ORB_BIN to the orb binary vitest spawns}"
 : "${ALMADAR_KERNEL_DIR:?set ALMADAR_KERNEL_DIR to orbital-rust/crates/orbital-wasm/js}"
+: "${ALMADAR_HOST_TWINS_DIR:?set ALMADAR_HOST_TWINS_DIR to orbital-rust/crates/orbital-integration-tests/fixtures/host-twins}"
+: "${ALMADAR_SHELL_TEMPLATES_DIR:?set ALMADAR_SHELL_TEMPLATES_DIR to orbital-rust/crates/orbital-shell-typescript/templates}"
 G=scripts/gates
 mkdir -p $G/.observed $G/known-failures
 status=0
