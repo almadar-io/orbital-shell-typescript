@@ -151,9 +151,9 @@ function streamAudioIn(args: readonly JsonValue[], completion: HostAskCompletion
   if (key === undefined || onMessage === undefined || dispatch === undefined) return answer({ error: 'os/audio-in streams only with a key, an onMessage route and a dispatch', kind: 'invalid' });
   if (audioStreams.has(key)) return answer({ error: `key ${key} already has a microphone open`, kind: 'invalid' });
   const options = args[0];
-  const asked = options !== undefined && options !== null && isJsonObject(options) ? options : {};
-  const sampleRate = typeof asked['sampleRate'] === 'number' ? asked['sampleRate'] : 16000;
-  const channels = typeof asked['channels'] === 'number' ? asked['channels'] : 1;
+  const sampleRate = options !== undefined && options !== null && isJsonObject(options) ? options['sampleRate'] : undefined;
+  const channels = options !== undefined && options !== null && isJsonObject(options) ? options['channels'] : undefined;
+  if (typeof sampleRate !== 'number' || typeof channels !== 'number') return answer({ error: 'os/audio-in needs numeric sampleRate and channels', kind: 'invalid' });
   openAudioIn({ sampleRate, channels }, (data) => {
     void dispatch(trait, onMessage, { data, key, ...entity }).catch((error: Error) => log.error('audio-in frame failed', { trait, key, error: error.message }));
   }).then(

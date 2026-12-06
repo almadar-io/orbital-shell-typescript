@@ -162,12 +162,6 @@ export async function behaviorCatalog(scope: CatalogScope, opts: ProgramHostOpti
   return parseJson(CatalogEntrySchema.array(), run, 'behavior/catalog');
 }
 
-/** {@link behaviorCatalog} for a caller that cannot await. */
-export function behaviorCatalogSync(scope: CatalogScope, opts: ProgramHostOptions): CatalogEntry[] {
-  const exposure = (scope.exposure ?? []).flatMap((e) => ['--exposure', e]);
-  return parseJson(CatalogEntrySchema.array(), runOrbSync(['behaviors', 'catalog', '--json', ...scope.paths, ...exposure], opts), 'behavior/catalog');
-}
-
 /** `behavior/describe`: a trait value's knobs and events; an orbital value's or a whole behavior's orbitals. */
 export async function behaviorDescribe(value: TraitValue, opts: ProgramHostOptions): Promise<TraitDescription>;
 export async function behaviorDescribe(value: DescribeTarget, opts: ProgramHostOptions): Promise<TraitDescription | BehaviorDescription>;

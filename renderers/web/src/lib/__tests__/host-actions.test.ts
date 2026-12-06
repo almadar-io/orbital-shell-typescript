@@ -34,6 +34,14 @@ describe('os/audio-in on the web host: a microphone stream keyed by its call, an
     expect(seen).toEqual([{ event: 'MIC_FAILED', payload: { error: 'os/audio-in streams only with a key, an onMessage route and a dispatch', kind: 'invalid' } }]);
   });
 
+  it('answers invalid when the ask omits sampleRate and channels, and opens nothing', async () => {
+    const seen: { event: string; payload: EventPayload }[] = [];
+    const dispatch = async (_trait: string, event: string, payload: EventPayload): Promise<void> => { seen.push({ event, payload }); };
+    await answerHostAsk('os/audio-in', [{}], { trait: 'Mic', key: 'mic-bare', success: 'MIC_OPEN', failure: 'MIC_FAILED', onMessage: 'MIC_FRAME' }, dispatch);
+    await settle();
+    expect(seen).toEqual([{ event: 'MIC_FAILED', payload: { error: 'os/audio-in needs numeric sampleRate and channels', kind: 'invalid', key: 'mic-bare' } }]);
+  });
+
   it('answers unavailable, under its key, where the host has no microphone input', async () => {
     const seen: { event: string; payload: EventPayload }[] = [];
     const dispatch = async (_trait: string, event: string, payload: EventPayload): Promise<void> => { seen.push({ event, payload }); };

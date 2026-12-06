@@ -370,6 +370,11 @@
     "description": "An orbital imported lazily declares no pages, so nothing can load it"
   },
   {
+    "code": "ORB_O_ENTITY_FIELD_DISAGREES",
+    "category": "orbital_ref",
+    "description": "An entity map or rebind merges two entities whose same-named field differs in type or enum domain"
+  },
+  {
     "code": "ORB_O_LISTEN_SOURCE_UNKNOWN",
     "category": "orbital_ref",
     "description": "An orbital import listens route names a source trait that is neither imported nor authored in the import body"

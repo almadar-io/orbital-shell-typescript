@@ -308,14 +308,13 @@ function FitToBox({ children, mode = 'box' }: { children: React.ReactNode; mode?
  * When `serverUrl` is provided, wraps with ServerBridgeProvider and
  * forwards events to the server after local processing.
  */
-function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, pageName, routePath, routeParams, opened, onClient, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
+function SchemaRunner({ schema, serverUrl, transport, getAccessToken, pageName, routePath, routeParams, opened, onClient, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
   schema: OrbitalSchema;
   /** See OrbPreviewProps.frame. */
   frame: 'contained' | 'page';
   serverUrl?: string;
   transport?: ServerBridgeTransport;
   getAccessToken?: AccessTokenProvider;
-  mockData?: EntityData;
   pageName?: string;
   /** The concrete path the page is opened at, forwarded to TraitInitializer. */
   routePath?: string;
@@ -340,14 +339,6 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, mockData, 
   // the qualified `UI:Orbital.Trait.EVENT` bus key at both subscribe and
   // emit sites — same scope shape the compiled codegen produces.
   const stamp = useMemo(() => programStamp(schema), [schema]);
-
-  // V2 Phase 6: EntityStore is gone. Standalone-preview (no serverUrl) with
-  // `mockData` no longer hydrates a shared store; mock data now flows through
-  // the event bus the same way a real server response does — i.e. traits
-  // that `fetch` during INIT need a mock bridge to surface the data as
-  // `@payload.data` on the success emit. See Almadar_Entity_V2_Plan.md §13
-  // for the deferred standalone-preview mock-data wiring.
-  void mockData;
 
   const activeOrbitalTheme = useMemo(() => resolvePreviewTheme(schema, pageName), [schema, pageName]);
   const { locale } = useTranslate();
@@ -674,7 +665,7 @@ function OrbPreviewRouted({
   }, [localFallback]);
   // Parse the schema string or object: string | OrbitalSchema  →  { schema: OrbitalSchema, mockData: EntityData }
   type ParsedResult =
-    | { ok: true; schema: OrbitalSchema; mockData: EntityData }
+    | { ok: true; schema: OrbitalSchema; mockData: EntityData; pages: ReturnType<typeof getAllPages> }
     | { ok: false; error: string };
 
   const parseResult = useMemo<ParsedResult>(() => {
@@ -689,7 +680,11 @@ function OrbPreviewRouted({
       parsed = schema;
     }
 
-    return { ok: true, schema: parsed, mockData: mockData ?? {} };
+    try {
+      return { ok: true, schema: parsed, mockData: mockData ?? {}, pages: getAllPages(parsed) };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
   }, [schema, mockData]);
 
   const parsedSchema = parseResult.ok ? parseResult.schema : null;
@@ -698,14 +693,7 @@ function OrbPreviewRouted({
   const effectiveMockData: EntityData = parseResult.ok ? parseResult.mockData : {};
 
   // Discover pages from schema for effect-driven navigation
-  const pages = useMemo(() => {
-    if (!parsedSchema) return [];
-    try {
-      return getAllPages(parsedSchema);
-    } catch {
-      return [];
-    }
-  }, [parsedSchema]);
+  const pages = parseResult.ok ? parseResult.pages : [];
 
   // The host's address follows the step the kernel answered; a sandboxed preview keeps the host page's own history.
   const announcing = useRef(false);
@@ -824,7 +812,6 @@ function OrbPreviewRouted({
       serverUrl={serverUrl}
       transport={transport}
       getAccessToken={getAccessToken}
-      mockData={effectiveMockData}
       pageName={currentPage}
       routePath={concreteCurrentPath}
       {...(routeParams !== undefined ? { routeParams } : {})}

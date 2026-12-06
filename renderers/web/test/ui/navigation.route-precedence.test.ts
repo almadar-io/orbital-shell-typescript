@@ -1,17 +1,17 @@
 /**
  * Route resolution precedence — static segments outrank `:param` siblings.
  *
- * `resolvePage` used to be a flat first-match over declaration order, so a
+ * The page resolver used to be a flat first-match over declaration order, so a
  * `/listings/:id` page declared before `/listings/moderation` swallowed its
  * static sibling (recorded as R-ROUTE-MATCH-FLAT-FIRST-MATCH-NO-STATIC-PRECEDENCE
  * in `docs/Almadar_Runtime_Gaps.md`). `resolveRoute` is the single resolver
- * both `resolvePage` and `OrbPreview`'s navigate/mount paths go through, over the
+ * `OrbPreview`'s navigate/mount paths go through, over the
  * kernel's `bestPathMatch` and `routeParams`, so these cases pin the shared behaviour.
  */
 import { describe, it, expect } from 'vitest';
 import type { OrbitalSchema } from '@almadar/core';
 import { resolveRoute } from '@almadar/core';
-import { resolvePage, findPageByName, getAllPages } from '../../src/core';
+import { getAllPages } from '../../src/core';
 
 const pageEntry = (path: string, name: string) => ({ page: { name, path } });
 
@@ -42,47 +42,6 @@ describe('resolveRoute', () => {
     const order = candidates.map((c) => c.page.name);
     resolve('/listings/moderation');
     expect(candidates.map((c) => c.page.name)).toEqual(order);
-  });
-});
-
-describe('resolvePage', () => {
-  const schema: OrbitalSchema = {
-    name: 'fixture',
-    orbitals: [
-      {
-        name: 'ListingOrbital',
-        entity: { name: 'Listing', fields: [{ name: 'id', type: 'string' }] },
-        traits: [],
-        pages: [
-          { name: 'ListingDetailPage', path: '/listings/:id', traits: [] },
-          { name: 'ModerationPage', path: '/listings/moderation', traits: [] },
-        ],
-      },
-    ],
-  };
-
-  it('resolves the static route the param route used to shadow', () => {
-    const hit = resolvePage(schema, '/listings/moderation');
-    expect(hit?.page.name).toBe('ModerationPage');
-    expect(hit?.params).toEqual({});
-    expect(hit?.orbitalName).toBe('ListingOrbital');
-  });
-
-  it('resolves a concrete id to the param route with its params', () => {
-    const hit = resolvePage(schema, '/listings/xyz');
-    expect(hit?.page.name).toBe('ListingDetailPage');
-    expect(hit?.params).toEqual({ id: 'xyz' });
-  });
-
-  it('takes a parameter raw: a bare % does not throw and %20 stays encoded, as the kernel does', () => {
-    expect(resolvePage(schema, '/listings/50%')?.params).toEqual({ id: '50%' });
-    expect(resolvePage(schema, '/listings/a%20b')?.params).toEqual({ id: 'a%20b' });
-  });
-
-  it('strips a query and a fragment before matching', () => {
-    const hit = resolvePage(schema, '/listings/xyz?tab=notes#top');
-    expect(hit?.page.name).toBe('ListingDetailPage');
-    expect(hit?.params).toEqual({ id: 'xyz' });
   });
 });
 
@@ -129,15 +88,5 @@ describe('navigation never opens a protocol page', () => {
 
   it('getAllPages lists the route pages only', () => {
     expect(getAllPages(schema).map((e) => e.page.name)).toEqual(['Home']);
-  });
-
-  it('resolvePage resolves the route and never the protocol page', () => {
-    expect(resolvePage(schema, '/')?.page.name).toBe('Home');
-    expect(resolvePage(schema, '')?.page.name).not.toBe('Api');
-  });
-
-  it('findPageByName does not find a protocol page', () => {
-    expect(findPageByName(schema, 'Api')).toBeNull();
-    expect(findPageByName(schema, 'Home')?.page.name).toBe('Home');
   });
 });

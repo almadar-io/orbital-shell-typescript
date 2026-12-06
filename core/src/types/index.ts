@@ -1163,7 +1163,6 @@ export {
 } from "../row-query.js";
 
 export {
-  parseFetchOrder,
   type RowBindingResult,
   type RowBindingScalar,
 } from "../row-predicate.js";

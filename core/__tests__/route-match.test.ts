@@ -120,7 +120,7 @@ describe('defaultPage — protocol pages are not routes', () => {
   });
 });
 
-describe('declared query names (EXEC-ENDPOINT-7), read through the kernel's route.rs', () => {
+describe("declared query names (EXEC-ENDPOINT-7), read through the kernel's route.rs", () => {
   it('a pattern declaring query names matches the path and delivers their decoded values', () => {
     const hit = resolveRoute(['/connect/callback?code&state'], '/connect/callback?state=s1&code=4%2F0Ab&scope=x', (p) => p);
     expect(hit?.params).toEqual({ code: '4/0Ab', state: 's1' });

@@ -154,16 +154,6 @@ export {
 // Route matching — the one path → page-pattern resolver.
 export { resolveRoute, defaultPage, notFoundPage } from './src/route-match';
 
-// Shared-entity frame merge (mechanics-as-traits DRY primitive: the JS
-// interpreter and the generated TypeScript codegen both fold mechanic
-// writes through this one function).
-export {
-  mergeEntityFrame,
-  resolveEntityView,
-  omitFrameFields,
-  type EntityFieldWrite,
-  type EntityFrameState,
-} from './src/shared-entity/merge';
 export { findEntityAmongOrbitals } from './src/shared-entity/find-entity';
 
 // Pattern registry, component mappings, and pattern utilities (merged from
