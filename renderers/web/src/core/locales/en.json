@@ -65,6 +65,7 @@
   "error.loadFailed": "Failed to load: {{message}}",
   "error.configMissing": "Configuration not found for: {{id}}",
   "common.loading": "Loading...",
+  "common.dragHandle": "Drag to reorder",
   "common.showMore": "Show More",
   "common.showLess": "Show Less",
   "common.noResults": "No results found",

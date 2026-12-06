@@ -174,6 +174,7 @@ export function useTraitStateMachine(
     embeddedTraits,
     (trait, event, payload) => hostAskDispatchRef.current?.(trait, event, payload) ?? Promise.resolve(),
     (traits, onItem, cost) => kernelClient.traceStream(traits, onItem, cost),
+    (op, succeeded) => kernelClient.hostAsked(op, succeeded),
   );
 
 

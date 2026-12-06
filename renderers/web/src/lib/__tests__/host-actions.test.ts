@@ -24,6 +24,30 @@ describe('web host actions', () => {
   });
 });
 
+describe('a finished host ask is reported to the client kernel, which alone decides what it means', () => {
+  it('reports a completed auth/sign-out as succeeded, after the installed sign-out ran', async () => {
+    const order: string[] = [];
+    const off = registerHostSignOut(() => { order.push('signed-out'); });
+    await answerHostAsk('auth/sign-out', [], undefined, undefined, undefined, (op, succeeded) => { order.push(`${op}:${succeeded}`); });
+    off();
+    expect(order).toEqual(['signed-out', 'auth/sign-out:true']);
+  });
+
+  it('control: a sign-out that throws is reported as not succeeded', async () => {
+    const reports: Array<[string, boolean]> = [];
+    const off = registerHostSignOut(() => { throw new Error('provider down'); });
+    await answerHostAsk('auth/sign-out', [], undefined, undefined, undefined, (op, succeeded) => { reports.push([op, succeeded]); });
+    off();
+    expect(reports).toEqual([['auth/sign-out', false]]);
+  });
+
+  it('control: a host with no sign-out installed reports not succeeded', async () => {
+    const reports: Array<[string, boolean]> = [];
+    await answerHostAsk('auth/sign-out', [], undefined, undefined, undefined, (op, succeeded) => { reports.push([op, succeeded]); });
+    expect(reports).toEqual([['auth/sign-out', false]]);
+  });
+});
+
 describe('os/audio-in on the web host: a microphone stream keyed by its call, answered on its success or failure route', () => {
   const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 

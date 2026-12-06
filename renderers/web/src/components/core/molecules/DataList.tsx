@@ -909,7 +909,14 @@ export function DataList({
   const renderItem = (itemData: EntityRow, index: number, isLast: boolean) => {
     const dndId = (itemData[idFieldName] as string | number | undefined) ?? `__idx_${index}`;
     const wrapDnd = (node: React.ReactNode): React.ReactNode =>
-      dnd.isZone ? <dnd.SortableItem key={dndId} id={dndId}>{node}</dnd.SortableItem> : node;
+      dnd.isZone ? (
+        <dnd.SortableItem key={dndId} id={dndId}>
+          <Box className="flex items-start gap-1">
+            <dnd.DragHandle />
+            <Box className="min-w-0 flex-1">{node}</Box>
+          </Box>
+        </dnd.SortableItem>
+      ) : node;
     const rowId = String(itemData.id ?? '');
     const pending = isRowPending(rowId) || undefined;
     const onOpen = itemClickEvent ? handleRowClick(itemData) : undefined;

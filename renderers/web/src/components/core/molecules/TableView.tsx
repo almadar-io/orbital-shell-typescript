@@ -464,6 +464,7 @@ export function TableView({
   // the standard overflow affordance and covers nothing meaningful.
   const actionsTrack = hasActions ? '3rem' : null;
   const gridTemplateColumns = [
+    dnd.isZone ? '2.5rem' : null,
     selectable ? 'auto' : null,
     ...colDefs.map((c, i) => c.width ?? `minmax(${Math.min(colFloors[i], FIT_FLOOR_CH)}ch, ${colFloors[i]}fr)`),
     actionsTrack,
@@ -483,6 +484,7 @@ export function TableView({
         lk.headPad,
       )}
     >
+      {dnd.isZone && <Box aria-hidden />}
       {selectable && (
         <Box role="columnheader" className="flex items-center">
           <Checkbox checked={allSelected} onChange={toggleAll} aria-label={t('aria.selectAllRows')} />
@@ -550,6 +552,11 @@ export function TableView({
           look === 'bordered' && '@sm/table:[&>*]:border-r @sm/table:[&>*]:border-[var(--color-border)] @sm/table:[&>*:last-child]:border-r-0',
         )}
       >
+        {dnd.isZone && (
+          <Box role="cell" className={cn('flex items-center', STRETCHED_ABOVE)}>
+            <dnd.DragHandle />
+          </Box>
+        )}
         {selectable && (
           <Box role="cell" className={cn('flex items-center', STRETCHED_ABOVE)} onClick={rowClickEvent ? (e) => e.stopPropagation() : undefined}>
             <Checkbox

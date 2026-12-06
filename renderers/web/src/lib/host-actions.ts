@@ -112,6 +112,9 @@ export const webHostActions: KernelHostActions = {
 /** Dispatches one event to a trait: the return of a host ask. */
 export type HostAskDispatch = (trait: string, event: string, payload: EventPayload) => Promise<void>;
 
+/** Tells the client kernel a host ask finished (`ClientIn::HostAsked`): the op and whether the host answered `ok`. What it means is the kernel's call. */
+export type HostAskReport = (op: string, succeeded: boolean) => void;
+
 /** A trace stream over the asking kernel's own steps (EXEC-DIST-14); the returned function ends it. */
 export type HostTraceSource = (traits: readonly string[], onItem: (item: JsonObject) => void, cost: boolean) => () => void;
 
@@ -239,7 +242,7 @@ function cancelStreams(args: readonly JsonValue[]): void {
  * an ask with no route is logged by name. A `program/live` trace ask streams the asking kernel's own steps to its
  * `onMessage` route until a host-asked `cancel-call` names its key (EXEC-DIST-14).
  */
-export async function answerHostAsk(op: string, args: readonly JsonValue[], completion: HostAskCompletion | undefined, dispatch: HostAskDispatch | undefined, trace?: HostTraceSource): Promise<void> {
+export async function answerHostAsk(op: string, args: readonly JsonValue[], completion: HostAskCompletion | undefined, dispatch: HostAskDispatch | undefined, trace?: HostTraceSource, report?: HostAskReport): Promise<void> {
   if (op === 'cancel-call') return cancelStreams(args);
   if (op === 'program/live' && completion?.onMessage !== undefined) return streamTrace(args, completion, dispatch, trace);
   if (op === 'os/audio-in' && completion !== undefined) return streamAudioIn(args, completion, dispatch);
@@ -247,6 +250,7 @@ export async function answerHostAsk(op: string, args: readonly JsonValue[], comp
   if (op === 'os/video-feed') return feedVideo(args, completion, dispatch);
   const outcome = await performHostAnswer(webHostActions, op, args);
   if ('error' in outcome) log.error('host-ask refused', { op, error: outcome.error, kind: outcome.kind });
+  report?.(op, 'ok' in outcome);
   if (completion === undefined) return;
   const returned = kernelEvaluator().hostAskRoute(completion, outcome);
   if (returned === null) return;

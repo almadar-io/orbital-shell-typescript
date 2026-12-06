@@ -505,7 +505,14 @@ export function DataGrid({
           const stopCardClick = handleCardClick ? (e: React.MouseEvent) => e.stopPropagation() : undefined;
           const dndId = (itemData[idFieldName] as string | number | undefined) ?? `__idx_${index}`;
           const wrapDnd = (node: React.ReactNode): React.ReactNode =>
-            dnd.isZone ? <dnd.SortableItem key={dndId} id={dndId}>{node}</dnd.SortableItem> : node;
+            dnd.isZone ? (
+              <dnd.SortableItem key={dndId} id={dndId}>
+                <Box className="flex items-start gap-1">
+                  <dnd.DragHandle />
+                  <Box className="min-w-0 flex-1">{node}</Box>
+                </Box>
+              </dnd.SortableItem>
+            ) : node;
 
           // Custom render-prop path: delegate card content to children;
           // itemActions still render as a footer so row-scoped events keep

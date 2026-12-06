@@ -486,6 +486,7 @@
   "stateMachine.legend.state": "حالة",
   "stateMachine.legend.multiEvent": "متعدد الأحداث",
   "common.selected": "محدد",
+  "common.dragHandle": "اسحب لإعادة الترتيب",
   "common.showMore": "عرض المزيد",
   "common.showLess": "عرض أقل",
   "common.noResults": "لا توجد نتائج",

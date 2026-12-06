@@ -19,7 +19,7 @@
  */
 import { useRowSetResolverHandle } from '../../providers/RowSetResolverContext';
 import { notifyRowsChanged } from '../../lib/rows-changed';
-import { answerHostAsk, type HostAskDispatch, type HostTraceSource } from '../../lib/host-actions';
+import { answerHostAsk, type HostAskDispatch, type HostAskReport, type HostTraceSource } from '../../lib/host-actions';
 import { useCallback, useMemo, useRef } from 'react';
 import type { ClientEffectByTrait, EventPayload, PatternNode } from '@almadar/core';
 import { paintsInTraitFrame } from '../../lib/slot-definitions';
@@ -76,7 +76,10 @@ export function useSlotFlush(
   embeddedTraits: ReadonlySet<string> | undefined,
   returnHostAsk?: HostAskDispatch,
   traceSource?: HostTraceSource,
+  report?: HostAskReport,
 ): SlotFlushHandle {
+  const reportRef = useRef(report);
+  reportRef.current = report;
   const returnHostAskRef = useRef(returnHostAsk);
   returnHostAskRef.current = returnHostAsk;
   const traceSourceRef = useRef(traceSource);
@@ -197,7 +200,7 @@ export function useSlotFlush(
         onNavigateBack?.();
       } else if (kind === 'host-ask') {
         const [, op, args, completion] = effect;
-        void answerHostAsk(op, args, completion, returnHostAskRef.current, traceSourceRef.current).catch((error: Error) => flushLog.error('host-ask return failed', { op, error: error.message }));
+        void answerHostAsk(op, args, completion, returnHostAskRef.current, traceSourceRef.current, reportRef.current).catch((error: Error) => flushLog.error('host-ask return failed', { op, error: error.message }));
       }
     }
   }, []);

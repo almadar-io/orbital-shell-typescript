@@ -121,6 +121,8 @@ export interface KernelClient extends ClientKernel {
   navItems(items: readonly NavItem[]): void;
   /** The viewer is about to open `path`: the kernel asks for its lazy page's program now, once. */
   prefetch(path: string): void;
+  /** The host finished answering the host ask `op`; the kernel decides what that means (EXEC-IDENTITY-4). */
+  hostAsked(op: string, succeeded: boolean): void;
   onTrail(listener: (trail: Crumb[]) => void): () => void;
 }
 
@@ -679,6 +681,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     },
     prefetch: (path) => {
       void ready.then(({ shared }) => shared.driver.send({ kind: 'prefetch', path }, () => undefined)).catch((error: Error) => log.error('prefetch-failed', { path, error: error.message }));
+    },
+    hostAsked: (op, succeeded) => {
+      void ready.then(({ shared }) => shared.driver.send({ kind: 'hostAsked', op, succeeded }, () => undefined)).catch((error: Error) => log.error('host-asked-failed', { op, error: error.message }));
     },
     onTrail: (listener) => {
       let stopped = false;
