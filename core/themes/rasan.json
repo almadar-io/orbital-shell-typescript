@@ -117,8 +117,8 @@
         }
       },
       "fontImport": "https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
-      "displayFile": "https://almadar-kflow-assets.web.app/fonts/architectsdaughter/ArchitectsDaughter-Regular.ttf",
-      "bodyFile": "https://almadar-kflow-assets.web.app/fonts/barlow/Barlow-Regular.ttf",
+      "displayFile": "https://almadar-public.fsn1.your-objectstorage.com/assets/kflow-assets/fonts/architectsdaughter/ArchitectsDaughter-Regular.ttf",
+      "bodyFile": "https://almadar-public.fsn1.your-objectstorage.com/assets/kflow-assets/fonts/barlow/Barlow-Regular.ttf",
       "monoFile": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
       "headingWeight": "600",
       "headingTransform": "none",
