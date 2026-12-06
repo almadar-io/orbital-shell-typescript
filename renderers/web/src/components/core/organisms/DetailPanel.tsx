@@ -516,6 +516,8 @@ export interface DetailPanelProps extends DisplayStateProps, A11yProps {
   threadContent?: React.ReactNode;
   /** Tabs after the overview tab, each listing declared field names (workspace). */
   tabs?: readonly DetailTab[];
+  /** Tab shown first (workspace): `overview` or a declared tab id; anything else shows the first tab. */
+  activeTab?: string;
 }
 
 export const DetailPanel: React.FC<DetailPanelProps> = ({
@@ -559,6 +561,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   threadContent,
   activityContent,
   tabs,
+  activeTab,
   ...a11yRest
 }) => {
   const contentSurface = useContentSurface(surface);
@@ -1082,7 +1085,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         look={look}
         record={data}
         title={title}
-        regions={{ coverField, mediaField, stageField, stages, activity, activityContent, latitudeField, longitudeField, lineItems, lineItemColumns, lineItemsContent, thread, threadContent, tabs }}
+        regions={{ coverField, mediaField, stageField, stages, activity, activityContent, latitudeField, longitudeField, lineItems, lineItemColumns, lineItemsContent, thread, threadContent, tabs, activeTab }}
         pieces={{ header: headerNode, figures: figuresNode, sections: sectionsNode, prose: proseNode, footer: footerNode, totals: totalsNode, renderFields }}
       />
     </Box>

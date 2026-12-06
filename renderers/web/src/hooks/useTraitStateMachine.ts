@@ -79,6 +79,8 @@ export interface TraitStateMachineResult {
   sessionTheme: string | undefined;
   /** The locale bound to this session with `locale/set`; `undefined` while the address's locale applies. */
   sessionLocale: string | undefined;
+  /** The signed-in viewer the kernel mirrors, `@user` for every expression the page evaluates in the browser. */
+  sessionViewer: UserContext | undefined;
 }
 
 export interface UseTraitStateMachineOptions {
@@ -87,7 +89,7 @@ export interface UseTraitStateMachineOptions {
   /** Called with the route once its traits have mounted: their lifecycle seeds ran and painted, or failed and say so. */
   onMountSettled?: (route: string) => void;
   onEventProcessed?: (eventKey: string, payload?: EventPayload) => void;
-  navigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
+  navigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   navigateBack?: () => void;
   initPayload?: EventPayload;
   /** The route the page is opened at; the kernel's mounts for it are what the hook runs (EXEC-ENDPOINT-3). */
@@ -495,6 +497,7 @@ export function useTraitStateMachine(
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
   const traitStates = useMemo(() => store.states.getAllStates(), [store, store.getVersion()]);
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
+  const sessionViewer = useSyncExternalStore(store.subscribe, () => kernelClient.sessionViewer(), () => undefined);
 
-  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale };
+  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer };
 }

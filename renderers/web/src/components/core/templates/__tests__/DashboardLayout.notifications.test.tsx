@@ -75,3 +75,44 @@ describe('DashboardLayout notifications dropdown', () => {
     expect(screen.getByText('See all')).toBeTruthy();
   });
 });
+
+describe('DashboardLayout notificationPopover={false}', () => {
+  function Pick({ seen }: { seen: string[] }): null {
+    const bus = useEventBus();
+    useEffect(() => bus.on('UI:NOTIFY_PICKED', () => { seen.push('picked'); }), [bus, seen]);
+    return null;
+  }
+
+  function renderWithPick(popover: boolean | undefined, picked: string[]) {
+    return render(
+      <EventBusProvider isolated>
+        <MemoryRouter>
+          <NavStackProvider pages={[]} currentPath="/" navigate={() => undefined}>
+            <Pick seen={picked} />
+            <DashboardLayout appName="Studio" notifications={items} notificationClickEvent="NOTIFY_PICKED" notificationPopover={popover}>
+              <span>content</span>
+            </DashboardLayout>
+          </NavStackProvider>
+        </MemoryRouter>
+      </EventBusProvider>,
+    );
+  }
+
+  it('false: a click emits the bell event once and renders no popover', () => {
+    const picked: string[] = [];
+    renderWithPick(false, picked);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(picked).toEqual(['picked']);
+    expect(screen.queryByText('Order shipped')).toBeNull();
+    expect(screen.queryByText('See all')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Notifications' }).getAttribute('aria-expanded')).toBeNull();
+  });
+
+  it('control: default opens the popover and emits nothing', () => {
+    const picked: string[] = [];
+    renderWithPick(undefined, picked);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(picked).toEqual([]);
+    expect(screen.getByText('Order shipped')).toBeTruthy();
+  });
+});

@@ -11,7 +11,7 @@ function fakeAuth(calls: string[]): BrowserAuth {
   const refuse = (): Promise<never> => Promise.reject(new Error('not used'));
   return {
     auth: null,
-    currentUid: async () => null,
+    currentUser: async () => null,
     signInWithCustomToken: refuse,
     signInWithEmail: refuse,
     signUpWithEmail: refuse,

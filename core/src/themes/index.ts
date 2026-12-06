@@ -46,6 +46,7 @@ import materialTheme from '../../themes/material.json' with { type: 'json' };
 import memphisTheme from '../../themes/memphis.json' with { type: 'json' };
 import midCenturyTheme from '../../themes/mid-century.json' with { type: 'json' };
 import minimalistTheme from '../../themes/minimalist.json' with { type: 'json' };
+import mockupTheme from '../../themes/mockup.json' with { type: 'json' };
 import mudclothTheme from '../../themes/mudcloth.json' with { type: 'json' };
 import nataTheme from '../../themes/nata.json' with { type: 'json' };
 import neonTheme from '../../themes/neon.json' with { type: 'json' };
@@ -113,6 +114,7 @@ export const THEME_PRESETS: Record<string, ThemeDefinition> = {
   memphis: ThemeDefinitionSchema.parse(memphisTheme),
   'mid-century': ThemeDefinitionSchema.parse(midCenturyTheme),
   minimalist: ThemeDefinitionSchema.parse(minimalistTheme),
+  mockup: ThemeDefinitionSchema.parse(mockupTheme),
   mudcloth: ThemeDefinitionSchema.parse(mudclothTheme),
   nata: ThemeDefinitionSchema.parse(nataTheme),
   neon: ThemeDefinitionSchema.parse(neonTheme),

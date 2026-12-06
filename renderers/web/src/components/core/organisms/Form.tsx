@@ -530,7 +530,7 @@ function DateTime24Field({ id, name, label, value, required, disabled, onChange 
   };
   return (
     <HStack gap="sm" align="center">
-      <Input id={id} name={name} type="date" aria-label={`${label} date`} required={required} disabled={disabled} value={day}
+      <Input id={id} name={name} type="date" aria-label={t('form.dateOfField', { label })} required={required} disabled={disabled} value={day}
         onChange={(e) => { setDay(e.target.value); commit(e.target.value, time); }} />
       <Input type="text" inputMode="numeric" aria-label={`${label} time`} placeholder={t('form.timePlaceholder')} pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required={required} disabled={disabled} value={time}
         onChange={(e) => { setTime(e.target.value); commit(day, e.target.value); }} />

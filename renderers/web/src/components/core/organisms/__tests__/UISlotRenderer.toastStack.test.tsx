@@ -6,6 +6,14 @@ import { UISlotProvider, useUISlots } from '../../../../providers/UISlotContext'
 
 const TOAST = '[role="alert"], [role="status"]';
 
+const layerOf = (el: Element | null): number => {
+  for (let p = el; p; p = p.parentElement) {
+    const m = /(?:^|\s)z-(?:\[(\d+)\]|(\d+))(?:\s|$)/.exec(p.className.toString());
+    if (m) return Number(m[1] ?? m[2]);
+  }
+  return 0;
+};
+
 interface ToastWrite {
   sourceTrait?: string;
   message: string;
@@ -65,5 +73,11 @@ describe('toast slot with several writers', () => {
     mount([{ sourceTrait: 'OnlyTrait', message: 'Only one', variant: 'success' }]);
     expect(await screen.findByText('Only one')).toBeInTheDocument();
     expect(document.querySelectorAll(TOAST).length).toBe(1);
+  });
+
+  it('G-ORB-688: a toast paints above an open drawer (z-[60]) and a modal (z-[1000])', async () => {
+    mount([{ sourceTrait: 'DrawerTrait', message: 'Saved from a drawer', variant: 'success' }]);
+    const toast = (await screen.findByText('Saved from a drawer')).closest(TOAST);
+    expect(layerOf(toast)).toBeGreaterThan(1000);
   });
 });

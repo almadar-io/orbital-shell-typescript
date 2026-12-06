@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { routeFile, sitemap, robots, scenesReady } from './prerender-lib.mjs';
+import { routeFile, sitemap, robots, scenesReady, leaksLocalOrigin } from './prerender-lib.mjs';
 
 const manifest = {
   site: { origin: 'https://orb.almadar.io/' },
@@ -59,5 +59,15 @@ describe('a page is captured once its scene canvases say they are laid out', () 
   it('control: one scene canvas not yet marked keeps the page waiting', () => {
     page(['true', null]);
     expect(scenesReady()).toBe(false);
+  });
+});
+
+describe('leaksLocalOrigin', () => {
+  const local = 'http://127.0.0.1:63516';
+  it('finds the prerender server in a written page', () => {
+    expect(leaksLocalOrigin('<link rel="stylesheet" href="http://127.0.0.1:63516/themes.css">', local)).toBe(true);
+  });
+  it('control: a root-relative link and another local port are not the server', () => {
+    expect(leaksLocalOrigin('<link rel="stylesheet" href="/themes.css"><p>http://127.0.0.1:8181</p>', local)).toBe(false);
   });
 });

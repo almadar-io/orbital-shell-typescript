@@ -72,6 +72,8 @@ export interface DetailLookRegions {
   threadContent?: React.ReactNode;
   /** Tabs after the overview tab (workspace). */
   tabs?: readonly DetailTab[];
+  /** Tab shown first (workspace): `overview` or a declared tab id; anything else shows the first tab. */
+  activeTab?: string;
 }
 
 export interface DetailLookPieces {
@@ -306,14 +308,16 @@ export const DetailLookLayout: React.FC<DetailLookLayoutProps> = ({ look, record
         {prose}
       </VStack>
     );
-    const items = [
-      { id: 'overview', label: t('detailPanel.tab.overview'), content: overview },
-      ...(regions.tabs ?? []).map((tab) => ({ id: tab.id, label: tab.label, content: tab.content ?? renderFields(tab.fields ?? []) })),
-    ];
+    const declaredTabs = (regions.tabs ?? []).map((tab) => ({ id: tab.id, label: tab.label, content: tab.content ?? renderFields(tab.fields ?? []) }));
+    const declaresOverview = declaredTabs.some((tab) => tab.id === 'overview');
+    const items = declaresOverview
+      ? declaredTabs
+      : [{ id: 'overview', label: t('detailPanel.tab.overview'), content: overview }, ...declaredTabs];
+    const initialTab = items.some((item) => item.id === regions.activeTab) ? regions.activeTab : items[0].id;
     return (
       <VStack gap="lg" data-testid="detail-look-workspace">
         {header}
-        <Tabs items={items} defaultActiveTab="overview" variant="underline" />
+        <Tabs key={initialTab} items={items} defaultActiveTab={initialTab} variant="underline" />
         {footer}
       </VStack>
     );

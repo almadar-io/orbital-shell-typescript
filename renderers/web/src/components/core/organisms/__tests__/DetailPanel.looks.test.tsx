@@ -158,10 +158,34 @@ describe('DetailPanel looks — composed-in region content', () => {
     expect(within(screen.getByTestId('detail-line-items')).getByText('lines trait')).toBeTruthy();
   });
 
+  it('workspace: a declared overview tab replaces the built-in one', () => {
+    renderPanel({ look: 'workspace', entity: { id: '1', name: 'Acme' }, fields: [title], tabs: [{ id: 'overview', label: 'Summary', content: <span>custom overview</span> }, { id: 'deals', label: 'Deals', content: <span>deals trait</span> }] });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Summary', 'Deals']);
+    expect(screen.queryByRole('tab', { name: 'Overview' })).toBeNull();
+    expect(screen.getByText('custom overview')).toBeTruthy();
+  });
+
+  it('control: without a declared overview tab the built-in Overview leads', () => {
+    renderPanel({ look: 'workspace', entity: { id: '1', name: 'Acme' }, fields: [title], tabs: [{ id: 'deals', label: 'Deals', content: <span>deals trait</span> }] });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Deals']);
+  });
+
   it('workspace tab with composed content shows it when chosen', () => {
     renderPanel({ look: 'workspace', entity: { id: '1', name: 'Acme' }, fields: [title], tabs: [{ id: 'deals', label: 'Deals', content: <span>deals trait</span> }] });
     fireEvent.click(screen.getByRole('tab', { name: 'Deals' }));
     expect(screen.getByText('deals trait')).toBeTruthy();
+  });
+
+  it('workspace opens on the declared activeTab', () => {
+    renderPanel({ look: 'workspace', entity: { id: '1', name: 'Acme' }, fields: [title], activeTab: 'deals', tabs: [{ id: 'deals', label: 'Deals', content: <span>deals trait</span> }] });
+    expect(screen.getByRole('tab', { name: 'Deals' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('deals trait')).toBeTruthy();
+  });
+
+  it('control: an activeTab that is not a declared tab opens the first tab', () => {
+    renderPanel({ look: 'workspace', entity: { id: '1', name: 'Acme' }, fields: [title], activeTab: 'nope', tabs: [{ id: 'deals', label: 'Deals', content: <span>deals trait</span> }] });
+    expect(screen.queryByText('deals trait')).toBeNull();
+    expect(screen.getAllByRole('tab')[0].getAttribute('aria-selected')).toBe('true');
   });
 
   it('workflow places composed activity content under the record', () => {

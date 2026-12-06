@@ -37,6 +37,7 @@ import { orbitalInlineEntities, storesRowsInBrowser, localeDirection } from '@al
 import { isAbsoluteHref } from '../core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
+import { UserProvider } from '../providers/UserContext';
 import { EntityBindingContext } from '../providers/EntityBindingContext';
 import { AwaitingSkeletonContext } from '../providers/AwaitingSkeletonContext';
 import { ServerBridgeProvider, useServerBridge, type ServerBridgeTransport, type AccessTokenProvider } from '../providers/ServerBridge';
@@ -115,7 +116,7 @@ function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, 
   messages?: OrbitalSchema['messages'];
   /** The program's type-contract stamp: the kernel refuses to register a program without it. */
   stamp?: ProgramStamp;
-  onNavigate?: (path: string, params?: Record<string, string>, crumb?: string) => void;
+  onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   /** navigate-back effect handler: pop the orbital's navigation stack. */
   onNavigateBack?: () => void;
   /**
@@ -161,7 +162,7 @@ function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, 
     return () => clearTimeout(timer);
   }, [hasBridge, bridge.connected, onLocalFallback, localFallbackTimeoutMs]);
 
-  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale } = useTraitStateMachine(uiSlots, {
+  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer } = useTraitStateMachine(uiSlots, {
     orbitals,
     ...(pageName !== undefined ? { page: pageName } : {}),
     ...(routePath !== undefined ? { routePath } : {}),
@@ -214,7 +215,9 @@ function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, 
       </AwaitingSkeletonContext.Provider>
     </EntityBindingContext.Provider>
   );
-  const localized = sessionI18n === undefined ? page : <I18nProvider value={sessionI18n}>{page}</I18nProvider>;
+  // The viewer the kernel mirrors is `@user` for what the page evaluates in the browser (row-action `when`, G-CROSS-999).
+  const viewed = sessionViewer === undefined ? page : <UserProvider user={sessionViewer}>{page}</UserProvider>;
+  const localized = sessionI18n === undefined ? viewed : <I18nProvider value={sessionI18n}>{viewed}</I18nProvider>;
   return themeScope === undefined ? localized : <ThemeScopeContext.Provider value={themeScope}>{localized}</ThemeScopeContext.Provider>;
 }
 
@@ -528,7 +531,7 @@ export interface OrbPreviewProps {
    * navigate effect, `navigatesTo`), for a host that tracks the page in its
    * own router. When set, it replaces the built-in `?page=` URL sync.
    */
-  onPageChange?: (path: string) => void;
+  onPageChange?: (path: string, replace?: boolean) => void;
   /** Hears every transition the preview's kernel takes (a split guest's view reports them to its opener). */
   onTransition?: TransitionTap;
   /**

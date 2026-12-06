@@ -426,7 +426,7 @@ function renderContainedPortal(
 
     case "toast":
       return (
-        <Box id={slotId} className="absolute top-4 right-4 z-50">
+        <Box id={slotId} className="absolute top-4 right-4 z-[1100]">
           <SlotToasts content={content} onDismiss={onDismiss} />
         </Box>
       );
@@ -1061,7 +1061,7 @@ function CompiledPortal({ slot, className, pattern, sourceTrait, children, open,
 
     case "toast":
       wrapper = (
-        <Box className="fixed top-4 right-4 z-50">
+        <Box className="fixed top-4 right-4 z-[1100]">
           <Box
             id={slotId}
             className={cn("ui-slot", `ui-slot-${slot}`, className)}
@@ -1186,7 +1186,7 @@ function SlotPortal({
 
     case "toast":
       wrapper = (
-        <Box id={slotId} className={cn("fixed z-50", getToastPosition(position))}>
+        <Box id={slotId} className={cn("fixed z-[1100]", getToastPosition(position))}>
           <SlotToasts content={content} onDismiss={onDismiss} />
         </Box>
       );

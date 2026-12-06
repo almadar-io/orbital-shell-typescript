@@ -1669,7 +1669,7 @@ function checkMountWire(v: JsonValue | undefined): boolean {
 }
 
 function checkNavigateOptions(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["crumb"] === undefined || typeof v["crumb"] === 'string'));
+  return (isRecord(v) && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["replace"] === undefined || typeof v["replace"] === 'boolean'));
 }
 
 function checkNetGrant(v: JsonValue | undefined): boolean {
@@ -2433,7 +2433,7 @@ function buildMountWire(v: JsonValue | undefined, p: string): MountWire {
 }
 
 function buildNavigateOptions(v: JsonValue | undefined, p: string): NavigateOptions {
-  return obj(v, p, null, (r0) => ({ ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["replace"] === undefined || r0["replace"] === null ? {} : { "replace": bool(r0["replace"], p + '.replace') }) }));
 }
 
 function buildNetGrant(v: JsonValue | undefined, p: string): NetGrant {

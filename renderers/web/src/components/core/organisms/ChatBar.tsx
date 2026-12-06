@@ -207,9 +207,9 @@ export function ChatBar({
       {focus && (
         <HStack gap="xs" className="items-center px-4 pt-2">
           <Badge variant="secondary" size="sm" className="flex items-center gap-1 max-w-full">
-            <Icon name="mouse-pointer-2" size="xs" />
+            <Icon name={focus.level === 'page' ? 'map-pin' : 'mouse-pointer-2'} size="xs" />
             <Typography variant="caption" className="text-inherit truncate">
-              {t('chatBar.editing')}: {focus.label}
+              {focus.level === 'page' ? t('chatBar.page') : t('chatBar.editing')}: {focus.label}
             </Typography>
             <Box
               onClick={clearFocus}

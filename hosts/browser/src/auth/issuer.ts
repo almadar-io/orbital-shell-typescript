@@ -286,8 +286,8 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
 
   return {
     auth: null,
-    async currentUid() {
-      return session?.user.uid ?? null;
+    async currentUser() {
+      return session ? toSignedIn(session) : null;
     },
     async signInWithCustomToken() {
       return unsupported('Custom-token sign-in');

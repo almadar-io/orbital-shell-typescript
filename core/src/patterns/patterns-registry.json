@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-03T17:06:26.554Z",
+  "exportedAt": "2026-12-04T15:36:54.353Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -5350,6 +5350,12 @@
               "required": false
             }
           ]
+        },
+        "allLabel": {
+          "types": [
+            "string"
+          ],
+          "description": "Text of the chip or option that clears a select filter (for example \"All · 6\"); empty keeps the localized \"All\""
         },
         "enter": {
           "types": [
@@ -34309,6 +34315,13 @@
               "required": true
             }
           ]
+        },
+        "notificationPopover": {
+          "types": [
+            "boolean"
+          ],
+          "description": "The bell opens a dropdown of the notifications (default `true`); `false` makes it a plain button that only emits `UI:{notificationClickEvent}`.",
+          "default": true
         },
         "onNotificationClick": {
           "types": [

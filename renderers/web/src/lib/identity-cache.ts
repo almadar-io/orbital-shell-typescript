@@ -7,6 +7,7 @@
 import { isJsonObject } from '@almadar/core';
 import type { FrameIdentity } from '@almadar/core/kernel-wire';
 import type { KvHostPort } from '@almadar/shell-browser/kv';
+import { normalizeUserContext, RawUserClaimsSchema, type JsonValue, type UserContext } from '@almadar/core';
 
 const STORE = 'identity';
 const KEY = 'last';
@@ -45,4 +46,26 @@ export function keepIdentity(port: KvHostPort, identity: FrameIdentity | undefin
 export function keepLocale(port: KvHostPort, locale: string | undefined): Promise<void> {
   const written = locale !== undefined ? port.answer('kv/put', [STORE, LOCALE_KEY, locale]) : port.answer('kv/delete', [STORE, LOCALE_KEY]);
   return written.then(() => undefined);
+}
+
+/** The `@user` a signed-in identity frame (`FrameIdentity` JSON) holds; `undefined` when signed out, absent or id-less. */
+export function viewerOfIdentity(identityJson: string | undefined): UserContext | undefined {
+  if (identityJson === undefined) return undefined;
+  const frame: { user?: JsonValue | null } = JSON.parse(identityJson);
+  const claims = RawUserClaimsSchema.safeParse(frame.user);
+  return claims.success ? normalizeUserContext(claims.data) : undefined;
+}
+
+/** A reader of the kernel's viewer that answers the same object while the identity text is unchanged (a React store snapshot). */
+export function viewerReader(identity: () => string | undefined): () => UserContext | undefined {
+  let text: string | undefined;
+  let viewer: UserContext | undefined;
+  return () => {
+    const now = identity();
+    if (now !== text) {
+      text = now;
+      viewer = viewerOfIdentity(now);
+    }
+    return viewer;
+  };
 }

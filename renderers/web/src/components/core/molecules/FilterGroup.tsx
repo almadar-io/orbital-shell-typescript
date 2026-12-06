@@ -123,6 +123,8 @@ export interface FilterGroupProps extends A11yProps {
   event?: EventEmit<{ entity: string; field: string; value: string; query?: string }>;
   /** Declarative clear event — emits UI:{clearEvent} via eventBus on clear-all (alongside canonical UI:CLEAR_FILTERS) */
   clearEvent?: EventEmit<{ entity: string; query?: string }>;
+  /** Text of the chip or option that clears a select filter (for example "All · 6"); empty keeps the localized "All" */
+  allLabel?: string;
 }
 
 // Layer 2 look styles target actual form controls (input / select / button)
@@ -156,6 +158,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
   look = "toolbar",
   event,
   clearEvent,
+  allLabel,
   ...rest
 }) => {
   const { t } = useTranslate();
@@ -283,7 +286,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
                     : "bg-card text-muted-foreground hover:bg-muted",
                 )}
               >
-                {t('filterGroup.all')}
+                {allLabel || t('filterGroup.all')}
               </button>
               {filter.options?.map((option) => (
                 <button
@@ -428,7 +431,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
                   handleFilterSelect(filter.field, v as string)
                 }
                 options={[
-                  { value: "all", label: t('filterGroup.all') },
+                  { value: "all", label: allLabel || t('filterGroup.all') },
                   ...(filter.options?.map((opt) => ({
                     value: opt,
                     label: filter.optionLabels?.[opt] ?? opt,
@@ -602,6 +605,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
       selectedValues={selectedValues}
       onSelect={handleFilterSelect}
       onClearAll={handleClearAll}
+      allLabel={allLabel}
       activeFilterCount={activeFilterCount}
       className={cn(lookStyles[look], className)}
       rest={domPassthrough(rest)}
@@ -640,6 +644,7 @@ interface FilterToolbarProps {
   selectedValues: Record<string, string>;
   onSelect: (field: string, value: string | null) => void;
   onClearAll: () => void;
+  allLabel?: string;
   activeFilterCount: number;
   className?: string;
   rest: ReturnType<typeof domPassthrough>;
@@ -650,6 +655,7 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
   selectedValues,
   onSelect,
   onClearAll,
+  allLabel,
   activeFilterCount,
   className,
   rest,
@@ -677,7 +683,7 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
     <div ref={barRef} className={cn("w-full", className)} {...rest}>
       <HStack gap="sm" align="center" className="flex-wrap" data-testid="filter-bar">
         {inline.map((filter) => (
-          <FilterField key={filter.field} filter={filter} selectedValues={selectedValues} onSelect={onSelect} layout="inline" />
+          <FilterField key={filter.field} filter={filter} selectedValues={selectedValues} onSelect={onSelect} allLabel={allLabel} layout="inline" />
         ))}
         {behind.length > 0 && (
           <Popover
@@ -688,7 +694,7 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
             content={
               <div className="flex flex-col gap-4 min-w-[min(theme(minWidth.modal-sm),100%)]" data-testid="filter-panel">
                 {behind.map((filter) => (
-                  <FilterField key={filter.field} filter={filter} selectedValues={selectedValues} onSelect={onSelect} layout="stacked" />
+                  <FilterField key={filter.field} filter={filter} selectedValues={selectedValues} onSelect={onSelect} allLabel={allLabel} layout="stacked" />
                 ))}
                 {behindActive > 0 && (
                   <Button variant="ghost" size="sm" onClick={onClearAll} leftIcon="x" className="self-start">
@@ -776,12 +782,13 @@ interface FilterFieldProps {
   filter: FilterDefinition;
   selectedValues: Record<string, string>;
   onSelect: (field: string, value: string | null) => void;
+  allLabel?: string;
   /** inline: label beside the control in the bar; stacked: label above it in the panel */
   layout: "inline" | "stacked";
 }
 
 /** One filter's label and control; the bar and the panel draw every filter through it. */
-const FilterField: React.FC<FilterFieldProps> = ({ filter, selectedValues, onSelect, layout }) => {
+const FilterField: React.FC<FilterFieldProps> = ({ filter, selectedValues, onSelect, allLabel, layout }) => {
   const { t } = useTranslate();
   const [rangeOpen, setRangeOpen] = useState(false);
   const kind = resolveFilterType(filter);
@@ -856,7 +863,7 @@ const FilterField: React.FC<FilterFieldProps> = ({ filter, selectedValues, onSel
       value={selectedValues[filter.field] || "all"}
       onValueChange={(v) => onSelect(filter.field, v as string)}
       options={[
-        { value: "all", label: t('filterGroup.all') },
+        { value: "all", label: allLabel || t('filterGroup.all') },
         ...(filter.options?.map((opt) => ({ value: opt, label: filter.optionLabels?.[opt] ?? opt })) || []),
       ]}
       className="h-button-sm text-sm"

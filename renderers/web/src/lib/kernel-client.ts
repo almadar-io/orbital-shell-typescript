@@ -81,6 +81,8 @@ export interface KernelClient extends ClientKernel {
   sessionTheme(): string | undefined;
   /** The locale bound to this session with `locale/set`; `undefined` when none is, or until the WebAssembly is loaded. */
   sessionLocale(): string | undefined;
+  /** The signed-in viewer the kernel mirrors from the server's identity frames (EXEC-IDENTITY-4), as `@user`; the same object while unchanged. */
+  sessionViewer(): UserContext | undefined;
   /** The config the kernel binds as `@config` for a trait (render markers resolve against it); `undefined` until the WebAssembly is loaded. */
   traitConfig(traitName: string): TraitConfig | undefined;
   /** One trait's whole surface, its transitions' guards included (the program surface leaves them out); `undefined` until the WebAssembly is loaded. */
@@ -779,6 +781,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     traitState: (traitName) => loaded?.getState(traitName),
     sessionTheme: () => loaded?.sessionTheme(),
     sessionLocale: () => loaded?.sessionLocale(),
+    sessionViewer,
     traitConfig: (traitName) => {
       if (loaded === undefined) return undefined;
       const held = configs.get(traitName);

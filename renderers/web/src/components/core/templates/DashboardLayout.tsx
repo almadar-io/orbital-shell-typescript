@@ -165,6 +165,8 @@ export interface DashboardLayoutProps {
   /** Declarative event fired as `UI:{notificationItemEvent}` with `{ id, link }`
    *  when a row in the bell's dropdown is clicked. */
   notificationItemEvent?: EventEmit<{ id: string; link: string }>;
+  /** The bell opens a dropdown of the notifications (default `true`); `false` makes it a plain button that only emits `UI:{notificationClickEvent}`. */
+  notificationPopover?: boolean;
   /** React-side bell click callback. */
   onNotificationClick?: () => void;
   /** Show the theme toggle button in the header. Default `true` —
@@ -213,6 +215,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   notifications,
   notificationClickEvent,
   notificationItemEvent,
+  notificationPopover = true,
   onNotificationClick,
   showThemeToggle = true,
   sidebarFooter,
@@ -665,6 +668,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
                 {/* Notifications */}
                 {notificationsEnabled && (
+                  notificationPopover ? (
                   <Popover
                     position="bottom"
                     showArrow={false}
@@ -728,6 +732,24 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                       )}
                     </Button>
                   </Popover>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      className="relative p-2"
+                      aria-label={t('common.notifications')}
+                      onClick={handleNotificationClick}
+                    >
+                      <AlmadarIcon name="bell" className="h-5 w-5 text-muted-foreground" />
+                      {unreadCount > 0 && (
+                        <Box
+                          as="span"
+                          className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-error rounded-full text-xs font-semibold text-error-foreground flex items-center justify-center"
+                        >
+                          {unreadCount > 99 ? '99+' : unreadCount}
+                        </Box>
+                      )}
+                    </Button>
+                  )
                 )}
 
                 {/* User menu — `user.name` is read unguarded below, so a
