@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-06T21:27:18.440Z",
+  "exportedAt": "2026-12-06T22:12:44.700Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -9586,6 +9586,12 @@
             "string"
           ],
           "description": "The boot loader's text colour."
+        },
+        "image": {
+          "types": [
+            "asset"
+          ],
+          "description": "The boot loader's picture above the lines (an animated SVG plays as it is); decorative, so it adds no spoken name."
         },
         "enter": {
           "types": [
