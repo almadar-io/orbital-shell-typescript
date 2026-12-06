@@ -919,7 +919,7 @@ function DockSlotFrame({ open, onExited, onDismiss, contained = false, children 
 
   if (compact) {
     return (
-      <Drawer isOpen={open} onExited={onExited} onClose={onDismiss} position="right" width="md" showCloseButton={false} contained={contained} fill>
+      <Drawer isOpen={open} onExited={onExited} onClose={onDismiss} position="right" width="md" showCloseButton={false} contained={contained} fill aria-label={t("aria.dockPanel")}>
         <Box data-testid="dock-sheet-fill" className="flex min-h-0 flex-1 flex-col">{children}</Box>
       </Drawer>
     );

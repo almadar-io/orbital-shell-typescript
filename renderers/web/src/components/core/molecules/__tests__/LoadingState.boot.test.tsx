@@ -83,4 +83,18 @@ describe('LoadingState boot loader (untilReady)', () => {
     expect(el?.getAttribute('style') ?? '').toContain('background: rgb(17, 34, 51)');
     expect(el?.getAttribute('style') ?? '').toContain('color: rgb(255, 238, 221)');
   });
+
+  it('shows the image above the lines as a decorative picture', () => {
+    const { container } = render(<LoadingState untilReady messages={['one']} image="/img/mascot.svg" />);
+    const img = container.querySelector('[data-orb-loader] img');
+    expect(img?.getAttribute('src')).toBe('/img/mascot.svg');
+    expect(img?.getAttribute('alt')).toBe('');
+    const order = Array.from(container.querySelectorAll('[data-orb-loader] img, [data-orb-loader-lines]'));
+    expect(order[0]?.tagName).toBe('IMG');
+  });
+
+  it('control: without an image the loader draws no picture', () => {
+    const { container } = render(<LoadingState untilReady messages={['one']} />);
+    expect(container.querySelector('[data-orb-loader] img')).toBeNull();
+  });
 });

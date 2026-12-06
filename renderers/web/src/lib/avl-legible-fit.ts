@@ -11,6 +11,12 @@ export function legibleMarkScale(zoom: number): number {
   return Number.isFinite(zoom) && zoom > 0 && zoom < 1 ? 1 / zoom : 1;
 }
 
+/** How a card's bar (its title and controls) keeps its designed screen size when zoomed out, so its buttons stay at least as large as drawn; zoomed in, none. */
+export function legibleBarStyle(zoom: number): { transform: string; transformOrigin: string; width: string } | undefined {
+  const k = legibleMarkScale(zoom);
+  return k === 1 ? undefined : { transform: `scale(${k})`, transformOrigin: 'left bottom', width: `${100 / k}%` };
+}
+
 export interface FitBounds { x: number; y: number; width: number; height: number }
 export interface FitFrame { width: number; height: number }
 export interface FitViewport { x: number; y: number; zoom: number }

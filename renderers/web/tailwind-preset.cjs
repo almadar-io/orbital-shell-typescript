@@ -592,6 +592,9 @@ module.exports = {
         standard: 'var(--border-standard, var(--border-width, 1px))',
         heavy: 'var(--border-heavy, var(--border-width-thick, 2px))',
       },
+      borderColor: {
+        DEFAULT: 'var(--color-border)',
+      },
       boxShadow: {
         sm: 'var(--shadow-sm)',
         DEFAULT: 'var(--shadow-main)',

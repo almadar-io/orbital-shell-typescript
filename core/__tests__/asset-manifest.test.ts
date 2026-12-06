@@ -64,7 +64,7 @@ describe('defaultUnitAtlas', () => {
 describe('ManifestEntrySchema', () => {
   // Copied verbatim from almadar-assets/kflow-assets/manifest.json.
   const realRow = {
-    url: 'https://almadar-kflow-assets.web.app/shared/terrains/tiles-iso-medieval/kflow/iso/blocks/Preview.png',
+    url: 'https://almadar-public.fsn1.your-objectstorage.com/assets/kflow-assets/shared/terrains/tiles-iso-medieval/kflow/iso/blocks/Preview.png',
     name: 'Preview',
     category: 'isometric-blocks',
     kind: 'image',

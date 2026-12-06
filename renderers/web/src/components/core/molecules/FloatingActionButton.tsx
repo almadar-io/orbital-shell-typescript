@@ -12,12 +12,13 @@
  */
 
 import React, { useState, useRef, useEffect } from "react";
-import type { EventKey, EventPayload, A11yProps } from "@almadar/core";
+import type { EventKey, EventPayload, A11yProps, AssetUrl } from "@almadar/core";
 import { Button } from '../../../core';
 import { Box } from '../../../core';
 import type { IconInput } from '../../../core';
 import { HStack, VStack } from '../../../core';
 import { Typography } from '../../../core';
+import { Image } from '../../../core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -80,6 +81,22 @@ export interface FloatingActionButtonProps extends A11yProps {
   icon?: IconInput;
 
   /**
+   * A picture shown on the button in place of the icon (a mascot, an avatar).
+   */
+  image?: AssetUrl;
+
+  /**
+   * A short line shown in a speech bubble beside the button; empty or omitted shows none.
+   */
+  hint?: string;
+
+  /**
+   * Event the bubble's dismiss button emits, with `{ hint }`, so the composer can stop showing that line.
+   *  @payloadFor hint
+   */
+  hintAction?: EventKey;
+
+  /**
    * Optional direct click handler. Runs after the action emit when both are
    * present.
    */
@@ -120,6 +137,9 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   actionPayload,
   actions,
   icon,
+  image,
+  hint,
+  hintAction,
   onClick,
   variant,
   label,
@@ -132,9 +152,9 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   // Build the single-action descriptor from the simplified props. Click
   // handler emits `UI:{action}` first (when action is set), then runs the
   // direct onClick — same order Button uses.
-  const resolvedAction: { icon: IconInput; onClick: () => void; label?: string; variant?: FloatingActionButtonProps["variant"] } | undefined = icon
+  const resolvedAction: { icon: IconInput; onClick: () => void; label?: string; variant?: FloatingActionButtonProps["variant"] } | undefined = icon || image
     ? {
-        icon,
+        icon: icon ?? "sparkles",
         onClick: () => {
           if (action) eventBus.emit(`UI:${action}`, actionPayload ?? {});
           onClick?.();
@@ -173,15 +193,30 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   if (resolvedAction && (!actions || actions.length === 0)) {
     return (
       <Box className={cn("fixed z-50", positionClasses[position], className)}>
+        {hint ? (
+          <HStack gap="sm" align="start" className="absolute bottom-full right-0 mb-3 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl rounded-br-sm border border-primary bg-card p-3 text-card-foreground shadow-elevation-popover">
+            <Typography variant="small" className="flex-1">{hint}</Typography>
+            {hintAction && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="x"
+                aria-label={t('fab.dismissHint')}
+                onClick={() => eventBus.emit(`UI:${hintAction}`, { hint })}
+              />
+            )}
+          </HStack>
+        ) : null}
         <Button
           {...domPassthrough(rest)}
-          variant={resolvedAction.variant || "primary"}
+          variant={image ? "ghost" : resolvedAction.variant || "primary"}
           size="lg"
-          icon={resolvedAction.icon}
+          icon={image ? undefined : resolvedAction.icon}
           onClick={resolvedAction.onClick}
-          className="rounded-full shadow-elevation-popover max-sm:size-11"
+          className={cn("rounded-full shadow-elevation-popover max-sm:size-11", image && "size-16 p-0 overflow-hidden")}
           aria-label={rest['aria-label'] ?? (resolvedAction.label || t('fab.action'))}
         >
+          {image && <Image src={image} alt="" fit="contain" aria-hidden />}
           {resolvedAction.label && (
             <Typography as="span" className="sr-only">{resolvedAction.label}</Typography>
           )}

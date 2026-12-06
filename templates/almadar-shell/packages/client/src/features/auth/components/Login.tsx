@@ -122,9 +122,9 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
 
   if (settingPassword) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <main className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-8 shadow-lg">
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-gray-100">Set a new password</h2>
+          <h1 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-gray-100">Set a new password</h1>
           <form onSubmit={handleSetPassword} className="mt-8 space-y-4">
             <p className="text-sm text-gray-600 dark:text-gray-400">
               Enter the email this link was sent to and choose a new password.
@@ -157,21 +157,21 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
             </button>
           </form>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-8 shadow-lg">
         <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-gray-100">
+          <h1 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-gray-100">
             {completingEmailLink
               ? 'Complete sign-in'
               : isSignUp
                 ? 'Create your account'
                 : 'Sign in to your account'}
-          </h2>
+          </h1>
         </div>
 
         <div className="mt-8 space-y-6">
@@ -290,7 +290,7 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

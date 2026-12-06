@@ -1,12 +1,13 @@
 'use client';
 import React from "react";
 import { LOADING_STATE_MARKER } from "@almadar/core";
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, AssetUrl } from "@almadar/core";
 import { cn } from '../../../core';
 import { Box } from '../../../core';
 import { Spinner } from '../../../core';
 import { VStack } from '../../../core';
 import { Typography } from '../../../core';
+import { Image } from '../../../core';
 import { useTranslate } from '../../../core';
 
 import { domPassthrough } from '../../../core';
@@ -26,6 +27,8 @@ export interface LoadingStateProps extends A11yProps {
   background?: string;
   /** The boot loader's text colour. */
   foreground?: string;
+  /** The boot loader's picture above the lines (an animated SVG plays as it is); decorative, so it adds no spoken name. */
+  image?: AssetUrl;
 }
 
 const READY = 'body:has(.orbital-scene-canvas[data-orb-ready="true"]):not(:has(.orbital-scene-canvas:not([data-orb-ready="true"])))';
@@ -59,6 +62,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
   untilReady = false,
   background,
   foreground,
+  image,
   ...rest
 }) => {
   const { t } = useTranslate();
@@ -75,6 +79,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
         style={{ background, color: foreground }}
       >
         <style>{bootCss(lines.length, messageMs)}</style>
+        {image && <Box className="h-40 w-40"><Image src={image} alt="" fit="contain" aria-hidden /></Box>}
         {title && (
           <Typography variant="h3" className="text-lg" style={{ color: foreground }}>
             {title}

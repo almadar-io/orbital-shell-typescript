@@ -2,6 +2,8 @@
  * Helpers for prerender.mjs, shared with route-documents.mjs: where a route's
  * HTML lands, and the sitemap/robots files for the routes.json manifest.
  */
+import path from 'node:path';
+
 export { documentFiles, routeFile, sitemap, robots } from './route-documents.mjs';
 
 /**
@@ -32,4 +34,15 @@ export function readySnapshot() {
 /** A written document must never name the prerender server: a public page that loads from 127.0.0.1 asks the visitor for local network access. */
 export function leaksLocalOrigin(html, localOrigin) {
   return html.includes(localOrigin);
+}
+
+// A page compiled with --shell-origin loads its scripts and wasm from the shell origin, which the prerender serves from the
+// local web-shell folder instead (the build is not published yet). Null when the URL is not on that origin or leaves the folder.
+export function shellFile(url, shellOrigin, shellDir) {
+  const base = shellOrigin.replace(/\/+$/, '');
+  if (!url.startsWith(`${base}/`)) return null;
+  const rel = decodeURIComponent(url.slice(base.length).split(/[?#]/)[0]);
+  const root = path.resolve(shellDir);
+  const file = path.resolve(root, `.${rel}`);
+  return file.startsWith(`${root}${path.sep}`) ? file : null;
 }

@@ -11,6 +11,7 @@ import React, { useState, useRef, useCallback } from "react";
 import type { A11yProps } from "@almadar/core";
 import { cn } from '../../../../core';
 import { domPassthrough } from '../../../../core';
+import { useMediaQuery, MOBILE_MEDIA_QUERY } from '../../../../core';
 
 export interface SplitPaneProps extends Omit<React.AriaAttributes, keyof A11yProps>, A11yProps {
   /** Direction of the split */
@@ -42,6 +43,8 @@ export interface SplitPaneProps extends Omit<React.AriaAttributes, keyof A11yPro
    * the rest. The panes stay the same elements in the same order either way, so what they hold is never remounted.
    */
   collapsed?: "left" | "right";
+  /** When true, a horizontal split stacks its panes (left on top) below the md breakpoint (768px), without the resize handle. */
+  responsive?: boolean;
 }
 
 /**
@@ -59,8 +62,11 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
   rightClassName,
   onRatioChange,
   collapsed,
+  responsive = false,
   ...rest
 }) => {
+  const narrow = useMediaQuery(MOBILE_MEDIA_QUERY);
+  const stacked = responsive && narrow && direction === "horizontal";
   const [uncontrolledRatio, setUncontrolledRatio] = useState(ratioProp);
   // Controlled when `onRatioChange` is passed — `ratio` always tracks the
   // prop, so a parent update re-syncs the split on the next render for free.
@@ -119,7 +125,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
     [direction, minSize, resizable, onRatioChange],
   );
 
-  const isHorizontal = direction === "horizontal";
+  const isHorizontal = direction === "horizontal" && !stacked;
 
   return (
     <div
@@ -139,7 +145,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
         style={
           collapsed === "left"
             ? { display: "none" }
-            : collapsed === "right"
+            : collapsed === "right" || stacked
               ? undefined
               : { [isHorizontal ? "width" : "height"]: `${ratio}%`, flexShrink: 0 }
         }
@@ -150,7 +156,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
       {/* Resize handle: always rendered, hidden while a side is collapsed, so the right pane keeps its position. */}
       <div
         onPointerDown={handlePointerDown}
-        style={resizable && collapsed === undefined ? undefined : { display: "none" }}
+        style={resizable && collapsed === undefined && !stacked ? undefined : { display: "none" }}
         className={cn(
           "flex-shrink-0 bg-border transition-colors touch-none",
           isHorizontal

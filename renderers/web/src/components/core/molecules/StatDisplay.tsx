@@ -210,7 +210,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
   return contentSurface.provide(
     <Box
       {...domPassthrough(rest)}
-      className={cn(contentSurface.className, 'rounded-container', padSizes[size], lookStyles[look], clickEvent && 'cursor-pointer hover:shadow-elevation-dialog transition-shadow', className)}
+      className={cn(contentSurface.className, 'rounded-container h-full', padSizes[size], lookStyles[look], clickEvent && 'cursor-pointer hover:shadow-elevation-dialog transition-shadow', className)}
       {...pressableProps(clickEvent ? handleClick : undefined)}
     >
       <HStack align="start" justify="between">

@@ -6,18 +6,21 @@
  * to `dist/<route>/index.html`, plus sitemap.xml and robots.txt. `--origin`
  * fills in an origin the manifest does not declare.
  *
- * Usage: node scripts/prerender.mjs --routes ../../routes.json --origin https://orb.almadar.io [--dist dist]
+ * A page compiled with --shell-origin loads the shell from that origin; --shell-origin with --shell-dir (the compile's
+ * web-shell folder) serves those requests from disk, since the shell build is published only after the prerender.
+ *
+ * Usage: node scripts/prerender.mjs --routes ../../routes.json --origin https://orb.almadar.io [--dist dist] [--shell-origin <url> --shell-dir <dir>]
  */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
-import { documentFiles, sitemap, robots, scenesReady, readySnapshot, leaksLocalOrigin } from './prerender-lib.mjs';
+import { documentFiles, sitemap, robots, scenesReady, readySnapshot, leaksLocalOrigin, shellFile } from './prerender-lib.mjs';
 import { APP_SHELL } from './route-documents.mjs';
 
 const { values } = parseArgs({
-  options: { routes: { type: 'string' }, origin: { type: 'string' }, dist: { type: 'string', default: 'dist' } },
+  options: { routes: { type: 'string' }, origin: { type: 'string' }, dist: { type: 'string', default: 'dist' }, 'shell-origin': { type: 'string' }, 'shell-dir': { type: 'string' } },
 });
 if (!values.routes || !values.origin) {
   console.error('usage: prerender.mjs --routes <routes.json> --origin <https://site> [--dist dist]');
@@ -53,6 +56,13 @@ for (const route of routes) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  if (values['shell-origin'] && values['shell-dir']) {
+    await page.route(`${values['shell-origin'].replace(/\/+$/, '')}/**`, (r) => {
+      const file = shellFile(r.request().url(), values['shell-origin'], values['shell-dir']);
+      if (file === null || !fs.existsSync(file)) return r.fulfill({ status: 404 });
+      return r.fulfill({ status: 200, path: file, headers: { 'access-control-allow-origin': '*' } });
+    });
+  }
   await page.goto(local + route.path, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => !document.querySelector('[data-loading-state]'), null, { timeout: 15000 });
   // A canvas page holds its text in the canvas mirror only once its program has laid it out.

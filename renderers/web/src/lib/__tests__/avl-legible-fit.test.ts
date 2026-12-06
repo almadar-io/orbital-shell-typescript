@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LEGIBLE_FIT_ZOOM, legibleFitViewport, legibleMarkScale } from '../avl-legible-fit';
+import { LEGIBLE_FIT_ZOOM, legibleBarStyle, legibleFitViewport, legibleMarkScale } from '../avl-legible-fit';
 
 const frame = { width: 800, height: 600 };
 
@@ -49,5 +49,22 @@ describe('legibleMarkScale', () => {
     expect(legibleMarkScale(2)).toBe(1);
     expect(legibleMarkScale(0)).toBe(1);
     expect(legibleMarkScale(Number.NaN)).toBe(1);
+  });
+});
+
+describe('legibleBarStyle', () => {
+  it('zoomed out, a card bar keeps its screen size: scaled up by 1/zoom from its bottom-left, as wide as the card on screen', () => {
+    expect(legibleBarStyle(0.5)).toEqual({ transform: 'scale(2)', transformOrigin: 'left bottom', width: '50%' });
+    expect(24 * 0.5 * 2).toBeGreaterThanOrEqual(24);
+  });
+
+  it('control: at zoom 1 or closer the bar scales with the canvas', () => {
+    expect(legibleBarStyle(1)).toBeUndefined();
+    expect(legibleBarStyle(2)).toBeUndefined();
+  });
+
+  it('edge: a zoom that is not a positive number leaves the bar alone', () => {
+    expect(legibleBarStyle(0)).toBeUndefined();
+    expect(legibleBarStyle(Number.NaN)).toBeUndefined();
   });
 });

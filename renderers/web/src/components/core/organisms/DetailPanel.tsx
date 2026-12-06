@@ -204,12 +204,7 @@ function renderRichFieldValue(
     case "timestamp": {
       const d = new Date(str);
       if (!isNaN(d.getTime())) {
-        return d.toLocaleDateString(locale, {
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-          ...(fieldType !== "date" ? { hour: "2-digit", minute: "2-digit" } : {}),
-        });
+        return formatValue(str, fieldType === "date" ? "date" : "datetime", { locale });
       }
       return str;
     }
@@ -373,7 +368,7 @@ export interface DetailFieldSchema {
 export type FieldDef =
   | string
   | (DisplayField & DetailFieldSchema)
-  | (Pick<DisplayField, "variant" | "format" | "colorMap"> & DetailFieldSchema & { key: string; header?: string });
+  | (Pick<DisplayField, "variant" | "format" | "colorMap" | "labels"> & DetailFieldSchema & { key: string; header?: string });
 
 /** A field after normalization: its declared display shape plus injected schema metadata. */
 type ResolvedField = DisplayField & DetailFieldSchema;
@@ -389,7 +384,7 @@ function resolveFields(fields: readonly FieldDef[] | undefined): ResolvedField[]
   for (const f of fields ?? []) {
     const base = normalizeDisplayField(f);
     if (!base) continue;
-    out.push(typeof f === "string" ? base : { ...base, variant: f.variant, format: f.format, colorMap: f.colorMap, type: f.type, values: f.values, relation: f.relation });
+    out.push(typeof f === "string" ? base : { ...base, variant: f.variant, format: f.format, colorMap: f.colorMap, labels: f.labels, type: f.type, values: f.values, relation: f.relation });
   }
   return out;
 }

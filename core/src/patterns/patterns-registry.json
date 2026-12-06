@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-04T15:36:54.353Z",
+  "exportedAt": "2026-12-06T22:12:44.700Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -1020,6 +1020,22 @@
                   "boolean"
                 ]
               },
+              "keys": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "string"
+                  ],
+                  "kind": "field-ref"
+                }
+              },
+              "separator": {
+                "types": [
+                  "string"
+                ]
+              },
               "key": {
                 "types": [
                   "string"
@@ -1298,6 +1314,12 @@
               "label"
             ]
           }
+        },
+        "activeTab": {
+          "types": [
+            "string"
+          ],
+          "description": "Tab shown first (workspace): `overview` or a declared tab id; anything else shows the first tab."
         },
         "enter": {
           "types": [
@@ -9565,6 +9587,12 @@
           ],
           "description": "The boot loader's text colour."
         },
+        "image": {
+          "types": [
+            "asset"
+          ],
+          "description": "The boot loader's picture above the lines (an animated SVG plays as it is); decorative, so it adds no spoken name."
+        },
         "enter": {
           "types": [
             "string"
@@ -10708,8 +10736,7 @@
           "types": [
             "boolean"
           ],
-          "description": "Render inside the nearest positioned ancestor (a preview frame) instead of portaling over the whole window; page scroll is left alone.",
-          "default": false
+          "description": "Render inside the nearest positioned ancestor (a preview frame) instead of portaling over the whole window; page scroll is left alone. Unset: follows the slot frame (`SlotContainedContext`)."
         },
         "enter": {
           "types": [
@@ -11030,8 +11057,7 @@
           "types": [
             "boolean"
           ],
-          "description": "Render inside the nearest positioned ancestor (a preview frame) instead of over the window.",
-          "default": false
+          "description": "Render inside the nearest positioned ancestor (a preview frame) instead of over the window. Unset: follows the slot frame (`SlotContainedContext`)."
         },
         "onClose": {
           "types": [
@@ -26863,6 +26889,26 @@
             "string"
           ],
           "description": "Icon: a canonical icon name string (resolved by Button) or a Lucide component."
+        },
+        "image": {
+          "types": [
+            "asset"
+          ],
+          "description": "A picture shown on the button in place of the icon (a mascot, an avatar)."
+        },
+        "hint": {
+          "types": [
+            "string"
+          ],
+          "description": "A short line shown in a speech bubble beside the button; empty or omitted shows none."
+        },
+        "hintAction": {
+          "types": [
+            "string"
+          ],
+          "description": "Event the bubble's dismiss button emits, with `{ hint }`, so the composer can stop showing that line.",
+          "kind": "event",
+          "payloadFor": "hint"
         },
         "onClick": {
           "types": [
@@ -84801,6 +84847,13 @@
             "right"
           ]
         },
+        "responsive": {
+          "types": [
+            "boolean"
+          ],
+          "description": "When true, a horizontal split stacks its panes (left on top) below the md breakpoint (768px), without the resize handle.",
+          "default": false
+        },
         "enter": {
           "types": [
             "string"
@@ -87943,6 +87996,22 @@
                 "types": [
                   "boolean"
                 ]
+              },
+              "keys": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "string"
+                  ],
+                  "kind": "field-ref"
+                }
+              },
+              "separator": {
+                "types": [
+                  "string"
+                ]
               }
             },
             "required": [
@@ -88091,6 +88160,22 @@
               "wrap": {
                 "types": [
                   "boolean"
+                ]
+              },
+              "keys": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "string"
+                  ],
+                  "kind": "field-ref"
+                }
+              },
+              "separator": {
+                "types": [
+                  "string"
                 ]
               }
             },
@@ -88446,6 +88531,17 @@
             "bordered"
           ],
           "default": "dense"
+        },
+        "layout": {
+          "types": [
+            "string"
+          ],
+          "description": "`auto` (default) stacks each row into a label-and-value card when the table's own container is narrower than the small breakpoint; `columns` keeps the column layout at any width (a short table in a side panel).",
+          "enumValues": [
+            "auto",
+            "columns"
+          ],
+          "default": "auto"
         },
         "relationsData": {
           "types": [
@@ -132520,6 +132616,13 @@
             "boolean"
           ],
           "description": "Enable editing in the inspector. When true, fields become inputs."
+        },
+        "inertPreviews": {
+          "types": [
+            "boolean"
+          ],
+          "description": "When true, each card's preview is a picture: it cannot be focused or clicked and has no Play; the card itself still opens on double-click.",
+          "default": false
         },
         "onSchemaChange": {
           "types": [

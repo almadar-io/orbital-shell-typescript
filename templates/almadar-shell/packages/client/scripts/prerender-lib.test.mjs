@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { routeFile, sitemap, robots, scenesReady, leaksLocalOrigin } from './prerender-lib.mjs';
+import { routeFile, sitemap, robots, scenesReady, leaksLocalOrigin, shellFile } from './prerender-lib.mjs';
 
 const manifest = {
   site: { origin: 'https://orb.almadar.io/' },
@@ -69,5 +69,23 @@ describe('leaksLocalOrigin', () => {
   });
   it('control: a root-relative link and another local port are not the server', () => {
     expect(leaksLocalOrigin('<link rel="stylesheet" href="/themes.css"><p>http://127.0.0.1:8181</p>', local)).toBe(false);
+  });
+});
+
+describe('shellFile', () => {
+  it('maps a shell build URL to its file in the local shell folder', () => {
+    expect(shellFile('https://shell.almadar.io/c748b3ec17530d7f/assets/main.js', 'https://shell.almadar.io', '/w/web-shell')).toBe('/w/web-shell/c748b3ec17530d7f/assets/main.js');
+  });
+
+  it('control: a trailing slash on the shell origin maps the same', () => {
+    expect(shellFile('https://shell.almadar.io/b/assets/x.wasm', 'https://shell.almadar.io/', '/w/web-shell')).toBe('/w/web-shell/b/assets/x.wasm');
+  });
+
+  it('control: a URL on another origin is not a shell file', () => {
+    expect(shellFile('https://orb.almadar.io/b/assets/main.js', 'https://shell.almadar.io', '/w/web-shell')).toBeNull();
+  });
+
+  it('control: a path that climbs out of the shell folder is refused', () => {
+    expect(shellFile('https://shell.almadar.io/%2e%2e/secret', 'https://shell.almadar.io', '/w/web-shell')).toBeNull();
   });
 });

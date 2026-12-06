@@ -53,3 +53,19 @@ describe.each(['Asia/Riyadh', 'America/Los_Angeles', 'UTC'])('local calendar dat
     expect(parseCalendarDate('2026-13-40')).toBeNull();
   });
 });
+
+describe('formatDate follows the kernel date style', () => {
+  it('en writes day, short month, year', () => {
+    expect(formatDate('2027-06-30', 'en')).toBe('30 Jun 2027');
+    expect(formatDate('2026-07-01', 'en-GB')).toBe('1 Jul 2026');
+  });
+
+  it('sl writes day, month, year as numbers', () => {
+    expect(formatDate('2027-06-30', 'sl')).toBe('30. 6. 2027');
+    expect(formatDate('2027-06-30', 'sl-SI')).toBe('30. 6. 2027');
+  });
+
+  it('control: a language the kernel table lacks keeps the runtime date style', () => {
+    expect(formatDate('2027-06-30', 'de')).toBe(new Date(2027, 5, 30).toLocaleDateString('de', { year: 'numeric', month: 'short', day: 'numeric' }));
+  });
+});
