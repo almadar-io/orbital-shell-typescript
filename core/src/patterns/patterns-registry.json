@@ -32495,7 +32495,6 @@
             "array"
           ],
           "description": "Exactly two children: [left, right]",
-          "required": true,
           "tupleItems": [
             {
               "types": [

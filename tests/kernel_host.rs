@@ -79,7 +79,9 @@ fn digest(backend: &TypeScriptBackend) -> u64 {
 /// default preset a program without themes paints (24afce0). Re-recorded 2026-11-25 when `program.client.orb` began writing
 /// each repeated part once (`$def`). Re-recorded 2026-11-28 when the client program and the language moved to content-named
 /// files under `public/assets/`, named by `client.json` (`program`, `language`), so a host caches them as immutable.
-const KERNEL_OUTPUT_DIGEST: u64 = 2_670_588_852_165_042_436;
+/// Re-recorded 2026-12-06 after the compile changes of 2026-12-02 to 2026-12-05 (the manifest's `signUp`, the drawer-first
+/// navigation facts), read from this test's own failure output.
+const KERNEL_OUTPUT_DIGEST: u64 = 1_657_299_677_330_360_104;
 
 #[test]
 fn control_the_default_output_is_the_recorded_kernel_output() {
@@ -182,7 +184,7 @@ fn every_client_ships_the_language_its_browser_kernel_installs() {
     }
     let loader = &template("packages/client/src/kernel-host.ts");
     assert!(loader.contains("from '@almadar/shell-browser/kernel-loader'") && loader.contains("loadBrowserKernel({"), "{loader}");
-    assert!(loader.contains("language: `${import.meta.env.BASE_URL}${language}`"), "{loader}");
+    assert!(loader.contains("language: `${APP_ROOT}${language}`"), "{loader}");
     assert!(!loader.contains("loadLanguage") && !loader.contains("fetch("), "the template keeps no loader of its own: {loader}");
 }
 
@@ -353,7 +355,7 @@ fn the_client_never_registers_the_program_the_server_booted_with() {
     assert!(app.contains("register: async () =>"), "{app}");
     assert!(app.contains("unregister: async () =>"), "{app}");
     assert!(
-        app.contains("deriveCarriesCircuitState('stateless')"),
+        app.contains("answer: registeredInProcess(true)"),
         "{app}"
     );
 }
@@ -424,13 +426,15 @@ fn the_client_runs_a_projection_of_the_program_and_the_server_keeps_the_whole_on
     let app = &template("packages/client/src/App.tsx");
     assert!(app.contains("from './client-program'"), "{app}");
     assert!(
-        app.contains("const CLIENT_ROOT = new URL(import.meta.env.BASE_URL, window.location.origin).href;"),
-        "the app names only the client root its lazy pages sit under: {app}"
+        app.contains("import { APP_ROOT } from './app-root';") && app.contains("new FetchSchemaLoader(APP_ROOT)"),
+        "the app names only the app root its lazy pages sit under: {app}"
     );
+    let root = &template("packages/client/src/app-root.ts");
+    assert!(root.contains("export const APP_ROOT = new URL('/', window.location.origin).href;"), "{root}");
     assert!(!app.contains("program.orb"), "{app}");
     assert!(!app.contains("from '@app/shared'"), "{app}");
     let module = &template("packages/client/src/client-program.ts");
-    assert!(module.contains("fetch(`${import.meta.env.BASE_URL}${path}`)"), "the program is fetched where client.json names it: {module}");
+    assert!(module.contains("fetch(`${APP_ROOT}${path}`)"), "the program is fetched where client.json names it: {module}");
     assert!(!module.contains("import programJson"), "{module}");
 }
 

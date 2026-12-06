@@ -37,7 +37,7 @@ export interface SplitProps extends A11yProps {
   /** Right/second panel class name */
   rightClassName?: string;
   /** Exactly two children: [left, right] */
-  children: [React.ReactNode, React.ReactNode];
+  children?: [React.ReactNode, React.ReactNode];
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */
@@ -99,7 +99,7 @@ export const Split: React.FC<SplitProps> = ({
   children,
   ...rest
 }) => {
-  const [left, right] = children;
+  const [left, right] = children ?? [];
   const [leftRatio, rightRatio] = ratioStyles[ratio];
   const bp = breakpointPrefixes[stackBreakpoint];
 
