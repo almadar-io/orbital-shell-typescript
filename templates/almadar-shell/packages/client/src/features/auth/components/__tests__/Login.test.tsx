@@ -61,4 +61,10 @@ describe('Login sign-up declaration', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Create your account');
     cleanup();
   });
+
+  it('the sign-in page says it has arrived, so a boot loader kept from the last page leaves', () => {
+    renderLogin(false);
+    expect(document.querySelectorAll('main[data-orb-settled]').length).toBe(1);
+    cleanup();
+  });
 });

@@ -122,7 +122,7 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
 
   if (settingPassword) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <main data-orb-settled="" className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-8 shadow-lg">
           <h1 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-gray-100">Set a new password</h1>
           <form onSubmit={handleSetPassword} className="mt-8 space-y-4">
@@ -162,7 +162,7 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <main data-orb-settled="" className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-8 shadow-lg">
         <div>
           <h1 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-gray-100">
