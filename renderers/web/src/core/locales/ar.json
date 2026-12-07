@@ -1293,5 +1293,15 @@
   "aria.annotatedMedia": "وسائط للمراجعة",
   "aria.annotatedTimeline": "الخط الزمني للتعليقات",
   "dataList.replyOne": "رد واحد",
-  "dataList.replyOther": "{{count}} ردود"
+  "dataList.replyOther": "{{count}} ردود",
+  "aria.selectComment": "تحديد التعليق {{n}}",
+  "filterGroup.moreFilters": "مرشحات إضافية",
+  "filterGroup.anyTime": "أي وقت",
+  "fab.dismissHint": "إغلاق",
+  "chatBar.page": "الصفحة",
+  "form.dateOfField": "تاريخ {{label}}",
+  "form.timeOfField": "وقت {{label}}",
+  "form.timePlaceholder": "س س:د د",
+  "dashboardLayout.noNotifications": "لا توجد إشعارات",
+  "dashboardLayout.seeAllNotifications": "عرض كل الإشعارات"
 }

@@ -1293,5 +1293,15 @@
   "aria.annotatedMedia": "Gradivo za pregled",
   "aria.annotatedTimeline": "Časovnica komentarjev",
   "dataList.replyOne": "1 odgovor",
-  "dataList.replyOther": "{{count}} odgovorov"
+  "dataList.replyOther": "{{count}} odgovorov",
+  "aria.selectComment": "Izberi komentar {{n}}",
+  "filterGroup.moreFilters": "Več filtrov",
+  "filterGroup.anyTime": "Kadarkoli",
+  "fab.dismissHint": "Zapri",
+  "chatBar.page": "Stran",
+  "form.dateOfField": "{{label}} – datum",
+  "form.timeOfField": "{{label}} – čas",
+  "form.timePlaceholder": "UU:MM",
+  "dashboardLayout.noNotifications": "Ni obvestil",
+  "dashboardLayout.seeAllNotifications": "Vsa obvestila"
 }
