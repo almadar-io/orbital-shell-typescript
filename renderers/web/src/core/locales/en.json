@@ -1304,15 +1304,5 @@
   "aria.selectComment": "Select comment {{n}}",
   "form.timePlaceholder": "HH:MM",
   "dataList.replyOne": "1 reply",
-  "dataList.replyOther": "{{count}} replies",
-  "aria.selectComment": "Select comment {{n}}",
-  "filterGroup.moreFilters": "More filters",
-  "filterGroup.anyTime": "Any time",
-  "fab.dismissHint": "Dismiss",
-  "chatBar.page": "Page",
-  "form.dateOfField": "{{label}} date",
-  "form.timeOfField": "{{label}} time",
-  "form.timePlaceholder": "HH:MM",
-  "dashboardLayout.noNotifications": "No notifications",
-  "dashboardLayout.seeAllNotifications": "See all notifications"
+  "dataList.replyOther": "{{count}} replies"
 }
