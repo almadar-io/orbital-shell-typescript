@@ -273,8 +273,6 @@ export interface ProgramEvalOptions extends ProgramHostOptions {
   readonly workspace?: { readonly id: string; readonly context: ProgramCallContext };
   /** A prior version of the program whose ids the re-evaluation keeps. */
   readonly prior?: OrbitalSchema;
-  /** The program is a finished app (a generation concludes here): `orb validate --final`. */
-  readonly final?: boolean;
 }
 
 export type ProgramEvalResult =
@@ -290,9 +288,9 @@ type StampedValidation =
 
 /**
  * The one validation call behind `program/eval` and `program/validate`: stamp ids (keeping
- * `prior`'s) into `dir`, then run `orb validate --json --deny-warnings` (as a finished app when `final`).
+ * `prior`'s) into `dir`, then run `orb validate --json --deny-warnings`.
  */
-async function stampAndValidate(program: OrbitalSchema, opts: Pick<ProgramEvalOptions, 'cwd' | 'prior' | 'final'> & ProgramHostOptions, dir: string, caller: string): Promise<StampedValidation> {
+async function stampAndValidate(program: OrbitalSchema, opts: Pick<ProgramEvalOptions, 'cwd' | 'prior'> & ProgramHostOptions, dir: string, caller: string): Promise<StampedValidation> {
   if (!PROGRAM_NAME.test(program.name)) {
     return { ok: false, errors: [{ code: 'PROGRAM_NAME_INVALID', message: `program name "${program.name}" is not a file name` }] };
   }
@@ -309,7 +307,7 @@ async function stampAndValidate(program: OrbitalSchema, opts: Pick<ProgramEvalOp
   if (stamp.code !== 0) {
     return { ok: false, errors: [{ code: 'PROGRAM_STAMP_FAILED', message: stamp.stderr.trim() }] };
   }
-  const validateArgs = ['validate', '--json', '--deny-warnings', ...(opts.final === true ? ['--final'] : []), stamped];
+  const validateArgs = ['validate', '--json', '--deny-warnings', stamped];
   const report = decodeJson(decodeValidationJsonOutput, await runOrb(validateArgs, opts), caller);
   const errors = (report.errors ?? []).map(issueOf);
   const warnings = (report.warnings ?? []).map(issueOf);
@@ -321,7 +319,7 @@ async function stampAndValidate(program: OrbitalSchema, opts: Pick<ProgramEvalOp
  * 0-error / 0-warning bar, in a temp directory that is removed after. Nothing is written
  * to the workspace or the project.
  */
-export async function programValidate(program: OrbitalSchema, opts: Pick<ProgramEvalOptions, 'cwd' | 'prior' | 'final'> & ProgramHostOptions): Promise<ProgramValidationReport> {
+export async function programValidate(program: OrbitalSchema, opts: Pick<ProgramEvalOptions, 'cwd' | 'prior'> & ProgramHostOptions): Promise<ProgramValidationReport> {
   const dir = mkdtempSync(join(tmpdir(), 'almadar-validate-'));
   try {
     const run = await stampAndValidate(program, opts, dir, 'program/validate');
@@ -671,18 +669,14 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
         const options = args[1] ?? {};
         if (options === null || typeof options !== 'object' || Array.isArray(options)) return fail('program/validate: options must be an object');
         let prior: OrbitalSchema | undefined;
-        let final: boolean | undefined;
         for (const [key, value] of Object.entries(options)) {
-          if (key === 'final') {
-            if (typeof value !== 'boolean') return fail('program/validate: final must be a boolean');
-            final = value;
-          } else if (key === 'prior') {
+          if (key === 'prior') {
             const p = programArg('program/validate prior', value);
             if (typeof p === 'string') return fail(p);
             prior = p;
           } else return fail(`program/validate: unsupported option "${key}"`);
         }
-        return { ok: true, result: await programValidate(program, { ...opts, ...(prior !== undefined ? { prior } : {}), ...(final !== undefined ? { final } : {}) }) };
+        return { ok: true, result: await programValidate(program, { ...opts, ...(prior !== undefined ? { prior } : {}) }) };
       }
       case 'program/prove': {
         const options = args[1] ?? {};
@@ -720,15 +714,10 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
         if (options === null || typeof options !== 'object' || Array.isArray(options)) return fail('program/eval: options must be an object');
         let workspace: string | undefined;
         let prior: OrbitalSchema | undefined;
-        let final: boolean | undefined;
         for (const [key, value] of Object.entries(options)) {
           if (key === 'workspace') {
             if (typeof value !== 'string' || value === '') return fail('program/eval: workspace must be a non-empty id');
             workspace = value;
-          }
-          else if (key === 'final') {
-            if (typeof value !== 'boolean') return fail('program/eval: final must be a boolean');
-            final = value;
           }
           else if (key === 'prior') {
             const p = programArg('program/eval prior', value);
@@ -736,7 +725,7 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
             prior = p;
           } else return fail(`program/eval: unsupported option "${key}"`);
         }
-        const outcome = await programEval(program, { ...opts, ...(workspace !== undefined ? { workspace: { id: workspace, context: context ?? {} } } : {}), ...(prior !== undefined ? { prior } : {}), ...(final !== undefined ? { final } : {}) });
+        const outcome = await programEval(program, { ...opts, ...(workspace !== undefined ? { workspace: { id: workspace, context: context ?? {} } } : {}), ...(prior !== undefined ? { prior } : {}) });
         if (outcome.ok) return { ok: true, result: outcome.result };
         return { ok: false, error: `program/eval: ${outcome.errors.length} validation issue(s): ${outcome.errors.map((e) => e.message).join('; ')}`, errors: outcome.errors };
       }

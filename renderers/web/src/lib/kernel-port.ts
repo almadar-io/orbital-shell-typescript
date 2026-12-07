@@ -20,6 +20,32 @@ export interface PortKernel {
   answerFramed(ask: number, status: number, bytes: Uint8Array, handedJson?: string): number;
 }
 
+/**
+ * A wasm32 panic aborts as a trap that cannot be caught, and every later call into that instance throws. The first
+ * trap, and each throw after it, is reported once to `onTrap` so the host can discard the instance and build a fresh one.
+ */
+export function trapGuarded(kernel: PortKernel, onTrap: (error: Error) => void): PortKernel {
+  let trapped = false;
+  const guard = <T>(call: () => T): T => {
+    try {
+      return call();
+    } catch (error) {
+      if (!trapped && error instanceof WebAssembly.RuntimeError) {
+        trapped = true;
+        log.error('kernel-trapped', { error: error.message });
+        onTrap(error);
+      }
+      throw error;
+    }
+  };
+  return {
+    post: (messageJson) => guard(() => kernel.post(messageJson)),
+    run: (nowMs) => guard(() => kernel.run(nowMs)),
+    take: () => guard(() => kernel.take()),
+    answerFramed: (ask, status, bytes, handedJson) => guard(() => kernel.answerFramed(ask, status, bytes, handedJson)),
+  };
+}
+
 /** What a live stream the port asked for tells it. */
 export interface FeedSink {
   opened(): void;

@@ -16,47 +16,32 @@ import { pressableProps } from '../../../core';
 import { useTranslate, useFormatContext, useFormatLocale } from '../../../core';
 import { resolveIcon } from '../../../core';
 import type { DisplayStateProps } from "./types";
-import type { A11yProps, EntityRow } from "@almadar/core";
+import type { A11yProps } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import { formatValue } from '../../../core';
 
-/**
- * Schema metric definition
- * Supports both computed metrics (with field) and static metrics (with value)
- */
+/** A metric the program already computed: the host paints its value. */
 export interface MetricDefinition {
-  /** Field name for computed metrics (optional if value is provided) */
-  field?: string;
   /** Display label */
   label: string;
-  /** Static value for display (alternative to field-based computation) */
+  /** The value to paint */
   value?: string | number;
   /** Icon name or component for display */
   icon?: IconInput;
   /** Value format (e.g., 'currency', 'percent', 'number') */
   format?: "currency" | "percent" | "number" | string;
-  /** How rows become the value: `count` rows, or `sum` the numeric `field` (default `sum` when `field` is set) */
-  aggregate?: "count" | "sum";
-  /** Only rows whose `field` equals `equals` are aggregated */
-  filter?: { field: string; equals: string | number | boolean };
 }
 
 export interface StatCardProps extends DisplayStateProps, Omit<React.AriaAttributes, keyof A11yProps>, A11yProps {
-  /** Entity data (single record or collection) used to compute metrics. */
-  entity?: EntityRow | readonly EntityRow[];
   /** Main label */
   label?: string;
   /** Title (alias for label) */
   title?: string;
   /** Primary value - accepts array from generated code (will use first element or length) */
   value?: string | number | (string | number | undefined)[];
-  /** Previous value for comparison */
-  previousValue?: number;
-  /** Current value as number for trend calculation */
-  currentValue?: number;
-  /** Manual trend percentage (overrides calculation) */
+  /** Trend percentage, as the program computed it */
   trend?: number;
-  /** Trend direction (overrides calculation) */
+  /** Trend direction, as the program states it; absent paints a neutral trend */
   trendDirection?: "up" | "down" | "neutral";
   /** Whether up is good (green) or bad (red) */
   invertTrend?: boolean;
@@ -92,9 +77,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   label: propLabel,
   title: propTitle,
   value: propValue,
-  previousValue,
-  currentValue,
-  trend: manualTrend,
+  trend: calculatedTrend,
   trendDirection: manualDirection,
   invertTrend = false,
   icon: iconProp,
@@ -104,7 +87,6 @@ export const StatCard: React.FC<StatCardProps> = ({
   action,
   className,
   // Schema-based props
-  entity,
   metrics,
   sparklineData,
   isLoading: externalLoading,
@@ -138,51 +120,13 @@ export const StatCard: React.FC<StatCardProps> = ({
     }
   }, [action, eventBus, navStack]);
 
-  // Normalize entity data to array
-  const data: readonly EntityRow[] = Array.isArray(entity) ? entity : entity ? [entity] : [];
-
   // Determine loading and error state
   const isLoading = externalLoading ?? false;
   const error = externalError;
 
-  // Helper to compute a single metric value
-  const computeMetricValue = React.useCallback(
-    (metric: MetricDefinition, items: readonly EntityRow[]) => {
-      if (metric.value !== undefined) return metric.value;
-      const rows = metric.filter
-        ? items.filter((item) => item[metric.filter!.field] === metric.filter!.equals)
-        : items;
-      if (metric.aggregate === "count") return rows.length;
-      if (!metric.field) return 0;
-      const field = metric.field;
-      return rows.reduce((acc, item) => {
-        const val = item[field];
-        return acc + (typeof val === "number" ? val : 0);
-      }, 0);
-    },
-    [],
-  );
-
-  // Schema-driven: calculate stats from data and metrics (supports multiple metrics)
-  const schemaStats = React.useMemo(() => {
-    if (!metrics || metrics.length === 0) return null;
-
-    // Compute all metrics
-    return metrics.map((metric) => ({
-      label: metric.label,
-      value: computeMetricValue(metric, data),
-      format: metric.format,
-    }));
-  }, [metrics, data, computeMetricValue]);
-
-  // Calculate trend (must be before early returns per Rules of Hooks)
-  const calculatedTrend = React.useMemo(() => {
-    if (manualTrend !== undefined) return manualTrend;
-    if (previousValue === undefined || currentValue === undefined)
-      return undefined;
-    if (previousValue === 0) return currentValue > 0 ? 100 : 0;
-    return ((currentValue - previousValue) / previousValue) * 100;
-  }, [manualTrend, previousValue, currentValue]);
+  const schemaStats = metrics && metrics.length > 0
+    ? metrics.map((metric) => ({ label: metric.label, value: metric.value ?? 0, format: metric.format }))
+    : null;
 
   // If multiple metrics, render them as a row of stats
   if (schemaStats && schemaStats.length > 1) {
@@ -225,13 +169,7 @@ export const StatCard: React.FC<StatCardProps> = ({
     : propValue;
   const value = schemaStats?.[0]?.value ?? normalizedPropValue ?? 0;
 
-  const trendDirection =
-    manualDirection ||
-    (calculatedTrend === undefined || calculatedTrend === 0
-      ? "neutral"
-      : calculatedTrend > 0
-        ? "up"
-        : "down");
+  const trendDirection = manualDirection ?? "neutral";
 
   const isPositive = invertTrend
     ? trendDirection === "down"
@@ -326,7 +264,7 @@ export const StatCard: React.FC<StatCardProps> = ({
           )}
 
           {sparklineData && sparklineData.length > 1 && (
-            <Sparkline data={sparklineData} color="auto" />
+            <Sparkline data={sparklineData} color={calculatedTrend === undefined ? "primary" : trendDirection === "neutral" ? "muted" : isPositive ? "success" : "error"} />
           )}
         </VStack>
       </HStack>

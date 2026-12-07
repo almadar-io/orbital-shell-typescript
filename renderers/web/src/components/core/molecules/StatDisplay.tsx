@@ -164,6 +164,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
   const showTrend = typeof trend === 'number' && trend !== 0 && Number.isFinite(trend);
   const trendUp = showTrend && (trend as number) > 0;
   const trendIsGood = trendPolarity === 'lower-is-better' ? !trendUp : trendUp;
+  const sparklineTone = showTrend ? (trendIsGood ? 'success' : 'error') : 'primary';
   const trendMagnitude = Math.abs(trend as number);
   const trendSuffix = trendFormat === 'percent' ? '%' : '';
   const trendLabel = showTrend ? `${trendUp ? '↑' : '↓'} ${trendMagnitude}${trendSuffix}` : '';
@@ -200,7 +201,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
           </Typography>
         )}
         {sparklineData && sparklineData.length > 1 && (
-          <Sparkline data={sparklineData} color="auto" width={60} height={20} />
+          <Sparkline data={sparklineData} color={sparklineTone} width={60} height={20} />
         )}
       </HStack>
     );
@@ -245,7 +246,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
             </Box>
           )}
           {sparklineData && sparklineData.length > 1 && (
-            <Sparkline data={sparklineData} color="auto" />
+            <Sparkline data={sparklineData} color={sparklineTone} />
           )}
         </VStack>
       </HStack>

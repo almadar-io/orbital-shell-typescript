@@ -24,7 +24,7 @@ export interface StatusDotProps extends Omit<React.HTMLAttributes<HTMLSpanElemen
   label?: string;
 }
 
-const statusColors: Record<StatusDotStatus, string> = {
+export const statusColors: Record<StatusDotStatus, string> = {
   online: "bg-success",
   offline: "bg-muted-foreground",
   away: "bg-warning",

@@ -36,12 +36,6 @@ export {
   type DigestEncoding,
 } from './src/codec';
 
-// Embedded-trait facts read by the render substrate (`@almadar/ui`); config itself is the kernel's.
-export {
-  traitsEmbeddedByEvent,
-  traitsEmbeddedByEffects,
-} from './src/embedded-trait-config';
-
 // Dot-notation nested value lookup — shared by `@almadar/ui` and emitted
 // SERVER code (which cannot import the UI render substrate).
 export { getNestedValue } from './src/lib/get-nested-value';

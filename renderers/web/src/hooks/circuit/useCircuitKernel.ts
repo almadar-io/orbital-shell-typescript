@@ -170,6 +170,12 @@ export function useCircuitKernel(
   const metadata = options.metadata;
   const stamp = options.stamp;
 
+  const [generation, setGeneration] = useState(0);
+  const rebuildKernel = useCallback((error: Error) => {
+    log.error('kernel-rebuilt', { error: error.message });
+    setGeneration((g) => g + 1);
+  }, []);
+
   const kernelInstance = useMemo<Promise<KernelInstance>>(() => {
     const program = (): Uint8Array => new TextEncoder().encode(writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) }));
     const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
@@ -186,7 +192,7 @@ export function useCircuitKernel(
     // A failure surfaces on the first dispatch that awaits it; a circuit with nothing to run never does.
     instance.catch((err) => log.error('kernel-load-failed', { error: String(err) }));
     return instance;
-  }, [loadModule, orbitalName, orbitals, metadata, stamp]);
+  }, [loadModule, orbitalName, orbitals, metadata, stamp, generation]);
 
   // The kernel's answer for the page, asked of the one instance: the traits it mounts and what it holds of each.
   const [answered, setAnswered] = useState<{ instance: Promise<KernelInstance>; page: string | undefined; route: string | undefined; state: { status: 'ready'; resolved: ResolvedCircuit } | { status: 'failed'; error: Error } } | undefined>(undefined);
@@ -313,6 +319,7 @@ export function useCircuitKernel(
     traitIndex,
     registered: registered.promise,
     clientId: getTabClientId(),
+    onTrap: rebuildKernel,
     ...(clock !== undefined ? { clock } : {}),
     ...(options.observer !== undefined ? { observer: options.observer } : {}),
     ...(effectiveTransport !== undefined ? { transport: effectiveTransport } : {}),
@@ -320,7 +327,7 @@ export function useCircuitKernel(
     ...(readLazy !== undefined ? { readLazy } : {}),
     // The kv store reads the page's locale per ask, so a locale switch keeps this client (and its local legs) open.
     ...(orbitalName !== '' && hasLocale ? { kvStore: { app: orbitalName, locale: pageKvLocale } } : {}),
-  }), [kernelInstance, store, traitIndex, registered, clock, effectiveTransport, options.observer, gpu, orbitalName, hasLocale, pageKvLocale, readLazy]);
+  }), [kernelInstance, store, traitIndex, registered, clock, effectiveTransport, options.observer, gpu, orbitalName, hasLocale, pageKvLocale, readLazy, rebuildKernel]);
   useEffect(() => {
     if (viewerLocale === undefined) return;
     kernelClient.viewerLocale(viewerLocale).catch((err: Error) => log.error('locale:refused', { locale: viewerLocale, error: err.message }));

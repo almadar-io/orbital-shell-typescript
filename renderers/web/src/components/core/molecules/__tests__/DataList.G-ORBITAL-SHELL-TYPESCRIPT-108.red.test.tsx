@@ -1,7 +1,7 @@
 /**
- * RED BY DESIGN (H1, G-ORBITAL-SHELL-TYPESCRIPT-108): the program orders and groups rows, the host paints them as
- * given. Each `it.fails` passes while the host still sorts or buckets, and turns red the moment it stops, which is
- * the cue to delete the marker.
+ * G-ORBITAL-SHELL-TYPESCRIPT-108: the program orders and groups rows, the host paints them as given. Ordering is
+ * closed (the plain test); the `it.fails` for grouping passes while the host still buckets, and turns red the
+ * moment it stops, which is the cue to delete the marker.
  */
 import React from 'react';
 import { describe, it, expect } from 'vitest';
@@ -19,10 +19,10 @@ const paintedTitles = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('[data-entity-row]')).map((row) => row.textContent?.trim());
 
 describe('G-ORBITAL-SHELL-TYPESCRIPT-108 red: DataList paints rows as the kernel ordered them', () => {
-  it.fails('does not reorder rows by a sortBy prop', () => {
+  it('paints rows in the order the program handed them', () => {
     const { container } = render(
       <EventBusProvider debug={false}>
-        <DataList entity={kernelOrdered} fields={fields} sortBy="title" sortDirection="asc" />
+        <DataList entity={kernelOrdered} fields={fields} />
       </EventBusProvider>,
     );
     expect(paintedTitles(container)).toEqual(['Charlie', 'Alpha', 'Bravo']);

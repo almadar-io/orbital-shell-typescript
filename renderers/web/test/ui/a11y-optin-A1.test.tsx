@@ -27,7 +27,7 @@ type Case = { name: string; role?: 'region'; element: (a: A11y) => React.ReactEl
 const cases: Case[] = [
   { name: 'Spinner', element: (a) => <Spinner {...a} /> },
   { name: 'StatusDot', element: (a) => <StatusDot {...a} /> },
-  { name: 'TrendIndicator', element: (a) => <TrendIndicator value={3} {...a} /> },
+  { name: 'TrendIndicator', element: (a) => <TrendIndicator value={3} direction="up" {...a} /> },
   { name: 'Card', role: 'region', element: (a) => <Card {...a}>x</Card> },
   { name: 'Aside', role: 'region', element: (a) => <Aside {...a}>x</Aside> },
   { name: 'Center', role: 'region', element: (a) => <Center {...a}>x</Center> },

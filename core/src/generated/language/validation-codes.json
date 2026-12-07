@@ -225,6 +225,11 @@
     "description": "An ordering comparison (`<`, `<=`, `>`, `>=`) whose operands infer to a number on one side and a string on the other. The JS runtime coerces, the compiled TypeScript does not typecheck, and Rust compares kinds — the paths disagree. Convert one side so both are the same kind."
   },
   {
+    "code": "ORB_X_COMPARISON_OPERANDS_DISJOINT",
+    "category": "effect",
+    "description": "An equality (`=`, `!=`) whose two sides are literal types with no member in common (`@payload.kind` of `\"a\" | \"b\"` against `\"c\"`): the comparison is decided before it runs, so a branch on it is dead code."
+  },
+  {
     "code": "ORB_X_OPERATOR_ARG_TYPE_MISMATCH",
     "category": "effect",
     "description": "An operator argument whose static type contradicts the type the operator table declares for its position — `(str/upper @entity.count)` with `count: number`, `(+ \"a\" 1)`. Both evaluators raise the same typed mismatch at run time (D-12), so the program can never do what it says."
@@ -1522,7 +1527,7 @@
   {
     "code": "ORB_PERSIST_UPDATE_WITHOUT_CREATE",
     "category": "cross",
-    "description": "A persistent entity the program updates but never creates, upserts or batch-creates, and that declares no instances: the update can never find a row. An update made by a trait authored in this program that binds the entity as its `@rebindable` placeholder is not judged, since the program that composes the trait owns the rows; nor is an update by a trait authored in an orbital that declares `expects entity` for that entity (a composed copy of the trait is still judged), which states that another part of the program supplies the rows"
+    "description": "A persistent entity the program updates but never creates, upserts or batch-creates, and that declares no instances: the update can never find a row. An update made by a trait authored in this program that binds the entity as its `@rebindable` placeholder is not judged, since the program that composes the trait owns the rows; nor is an update by a trait of an orbital that declares `expects entity` for that entity (a composed copy included), which states that another part of the program supplies the rows"
   },
   {
     "code": "ORB_PERSIST_WHERE_NOT_A_PREDICATE",

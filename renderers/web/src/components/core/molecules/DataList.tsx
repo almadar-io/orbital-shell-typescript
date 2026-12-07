@@ -5,8 +5,7 @@
  * A simplified, schema-driven list for iterating over entity data.
  * Extracted from the List organism with all complexity removed:
  * no built-in search, filter, selection, bulk actions, or custom renderers.
- * Ordering is available via `sortBy`/`sortDirection`, but it orders only the
- * rows handed in — a set larger than its `limit` must be ordered upstream.
+ * Rows paint in the order they arrive: the program orders them (`array/sort`).
  *
  * Accepts `fields` config for per-field rendering control (icon, variant, format)
  * and `itemActions` for per-item event bus wiring.
@@ -24,7 +23,7 @@ import type { SurfaceMode } from '@almadar/core';
 import { entityRows } from '../../../lib/entityRows';
 import { rowOpenControlProps, STRETCHED_CONTROL, STRETCHED_ABOVE } from '../../../core';
 import { domPassthrough } from '../../../core';
-import { formatDate, formatTime, formatValue as libFormatValue, type FormatContext, sortRows } from '../../../core';
+import { formatDate, formatTime, formatValue as libFormatValue, type FormatContext } from '../../../core';
 import { resolveRelationCellDisplay } from '../../../lib/relationLabel';
 import type { RelationOption } from './RelationSelect';
 import { createLogger } from '@almadar/logger';
@@ -204,18 +203,6 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   /** Max items to show before "Show More" button. Defaults to 5. Set to 0 to disable. */
   pageSize?: number;
   /**
-   * Field name to order rows by. Values are compared by their own type —
-   * numbers numerically, date-like strings chronologically, everything else
-   * alphabetically — never by what the field is called. Empty cells sort last.
-   * Unset leaves the incoming order untouched.
-   *
-   * Orders only the rows already fetched: a collection larger than its `limit`
-   * still needs ordering at the data layer.
-   */
-  sortBy?: string;
-  /** Direction for `sortBy`. Defaults to ascending. */
-  sortDirection?: "asc" | "desc";
-  /**
    * Layer 2 visual treatment — mirrors the `entity-table` look enum so
    * data-grid / data-list / entity-table share one knob name from authors.
    */
@@ -313,8 +300,6 @@ export function DataList({
   hasMore,
   children,
   pageSize = 5,
-  sortBy,
-  sortDirection,
   renderItem: schemaRenderItem,
   dragGroup,
   accepts,
@@ -364,13 +349,7 @@ export function DataList({
     dndItemIdField,
     dndRoot,
   });
-  // Sort before paginating — slicing an unordered set makes "first N" arbitrary.
-  // A drag-reordered list is a different mode, so `sortBy` wins only when set.
-  const orderedData = dnd.orderedItems as readonly EntityRow[];
-  const allData = React.useMemo(
-    () => sortRows(orderedData, sortBy, sortDirection),
-    [orderedData, sortBy, sortDirection],
-  );
+  const allData = dnd.orderedItems as readonly EntityRow[];
   const data = pageSize > 0 ? allData.slice(0, visibleCount) : allData;
   const hasMoreLocal = pageSize > 0 && visibleCount < allData.length;
   // The compiled (orbital-rust) codegen path passes the per-item renderer

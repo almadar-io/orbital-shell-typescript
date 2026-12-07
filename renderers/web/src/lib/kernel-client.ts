@@ -33,7 +33,7 @@ import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 import { createKvWebPort } from '@almadar/shell-browser/kv';
 import { keepIdentity, keepLocale, readKept, viewerReader } from './identity-cache';
 import { kvHostAction, registerHostKv } from './host-actions';
-import { PortDriver, type InputOut, type InputSink, type PortHost } from './kernel-port';
+import { PortDriver, trapGuarded, type InputOut, type InputSink, type PortHost } from './kernel-port';
 
 const log = createLogger('almadar:ui:kernel-client');
 
@@ -199,6 +199,8 @@ export interface KernelClientOptions {
   readLazy?: (file: string) => Promise<LazyAnswer>;
   /** Keeps the kernel's trails where the next start reads them; absent, they last as long as the kernel. */
   keepTrails?: (trails: Record<string, TrailEntry[]>) => void;
+  /** The kernel trapped (a panic aborted it): the owner discards this instance and builds a fresh one. */
+  onTrap?: (error: Error) => void;
 }
 
 function parse<T>(text: string): T {
@@ -403,7 +405,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           });
         }
       },
-      driver: new PortDriver(k, host(), (text) => readAnswer<ClientOut[]>(k, text), {
+      driver: new PortDriver(opts.onTrap === undefined ? k : trapGuarded(k, opts.onTrap), host(), (text) => readAnswer<ClientOut[]>(k, text), {
         unclaimed: (out) => {
           if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
         },

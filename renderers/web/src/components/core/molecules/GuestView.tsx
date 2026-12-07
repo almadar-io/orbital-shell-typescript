@@ -354,7 +354,7 @@ export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navi
         const orbital = orbitalsByTrait.get(trait);
         return orbital === undefined
           ? <React.Fragment key={`${index}:${trait}`}>{child}</React.Fragment>
-          : <TraitScopeProvider key={`${index}:${trait}`} orbital={orbital} trait={trait}>{child}</TraitScopeProvider>;
+          : <TraitScopeProvider key={`${index}:${trait}`} orbital={orbital} trait={trait} guest>{child}</TraitScopeProvider>;
       })
     : children;
   return (

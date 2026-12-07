@@ -82,6 +82,7 @@ export * from './lib/motion-tokens.js';
 export * from './lib/pendingDispatch.js';
 export * from './lib/pressable.js';
 export * from './lib/render-eval.js';
+export * from './lib/guestEmit.js';
 export * from './lib/svgMotion.js';
 export * from './lib/theme-scale.js';
 export * from './lib/traitPresence.js';
