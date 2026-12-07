@@ -3,7 +3,7 @@
   "version": "1.5.0",
   "orbRelease": { "severity": "normal" },
   "description": "Renderer-neutral kernel adapters and client orchestration for Almadar TypeScript hosts.",
-  "license": "BUSL-1.1",
+  "license": "FSL-1.1-ALv2",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

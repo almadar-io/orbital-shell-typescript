@@ -1246,3 +1246,12 @@ export function orbitalToTraitGraph(
 
   return { nodes, edges };
 }
+
+/** A picture-only canvas (`inertPreviews`) labels each connection by what it means: the trigger's pattern type is dropped. */
+export function pictureEdges(edges: Edge<EventEdgeData>[]): Edge<EventEdgeData>[] {
+  return edges.map((edge) => {
+    if (!edge.data) return edge;
+    const { triggerPatternType: _dropped, ...data } = edge.data;
+    return { ...edge, data };
+  });
+}

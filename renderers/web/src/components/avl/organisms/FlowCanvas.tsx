@@ -58,7 +58,7 @@ import { useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core';
 import { createLogger } from '@almadar/logger';
 import { perfStart, perfEnd, profilerOnRender } from '../../../lib/perf';
-import { type ViewLevel, type PreviewNodeData, type EventEdgeData, type ScreenSize, SCREEN_SIZE_PRESETS, detectScreenSize } from '../../../lib/avl-preview-converter';
+import { type ViewLevel, type PreviewNodeData, type EventEdgeData, type ScreenSize, SCREEN_SIZE_PRESETS, detectScreenSize, pictureEdges } from '../../../lib/avl-preview-converter';
 
 // ---------------------------------------------------------------------------
 // Node & edge type registries
@@ -606,7 +606,8 @@ function FlowCanvasInner({
     [traitExpandedNodes, traitFilter],
   );
   const activeNodes: CanvasNode[] = dependencyLens ? dependencyNodes : systemLevel ? systemNodes : flowLens ? flowNodes : traitLevel ? filteredTraitNodes : canvas.nodes;
-  const activeEdges: Edge<EventEdgeData>[] = dependencyLens ? dependencyEdges : systemGraph ? systemGraph.edges : flowLens ? flowEdges : traitLevel ? traitExpandedEdges : canvas.edges;
+  const allEdges: Edge<EventEdgeData>[] = dependencyLens ? dependencyEdges : systemGraph ? systemGraph.edges : flowLens ? flowEdges : traitLevel ? traitExpandedEdges : canvas.edges;
+  const activeEdges: Edge<EventEdgeData>[] = useMemo(() => (inertPreviews ? pictureEdges(allEdges) : allEdges), [inertPreviews, allEdges]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(activeNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(activeEdges);

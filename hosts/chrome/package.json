@@ -2,7 +2,7 @@
   "name": "@almadar/shell-chrome",
   "version": "0.1.0",
   "description": "Almadar TS shell chrome runtime pack: the Chrome-extension host ports of the kernel (tabs, content script, credentials, on-device model).",
-  "license": "BUSL-1.1",
+  "license": "FSL-1.1-ALv2",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

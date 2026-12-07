@@ -1,7 +1,7 @@
 /**
  * A page's declared boot loader (`[data-orb-loader]`, a `LoadingState untilReady`) leaves with its page. On an in-app
  * switch the next page's program may still be loading, so a copy of the leaving loader stays in the document until the
- * next page's own loader mounts. The copy carries the loader's own rule, which shows it only while no scene canvas is
+ * next page's own loader mounts, or a shell page that draws at once (`[data-orb-settled]`, the sign-in page) arrives. The copy carries the loader's own rule, which shows it only while no scene canvas is
  * ready and no settled page draws without one, so it never covers a page that has arrived.
  *
  * @packageDocumentation
@@ -9,6 +9,7 @@
 
 const LOADER = '[data-orb-loader]';
 const BRIDGE = 'data-orb-loader-bridge';
+const SETTLED = '[data-orb-settled]';
 
 function loadersIn(nodes: NodeList): Element[] {
   const found: Element[] = [];
@@ -18,6 +19,10 @@ function loadersIn(nodes: NodeList): Element[] {
     found.push(...Array.from(node.querySelectorAll(LOADER)).filter((el) => !el.hasAttribute(BRIDGE)));
   });
   return found;
+}
+
+function settledIn(nodes: NodeList): boolean {
+  return Array.from(nodes).some((node) => node instanceof Element && (node.matches(SETTLED) || node.querySelector(SETTLED) !== null));
 }
 
 /** Watch `scope` for the page loader leaving and arriving; returns the stop. */
@@ -31,9 +36,9 @@ export function bridgeBootLoader(scope: HTMLElement): () => void {
     for (const record of records) {
       const left = loadersIn(record.removedNodes);
       const arrived = loadersIn(record.addedNodes);
-      if (arrived.length > 0) drop();
+      if (arrived.length > 0 || settledIn(record.addedNodes)) drop();
       const leaving = left[left.length - 1];
-      if (leaving !== undefined && arrived.length === 0 && scope.querySelector(`${LOADER}:not([${BRIDGE}])`) === null) {
+      if (leaving !== undefined && arrived.length === 0 && scope.querySelector(`${LOADER}:not([${BRIDGE}])`) === null && scope.querySelector(SETTLED) === null) {
         drop();
         const copy = leaving.cloneNode(true);
         if (copy instanceof Element) {

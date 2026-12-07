@@ -63,6 +63,48 @@ describe('bridgeBootLoader', () => {
     expect(document.querySelectorAll('[data-orb-loader-bridge]')).toHaveLength(0);
   });
 
+  it('a shell page that arrives settled (the sign-in page) drops the copy', async () => {
+    const slot = document.createElement('div');
+    document.body.append(slot);
+    const home = loader('Hi');
+    slot.append(home);
+    stop = bridgeBootLoader(document.body);
+    home.remove();
+    await settle();
+    expect(document.querySelectorAll('[data-orb-loader-bridge]')).toHaveLength(1);
+    const login = document.createElement('main');
+    login.setAttribute('data-orb-settled', '');
+    document.body.append(login);
+    await settle();
+    expect(document.querySelectorAll('[data-orb-loader-bridge]')).toHaveLength(0);
+  });
+
+  it('control: a loader leaving once a settled page is already there keeps no copy', async () => {
+    const slot = document.createElement('div');
+    const login = document.createElement('main');
+    login.setAttribute('data-orb-settled', '');
+    document.body.append(slot, login);
+    const home = loader('Hi');
+    slot.append(home);
+    stop = bridgeBootLoader(document.body);
+    home.remove();
+    await settle();
+    expect(document.querySelectorAll('[data-orb-loader-bridge]')).toHaveLength(0);
+  });
+
+  it('control: an unsettled element arriving keeps the copy', async () => {
+    const slot = document.createElement('div');
+    document.body.append(slot);
+    const home = loader('Hi');
+    slot.append(home);
+    stop = bridgeBootLoader(document.body);
+    home.remove();
+    await settle();
+    document.body.append(document.createElement('main'));
+    await settle();
+    expect(document.querySelectorAll('[data-orb-loader-bridge]')).toHaveLength(1);
+  });
+
   it('a stopped bridge removes its copy and copies nothing more', async () => {
     const slot = document.createElement('div');
     document.body.append(slot);

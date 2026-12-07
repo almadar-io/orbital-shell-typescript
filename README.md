@@ -4,7 +4,7 @@
 
 **The TypeScript shell: generates the React + Express web app for a compiled Orbital program, and hosts the `@almadar/core` npm package and the web, node and Chrome host packages.**
 
-[![CI](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci.yml) [![CI almadar-shell](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci-almadar-shell.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci-almadar-shell.yml) [![npm @almadar/core](https://img.shields.io/npm/v/@almadar/core)](https://www.npmjs.com/package/@almadar/core) [![License: BUSL-1.1](https://img.shields.io/badge/license-BUSL--1.1-blue)](LICENSE)
+[![CI](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci.yml) [![CI almadar-shell](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci-almadar-shell.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci-almadar-shell.yml) [![npm @almadar/core](https://img.shields.io/npm/v/@almadar/core)](https://www.npmjs.com/package/@almadar/core) [![License: FSL-1.1-ALv2](https://img.shields.io/badge/license-FSL--1.1--ALv2-blue)](LICENSE)
 
 </div>
 
@@ -88,4 +88,4 @@ Open gaps are tracked in [Almadar_Gaps.md](Almadar_Gaps.md). Work on `main`; nev
 
 ## License
 
-[Business Source License 1.1](LICENSE): free for non-commercial and evaluation use; converts to Apache-2.0 on the change date.
+[Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2): free for any use except a competing product or service; each release becomes Apache 2.0 two years after it ships.

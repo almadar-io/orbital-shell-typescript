@@ -2,7 +2,7 @@
 version = "19.5.0"
 name = "orbital-shell-typescript"
 edition = "2021"
-license = "BUSL-1.1"
+license = "FSL-1.1-ALv2"
 repository = "https://github.com/almadar-io/orbital-shell-typescript"
 description = "TypeScript/React shell for the Orbital compiler"
 
