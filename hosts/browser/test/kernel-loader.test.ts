@@ -10,9 +10,9 @@ const compiled = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0
 function stubWasm(log: string[], language = '{"bundle":1}') {
   vi.stubGlobal('fetch', async (url: string) => {
     log.push(`fetch ${url}`);
-    return new Response(url.endsWith('.wasm') ? 'wasm-bytes' : language);
+    return new Response(url.endsWith('.wasm') ? 'wasm-bytes' : language, url.endsWith('.wasm') ? { headers: { 'content-type': 'application/wasm' } } : undefined);
   });
-  vi.spyOn(WebAssembly, 'compile').mockImplementation(async () => {
+  vi.spyOn(WebAssembly, 'compileStreaming').mockImplementation(async () => {
     log.push('compile');
     return compiled;
   });
@@ -64,7 +64,7 @@ describe('loadBrowserKernel', () => {
   it('edge: a wasm that fails to compile fails the load and installs nothing', async () => {
     const log: string[] = [];
     stubWasm(log);
-    vi.spyOn(WebAssembly, 'compile').mockRejectedValue(new Error('bad wasm'));
+    vi.spyOn(WebAssembly, 'compileStreaming').mockRejectedValue(new Error('bad wasm'));
     await expect(loadBrowserKernel({ init: async () => undefined, glue: glue(log), createInstance: async () => glue(log), wasm: '/k.wasm', language: '/language.json' }))
       .rejects.toThrow('bad wasm');
     expect(log.filter((l) => l.startsWith('install'))).toEqual([]);
@@ -73,7 +73,7 @@ describe('loadBrowserKernel', () => {
   it('edge: a wasm or language that cannot be fetched fails the load, naming it, and installs nothing', async () => {
     const log: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => (url.endsWith('.json') ? new Response('missing', { status: 404, statusText: 'Not Found' }) : new Response('wasm')));
-    vi.spyOn(WebAssembly, 'compile').mockResolvedValue(compiled);
+    vi.spyOn(WebAssembly, 'compileStreaming').mockResolvedValue(compiled);
     await expect(loadBrowserKernel({ init: async () => undefined, glue: glue(log), createInstance: async () => glue(log), wasm: '/k.wasm', language: '/language.json' }))
       .rejects.toThrow('/language.json: 404 Not Found');
     vi.stubGlobal('fetch', async (url: string) => (url.endsWith('.wasm') ? new Response('missing', { status: 404, statusText: 'Not Found' }) : new Response('{}')));

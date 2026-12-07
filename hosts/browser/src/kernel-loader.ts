@@ -41,7 +41,7 @@ export async function loadBrowserKernel<Glue extends BrowserKernelGlue, Instance
   source: BrowserKernelSource<Glue, Instance>,
 ): Promise<IsolatingKernel<Glue, Instance>> {
   const [module, language] = await Promise.all([
-    fetchOk(source.wasm).then((response) => response.arrayBuffer()).then((bytes) => WebAssembly.compile(bytes)),
+    fetchOk(source.wasm).then((response) => WebAssembly.compileStreaming(response)),
     fetchOk(source.language).then((response) => response.text()),
   ]);
   await source.init({ module_or_path: module });

@@ -24,6 +24,9 @@ interface FakeView extends KernelSceneCanvas {
     render: ReturnType<typeof vi.fn<() => void>>;
     input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
     inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
+    inputPointerKind: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number, touch: boolean) => void>>;
+    semanticRevision: ReturnType<typeof vi.fn<() => number>>;
+    failedAssets: ReturnType<typeof vi.fn<() => string>>;
     wheel: ReturnType<typeof vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>>;
     zoom: ReturnType<typeof vi.fn<(factor: number, x: number, y: number) => boolean>>;
     doubleTap: ReturnType<typeof vi.fn<(x: number, y: number) => void>>;
@@ -39,6 +42,7 @@ interface FakeView extends KernelSceneCanvas {
 }
 
 function fakeView(): FakeView {
+    let revision = 0;
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
@@ -47,6 +51,9 @@ function fakeView(): FakeView {
         render: vi.fn<() => void>(),
         input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
         inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),
+        inputPointerKind: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number, touch: boolean) => void>(),
+        semanticRevision: vi.fn<() => number>(() => ++revision),
+        failedAssets: vi.fn<() => string>(() => '[]'),
         wheel: vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>(() => false),
         zoom: vi.fn<(factor: number, x: number, y: number) => boolean>(() => false),
         doubleTap: vi.fn<(x: number, y: number) => void>(),

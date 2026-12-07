@@ -14,7 +14,7 @@ export interface LabelProps extends Omit<React.LabelHTMLAttributes<HTMLLabelElem
 }
 
 export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
-  ({ className, required, children, ...props }, ref) => {
+  ({ className, required, text, children, ...props }, ref) => {
     return (
       <label
         ref={ref}
@@ -24,6 +24,7 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
         )}
         {...props}
       >
+        {text}
         {children}
         {required && <span aria-hidden="true" className="text-error ml-1">*</span>}
       </label>

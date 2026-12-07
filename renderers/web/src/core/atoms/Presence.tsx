@@ -105,6 +105,7 @@ export function usePresence(show: boolean, opts: UsePresenceOptions): PresenceRe
   useLayoutEffect(() => {
     const moving = animate && isMotionEnabled();
     if (show && !prev.current) {
+      clearSafe();
       setExiting(false);
       setMounted(true);
     } else if (!show && prev.current) {

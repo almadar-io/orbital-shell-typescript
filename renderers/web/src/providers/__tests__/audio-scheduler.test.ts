@@ -84,6 +84,30 @@ describe('audio/schedule and audio/clock host asks', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('a stop of a key the previous ask is still loading is accepted and runs after that ask', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async () => { await gate; return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) }; }));
+    const first = scheduleAudio([start('a')]);
+    const second = scheduleAudio([{ stop: { key: 'a', at: 9 } }]);
+    release();
+    await Promise.all([first, second]);
+    const [source] = FakeContext.made[0].sources;
+    expect(source.starts).toEqual([[2, 1.5]]);
+    expect(source.stops).toEqual([9]);
+  });
+
+  it('control: a stop of a key no accepted ask starts still fails the ask while another loads', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async () => { await gate; return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) }; }));
+    const first = scheduleAudio([start('a')]);
+    const refused = await failure(scheduleAudio([{ stop: { key: 'b', at: 9 } }]));
+    release();
+    await first;
+    expect(refused?.kind).toBe('invalid');
+  });
+
   it('starting a playing key stops the old voice at the new at', async () => {
     await scheduleAudio([start('a')]);
     await scheduleAudio([start('a', { at: 7 })]);

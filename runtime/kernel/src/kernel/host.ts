@@ -276,6 +276,8 @@ export interface KernelHostPorts {
   substrateStream?: (op: string, args: readonly JsonValue[], scope: KernelAnswerScope) => SubstrateStreamSource | undefined;
   /** The request a deferred keyed ask's outcome starts, built by the kernel; absent, every deferrable ask is answered in place. */
   completionRequest?: (completion: KernelCompletion) => DeferredCallOutcome | null;
+  /** A keyed ask whose outcome takes no declared route ends in the kernel (EXEC-QUEUE-10); absent, the kernel keeps its record. */
+  endKeyedAsk?: (site: CallSiteWire, key: string) => void;
   /** The host clock in epoch milliseconds, answering the kernel's `clock` ask; absent, the system clock. */
   now?: () => number;
   /** The browser's GPU answerer, installed into the kernel: every `gpu/` ask is then held and answered there. */
@@ -1096,11 +1098,13 @@ async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, 
     const started = await os.stream(op, args, key, site, (value) => deliver(complete({ kind: 'message', site, key, value })), (error) => {
       lease.release();
       lease.signal.removeEventListener('abort', stop);
-      deliver(complete({ kind: 'os', site, key, outcome: { error } }));
+      if (!deliver(complete({ kind: 'os', site, key, outcome: { error } })) && !lease.signal.aborted) ports.endKeyedAsk?.(site, key);
     }, (final) => {
       lease.release();
       lease.signal.removeEventListener('abort', stop);
-      if (final !== null) deliver(complete({ kind: 'os', site, key, outcome: final }));
+      if (final === null || !deliver(complete({ kind: 'os', site, key, outcome: final }))) {
+        if (!lease.signal.aborted) ports.endKeyedAsk?.(site, key);
+      }
     }, asking);
     if ('error' in started) { lease.release(); lease.signal.removeEventListener('abort', stop); }
     return { kind: 'os', result: started };
@@ -1114,6 +1118,7 @@ async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, 
       if (lease.signal.aborted) return;
       const made = complete({ kind: 'os', site, key, outcome });
       if (made !== null) sink(made);
+      else ports.endKeyedAsk?.(site, key);
     };
     const started = os.defer(op, args, key, site, (raw) => {
       completeTls(ports, os, key, raw, finish);

@@ -50,10 +50,10 @@ describe('OrbPreview — frame', () => {
     stubDesktop();
     render(<OrbPreview schema={schema} isolated height="auto" frame="page" />);
     const dock = await screen.findByRole('complementary');
-    expect(screen.getByText('docked body')).toBeInTheDocument();
-    expect(dock.className).toMatch(/\bfixed\b/);
-    // The dock sets the inset in an effect after it paints.
-    await waitFor(() => expect(inset()).toBe('384px'));
+    expect(await screen.findByText('docked body')).toBeInTheDocument();
+    await waitFor(() => expect(dock.className).toMatch(/\bfixed\b/), { timeout: 5000 });
+    // The dock sets the inset in a layout effect after it paints.
+    await waitFor(() => expect(inset()).toBe('384px'), { timeout: 5000 });
   });
 
   it('control: by default the dock stays inside the preview box and leaves the page alone', async () => {

@@ -198,6 +198,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
       (pin.id === activePinId || pin.selected === true) && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
     );
 
+  const placingActive = placing && placeEvent !== undefined;
   const placed = pins.filter((pin) => pin.x !== undefined && pin.y !== undefined);
   const draftPin = draftContent === undefined || draftContent === null ? undefined : placed.find((pin) => pin.id === draftPinId);
   const cardRef = React.useRef<HTMLDivElement>(null);
@@ -255,7 +256,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
           <React.Fragment key={pin.id}>
             <button
               type="button"
-              className={cn('absolute', content && 'z-20', pinClass(pin))}
+              className={cn('absolute', content && 'z-20', placingActive && 'pointer-events-none', pinClass(pin))}
               style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
               onClick={select(pin)}
               data-annotated-pin=""
@@ -268,7 +269,7 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
             {selectable && pin.id !== draftPinId ? (
               <input
                 type="checkbox"
-                className={cn('absolute h-4 w-4 -translate-y-1/2 cursor-pointer accent-primary', content && 'z-20')}
+                className={cn('absolute h-4 w-4 -translate-y-1/2 cursor-pointer accent-primary', content && 'z-20', placingActive && 'pointer-events-none')}
                 style={{ left: `calc(${pin.x}% + 1.25rem)`, top: `${pin.y}%` }}
                 checked={pin.selected === true}
                 aria-label={t('aria.selectComment', { n: pins.indexOf(pin) + 1 })}

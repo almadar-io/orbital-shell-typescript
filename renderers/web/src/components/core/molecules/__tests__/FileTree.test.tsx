@@ -309,4 +309,14 @@ describe('FileTree — folds owned by the caller (onNodeToggle)', () => {
     expect(screen.getByText('dev')).toBeTruthy();
     expect(screen.queryByText('std-x')).toBeNull();
   });
+  it('selecting a row scrolls only the tree pane and never the page', () => {
+    const intoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    render(<FileTree items={[pkg, topic, leaf]} selectedId="pkg dev" onNodeSelect={() => {}} expandedPaths={['pkg dev']} />);
+    expect(intoView).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(window.scrollY).toBe(0);
+    intoView.mockRestore();
+    scrollTo.mockRestore();
+  });
 });

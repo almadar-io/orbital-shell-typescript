@@ -414,6 +414,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
     const [ready, setReady] = useState(false);
     const [semantics, setSemantics] = useState<SemanticView[]>([]);
     const treeJson = useRef('[]');
+    const treeRevision = useRef<number | null>(null);
+    const failedAssetsJson = useRef('[]');
     const semanticsRef = useRef<SemanticView[]>([]);
     const renderedRef = useRef<SemanticView[]>([]);
     const shiftRef = useRef<((shift: MirrorShift | null) => void) | null>(null);
@@ -442,6 +444,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
             if (held) guardRef.current.call(() => held.free(), setError);
             viewRef.current = null;
             treeJson.current = '[]';
+            treeRevision.current = null;
+            failedAssetsJson.current = '[]';
             semanticsRef.current = [];
             renderedRef.current = [];
             setSemantics([]);
@@ -464,6 +468,9 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
     const refreshTree = (): void => {
         const view = viewRef.current;
         if (!view) return;
+        const revision = guardRef.current.call(() => view.semanticRevision(), setError);
+        if (revision === undefined || revision === treeRevision.current) return;
+        treeRevision.current = revision;
         const json = guardRef.current.call(() => view.semanticTree(), setError);
         if (json === undefined || json === treeJson.current) return;
         treeJson.current = json;
@@ -496,6 +503,11 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
                 if (pending || moving) {
                     guard.call(() => view.render(), setError);
                     pending = false;
+                    const failed = guard.call(() => view.failedAssets(), setError);
+                    if (failed !== undefined && failed !== failedAssetsJson.current) {
+                        failedAssetsJson.current = failed;
+                        for (const asset of JSON.parse(failed) as Array<{ url: string; reason: string }>) log.warn('canvas asset failed to load', asset);
+                    }
                     refreshTreeRef.current();
                     if (readyRef.current) setDrawnReady(true);
                 }
@@ -615,7 +627,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
         if (!view) return;
         const box = e.currentTarget.getBoundingClientRect();
         if (kind === 'double-tap') guardRef.current.call(() => view.doubleTap(e.clientX - box.left, e.clientY - box.top), setError);
-        else guardRef.current.call(() => view.inputPointer(kind, e.clientX - box.left, e.clientY - box.top, button, 'pointerId' in e ? e.pointerId : 0), setError);
+        else if ('pointerId' in e) guardRef.current.call(() => view.inputPointerKind(kind, e.clientX - box.left, e.clientY - box.top, button, e.pointerId, e.pointerType === 'touch'), setError);
+        else guardRef.current.call(() => view.inputPointer(kind, e.clientX - box.left, e.clientY - box.top, button, 0), setError);
         flush();
         drawRef.current();
     };

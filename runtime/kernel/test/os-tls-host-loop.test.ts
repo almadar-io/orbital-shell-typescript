@@ -127,6 +127,38 @@ describe('a keyed routed os/recv the host defers', () => {
     expect(delivered[0]?.request.payload).toEqual({ data: 'cG9uZw==', eof: false, key: 'r1' });
   });
 
+  it('ends the keyed ask in the kernel when the outcome takes no declared route', async () => {
+    const delivered: DeferredCallOutcome[] = [];
+    const ended: Array<{ trait: string; key: string }> = [];
+    let deliverRaw: ((outcome: Outcome) => void) | undefined;
+    const os: OsHostPort = {
+      answer: async () => ({ error: { kind: 'unsupported', message: 'unused' } }),
+      defer: (_op, _args, _key, _site, deliver) => { deliverRaw = deliver; return { ok: null }; },
+      close: () => undefined,
+    };
+    const host: KernelHostPorts = {
+      persistence, inFlightCalls: new InFlightCalls(),
+      callService: async () => null,
+      programEffect: () => undefined,
+      servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
+      deliverLive: () => undefined,
+      deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+      os,
+      osCompletions: { defers: (op) => op === 'os/recv', streams: () => false },
+      completionRequest: () => null,
+      endKeyedAsk: (site, key) => { ended.push({ trait: site.trait, key }); },
+    };
+    const request = decodeRequest({
+      kind: 'os', op: 'os/recv', args: [5, 4096], key: 'r2',
+      site: { orbital: 'Main', trait: 'Host', followOn: true, emit: { failure: 'BAD' } },
+    });
+    expect(await answerRequest(host, request, { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
+    deliverRaw?.(raw);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(delivered).toHaveLength(0);
+    expect(ended).toEqual([{ trait: 'Host', key: 'r2' }]);
+  });
+
   function deferringHost(osTls: OsTlsPort | undefined, parked: { deliver?: (outcome: Outcome) => void }, calls: InFlightCalls, delivered: DeferredCallOutcome[]): KernelHostPorts {
     return {
       persistence, inFlightCalls: calls,

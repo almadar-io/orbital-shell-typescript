@@ -72,6 +72,8 @@ export interface KernelSceneCanvas {
   input(kind: string, x: number, y: number, button: number): void;
   /** `input` from one of several pointers (`PointerEvent.pointerId`): a further finger reaches the region holding capture, and a multi-touch gesture's events carry `touches`. */
   inputPointer(kind: string, x: number, y: number, button: number, pointerId: number): void;
+  /** `inputPointer` from a pointer of a stated device: `touch` true for a finger, false for any other; pointer-region payloads carry it as `pointerKind`. */
+  inputPointerKind(kind: string, x: number, y: number, button: number, pointerId: number, touch: boolean): void;
   /** The wheel at a point in CSS pixels with its pixel deltas, and whether it is a zoom (a trackpad pinch, or Ctrl or Command held); true when the canvas declares `wheelEvent` (the page must not take the wheel). */
   wheel(x: number, y: number, dx: number, dy: number, zoom: boolean): boolean;
   /** Whether the scene took the zoom (a pannable scene); the page scrolls when it did not. */
@@ -79,6 +81,10 @@ export interface KernelSceneCanvas {
   doubleTap(x: number, y: number): void;
   /** `[{ "event", "payload" }]` queued by input. */
   takeEvents(): string;
+  /** A number that moves exactly when `semanticTree` would answer differently; parse the tree again only when it moves. */
+  semanticRevision(): number;
+  /** Every asset whose fetch failed, as JSON `[{ url, reason }]` sorted by url. */
+  failedAssets(): string;
   /** The semantic tree as JSON: `[{ id, role, name, value?, checked?, disabled, focused, caret?, selectionStart?, selectionEnd?, multiline, level?, order, rect }]`, rects in CSS pixels. */
   semanticTree(): string;
   textInput(target: string, text: string, composing: boolean): void;
@@ -158,6 +164,8 @@ export interface KernelServerHandle {
   bootRequests(side: string): string;
   /** `{ orbital, request }` JSON, or `null`: the request a deferred keyed ask's outcome (a `CompletionWire` as JSON) starts, for the tab that asked. */
   completionRequest(completionJson: string): string;
+  /** A keyed ask (its `CallSiteWire` as JSON, and its key) whose outcome takes no declared route ends: the kernel drops its record and the row it held (EXEC-QUEUE-10). */
+  endKeyedAsk(siteJson: string, key: string): void;
   /** The kernel's mounts for a client opening `routePath`: `MountSeed[]` as JSON. */
   routeMounts(routePath: string): string;
   /** What a browser is told of an `EventResponse` (JSON): the kernel's client view (EXEC-DIST-8), as JSON. */

@@ -387,6 +387,7 @@ import { useEditorCapabilities } from './useEditorCapabilities';
 import { SelectionAnnotator } from './SelectionAnnotator';
 import { computeLineDiff } from '../../../../lib/lineDiff';
 import { BufferCodeBlock } from './BufferCodeBlock';
+import { useScrollRegionStop } from '../../../../hooks/useScrollRegionStop';
 
 const log = createLogger('almadar:ui:markdown-code');
 
@@ -1168,6 +1169,8 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     const resolvedMode = useScopedMode();
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const viewerScrollRef = useRef<HTMLDivElement | null>(null);
+    const viewerScrollStop = useScrollRegionStop(viewerScrollRef);
+    const scrollStop = useScrollRegionStop(scrollRef);
     const codeRef = useRef<HTMLDivElement | null>(null);
     const savedScrollLeftRef = useRef<number>(0);
     const [copied, setCopied] = useState(false);
@@ -1981,7 +1984,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                 ))}
               </HStack>
             </HStack>
-            <Box ref={viewerScrollRef} className="overflow-auto min-h-0 bg-muted/20" style={{ maxHeight }} dir={codeDir} role="group" tabIndex={0} aria-label={title ?? t('codeBlock.region')}>
+            <Box ref={viewerScrollRef} className="overflow-auto min-h-0 bg-muted/20" style={{ maxHeight }} dir={codeDir} role="group" tabIndex={viewerScrollStop} aria-label={title ?? t('codeBlock.region')}>
               {diffLines ? (
                 <div style={{ display: 'flex', flexDirection: 'column' }} className="font-mono text-xs">
                   {diffRowElements}
@@ -2420,7 +2423,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             // — same resets CodePreviewTabs used to apply locally per call site.
             className="[&_code]:!bg-transparent [&_code]:!p-0 [&_code]:!border-0 [&_code]:!shadow-none [&_span]:!bg-transparent"
             role="group"
-            tabIndex={0}
+            tabIndex={scrollStop}
             aria-label={title ?? t('codeBlock.region')}
             style={{
               flex: 1,

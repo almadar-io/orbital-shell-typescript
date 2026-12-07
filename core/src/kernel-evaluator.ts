@@ -54,7 +54,6 @@ export interface KernelEvaluatorExports {
   resolveValues(contextJson: string, valuesJson: string): string;
   evaluateGuards(contextJson: string, guardsJson: string): string;
   evaluateTraced(contextJson: string, expressionJson: string): string;
-  traceEffects(contextJson: string, effectsJson: string): string;
   mapListenPayload(mappingJson: string, payloadJson: string): string;
   bestPathMatch(route: string, patternsJson: string): string | undefined;
   routeParams(pattern: string, route: string): string;
@@ -309,7 +308,6 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     resolveValues: (context, values) => kernel().resolveValues(context, values),
     evaluateGuards: (context, guards) => kernel().evaluateGuards(context, guards),
     evaluateTraced: (context, expression) => kernel().evaluateTraced(context, expression),
-    traceEffects: (context, effects) => kernel().traceEffects(context, effects),
     mapListenPayload: (mapping, payload) => kernel().mapListenPayload(mapping, payload),
     bestPathMatch: (route, patterns) => kernel().bestPathMatch(route, patterns),
     routeParams: (pattern, route) => kernel().routeParams(pattern, route),

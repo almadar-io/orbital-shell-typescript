@@ -11,6 +11,9 @@ interface Voice {
 let context: AudioContext | undefined;
 const buffers = new Map<string, Promise<AudioBuffer>>();
 const voices = new Map<string, Voice>();
+let declared = new Set<string>();
+let inflight = 0;
+let tail: Promise<void> = Promise.resolve();
 
 function audioContext(): AudioContext | undefined {
   if (context !== undefined) return context;
@@ -24,6 +27,9 @@ export function resetAudioScheduler(): void {
   context = undefined;
   buffers.clear();
   voices.clear();
+  declared = new Set<string>();
+  inflight = 0;
+  tail = Promise.resolve();
 }
 
 function load(ctx: AudioContext, source: string): Promise<AudioBuffer> {
@@ -58,18 +64,7 @@ function begin(ctx: AudioContext, buffer: AudioBuffer, spec: { key: string; at: 
   else source.start(spec.at, spec.offset);
 }
 
-/** `audio/schedule`: plays exactly the declared commands on the audio-clock timeline; any command it cannot honour fails the ask before anything plays. */
-export async function scheduleAudio(commands: readonly AudioScheduleCommand[]): Promise<void> {
-  const ctx = audioContext();
-  if (ctx === undefined) throw new HostAskError('unavailable', 'audio/schedule: this environment has no AudioContext');
-  const known = new Set(voices.keys());
-  for (const command of commands) {
-    if ('start' in command) known.add(command.start.key);
-    else if ('stop' in command) {
-      if (!known.has(command.stop.key)) throw new HostAskError('invalid', `audio/schedule: no voice named ${command.stop.key} was started`);
-      known.delete(command.stop.key);
-    } else if (!known.has(command.ramp.key)) throw new HostAskError('invalid', `audio/schedule: no voice named ${command.ramp.key} was started`);
-  }
+async function execute(ctx: AudioContext, commands: readonly AudioScheduleCommand[]): Promise<void> {
   try {
     await ctx.resume();
     const decoded = new Map<string, AudioBuffer>();
@@ -103,6 +98,32 @@ export async function scheduleAudio(commands: readonly AudioScheduleCommand[]): 
   } catch (error) {
     if (error instanceof HostAskError) throw error;
     throw new HostAskError('unavailable', error instanceof Error ? error.message : String(error));
+  }
+}
+
+/**
+ * `audio/schedule`: plays exactly the declared commands on the audio-clock timeline; any command it cannot honour fails the ask before anything plays.
+ * A command is checked against the voices the asks accepted before it will have started (their buffers may still be loading), and the asks run one after another in the order they were accepted.
+ */
+export async function scheduleAudio(commands: readonly AudioScheduleCommand[]): Promise<void> {
+  const ctx = audioContext();
+  if (ctx === undefined) throw new HostAskError('unavailable', 'audio/schedule: this environment has no AudioContext');
+  const known = inflight === 0 ? new Set(voices.keys()) : new Set(declared);
+  for (const command of commands) {
+    if ('start' in command) known.add(command.start.key);
+    else if ('stop' in command) {
+      if (!known.has(command.stop.key)) throw new HostAskError('invalid', `audio/schedule: no voice named ${command.stop.key} was started`);
+      known.delete(command.stop.key);
+    } else if (!known.has(command.ramp.key)) throw new HostAskError('invalid', `audio/schedule: no voice named ${command.ramp.key} was started`);
+  }
+  declared = known;
+  inflight += 1;
+  const run = tail.then(() => execute(ctx, commands));
+  tail = run.then(() => undefined, () => undefined);
+  try {
+    await run;
+  } finally {
+    inflight -= 1;
   }
 }
 

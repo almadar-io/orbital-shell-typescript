@@ -155,11 +155,6 @@
     "description": "Multiple render_ui effects targeting same slot"
   },
   {
-    "code": "ORB_LOAD_HEAD_UNKNOWN",
-    "category": "effect",
-    "description": "A call head no installed operator or effect answers, or an operator that is no effect in effect position (the kernel's load check reports the same defect under the same code)"
-  },
-  {
     "code": "ORB_EFF_NOTIFY_RETIRED",
     "category": "effect",
     "description": "`notify` is sugar for `render-ui toast { type: alert, … }`, desugared at `.lolo` lowering (owner ruling 2026-09-11) — the `.orb` IR never carries a `notify` effect kind. A `notify` tuple reaching L2 means a hand-authored `.orb` or a registry not yet re-emitted."
@@ -715,9 +710,19 @@
     "description": "A page's content owner repaints its region on a user-triggered event with a body that offers no way on"
   },
   {
+    "code": "ORB_CLIENT_EMIT_SERVER_ONLY_LISTENERS",
+    "category": "orbital",
+    "description": "A client trait emits an event that only an orbital the client program leaves out (every page a protocol endpoint) listens for, so the emit reaches no listener there"
+  },
+  {
     "code": "ORB_CLIENT_ENTITY_SERVER_ONLY",
     "category": "orbital",
     "description": "A client trait is linked to the entity of an orbital whose every page is a protocol endpoint, which the client program leaves out"
+  },
+  {
+    "code": "ORB_COMPOSED_SHARED_ANSWER",
+    "category": "wiring",
+    "description": "A composed helper answers two or more requesters and the answer is listened to by more than one of them with no guard matching a payload field to a requester value, so an answer reaches a requester that did not ask"
   },
   {
     "code": "ORB_COMPOSED_STATE_UNREACHABLE",
@@ -1275,6 +1280,41 @@
     "description": "A wildcard listens route hears every caller's event but its guard never reads the call key in the payload"
   },
   {
+    "code": "ORB_LOAD_ARITY",
+    "category": "load",
+    "description": "A call whose operand count falls outside the operator's declared minArity/maxArity"
+  },
+  {
+    "code": "ORB_LOAD_DEFAULT_MISFIT",
+    "category": "load",
+    "description": "A field default that does not fit its field's type (a @now default fits a timestamp field of any name)"
+  },
+  {
+    "code": "ORB_LOAD_EFFECT_UNPARSEABLE",
+    "category": "load",
+    "description": "An effect the step cannot read, so it would be skipped without a word (a literal null is no effect and is not one)"
+  },
+  {
+    "code": "ORB_LOAD_HEAD_UNKNOWN",
+    "category": "load",
+    "description": "A call head no installed operator answers: a namespaced head, bare concat, or an effect position nothing else could run"
+  },
+  {
+    "code": "ORB_LOAD_OPTION_SHAPE",
+    "category": "load",
+    "description": "A literal record handed to a closed record parameter with a field missing, undeclared or outside a closed set"
+  },
+  {
+    "code": "ORB_LOAD_ROW_SHAPE",
+    "category": "load",
+    "description": "An entity, or a program type an entity may name, whose row shape cannot be built, so its rows cannot be checked"
+  },
+  {
+    "code": "ORB_LOAD_SHAPE_TEXT",
+    "category": "load",
+    "description": "A shape operand that is not a string literal, or declared-shape text that is not a type"
+  },
+  {
     "code": "ORB_MEM_ALIAS",
     "category": "mem",
     "description": "An exclusive borrow of a block while another borrow of it is live, or a borrow while an exclusive one is live"
@@ -1328,6 +1368,16 @@
     "code": "ORB_OP_INVALID_TIME_UNIT",
     "category": "operator",
     "description": "A time operator is given a unit that is not an accepted time unit"
+  },
+  {
+    "code": "ORB_OP_TIME_FORMAT_UNKNOWN_LETTERS",
+    "category": "operator",
+    "description": "A time/format literal pattern holds a letter that is not a token of the pattern language (and not the ISO letters T and Z), so the letter is copied to the output as itself"
+  },
+  {
+    "code": "ORB_OS_CREDENTIAL_ADMIN_NOT_COMPOSED",
+    "category": "os",
+    "description": "A program holds the credentials: [admin] grant but composes no std-credential-admin, the atom that owns the role check on credential changes"
   },
   {
     "code": "ORB_OS_EGRESS_SCHEME_UNUSED",
@@ -1527,7 +1577,7 @@
   {
     "code": "ORB_PERSIST_UPDATE_WITHOUT_CREATE",
     "category": "cross",
-    "description": "A persistent entity the program updates but never creates, upserts or batch-creates, and that declares no instances: the update can never find a row. An update made by a trait authored in this program that binds the entity as its `@rebindable` placeholder is not judged, since the program that composes the trait owns the rows; nor is an update by a trait of an orbital that declares `expects entity` for that entity (a composed copy included), which states that another part of the program supplies the rows"
+    "description": "A persistent entity the program updates but never creates, upserts or batch-creates, and that declares no instances: the update can never find a row. An update made by a trait authored in this program that binds the entity as its `@rebindable` placeholder is not judged, since the program that composes the trait owns the rows; nor is an update by a trait authored in an orbital that declares `expects entity` for that entity (a composed copy of the trait is still judged), which states that another part of the program supplies the rows"
   },
   {
     "code": "ORB_PERSIST_WHERE_NOT_A_PREDICATE",
@@ -1805,6 +1855,11 @@
     "description": "A trait emits a row-store verb directly, but a store driver may be asked only by the store seam"
   },
   {
+    "code": "ORB_STRING_INLINE_BINDING",
+    "category": "expression",
+    "description": "A string literal carries an @binding inside text; a string is literal text, so the text is built with str/concat."
+  },
+  {
     "code": "ORB_S_ACCESS_POLICY_INVALID_BINDING",
     "category": "schema",
     "description": "An access directive uses a binding other than the ones legal there"
@@ -1820,6 +1875,11 @@
     "description": "An access policy references a name that is not a field of its entity, so it resolves to null and denies everyone"
   },
   {
+    "code": "ORB_S_ANONYMOUS_ADMITTED",
+    "category": "schema",
+    "description": "An access policy arm in a program with an [identity] entity reads no @user fact, so it admits the anonymous viewer"
+  },
+  {
     "code": "ORB_S_AUTHORITY_FIELD_VIEWER_WRITTEN",
     "category": "schema",
     "description": "A field of the [identity] entity that an access policy reads through @user is written by a trait a route page mounts, while the identity entity lets a person update their own row and the field has no @update of its own, so a viewer can grant themself that access"
@@ -1828,6 +1888,11 @@
     "code": "ORB_S_COLLECTION_POLICY_CONFLICT",
     "category": "schema",
     "description": "Entities bound to the same collection declare different access directives"
+  },
+  {
+    "code": "ORB_S_CREDENTIAL_STEP_CLIENT_REACHABLE",
+    "category": "security",
+    "description": "A client route (a control, a leg, a client step or a tick) reaches a step that hands an operator a credential; the kernel refuses it from every client, so the control does nothing"
   },
   {
     "code": "ORB_S_EMPTY_VERSION",
@@ -1860,9 +1925,24 @@
     "description": "The provider has the expected field or knob but with an incompatible type"
   },
   {
+    "code": "ORB_S_IDENTITY_BINDING_NOT_UNIQUE",
+    "category": "schema",
+    "description": "More than one identity binding answers the sign-in of one request over the same identity entity, so the last answer wins"
+  },
+  {
     "code": "ORB_S_IDENTITY_NOT_UNIQUE",
     "category": "schema",
     "description": "More than one entity is tagged identity, making every @user field reference ambiguous"
+  },
+  {
+    "code": "ORB_S_IDENTITY_PUBLIC_DOMAIN_ROLE",
+    "category": "schema",
+    "description": "A createRoles entry gives an admin role to a public mail domain, so any account at that domain becomes an admin on its first sign-in"
+  },
+  {
+    "code": "ORB_S_INTERNAL_TIER_INPUT",
+    "category": "security",
+    "description": "An event is a declared external input yet tiered internal, so any client may send what the program meant as plumbing"
   },
   {
     "code": "ORB_S_INVARIANT_UNPROVED",
@@ -1885,6 +1965,11 @@
     "description": "The schema declares no orbitals"
   },
   {
+    "code": "ORB_S_OPEN_READ_IN_ROSTER_PROGRAM",
+    "category": "schema",
+    "description": "An entity declares @read none in a program with an [identity] entity, so every visitor reads its rows; intended-public entities state @read public with a reason"
+  },
+  {
     "code": "ORB_S_OWNER_FIELD_NOT_IDENTITY_TYPED",
     "category": "schema",
     "description": "An access directive compares a field to @user.id but the field is not a relation to the identity entity"
@@ -1903,6 +1988,11 @@
     "code": "ORB_S_UNKNOWN_IDENTITY_FIELD",
     "category": "schema",
     "description": "A read of a field of the signed-in user names a field the declared identity entity does not have"
+  },
+  {
+    "code": "ORB_S_USER_ID_ALWAYS_PRESENT",
+    "category": "schema",
+    "description": "A validate/string test of @user.id, which is always a string: the anonymous viewer's id is \"anonymous\", so the test never refuses a signed-out viewer"
   },
   {
     "code": "ORB_S_USER_ID_EMPTY_COMPARISON",
@@ -1968,6 +2058,11 @@
     "code": "ORB_T_CONFIG_UNKNOWN_CALL_SITE_KEY",
     "category": "trait",
     "description": "A call-site config key matches no config knob declared on the referenced trait"
+  },
+  {
+    "code": "ORB_T_CONTROL_SET_WITHOUT_RENDER",
+    "category": "trait",
+    "description": "A transition sets an entity field that a value control of the same trait shows and renders nothing, so the control keeps its old paint and snaps back"
   },
   {
     "code": "ORB_T_DUPLICATE_NAME",
@@ -2095,6 +2190,11 @@
     "description": "A state machine declares no states and so has no initial state"
   },
   {
+    "code": "ORB_T_OPTIMISTIC_TRAIT_SERVER_ONLY",
+    "category": "trait",
+    "description": "An optimistic trait whose every transition effect is server work runs in the browser and then posts what the host already ran, so each step happens twice"
+  },
+  {
     "code": "ORB_T_REBIND_MISSING_FIELDS",
     "category": "trait",
     "description": "A trait is rebound to an entity that lacks fields the trait requires"
@@ -2163,6 +2263,11 @@
     "code": "ORB_U_CONFIG_UNKNOWN_KEY",
     "category": "uses",
     "description": "A uses config override names a knob the imported behavior app-level config never declared"
+  },
+  {
+    "code": "ORB_W_JSON_PARSE_DEFAULT_MASKS_FAILURE",
+    "category": "effect",
+    "description": "A typed json/parse read through default with no test of the parse for null: a null in a field the type does not mark optional fails the whole value and the default then reads it as the fallback"
   },
   {
     "code": "ORB_W_LOOP_INVARIANT_PARSE",
@@ -2245,6 +2350,11 @@
     "description": "An orbital does not declare a name"
   },
   {
+    "code": "ORB_X_NESTED_DISPATCH_CROSSES_OWNER",
+    "category": "cross",
+    "description": "An unkeyed program/dispatch into the program runs nested in place and its cascade reaches a trait of another owner, which the served host refuses"
+  },
+  {
     "code": "ORB_X_ORPHAN_LISTENER",
     "category": "cross",
     "description": "A trait listens for an event that no trait emits"
@@ -2325,11 +2435,6 @@
     "description": "An entity named in a binding may not exist in the program"
   },
   {
-    "code": "inbound-hook-duplicate",
-    "category": "lint",
-    "description": "Two cli hooks declare the same inbound name"
-  },
-  {
     "code": "rasm-contrast",
     "category": "rasm",
     "description": "A Rasm look's text or control edge is below its WCAG 2.2 AA contrast ratio against its backdrop"
@@ -2353,15 +2458,5 @@
     "code": "rasm-text-size",
     "category": "rasm",
     "description": "A Rasm text look is under 13px"
-  },
-  {
-    "code": "shared-type-drift",
-    "category": "lint",
-    "description": "A type shared between behaviors has drifted from its canonical declaration"
-  },
-  {
-    "code": "unread",
-    "category": "lint",
-    "description": "The file the rule reads could not be read or listed"
   }
 ]

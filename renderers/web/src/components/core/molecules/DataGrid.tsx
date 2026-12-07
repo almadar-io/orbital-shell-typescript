@@ -762,7 +762,7 @@ export function DataGrid({
                         return (
                           <HStack key={field.name} gap="xs" className="items-center">
                             {field.icon && renderIconInput(field.icon, { size: 'xs' })}
-                            <Badge variant={badgeVariantFor(String(val), field.colorMap)}>
+                            <Badge variant={badgeVariantFor(String(val), field.colorMap)} icon={field.iconMap?.[String(val)]}>
                               {resolveRelationCellDisplay(val as FieldValue, relationsData?.[field.name]) ?? valueLabelFor(formatValue(val, field.format, fmt), field.labels)}
                             </Badge>
                           </HStack>

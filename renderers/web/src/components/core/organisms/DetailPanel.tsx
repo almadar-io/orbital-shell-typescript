@@ -308,7 +308,7 @@ function renderRichFieldValue(
       // union) renders as a Badge — its value is a state, not prose.
       if (meta?.values && meta.values.length > 0 && meta.values.includes(str)) {
         return (
-          <Badge variant={badgeVariantFor(str, field.colorMap)}>
+          <Badge variant={badgeVariantFor(str, field.colorMap)} icon={field.iconMap?.[str]}>
             {valueLabelFor(str, field.labels)}
           </Badge>
         );
@@ -368,7 +368,7 @@ export interface DetailFieldSchema {
 export type FieldDef =
   | string
   | (DisplayField & DetailFieldSchema)
-  | (Pick<DisplayField, "variant" | "format" | "colorMap" | "labels"> & DetailFieldSchema & { key: string; header?: string });
+  | (Pick<DisplayField, "variant" | "format" | "colorMap" | "labels" | "iconMap"> & DetailFieldSchema & { key: string; header?: string });
 
 /** A field after normalization: its declared display shape plus injected schema metadata. */
 type ResolvedField = DisplayField & DetailFieldSchema;
@@ -384,7 +384,7 @@ function resolveFields(fields: readonly FieldDef[] | undefined): ResolvedField[]
   for (const f of fields ?? []) {
     const base = normalizeDisplayField(f);
     if (!base) continue;
-    out.push(typeof f === "string" ? base : { ...base, variant: f.variant, format: f.format, colorMap: f.colorMap, labels: f.labels, type: f.type, values: f.values, relation: f.relation });
+    out.push(typeof f === "string" ? base : { ...base, variant: f.variant, format: f.format, colorMap: f.colorMap, iconMap: f.iconMap, labels: f.labels, type: f.type, values: f.values, relation: f.relation });
   }
   return out;
 }
@@ -795,6 +795,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               <Badge
                 key={field.name}
                 variant={badgeVariantFor(String(value), field.colorMap)}
+                icon={field.iconMap?.[String(value)]}
               >
                 {valueLabelFor(String(value), field.labels)}
               </Badge>

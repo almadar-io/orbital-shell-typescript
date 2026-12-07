@@ -14,6 +14,7 @@ import { Box } from '../../../core';
 import { Typography } from '../../../core';
 import { useTranslate } from '../../../core';
 import { useContainerWidth } from '../../../hooks/useContainerWidth';
+import { useScrollRegionStop } from '../../../hooks/useScrollRegionStop';
 import { useMediaQuery } from '../../../core';
 import { AvlEffect } from '../atoms/AvlEffect';
 import { roundedEdgePath } from '../../../lib/avl-elk-layout';
@@ -69,6 +70,7 @@ export const AvlCircuit: React.FC<AvlCircuitProps> = ({ expr, trace, cursor, tit
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const hostRef = useRef<HTMLDivElement>(null);
   const hostWidth = useContainerWidth(hostRef);
+  const hostStop = useScrollRegionStop(hostRef);
   const circuit = useMemo(() => buildCircuit(expr), [expr]);
   const at = trace ? Math.min(cursor ?? trace.length - 1, trace.length - 1) : -1;
   const states = useMemo(() => (trace ? circuitState(trace, at) : new Map<string, NodeState>()), [trace, at]);
@@ -359,7 +361,7 @@ export const AvlCircuit: React.FC<AvlCircuitProps> = ({ expr, trace, cursor, tit
           ) : null}
         </Box>
       ) : null}
-      <Box ref={hostRef} className="overflow-x-auto" style={{ width: '100%' }} role="group" tabIndex={0} aria-label={t('aria.diagram')}>
+      <Box ref={hostRef} className="overflow-x-auto" style={{ width: '100%' }} role="group" tabIndex={hostStop} aria-label={t('aria.diagram')}>
         <Box className="relative mx-auto" style={{ width: W * scale, height: circuit.h * scale }}>
           <svg width={W * scale} height={circuit.h * scale} viewBox={`0 0 ${W} ${circuit.h}`} role="img" aria-label={formatSExpr(expr)}>
             {drawn}

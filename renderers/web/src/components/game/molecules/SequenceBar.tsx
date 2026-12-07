@@ -83,7 +83,7 @@ export function SequenceBar({
     const paddedSlots = Array.from({ length: maxSlots }, (_, i) => slots[i]);
 
     return (
-        <HStack {...domPassthrough(rest)} className={cn('items-center', className)} gap="sm">
+        <HStack {...domPassthrough(rest)} wrap className={cn('min-w-0 max-w-full items-center', className)} gap="sm">
             {paddedSlots.map((slot, i) => (
                 <React.Fragment key={i}>
                     {i > 0 && (

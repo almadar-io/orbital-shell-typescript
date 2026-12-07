@@ -1,5 +1,5 @@
 import React from "react";
-import type { A11yProps, EventKey } from "@almadar/core";
+import type { A11yProps, EventKey, EventPayload } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { SurfaceBoundary } from "../providers/SurfaceContext";
 import { useEventBus } from "../hooks/useEventBus";
@@ -38,6 +38,8 @@ export interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, ke
   children?: React.ReactNode;
   /** Declarative event key emitted on click for trait dispatch */
   action?: EventKey;
+  /** Payload sent with the action event. */
+  actionPayload?: EventPayload;
   /** Shows a skeleton/spinner overlay while true. */
   loading?: boolean;
 }
@@ -116,6 +118,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       look = "elevated",
       children,
       action,
+      actionPayload,
       loading,
       onClick,
       ...props
@@ -126,7 +129,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
 
     const handleClick = action
       ? (e: React.MouseEvent<HTMLDivElement>) => {
-          eventBus.emit(`UI:${action}`, {});
+          eventBus.emit(`UI:${action}`, actionPayload ?? {});
           onClick?.(e);
         }
       : onClick;

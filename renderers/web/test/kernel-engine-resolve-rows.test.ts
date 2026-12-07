@@ -69,6 +69,7 @@ function scripted(log: string[], service = false): KernelModule {
     browserCompletionPayload(_traitName: string, _payloadJson: string): string { throw new Error('not used by this test'); }
     bootRequests(): string { return '[]'; }
     completionRequest(_completionJson: string): string { throw new Error('not used by this test'); }
+    endKeyedAsk(_siteJson: string, _key: string): void { throw new Error('not used by this test'); }
     routeMounts(_routePath: string): string { return '[]'; }
     pageCircuit(_page?: string, _route?: string): string { throw new Error('not used by this test'); }
     contractQuery(_queryJson: string): string { return 'null'; }

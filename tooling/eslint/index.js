@@ -21,6 +21,7 @@ const requireClosedCircuitProps = require("./rules/require-closed-circuit-props"
 const requireStories = require("./rules/require-stories");
 const eventNamingConvention = require("./rules/event-naming-convention");
 const templateExtendsBase = require("./rules/template-extends-base");
+const noClickableNonInteractive = require("./rules/no-clickable-non-interactive");
 const requireTranslate = require("./rules/require-translate");
 const organismNoDataState = require("./rules/organism-no-data-state");
 const organismNoAutoFetch = require("./rules/organism-no-auto-fetch");
@@ -85,6 +86,7 @@ const plugin = {
     "require-stories": requireStories,
     "event-naming-convention": eventNamingConvention,
     "template-extends-base": templateExtendsBase,
+    "no-clickable-non-interactive": noClickableNonInteractive,
     "require-translate": requireTranslate,
     "organism-no-data-state": organismNoDataState,
     "organism-no-auto-fetch": organismNoAutoFetch,
@@ -158,6 +160,13 @@ plugin.configs.recommended = {
     "almadar/event-naming-convention": "warn",
     "almadar/template-extends-base": "warn",
     "almadar/require-translate": "warn",
+    "almadar/no-clickable-non-interactive": [
+      "warn",
+      {
+        containers: ["Box", "HStack", "VStack", "Card", "div", "span"],
+        pressableHelpers: ["pressableProps"],
+      },
+    ],
 
     // Behavior rules — restrict to atoms/molecules only
     "almadar/behavior-no-organisms": "error",

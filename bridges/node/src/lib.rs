@@ -409,6 +409,16 @@ impl Server {
     }
 
     #[napi]
+    pub fn end_keyed_ask(&self, site_json: String, key: String) -> napi::Result<()> {
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .end_keyed_ask(&site_json, &key)
+            .map_err(js)
+    }
+
+    #[napi]
     pub fn completion_request(&self, completion_json: String) -> napi::Result<String> {
         self.api
             .get()

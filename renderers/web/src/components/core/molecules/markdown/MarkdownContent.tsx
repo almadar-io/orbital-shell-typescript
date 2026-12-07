@@ -16,6 +16,7 @@
 
 import type { A11yProps, EventEmit } from '@almadar/core';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useScrollRegionStop } from '../../../../hooks/useScrollRegionStop';
 import ReactMarkdown, { defaultUrlTransform, type Components, type UrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -117,8 +118,10 @@ const STATIC_COMPONENTS: Components = {
   // Style tables
   table({ children, ...props }: React.ComponentPropsWithoutRef<'table'>) {
     const { t } = useTranslate();
+    const wrapRef = useRef<HTMLDivElement>(null);
+    const wrapStop = useScrollRegionStop(wrapRef);
     return (
-      <div className="overflow-x-auto my-4" role="group" tabIndex={0} aria-label={t('aria.table')}>
+      <div ref={wrapRef} className="overflow-x-auto my-4" role="group" tabIndex={wrapStop} aria-label={t('aria.table')}>
         <table
           {...props}
           className="min-w-full border-collapse border border-[var(--color-border)]"

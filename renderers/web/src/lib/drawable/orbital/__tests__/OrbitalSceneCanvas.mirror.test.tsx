@@ -20,6 +20,9 @@ interface FakeView extends KernelSceneCanvas {
     render: ReturnType<typeof vi.fn<() => void>>;
     input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
     inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
+    inputPointerKind: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number, touch: boolean) => void>>;
+    semanticRevision: ReturnType<typeof vi.fn<() => number>>;
+    failedAssets: ReturnType<typeof vi.fn<() => string>>;
     wheel: ReturnType<typeof vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>>;
     zoom: ReturnType<typeof vi.fn<(factor: number, x: number, y: number) => boolean>>;
     doubleTap: ReturnType<typeof vi.fn<(x: number, y: number) => void>>;
@@ -35,6 +38,7 @@ interface FakeView extends KernelSceneCanvas {
 }
 
 function fakeView(): FakeView {
+    let revision = 0;
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
@@ -43,6 +47,9 @@ function fakeView(): FakeView {
         render: vi.fn<() => void>(),
         input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
         inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),
+        inputPointerKind: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number, touch: boolean) => void>(),
+        semanticRevision: vi.fn<() => number>(() => ++revision),
+        failedAssets: vi.fn<() => string>(() => '[]'),
         wheel: vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>(() => false),
         zoom: vi.fn<(factor: number, x: number, y: number) => boolean>(() => false),
         doubleTap: vi.fn<(x: number, y: number) => void>(),
@@ -364,5 +371,41 @@ describe('G-CROSS-827 a tap on the canvas leaves a focused text field focused', 
         const canvas = container.querySelector('canvas');
         if (canvas === null) throw new Error('no canvas');
         expect(fireEvent.mouseDown(canvas)).toBe(true);
+    });
+});
+
+describe("G-CROSS-684 the tree is read again only when the canvas says it changed", () => {
+    it("a frame whose revision did not move does not read the semantic tree", async () => {
+        install();
+        const view = fakeView();
+        view.semanticRevision.mockImplementation(() => 7);
+        current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
+        render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', unitScale: 1 }} width={400} height={300} />);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        await runFrames(4);
+        expect(view.semanticTree).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("G-CROSS-685 a pointer carries the device it came from", () => {
+    it("a touch pointer reaches the canvas as touch and a mouse pointer as not touch", async () => {
+        install();
+        const view = fakeView();
+        current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
+        const { container } = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', unitScale: 1 }} width={400} height={300} />);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        await runFrames(2);
+        const surface = container.querySelector('canvas');
+        if (surface === null) throw new Error('no canvas');
+        fireEvent.pointerDown(surface, { pointerId: 3, pointerType: 'touch', clientX: 5, clientY: 6 });
+        fireEvent.pointerDown(surface, { pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 6 });
+        const touches = view.inputPointerKind.mock.calls.map((call) => call[5]);
+        expect(touches).toEqual([true, false]);
     });
 });

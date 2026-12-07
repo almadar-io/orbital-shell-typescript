@@ -74,7 +74,7 @@ export interface GeneratePatternTypesResult {
   outputPath: string;
 }
 
-export function generatePatternTypes(dryRun: boolean): GeneratePatternTypesResult {
+export function generatePatternTypes(dryRun: boolean, drift: string[] | null = null): GeneratePatternTypesResult {
   const registryPath = path.join(REPO_ROOT, 'orbital-rust/crates/orbital-shell-typescript/core/src/patterns/patterns-registry.json');
   const outputPath = path.join(REPO_ROOT, 'orbital-rust/crates/orbital-shell-typescript/core/src/patterns/pattern-types.ts');
 
@@ -146,6 +146,12 @@ export function isValidPatternType(type: string): type is PatternType {
   return PATTERN_TYPES.includes(type as PatternType);
 }
 `;
+
+  if (drift) {
+    const stampless = (text: string): string => text.replace(/^ \* Generated: .*$/m, ' * Generated:');
+    const onDisk = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf-8') : '';
+    if (stampless(onDisk) !== stampless(tsContent)) drift.push(outputPath);
+  }
 
   if (!dryRun) {
     fs.writeFileSync(outputPath, tsContent);

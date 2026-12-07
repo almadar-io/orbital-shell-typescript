@@ -442,9 +442,14 @@ const FlatTreeNodeItem: React.FC<FlatTreeNodeItemProps> = ({
   const nav = look === 'nav';
   const rowRef = useRef<HTMLDivElement>(null);
   const treeNav = useContext(TreeNavContext);
-  // The selected row stays in view: a tree that remounts (docked, then reopened) or a selection made elsewhere scrolls to it.
+  // The selected row stays in view: a tree that remounts (docked, then reopened) or a selection made elsewhere scrolls the tree's own pane to it, never the page.
   React.useEffect(() => {
-    if (isSelected) rowRef.current?.scrollIntoView({ block: 'center' });
+    const row = rowRef.current;
+    const tree = row?.closest('[role="tree"]');
+    if (!isSelected || !row || !(tree instanceof HTMLElement)) return;
+    const rowBox = row.getBoundingClientRect();
+    const treeBox = tree.getBoundingClientRect();
+    tree.scrollTop += rowBox.top - treeBox.top - (tree.clientHeight - rowBox.height) / 2;
   }, [isSelected]);
 
   const handleClick = useCallback(() => {

@@ -80,8 +80,11 @@ fn digest(backend: &TypeScriptBackend) -> u64 {
 /// each repeated part once (`$def`). Re-recorded 2026-11-28 when the client program and the language moved to content-named
 /// files under `public/assets/`, named by `client.json` (`program`, `language`), so a host caches them as immutable.
 /// Re-recorded 2026-12-06 after the compile changes of 2026-12-02 to 2026-12-05 (the manifest's `signUp`, the drawer-first
-/// navigation facts), read from this test's own failure output.
-const KERNEL_OUTPUT_DIGEST: u64 = 1_657_299_677_330_360_104;
+/// navigation facts), read from this test's own failure output. Re-recorded 2026-12-07 after the erlang batch's compile
+/// changes (spacing tokens, client theme helpers moved into core, kernel-wire types), read from this test's failure output,
+/// and again the same day after the output diff against main was inspected (the http transport takes the kernel's
+/// refusal, register answers the in-process flag, the locale is read from the kernel evaluator).
+const KERNEL_OUTPUT_DIGEST: u64 = 8_023_920_846_431_661_145;
 
 #[test]
 fn control_the_default_output_is_the_recorded_kernel_output() {

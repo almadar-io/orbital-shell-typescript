@@ -371,7 +371,7 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, pageName, 
   }, [browserRows, schema.orbitals, bridge.transport]);
 
   const circuit = (
-    <VerificationProvider enabled>
+    <VerificationProvider>
               <TraitInitializer
           pageName={pageName}
           {...(routePath !== undefined ? { routePath } : {})}
@@ -852,7 +852,7 @@ function OrbPreviewRouted({
       {inHostRouter ? <HostHrefBaseProbe onBase={setHostHrefBase} /> : null}
       <CurrentPagePathProvider value={currentPagePath}>
         <NavStackProvider trail={trail} navigate={handleLink} back={handleNavigateBack} navLabel={postNavLabel} navItems={postNavItems}>
-          <OrbitalProvider initialData={effectiveMockData} skipTheme verification isolated={isolated}>
+          <OrbitalProvider initialData={effectiveMockData} skipTheme isolated={isolated}>
             {onSignOut !== undefined && <SignOutHost onSignOut={onSignOut} />}
             {onSignInAsk !== undefined && <SignInHost onSignInAsk={onSignInAsk} />}
             {onConsentAsk !== undefined && <ConsentHost onConsentAsk={onConsentAsk} />}

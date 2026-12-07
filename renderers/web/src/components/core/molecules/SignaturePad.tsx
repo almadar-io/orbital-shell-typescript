@@ -15,7 +15,7 @@
 import React, { useRef, useState, useCallback, useEffect } from "react";
 import type { A11yProps, EventEmit } from "@almadar/core";
 import { cn } from '../../../core';
-import { Card, Typography, Button, Box } from '../../../core';
+import { Card, Typography, Button, Box, Input } from '../../../core';
 import { VStack, HStack } from '../../../core';
 import { LoadingState } from "./LoadingState";
 import { ErrorState } from "./ErrorState";
@@ -83,6 +83,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [isDrawing, setIsDrawing] = useState(false);
     const [hasSignature, setHasSignature] = useState(!!value);
+    const [typed, setTyped] = useState('');
 
     // Initialize canvas with existing value
     useEffect(() => {
@@ -164,7 +165,30 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
         }
     }, [isDrawing, onChange]);
 
+    const typeSignature = useCallback(
+        (text: string) => {
+            setTyped(text);
+            const canvas = canvasRef.current;
+            const ctx = canvas?.getContext("2d");
+            if (!canvas || !ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (text === "") {
+                setHasSignature(false);
+                onChange?.(null);
+                return;
+            }
+            ctx.fillStyle = strokeColor || "var(--color-foreground)";
+            ctx.font = `italic ${Math.round(canvas.height * 0.4)}px serif`;
+            ctx.textBaseline = "middle";
+            ctx.fillText(text, 16, canvas.height / 2, canvas.width - 32);
+            setHasSignature(true);
+            onChange?.(canvas.toDataURL("image/png"));
+        },
+        [strokeColor, onChange],
+    );
+
     const clearSignature = useCallback(() => {
+        setTyped("");
         const ctx = canvasRef.current?.getContext("2d");
         if (ctx && canvasRef.current) {
             ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
@@ -238,6 +262,15 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
                     <Typography variant="caption" color="secondary">
                         {resolvedHelperText}
                     </Typography>
+                )}
+
+                {!readOnly && (
+                    <Input
+                        type="text"
+                        value={typed}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => typeSignature(e.target.value)}
+                        aria-label={resolvedLabel || t('signaturePad.label')}
+                    />
                 )}
 
                 {!readOnly && (

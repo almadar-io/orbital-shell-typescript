@@ -827,10 +827,7 @@ export function applyParamsToOrb(
   // effective value is baked at build time — only name + linkedEntity rename.
   const effectiveCollection =
     typeof canonicalEntity.collection === 'string'
-      ? (params.collection ??
-        (params.entityName
-          ? `${params.entityName.toLowerCase()}s`
-          : canonicalEntity.collection))
+      ? (params.collection ?? canonicalEntity.collection)
       : params.collection;
 
   const ctx: OverlayContext = { canonicalEntityName, canonicalEntity, dataBearing: orbitalTouchesOwnRecord(orbital) };

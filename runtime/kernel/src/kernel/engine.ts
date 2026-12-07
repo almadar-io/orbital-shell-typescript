@@ -185,6 +185,7 @@ export class KernelEngine {
     this.ports = {
       ...ports,
       completionRequest: (completion) => decodeCompletionRequest(this.handle.completionRequest(JSON.stringify(completion))),
+      endKeyedAsk: (site, key) => { this.handle.endKeyedAsk(JSON.stringify(site), key); },
       ...(ports.gpu !== undefined ? {
         heldGpu: {
           answer: async (ticket, completed) => decodeAnswer(await this.gpuHandle().answerGpu(ticket, (json) => completed(decodeCompletionRequest(json)))),

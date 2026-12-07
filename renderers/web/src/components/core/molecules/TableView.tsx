@@ -499,7 +499,7 @@ export function TableView({
       className={cn(
         wide ? 'grid' : 'hidden @sm/table:grid',
         'items-center gap-3 sticky top-0 z-10',
-        'bg-[var(--color-surface-subtle)] border-b border-[var(--color-border)]',
+        'bg-[color:var(--color-card)] bg-[image:linear-gradient(var(--color-surface-subtle),var(--color-surface-subtle))] border-b border-[var(--color-border)]',
         // No font size here: track floors are `ch`, resolved per row, so the
         // header row must share the body's font size or columns drift.
         'text-muted-foreground uppercase font-semibold tracking-wide',
@@ -542,7 +542,7 @@ export function TableView({
         );
       })}
       {hasActions && (
-        <Box aria-hidden className="sticky right-0 bg-[var(--color-surface-subtle)] border-l border-[var(--color-border)] h-full" />
+        <Box aria-hidden className="sticky right-0 bg-[color:var(--color-card)] bg-[image:linear-gradient(var(--color-surface-subtle),var(--color-surface-subtle))] border-l border-[var(--color-border)] h-full" />
       )}
     </Box>
   );

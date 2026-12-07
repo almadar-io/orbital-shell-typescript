@@ -22,7 +22,6 @@ export function stubKernelModule(Server: KernelServerClass, overrides: Partial<O
     resolveValues: unexpected('resolveValues'),
     evaluateGuards: unexpected('evaluateGuards'),
     evaluateTraced: unexpected('evaluateTraced'),
-    traceEffects: unexpected('traceEffects'),
     mapListenPayload: unexpected('mapListenPayload'),
     hostAskRoute: unexpected('hostAskRoute'),
     refusalOfAnswer: unexpected('refusalOfAnswer'),

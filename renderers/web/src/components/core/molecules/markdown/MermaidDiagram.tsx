@@ -31,6 +31,7 @@ import { CodeBlock } from './CodeBlock';
 import { mermaidRepairCandidates } from './mermaidSource';
 import { useScopedMode } from '../../../../core';
 import { useCanvasTheme } from '../../../../hooks/useCanvasTheme';
+import { useScrollRegionStop } from '../../../../hooks/useScrollRegionStop';
 import { mermaidThemeVariables } from '../../../../lib/mermaidTheme';
 import { useTranslate } from '../../../../core';
 import { cn } from '../../../../core';
@@ -60,6 +61,7 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
     const [unrenderable, setUnrenderable] = useState(false);
     const reactId = useId();
     const { theme: canvasTheme, version: themeVersion } = useCanvasTheme(containerRef);
+    const containerStop = useScrollRegionStop(containerRef);
 
     useEffect(() => {
       if (canvasTheme === null) return;
@@ -123,7 +125,7 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
           data-testid="mermaid-diagram"
           className="overflow-x-auto"
           role="group"
-          tabIndex={0}
+          tabIndex={containerStop}
           aria-label={t('aria.diagram')}
           style={unrenderable ? { display: 'none' } : undefined}
         />

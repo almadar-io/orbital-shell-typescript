@@ -641,7 +641,7 @@ export function DataList({
                           if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) return null;
                           const href = f.hrefField !== undefined ? getNestedValue(itemData, f.hrefField) : undefined;
                           const badge = (
-                            <Badge variant={badgeVariantFor(String(v), f.colorMap)}>
+                            <Badge variant={badgeVariantFor(String(v), f.colorMap)} icon={f.iconMap?.[String(v)]}>
                               {valueLabelFor(formatValue(v as FieldValue, f.format, fmt, relationsData?.[f.name]), f.labels)}
                             </Badge>
                           );
@@ -832,7 +832,7 @@ export function DataList({
                           return f.variant === 'badge' ? (
                             // `format` applies here too — a boolean field badged
                             // without it renders the raw "false" instead of "No".
-                            <Badge key={f.name} variant={badgeVariantFor(String(v), f.colorMap)}>
+                            <Badge key={f.name} variant={badgeVariantFor(String(v), f.colorMap)} icon={f.iconMap?.[String(v)]}>
                               {valueLabelFor(formatValue(v as FieldValue, f.format, fmt, relationsData?.[f.name]), f.labels)}
                             </Badge>
                           ) : (
@@ -1035,7 +1035,7 @@ export function DataList({
                 return (
                   <HStack key={field.name} gap="xs" className="items-center flex-shrink-0">
                     {field.icon && renderIconInput(field.icon, { size: 'xs' })}
-                    <Badge variant={badgeVariantFor(String(val), field.colorMap)}>
+                    <Badge variant={badgeVariantFor(String(val), field.colorMap)} icon={field.iconMap?.[String(val)]}>
                       {valueLabelFor(formatValue(val as FieldValue, field.format, fmt, relationsData?.[field.name]), field.labels)}
                     </Badge>
                   </HStack>
