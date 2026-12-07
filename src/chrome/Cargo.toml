@@ -2,7 +2,7 @@
 name = "orbital-shell-chrome"
 version = "18.0.0"
 edition = "2021"
-license = "BUSL-1.1"
+license = "FSL-1.1-ALv2"
 description = "Chrome extension (Manifest V3) shell for the Orbital compiler: bundles the resolved program for an in-worker runtime host"
 
 [dependencies]

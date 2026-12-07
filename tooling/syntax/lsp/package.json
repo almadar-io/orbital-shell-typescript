@@ -40,5 +40,5 @@
     "directory": "tooling/syntax/lsp"
   },
   "homepage": "https://github.com/almadar-io/almadar#readme",
-  "license": "MIT"
+  "license": "FSL-1.1-ALv2"
 }

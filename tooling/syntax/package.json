@@ -68,7 +68,7 @@
     "url": "https://github.com/almadar-io/orbital-shell-typescript.git",
     "directory": "tooling/syntax"
   },
-  "license": "BSL-1.1",
+  "license": "FSL-1.1-ALv2",
   "homepage": "https://github.com/almadar-io/almadar#readme",
   "packageManager": "pnpm@10.30.3"
 }
