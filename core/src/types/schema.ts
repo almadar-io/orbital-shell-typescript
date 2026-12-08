@@ -35,6 +35,9 @@ import { ThemeDefinitionSchema, ThemeRefSchema } from "./domain.js";
 import type { RuntimeValue } from "./json.js";
 import type { OsGrants, Deployment } from "./os-grants.js";
 import { OsGrantsSchema, DeploymentSchema } from "./os-grants.js";
+/** The client hosts a program can target (`orbital-core` `ClientHost`). */
+export const CLIENT_HOSTS = ['web', 'chrome', 'desktop', 'android', 'ios', 'terminal'] as const;
+export type ClientHost = (typeof CLIENT_HOSTS)[number];
 
 // ============================================================================
 // Orbital Schema
@@ -236,6 +239,9 @@ export interface OrbitalSchema {
   /** `inbound: [...]` — the hook names (`/api/hooks/<name>`) the program accepts deliveries on. */
   inbound?: string[];
 
+  /** `hosts: [...]` — the client hosts the program targets; every host when absent (G-CROSS-805). */
+  hosts?: ClientHost[];
+
   /** Site modifiers from the app bracket (`origin`, `icon`, `siteName`, `signIn`, `entries`). */
   site?: SiteMeta;
 
@@ -337,6 +343,7 @@ export const OrbitalSchemaSchema: z.ZodType<OrbitalSchema, object> = z.object({
   osGrants: OsGrantsSchema.optional(),
   deployment: DeploymentSchema.optional(),
   inbound: z.array(z.string().min(1)).optional(),
+  hosts: z.array(z.enum(CLIENT_HOSTS)).optional(),
   site: SiteMetaSchema.optional(),
   lazyPages: z.array(LazyPageSchema).optional(),
   lazyPrograms: z.record(z.string(), z.lazy(() => OrbitalSchemaSchema)).optional(),

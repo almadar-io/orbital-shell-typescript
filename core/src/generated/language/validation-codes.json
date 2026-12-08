@@ -710,11 +710,6 @@
     "description": "A page's content owner repaints its region on a user-triggered event with a body that offers no way on"
   },
   {
-    "code": "ORB_CLIENT_EMIT_SERVER_ONLY_LISTENERS",
-    "category": "orbital",
-    "description": "A client trait emits an event that only an orbital the client program leaves out (every page a protocol endpoint) listens for, so the emit reaches no listener there"
-  },
-  {
     "code": "ORB_CLIENT_ENTITY_SERVER_ONLY",
     "category": "orbital",
     "description": "A client trait is linked to the entity of an orbital whose every page is a protocol endpoint, which the client program leaves out"
@@ -1577,7 +1572,7 @@
   {
     "code": "ORB_PERSIST_UPDATE_WITHOUT_CREATE",
     "category": "cross",
-    "description": "A persistent entity the program updates but never creates, upserts or batch-creates, and that declares no instances: the update can never find a row. An update made by a trait authored in this program that binds the entity as its `@rebindable` placeholder is not judged, since the program that composes the trait owns the rows; nor is an update by a trait authored in an orbital that declares `expects entity` for that entity (a composed copy of the trait is still judged), which states that another part of the program supplies the rows"
+    "description": "A persistent entity the program updates but never creates, upserts or batch-creates, and that declares no instances: the update can never find a row. An update made by a trait authored in this program that binds the entity as its `@rebindable` placeholder is not judged, since the program that composes the trait owns the rows; nor is an update by a trait of an orbital that declares `expects entity` for that entity (a composed copy included), which states that another part of the program supplies the rows"
   },
   {
     "code": "ORB_PERSIST_WHERE_NOT_A_PREDICATE",
