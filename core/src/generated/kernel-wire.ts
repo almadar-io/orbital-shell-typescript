@@ -185,14 +185,14 @@ export type DevKind = "read" | "write" | "wait" | "ack";
 
 export type DispatchLog = { prevEvents: Array<DeliveryRecord>, prevStates: Array<string>, };
 
-export type DispatchMode = "persistedAwaited" | "hybridClientOnly" | "runtimeOptimistic"
+export type DispatchMode = "persistedAwaited" | "hybridClientOnly"
 
 export type DispatchWire = { orbital: string, 
 /**
  * The flight this dispatch holds while it owes the host a leg: its answers fold in flight order
  * (the client port orders them) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
  */
-flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, snapshot: TraitSnapshot | null, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
+flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
 /**
  * The plain leg a stateful host is posted when the dispatch delegated no effect.
  */
@@ -410,7 +410,7 @@ export type FrameDispatch = { trait: string, orbital: string,
  * The flight this dispatch holds while it owes the host a leg: its answers fold in flight order
  * (the client port orders them) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
  */
-flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, snapshot: TraitSnapshot | null, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
+flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
 /**
  * The plain leg a stateful host is posted when the dispatch delegated no effect.
  */
@@ -1080,8 +1080,6 @@ resolved: boolean,
  */
 overlayOnly: boolean, };
 
-export type TraitSnapshot = { state: string, entity: JsonValue }
-
 export type TraitSurface = { name: string, orbital: string, orbitalId?: string, traitId?: string, entity?: string, shared: boolean, browser: boolean, frameKey: string, ticks: Array<SurfaceTick>, states: Array<string>, initial?: string, events: Array<string>, emits: Array<SurfaceEmit>, listens: Array<SurfaceListen>, transitions: Array<SurfaceTransition>, 
 /**
  * The trait paints a `guest-view` (G-CROSS-400): a host hands it every event raised in its scope, and the kernel
@@ -1439,11 +1437,11 @@ function checkDispatchLog(v: JsonValue | undefined): boolean {
 }
 
 function checkDispatchMode(v: JsonValue | undefined): boolean {
-  return (v === "persistedAwaited" || v === "hybridClientOnly" || v === "runtimeOptimistic");
+  return (v === "persistedAwaited" || v === "hybridClientOnly");
 }
 
 function checkDispatchWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (checkTraitSnapshot(v["snapshot"]) || v["snapshot"] === null) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null));
+  return (isRecord(v) && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null));
 }
 
 function checkEmittedEvent(v: JsonValue | undefined): boolean {
@@ -1511,7 +1509,7 @@ function checkFrameDelta(v: JsonValue | undefined): boolean {
 }
 
 function checkFrameDispatch(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (checkTraitSnapshot(v["snapshot"]) || v["snapshot"] === null) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null));
 }
 
 function checkFrameEpoch(v: JsonValue | undefined): boolean {
@@ -2046,10 +2044,6 @@ function checkTraitRef(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["name"] === 'string' && typeof v["resolved"] === 'boolean' && typeof v["overlayOnly"] === 'boolean');
 }
 
-function checkTraitSnapshot(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["state"] === 'string' && accepts((x, q) => any(x, q), v["entity"]));
-}
-
 function checkTransitionHop(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["to"] === 'string' && (v["event"] === undefined || typeof v["event"] === 'string') && typeof v["owner"] === 'string' && typeof v["crossing"] === 'boolean' && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && (v["guardResult"] === undefined || typeof v["guardResult"] === 'boolean') && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkHopEffect(e))) && (v["observed"] === undefined || checkHopObservation(v["observed"])));
 }
@@ -2203,11 +2197,11 @@ function buildDispatchLog(v: JsonValue | undefined, p: string): DispatchLog {
 }
 
 function buildDispatchMode(v: JsonValue | undefined, p: string): DispatchMode {
-  return oneOf(v, p, ["persistedAwaited", "hybridClientOnly", "runtimeOptimistic"]);
+  return oneOf(v, p, ["persistedAwaited", "hybridClientOnly"]);
 }
 
 function buildDispatchWire(v: JsonValue | undefined, p: string): DispatchWire {
-  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : int(r0["flight"], p + '.flight', 0, Number.MAX_SAFE_INTEGER, "u64")) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "snapshot": r0["snapshot"] === undefined ? null : (r0["snapshot"] === null ? null : buildTraitSnapshot(r0["snapshot"], p + '.snapshot')), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": r0["statefulLeg"] === undefined ? null : (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')) }));
+  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : int(r0["flight"], p + '.flight', 0, Number.MAX_SAFE_INTEGER, "u64")) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": r0["statefulLeg"] === undefined ? null : (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')) }));
 }
 
 function buildEmittedEvent(v: JsonValue | undefined, p: string): EmittedEvent {
@@ -2275,7 +2269,7 @@ function buildFrameDelta(v: JsonValue | undefined, p: string): FrameDelta {
 }
 
 function buildFrameDispatch(v: JsonValue | undefined, p: string): FrameDispatch {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : num(r0["flight"], p + '.flight')) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "snapshot": (r0["snapshot"] === null ? null : buildTraitSnapshot(r0["snapshot"], p + '.snapshot')), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : num(r0["flight"], p + '.flight')) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')) }));
 }
 
 function buildFrameEpoch(v: JsonValue | undefined, p: string): FrameEpoch {
@@ -2808,10 +2802,6 @@ function buildTraitFrom(v: JsonValue | undefined, p: string): TraitFrom {
 
 function buildTraitRef(v: JsonValue | undefined, p: string): TraitRef {
   return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "resolved": bool(r0["resolved"], p + '.resolved'), "overlayOnly": bool(r0["overlayOnly"], p + '.overlayOnly') }));
-}
-
-function buildTraitSnapshot(v: JsonValue | undefined, p: string): TraitSnapshot {
-  return obj(v, p, null, (r0) => ({ "state": str(r0["state"], p + '.state'), "entity": any(r0["entity"], p + '.entity') }));
 }
 
 function buildTransitionHop(v: JsonValue | undefined, p: string): TransitionHop {

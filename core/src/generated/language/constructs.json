@@ -690,7 +690,12 @@
       {
         "name": "dispatch",
         "type": "Option<TraitDispatch>",
-        "doc": "`UpstreamTrait [optimistic]`: replaces the imported trait's dispatch mode."
+        "doc": "`UpstreamTrait [client]`: replaces the imported trait's dispatch mode."
+      },
+      {
+        "name": "owner",
+        "type": "Option<TraitOwner>",
+        "doc": "`UpstreamTrait [program]` / `[row]`: replaces the imported trait's step owner."
       },
       {
         "name": "retired_words",
@@ -1308,7 +1313,7 @@
   {
     "name": "TraitDispatch",
     "kind": "enum",
-    "doc": "The dispatch mode a trait header declares: `[client]`, `[optimistic]` or `[server]`. No header word means server dispatch that a call site may not distinguish from an atom's own mode; `[server]` is the explicit override.",
+    "doc": "The dispatch mode a trait header declares: `[client]` or `[server]`. No header word means server dispatch that a call site may not distinguish from an atom's own mode; `[server]` is the explicit override.",
     "fields": [
       {
         "name": "Client",
@@ -1316,12 +1321,24 @@
         "doc": ""
       },
       {
-        "name": "Optimistic",
+        "name": "Server",
+        "type": "",
+        "doc": ""
+      }
+    ]
+  },
+  {
+    "name": "TraitOwner",
+    "kind": "enum",
+    "doc": "Who owns a trait's steps, declared in the header bracket: `[program]` or `[row]`. No word is the viewer, which is what a `[client]` trait always is.",
+    "fields": [
+      {
+        "name": "Program",
         "type": "",
         "doc": ""
       },
       {
-        "name": "Server",
+        "name": "Row",
         "type": "",
         "doc": ""
       }
@@ -1375,7 +1392,12 @@
       {
         "name": "dispatch",
         "type": "Option<TraitDispatch>",
-        "doc": "`[client]` / `[optimistic]` / `[server]` header word; `None` is undeclared (server)."
+        "doc": "`[client]` / `[server]` header word; `None` is undeclared (server)."
+      },
+      {
+        "name": "owner",
+        "type": "Option<TraitOwner>",
+        "doc": "`[program]` / `[row]` header word; `None` is the viewer."
       },
       {
         "name": "retired_words",

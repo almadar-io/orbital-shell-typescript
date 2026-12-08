@@ -52,7 +52,7 @@ import type { useUISlots } from '../providers/UISlotContext';
 import { getTabClientId, useCircuitKernel, type ProgramStamp } from './circuit/useCircuitKernel';
 import type { CircuitState } from './circuit/useCircuitKernel';
 import { useBusIngress } from './circuit/useBusIngress';
-import { useSlotFlush, type SlotCheckpoint } from './circuit/useSlotFlush';
+import { useSlotFlush } from './circuit/useSlotFlush';
 import type { HostAskDispatch } from '../lib/host-actions';
 import { useClientTicks } from './circuit/useClientTicks';
 import type { FeedOutcome, KernelClient, Opened } from '../lib/kernel-client';
@@ -250,8 +250,8 @@ export function useTraitStateMachine(
   ): Promise<void> => {
     recordDispatchVerdict(traitIndex.byName.get(traitName)?.orbital ?? traitName, eventKey, { response: outcome.response });
     const settledEffects = outcome.localPainted && outcome.serverEffects !== undefined ? outcome.serverEffects : outcome.response;
-    // Answers painted as they landed (`onServer`) are painted again only over a failed dispatch's rollback.
-    if (outcome.serverPainted !== true || !outcome.response.success) {
+    // Answers painted as they landed (`onServer`) are not painted again.
+    if (outcome.serverPainted !== true) {
       slotFlush.applyClientEffects(
         settledEffects.clientEffectsByTrait,
         options.navigate,
@@ -280,8 +280,7 @@ export function useTraitStateMachine(
     let outcome: Awaited<ReturnType<typeof kernel.dispatch>>;
     // Paint local first: the transition's own render-ui (its loading
     // skeleton) paints the moment the local arm runs, not after the server
-    // round trip; a failed leg rolls the slots back with the state.
-    let beforeLocalPaint: SlotCheckpoint | undefined;
+    // round trip. A failed leg keeps it: the browser's state is not rolled back (P-071).
     try {
       outcome = await kernel.dispatch({
         event: eventKey,
@@ -290,7 +289,6 @@ export function useTraitStateMachine(
         targetTrait: traitName,
       }, {
         onLocal: (local) => {
-          beforeLocalPaint = slotFlush.checkpoint();
           slotFlush.applyClientEffects(
             local.clientEffectsByTrait,
             options.navigate,
@@ -303,12 +301,8 @@ export function useTraitStateMachine(
         },
       });
     } catch (err: unknown) {
-      if (beforeLocalPaint !== undefined) slotFlush.rollback(beforeLocalPaint);
       recordDispatchVerdict(orbitalName, eventKey, { error: err instanceof Error ? err : String(err) });
       throw err;
-    }
-    if (outcome.localPainted && !outcome.response.success && beforeLocalPaint !== undefined) {
-      slotFlush.rollback(beforeLocalPaint);
     }
     await settleOutcome(traitName, eventKey, payload, outcome);
   }, [kernel, slotFlush, traitIndex, store, options.navigate, options.navigateBack, settleOutcome]);
@@ -375,12 +369,10 @@ export function useTraitStateMachine(
   const onMountSettledRef = useRef(options.onMountSettled);
   onMountSettledRef.current = options.onMountSettled;
   const mountAndSettle = useCallback(async (opened: Opened, seeds: readonly MountSeed[], payload: EventPayload): Promise<TransitionRejection | undefined> => {
-    let beforeLocalPaint: SlotCheckpoint | undefined;
     let outcome: MountOutcome;
     try {
       outcome = await kernelClient.mountOpened(opened, {
         onLocal: (_trait, local) => {
-          if (beforeLocalPaint === undefined) beforeLocalPaint = slotFlush.checkpoint();
           slotFlush.applyClientEffects(local.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
         },
         onServer: (effects) => {
@@ -388,16 +380,10 @@ export function useTraitStateMachine(
         },
       } satisfies MountHooks);
     } catch (err: unknown) {
-      if (beforeLocalPaint !== undefined) slotFlush.rollback(beforeLocalPaint);
       for (const seed of seeds) {
         recordDispatchVerdict(traitIndex.byName.get(seed.trait)?.orbital ?? seed.trait, seed.event, { error: err instanceof Error ? err : String(err) });
       }
       throw err;
-    }
-    // Each host answer painted as it landed (`onServer`); a failed mount rolls back to before its local paint and paints them again over that.
-    if (!outcome.success && beforeLocalPaint !== undefined) {
-      slotFlush.rollback(beforeLocalPaint);
-      slotFlush.applyClientEffects(outcome.serverEffects.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
     }
     const emitted = [...outcome.seeds.flatMap((seed) => seed.local.emittedEvents), ...outcome.emittedEvents];
     for (const e of emitted) {

@@ -1313,12 +1313,22 @@ export const EffectRowSchema = z.array(EffectUseSchema);
  */
 export type { DispatchMode };
 
-export const DispatchModeSchema = z.enum(['persistedAwaited', 'hybridClientOnly', 'runtimeOptimistic']);
+export const DispatchModeSchema = z.enum(['persistedAwaited', 'hybridClientOnly']);
 
-/** The `[client]` / `[optimistic]` / `[server]` trait-header word; absent = server dispatch, `server` is the explicit spelling that overrides an atom's mode. Mirrors Rust `DispatchMode` (serde lowercase). */
-export type TraitDispatchMode = 'client' | 'optimistic' | 'server';
+/** The `[client]` / `[server]` trait-header word; absent = server dispatch, `server` is the explicit spelling that overrides an atom's mode. Mirrors Rust `DispatchMode` (serde lowercase). */
+export type TraitDispatchMode = 'client' | 'server';
 
-export const TraitDispatchModeSchema = z.enum(['client', 'optimistic', 'server']);
+export const RETIRED_OPTIMISTIC_MESSAGE =
+    '`[optimistic]` retired (P-071): write `[client]` for browser-only state, or nothing for a server trait painted by frames';
+
+export const TraitDispatchModeSchema = z.enum(['client', 'server'], {
+    error: (issue) => (issue.input === 'optimistic' ? RETIRED_OPTIMISTIC_MESSAGE : undefined),
+});
+
+/** Who owns a trait's steps: `program` (`[program]`) or `row` (`[row]`); absent = the viewer. */
+export type TraitOwner = 'program' | 'row';
+
+export const TraitOwnerSchema = z.enum(['program', 'row']);
 
 export type Trait = {
     /** V4 dual-carry id sibling of `name` — optional until the Phase-7 flip. */
@@ -1353,11 +1363,13 @@ export type Trait = {
     /** `@synonyms "..."` authored on the `@rebindable` binding in `.lolo`. */
     entityBindingSynonyms?: string;
     /**
-     * Dispatch mode authored as `[client]` / `[optimistic]` / `[server]` on the `.lolo` trait
+     * Dispatch mode authored as `[client]` / `[server]` on the `.lolo` trait
      * header. Absent means server dispatch. Mirrors the Rust
      * `TraitDefinition.dispatch` field; never inferred from effects.
      */
     dispatch?: TraitDispatchMode;
+    /** Declared step owner, `[program]` / `[row]` on the `.lolo` trait header; absent = the viewer. */
+    owner?: TraitOwner;
     /**
      * The entity this trait is linked to.
      * Required for inline trait definitions within an orbital.
@@ -1509,6 +1521,7 @@ export const TraitSchema = z.object({
     entityBindingDescription: z.string().optional(),
     entityBindingSynonyms: z.string().optional(),
     dispatch: TraitDispatchModeSchema.optional(),
+    owner: TraitOwnerSchema.optional(),
     linkedEntity: z.string().optional(),
     linkedEntityId: EntityIdSchema.optional(),
     entityRefIds: z.record(z.string().min(1), EntityIdSchema).optional(),

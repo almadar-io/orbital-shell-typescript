@@ -268,10 +268,28 @@ describe('TraitSchema', () => {
     });
 
     it('keeps the dispatch mode', () => {
-        for (const dispatch of ['client', 'optimistic', 'server'] as const) {
+        for (const dispatch of ['client', 'server'] as const) {
             const result = TraitSchema.safeParse({ name: 'T', dispatch });
             expect(result.success && result.data.dispatch).toBe(dispatch);
         }
+    });
+
+    it('rejects the retired optimistic dispatch with the retirement message; control: an unknown mode gets the default refusal', () => {
+        const retired = TraitSchema.safeParse({ name: 'T', dispatch: 'optimistic' });
+        expect(retired.success).toBe(false);
+        expect(!retired.success && retired.error.issues[0]?.message).toContain('`[optimistic]` retired (P-071)');
+        const unknown = TraitSchema.safeParse({ name: 'T', dispatch: 'local' });
+        expect(!unknown.success && unknown.error.issues[0]?.message).not.toContain('retired');
+    });
+
+    it('keeps the declared step owner; control: an undeclared owner stays absent and an unknown owner is refused', () => {
+        for (const owner of ['program', 'row'] as const) {
+            const result = TraitSchema.safeParse({ name: 'T', owner });
+            expect(result.success && result.data.owner).toBe(owner);
+        }
+        const viewer = TraitSchema.safeParse({ name: 'T' });
+        expect(viewer.success && viewer.data.owner).toBeUndefined();
+        expect(TraitSchema.safeParse({ name: 'T', owner: 'viewer' }).success).toBe(false);
     });
 
     it('control: an undeclared dispatch stays absent (server)', () => {

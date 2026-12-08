@@ -26,7 +26,7 @@ import { circuitReady } from '../../src/test-support/circuit';
 
 const describeKernel = KERNEL_AVAILABLE ? describe : describe.skip;
 
-type Dispatch = 'client' | 'optimistic' | 'server';
+type Dispatch = 'client' | 'server';
 
 const driverTrait = (name: string, bump: unknown[], dispatch: Dispatch | undefined): OrbitalSchema['orbitals'][number]['traits'][number] => ({
   name,
@@ -308,27 +308,6 @@ describeKernel('useCircuitKernel on the kernel engine', () => {
     await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }).catch(() => undefined); });
     await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }).catch(() => undefined); });
     expect(hops.filter((e) => e === 'BUMP')).toHaveLength(1);
-  });
-
-  it('rolls an optimistic dispatch back when the server rejects it', async () => {
-    const server = new Server({ success: false, transitioned: false, states: {}, emittedEvents: [], error: 'no' });
-    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', persistBump, ['Driver'], 'optimistic'), transport: server, engine: KERNEL_ENGINE }));
-    await circuitReady(result);
-    await act(async () => { await result.current.kernel.dispatch({ event: 'INIT', targetTrait: 'Driver' }); });
-    const outcome = await act(async () => result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }));
-    expect(outcome.mode).toBe('runtimeOptimistic');
-    expect(outcome.response.success).toBe(false);
-    expect(result.current.store.states.getState('Driver')?.currentState).toBe('idle');
-    expect(result.current.engine?.traitState('Driver')).toBe('idle');
-  });
-
-  it('rolls back and rejects when the transport fails', async () => {
-    const server = new Server(new Error('offline'));
-    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', persistBump, ['Driver'], 'optimistic'), transport: server, registered: registeredInProcess(true), engine: KERNEL_ENGINE }));
-    await circuitReady(result);
-    await act(async () => { await result.current.kernel.dispatch({ event: 'INIT', targetTrait: 'Driver' }); });
-    await expect(result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' })).rejects.toThrow('offline');
-    expect(result.current.store.states.getState('Driver')?.currentState).toBe('idle');
   });
 
   it('reports a dispatch to a trait the program does not declare', async () => {

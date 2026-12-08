@@ -1,5 +1,5 @@
 /**
- * CircuitStore — snapshot/restore round-trip, subscribe/notify; the state book it holds.
+ * CircuitStore — subscribe/notify; the state book it holds.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createMemoryCircuitStore, StateBook } from '../src/index.js';
@@ -12,57 +12,6 @@ function trait(name: string): TraitDefinition {
     transitions: [{ from: 'idle', to: 'busy', event: 'GO' }],
   };
 }
-
-describe('CircuitStore — snapshot/restore', () => {
-  it('round-trips state + frame back to the pre-dispatch value', () => {
-    const store = createMemoryCircuitStore([trait('T')]);
-    store.frames.set('T', { count: 1 });
-    store.states.seedState('T', 'idle');
-
-    const snap = store.snapshot('T');
-    store.states.seedState('T', 'busy');
-    store.frames.set('T', { count: 2 });
-
-    expect(store.states.getState('T')?.currentState).toBe('busy');
-    expect(store.frames.get('T')).toEqual({ count: 2 });
-
-    store.restore('T', undefined, snap, undefined, 'server-rejected');
-
-    expect(store.states.getState('T')?.currentState).toBe('idle');
-    expect(store.frames.get('T')).toEqual({ count: 1 });
-  });
-
-  it('restores an absent frame back to absent (never invents a row)', () => {
-    const store = createMemoryCircuitStore([trait('T')]);
-    store.states.seedState('T', 'idle');
-    const snap = store.snapshot('T');
-
-    store.frames.set('T', { count: 99 });
-    expect(store.frames.get('T')).toBeDefined();
-
-    store.restore('T', undefined, snap, undefined, 'server-rejected');
-    expect(store.frames.has('T')).toBe(false);
-  });
-
-  it('snapshot clones the frame — later mutation of the live frame does not retroactively alter it', () => {
-    const store = createMemoryCircuitStore([trait('T')]);
-    const frame = { count: 1 };
-    store.frames.set('T', frame);
-    const snap = store.snapshot('T');
-
-    frame.count = 2; // mutate the SAME object still held in `store.frames`
-    expect(snap.frame).toEqual({ count: 1 });
-  });
-
-  it('honors an explicit frameKey (the [shared]-entity case)', () => {
-    const store = createMemoryCircuitStore([trait('A'), trait('B')]);
-    store.frames.set('$shared::Entity', { x: 1 });
-    const snap = store.snapshot('A', undefined, '$shared::Entity');
-    store.frames.set('$shared::Entity', { x: 2 });
-    store.restore('A', undefined, snap, '$shared::Entity', 'server-rejected');
-    expect(store.frames.get('$shared::Entity')).toEqual({ x: 1 });
-  });
-});
 
 describe('CircuitStore — subscribe/notify', () => {
   it('notifies subscribers and bumps the version only on notify()', () => {
@@ -106,15 +55,5 @@ describe('StateBook — the states the kernel reports', () => {
     book.seedState('T', 'busy', 'row-1');
     expect(book.getState('T', 'row-1')?.currentState).toBe('busy');
     expect(book.getState('T')?.currentState).toBe('idle');
-  });
-
-  it('reports a rollback hop to the observer, and none when the state does not change', () => {
-    const onRollback = vi.fn();
-    const book = new StateBook([trait('T')], { onTransition: vi.fn(), onRollback });
-    book.seedState('T', 'busy');
-    book.rollbackState('T', 'idle', undefined, 'server-rejected');
-    book.rollbackState('T', 'idle', undefined, 'server-rejected');
-    expect(onRollback).toHaveBeenCalledTimes(1);
-    expect(onRollback).toHaveBeenCalledWith({ traitName: 'T', from: 'busy', to: 'idle', cause: 'server-rejected' });
   });
 });

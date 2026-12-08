@@ -684,6 +684,8 @@ export {
   DispatchModeSchema,
   type TraitDispatchMode,
   TraitDispatchModeSchema,
+  type TraitOwner,
+  TraitOwnerSchema,
   // Schemas
   TraitSchema,
   EntityFieldContractSchema,

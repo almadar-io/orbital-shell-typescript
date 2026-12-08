@@ -2030,11 +2030,6 @@
     "description": "A trait writes a frame entity ticked on the client but declares no dispatch mode, so a server step overwrites the live frame"
   },
   {
-    "code": "ORB_T_CLIENT_TICK_SERVER_EFFECT",
-    "category": "trait",
-    "description": "A tick that runs in the browser has effects that reach the server, and nothing replays a tick there"
-  },
-  {
     "code": "ORB_T_CONFIG_MISSING_REQUIRED_KEY",
     "category": "trait",
     "description": "A trait reference does not supply a config knob that the referenced trait declares as required"
@@ -2183,11 +2178,6 @@
     "code": "ORB_T_NO_INITIAL_STATE",
     "category": "trait",
     "description": "A state machine declares no states and so has no initial state"
-  },
-  {
-    "code": "ORB_T_OPTIMISTIC_TRAIT_SERVER_ONLY",
-    "category": "trait",
-    "description": "An optimistic trait whose every transition effect is server work runs in the browser and then posts what the host already ran, so each step happens twice"
   },
   {
     "code": "ORB_T_REBIND_MISSING_FIELDS",

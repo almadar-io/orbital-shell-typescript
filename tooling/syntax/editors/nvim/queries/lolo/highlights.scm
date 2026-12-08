@@ -575,6 +575,7 @@
     "program/step"
     "program/tick"
     "program/validate"
+    "row/fits"
     "row/matches"
     "rsa-pss/sign"
     "rsa-pss/verify"

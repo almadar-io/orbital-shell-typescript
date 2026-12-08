@@ -889,7 +889,7 @@ export type OrbitalRefTraitOverride = {
   /** Replaces the trait's whole `listens` array. */
   listens?: readonly TraitEventListener[];
   emitsScope?: EventScope;
-  /** `Up [client|optimistic|server]`: replaces the imported trait's declared dispatch mode. */
+  /** `Up [client|server]`: replaces the imported trait's declared dispatch mode. */
   dispatch?: TraitDispatchMode;
 };
 
