@@ -7,7 +7,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OrbitalDefinition, OrbitalSchema } from '@almadar/core';
 import type { Crumb, HostCredential } from '@almadar/core/kernel-wire';
+import { createLogger } from '@almadar/logger';
 import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
+
+const log = createLogger('almadar:ui:port-navigation');
 
 export interface PortNavigationOptions {
   /** The program (its schema, or its orbitals): a new one is a new kernel and port, so navigation starts again. */
@@ -69,6 +72,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   const shownPath = useRef<string | undefined>(undefined);
   const follow = useCallback((opened: Opened) => {
     void opened.page.then((page) => {
+      log.debug('follow:page', { path: page?.path ?? null, page: page?.page ?? null });
       if (page === undefined) return;
       if (page.hostSignIn) {
         const returnTo = page.params.returnTo;

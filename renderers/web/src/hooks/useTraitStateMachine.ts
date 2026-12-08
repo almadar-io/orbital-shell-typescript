@@ -444,8 +444,12 @@ export function useTraitStateMachine(
   const opened = options.opened;
   const paintedOpened = useRef<Opened | undefined>(undefined);
   useEffect(() => {
-    if (circuit.status !== 'ready' || opened === undefined || paintedOpened.current === opened) return;
+    if (circuit.status !== 'ready' || opened === undefined || paintedOpened.current === opened) {
+      stateLog.debug('mount:skip', { circuit: circuit.status, opened: opened !== undefined, same: paintedOpened.current === opened });
+      return;
+    }
     paintedOpened.current = opened;
+    stateLog.debug('mount:start', { route: circuit.page.route ?? null, seeds: circuit.page.mounts.length, active: activeTraitNamesRef.current.size });
     const route = circuit.page.route;
     const seeds = circuit.page.mounts;
     const settled = (): void => {

@@ -36,6 +36,8 @@ import { kvHostAction, registerHostKv } from './host-actions';
 import { PortDriver, trapGuarded, type InputOut, type InputSink, type PortHost } from './kernel-port';
 
 const log = createLogger('almadar:ui:kernel-client');
+const paintsOf = (r: EventResponse): string => (r.clientEffectsByTrait ?? []).map((e) => `${e.traitName ?? ''}.${e.event ?? ''}`).join(',');
+const statesOf = (r: EventResponse): string => Object.entries(r.states).map(([t, st]) => `${t}=${st}`).join(',');
 
 /** Reports every rejection a dispatch response carried, so a cascade the kernel cut is never silent. */
 export function reportRejections(rejections: readonly TransitionRejection[]): void {
@@ -149,8 +151,10 @@ function openedRecorder(): { sink: InputSink; opened: Opened } {
   const sink: InputSink = (out) => {
     if (out.kind === 'page') {
       shown = out;
+      log.debug('opened:page', { input: out.input, path: out.path });
       return;
     }
+    log.debug('opened:out', { kind: out.kind, input: out.input, attached: live !== undefined, held: held.length });
     if (!settled && (out.kind === 'mounted' || out.kind === 'done' || out.kind === 'failed')) {
       settled = true;
       settle(shown);
@@ -163,6 +167,7 @@ function openedRecorder(): { sink: InputSink; opened: Opened } {
     opened: {
       page,
       attach: (next) => {
+        log.debug('opened:attach', { held: held.length });
         live = next;
         for (const out of held.splice(0)) next(out);
       },
@@ -407,6 +412,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       },
       driver: new PortDriver(opts.onTrap === undefined ? k : trapGuarded(k, opts.onTrap), host(), (text) => readAnswer<ClientOut[]>(k, text), {
         unclaimed: (out) => {
+          log.debug('port:unclaimed', { kind: out.kind, input: out.input, ...(out.kind === 'folded' ? { paints: paintsOf(out.response), states: statesOf(out.response) } : {}) });
           if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
         },
         drained: () => publishTrace(k),
@@ -438,6 +444,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       return;
     }
     if (responses.length === 0) return;
+    for (const response of responses) log.debug('frame:paint', { kind: out.kind, paints: paintsOf(response), states: statesOf(response) });
     for (const response of responses) shared.paint(response);
     const outcomes = responses.map((response): ClientKernelOutcome => ({ response, mode }));
     for (const onFrame of shared.framePainters) onFrame(outcomes);
@@ -454,11 +461,13 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         return;
       }
       if (out.kind === 'folded') {
+        log.debug('feed:folded', { paints: paintsOf(out.response), states: statesOf(out.response) });
         shared.paint(out.response);
         painted.push(out.response);
         return;
       }
       if (out.kind !== 'done') return;
+      for (const response of out.responses) log.debug('feed:done', { paints: paintsOf(response), states: statesOf(response) });
       for (const response of out.responses) shared.paint(response);
       painted.push(...out.responses);
       reportRejections(out.rejections);
@@ -563,6 +572,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           shared.store.awaiting.begin(out.awaiting);
         } else if (out.kind === 'folded') {
           folds += 1;
+          log.debug('mount:folded', { input: out.input, paints: paintsOf(out.response), states: statesOf(out.response) });
           shared.paint(out.response);
           served.push(out.response);
           hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
@@ -615,6 +625,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           ...(request.payload !== undefined ? { payload: request.payload } : {}),
         }, (out) => {
           if (out.kind === 'local') {
+            for (const response of out.responses) log.debug('dispatch:local', { trait: traitName, event: request.event, paints: paintsOf(response), states: statesOf(response) });
             for (const response of out.responses) shared.paint(response);
             painted.push(...out.responses);
             awaiting = out.awaiting;
@@ -625,6 +636,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
             awaiting = [...awaiting, ...out.awaiting];
             shared.store.awaiting.begin(out.awaiting);
           } else if (out.kind === 'folded') {
+            log.debug('dispatch:folded', { input: out.input, trait: traitName, paints: paintsOf(out.response), states: statesOf(out.response) });
             shared.paint(out.response);
             served.push(out.response);
             hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);

@@ -337,6 +337,7 @@ export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navi
     () => new Map((paints ?? []).flatMap((paint) => (typeof paint.orbital === 'string' ? [[paint.trait, paint.orbital] as const] : []))),
     [paints],
   );
+  log.debug('render', { guest, split: program !== undefined && leg !== undefined, paints: (paints ?? []).length });
   if (program !== undefined && leg !== undefined) {
     return (
       <Box data-guest-frame="" fullWidth fullHeight className="relative" style={{ contain: 'layout' }}>
