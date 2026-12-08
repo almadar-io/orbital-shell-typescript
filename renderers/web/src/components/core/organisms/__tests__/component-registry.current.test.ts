@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import mapping from '../../../../../../../core/src/patterns/component-mapping.json';
+import mapping from '@almadar/core/patterns/component-mapping.json';
 import { COMPONENT_REGISTRY } from '../component-registry.generated';
 import { AlertPattern, ButtonPattern, IconButtonPattern, LabelPattern } from '../ComponentPatterns';
 

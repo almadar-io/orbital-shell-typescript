@@ -60,6 +60,8 @@ export {
   type KernelEvaluator,
   type KernelEvaluatorExports,
   type LanguagePackWire,
+  type RowActionBindingsWire,
+  type RowActionOutcomeWire,
 } from './src/kernel-evaluator';
 export {
   accessDeniedMessage,

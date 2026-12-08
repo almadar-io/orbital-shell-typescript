@@ -129,7 +129,12 @@ export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": 
 /**
  * The trails kept from [`ClientOut::KeepTrails`]: taken only while no page has opened.
  */
-trails?: { [key in string]: Array<TrailEntry> }, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "navigate", path: string, params?: EventPayload, crumb?: string, 
+trails?: { [key in string]: Array<TrailEntry> }, 
+/**
+ * Why the host could not read its kept store, raw. The kernel starts with nothing kept from it and answers
+ * the input failed, naming the reason, so an unreadable store is never read as an empty one.
+ */
+unread?: string, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "navigate", path: string, params?: EventPayload, crumb?: string, 
 /**
  * Rewrite the address in place (EXEC-ENDPOINT-7): on the open page it keeps the page mounted. A `path` starting
  * with `?` is the open page's own path with that query.

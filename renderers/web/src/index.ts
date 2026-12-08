@@ -20,7 +20,6 @@ export * from '@almadar/shell-runtime/service/default-call-service';
 export { AwaitingRegistry } from '@almadar/shell-runtime/client/awaiting';
 export { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 export { dispatchInbound } from '@almadar/shell-runtime/client/inbound-dispatch';
-export { DEFAULT_THEME_KEY, inlineNavItems, appNavItems, sigilThemeKey } from '@almadar/shell-runtime/client/render-sigils';
 export { type TraitState, type TransitionObserver, type RollbackCause } from '@almadar/shell-runtime/client/trait-types';
 export { findInitialState, createInitialTraitState, StateBook } from '@almadar/shell-runtime/client/state-book';
 export { type TraitSnapshot, type CircuitStore, type FrameOutcome, createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';

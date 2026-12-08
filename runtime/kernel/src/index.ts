@@ -5,7 +5,6 @@ export * from './client/circuit-store.js';
 export * from './client/client-kernel.js';
 export * from './client/inbound-dispatch.js';
 export * from './client/local-fold.js';
-export * from './client/render-sigils.js';
 export * from './client/state-book.js';
 export * from './client/trait-mount-error.js';
 export * from './client/trait-types.js';

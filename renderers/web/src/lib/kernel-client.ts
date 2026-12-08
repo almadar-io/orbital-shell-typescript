@@ -487,10 +487,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     if (kvPorts !== undefined) {
       // The kernel asks only what the asking orbital's `kv` grant covers (EXEC-DIST-13), so the store answers every ask it is handed.
       registerHostKv(kvHostAction(kvPorts.page));
-      const kept = await readKept(kvPorts.page, kvPorts.session).catch((err: Error) => {
-        log.warn('kept-read-failed', { error: err.message });
-        return {};
-      });
+      // An unreadable store is the kernel's to decide, so it goes in raw, never as nothing kept.
+      const kept = await readKept(kvPorts.page, kvPorts.session).catch((err: Error) => ({ unread: err.message }));
       shared.driver.send({ kind: 'kept', ...kept });
     }
     if (gpu !== undefined) {

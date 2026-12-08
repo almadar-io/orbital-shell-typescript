@@ -62,6 +62,9 @@ export interface KernelEvaluatorExports {
   scopeRows(bindingsJson: string, rowsJson: string, policyJson: string, filterJson: string, entityType: string): string;
   checkMutationAccess(operation: string, bindingsJson: string, rowJson: string, policyJson: string, entityType: string): string;
   resolveRowBinding(term: string, bindingsJson: string): string;
+  rowActionsShown(actionsJson: string, rowJson: string, bindingsJson: string): string;
+  rowActionPayload(actionJson: string, rowJson: string, bindingsJson: string): string;
+  rowActionRoute(destinationJson: string, rowJson: string, bindingsJson: string): string;
   eventWires(schemaJson: string): string;
   validatePacks(packsJson: string): void;
   refusalOfAnswer(status: number, body: string): string;
@@ -122,6 +125,12 @@ export interface KernelEvaluator {
   checkMutation(operation: MutationOpWire, bindings: EvalContextWire, row: EntityRow, policy: SExpr | undefined, entityType: string): MutationVerdictWire;
   /** What a `@user`/`@payload`/`@config`/`@now` term folds to for a row predicate. */
   resolveRowBinding(term: string, bindings: EvalContextWire): RowBindingWire;
+  /** Whether each row action is drawn for `row` (its `when`), in order; a failing or non-boolean `when` hides it. */
+  rowActionsShown(actions: readonly JsonValue[], row: JsonValue, bindings: RowActionBindingsWire): boolean[];
+  /** The event payload `action` sends for `row`: `{ id, row }` plus its declared `payload`, or why it cannot be built. */
+  rowActionPayload(action: JsonValue, row: JsonValue, bindings: RowActionBindingsWire): RowActionOutcomeWire<EventPayload>;
+  /** The route a declared destination resolves to for `row`, or why it does not. */
+  rowActionRoute(destination: JsonValue, row: JsonValue, bindings: RowActionBindingsWire): RowActionOutcomeWire<string>;
   /** Every emitter-to-listener delivery between two different traits of the program, in schema order, by the source rule the kernel delivers by. */
   eventWires(schema: OrbitalSchema): EventWire[];
   /** The kernel's verdict on a set of language packs: returns when every pack loads, else throws the refusal naming each pack, section and word. */
@@ -141,6 +150,16 @@ export interface KernelEvaluator {
   skinTriangleAffine(srcJson: string, dstJson: string): string;
   skinVertexBounds(pointsJson: string): string;
 }
+
+/** What a row action's lambda may read besides its row; an absent `user` is the anonymous viewer. */
+export interface RowActionBindingsWire {
+  user?: JsonValue;
+  entity?: JsonValue;
+  config?: JsonValue;
+}
+
+/** The kernel's answer for one row action: its value, or the evaluator's message. */
+export type RowActionOutcomeWire<T> = { kind: 'value'; value: T } | { kind: 'error'; message: string };
 
 /** One language pack as the kernel's pack check reads it: a label for the refusal and the pack's vocabulary. */
 export interface LanguagePackWire {
@@ -206,6 +225,15 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     },
     resolveRowBinding(term, bindings) {
       return JSON.parse(kernel.resolveRowBinding(term, JSON.stringify(bindings))) as RowBindingWire;
+    },
+    rowActionsShown(actions, row, bindings) {
+      return JSON.parse(kernel.rowActionsShown(JSON.stringify(actions), JSON.stringify(row), JSON.stringify(bindings))) as boolean[];
+    },
+    rowActionPayload(action, row, bindings) {
+      return JSON.parse(kernel.rowActionPayload(JSON.stringify(action), JSON.stringify(row), JSON.stringify(bindings))) as RowActionOutcomeWire<EventPayload>;
+    },
+    rowActionRoute(destination, row, bindings) {
+      return JSON.parse(kernel.rowActionRoute(JSON.stringify(destination), JSON.stringify(row), JSON.stringify(bindings))) as RowActionOutcomeWire<string>;
     },
     eventWires(schema) {
       return JSON.parse(kernel.eventWires(JSON.stringify(schema))) as EventWire[];
@@ -317,6 +345,9 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     checkMutationAccess: (operation, bindings, row, policy, entityType) =>
       kernel().checkMutationAccess(operation, bindings, row, policy, entityType),
     resolveRowBinding: (term, bindings) => kernel().resolveRowBinding(term, bindings),
+    rowActionsShown: (actions, row, bindings) => kernel().rowActionsShown(actions, row, bindings),
+    rowActionPayload: (action, row, bindings) => kernel().rowActionPayload(action, row, bindings),
+    rowActionRoute: (destination, row, bindings) => kernel().rowActionRoute(destination, row, bindings),
     eventWires: (schemaJson) => kernel().eventWires(schemaJson),
     validatePacks: (packsJson) => kernel().validatePacks(packsJson),
     refusalOfAnswer: (status, body) => kernel().refusalOfAnswer(status, body),

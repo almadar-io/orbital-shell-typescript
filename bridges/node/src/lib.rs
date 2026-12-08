@@ -1018,6 +1018,21 @@ pub fn resolve_row_binding(term: String, bindings_json: String) -> napi::Result<
     api::resolve_row_binding(&term, &bindings_json).map_err(js)
 }
 
+#[napi]
+pub fn row_actions_shown(actions_json: String, row_json: String, bindings_json: String) -> napi::Result<String> {
+    api::row_actions_shown(&actions_json, &row_json, &bindings_json).map_err(js)
+}
+
+#[napi]
+pub fn row_action_payload(action_json: String, row_json: String, bindings_json: String) -> napi::Result<String> {
+    api::row_action_payload(&action_json, &row_json, &bindings_json).map_err(js)
+}
+
+#[napi]
+pub fn row_action_route(destination_json: String, row_json: String, bindings_json: String) -> napi::Result<String> {
+    api::row_action_route(&destination_json, &row_json, &bindings_json).map_err(js)
+}
+
 use orbital_wasm::MemoryStoreApi;
 
 #[derive(Default)]

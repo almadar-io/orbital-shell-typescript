@@ -20,7 +20,12 @@ export async function persistedMemory(kernel: KernelModule, database: BrowserDat
     const store = stores[entity.name];
     if (store === undefined) throw new Error(`persistedMemory: the kernel names no browser store for ${entity.name}`);
     if (firstVisit) {
-      for (const row of instancesForLocale(entity, locale)) await database.create(store, row);
+      for (const row of instancesForLocale(entity, locale)) {
+        const { id } = await memory.create(store, row);
+        const kept = await memory.getById(store, id);
+        if (kept === null) throw new Error(`persistedMemory: the kernel kept no ${store} row ${id} it created`);
+        await database.create(store, kept);
+      }
     }
     for (const row of await database.list(store)) {
       await memory.writeWhere({ kind: 'upsert', entityType: store, data: row });
