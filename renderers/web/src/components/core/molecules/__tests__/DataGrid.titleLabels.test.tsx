@@ -8,7 +8,7 @@ import { DataGrid, type DataGridField } from '../DataGrid';
 import { EventBusProvider } from '../../../../core';
 
 const wrap = (fields: readonly DataGridField[], rows: ReadonlyArray<Record<string, string>>) =>
-  render(<EventBusProvider debug={false}><DataGrid entity={rows} fields={fields} cols={1} /></EventBusProvider>);
+  render(<EventBusProvider debug={false}><DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={1} /></EventBusProvider>);
 
 describe('DataGrid title labels', () => {
   it('shows the label of a stored title value', () => {

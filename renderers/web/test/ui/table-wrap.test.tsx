@@ -11,7 +11,7 @@ describe('TableView wrap columns', () => {
   it('a wrap column shows its whole text on as many lines as it needs, never cut', () => {
     render(
       <EventBusProvider debug={false}>
-        <TableView entity={rows} columns={[{ key: 'shop', header: 'Shop' }, { key: 'reason', header: 'Reason', wrap: true }]} />
+        <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'shop', header: 'Shop' }, { key: 'reason', header: 'Reason', wrap: true }]} />
       </EventBusProvider>,
     );
     const cell = screen.getByText(reason);
@@ -23,7 +23,7 @@ describe('TableView wrap columns', () => {
   it('control: a column without wrap keeps the one-line truncated cell', () => {
     render(
       <EventBusProvider debug={false}>
-        <TableView entity={rows} columns={[{ key: 'shop', header: 'Shop' }, { key: 'reason', header: 'Reason' }]} />
+        <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'shop', header: 'Shop' }, { key: 'reason', header: 'Reason' }]} />
       </EventBusProvider>,
     );
     expect(screen.getByText(reason).className).toContain('truncate');

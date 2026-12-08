@@ -22,7 +22,7 @@ describe('G-ORBITAL-SHELL-TYPESCRIPT-108 red: DataList paints rows as the kernel
   it('paints rows in the order the program handed them', () => {
     const { container } = render(
       <EventBusProvider debug={false}>
-        <DataList entity={kernelOrdered} fields={fields} />
+        <DataList itemClickEvent="ROW_OPENED" entity={kernelOrdered} fields={fields} />
       </EventBusProvider>,
     );
     expect(paintedTitles(container)).toEqual(['Charlie', 'Alpha', 'Bravo']);
@@ -31,7 +31,7 @@ describe('G-ORBITAL-SHELL-TYPESCRIPT-108 red: DataList paints rows as the kernel
   it.fails('does not regroup rows by a groupBy prop', () => {
     const { container } = render(
       <EventBusProvider debug={false}>
-        <DataList entity={kernelOrdered} fields={fields} groupBy="kind" />
+        <DataList itemClickEvent="ROW_OPENED" entity={kernelOrdered} fields={fields} groupBy="kind" />
       </EventBusProvider>,
     );
     expect(paintedTitles(container)).toEqual(['Charlie', 'Alpha', 'Bravo']);

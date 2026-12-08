@@ -27,13 +27,13 @@ const rows = [
 
 describe('TableView relation columns', () => {
   it('renders the raw foreign id when no relationsData is supplied', () => {
-    renderWithProvider(<TableView entity={rows} columns={columns} />);
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
     expect(screen.getByText('staff-42')).toBeInTheDocument();
   });
 
   it('renders the related row label when relationsData resolves the column', () => {
     renderWithProvider(
-      <TableView
+      <TableView itemClickEvent="ROW_OPENED"
         entity={rows}
         columns={columns}
         relationsData={{ interviewerName: [{ value: 'staff-42', label: 'Sam Staff' }] }}
@@ -45,7 +45,7 @@ describe('TableView relation columns', () => {
 
   it('renders a hydrated relation row by its id when no relationsData declares its label', () => {
     renderWithProvider(
-      <TableView
+      <TableView itemClickEvent="ROW_OPENED"
         entity={[{ id: '1', title: 'Jane Doe', interviewerName: { id: 'staff-42', name: 'Sam Staff' } }]}
         columns={columns}
       />,
@@ -59,7 +59,7 @@ describe('TableView relation columns', () => {
       { key: 'interviewerName', field: 'interviewerName', header: 'Interviewer', format: 'badge' },
     ];
     renderWithProvider(
-      <TableView
+      <TableView itemClickEvent="ROW_OPENED"
         entity={rows}
         columns={badgeColumns}
         relationsData={{ interviewerName: [{ value: 'staff-42', label: 'Sam Staff' }] }}
@@ -79,29 +79,29 @@ describe('TableView narrow (stacked) layout — G-CROSS-019', () => {
   const data = [{ id: 'r1', path: '/orders', method: 'GET', owner: 'Isle Zenith' }];
 
   it('is its own size container, so rows respond to the table width, not the viewport', () => {
-    const { container } = renderWithProvider(<TableView entity={data} columns={cols} />);
+    const { container } = renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={data} columns={cols} />);
     expect(container.querySelector('[role="table"]')?.className).toContain('@container/table');
   });
 
   it('labels every non-title cell with its column for the stacked view', () => {
-    renderWithProvider(<TableView entity={data} columns={cols} />);
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={data} columns={cols} />);
     const cells = screen.getAllByRole('cell');
     const labels = cells.map((c) => c.querySelector('[data-stacked-label]')?.textContent ?? null);
     expect(labels).toEqual([null, 'Method', 'Owner']);
   });
 
   it('control: the column header row still carries every label for the wide view', () => {
-    renderWithProvider(<TableView entity={data} columns={cols} />);
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={data} columns={cols} />);
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Path', 'Method', 'Owner']);
   });
 
   it('edge: a single-column table has no stacked labels at all', () => {
-    renderWithProvider(<TableView entity={data} columns={[cols[0]]} />);
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={data} columns={[cols[0]]} />);
     expect(document.querySelectorAll('[data-stacked-label]')).toHaveLength(0);
   });
 
   it('edge: a render-prop row keeps its own layout and gets no stacked labels', () => {
-    renderWithProvider(<TableView entity={data} columns={cols}>{(row) => <span>{String(row.path)}</span>}</TableView>);
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={data} columns={cols}>{(row) => <span>{String(row.path)}</span>}</TableView>);
     expect(document.querySelectorAll('[data-stacked-label]')).toHaveLength(0);
     expect(screen.getByText('/orders')).toBeTruthy();
   });
@@ -114,9 +114,9 @@ describe('TableView ARIA table structure', () => {
 
   it('an empty, loading or failed table keeps its status inside a row and cell', () => {
     for (const ui of [
-      <TableView entity={[]} columns={columns} />,
-      <TableView entity={[]} columns={columns} isLoading />,
-      <TableView entity={[]} columns={columns} error={new Error('boom')} />,
+      <TableView itemClickEvent="ROW_OPENED" entity={[]} columns={columns} />,
+      <TableView itemClickEvent="ROW_OPENED" entity={[]} columns={columns} isLoading />,
+      <TableView itemClickEvent="ROW_OPENED" entity={[]} columns={columns} error={new Error('boom')} />,
     ]) {
       const { container, unmount } = renderWithProvider(ui);
       expect(rowgroupsHoldRows(container)).toBe(true);
@@ -125,7 +125,7 @@ describe('TableView ARIA table structure', () => {
   });
 
   it('control: a populated table already holds rows of cells', () => {
-    const { container } = renderWithProvider(<TableView entity={rows} columns={columns} />);
+    const { container } = renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
     expect(rowgroupsHoldRows(container)).toBe(true);
   });
 });

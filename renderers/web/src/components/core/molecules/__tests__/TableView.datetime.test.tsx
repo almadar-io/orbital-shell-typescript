@@ -13,12 +13,12 @@ const rows = [{ id: 'a1', when: '2026-11-30T14:05:00.000Z' }];
 
 describe('TableView datetime column', () => {
   it('shows the time of day', () => {
-    const { container } = render(<EventBusProvider debug={false}><TableView entity={rows} columns={[{ key: 'when', field: 'when', header: 'When', format: 'datetime' }]} /></EventBusProvider>);
+    const { container } = render(<EventBusProvider debug={false}><TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'when', field: 'when', header: 'When', format: 'datetime' }]} /></EventBusProvider>);
     expect(container.textContent ?? '').toMatch(/\d{1,2}[:.]\d{2}/);
   });
 
   it('control: a date column shows no time', () => {
-    const { container } = render(<EventBusProvider debug={false}><TableView entity={rows} columns={[{ key: 'when', field: 'when', header: 'When', format: 'date' }]} /></EventBusProvider>);
+    const { container } = render(<EventBusProvider debug={false}><TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'when', field: 'when', header: 'When', format: 'date' }]} /></EventBusProvider>);
     expect(container.textContent ?? '').not.toMatch(/\d{1,2}:\d{2}/);
   });
 });

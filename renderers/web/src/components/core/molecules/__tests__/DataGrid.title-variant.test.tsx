@@ -12,7 +12,7 @@ import { EventBusProvider } from '../../../../core';
 const wrap = (ui: React.ReactElement) => render(<EventBusProvider debug={false}>{ui}</EventBusProvider>);
 const rows = [{ id: 'c1', title: 'Thermodynamics' }];
 const titleTag = (fields: readonly DataGridField[], list: boolean): string => {
-  wrap(list ? <DataList entity={rows} fields={fields} /> : <DataGrid entity={rows} fields={fields} cols={3} />);
+  wrap(list ? <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} /> : <DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={3} />);
   return screen.getByText('Thermodynamics').tagName.toLowerCase();
 };
 

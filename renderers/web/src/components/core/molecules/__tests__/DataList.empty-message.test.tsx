@@ -11,7 +11,7 @@ import { EventBusProvider } from '../../../../core';
 const fields: readonly DataListField[] = [{ name: 'label', variant: 'h4' }];
 
 function mount(props: Partial<React.ComponentProps<typeof DataList>>): ReturnType<typeof render> {
-  return render(<DataList entity={[]} fields={fields} {...props} />, {
+  return render(<DataList entity={[]} fields={fields} itemClickEvent="ROW_OPENED" {...props} />, {
     wrapper: ({ children }) => <EventBusProvider>{children}</EventBusProvider>,
   });
 }

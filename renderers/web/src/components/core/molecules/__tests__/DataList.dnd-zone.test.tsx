@@ -16,7 +16,7 @@ const rowsOf = () => [
 
 const board = (rows: ReturnType<typeof rowsOf>, accepts?: string) => (
   <EventBusProvider debug={false}>
-    <DataList entity={rows} fields={fields} accepts={accepts} dragGroup={accepts ? 'applied' : undefined} dropEvent={accepts ? 'MOVE_CARD' : undefined} />
+    <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} accepts={accepts} dragGroup={accepts ? 'applied' : undefined} dropEvent={accepts ? 'MOVE_CARD' : undefined} />
   </EventBusProvider>
 );
 
@@ -37,7 +37,7 @@ describe('DataList drop zone', () => {
   it('puts the drag attributes on one handle per sortable item and none on the item wrapper', () => {
     const { getAllByTestId } = render(
       <EventBusProvider debug={false}>
-        <DataList entity={rowsOf()} fields={fields} sortable reorderEvent="REORDER" />
+        <DataList itemClickEvent="ROW_OPENED" entity={rowsOf()} fields={fields} sortable reorderEvent="REORDER" />
       </EventBusProvider>,
     );
     const handles = getAllByTestId('dnd-drag-handle');

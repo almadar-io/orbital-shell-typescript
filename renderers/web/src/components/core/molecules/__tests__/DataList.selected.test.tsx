@@ -11,7 +11,7 @@ const selected = (container: HTMLElement): string[] =>
 
 describe('DataList selectedId', () => {
   it('marks the row whose id is selectedId as the current one, and only that row', () => {
-    const { container } = render(<EventBusProvider debug={false}><DataList entity={rows} fields={fields} selectedId="b" /></EventBusProvider>);
+    const { container } = render(<EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} selectedId="b" /></EventBusProvider>);
     expect(selected(container)).toEqual(['b']);
     expect(container.querySelector('[data-entity-id="b"]')?.hasAttribute('data-selected')).toBe(true);
     expect(container.querySelector('[data-entity-id="a"]')?.hasAttribute('data-selected')).toBe(false);
@@ -20,16 +20,16 @@ describe('DataList selectedId', () => {
   it('marks the selected row of a list drawn by renderItem too', () => {
     const { container } = render(
       <EventBusProvider debug={false}>
-        <DataList entity={rows} selectedId="a" renderItem={(row) => <span>{String(row.title)}</span>} />
+        <DataList itemClickEvent="ROW_OPENED" entity={rows} selectedId="a" renderItem={(row) => <span>{String(row.title)}</span>} />
       </EventBusProvider>,
     );
     expect(selected(container)).toEqual(['a']);
   });
 
   it('control: no row is current without selectedId, or when no row has that id', () => {
-    const none = render(<EventBusProvider debug={false}><DataList entity={rows} fields={fields} /></EventBusProvider>);
+    const none = render(<EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} /></EventBusProvider>);
     expect(selected(none.container)).toEqual([]);
-    const other = render(<EventBusProvider debug={false}><DataList entity={rows} fields={fields} selectedId="zz" /></EventBusProvider>);
+    const other = render(<EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} selectedId="zz" /></EventBusProvider>);
     expect(selected(other.container)).toEqual([]);
   });
 });
@@ -47,7 +47,7 @@ describe('DataList scrollToSelected', () => {
     Element.prototype.scrollIntoView = original;
   });
   const list = (props: { selectedId?: string; scrollToSelected?: boolean; variant?: 'message' }) => (
-    <EventBusProvider debug={false}><DataList entity={rows} fields={fields} {...props} /></EventBusProvider>
+    <EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} {...props} /></EventBusProvider>
   );
 
   it('scrolls the selected row into view (nearest) and again when selectedId changes', () => {

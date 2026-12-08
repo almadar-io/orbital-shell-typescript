@@ -13,7 +13,7 @@ import { EventBusProvider } from '../../../../core';
 const rows: EntityRow[] = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }];
 const grid = (cols: 2 | 3 | 4) => render(
   <EventBusProvider debug={false}>
-    <DataGrid entity={rows} cols={cols} renderItem={(item) => <span>{String(item.title)}</span>} />
+    <DataGrid itemClickEvent="ROW_OPENED" entity={rows} cols={cols} renderItem={(item) => <span>{String(item.title)}</span>} />
   </EventBusProvider>,
 );
 

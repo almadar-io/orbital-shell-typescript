@@ -25,7 +25,7 @@ describe('DataGrid renderItem prop', () => {
   it('renders each row via a function passed as the renderItem prop', () => {
     render(
       <EventBusProvider>
-        <DataGrid
+        <DataGrid itemClickEvent="ROW_OPENED"
           entity={ROWS}
           renderItem={(item) => <div data-testid="grid-card">{String(item.title)}</div>}
         />
@@ -41,7 +41,7 @@ describe('DataList renderItem prop', () => {
   it('renders each row via a function passed as the renderItem prop', () => {
     render(
       <EventBusProvider>
-        <DataList
+        <DataList itemClickEvent="ROW_OPENED"
           entity={ROWS}
           renderItem={(item) => <div data-testid="list-card">{String(item.title)}</div>}
         />

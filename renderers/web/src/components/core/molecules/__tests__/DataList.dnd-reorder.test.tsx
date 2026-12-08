@@ -70,7 +70,7 @@ function mount(props: { positionEvent?: string }): BusEvent[] {
   render(
     <EventBusProvider>
       <Listener events={events} />
-      <DataList
+      <DataList itemClickEvent="ROW_OPENED"
         entity={rows}
         fields={[{ name: 'title' }]}
         sortable

@@ -24,7 +24,7 @@ describe('DataList feed variant', () => {
       row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z'),
       row('b', 'u1', 'Ana Novak', '2026-11-24T09:03:00Z'),
     ];
-    const { container } = withBus(<DataList entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
+    const { container } = withBus(<DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
     expect(screen.getAllByText('Ana Novak')).toHaveLength(1);
     expect(container.querySelectorAll('[data-feed-continuation]')).toHaveLength(1);
   });
@@ -34,7 +34,7 @@ describe('DataList feed variant', () => {
       row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z'),
       row('b', 'u1', 'Ana Novak', '2026-11-24T09:30:00Z'),
     ];
-    const { container } = withBus(<DataList entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
+    const { container } = withBus(<DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
     expect(container.querySelectorAll('[data-feed-continuation]')).toHaveLength(0);
   });
 
@@ -43,13 +43,13 @@ describe('DataList feed variant', () => {
       row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z'),
       row('b', 'u2', 'Bor Kranjc', '2026-11-24T09:01:00Z'),
     ];
-    const { container } = withBus(<DataList entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
+    const { container } = withBus(<DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
     expect(container.querySelectorAll('[data-feed-continuation]')).toHaveLength(0);
   });
 
   it('never right-aligns the viewer’s own rows', () => {
     const rows = [row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z')];
-    const { container } = withBus(<DataList entity={rows} variant="feed" fields={fields} senderField="sender" currentUser="u1" />);
+    const { container } = withBus(<DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={fields} senderField="sender" currentUser="u1" />);
     const el = container.querySelector('[data-entity-row]');
     expect(el?.className).not.toContain('justify-end');
   });
@@ -68,7 +68,7 @@ describe('DataList feed variant', () => {
     withBus(
       <>
         <Probe />
-        <DataList entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" replyCountField="replyCount" repliersField="repliers" replyEvent="OPEN_THREAD" />
+        <DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" replyCountField="replyCount" repliersField="repliers" replyEvent="OPEN_THREAD" />
       </>,
     );
     const lines = screen.getAllByTestId('feed-replies');
@@ -79,12 +79,12 @@ describe('DataList feed variant', () => {
 
   it('renders row actions as labelled icon buttons', () => {
     const rows = [row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z')];
-    withBus(<DataList entity={rows} variant="feed" fields={fields} senderField="sender" itemActions={[{ label: 'Reply in thread', event: 'REPLY', icon: 'message-square' }]} />);
+    withBus(<DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={fields} senderField="sender" itemActions={[{ label: 'Reply in thread', event: 'REPLY', icon: 'message-square' }]} />);
     expect(screen.getAllByRole('button', { name: 'Reply in thread' }).length).toBeGreaterThan(0);
   });
   it('fits the avatar to its gutter and sets the body at the name size, as a team chat row reads', () => {
     const rows = [row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z')];
-    const { container } = withBus(<DataList entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
+    const { container } = withBus(<DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={fields} senderField="sender" senderLabelField="senderName" />);
     const gutter = container.querySelector('[data-entity-row] > div');
     expect(gutter?.className).toContain('w-9');
     expect(gutter?.querySelector('.w-9.h-9')).not.toBeNull();
@@ -97,7 +97,7 @@ describe('DataList feed variant', () => {
       row('a', 'u1', 'Ana Novak', '2026-11-24T09:00:00Z', { reactions: '👍 2' }),
       row('b', 'u2', 'Luka Kovač', '2026-11-24T10:00:00Z', { reactions: '' }),
     ];
-    withBus(<DataList entity={rows} variant="feed" fields={withCaption} senderField="sender" senderLabelField="senderName" />);
+    withBus(<DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={withCaption} senderField="sender" senderLabelField="senderName" />);
     expect(screen.getByText('👍 2').className).toContain('rounded-full');
     expect(screen.getAllByText(/👍/)).toHaveLength(1);
   });
@@ -109,7 +109,7 @@ describe('DataList feed field hrefField', () => {
     render(
       <EventBusProvider>
         <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={(url) => { urls.push(url); }}>
-          <DataList entity={rows} variant="feed" fields={fieldDefs} senderField="sender" senderLabelField="senderName" />
+          <DataList itemClickEvent="ROW_OPENED" entity={rows} variant="feed" fields={fieldDefs} senderField="sender" senderLabelField="senderName" />
         </NavStackProvider>
       </EventBusProvider>,
     );

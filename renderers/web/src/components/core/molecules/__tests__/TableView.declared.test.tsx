@@ -27,7 +27,7 @@ describe('TableView badge colour', () => {
       { key: 'name', header: 'Name' },
       { key: 'status', header: 'Status', format: 'badge', colorMap: { failed: 'success' } },
     ];
-    wrap(<TableView entity={rows} columns={columns} />);
+    wrap(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
     expect(pill(/failed/i)).toContain('border-success');
   });
 
@@ -36,7 +36,7 @@ describe('TableView badge colour', () => {
       { key: 'name', header: 'Name' },
       { key: 'status', header: 'Status', format: 'badge' },
     ];
-    wrap(<TableView entity={rows} columns={columns} />);
+    wrap(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
     const cls = pill(/failed/i);
     expect(cls).not.toContain('border-error');
     expect(cls).not.toContain('border-success');
@@ -49,13 +49,13 @@ describe('TableView badge icon', () => {
     { key: 'status', header: 'Status', format: 'badge', iconMap },
   ];
   it('renders the declared iconMap icon inside the badge', () => {
-    wrap(<TableView entity={rows} columns={cols({ failed: 'x-circle' })} />);
+    wrap(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={cols({ failed: 'x-circle' })} />);
     const badge = screen.getByText(/failed/i).closest('.rounded-pill') as HTMLElement;
     expect(badge.querySelector('svg')).not.toBeNull();
   });
 
   it('control: without iconMap the badge has no icon', () => {
-    wrap(<TableView entity={rows} columns={cols()} />);
+    wrap(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={cols()} />);
     const badge = screen.getByText(/failed/i).closest('.rounded-pill') as HTMLElement;
     expect(badge.querySelector('svg')).toBeNull();
   });
@@ -79,18 +79,24 @@ describe('TableView row click', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it('control: without itemClickEvent an action never becomes the row click', () => {
-    const spy = vi.fn();
+  it('an action click emits only the action event and the row control emits only the row event', () => {
+    const actionSpy = vi.fn();
+    const rowSpy = vi.fn();
     const { container } = wrap(
       <>
-        <Listen event="UI:OPEN" spy={spy} />
-        <TableView entity={rows} columns={columns} itemActions={actions} />
+        <Listen event="UI:OPEN" spy={actionSpy} />
+        <Listen event="UI:ROW_OPENED" spy={rowSpy} />
+        <TableView entity={rows} columns={columns} itemActions={actions} itemClickEvent="ROW_OPENED" />
       </>,
     );
     const row = container.querySelector('[data-entity-row]') as HTMLElement;
-    fireEvent.click(row);
-    expect(spy).not.toHaveBeenCalled();
-    expect(row.className).not.toContain('cursor-pointer');
+    fireEvent.click(row.querySelector('[data-row-id]') as HTMLElement);
+    fireEvent.click(screen.getByText('Open'));
+    expect(actionSpy).toHaveBeenCalledTimes(1);
+    expect(rowSpy).not.toHaveBeenCalled();
+    fireEvent.click(row.querySelector('[role=cell] [role=button]:not([data-testid])') as HTMLElement);
+    expect(rowSpy).toHaveBeenCalledTimes(1);
+    expect(actionSpy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -99,7 +105,7 @@ describe('TableView title column is declared', () => {
   it('a column declared variant h4 heads the stacked card without a label', () => {
     render(
       <EventBusProvider debug={false}>
-        <TableView entity={rows} columns={[{ key: 'city', header: 'City' }, { key: 'name', header: 'Name', variant: 'h4' }]} />
+        <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'city', header: 'City' }, { key: 'name', header: 'Name', variant: 'h4' }]} />
       </EventBusProvider>,
     );
     const nameCell = screen.getByText('Acme').closest('[role="cell"]');
@@ -109,7 +115,7 @@ describe('TableView title column is declared', () => {
   it('control: the first column is not a title by position', () => {
     render(
       <EventBusProvider debug={false}>
-        <TableView entity={rows} columns={[{ key: 'city', header: 'City' }, { key: 'name', header: 'Name' }]} />
+        <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'city', header: 'City' }, { key: 'name', header: 'Name' }]} />
       </EventBusProvider>,
     );
     expect(screen.getByText('Riyadh').closest('[role="cell"]')?.querySelector('[data-stacked-label]')).not.toBeNull();

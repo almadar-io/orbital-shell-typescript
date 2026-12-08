@@ -41,7 +41,7 @@ describe('DataGrid single-column rows', () => {
       <EventBusProvider>
         <Spy />
         <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={(url) => { fired.push(url); }}>
-          <DataGrid entity={[rows[0]]} fields={fields} cols={1} itemActions={[{
+          <DataGrid itemClickEvent="ROW_OPENED" entity={[rows[0]]} fields={fields} cols={1} itemActions={[{
             label: 'Open', event: 'VIEW', navigatesTo: ['fn', 'row', ['str/concat', '/contacts/', '@row.id']], variant: 'primary',
           }]} />
         </NavStackProvider>
@@ -51,7 +51,7 @@ describe('DataGrid single-column rows', () => {
     expect(fired).toEqual(['/contacts/1']);
   });
   it('cols=1 renders one divided surface; rows carry no card chrome', () => {
-    const { container } = renderWithProvider(<DataGrid entity={rows} fields={fields} cols={1} />);
+    const { container } = renderWithProvider(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={1} />);
     expect(layoutOf(container)).toBe('rows');
     for (const name of ['Heath Keystone', 'Brook Isle']) {
       const row = rowOf(name);
@@ -61,36 +61,36 @@ describe('DataGrid single-column rows', () => {
   });
 
   it('cols=1 caps the title at h4 — a row is not a hero', () => {
-    renderWithProvider(<DataGrid entity={rows} fields={fields} cols={1} />);
+    renderWithProvider(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={1} />);
     expect(screen.getByText('Heath Keystone').tagName).toBe('H4');
   });
 
   it('control: cols=2 keeps per-item cards and the declared h3 title', () => {
-    const { container } = renderWithProvider(<DataGrid entity={rows} fields={fields} cols={2} />);
+    const { container } = renderWithProvider(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={2} />);
     expect(layoutOf(container)).toBe('cards');
     expect(rowOf('Heath Keystone').className).toMatch(/\bborder\b/);
     expect(screen.getByText('Heath Keystone').tagName).toBe('H3');
   });
 
   it('control: auto-fit (no cols) keeps cards', () => {
-    const { container } = renderWithProvider(<DataGrid entity={rows} fields={fields} />);
+    const { container } = renderWithProvider(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     expect(layoutOf(container)).toBe('cards');
   });
 
   it('edge: scrollX with cols=1 stays a card board', () => {
-    const { container } = renderWithProvider(<DataGrid entity={rows} fields={fields} cols={1} scrollX />);
+    const { container } = renderWithProvider(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={1} scrollX />);
     expect(layoutOf(container)).toBe('cards');
   });
 
   it('edge: a custom renderItem owns its chrome, so cols=1 leaves it alone', () => {
     const { container } = renderWithProvider(
-      <DataGrid entity={rows} cols={1} renderItem={(item) => <span>{String(item.name)}</span>} />,
+      <DataGrid itemClickEvent="ROW_OPENED" entity={rows} cols={1} renderItem={(item) => <span>{String(item.name)}</span>} />,
     );
     expect(layoutOf(container)).toBe('cards');
   });
 
   it('edge: imageField in rows mode renders a leading thumbnail, and rows without an image render none', () => {
-    renderWithProvider(<DataGrid entity={rows} fields={fields} cols={1} imageField="photo" />);
+    renderWithProvider(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={1} imageField="photo" />);
     const img = rowOf('Heath Keystone').querySelector('img');
     expect(img?.getAttribute('src')).toBe('https://img.test/h.png');
     expect(img?.parentElement?.className).not.toMatch(/aspect-video/);
@@ -100,7 +100,7 @@ describe('DataGrid single-column rows', () => {
 
   it('edge: row actions still render in rows mode', () => {
     renderWithProvider(
-      <DataGrid entity={rows} fields={fields} cols={1} itemActions={[{ label: 'Edit', event: 'EDIT', variant: 'primary' }]} />,
+      <DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={1} itemActions={[{ label: 'Edit', event: 'EDIT', variant: 'primary' }]} />,
     );
     expect(screen.getAllByTestId('action-EDIT')).toHaveLength(2);
   });

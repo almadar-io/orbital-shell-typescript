@@ -12,7 +12,7 @@ describe('verifier DOM contract owned by @almadar/core', () => {
   it('a DataGrid row with an item action carries the contract attributes and test id', () => {
     const fields: readonly DataGridField[] = [{ name: 'name', variant: 'h4' }];
     const { container } = wrap(
-      <DataGrid entity={[{ id: 'r1', name: 'One' }]} fields={fields} itemActions={[{ label: 'Edit', event: 'EDIT', variant: 'primary' }]} />,
+      <DataGrid itemClickEvent="ROW_OPENED" entity={[{ id: 'r1', name: 'One' }]} fields={fields} itemActions={[{ label: 'Edit', event: 'EDIT', variant: 'primary' }]} />,
     );
     const row = container.querySelector(`[${VERIFICATION_DOM_ATTRS.entityRow}]`);
     expect(row).not.toBeNull();

@@ -52,10 +52,6 @@ describe('DataGrid', () => {
     noNested(rec);
   });
 
-  it('control: without itemClickEvent the title is not a control', () => {
-    renderWith(<DataGrid entity={rows} fields={[{ name: 'name', variant: 'h4' }]} cols={3} />);
-    expect(screen.queryByRole('button', { name: /Prairie Quartz/ })).toBeNull();
-  });
 });
 
 describe('TableView', () => {
@@ -75,10 +71,5 @@ describe('TableView', () => {
   it('edge: with no declared title column, the first column carries the control', () => {
     renderWith(<TableView entity={rows} columns={[{ key: 'name', header: 'Name' }, { key: 'status', header: 'Status' }]} itemClickEvent="VIEW" />);
     expect(screen.getByRole('button', { name: /Prairie Quartz/ })).toBeInTheDocument();
-  });
-
-  it('control: without itemClickEvent no row control exists', () => {
-    renderWith(<TableView entity={rows} columns={columns} />);
-    expect(screen.queryByRole('button', { name: /Prairie Quartz/ })).toBeNull();
   });
 });

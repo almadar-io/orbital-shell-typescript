@@ -22,7 +22,7 @@ describe('DataGrid badge colour', () => {
       { name: 'name', variant: 'h4' },
       { name: 'status', variant: 'badge', colorMap: { failed: 'success' } },
     ];
-    wrap(<DataGrid entity={rows} fields={fields} />);
+    wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     expect(pill(/failed/i)).toContain('border-success');
   });
 
@@ -31,7 +31,7 @@ describe('DataGrid badge colour', () => {
       { name: 'name', variant: 'h4' },
       { name: 'status', variant: 'badge' },
     ];
-    wrap(<DataGrid entity={rows} fields={fields} />);
+    wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     const cls = pill(/failed/i);
     expect(cls).not.toContain('border-error');
     expect(cls).not.toContain('border-success');
@@ -40,12 +40,12 @@ describe('DataGrid badge colour', () => {
 
 describe('DataGrid title', () => {
   it('renders the declared h4 field as the title', () => {
-    wrap(<DataGrid entity={rows} fields={[{ name: 'status' }, { name: 'name', variant: 'h4' }]} />);
+    wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'status' }, { name: 'name', variant: 'h4' }]} />);
     expect(screen.getByRole('heading', { name: 'Task One' })).toBeInTheDocument();
   });
 
   it('control: no h3/h4 field means no title row, not the first field', () => {
-    wrap(<DataGrid entity={rows} fields={[{ name: 'name' }, { name: 'status' }]} />);
+    wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'name' }, { name: 'status' }]} />);
     expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.getByText('Task One')).toBeInTheDocument();
   });
@@ -59,7 +59,7 @@ describe('DataGrid card body labels', () => {
       { name: 'period', label: 'Period', variant: 'h4' },
       { name: 'hours', label: 'Hours', format: 'number' },
     ];
-    wrap(<DataGrid entity={sheet} fields={fields} />);
+    wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={sheet} fields={fields} />);
     const label = screen.getByText('Hours:');
     expect(label.className).not.toContain('sr-only');
     expect(screen.getByText('13')).toBeTruthy();
@@ -70,7 +70,7 @@ describe('DataGrid card body labels', () => {
       { name: 'period', label: 'Period', variant: 'h4' },
       { name: 'hours', label: 'Hours', format: 'number', icon: 'clock' },
     ];
-    wrap(<DataGrid entity={sheet} fields={fields} />);
+    wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={sheet} fields={fields} />);
     expect(screen.getByText('Hours:').className).toContain('sr-only');
   });
 });

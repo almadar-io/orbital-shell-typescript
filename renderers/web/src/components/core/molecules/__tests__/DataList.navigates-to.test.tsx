@@ -25,7 +25,7 @@ function renderList(actions: DataListItemAction[], fired: Fired[]) {
     <EventBusProvider debug={false}>
       <Spy names={['UI:VIEW']} fired={fired} />
       <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={(url) => { fired.push({ name: 'NAVIGATE', payload: { url } }); }}>
-        <DataList entity={rows} fields={fields} itemActions={actions} />
+        <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={actions} />
       </NavStackProvider>
     </EventBusProvider>,
   );

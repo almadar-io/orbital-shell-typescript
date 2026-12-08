@@ -10,7 +10,7 @@ const fields = [{ name: 'title', variant: 'h4' as const }];
 
 describe('DataList itemEnter', () => {
   it('gives every row the entrance animation class, so a card arriving in a list animates in', () => {
-    const { container } = render(<EventBusProvider debug={false}><DataList entity={rows} fields={fields} itemEnter="rise" /></EventBusProvider>);
+    const { container } = render(<EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemEnter="rise" /></EventBusProvider>);
     const cls = enterClassName('rise') ?? '';
     const rowEls = container.querySelectorAll('[data-entity-row]');
     expect(rowEls.length).toBe(2);
@@ -18,7 +18,7 @@ describe('DataList itemEnter', () => {
   });
 
   it('control: rows carry no entrance class without itemEnter', () => {
-    const { container } = render(<EventBusProvider debug={false}><DataList entity={rows} fields={fields} /></EventBusProvider>);
+    const { container } = render(<EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} /></EventBusProvider>);
     const cls = (enterClassName('rise') ?? '').split(' ')[0];
     container.querySelectorAll('[data-entity-row]').forEach((r) => expect(r.className).not.toContain(cls));
   });

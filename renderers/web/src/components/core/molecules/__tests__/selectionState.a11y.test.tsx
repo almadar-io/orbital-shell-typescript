@@ -118,7 +118,7 @@ describe('FilterGroup pills', () => {
 describe('TableView', () => {
   it('sets aria-selected on rows only when selectable', async () => {
     const { container } = wrap(
-      <TableView entity={rows} columns={[{ key: 'title', label: 'Title' }]} selectable selectedIds={['2']} aria-label="Items" />,
+      <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'title', label: 'Title' }]} selectable selectedIds={['2']} aria-label="Items" />,
     );
     const bodyRows = container.querySelectorAll('[data-entity-row]');
     expect(Array.from(bodyRows).map((r) => r.getAttribute('aria-selected'))).toEqual(['false', 'true']);
@@ -127,14 +127,14 @@ describe('TableView', () => {
   });
 
   it('omits aria-selected when not selectable', () => {
-    const { container } = wrap(<TableView entity={rows} columns={[{ key: 'title', label: 'Title' }]} />);
+    const { container } = wrap(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'title', label: 'Title' }]} />);
     expect(container.querySelectorAll('[data-entity-row][aria-selected]')).toHaveLength(0);
   });
 });
 
 describe('DataGrid', () => {
   it('marks the selected card aria-current=true', () => {
-    const { container } = wrap(<DataGrid entity={rows} fields={fields} selectable aria-label="Cards" />);
+    const { container } = wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} selectable aria-label="Cards" />);
     const checks = screen.getAllByRole('checkbox');
     fireEvent.click(checks[0]);
     const cards = container.querySelectorAll('[data-entity-row]');
@@ -144,7 +144,7 @@ describe('DataGrid', () => {
 
 describe('DataList', () => {
   it('forwards aria-label to its root', async () => {
-    const { container } = wrap(<DataList entity={rows} fields={fields} aria-label="Todos" />);
+    const { container } = wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} aria-label="Todos" />);
     expect(container.querySelector('[aria-label="Todos"]')).not.toBeNull();
     expect(describeViolations(await axeViolations(container))).toEqual([]);
   });

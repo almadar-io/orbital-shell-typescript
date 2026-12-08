@@ -16,7 +16,7 @@ const rows = [{ id: 'a', name: 'Backlog' }, { id: 'b', name: 'Doing' }, { id: 'c
 function board(scrollX = true) {
   const { container } = render(
     <EventBusProvider>
-      <DataGrid entity={rows} fields={[{ name: 'name' }]} scrollX={scrollX} minCardWidth={300} />
+      <DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'name' }]} scrollX={scrollX} minCardWidth={300} />
     </EventBusProvider>,
   );
   const grid = container.querySelector<HTMLElement>('[data-grid-layout="cards"]');

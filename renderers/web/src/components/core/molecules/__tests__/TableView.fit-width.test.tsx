@@ -23,14 +23,14 @@ function tracks(): string[] {
 
 describe('TableView fits its width', () => {
   it('caps a long column floor so the row can shrink to the space it has', () => {
-    render(<EventBusProvider debug={false}><TableView entity={rows} columns={columns} /></EventBusProvider>);
+    render(<EventBusProvider debug={false}><TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} /></EventBusProvider>);
     const [project] = tracks();
     const floor = Number(/minmax\((\d+)ch/.exec(project)?.[1]);
     expect(floor).toBeLessThanOrEqual(8);
   });
 
   it('control: a short column keeps its full content floor and the long column gets the larger share', () => {
-    render(<EventBusProvider debug={false}><TableView entity={rows} columns={columns} /></EventBusProvider>);
+    render(<EventBusProvider debug={false}><TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} /></EventBusProvider>);
     const [project, hours] = tracks();
     expect(hours).toBe('minmax(5ch, 5fr)');
     const share = (t: string) => Number(/(\d+)fr/.exec(t)?.[1]);
