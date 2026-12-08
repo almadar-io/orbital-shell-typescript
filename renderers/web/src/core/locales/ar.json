@@ -484,6 +484,7 @@
   "stateMachine.legend.state": "حالة",
   "stateMachine.legend.multiEvent": "متعدد الأحداث",
   "common.selected": "محدد",
+  "common.showAll": "عرض الكل ({{count}})",
   "common.showMore": "عرض المزيد",
   "common.showLess": "عرض أقل",
   "common.noResults": "لا توجد نتائج",

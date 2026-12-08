@@ -133,11 +133,11 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   itemActions?: readonly TableViewItemAction[];
   /** @deprecated Row actions always render as a kebab menu now (UX doctrine: row actions behind an overflow menu; a pinned inline button strip paints over cells during horizontal scroll). Accepted and ignored. */
   maxInlineActions?: number;
-  /** When set, the whole row is clickable and emits UI:{itemClickEvent} with
+  /** The whole row is clickable and emits UI:{itemClickEvent} with
    *  { id, row } (action-button clicks stopPropagation so they still win).
-   *  Mirrors DataList's contract. Omit = rows are not clickable. */
+   *  Mirrors DataList's contract. Required: every list opens its row on click (owner ruling 2026-12-08). */
   /** @entityRow row */
-  itemClickEvent?: EventEmit<ItemActionPayload>;
+  itemClickEvent: EventEmit<ItemActionPayload>;
   /** Render a leading checkbox column. Selection changes emit `selectEvent`. */
   selectable?: boolean;
   /** Event emitted on selection change: UI:{selectEvent} with { selectedIds }. */
@@ -162,7 +162,7 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   error?: UiError | null;
   /** Group rows under section headers by a field value. */
   groupBy?: string;
-  /** Max rows before a "Show More" button. Defaults to 0 (show all). */
+  /** Rows shown before one "Show all (N)" button that reveals the rest. Defaults to 0 (show all). */
   pageSize?: number;
   /**
    * Custom per-row render. When provided, the whole row content is delegated
@@ -721,9 +721,9 @@ export function TableView({
       ) : body)}
       {!statusNode && hasMore && (
         <Box className="flex justify-center py-3">
-          <Button variant="ghost" size="sm" onClick={() => setVisibleCount((p) => p + (pageSize || 5))}>
+          <Button variant="ghost" size="sm" onClick={() => setVisibleCount(Infinity)}>
             <Icon name="chevron-down" size="xs" className="mr-1" />
-            {t('common.showMore')} ({t('common.remaining', { count: ordered.length - visibleCount })})
+            {t('common.showAll', { count: ordered.length })}
           </Button>
         </Box>
       )}

@@ -84,6 +84,25 @@ describe('a program/live trace host ask (EXEC-DIST-14)', () => {
     ]);
   });
 
+  it('hands the source the options the trace asked for: steps and cost', async () => {
+    const asked: Array<{ cost: boolean; steps: boolean }> = [];
+    const source = (_traits: readonly string[], _onItem: unknown, options: { cost: boolean; steps: boolean }): (() => void) => { asked.push(options); return () => undefined; };
+    const dispatch = async (): Promise<void> => undefined;
+    await answerHostAsk('program/live', [{ kind: 'trace', traits: ['Board'], steps: true }], { trait: 'Watcher', key: 'stepped', onMessage: 'MOVED' }, dispatch, source);
+    await answerHostAsk('program/live', [{ kind: 'trace', traits: ['Board'] }], { trait: 'Watcher', key: 'plain', onMessage: 'MOVED' }, dispatch, source);
+    await answerHostAsk('cancel-call', ['stepped'], undefined, dispatch, source);
+    await answerHostAsk('cancel-call', ['plain'], undefined, dispatch, source);
+    expect(asked).toEqual([{ cost: false, steps: true }, { cost: false, steps: false }]);
+  });
+
+  it('refuses by name a steps option that is not a boolean', async () => {
+    const dispatched: Array<[string, string, unknown]> = [];
+    const dispatch = async (trait: string, event: string, payload: unknown): Promise<void> => { dispatched.push([trait, event, payload]); };
+    const source = (): (() => void) => () => undefined;
+    await answerHostAsk('program/live', [{ kind: 'trace', traits: ['Board'], steps: 'yes' }], { trait: 'Watcher', key: 'bad', onMessage: 'MOVED', failure: 'WATCH_FAILED' }, dispatch, source);
+    expect(dispatched).toEqual([['Watcher', 'WATCH_FAILED', { error: 'program/live trace: steps must be a boolean when supplied', key: 'bad' }]]);
+  });
+
   it('refuses on the failure route a trace that names no traits or a key already streaming', async () => {
     const dispatched: Array<[string, string, unknown]> = [];
     const dispatch = async (trait: string, event: string, payload: unknown): Promise<void> => { dispatched.push([trait, event, payload]); };

@@ -63,6 +63,8 @@ export interface StatDisplayProps extends A11yProps {
   prefix?: string;
   /** Suffix appended to the formatted value (e.g. " /mo", " ms"). */
   suffix?: string;
+  /** One muted line under the value: a target, a trend or a period. Never joined to the value. */
+  caption?: string;
   /** Lucide icon name or component */
   icon?: IconInput;
   /** Icon background color class */
@@ -128,6 +130,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
   clickEvent,
   prefix,
   suffix,
+  caption,
   icon: iconProp,
   iconBg = 'bg-muted',
   iconColor = 'text-foreground',
@@ -166,6 +169,9 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
   const trendIsGood = trendPolarity === 'lower-is-better' ? !trendUp : trendUp;
   const trendMagnitude = Math.abs(trend as number);
   const trendSuffix = trendFormat === 'percent' ? '%' : '';
+  const captionNode = caption ? (
+    <Typography variant="caption" color="secondary" data-stat-caption="">{caption}</Typography>
+  ) : null;
   const trendLabel = showTrend ? `${trendUp ? '↑' : '↓'} ${trendMagnitude}${trendSuffix}` : '';
 
   if (error) {
@@ -199,6 +205,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
             {trendLabel}
           </Typography>
         )}
+        {captionNode}
         {sparklineData && sparklineData.length > 1 && (
           <Sparkline data={sparklineData} color="auto" width={60} height={20} />
         )}
@@ -229,6 +236,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
               </Typography>
             )}
           </HStack>
+          {captionNode}
           {showTarget && (
             <Box className="mt-2 h-1.5 w-full bg-muted rounded-full overflow-hidden">
               <Box

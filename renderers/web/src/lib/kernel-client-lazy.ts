@@ -39,10 +39,10 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     sessionViewer: () => loaded?.sessionViewer(),
     traitConfig: (traitName) => loaded?.traitConfig(traitName),
     traitSurface: (traitName) => loaded?.traitSurface(traitName),
-    traceStream: (traits, onItem, cost) => {
+    traceStream: (traits, onItem, options) => {
       let stop: (() => void) | undefined;
       let stopped = false;
-      void client.then((c) => { if (!stopped) stop = c.traceStream(traits, onItem, cost); });
+      void client.then((c) => { if (!stopped) stop = c.traceStream(traits, onItem, options); });
       return () => { stopped = true; stop?.(); };
     },
   };

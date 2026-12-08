@@ -83,7 +83,9 @@ export interface KernelInstance {
   takeTrace(): string;
   /** Measure each recorded dispatch while on (EXEC-COST-1). */
   setTraceCost(on: boolean): void;
-  /** The items recorded since the last take, each `{ plain, costed? }` (EXEC-COST-1): a JSON array. */
+  /** Record each dispatch's seeds as replay steps while on (EXEC-DIST-14). */
+  setTraceSteps(on: boolean): void;
+  /** The items recorded since the last take, each `{ plain, costed?, steps? }` (EXEC-COST-1, EXEC-DIST-14): a JSON array. */
   takeTraceViews(): string;
   /** Carry each frame response's `effectResults` (omitted otherwise), for a verifier. */
   setFrameEffectResults(carry: boolean): void;

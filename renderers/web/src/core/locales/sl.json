@@ -484,6 +484,7 @@
   "stateMachine.legend.state": "Stanje",
   "stateMachine.legend.multiEvent": "Več dogodkov",
   "common.selected": "Izbrano",
+  "common.showAll": "Pokaži vse ({{count}})",
   "common.showMore": "Pokaži več",
   "common.showLess": "Pokaži manj",
   "common.noResults": "Ni rezultatov",

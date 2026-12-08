@@ -163,7 +163,7 @@ export function useTraitStateMachine(
     uiSlots,
     embeddedTraits,
     (trait, event, payload) => hostAskDispatchRef.current?.(trait, event, payload) ?? Promise.resolve(),
-    (traits, onItem, cost) => kernelClient.traceStream(traits, onItem, cost),
+    (traits, onItem, options) => kernelClient.traceStream(traits, onItem, options),
   );
 
 

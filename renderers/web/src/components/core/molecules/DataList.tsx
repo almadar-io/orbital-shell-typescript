@@ -116,10 +116,11 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   itemEnter?: 'none' | 'fade' | 'rise' | 'scale' | 'slide';
   /** Max inline action buttons before the rest collapse into a "⋯" overflow menu. Omit = all inline. */
   maxInlineActions?: number;
-  /** When set, the whole row is clickable and emits UI:{itemClickEvent} with
-   *  { id, row } (action-button clicks stopPropagation so they still win). */
+  /** The whole row is clickable and emits UI:{itemClickEvent} with
+   *  { id, row } (action-button clicks stopPropagation so they still win).
+   *  Required: every list opens its row on click (owner ruling 2026-12-08). */
   /** @entityRow row */
-  itemClickEvent?: EventEmit<ItemActionPayload>;
+  itemClickEvent: EventEmit<ItemActionPayload>;
   /** Id of the row shown as the current one (the record open beside the list); no row is marked when absent or unmatched. */
   selectedId?: string;
   /** When true and `selectedId` names a rendered row, that row scrolls into view (nearest block) once per `selectedId`; default false leaves scrolling alone. */
@@ -201,7 +202,7 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
    * @deprecated Use children render prop in React code. This prop exists for pattern registry sync.
    */
   renderItem?: (item: EntityRow, index: number) => React.ReactNode;
-  /** Max items to show before "Show More" button. Defaults to 5. Set to 0 to disable. */
+  /** Items shown before one "Show all (N)" button that reveals the rest. Defaults to 5. Set to 0 to show all. */
   pageSize?: number;
   /**
    * Field name to order rows by. Values are compared by their own type —
@@ -763,9 +764,9 @@ export function DataList({
         ))}
         {hasMoreLocal && (
           <Box className="flex justify-center py-3">
-            <Button variant="ghost" size="sm" onClick={() => setVisibleCount((prev) => prev + (pageSize || 5))}>
+            <Button variant="ghost" size="sm" onClick={() => setVisibleCount(Infinity)}>
               <Icon name="chevron-down" size="xs" className="mr-1" />
-              {t('common.showMore')} ({t('common.remaining', { count: allData.length - visibleCount })})
+              {t('common.showAll', { count: allData.length })}
             </Button>
           </Box>
         )}
@@ -890,10 +891,10 @@ export function DataList({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setVisibleCount((prev) => prev + (pageSize || 5))}
+              onClick={() => setVisibleCount(Infinity)}
             >
               <Icon name="chevron-down" size="xs" className="mr-1" />
-              {t('common.showMore')} ({t('common.remaining', { count: allData.length - visibleCount })})
+              {t('common.showAll', { count: allData.length })}
             </Button>
           </Box>
         )}
@@ -1159,10 +1160,10 @@ export function DataList({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setVisibleCount((prev) => prev + (pageSize || 5))}
+            onClick={() => setVisibleCount(Infinity)}
           >
             <Icon name="chevron-down" size="xs" className="mr-1" />
-            {t('common.showMore')} ({t('common.remaining', { count: allData.length - visibleCount })})
+            {t('common.showAll', { count: allData.length })}
           </Button>
         </Box>
       )}
