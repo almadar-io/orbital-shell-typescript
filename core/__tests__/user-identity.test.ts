@@ -26,10 +26,10 @@ const ROSTER: readonly UserContext[] = [
 ];
 
 describe('normalizeUserContext', () => {
-  it('maps a Firebase uid onto id and preserves uid', () => {
-    const user = normalizeUserContext({ uid: 'firebase-abc', email: 'a@b.c' });
-    expect(user?.id).toBe('firebase-abc');
-    expect(user?.uid).toBe('firebase-abc');
+  it('maps an issuer uid onto id and preserves uid', () => {
+    const user = normalizeUserContext({ uid: 'issuer-abc', email: 'a@b.c' });
+    expect(user?.id).toBe('issuer-abc');
+    expect(user?.uid).toBe('issuer-abc');
     expect(user?.email).toBe('a@b.c');
   });
 

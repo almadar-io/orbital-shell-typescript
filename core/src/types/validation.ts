@@ -78,7 +78,7 @@ export function orbitalIndexOfValidationPath(path: string | ReadonlyArray<string
  * The result of a single validator pass: a boolean verdict plus the errors
  * and warnings (the validator wire shape, `ValidationError`).
  *
- * Distinct from `ValidationResults` (app.ts): that is the Firestore-persisted
+ * Distinct from `ValidationResults` (app.ts): that is the store-persisted
  * app-document shape keyed on `ValidationIssue` (with `severity` + array path
  * + `validatedAt`). This `ValidationResult` is the in-process pass result keyed
  * on `ValidationError` (code + JSON-pointer string path + `suggestion`).

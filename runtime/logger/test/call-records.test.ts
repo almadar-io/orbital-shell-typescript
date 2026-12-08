@@ -60,12 +60,12 @@ describe('structured (json) log output', () => {
     m.configureLogOutput({ format: 'json', context: { appId: 'app-1' } });
     const logger = m.createLogger('almadar:server:data');
     m.createLogger('almadar:host').call({ kind: 'server', service: 'host', op: 'GET /', durationMs: 3, ok: true });
-    await expect(m.timeCall(logger, { kind: 'db', service: 'firestore', op: 'list:Order' }, async () => 7)).resolves.toBe(7);
+    await expect(m.timeCall(logger, { kind: 'db', service: 'postgres', op: 'list:Order' }, async () => 7)).resolves.toBe(7);
     await expect(m.timeCall(logger, { kind: 'external', service: 'stripe', op: 'charge' }, async () => { throw new Error('card declined'); })).rejects.toThrow('card declined');
     const calls = lines(log).map((l) => (isStructuredLogEntry(l) ? l.call : undefined));
     expect(calls.map((c) => c && [c.kind, c.service, c.op, c.ok])).toEqual([
       ['server', 'host', 'GET /', true],
-      ['db', 'firestore', 'list:Order', true],
+      ['db', 'postgres', 'list:Order', true],
       ['external', 'stripe', 'charge', false],
     ]);
     expect(calls[2]?.error).toBe('card declined');
@@ -78,7 +78,7 @@ describe('structured (json) log output', () => {
     m.configureLogOutput({ format: 'json' });
     const logger = m.createLogger('almadar:server:data');
     logger.info('hidden by the filter');
-    logger.call({ kind: 'db', service: 'firestore', op: 'get:Order', durationMs: 1, ok: true });
+    logger.call({ kind: 'db', service: 'postgres', op: 'get:Order', durationMs: 1, ok: true });
     expect(lines(log)).toHaveLength(1);
     m.restore();
   });
@@ -119,9 +119,9 @@ describe('structured (json) log output', () => {
     m.configureLogOutput({ format: 'json', context: { appId: 'static' }, contextOf: () => current });
     const logger = m.createLogger('almadar:server:data');
     current = { appId: 'app-a', deploymentCommit: 'ca' };
-    logger.call({ kind: 'db', service: 'firestore', op: 'list:Order', durationMs: 1, ok: true });
+    logger.call({ kind: 'db', service: 'postgres', op: 'list:Order', durationMs: 1, ok: true });
     current = { appId: 'app-b', deploymentCommit: 'cb' };
-    logger.call({ kind: 'db', service: 'firestore', op: 'list:Order', durationMs: 1, ok: true });
+    logger.call({ kind: 'db', service: 'postgres', op: 'list:Order', durationMs: 1, ok: true });
     current = undefined;
     logger.warn('outside any request');
     expect(lines(log).map((l) => (isStructuredLogEntry(l) ? l.appId : null))).toEqual(['app-a', 'app-b', 'static']);
@@ -138,7 +138,7 @@ describe('structured (json) log output', () => {
   it('control: the default console output is unchanged, and a call is logged as INFO through the filter', async () => {
     const m = await fresh({ ALMADAR_DEBUG: 'almadar:ui:*' });
     const logger = m.createLogger('almadar:server:data');
-    logger.call({ kind: 'db', service: 'firestore', op: 'get:Order', durationMs: 1, ok: true });
+    logger.call({ kind: 'db', service: 'postgres', op: 'get:Order', durationMs: 1, ok: true });
     m.createLogger('almadar:ui:x').call({ kind: 'client', service: 'ui', op: 'x', durationMs: 1, ok: true });
     expect(log).not.toHaveBeenCalled();
     expect(info).toHaveBeenCalledTimes(1);

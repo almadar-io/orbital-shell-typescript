@@ -642,7 +642,7 @@ export interface SchemaDiff {
  *
  * Higher-level companion to `diffSchemas`: where `diffSchemas` returns a flat
  * list of `SchemaChange` entries keyed by structural path, this returns the
- * envelope the persistence layer ships to Firestore (id, author, source,
+ * envelope the persistence layer ships to the store (id, author, source,
  * summary buckets).
  *
  * Identifier generation: `changeset.id` is a deterministic `chg_<hex>` value

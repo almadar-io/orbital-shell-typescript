@@ -13,7 +13,7 @@ pub fn collect_invoked_services(module: &OirModule) -> BTreeSet<String> {
 
 /// Generate the per-app credential manifest for the services the schema
 /// invokes: a `packages/server/.env.example` block and a `SECRETS.md` deploy
-/// manifest (env var table + `firebase apphosting:secrets:set` commands).
+/// manifest (env var table + the fleet manifest's `secrets` entries).
 /// Returns `None` when the schema invokes no services, or none of the invoked
 /// services declare credentials.
 pub fn generate_env_manifest(module: &OirModule) -> Option<(String, String)> {
@@ -62,26 +62,16 @@ pub fn generate_env_manifest(module: &OirModule) -> Option<(String, String)> {
             ));
         }
     }
-    md.push_str("\n## Firebase App Hosting\n\n");
-    md.push_str("```bash\n");
+    md.push_str("\n## Box deploy\n\n");
+    md.push_str("Name each secret in the app's `secrets` map in the fleet manifest (`almadar-central`), pointing at its key file:\n\n");
+    md.push_str("```lolo\n");
+    md.push_str("secrets: {\n");
     for (_, creds) in &with_creds {
         for c in creds.iter() {
-            md.push_str(&format!("firebase apphosting:secrets:set {}\n", c.env_var));
+            md.push_str(&format!("  {}: \"{}.key\"\n", c.env_var, c.env_var.to_lowercase().replace('_', "-")));
         }
     }
-    md.push_str("```\n\n");
-    md.push_str("Then reference each secret from `apphosting.yaml`:\n\n");
-    md.push_str("```yaml\n");
-    md.push_str("env:\n");
-    for (_, creds) in &with_creds {
-        for c in creds.iter() {
-            md.push_str(&format!(
-                "  - variable: {}\n    secret: {}\n",
-                c.env_var, c.env_var
-            ));
-        }
-    }
-    md.push_str("```\n");
+    md.push_str("}\n```\n");
 
     Some((env, md))
 }

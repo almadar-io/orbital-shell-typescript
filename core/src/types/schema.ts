@@ -361,7 +361,7 @@ export const OrbitalSchemaSchema: z.ZodType<OrbitalSchema, object> = z.object({
  *
  * Canonical `OrbitalSchema` keeps every trait inside its owning
  * `OrbitalDefinition.traits`. Some runtime paths (e.g. the orbital-agent
- * stream, Firestore persistence) additionally roll the resolved trait set up
+ * stream, store persistence) additionally roll the resolved trait set up
  * to the top level as `traits[]` so diffs and list views don't have to walk
  * every orbital.
  *

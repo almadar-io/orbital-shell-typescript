@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { z } from 'zod';
-import { FieldValueSchema, type UserContext, type ViewerAuthority } from '@almadar/core';
+import type { ViewerAuthority } from '@almadar/core';
 import type { BrowserAuth, SignedInUser } from '@almadar/shell-browser/auth';
 import { HostAskError, type HostAskFailureKind, type HostSignInAnswer, type HostSignInRequest } from '@almadar/shell-runtime/kernel/host';
 
@@ -27,7 +26,6 @@ export interface AuthContextValue {
   signInWithEmailLink(email: string, link: string): Promise<void>;
   setPasswordLinkEmail(link: string): string | null;
   completePasswordSet(email: string, link: string, password: string): Promise<void>;
-  signInWithCustomToken(customToken: string): Promise<void>;
   signOut(): Promise<void>;
 }
 
@@ -117,7 +115,6 @@ export function AuthProvider({ connect, children }: AuthProviderProps): ReactEle
     signInWithEmailLink: (email, link) => run((a) => a.signInWithEmailLink(email, link)),
     setPasswordLinkEmail: (link) => auth?.setPasswordLinkEmail(link) ?? null,
     completePasswordSet: (email, link, password) => run((a) => a.completePasswordSet(email, link, password)),
-    signInWithCustomToken: (customToken) => run((a) => a.signInWithCustomToken(customToken)),
     signOut: () => run((a) => a.signOut()),
   }), [auth, user, authority, loading, error, run]);
 
@@ -135,52 +132,7 @@ export function useAuth(): AuthContextValue {
   return value;
 }
 
-const PersonasSchema = z.object({
-  success: z.literal(true),
-  personas: z.array(z.object({ id: z.string() }).catchall(FieldValueSchema)),
-});
-const SignInSchema = z.object({ success: z.literal(true), customToken: z.string() });
-
-export interface DevPersonas {
-  /** The app's `[identity]` rows; empty when the server offers no dev personas (no Auth emulator). */
-  personas: UserContext[];
-  signInAs(id: string): Promise<void>;
-}
-
-/**
- * The dev persona roster a program's `std-dev-personas` hooks offer (`personas`, `persona-sign-in`; they
- * answer only while the server runs on the Auth emulator), and sign-in as one of them: a real emulated
- * user, so `@user` resolves as in production.
- */
-export function useDevPersonas(apiBase: string): DevPersonas {
-  const { signInWithCustomToken } = useAuth();
-  const [personas, setPersonas] = useState<UserContext[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetch(`${apiBase}/api/hooks/personas`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(async (res) => (res.ok ? PersonasSchema.parse(await res.json()).personas : []))
-      .then((list) => {
-        if (!cancelled) setPersonas(list);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [apiBase]);
-
-  const signInAs = useCallback(async (id: string): Promise<void> => {
-    const res = await fetch(`${apiBase}/api/hooks/persona-sign-in`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    await signInWithCustomToken(SignInSchema.parse(await res.json()).customToken);
-  }, [apiBase, signInWithCustomToken]);
-
-  return { personas, signInAs };
-}
-
-const FIREBASE_FAILURE_KIND: Readonly<Record<string, HostAskFailureKind>> = {
+const ISSUER_FAILURE_KIND: Readonly<Record<string, HostAskFailureKind>> = {
   'auth/popup-closed-by-user': 'cancelled',
   'auth/cancelled-popup-request': 'cancelled',
   'auth/user-cancelled': 'cancelled',
@@ -190,7 +142,6 @@ const FIREBASE_FAILURE_KIND: Readonly<Record<string, HostAskFailureKind>> = {
   'auth/user-disabled': 'denied',
   'auth/popup-blocked': 'denied',
   'auth/invalid-email': 'invalid',
-  'auth/invalid-custom-token': 'invalid',
   'auth/invalid-action-code': 'invalid',
   'auth/expired-action-code': 'invalid',
   'auth/network-request-failed': 'unavailable',
@@ -203,8 +154,8 @@ async function userAnswer(auth: BrowserAuth, user: SignedInUser): Promise<HostSi
 }
 
 /**
- * The host's `auth/sign-in` action over a connected Firebase auth: each method of the request is the one call the
- * auth surface offers for it. A provider failure keeps the kind its code names (`FIREBASE_FAILURE_KIND`); a code the
+ * The host's `auth/sign-in` action over the connected issuer auth: each method of the request is the one call the
+ * auth surface offers for it. A provider failure keeps the kind its code names (`ISSUER_FAILURE_KIND`); a code the
  * table does not list is `unavailable`.
  */
 export function hostSignIn(auth: BrowserAuth): (request: HostSignInRequest) => Promise<HostSignInAnswer> {
@@ -221,7 +172,6 @@ export function hostSignIn(auth: BrowserAuth): (request: HostSignInRequest) => P
       }
       if (request.method === 'google') return userAnswer(auth, await auth.signInWithGoogle());
       if (request.method === 'email') return userAnswer(auth, await auth.signInWithEmail(request.email, request.password));
-      if (request.method === 'customToken') return userAnswer(auth, await auth.signInWithCustomToken(request.token));
       if ('continueUrl' in request) {
         await auth.sendSignInLinkToEmail(request.email, request.continueUrl);
         return { sent: true };
@@ -229,7 +179,7 @@ export function hostSignIn(auth: BrowserAuth): (request: HostSignInRequest) => P
       return userAnswer(auth, await auth.signInWithEmailLink(request.email, request.link));
     } catch (error) {
       const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
-      throw new HostAskError(code !== undefined ? (FIREBASE_FAILURE_KIND[code] ?? 'unavailable') : 'unavailable', error instanceof Error ? error.message : String(error));
+      throw new HostAskError(code !== undefined ? (ISSUER_FAILURE_KIND[code] ?? 'unavailable') : 'unavailable', error instanceof Error ? error.message : String(error));
     }
   };
 }

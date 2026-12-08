@@ -2,7 +2,7 @@ import { credentialStorageKey, EntityRowSchema, isJsonObject, type EntityRow, ty
 import type { ConnectFailure, ConnectFailureKind, CredentialGrantWire, CredentialStanding } from '@almadar/core/kernel-wire';
 
 /**
- * The credential rows a host keeps over its medium (`chrome.storage`, files, Firestore). It answers four raw asks and
+ * The credential rows a host keeps over its medium (`chrome.storage`, files, a row store). It answers four raw asks and
  * decides nothing: encryption, row shape, identity and every failure rule are the kernel's (`CredentialVault`, wasm).
  * `create` carries the id the kernel gave the row; `update` merges `data` over the row; `delete` answers whether this call
  * removed the row, and must do so atomically against other takers of the same medium: it is the conditional delete a

@@ -131,10 +131,6 @@ describe('issuer sign-in endpoints', () => {
     expect(await auth.idToken()).toBeUndefined();
     expect(h.store.size).toBe(0);
   });
-
-  it('custom-token sign-in is not offered', async () => {
-    await expect(harness([]).make().signInWithCustomToken('t')).rejects.toBeInstanceOf(IssuerAuthError);
-  });
 });
 
 describe('issuer session lifetime', () => {
@@ -205,7 +201,7 @@ describe('readAuthDeclaration', () => {
   });
 
   it('a 404 chooses Firebase', async () => {
-    expect(await readAuthDeclaration(serve(404, {}))).toEqual({ mode: 'firebase' });
+    expect(await readAuthDeclaration(serve(404, {}))).toEqual({ mode: 'none' });
   });
 
   it('a 500 is an error, never a fallback', async () => {

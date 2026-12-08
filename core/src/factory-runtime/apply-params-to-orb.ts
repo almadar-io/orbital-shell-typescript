@@ -1,7 +1,7 @@
 /**
  * `applyParamsToOrb` — pure runtime overlay function. Equivalent to the body
  * the std-ts codegen emits inline for every std factory, lifted out so that:
- *   1. team-published behaviors (Firestore-stored) can dispatch through the
+ *   1. team-published behaviors (store-kept) can dispatch through the
  *      same overlay as std behaviors;
  *   2. std factories can collapse to one-line wrappers calling this function.
  *

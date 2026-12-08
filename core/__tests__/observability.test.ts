@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { JsonValue } from '../src/types/json.js';
 import { isCallRecord, isStructuredLogEntry } from '../src/types/observability.js';
 
-const call: JsonValue = { kind: 'db', service: 'firestore', op: 'list:Order', durationMs: 12.5, ok: true };
+const call: JsonValue = { kind: 'db', service: 'postgres', op: 'list:Order', durationMs: 12.5, ok: true };
 const entry: JsonValue = {
   severity: 'INFO',
   time: '2026-09-29T06:00:00.000Z',

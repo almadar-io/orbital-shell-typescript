@@ -19,13 +19,13 @@ import type { ClientManifest } from '@almadar/core';
 import { hostSignIn } from '@almadar/shell-web/auth/react';
 import { registerHostPushSubscribe, webPushSubscribe } from '@almadar/shell-web/lib';
 import { loadProgram, serverBase } from './client-program';
-import { AuthProvider, PersonaSwitcher, useAuthContext } from './features/auth';
+import { AuthProvider, useAuthContext } from './features/auth';
 import Login from './features/auth/components/Login';
 import { loadKernel } from './kernel-host';
 import { Canvas3D, SceneCanvas } from '@almadar/kernel/client';
 import { APP_ROOT } from './app-root';
 import { LocaleRoot } from './locale';
-import { Box, ThemeProvider } from '@almadar/shell-web/core';
+import { ThemeProvider } from '@almadar/shell-web/core';
 
 /** The browser's GPU answerer, made once the kernel module has loaded: a program's `gpu/` asks run on WebGPU in the page. */
 const makeGpu: NonNullable<KernelEngineHost['gpu']> = (module) => new module.GpuHost();
@@ -57,7 +57,7 @@ function KernelApp({ programPath }: { programPath: string }): React.ReactElement
   );
   if (failure) throw failure;
   if (!program) return null;
-  // Until Firebase has restored a saved session the viewer is unknown: a page mounted then would ask the server as anonymous.
+  // Until the saved session is restored the viewer is unknown: a page mounted then would ask the server as anonymous.
   if (!SERVERLESS && authority === 'pending') return null;
   return (
     <OrbPreview
@@ -98,9 +98,6 @@ export function App({ manifest }: AppProps): React.ReactElement {
                 <Route path="/login" element={<Login signUp={manifest.signUp} />} />
                 <Route path="*" element={<KernelApp programPath={manifest.program} />} />
               </Routes>
-              <Box className="fixed bottom-3 left-3 z-[1000]">
-                <PersonaSwitcher programPath={manifest.program} />
-              </Box>
             </LocaleRoot>
           </BrowserRouter>
         </AuthProvider>

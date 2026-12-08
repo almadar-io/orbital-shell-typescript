@@ -2,7 +2,7 @@
  * Changeset & Snapshot Types
  *
  * Unified types for schema change tracking, snapshots, and removal categorization.
- * Used by @almadar/server for Firestore storage and by consumers for type safety.
+ * Used by @almadar/server for store persistence and by consumers for type safety.
  */
 
 import type { OrbitalSchema } from './schema.js';

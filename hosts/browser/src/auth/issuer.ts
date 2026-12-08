@@ -31,7 +31,7 @@ export interface IssuerAuthDeps {
   replaceUrl?: (url: string) => void;
 }
 
-/** A failure carrying a Firebase-shaped `code`, so `hostSignIn` maps it to the same failure kinds. */
+/** A failure carrying an `auth/<kind>` `code`, which `hostSignIn` maps to a failure kind. */
 export class IssuerAuthError extends Error {
   readonly code: string;
   readonly status: number | undefined;
@@ -278,19 +278,11 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
   const googleAnswer = async (): Promise<z.infer<typeof SessionAnswerSchema>> =>
     sessionAnswer('/v1/google', { app: config.app, idToken: await googleIdToken(config.googleClientId) });
 
-  const unsupported = (what: string): never => {
-    throw new IssuerAuthError('auth/operation-not-allowed', `${what} is not offered by the issuer`);
-  };
-
   schedule();
 
   return {
-    auth: null,
     async currentUser() {
       return session ? toSignedIn(session) : null;
-    },
-    async signInWithCustomToken() {
-      return unsupported('Custom-token sign-in');
     },
     async signInWithEmail(email, password) {
       return adopt(await sessionAnswer('/v1/password/sign-in', { app: config.app, email, password }));
@@ -369,12 +361,12 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
   };
 }
 
-export type DeclaredAuthMode = { mode: 'issuer'; declaration: IssuerDeclaration } | { mode: 'firebase' };
+export type DeclaredAuthMode = { mode: 'issuer'; declaration: IssuerDeclaration } | { mode: 'none' };
 
-/** Reads the publisher's declaration: `/__/auth.json` is the issuer, a 404 is Firebase, anything else is an error. */
+/** Reads the publisher's declaration: `/__/auth.json` is the issuer, a 404 is no sign-in, anything else is an error. */
 export async function readAuthDeclaration(doFetch: typeof fetch = (input, init) => globalThis.fetch(input, init)): Promise<DeclaredAuthMode> {
   const res = await doFetch('/__/auth.json');
-  if (res.status === 404) return { mode: 'firebase' };
+  if (res.status === 404) return { mode: 'none' };
   if (!res.ok) throw new IssuerAuthError('auth/internal-error', `/__/auth.json answered ${res.status}`, res.status);
   return { mode: 'issuer', declaration: IssuerDeclarationSchema.parse(await res.json()) };
 }

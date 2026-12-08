@@ -5,7 +5,6 @@ import path from 'path';
 const CHUNKS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ['kernel', ['/node_modules/@almadar/kernel/']],
   ['react', ['/node_modules/react/', '/node_modules/react-dom/', '/node_modules/scheduler/']],
-  ['firebase', ['/node_modules/firebase/', '/node_modules/@firebase/']],
 ];
 
 function manualChunk(id: string): string | undefined {

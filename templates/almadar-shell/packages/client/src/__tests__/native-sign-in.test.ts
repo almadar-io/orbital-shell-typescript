@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe('the desktop hand-off page on a site that declares our issuer', () => {
-  it('posts our session, not a Firebase one, to the app on the loopback port', async () => {
+  it('posts our issuer session to the app on the loopback port', async () => {
     const submitted = await open(`?port=53123&state=${STATE}`);
     document.getElementById('sign-in')?.click();
     await vi.waitFor(() => expect(submitted).toHaveLength(1));
