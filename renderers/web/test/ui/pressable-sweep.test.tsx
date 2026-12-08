@@ -35,11 +35,6 @@ describe('DataList row', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0][0]).toMatchObject({ id: '1' });
   });
-
-  it('control: no click event and no actions means no button role', () => {
-    wrap(<DataList entity={rows} fields={fields} />);
-    expect(screen.queryByRole('button')).toBeNull();
-  });
 });
 
 describe('CalendarGrid event chip', () => {

@@ -23,19 +23,19 @@ const FONT_SIZE = /(^|\s)(@\S+:)?text-(xs|sm|base|lg|xl|\d?xl)(\s|$)/;
 
 describe('TableView header/body track parity', () => {
   it('the header row carries no font-size of its own', () => {
-    renderWithProvider(<TableView entity={rows} columns={columns} />);
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
     const headerRow = screen.getAllByRole('columnheader')[0].parentElement as HTMLElement;
     expect(headerRow.className).not.toMatch(FONT_SIZE);
   });
 
   it('control: body rows carry no font-size of their own either', () => {
-    renderWithProvider(<TableView entity={rows} columns={columns} />);
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
     const bodyRow = document.querySelector('[role=row][data-entity-row]') as HTMLElement;
     expect(bodyRow.className).not.toMatch(FONT_SIZE);
   });
 
   it('the small-caps label styling still reaches every header label', () => {
-    renderWithProvider(<TableView entity={rows} columns={columns} />);
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
     const headers = screen.getAllByRole('columnheader');
     expect(headers.map((h) => h.textContent)).toEqual(['Task', 'Owner', 'Days']);
     for (const h of headers) expect(h.querySelector('.text-xs')).not.toBeNull();

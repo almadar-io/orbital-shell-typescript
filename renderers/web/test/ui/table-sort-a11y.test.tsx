@@ -22,7 +22,7 @@ describe('TableView sortable headers', () => {
     render(
       <EventBusProvider debug={false}>
         <Listen event="UI:SORT_BY" spy={spy} />
-        <TableView entity={rows} columns={[{ key: 'name', header: 'Name', sortable: true }, { key: 'amount', header: 'Amount' }]} sortEvent="SORT_BY" sortColumn="name" sortDirection="desc" />
+        <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'name', header: 'Name', sortable: true }, { key: 'amount', header: 'Amount' }]} sortEvent="SORT_BY" sortColumn="name" sortDirection="desc" />
       </EventBusProvider>,
     );
     const header = screen.getAllByRole('columnheader').find((h) => h.textContent?.includes('Name'));
@@ -34,7 +34,7 @@ describe('TableView sortable headers', () => {
   it('control: without a sortEvent the header is not a button', () => {
     render(
       <EventBusProvider debug={false}>
-        <TableView entity={rows} columns={[{ key: 'name', header: 'Name', sortable: true }]} />
+        <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={[{ key: 'name', header: 'Name', sortable: true }]} />
       </EventBusProvider>,
     );
     expect(screen.queryByRole('button', { name: /Name/ })).toBeNull();

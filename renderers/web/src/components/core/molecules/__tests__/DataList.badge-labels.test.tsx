@@ -10,7 +10,7 @@ import { EventBusProvider } from '../../../../core';
 
 const rows = [{ id: '1', name: 'Invoice sent twice', status: 'pending' }];
 const wrap = (fields: readonly DataListField[], variant?: 'compact') =>
-  render(<EventBusProvider debug={false}><DataList entity={rows} fields={fields} {...(variant ? { variant } : {})} /></EventBusProvider>);
+  render(<EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} {...(variant ? { variant } : {})} /></EventBusProvider>);
 
 describe('DataList badge labels', () => {
   it('shows the declared label for the value', () => {

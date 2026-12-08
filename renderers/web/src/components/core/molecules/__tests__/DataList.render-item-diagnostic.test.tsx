@@ -16,13 +16,13 @@ afterEach(() => vi.restoreAllMocks());
 describe('DataList renderItem-unresolved diagnostic', () => {
   it('a list drawn from its fields does not warn', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    render(<EventBusProvider debug={false}><DataList entity={rows} fields={[{ name: 'title', variant: 'h4' }]} /></EventBusProvider>);
+    render(<EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'title', variant: 'h4' }]} /></EventBusProvider>);
     expect(unresolvedWarnings(warn)).toEqual([]);
   });
 
   it('control: a list with rows, no fields and no renderer warns', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    render(<EventBusProvider debug={false}><DataList entity={rows} /></EventBusProvider>);
+    render(<EventBusProvider debug={false}><DataList itemClickEvent="ROW_OPENED" entity={rows} /></EventBusProvider>);
     expect(unresolvedWarnings(warn).length).toBeGreaterThan(0);
   });
 });

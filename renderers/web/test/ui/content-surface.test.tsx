@@ -23,12 +23,12 @@ const surfaces = (root: HTMLElement) => root.querySelectorAll('.surface-content'
 
 describe('content surface', () => {
   it('a top-level table paints one surface', () => {
-    const { container } = renderIn(<TableView entity={rows} columns={columns} />);
+    const { container } = renderIn(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
     expect(surfaces(container)).toBe(1);
   });
 
   it('control: surface="none" opts out', () => {
-    const { container } = renderIn(<TableView entity={rows} columns={columns} surface="none" />);
+    const { container } = renderIn(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} surface="none" />);
     expect(surfaces(container)).toBe(0);
   });
 
@@ -38,40 +38,40 @@ describe('content surface', () => {
   });
 
   it('a block inside a Card stays flat — the Card is the surface', () => {
-    const { container } = renderIn(<Card><TableView entity={rows} columns={columns} /></Card>);
+    const { container } = renderIn(<Card><TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} /></Card>);
     expect(surfaces(container)).toBe(1);
     expect(container.querySelector('[role=table]')?.className).not.toMatch(/surface-content/);
   });
 
   it('a block nested in another block stays flat', () => {
     const { container } = renderIn(
-      <DataList entity={rows} renderItem={() => <TableView entity={rows} columns={columns} />} />,
+      <DataList itemClickEvent="ROW_OPENED" entity={rows} renderItem={() => <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />} />,
     );
     expect(container.querySelector('[role=table]')?.className).not.toMatch(/surface-content/);
   });
 
   it('edge: under a surface="none" parent, a nested block still paints (it sits on the page)', () => {
     const { container } = renderIn(
-      <DataList entity={rows} surface="none" renderItem={() => <TableView entity={rows} columns={columns} />} />,
+      <DataList itemClickEvent="ROW_OPENED" entity={rows} surface="none" renderItem={() => <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />} />,
     );
     expect(container.querySelector('[role=table]')?.className).toMatch(/surface-content/);
   });
 
   it('a block inside a dialog stays flat — the dialog is the surface', () => {
     const { baseElement } = renderIn(
-      <Modal isOpen onClose={() => undefined} title="Pick"><TableView entity={rows} columns={columns} /></Modal>,
+      <Modal isOpen onClose={() => undefined} title="Pick"><TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} /></Modal>,
     );
     expect(baseElement.querySelector('[role=table]')?.className).not.toMatch(/surface-content/);
   });
 
   it('card-per-item lists put the surface on the items, not the list', () => {
-    const { container } = renderIn(<DataList entity={rows} fields={fields} look="card-rows" />);
+    const { container } = renderIn(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} look="card-rows" />);
     const list = container.querySelector('[data-entity-row]')?.parentElement;
     expect((list?.className ?? '').split(/\s+/)).not.toContain('surface-content');
   });
 
   it('grid cards each paint the shared surface (no hand-rolled card chrome)', () => {
-    const { container } = renderIn(<DataGrid entity={rows} fields={fields} cols={3} />);
+    const { container } = renderIn(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={3} />);
     const card = container.querySelector('[data-entity-row]') as HTMLElement;
     expect(card.className).toMatch(/surface-content/);
     expect(card.className).not.toMatch(/\bbg-card\b/);

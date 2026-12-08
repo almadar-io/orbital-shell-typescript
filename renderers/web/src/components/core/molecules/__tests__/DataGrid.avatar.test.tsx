@@ -18,7 +18,7 @@ const rows: EntityRow[] = [
 
 describe('DataGrid avatar look', () => {
   it('shows initials for a person without a photo and no wide media placeholder', () => {
-    const { container, getByText } = wrap(<DataGrid entity={rows} fields={fields} imageField="avatar" imageLook="avatar" cols={3} />);
+    const { container, getByText } = wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} imageField="avatar" imageLook="avatar" cols={3} />);
     expect(container.querySelector('[data-media-placeholder]')).toBeNull();
     expect(container.querySelector('.aspect-video')).toBeNull();
     expect(getByText('LK')).toBeTruthy();
@@ -26,7 +26,7 @@ describe('DataGrid avatar look', () => {
   });
 
   it('control: the default media look keeps the wide placeholder', () => {
-    const { container } = wrap(<DataGrid entity={rows} fields={fields} imageField="avatar" cols={3} />);
+    const { container } = wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} imageField="avatar" cols={3} />);
     expect(container.querySelector('[data-media-placeholder]')?.className).toContain('aspect-video');
   });
 });

@@ -10,7 +10,7 @@ import { EventBusProvider } from '../../../../core';
 
 const fields: readonly DataGridField[] = [{ name: 'title', variant: 'h5' }, { name: 'icon', variant: 'icon' }];
 const wrap = (rows: ReadonlyArray<Record<string, string>>) =>
-  render(<EventBusProvider debug={false}><DataGrid entity={rows} fields={fields} cols={3} /></EventBusProvider>);
+  render(<EventBusProvider debug={false}><DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={3} /></EventBusProvider>);
 
 describe('DataGrid icon field', () => {
   it('draws a coloured mark as an image and never prints its markup', () => {

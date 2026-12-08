@@ -41,7 +41,7 @@ const rowOf = (text: string) => screen.getByText(text).closest('[data-entity-row
 
 describe('DataList field roles', () => {
   it('overline renders as an eyebrow ABOVE the title', () => {
-    renderList(<DataList entity={rows} fields={fields} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     const eyebrow = screen.getByText('Cities');
     const title = screen.getByText('The waiting room');
     expect(eyebrow.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -49,42 +49,42 @@ describe('DataList field roles', () => {
   });
 
   it('avatar renders leading initials from its value', () => {
-    renderList(<DataList entity={rows} fields={fields} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     expect(within(rowOf('The waiting room')).getByText('RA')).toBeInTheDocument();
   });
 
   it('control: without an avatar field no initials are drawn', () => {
-    renderList(<DataList entity={rows} fields={fields.filter((f) => f.variant !== 'avatar')} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields.filter((f) => f.variant !== 'avatar')} />);
     expect(within(rowOf('The waiting room')).queryByText('RA')).toBeNull();
   });
 
   it('caption is prose: shown as its own paragraph with no "label:" prefix', () => {
-    renderList(<DataList entity={rows} fields={fields} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     const prose = screen.getByText('Four months inside three transit agencies.');
     expect(prose.parentElement?.textContent).toBe('Four months inside three transit agencies.');
   });
 
   it('control: small stays on the meta line with its screen-reader label', () => {
-    renderList(<DataList entity={rows} fields={fields.filter((f) => f.variant !== 'avatar')} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields.filter((f) => f.variant !== 'avatar')} />);
     const row = rowOf('The waiting room');
     expect(within(row).getByText('By:')).toHaveClass('sr-only');
     expect(within(row).getByText('Ruth Adeyemi')).toBeInTheDocument();
   });
 
   it('edge: an empty caption renders nothing (no blank paragraph)', () => {
-    renderList(<DataList entity={rows} fields={fields} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     const row = rowOf('Unions at the office');
     expect(within(row).queryAllByText('', { selector: 'p' })).toHaveLength(0);
   });
 
   it('compact rows do not borrow the display heading voice for their title', () => {
-    renderList(<DataList entity={rows} fields={fields} variant="compact" />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} variant="compact" />);
     expect(screen.getByText('The waiting room').className).not.toMatch(/heading-voice/);
     expect(screen.getByText('The waiting room').className).toMatch(/font-semibold/);
   });
 
   it('control: default rows keep the declared heading', () => {
-    renderList(<DataList entity={rows} fields={fields} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     expect(screen.getByText('The waiting room').tagName).toBe('H3');
   });
 });
@@ -122,11 +122,6 @@ describe('DataList clickable rows (stretched control)', () => {
     expect(onView).not.toHaveBeenCalled();
   });
 
-  it('control: without itemClickEvent the title is plain text, not a control', () => {
-    renderList(<DataList entity={rows} fields={fields} />);
-    expect(screen.queryByRole('button', { name: /The waiting room/ })).toBeNull();
-  });
-
   it('edge: a custom renderItem row gets one named overlay control, with its actions outside it', () => {
     renderList(
       <DataList entity={rows} itemClickEvent="VIEW" itemActions={actions} renderItem={(item) => <span>{String(item.title)}</span>} />,
@@ -144,13 +139,13 @@ describe('DataList title length (Almadar_UX 2.7: long titles clamp to 2 lines)',
   const titleOf = () => screen.getByText(long[0].title);
 
   it('a row title wraps up to two lines instead of cutting off on one', () => {
-    renderList(<DataList entity={long} fields={[{ name: 'title', variant: 'h4' }, { name: 'author', variant: 'small' }]} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={long} fields={[{ name: 'title', variant: 'h4' }, { name: 'author', variant: 'small' }]} />);
     expect(titleOf().className).toContain('line-clamp-2');
     expect(titleOf().className).not.toContain('truncate');
   });
 
   it('control: a compact row keeps its one-line scanning label', () => {
-    renderList(<DataList entity={long} variant="compact" fields={[{ name: 'title', variant: 'h4' }, { name: 'author', variant: 'small' }]} />);
+    renderList(<DataList itemClickEvent="ROW_OPENED" entity={long} variant="compact" fields={[{ name: 'title', variant: 'h4' }, { name: 'author', variant: 'small' }]} />);
     expect(titleOf().className).toContain('truncate');
   });
 });

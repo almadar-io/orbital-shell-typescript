@@ -30,9 +30,9 @@ const empty: EmptyProps = {
 };
 
 const cases = [
-  ['DataGrid', (p: EmptyProps) => <DataGrid {...p} fields={[{ name: 'name' }]} />],
-  ['DataList', (p: EmptyProps) => <DataList {...p} fields={[{ name: 'name' }]} />],
-  ['TableView', (p: EmptyProps) => <TableView {...p} columns={[{ key: 'name' }]} />],
+  ['DataGrid', (p: EmptyProps) => <DataGrid itemClickEvent="ROW_OPENED" {...p} fields={[{ name: 'name' }]} />],
+  ['DataList', (p: EmptyProps) => <DataList itemClickEvent="ROW_OPENED" {...p} fields={[{ name: 'name' }]} />],
+  ['TableView', (p: EmptyProps) => <TableView itemClickEvent="ROW_OPENED" {...p} columns={[{ key: 'name' }]} />],
 ] as const;
 
 describe.each(cases)('%s empty state', (_name, make) => {

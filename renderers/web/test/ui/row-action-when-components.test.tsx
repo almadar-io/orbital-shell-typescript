@@ -5,12 +5,12 @@
  * viewer's row does not; an action without `when` is drawn on every row.
  */
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { EntityRow, SExpr } from '@almadar/core';
-import { EventBusProvider } from '../../src/core';
+import { EventBusProvider, useEventBus } from '../../src/core';
 import { UserProvider } from '../../src/providers/UserContext';
 import { DataList } from '../../src/components/core/molecules/DataList';
 import { DataGrid } from '../../src/components/core/molecules/DataGrid';
@@ -27,6 +27,12 @@ const rows = [
   { id: 'r1', title: 'Alice task', ownerId: 'u-alice' },
   { id: 'r2', title: 'Bob task', ownerId: 'u-bob' },
 ];
+
+const Listen: React.FC<{ event: string; spy: (p: unknown) => void }> = ({ event, spy }) => {
+  const bus = useEventBus();
+  React.useEffect(() => bus.on(event, (e) => spy(e.payload)), [bus, event, spy]);
+  return null;
+};
 
 function as(user: typeof alice | null, ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -51,33 +57,46 @@ describe('DataList', () => {
   const fields = [{ name: 'title', variant: 'h4' as const }];
 
   it('draws Edit only on the viewer-owned row', () => {
-    as(alice, <DataList entity={rows} fields={fields} itemActions={actions} />);
+    as(alice, <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={actions} />);
     expect(editIds()).toEqual(['r1']);
     expect(screen.getAllByTestId('action-VIEW')).toHaveLength(2);
   });
 
   it('control: the other viewer sees Edit on the other row', () => {
-    as(bob, <DataList entity={rows} fields={fields} itemActions={actions} />);
+    as(bob, <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={actions} />);
     expect(editIds()).toEqual(['r2']);
   });
 
   it('control: a signed-out viewer sees no Edit, but the unconditional action stays', () => {
-    as(null, <DataList entity={rows} fields={fields} itemActions={actions} />);
+    as(null, <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={actions} />);
     expect(editIds()).toEqual([]);
     expect(screen.getAllByTestId('action-VIEW')).toHaveLength(2);
   });
 
   it('control: without any `when` every row shows every action', () => {
-    as(alice, <DataList entity={rows} fields={fields} itemActions={[{ event: 'EDIT', label: 'Edit' }]} />);
+    as(alice, <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={[{ event: 'EDIT', label: 'Edit' }]} />);
     expect(editIds()).toEqual(['r1', 'r2']);
   });
 
-  it('an action is never the row click: without itemClickEvent no row is clickable', () => {
+  it('an action is never the row click: Edit emits only EDIT, the row control emits only ROW_OPENED', () => {
     const only: readonly { event: string; label: string; when?: SExpr }[] = [{ event: 'EDIT', label: 'Edit', when: ownerOnly }];
-    const { container } = as(alice, <DataList entity={rows} fields={fields} itemActions={only} />);
-    const rowEls = container.querySelectorAll('[data-entity-row]');
-    expect(rowEls[0].className).not.toContain('cursor-pointer');
-    expect(rowEls[1].className).not.toContain('cursor-pointer');
+    const editSpy = vi.fn();
+    const rowSpy = vi.fn();
+    const { container } = as(
+      alice,
+      <>
+        <Listen event="UI:EDIT" spy={editSpy} />
+        <Listen event="UI:ROW_OPENED" spy={rowSpy} />
+        <DataList entity={rows} fields={fields} itemActions={only} itemClickEvent="ROW_OPENED" />
+      </>,
+    );
+    const first = container.querySelectorAll('[data-entity-row]')[0] as HTMLElement;
+    fireEvent.click(screen.getByTestId('action-EDIT'));
+    expect(editSpy).toHaveBeenCalledTimes(1);
+    expect(rowSpy).not.toHaveBeenCalled();
+    fireEvent.click(first.querySelector('[role=button]:not([data-testid])') as HTMLElement);
+    expect(rowSpy).toHaveBeenCalledTimes(1);
+    expect(editSpy).toHaveBeenCalledTimes(1);
   });
 
   it('control: a declared itemClickEvent makes every row clickable', () => {
@@ -95,12 +114,12 @@ describe('DataList with a compiled closure `when`', () => {
   const fields = [{ name: 'title', variant: 'h4' as const }];
 
   it('draws Edit only on the row the closure admits', () => {
-    as(alice, <DataList entity={rows} fields={fields} itemActions={closureActions} />);
+    as(alice, <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={closureActions} />);
     expect(editIds()).toEqual(['r1']);
   });
 
   it('control: the closure is viewer-independent, the S-expression form is not', () => {
-    as(bob, <DataList entity={rows} fields={fields} itemActions={closureActions} />);
+    as(bob, <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={closureActions} />);
     expect(editIds()).toEqual(['r1']);
   });
 });
@@ -110,17 +129,17 @@ describe('DataGrid', () => {
   const fields = [{ name: 'title', variant: 'h4' as const }];
 
   it('draws the primary Edit only on the viewer-owned card', () => {
-    as(alice, <DataGrid entity={rows} fields={fields} itemActions={actions} />);
+    as(alice, <DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={actions} />);
     expect(editIds()).toEqual(['r1']);
   });
 
   it('control: the other viewer gets the other card', () => {
-    as(bob, <DataGrid entity={rows} fields={fields} itemActions={actions} />);
+    as(bob, <DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={actions} />);
     expect(editIds()).toEqual(['r2']);
   });
 
   it('a card whose only action is hidden draws no action cluster', () => {
-    const { container } = as(alice, <DataGrid entity={rows} fields={fields} itemActions={actions} />);
+    const { container } = as(alice, <DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={actions} />);
     const cards = container.querySelectorAll('[data-entity-row]');
     expect(within(cards[1] as HTMLElement).queryByTestId('action-overflow')).toBeNull();
     expect(within(cards[1] as HTMLElement).queryByTestId('action-EDIT')).toBeNull();
@@ -143,12 +162,12 @@ describe('TableView', () => {
   };
 
   it('lists Edit in the viewer-owned row menu', () => {
-    as(alice, <TableView entity={rows} columns={columns} itemActions={actions} />);
+    as(alice, <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} itemActions={actions} />);
     expect(menuEvents(0)).toEqual(expect.arrayContaining(['action-VIEW', 'action-EDIT']));
   });
 
   it("control: the other viewer's row menu keeps Open but not Edit", () => {
-    as(alice, <TableView entity={rows} columns={columns} itemActions={actions} />);
+    as(alice, <TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} itemActions={actions} />);
     const events = menuEvents(1);
     expect(events).toContain('action-VIEW');
     expect(events).not.toContain('action-EDIT');

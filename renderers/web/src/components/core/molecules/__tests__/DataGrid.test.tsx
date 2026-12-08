@@ -22,13 +22,13 @@ const rows = [{ id: '1', title: 'Task One', assignee: 'staff-42' }];
 
 describe('DataGrid relation fields', () => {
   it('renders the raw foreign id when no relationsData is supplied', () => {
-    renderWithProvider(<DataGrid entity={rows} fields={fields} />);
+    renderWithProvider(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     expect(screen.getByText('staff-42')).toBeInTheDocument();
   });
 
   it('renders the related row label when relationsData resolves the field', () => {
     renderWithProvider(
-      <DataGrid
+      <DataGrid itemClickEvent="ROW_OPENED"
         entity={rows}
         fields={fields}
         relationsData={{ assignee: [{ value: 'staff-42', label: 'Sam Staff' }] }}

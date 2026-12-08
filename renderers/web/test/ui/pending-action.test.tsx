@@ -86,7 +86,7 @@ describe('busy action controls', () => {
 
   it('a row action marks only its own row pending', () => {
     wrap(
-      <TableView
+      <TableView itemClickEvent="ROW_OPENED"
         entity={[{ id: 'r1', name: 'One' }, { id: 'r2', name: 'Two' }]}
         columns={[{ key: 'name', header: 'Name' }]}
         itemActions={[{ label: 'Archive', event: 'ARCHIVE' }]}
@@ -170,7 +170,7 @@ describe('busy action controls', () => {
     wrap(
       <>
         <Spy />
-        <TableView entity={[{ id: 'r1', name: 'One' }]} columns={[{ key: 'name', header: 'Name' }]} itemActions={[{ label: 'Open', event: 'OPEN' }]} />
+        <TableView itemClickEvent="ROW_OPENED" entity={[{ id: 'r1', name: 'One' }]} columns={[{ key: 'name', header: 'Name' }]} itemActions={[{ label: 'Open', event: 'OPEN' }]} />
       </>,
       [],
     );

@@ -27,12 +27,12 @@ describe('DataList badge colour', () => {
       { name: 'name', variant: 'h4' },
       { name: 'status', variant: 'badge', colorMap: { failed: 'success' } },
     ];
-    wrap(<DataList entity={rows} fields={fields} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     expect(pill(/failed/i)).toContain('border-success');
   });
 
   it('control: an unmapped value is neutral, whatever the word', () => {
-    wrap(<DataList entity={rows} fields={[{ name: 'name', variant: 'h4' }, { name: 'status', variant: 'badge' }]} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'name', variant: 'h4' }, { name: 'status', variant: 'badge' }]} />);
     const cls = pill(/failed/i);
     expect(cls).not.toContain('border-error');
     expect(cls).not.toContain('border-success');
@@ -43,19 +43,19 @@ describe('DataList badge colour', () => {
       { name: 'name', variant: 'body' },
       { name: 'status', variant: 'badge', colorMap: { failed: 'warning' } },
     ];
-    wrap(<DataList entity={rows} fields={fields} variant="message" />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} variant="message" />);
     expect(pill(/failed/i)).toContain('border-warning');
   });
 });
 
 describe('DataList title', () => {
   it('renders the declared h4 field as the title', () => {
-    wrap(<DataList entity={rows} fields={[{ name: 'status' }, { name: 'name', variant: 'h4' }]} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'status' }, { name: 'name', variant: 'h4' }]} />);
     expect(screen.getByRole('heading', { name: 'Task One' })).toBeInTheDocument();
   });
 
   it('control: no h3/h4 field means no title row, not the first field', () => {
-    wrap(<DataList entity={rows} fields={[{ name: 'name' }, { name: 'status' }]} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'name' }, { name: 'status' }]} />);
     expect(screen.queryByRole('heading')).toBeNull();
   });
 });
@@ -78,47 +78,52 @@ describe('DataList row click', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it('control: without itemClickEvent an action never becomes the row click', () => {
-    const spy = vi.fn();
+  it('an action click emits only the action event and the row control emits only the row event', () => {
+    const actionSpy = vi.fn();
+    const rowSpy = vi.fn();
     const { container } = wrap(
       <>
-        <Listen event="UI:OPEN" spy={spy} />
-        <DataList entity={rows} fields={[{ name: 'name', variant: 'h4' }]} itemActions={actions} />
+        <Listen event="UI:OPEN" spy={actionSpy} />
+        <Listen event="UI:ROW_OPENED" spy={rowSpy} />
+        <DataList entity={rows} fields={[{ name: 'name', variant: 'h4' }]} itemActions={actions} itemClickEvent="ROW_OPENED" />
       </>,
     );
     const row = container.querySelector('[data-entity-row]') as HTMLElement;
-    expect(row.className).not.toContain('cursor-pointer');
-    fireEvent.click(row);
-    expect(spy).not.toHaveBeenCalled();
+    fireEvent.click(row.querySelector('[data-testid="action-OPEN"]') as HTMLElement);
+    expect(actionSpy).toHaveBeenCalledTimes(1);
+    expect(rowSpy).not.toHaveBeenCalled();
+    fireEvent.click(row.querySelector('[role=button]:not([data-testid])') as HTMLElement);
+    expect(rowSpy).toHaveBeenCalledTimes(1);
+    expect(actionSpy).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('DataList boolean', () => {
   it('format boolean renders Yes/No', () => {
-    wrap(<DataList entity={rows} fields={[{ name: 'name', variant: 'h4' }, { name: 'flag', format: 'boolean' }]} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'name', variant: 'h4' }, { name: 'flag', format: 'boolean' }]} />);
     expect(screen.getByText('No')).toBeInTheDocument();
   });
 
   it('control: without format a numeric 0 is the number 0', () => {
-    wrap(<DataList entity={rows} fields={[{ name: 'name', variant: 'h4' }, { name: 'flag' }]} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'name', variant: 'h4' }, { name: 'flag' }]} />);
     expect(screen.getByText('0')).toBeInTheDocument();
     expect(screen.queryByText('No')).toBeNull();
   });
 
   it('control: without format the string "false" stays text', () => {
-    wrap(<DataList entity={[{ id: '1', name: 'A', s: 'false' }]} fields={[{ name: 'name', variant: 'h4' }, { name: 's' }]} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={[{ id: '1', name: 'A', s: 'false' }]} fields={[{ name: 'name', variant: 'h4' }, { name: 's' }]} />);
     expect(screen.getByText('false')).toBeInTheDocument();
   });
 });
 
 describe('DataList message content', () => {
   it('renders the declared body field as the bubble text', () => {
-    wrap(<DataList entity={[{ id: '1', who: 'ann', text: 'hello' }]} fields={[{ name: 'who' }, { name: 'text', variant: 'body' }]} variant="message" />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={[{ id: '1', who: 'ann', text: 'hello' }]} fields={[{ name: 'who' }, { name: 'text', variant: 'body' }]} variant="message" />);
     expect(screen.getByText('hello')).toBeInTheDocument();
   });
 
   it('control: with no declared content field no text is promoted to the bubble body', () => {
-    wrap(<DataList entity={[{ id: '1', who: 'ann', text: 'hello' }]} fields={[{ name: 'who' }, { name: 'text' }]} variant="message" />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={[{ id: '1', who: 'ann', text: 'hello' }]} fields={[{ name: 'who' }, { name: 'text' }]} variant="message" />);
     expect(screen.getByText('ann').className).toContain('text-xs');
     expect(screen.getByText('hello').className).toContain('text-xs');
   });

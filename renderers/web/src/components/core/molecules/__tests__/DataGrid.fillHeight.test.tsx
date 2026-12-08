@@ -23,7 +23,7 @@ function boardAt(top: number, viewport: number, props: Partial<React.ComponentPr
   );
   const { container } = render(
     <EventBusProvider>
-      <DataGrid entity={rows} fields={[{ name: 'name' }]} scrollX minCardWidth={300} {...props} />
+      <DataGrid entity={rows} fields={[{ name: 'name' }]} scrollX minCardWidth={300} itemClickEvent="ROW_OPENED" {...props} />
     </EventBusProvider>,
   );
   const grid = container.querySelector<HTMLElement>('[data-grid-layout="cards"]');

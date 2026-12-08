@@ -88,11 +88,11 @@ afterEach(() => vi.restoreAllMocks());
 const card = (id: string): EntityRow => ({ id, title: id });
 const board = (todo: EntityRow[], done: EntityRow[]) => (
   <EventBusProvider debug={false}>
-    <DataGrid
+    <DataGrid itemClickEvent="ROW_OPENED"
       entity={[{ id: 'todo', col: 0, items: todo }, { id: 'done', col: 1, items: done }]}
       renderItem={(col) => (
         <div data-col={String(col.col)}>
-          <DataList entity={col.items as EntityRow[]} itemEnter="rise" renderItem={(item) => <span>{String(item.title)}</span>} />
+          <DataList itemClickEvent="ROW_OPENED" entity={col.items as EntityRow[]} itemEnter="rise" renderItem={(item) => <span>{String(item.title)}</span>} />
         </div>
       )}
     />
@@ -132,7 +132,7 @@ describe('itemEnter: a moved row glides from its old place', () => {
   it('a grid\'s own cards glide when they reorder', () => {
     const grid = (ids: string[]) => (
       <EventBusProvider debug={false}>
-        <div data-col="0"><DataGrid entity={ids.map(card)} itemEnter="fade" renderItem={(item) => <span>{String(item.title)}</span>} /></div>
+        <div data-col="0"><DataGrid itemClickEvent="ROW_OPENED" entity={ids.map(card)} itemEnter="fade" renderItem={(item) => <span>{String(item.title)}</span>} /></div>
       </EventBusProvider>
     );
     const view = render(grid(['a', 'b']));

@@ -16,7 +16,7 @@ const rowsOf = () => [
 
 const board = (rows: ReturnType<typeof rowsOf>, accepts?: string) => (
   <EventBusProvider debug={false}>
-    <DataList entity={rows} fields={fields} accepts={accepts} dragGroup={accepts ? 'applied' : undefined} dropEvent={accepts ? 'MOVE_CARD' : undefined} />
+    <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} accepts={accepts} dragGroup={accepts ? 'applied' : undefined} dropEvent={accepts ? 'MOVE_CARD' : undefined} />
   </EventBusProvider>
 );
 

@@ -32,7 +32,7 @@ describe('DataList custom-row primary action', () => {
   it('shows the primary action in the row, outside the hover cluster, on every pointer', () => {
     render(
       <EventBusProvider debug={false}>
-        <DataList entity={rows} itemActions={actions} renderItem={renderRow} />
+        <DataList itemClickEvent="ROW_OPENED" entity={rows} itemActions={actions} renderItem={renderRow} />
       </EventBusProvider>,
     );
     const book = screen.getByRole('button', { name: /Book class/ });
@@ -46,7 +46,7 @@ describe('DataList custom-row primary action', () => {
     render(
       <EventBusProvider debug={false}>
         <Spy event="BOOK_CLASS" onFire={onFire} />
-        <DataList entity={rows} itemActions={actions} renderItem={renderRow} />
+        <DataList itemClickEvent="ROW_OPENED" entity={rows} itemActions={actions} renderItem={renderRow} />
       </EventBusProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: /Book class/ }));
@@ -57,7 +57,7 @@ describe('DataList custom-row primary action', () => {
   it('control: a non-primary action stays in the hover-revealed cluster', () => {
     render(
       <EventBusProvider debug={false}>
-        <DataList entity={rows} itemActions={actions} renderItem={renderRow} />
+        <DataList itemClickEvent="ROW_OPENED" entity={rows} itemActions={actions} renderItem={renderRow} />
       </EventBusProvider>,
     );
     const hide = screen.getByRole('button', { name: /Hide/ });
@@ -67,7 +67,7 @@ describe('DataList custom-row primary action', () => {
   it('edge: a row with only a primary action renders no hover cluster at all', () => {
     const { container } = render(
       <EventBusProvider debug={false}>
-        <DataList entity={rows} itemActions={[actions[0]]} renderItem={renderRow} />
+        <DataList itemClickEvent="ROW_OPENED" entity={rows} itemActions={[actions[0]]} renderItem={renderRow} />
       </EventBusProvider>,
     );
     expect(container.querySelector('.opacity-0')).toBeNull();

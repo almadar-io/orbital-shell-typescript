@@ -20,9 +20,9 @@ const gridFields: readonly DataGridField[] = [{ name: 'name', variant: 'h3' }];
 const columns: readonly TableViewColumn[] = [{ key: 'name', header: 'Name' }];
 
 const mounts: ReadonlyArray<readonly [string, (n: number) => ReturnType<typeof render>]> = [
-  ['DataList', (n) => wrap(<DataList entity={rowsOf(n)} fields={listFields} pageSize={5} />)],
-  ['DataGrid', (n) => wrap(<DataGrid entity={rowsOf(n)} fields={gridFields} pageSize={5} />)],
-  ['TableView', (n) => wrap(<TableView entity={rowsOf(n)} columns={columns} pageSize={5} />)],
+  ['DataList', (n) => wrap(<DataList itemClickEvent="ROW_OPENED" entity={rowsOf(n)} fields={listFields} pageSize={5} />)],
+  ['DataGrid', (n) => wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rowsOf(n)} fields={gridFields} pageSize={5} />)],
+  ['TableView', (n) => wrap(<TableView itemClickEvent="ROW_OPENED" entity={rowsOf(n)} columns={columns} pageSize={5} />)],
 ];
 
 describe('long lists show all at once', () => {

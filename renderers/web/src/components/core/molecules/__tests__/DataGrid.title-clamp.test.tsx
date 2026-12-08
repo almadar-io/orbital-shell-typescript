@@ -15,14 +15,14 @@ const rows = [{ id: 'c1', title: 'Introduction to Python for Absolute Beginners'
 
 describe('DataGrid card title length', () => {
   it('a card title clamps to two lines instead of truncating to one', () => {
-    wrap(<DataGrid entity={rows} fields={fields} cols={3} />);
+    wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={3} />);
     const title = screen.getByText(rows[0].title);
     expect(title.className).toContain('line-clamp-2');
     expect(title.className).not.toContain('truncate');
   });
 
   it('control: a one-column rows list keeps the one-line label', () => {
-    wrap(<DataGrid entity={rows} fields={fields} cols={1} />);
+    wrap(<DataGrid itemClickEvent="ROW_OPENED" entity={rows} fields={fields} cols={1} />);
     expect(screen.getByText(rows[0].title).className).toContain('truncate');
   });
 });

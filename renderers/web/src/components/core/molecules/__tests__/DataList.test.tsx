@@ -22,13 +22,13 @@ const rows = [{ id: '1', title: 'Task One', assignee: 'staff-42' }];
 
 describe('DataList relation fields', () => {
   it('renders the raw foreign id when no relationsData is supplied', () => {
-    renderWithProvider(<DataList entity={rows} fields={fields} />);
+    renderWithProvider(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} />);
     expect(screen.getByText('staff-42')).toBeInTheDocument();
   });
 
   it('renders the related row label when relationsData resolves the field', () => {
     renderWithProvider(
-      <DataList
+      <DataList itemClickEvent="ROW_OPENED"
         entity={rows}
         fields={fields}
         relationsData={{ assignee: [{ value: 'staff-42', label: 'Sam Staff' }] }}
