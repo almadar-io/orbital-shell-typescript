@@ -95,7 +95,7 @@ const DERIVED_CLAIM_KEYS: readonly string[] = ['id', 'name', 'displayName', 'ema
 /**
  * Normalize provider claims into a {@link UserContext}.
  *
- * Firebase (and most OIDC providers) name the subject `uid` and the display name
+ * Most OIDC providers name the subject `uid` and the display name
  * `displayName`, while every `.lolo` behavior reads `@user.id` / `@user.name`.
  * Without this normalization `@user.id` is `undefined` against a fully
  * authenticated request and every ownership filter silently matches no rows.

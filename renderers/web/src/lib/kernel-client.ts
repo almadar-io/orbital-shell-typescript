@@ -32,7 +32,7 @@ import { blobs } from '@almadar/shell-runtime/kernel/blobs';
 import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 import { createKvWebPort } from '@almadar/shell-browser/kv';
 import { keepIdentity, keepLocale, readKept, viewerReader } from './identity-cache';
-import { kvHostAction, registerHostKv } from './host-actions';
+import { kvHostAction, registerHostKv, type TraceStreamOptions } from './host-actions';
 import { PortDriver, trapGuarded, type InputOut, type InputSink, type PortHost } from './kernel-port';
 
 const log = createLogger('almadar:ui:kernel-client');
@@ -110,7 +110,7 @@ export interface KernelClient extends ClientKernel {
    * A trace stream over this kernel's own steps (EXEC-DIST-14): each dispatch that moved one of `traits` reaches
    * `onItem` as its trace item, after the dispatch settles, until the returned function ends it.
    */
-  traceStream(traits: readonly string[], onItem: (item: JsonObject) => void, cost?: boolean): () => void;
+  traceStream(traits: readonly string[], onItem: (item: JsonObject) => void, options: TraceStreamOptions): () => void;
   /** Post a navigation: the kernel resolves the page, its access, history and trail, enters and mounts it (EXEC-ENDPOINT-3). */
   open(message: NavigationIn): Opened;
   /** Paint the mount of a page `open` (or the kernel on its own) opened, through this client's store. */
@@ -288,8 +288,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   let loaded: KernelInstance | undefined;
   const sessionViewer = viewerReader(() => loaded?.sessionIdentity());
   const configs = new Map<string, TraitConfig>();
-  const traceStreams = new Set<{ traits: ReadonlySet<string>; onItem: (item: JsonObject) => void; cost: boolean }>();
-  const costed = (): boolean => [...traceStreams].some((stream) => stream.cost);
+  const traceStreams = new Set<{ traits: ReadonlySet<string>; onItem: (item: JsonObject) => void; options: TraceStreamOptions }>();
+  const costed = (): boolean => [...traceStreams].some((stream) => stream.options.cost);
+  const stepped = (): boolean => [...traceStreams].some((stream) => stream.options.steps);
   const movedTraits = (item: JsonObject): string[] => {
     const dispatch = item['dispatch'];
     const outcomes: JsonValue = dispatch !== undefined && dispatch !== null && isJsonObject(dispatch) ? (dispatch['outcomes'] ?? null) : null;
@@ -306,9 +307,14 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       if (plain === undefined || plain === null || !isJsonObject(plain)) continue;
       const measured = view['costed'];
       const costedItem = measured !== undefined && measured !== null && isJsonObject(measured) ? measured : plain;
+      const steps = view['steps'];
       const moved = movedTraits(plain);
       for (const stream of traceStreams) {
-        const item = stream.cost ? costedItem : plain;
+        const chosen = stream.options.cost ? costedItem : plain;
+        const dispatched = chosen['dispatch'];
+        const item = stream.options.steps && Array.isArray(steps) && dispatched !== undefined && dispatched !== null && isJsonObject(dispatched)
+          ? { ...chosen, dispatch: { ...dispatched, steps } }
+          : chosen;
         if (moved.some((t) => stream.traits.has(t))) queueMicrotask(() => stream.onItem(item));
       }
     }
@@ -805,13 +811,14 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         joined.reconcile();
       };
     },
-    traceStream: (traits, onItem, cost = false) => {
-      const stream = { traits: new Set(traits), onItem, cost };
+    traceStream: (traits, onItem, options) => {
+      const stream = { traits: new Set(traits), onItem, options };
       traceStreams.add(stream);
-      void ready.then(({ k }) => { k.setTraceOn(true); k.setTraceCost(costed()); }).catch((error: Error) => log.error('trace-stream-failed', { error: error.message }));
+      void ready.then(({ k }) => { k.setTraceOn(true); k.setTraceCost(costed()); k.setTraceSteps(stepped()); }).catch((error: Error) => log.error('trace-stream-failed', { error: error.message }));
       return () => {
         traceStreams.delete(stream);
         loaded?.setTraceCost(costed());
+        loaded?.setTraceSteps(stepped());
         if (traceStreams.size === 0) loaded?.setTraceOn(false);
       };
     },

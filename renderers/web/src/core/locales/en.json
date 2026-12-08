@@ -66,6 +66,7 @@
   "error.configMissing": "Configuration not found for: {{id}}",
   "common.loading": "Loading...",
   "common.dragHandle": "Drag to reorder",
+  "common.showAll": "Show all ({{count}})",
   "common.showMore": "Show More",
   "common.showLess": "Show Less",
   "common.noResults": "No results found",

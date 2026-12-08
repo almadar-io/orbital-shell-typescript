@@ -133,8 +133,7 @@ describe('auth/sign-in: the host ask whose answer returns to the asking trait (E
     expect(parseSignInRequest([{ method: 'email', email: 'a@b.c', password: 'pw' }])).toEqual({ request: { method: 'email', email: 'a@b.c', password: 'pw' } });
     expect(parseSignInRequest([{ method: 'emailLink', email: 'a@b.c', continueUrl: 'https://x/sign-in' }])).toEqual({ request: { method: 'emailLink', email: 'a@b.c', continueUrl: 'https://x/sign-in' } });
     expect(parseSignInRequest([{ method: 'emailLink', email: 'a@b.c', link: 'https://x/?oob=1' }])).toEqual({ request: { method: 'emailLink', email: 'a@b.c', link: 'https://x/?oob=1' } });
-    expect(parseSignInRequest([{ method: 'customToken', token: 't' }])).toEqual({ request: { method: 'customToken', token: 't' } });
-    for (const wrong of [[], [{ method: 'sms' }], [{ method: 'google', email: 'a@b.c' }], [{ method: 'email', email: 'a@b.c' }], [{ method: 'emailLink', email: 'a@b.c' }], [{ method: 'emailLink', email: 'a@b.c', continueUrl: 'u', link: 'l' }], [{ method: 'customToken' }], [{ method: 'google' }, 'x']]) {
+    for (const wrong of [[], [{ method: 'sms' }], [{ method: 'google', email: 'a@b.c' }], [{ method: 'email', email: 'a@b.c' }], [{ method: 'emailLink', email: 'a@b.c' }], [{ method: 'emailLink', email: 'a@b.c', continueUrl: 'u', link: 'l' }], [{ method: 'customToken', token: 't' }], [{ method: 'google' }, 'x']]) {
       expect('error' in parseSignInRequest(wrong)).toBe(true);
     }
   });

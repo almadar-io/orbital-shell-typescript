@@ -10,9 +10,7 @@ const SET_LINK = 'https://app.test/login?authCode=c9&email=a%40b.c&set=1';
 function fakeAuth(calls: string[]): BrowserAuth {
   const refuse = (): Promise<never> => Promise.reject(new Error('not used'));
   return {
-    auth: null,
     currentUser: async () => null,
-    signInWithCustomToken: refuse,
     signInWithEmail: refuse,
     signUpWithEmail: refuse,
     signInWithGoogle: refuse,

@@ -44,12 +44,12 @@ describe('chrome credential rows', () => {
   it('keeps encrypted rows in storage that a later vault reads back, with the label in the clear and the secret nowhere', async () => {
     const storage = storageArea();
     const vault = await createChromeCredentialVault(storage, kernel);
-    await vault.set('kernel', 'KNOWLEDGE_REFRESH_TOKEN', '1//firebase-refresh-SECRET', undefined, 'ada@example.com');
+    await vault.set('kernel', 'KNOWLEDGE_REFRESH_TOKEN', '1//issuer-refresh-SECRET', undefined, 'ada@example.com');
     const text = JSON.stringify(storage.held.get(CHROME_CREDENTIAL_ROWS_KEY));
     expect(text).toContain('ada@example.com');
-    expect(text).not.toContain('firebase-refresh-SECRET');
+    expect(text).not.toContain('issuer-refresh-SECRET');
     const reopened = await createChromeCredentialVault(storage, kernel);
-    expect(reopened.resolve('KNOWLEDGE_REFRESH_TOKEN')).toBe('1//firebase-refresh-SECRET');
+    expect(reopened.resolve('KNOWLEDGE_REFRESH_TOKEN')).toBe('1//issuer-refresh-SECRET');
     expect(reopened.label('KNOWLEDGE_REFRESH_TOKEN')).toBe('ada@example.com');
     await reopened.remove('KNOWLEDGE_REFRESH_TOKEN');
     expect((await createChromeCredentialVault(storage, kernel)).resolve('KNOWLEDGE_REFRESH_TOKEN')).toBeUndefined();

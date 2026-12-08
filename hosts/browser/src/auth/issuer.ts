@@ -29,9 +29,13 @@ export interface IssuerAuthDeps {
   /** The page URL, read for the link completion cleanup; undefined off a page. */
   location?: { href: string };
   replaceUrl?: (url: string) => void;
+  /** The lock the tabs sharing a stored session take turns under to rotate its refresh token; `navigator.locks` on a page. */
+  locks?: Pick<LockManager, 'request'>;
+  /** Hears another tab write a stored key (the page's `storage` event); returns the unsubscribe. */
+  onStorage?: (listener: (key: string | null) => void) => () => void;
 }
 
-/** A failure carrying a Firebase-shaped `code`, so `hostSignIn` maps it to the same failure kinds. */
+/** A failure carrying an `auth/<kind>` `code`, which `hostSignIn` maps to a failure kind. */
 export class IssuerAuthError extends Error {
   readonly code: string;
   readonly status: number | undefined;
@@ -159,20 +163,28 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
   const storageKey = `almadar-auth:${config.app}`;
   const storage = config.persistence === 'memory' ? undefined : (deps.storage ?? globalThis.localStorage);
   const origin = config.issuer.replace(/\/+$/, '');
+  const locks = storage === undefined ? undefined : (deps.locks ?? globalThis.navigator.locks);
+  const onStorage = storage === undefined ? undefined : (deps.onStorage ?? ((listener: (key: string | null) => void) => {
+    const heard = (event: StorageEvent): void => listener(event.key);
+    window.addEventListener('storage', heard);
+    return () => window.removeEventListener('storage', heard);
+  }));
 
   let session: StoredSession | null = null;
   let refreshing: Promise<StoredSession | null> | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<{ listener: (user: SignedInUser | null) => void; onError: ((error: Error) => void) | undefined }>();
 
-  if (storage !== undefined) {
+  const stored = (): StoredSession | null => {
+    if (storage === undefined) return null;
     const raw = storage.getItem(storageKey);
-    if (raw !== null) {
-      const parsed = StoredSessionSchema.safeParse(JSON.parse(raw));
-      if (parsed.success) session = parsed.data;
-      else storage.removeItem(storageKey);
-    }
-  }
+    if (raw === null) return null;
+    const parsed = StoredSessionSchema.safeParse(JSON.parse(raw));
+    if (parsed.success) return parsed.data;
+    storage.removeItem(storageKey);
+    return null;
+  };
+  session = stored();
 
   const post = async <T extends z.ZodType>(path: string, body: object, schema: T): Promise<z.infer<T>> => {
     let res: Response;
@@ -242,28 +254,52 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
     return user;
   };
 
+  /** The pair another tab stored after this one read `held`: the tabs share one session, so it is this tab's too. */
+  const rotatedElsewhere = (held: StoredSession): StoredSession | null => {
+    const shared = stored();
+    return shared !== null && shared.refreshToken !== held.refreshToken ? shared : null;
+  };
+
+  const rotate = async (): Promise<StoredSession | null> => {
+    const held = session;
+    if (held === null) return null;
+    const newer = rotatedElsewhere(held);
+    const current = newer ?? held;
+    if (current.expiresAt - REFRESH_MARGIN_MS > now()) {
+      if (newer !== null) setSession(newer);
+      return current;
+    }
+    try {
+      const answer = await post('/v1/refresh', { app: config.app, refreshToken: current.refreshToken }, SessionAnswerSchema);
+      const next = keep(answer);
+      setSession(next);
+      return next;
+    } catch (error) {
+      if (error instanceof IssuerAuthError && error.status === 401) {
+        const rotated = rotatedElsewhere(current);
+        setSession(rotated);
+        return rotated;
+      }
+      throw error;
+    }
+  };
+
   function refresh(): Promise<StoredSession | null> {
     if (session === null) return Promise.resolve(null);
-    refreshing ??= (async () => {
-      const held = session;
-      if (held === null) return null;
-      try {
-        const answer = await post('/v1/refresh', { app: config.app, refreshToken: held.refreshToken }, SessionAnswerSchema);
-        const next = keep(answer);
-        setSession(next);
-        return next;
-      } catch (error) {
-        if (error instanceof IssuerAuthError && error.status === 401) {
-          setSession(null);
-          return null;
-        }
-        throw error;
-      } finally {
-        refreshing = null;
-      }
-    })();
+    refreshing ??= (locks === undefined ? rotate() : locks.request(storageKey, rotate)).finally(() => {
+      refreshing = null;
+    });
     return refreshing;
   }
+
+  onStorage?.((key) => {
+    if (key !== null && key !== storageKey) return;
+    const shared = stored();
+    if (shared?.refreshToken === session?.refreshToken) return;
+    session = shared;
+    schedule();
+    emit();
+  });
 
   const sessionAnswer = (path: string, body: object): Promise<z.infer<typeof SessionAnswerSchema>> => post(path, body, SessionAnswerSchema);
 
@@ -278,19 +314,11 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
   const googleAnswer = async (): Promise<z.infer<typeof SessionAnswerSchema>> =>
     sessionAnswer('/v1/google', { app: config.app, idToken: await googleIdToken(config.googleClientId) });
 
-  const unsupported = (what: string): never => {
-    throw new IssuerAuthError('auth/operation-not-allowed', `${what} is not offered by the issuer`);
-  };
-
   schedule();
 
   return {
-    auth: null,
     async currentUser() {
       return session ? toSignedIn(session) : null;
-    },
-    async signInWithCustomToken() {
-      return unsupported('Custom-token sign-in');
     },
     async signInWithEmail(email, password) {
       return adopt(await sessionAnswer('/v1/password/sign-in', { app: config.app, email, password }));
@@ -369,12 +397,12 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
   };
 }
 
-export type DeclaredAuthMode = { mode: 'issuer'; declaration: IssuerDeclaration } | { mode: 'firebase' };
+export type DeclaredAuthMode = { mode: 'issuer'; declaration: IssuerDeclaration } | { mode: 'none' };
 
-/** Reads the publisher's declaration: `/__/auth.json` is the issuer, a 404 is Firebase, anything else is an error. */
+/** Reads the publisher's declaration: `/__/auth.json` is the issuer, a 404 is no sign-in, anything else is an error. */
 export async function readAuthDeclaration(doFetch: typeof fetch = (input, init) => globalThis.fetch(input, init)): Promise<DeclaredAuthMode> {
   const res = await doFetch('/__/auth.json');
-  if (res.status === 404) return { mode: 'firebase' };
+  if (res.status === 404) return { mode: 'none' };
   if (!res.ok) throw new IssuerAuthError('auth/internal-error', `/__/auth.json answered ${res.status}`, res.status);
   return { mode: 'issuer', declaration: IssuerDeclarationSchema.parse(await res.json()) };
 }

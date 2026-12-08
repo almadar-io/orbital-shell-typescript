@@ -116,7 +116,13 @@ export type HostAskDispatch = (trait: string, event: string, payload: EventPaylo
 export type HostAskReport = (op: string, succeeded: boolean) => void;
 
 /** A trace stream over the asking kernel's own steps (EXEC-DIST-14); the returned function ends it. */
-export type HostTraceSource = (traits: readonly string[], onItem: (item: JsonObject) => void, cost: boolean) => () => void;
+export type HostTraceSource = (traits: readonly string[], onItem: (item: JsonObject) => void, options: TraceStreamOptions) => () => void;
+
+/** What a trace stream asked to carry beyond its plain items: each dispatch's cost (EXEC-COST-1), its seeds as replay steps (EXEC-DIST-14). */
+export interface TraceStreamOptions {
+  cost: boolean;
+  steps: boolean;
+}
 
 /** The trace streams this host opened, by the key the asking trait gave them; `cancel-call` of a key ends its stream. */
 const traceStreams = new Map<string, () => void>();
@@ -134,11 +140,13 @@ function streamTrace(args: readonly JsonValue[], completion: HostAskCompletion, 
   if (traits.length === 0) return refuse('program/live trace: name the traits it observes in `traits`');
   const cost = options !== undefined && options !== null && isJsonObject(options) ? options['cost'] : undefined;
   if (cost !== undefined && cost !== null && typeof cost !== 'boolean') return refuse('program/live trace: cost must be a boolean when supplied');
+  const steps = options !== undefined && options !== null && isJsonObject(options) ? options['steps'] : undefined;
+  if (steps !== undefined && steps !== null && typeof steps !== 'boolean') return refuse('program/live trace: steps must be a boolean when supplied');
   if (source === undefined || dispatch === undefined) return refuse('program/live trace: this host has no kernel trace to stream');
   if (traceStreams.has(key)) return refuse(`key ${key} already has a stream open`);
   traceStreams.set(key, source(traits, (item) => {
     void dispatch(trait, onMessage, { ...item, key, ...(completion.entityId !== undefined ? { entityId: completion.entityId } : {}) }).catch((error: Error) => log.error('trace item return failed', { trait, key, error: error.message }));
-  }, cost === true));
+  }, { cost: cost === true, steps: steps === true }));
 }
 
 /** The microphones this host opened for `os/audio-in`, by the key the asking trait gave them; `cancel-call` of a key closes it. */

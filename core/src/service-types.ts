@@ -374,7 +374,7 @@ export interface PersistenceAdapter {
  * ```typescript
  * interface LLMRequest { id: string; prompt: string; status: string }
  *
- * class FirestoreLLMRequestStore implements StoreContract<LLMRequest> {
+ * class PostgresLLMRequestStore implements StoreContract<LLMRequest> {
  *   async getById(id) { ... }
  *   async create(data) { ... }
  *   async update(id, data) { ... }

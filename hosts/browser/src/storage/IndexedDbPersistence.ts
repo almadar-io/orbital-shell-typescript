@@ -2,8 +2,8 @@
  * IndexedDbPersistence — the browser store for `[persistent: x, browser]` entities.
  *
  * Implements the shared `PersistenceAdapter` contract, so the effect stage runs
- * `fetch`/`persist` against it exactly as a server runs them against Firestore
- * or Postgres. It stores the rows the kernel decided as they are (the kernel mints ids and owns every field) and
+ * `fetch`/`persist` against it exactly as a server runs them against its
+ * Postgres store. It stores the rows the kernel decided as they are (the kernel mints ids and owns every field) and
  * appends each write to an ordered change log (`__changes`) a later sync can replay.
  * It answers plain reads; the kernel filters, orders and windows rows itself. Writes arrive as one
  * compare-and-commit of rows the kernel decided (EXEC-STORE-5), so the store holds no query or write semantics.

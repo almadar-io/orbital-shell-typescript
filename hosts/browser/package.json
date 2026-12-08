@@ -2,7 +2,7 @@
   "name": "@almadar/shell-browser",
   "version": "1.5.0",
   "orbRelease": { "severity": "normal" },
-  "description": "Browser I/O ports for the Almadar TypeScript shell: IndexedDB, page facts and Firebase sign-in SDK.",
+  "description": "Browser I/O ports for the Almadar TypeScript shell: IndexedDB, page facts and the issuer sign-in client.",
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "main": "./dist/index.js",
@@ -44,8 +44,6 @@
   },
   "dependencies": {
     "@almadar/core": "^11.7.0",
-    "@firebase/app": "~0.13.2",
-    "@firebase/auth": "~1.10.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {

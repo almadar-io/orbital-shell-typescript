@@ -21,6 +21,7 @@ function harness(replies: Array<{ status: number; body: object }>, start = 1_000
   const deps: IssuerAuthDeps = {
     fetch: fakeFetch,
     storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v), removeItem: (k) => void store.delete(k) },
+    onStorage: () => () => undefined,
     now: () => clock.t,
     googleIdToken: async () => 'google-token',
     location: { href: 'https://app.test/' },
@@ -131,10 +132,6 @@ describe('issuer sign-in endpoints', () => {
     expect(await auth.idToken()).toBeUndefined();
     expect(h.store.size).toBe(0);
   });
-
-  it('custom-token sign-in is not offered', async () => {
-    await expect(harness([]).make().signInWithCustomToken('t')).rejects.toBeInstanceOf(IssuerAuthError);
-  });
 });
 
 describe('issuer session lifetime', () => {
@@ -205,7 +202,7 @@ describe('readAuthDeclaration', () => {
   });
 
   it('a 404 chooses Firebase', async () => {
-    expect(await readAuthDeclaration(serve(404, {}))).toEqual({ mode: 'firebase' });
+    expect(await readAuthDeclaration(serve(404, {}))).toEqual({ mode: 'none' });
   });
 
   it('a 500 is an error, never a fallback', async () => {
@@ -214,5 +211,105 @@ describe('readAuthDeclaration', () => {
 
   it('a malformed declaration is an error', async () => {
     await expect(readAuthDeclaration(serve(200, { issuer: 'x' }))).rejects.toThrow();
+  });
+});
+
+describe('issuer session shared by tabs', () => {
+  function twoTabs(reply: (call: Call, store: Map<string, string>) => { status: number; body: object }) {
+    const calls: Call[] = [];
+    const store = new Map<string, string>();
+    const clock = { t: 1_000_000 };
+    const watchers = new Set<{ tab: number; listener: (key: string | null) => void }>();
+    const tab = (n: number): IssuerAuthDeps => ({
+      fetch: async (input, init) => {
+        const call = { path: new URL(String(input)).pathname, body: JSON.parse(String(init?.body)) };
+        calls.push(call);
+        const next = reply(call, store);
+        return new Response(JSON.stringify(next.body), { status: next.status });
+      },
+      storage: {
+        getItem: (k) => store.get(k) ?? null,
+        setItem: (k, v) => {
+          store.set(k, v);
+          for (const w of [...watchers]) if (w.tab !== n) w.listener(k);
+        },
+        removeItem: (k) => {
+          store.delete(k);
+          for (const w of [...watchers]) if (w.tab !== n) w.listener(k);
+        },
+      },
+      onStorage: (listener) => {
+        const entry = { tab: n, listener };
+        watchers.add(entry);
+        return () => void watchers.delete(entry);
+      },
+      now: () => clock.t,
+      googleIdToken: async () => 'google-token',
+      location: { href: 'https://app.test/' },
+    });
+    const config = { issuer: 'https://auth.test/', app: `kflow-${Math.random()}`, googleClientId: 'cid' };
+    store.set(`almadar-auth:${config.app}`, JSON.stringify({ idToken: answer(1).idToken, refreshToken: 'r1', expiresAt: clock.t + 3_600_000, user }));
+    return { calls, store, clock, key: `almadar-auth:${config.app}`, open: (n: number) => connectIssuerAuth(config, tab(n)) };
+  }
+
+  const rotating = () => {
+    let live = 'r1';
+    let n = 1;
+    return (call: Call): { status: number; body: object } => {
+      if (call.path !== '/v1/refresh') return { status: 200, body: { ok: true } };
+      if (call.body.refreshToken !== live) return { status: 401, body: { error: 'invalid-refresh-token' } };
+      n += 1;
+      live = `r${n}`;
+      return { status: 200, body: answer(n) };
+    };
+  };
+
+  it('two tabs refreshing at once post one refresh and both keep the rotated pair', async () => {
+    const h = twoTabs(rotating());
+    const first = h.open(1);
+    const second = h.open(2);
+    const heard: Array<string | null> = [];
+    second.onUserChanged((u) => heard.push(u === null ? null : u.uid));
+    h.clock.t += 3_600_000;
+    const [a, b] = await Promise.all([first.idToken(), second.idToken()]);
+    expect(a).toBe(answer(2).idToken);
+    expect(b).toBe(answer(2).idToken);
+    expect(h.calls.filter((c) => c.path === '/v1/refresh')).toHaveLength(1);
+    expect(heard).not.toContain(null);
+  });
+
+  it('a tab whose held refresh token another tab rotated mid-request keeps the stored pair, not a sign-out', async () => {
+    const h = twoTabs((call, store) => {
+      if (call.body.refreshToken !== 'r1') return { status: 500, body: { error: 'unexpected' } };
+      store.set(h.key, JSON.stringify({ idToken: answer(3).idToken, refreshToken: 'r3', expiresAt: h.clock.t + 3_600_000, user }));
+      return { status: 401, body: { error: 'invalid-refresh-token' } };
+    });
+    const tab = h.open(1);
+    h.clock.t += 3_600_000;
+    expect(await tab.idToken()).toBe(answer(3).idToken);
+    expect((await tab.currentUser())?.uid).toBe('u1');
+  });
+
+  it('control: a 401 with no newer pair stored still signs the tab out', async () => {
+    const h = twoTabs(() => ({ status: 401, body: { error: 'invalid-refresh-token' } }));
+    const tab = h.open(1);
+    h.clock.t += 3_600_000;
+    expect(await tab.idToken()).toBeUndefined();
+    expect(h.store.has(h.key)).toBe(false);
+  });
+
+  it('a tab follows another tab: a rotated pair is read without a request, a sign-out is heard', async () => {
+    const h = twoTabs(rotating());
+    const first = h.open(1);
+    const second = h.open(2);
+    const heard: Array<string | null> = [];
+    second.onUserChanged((u) => heard.push(u === null ? null : u.uid));
+    h.clock.t += 3_600_000;
+    await first.idToken();
+    expect(await second.idToken()).toBe(answer(2).idToken);
+    expect(h.calls.filter((c) => c.path === '/v1/refresh')).toHaveLength(1);
+    await first.signOut();
+    expect(await second.currentUser()).toBeNull();
+    expect(heard.at(-1)).toBeNull();
   });
 });

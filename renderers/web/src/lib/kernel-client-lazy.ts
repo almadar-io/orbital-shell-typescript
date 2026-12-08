@@ -46,7 +46,7 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     sessionViewer: () => loaded?.sessionViewer(),
     traitConfig: (traitName) => loaded?.traitConfig(traitName),
     traitSurface: (traitName) => loaded?.traitSurface(traitName),
-    traceStream: (traits, onItem, cost) => hold((c) => c.traceStream(traits, onItem, cost)),
+    traceStream: (traits, onItem, options) => hold((c) => c.traceStream(traits, onItem, options)),
     open: (message) => {
       const inner = client.then((c) => c.open(message));
       return { page: inner.then((opened) => opened.page), attach: (sink) => { void inner.then((opened) => opened.attach(sink)); } };

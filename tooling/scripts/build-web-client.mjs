@@ -53,8 +53,8 @@ const run = (cmd, argv, cwd, env = {}) => execFileSync(cmd, argv, { cwd, stdio: 
 const tailwindContent = path.join(repo, 'templates', 'almadar-shell', 'packages', 'client', 'tailwind-content.txt');
 // A workspace build is a dev build, and the dev binary is orb-dev (orb is only the installed release).
 if (workspace !== undefined) run(process.env.ORB_BIN ?? 'orb-dev', ['tailwind-content', '--out', tailwindContent], path.resolve(workspace));
-// Linked packages are bundled from their dist/, so a workspace build rebuilds the renderer first (G-ORB-694).
-if (workspace !== undefined) run('pnpm', ['--filter', '@almadar/shell-web', 'build'], path.resolve(workspace));
+// Linked packages are bundled from their dist/, so a workspace build rebuilds the renderer and the workspace packages it re-exports first (G-ORB-694).
+if (workspace !== undefined) run('pnpm', ['--filter', '@almadar/shell-web...', 'build'], path.resolve(workspace));
 
 const staging = `${out}.staging-${process.pid}`;
 const retired = `${out}.retired-${process.pid}`;

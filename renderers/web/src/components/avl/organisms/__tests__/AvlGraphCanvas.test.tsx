@@ -22,7 +22,7 @@ beforeAll(() => {
 
 const graph = layeredGraph({
   columns: [{ id: 'host', width: 160 }, { id: 'store', width: 160 }],
-  units: [{ id: 'h', column: 'host', label: 'shared host', status: 'ok', metric: '42 req' }, { id: 's', column: 'store', label: 'firestore', status: 'down' }],
+  units: [{ id: 'h', column: 'host', label: 'shared host', status: 'ok', metric: '42 req' }, { id: 's', column: 'store', label: 'postgres', status: 'down' }],
   edges: [{ id: 'e', source: 'h', target: 's' }],
   row: { height: 28, gap: 12, columnGap: 96, headerHeight: 30 },
   handles: 'facing',

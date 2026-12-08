@@ -1,7 +1,7 @@
 /**
  * The one TypeScript definition of `RowPredicate` / `RowQuery` semantics. Every store that runs a
  * query in process (the memory adapter, the IndexedDB cursor pass, test oracles) goes through here;
- * stores that translate the query (SQL, Mango, Firestore) are tested against the same shared cases.
+ * stores that translate the query (SQL, Mango) are tested against the same shared cases.
  */
 import { z } from 'zod';
 import { EntityRowSchema, FieldValueSchema, type EntityRow, type FieldValue } from './types/entity.js';

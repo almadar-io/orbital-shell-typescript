@@ -13,7 +13,7 @@ describe('layeredGraph', () => {
     units: [
       { id: 'u:web', column: 'client', label: 'browser' },
       { id: 'u:host', column: 'host', label: 'shared host', status: 'degraded', metric: 'p50 12 ms' },
-      { id: 'u:db', column: 'store', label: 'firestore' },
+      { id: 'u:db', column: 'store', label: 'postgres' },
       { id: 'u:db2', column: 'store', label: 'storage' },
     ],
     edges: [{ id: 'e1', source: 'u:web', target: 'u:host' }, { id: 'e2', source: 'u:db', target: 'u:host' }],

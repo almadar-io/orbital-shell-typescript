@@ -12,7 +12,7 @@ import type { DomainContext } from './domain.js';
 // ============================================================================
 
 /**
- * GitHub repository link metadata stored in Firestore.
+ * GitHub repository link metadata stored in the app store.
  * Enables GitHub as the source of truth for schema files.
  */
 export interface GitHubLink {

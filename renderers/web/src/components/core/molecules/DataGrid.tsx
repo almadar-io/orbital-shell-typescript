@@ -107,9 +107,9 @@ export interface DataGridProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   columns?: readonly DataGridField[];
   /** Per-item action buttons */
   itemActions?: readonly DataGridItemAction[];
-  /** When set, clicking a card emits UI:{itemClickEvent} with { id, row }. Omit = cards are not clickable. */
+  /** Clicking a card emits UI:{itemClickEvent} with { id, row }. Required: every list opens its row on click (owner ruling 2026-12-08). */
   /** @entityRow row */
-  itemClickEvent?: EventEmit<ItemActionPayload>;
+  itemClickEvent: EventEmit<ItemActionPayload>;
   /** Max inline primary action buttons before the rest collapse into a "⋯" overflow menu. Omit = all inline. */
   maxInlineActions?: number;
   /** Lay items in a single horizontally-scrolling row (kanban columns) sized to `minCardWidth` instead of a wrapping grid. */
@@ -157,7 +157,7 @@ export interface DataGridProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   renderItem?: (item: EntityRow, index: number) => React.ReactNode;
   /** Entrance animation each card plays when it mounts; a card that changes place glides there. Lists rendered inside the grid share its movement, so a card moved between them glides across */
   itemEnter?: 'none' | 'fade' | 'rise' | 'scale' | 'slide';
-  /** Max items to show before "Show More" button. Defaults to 0 (disabled). */
+  /** Items shown before one "Show all (N)" button that reveals the rest. Defaults to 0 (show all). */
   pageSize?: number;
   /**
    * Layer 2 visual treatment — mirrors the `entity-table` look enum so
@@ -839,10 +839,10 @@ export function DataGrid({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setVisibleCount((prev) => prev + (pageSize || 5))}
+            onClick={() => setVisibleCount(Infinity)}
           >
             <Icon name="chevron-down" size="xs" className="mr-1" />
-            {t('common.showMore')} ({t('common.remaining', { count: allData.length - visibleCount })})
+            {t('common.showAll', { count: allData.length })}
           </Button>
         </Box>
       )}

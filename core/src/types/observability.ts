@@ -16,7 +16,7 @@ export const CALL_KINDS: readonly CallKind[] = ['client', 'server', 'db', 'queue
 /** One call an app made, with its outcome. `error` is present only on a failed call. */
 export interface CallRecord {
   kind: CallKind;
-  /** The service reached: a data backend (`firestore`), an integration (`stripe`), a route prefix. */
+  /** The service reached: a data backend (`postgres`), an integration (`stripe`), a route prefix. */
   service: string;
   /** The operation: `list:Order`, `charge`, `POST /api/orbitals/:orbital/events`. */
   op: string;

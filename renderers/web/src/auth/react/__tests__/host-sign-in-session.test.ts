@@ -7,9 +7,7 @@ const lena: SignedInUser = { uid: 'u1', email: 'lena@studio.test', name: 'Lena K
 function fakeAuth(current: SignedInUser | null, token: string | undefined): BrowserAuth {
   const refuse = (): Promise<never> => Promise.reject(new Error('not used'));
   return {
-    auth: null,
     currentUser: async () => current,
-    signInWithCustomToken: refuse,
     signInWithEmail: refuse,
     signUpWithEmail: refuse,
     signInWithGoogle: refuse,

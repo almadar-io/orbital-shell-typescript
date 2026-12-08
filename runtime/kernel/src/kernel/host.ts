@@ -144,8 +144,7 @@ export type HostSignInRequest =
   | { method: 'session' }
   | { method: 'email'; email: string; password: string }
   | { method: 'emailLink'; email: string; continueUrl: string }
-  | { method: 'emailLink'; email: string; link: string }
-  | { method: 'customToken'; token: string };
+  | { method: 'emailLink'; email: string; link: string };
 
 /** What a sign-in answers: the viewer, or `{ sent: true }` for an email link that was only sent. */
 export type HostSignInAnswer = { uid: string; email?: string; displayName?: string; idToken?: string } | { sent: true };
@@ -517,7 +516,6 @@ const SIGN_IN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   google: ['method', 'viewer'],
   email: ['method', 'email', 'password'],
   emailLink: ['method', 'email', 'continueUrl', 'link'],
-  customToken: ['method', 'token'],
   session: ['method'],
 };
 
@@ -527,7 +525,7 @@ export function parseSignInRequest(args: readonly JsonValue[]): { request: HostS
   if (args.length !== 1 || !isJsonObject(request)) return { error: 'auth/sign-in takes one request object' };
   const method = request.method;
   const allowed = typeof method === 'string' ? SIGN_IN_FIELDS[method] : undefined;
-  if (typeof method !== 'string' || allowed === undefined) return { error: 'auth/sign-in: method must be google, email, emailLink, customToken or session' };
+  if (typeof method !== 'string' || allowed === undefined) return { error: 'auth/sign-in: method must be google, email, emailLink or session' };
   const text = (field: string): string | undefined => {
     const value = request[field];
     return typeof value === 'string' && value !== '' ? value : undefined;
@@ -544,10 +542,6 @@ export function parseSignInRequest(args: readonly JsonValue[]): { request: HostS
     const email = text('email');
     const password = text('password');
     return email !== undefined && password !== undefined ? { request: { method, email, password } } : { error: 'auth/sign-in: email takes an email and a password' };
-  }
-  if (method === 'customToken') {
-    const token = text('token');
-    return token !== undefined ? { request: { method, token } } : { error: 'auth/sign-in: customToken takes a token' };
   }
   const email = text('email');
   const continueUrl = text('continueUrl');

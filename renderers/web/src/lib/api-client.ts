@@ -2,7 +2,7 @@
  * API Client - HTTP client for backend API calls
  *
  * Provides typed methods for making API requests.
- * All requests go through the backend server, NOT directly to Firestore.
+ * All requests go through the backend server, never straight to the store.
  *
  * @packageDocumentation
  */

@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-06T22:12:44.700Z",
+  "exportedAt": "2026-12-08T11:25:22.996Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -49228,7 +49228,8 @@
           "types": [
             "string"
           ],
-          "description": "When set, clicking a card emits UI:{itemClickEvent} with { id, row }. Omit = cards are not clickable.",
+          "description": "Clicking a card emits UI:{itemClickEvent} with { id, row }. Required: every list opens its row on click (owner ruling 2026-12-08).",
+          "required": true,
           "kind": "event-ref",
           "entityRowField": "row",
           "emitPayloadSchema": [
@@ -49522,7 +49523,7 @@
           "types": [
             "number"
           ],
-          "description": "Max items to show before \"Show More\" button. Defaults to 0 (disabled).",
+          "description": "Items shown before one \"Show all (N)\" button that reveals the rest. Defaults to 0 (show all).",
           "default": 0
         },
         "look": {
@@ -50234,7 +50235,8 @@
           "types": [
             "string"
           ],
-          "description": "When set, the whole row is clickable and emits UI:{itemClickEvent} with { id, row } (action-button clicks stopPropagation so they still win).",
+          "description": "The whole row is clickable and emits UI:{itemClickEvent} with { id, row } (action-button clicks stopPropagation so they still win). Required: every list opens its row on click (owner ruling 2026-12-08).",
+          "required": true,
           "kind": "event-ref",
           "entityRowField": "row",
           "emitPayloadSchema": [
@@ -50644,7 +50646,7 @@
           "types": [
             "number"
           ],
-          "description": "Max items to show before \"Show More\" button. Defaults to 5. Set to 0 to disable.",
+          "description": "Items shown before one \"Show all (N)\" button that reveals the rest. Defaults to 5. Set to 0 to show all.",
           "default": 5
         },
         "sortBy": {
@@ -57430,6 +57432,12 @@
             "string"
           ],
           "description": "Suffix appended to the formatted value (e.g. \" /mo\", \" ms\")."
+        },
+        "caption": {
+          "types": [
+            "string"
+          ],
+          "description": "One muted line under the value: a target, a trend or a period. Never joined to the value."
         },
         "icon": {
           "types": [
@@ -88264,7 +88272,8 @@
           "types": [
             "string"
           ],
-          "description": "When set, the whole row is clickable and emits UI:{itemClickEvent} with { id, row } (action-button clicks stopPropagation so they still win). Mirrors DataList's contract. Omit = rows are not clickable.",
+          "description": "The whole row is clickable and emits UI:{itemClickEvent} with { id, row } (action-button clicks stopPropagation so they still win). Mirrors DataList's contract. Required: every list opens its row on click (owner ruling 2026-12-08).",
+          "required": true,
           "kind": "event-ref",
           "entityRowField": "row",
           "emitPayloadSchema": [
@@ -88479,7 +88488,7 @@
           "types": [
             "number"
           ],
-          "description": "Max rows before a \"Show More\" button. Defaults to 0 (show all).",
+          "description": "Rows shown before one \"Show all (N)\" button that reveals the rest. Defaults to 0 (show all).",
           "default": 0
         },
         "children": {

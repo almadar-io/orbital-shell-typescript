@@ -274,6 +274,7 @@
     "object/clone"
     "object/deepClone"
     "object/deepMerge"
+    "object/diff"
     "object/entries"
     "object/equals"
     "object/filter"
