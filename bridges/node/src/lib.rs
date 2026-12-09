@@ -160,6 +160,15 @@ impl Server {
     }
 
     #[napi]
+    pub fn start_client(&self, orbital: String, request_json: String) -> napi::Result<String> {
+        self.api
+            .get()
+            .map_err(js)?
+            .start_client(&orbital, &request_json)
+            .map_err(js)
+    }
+
+    #[napi]
     pub fn live_item_delivered(
         &self,
         item_json: String,
