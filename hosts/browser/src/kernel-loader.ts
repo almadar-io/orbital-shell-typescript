@@ -41,7 +41,8 @@ export async function loadBrowserKernel<Glue extends BrowserKernelGlue, Instance
   source: BrowserKernelSource<Glue, Instance>,
 ): Promise<IsolatingKernel<Glue, Instance>> {
   const [module, language] = await Promise.all([
-    fetchOk(source.wasm).then((response) => response.arrayBuffer()).then((bytes) => WebAssembly.compile(bytes)),
+    // Compiled from the response itself, so the browser keeps the compiled code for the next page load.
+    WebAssembly.compileStreaming(fetchOk(source.wasm)),
     fetchOk(source.language).then((response) => response.text()),
   ]);
   await source.init({ module_or_path: module });
