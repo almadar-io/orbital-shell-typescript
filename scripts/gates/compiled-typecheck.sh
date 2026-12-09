@@ -9,7 +9,7 @@
 #
 # Requires: ORB_BIN (the orb binary), BEHAVIORS_DIR (packages/almadar-behaviors/behaviors/lolo), SHELL_DIR
 # (crates/orbital-shell-typescript, built), WASM_JS_DIR (crates/orbital-wasm/js, built by its scripts/build.sh),
-# STD_DIR (the built @almadar/std package), and pnpm with registry access for the non-@almadar dependencies.
+# STD_DIR (the built @almadar/std package), LANGUAGE_PACK_DIRS (the @almadar/lolo-* packages), and pnpm with registry access for the non-@almadar dependencies.
 # Optional: ORGANISMS (newline-separated "mode path-under-BEHAVIORS_DIR" entries, replaces the default set),
 #           KEEP_DIR (compile into this directory and keep it; default is a temp dir removed on exit).
 #
@@ -23,6 +23,7 @@ set -u
 : "${SHELL_DIR:?set SHELL_DIR to crates/orbital-shell-typescript (built)}"
 : "${WASM_JS_DIR:?set WASM_JS_DIR to crates/orbital-wasm/js (built)}"
 : "${STD_DIR:?set STD_DIR to the built @almadar/std package}"
+: "${LANGUAGE_PACK_DIRS:?set LANGUAGE_PACK_DIRS to the @almadar/lolo-* package dirs, one per line}"
 
 DEFAULT_ORGANISMS="full kflow/organisms/std-kflow.lolo
 client app/organisms/std-notes.lolo
@@ -42,8 +43,10 @@ $SHELL_DIR/tooling/syntax
 $SHELL_DIR/hosts/browser
 $SHELL_DIR/hosts/node
 $SHELL_DIR/renderers/web
+$SHELL_DIR/tooling/eslint
 $WASM_JS_DIR
-$STD_DIR"
+$STD_DIR
+$LANGUAGE_PACK_DIRS"
 tarballs="$root/.tarballs"
 mkdir -p "$tarballs"
 overrides="$root/.overrides.json"
