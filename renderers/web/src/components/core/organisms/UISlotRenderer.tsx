@@ -2063,24 +2063,6 @@ function SlotContentRenderer({
     if (isDrawHost && !drawHostUsesReactChildren && Array.isArray(childrenConfig) && childrenConfig.length > 0) {
       finalProps.drawables = toDrawableNodes(childrenConfig);
     }
-    const entityVal = finalProps.entity;
-    const resolvedItems: ReadonlyArray<SlotPropValue> | null =
-      Array.isArray(entityVal) && entityVal[0] !== 'fn'
-        ? (entityVal as ReadonlyArray<SlotPropValue>)
-        : null;
-    if (
-      resolvedItems &&
-      resolvedItems.length > 0 &&
-      !finalProps.fields &&
-      !finalProps.columns
-    ) {
-      const sample = resolvedItems[0];
-      if (sample && typeof sample === 'object' && !Array.isArray(sample) && !React.isValidElement(sample) && !(sample instanceof Date)) {
-        const keys = Object.keys(sample).filter((k) => k !== 'id' && k !== '_id');
-        finalProps.fields = keys.map((k, i) => ({ name: k, variant: i === 0 ? 'h4' : 'body' }));
-      }
-    }
-
     // A prop whose value shape no declared type accepts (an unresolved binding
     // string reaching an array prop) is reported on this element, not thrown.
     // Children rendered here arrive through the JSX channel, so they count as present.

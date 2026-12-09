@@ -315,7 +315,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
             variant="ghost"
             size="sm"
             onClick={handleClearAll}
-            leftIcon="x"
+            icon="x"
           >
             {t('filterGroup.clear')}
           </Button>
@@ -446,7 +446,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
             variant="ghost"
             size="sm"
             onClick={handleClearAll}
-            leftIcon="x"
+            icon="x"
             className="self-start"
           >
             {t('filterGroup.clearAll')}
@@ -697,7 +697,7 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
                   <FilterField key={filter.field} filter={filter} selectedValues={selectedValues} onSelect={onSelect} allLabel={allLabel} layout="stacked" />
                 ))}
                 {behindActive > 0 && (
-                  <Button variant="ghost" size="sm" onClick={onClearAll} leftIcon="x" className="self-start">
+                  <Button variant="ghost" size="sm" onClick={onClearAll} icon="x" className="self-start">
                     {t('filterGroup.clearAll')}
                   </Button>
                 )}
@@ -707,7 +707,7 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
             <Button
               variant={behindActive > 0 ? "secondary" : "ghost"}
               size="sm"
-              leftIcon="sliders-horizontal"
+              icon="sliders-horizontal"
               aria-haspopup="dialog"
               aria-expanded={panelOpen}
             >
@@ -738,7 +738,7 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
             />
           ))}
           {activeFilterCount > 1 && (
-            <Button variant="ghost" size="sm" onClick={onClearAll} leftIcon="x">
+            <Button variant="ghost" size="sm" onClick={onClearAll} icon="x">
               {t('filterGroup.clearAll')}
             </Button>
           )}
@@ -811,7 +811,7 @@ const FilterField: React.FC<FilterFieldProps> = ({ filter, selectedValues, onSel
         />
       }
     >
-      <Button variant="secondary" size="sm" leftIcon="calendar" aria-labelledby={labelId} aria-haspopup="dialog" aria-expanded={rangeOpen}>
+      <Button variant="secondary" size="sm" icon="calendar" aria-labelledby={labelId} aria-haspopup="dialog" aria-expanded={rangeOpen}>
         <RangeText from={selectedValues[`${filter.field}_from`]} to={selectedValues[`${filter.field}_to`]} />
       </Button>
     </Popover>

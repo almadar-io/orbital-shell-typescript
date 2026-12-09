@@ -140,7 +140,7 @@ export function Card({
                 key={index}
                 size="sm"
                 variant={cardAction.variant === "primary" ? "primary" : cardAction.variant === "danger" ? "danger" : "secondary"}
-                leftIcon={cardAction.icon}
+                icon={cardAction.icon}
                 disabled={cardAction.disabled}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();

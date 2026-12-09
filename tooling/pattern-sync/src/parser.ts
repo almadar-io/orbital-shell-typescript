@@ -207,7 +207,9 @@ interface MappedType {
    *  the `ORB_X_ENTITY_PROP_CONTRACT` validator gate. */
   requiredFields?: string[];
   emitPayloadSchema?: ExtractedPayloadField[];
+  emitPayloadOpen?: boolean;
   listenPayloadSchema?: ExtractedPayloadField[];
+  listenPayloadOpen?: boolean;
   callbackArgs?: ExtractedCallbackArg[];
   /** A function prop that returns a value (render-prop / compute-prop), not a
    *  `=> void` event-dispatch callback. The factory generator skips it. */
@@ -1249,9 +1251,11 @@ function mapTypeNode(
     if (eventRefArm) {
       result.kind = "event-ref";
       if (eventRefArm.emitPayloadSchema) result.emitPayloadSchema = eventRefArm.emitPayloadSchema;
+      if (eventRefArm.emitPayloadOpen) result.emitPayloadOpen = true;
     } else if (eventListenArm) {
       result.kind = "event-listen";
       if (eventListenArm.listenPayloadSchema) result.listenPayloadSchema = eventListenArm.listenPayloadSchema;
+      if (eventListenArm.listenPayloadOpen) result.listenPayloadOpen = true;
     }
     // A `T | Date` union (e.g. an ISO string or a Date) collapses to the `.lolo`
     // `date` type — `date` accepts string/number, so it covers the other arm.
@@ -1328,10 +1332,15 @@ function mapTypeNode(
     // time. See plan F1 step 1 + L2.2 in the gap doc.
     if (typeName === "EventEmit" && coreImports.has("EventEmit")) {
       const payloadArg = node.typeArguments?.[0];
-      const schema = payloadArg
+      const shape: PayloadShape = payloadArg
         ? serializePayloadSchema(payloadArg, sourceFile, aliases, coreImports, interfaces, seen)
-        : [];
-      return { types: ["string"], kind: "event-ref", emitPayloadSchema: schema };
+        : { fields: [], open: false };
+      return {
+        types: ["string"],
+        kind: "event-ref",
+        emitPayloadSchema: shape.fields,
+        ...(shape.open ? { emitPayloadOpen: true } : {}),
+      };
     }
 
     // Mirror of `EventEmit<P>` for declarative bus-listen props. Reserved
@@ -1340,10 +1349,15 @@ function mapTypeNode(
     // component subscribes to.
     if (typeName === "EventListen" && coreImports.has("EventListen")) {
       const payloadArg = node.typeArguments?.[0];
-      const schema = payloadArg
+      const shape: PayloadShape = payloadArg
         ? serializePayloadSchema(payloadArg, sourceFile, aliases, coreImports, interfaces, seen)
-        : [];
-      return { types: ["string"], kind: "event-listen", listenPayloadSchema: schema };
+        : { fields: [], open: false };
+      return {
+        types: ["string"],
+        kind: "event-listen",
+        listenPayloadSchema: shape.fields,
+        ...(shape.open ? { listenPayloadOpen: true } : {}),
+      };
     }
 
     // (Entity-data props are detected up-front via `entityRowCardinality` on the
@@ -1950,16 +1964,20 @@ function mapTypeNode(
  *    canonical "fires with no payload" shape; emitted as `[]`.
  *
  * Anything else (intersection, union, `EventPayload`, unresolved alias) is
- * recorded as a single field with a placeholder name `_payload` and type
- * `object` so the validator at least knows it's an object payload, even if
- * the field set is variable. Callers can then decide whether to skip the
- * shape compare.
+ * recorded as an `open` shape with no fields, so the validator knows the
+ * field set is variable and skips the shape compare.
  *
  * Optional members (`field?: T`) get `required: false`; required members
  * get `required: true`. Field types use the same `mapTypeNode` resolver as
  * the prop-level extraction so primitive vs object distinctions land
  * consistently.
  */
+interface PayloadShape {
+  fields: ExtractedPayloadField[];
+  /** The payload's field set is variable: no named fields can be declared for it. */
+  open: boolean;
+}
+
 function serializePayloadSchema(
   node: ts.TypeNode,
   sourceFile: ts.SourceFile,
@@ -1967,10 +1985,10 @@ function serializePayloadSchema(
   coreImports: ImportedSymbolSet,
   interfaces: InterfaceRegistry,
   seen: Set<string>,
-): ExtractedPayloadField[] {
+): PayloadShape {
   // Direct inline type literal: `{ tabId: string }`
   if (ts.isTypeLiteralNode(node)) {
-    return collectFields(node.members, sourceFile, aliases, coreImports, interfaces, seen);
+    return { fields: collectFields(node.members, sourceFile, aliases, coreImports, interfaces, seen), open: false };
   }
 
   // Type reference: `MapMarkerData` / `Record<string, never>` / etc.
@@ -1982,7 +2000,7 @@ function serializePayloadSchema(
     // no required payload fields.
     if (typeName === "Record" && node.typeArguments?.length === 2) {
       const valueArg = node.typeArguments[1];
-      if (valueArg.kind === ts.SyntaxKind.NeverKeyword) return [];
+      if (valueArg.kind === ts.SyntaxKind.NeverKeyword) return { fields: [], open: false };
     }
 
     // Resolve through the interface registry: `EventEmit<DialogueChoice>`
@@ -1993,14 +2011,17 @@ function serializePayloadSchema(
     if (ifaceEntry && !seen.has(ifaceKey)) {
       const nextSeen = new Set(seen);
       nextSeen.add(ifaceKey);
-      return collectFields(
-        ifaceEntry.members,
-        ifaceEntry.sourceFile,
-        aliases,
-        ifaceEntry.coreImports,
-        interfaces,
-        nextSeen,
-      );
+      return {
+        fields: collectFields(
+          ifaceEntry.members,
+          ifaceEntry.sourceFile,
+          aliases,
+          ifaceEntry.coreImports,
+          interfaces,
+          nextSeen,
+        ),
+        open: false,
+      };
     }
 
     // Fall through to the catch-all when alias resolves to a literal we
@@ -2030,16 +2051,15 @@ function serializePayloadSchema(
     const merged: ExtractedPayloadField[] = [];
     let shapeMembers = 0;
     for (const member of node.types) {
-      const memberFields = serializePayloadSchema(member, sourceFile, aliases, coreImports, interfaces, seen);
-      if (memberFields.some((f) => f.name !== "_payload")) shapeMembers++;
-      for (const f of memberFields) {
+      const memberShape = serializePayloadSchema(member, sourceFile, aliases, coreImports, interfaces, seen);
+      if (memberShape.fields.length > 0) shapeMembers++;
+      for (const f of memberShape.fields) {
         // An unreadable member (or the `EventPayload` index-signature base)
         // contributes no NAMED fields — it only means "extra keys may ride
         // along", which is what an open payload already permits. Skip it and
         // keep the members we can read; declaring the known subset beats
         // declaring nothing. If no member yielded a named field we fall
         // through to the opaque form below.
-        if (f.name === "_payload") continue;
         if (!merged.some((m) => m.name === f.name)) merged.push(f);
       }
     }
@@ -2054,14 +2074,14 @@ function serializePayloadSchema(
     // an assignability stand-in for "or". Mark them optional: a false-optional
     // loses a check, a false-required manufactures a blocking Gate B error on
     // every consumer that declares one mode's fields.
-    if (shapeMembers > 1) return merged.map((f) => ({ ...f, required: false }));
-    if (merged.length > 0) return merged;
+    if (shapeMembers > 1) return { fields: merged.map((f) => ({ ...f, required: false })), open: false };
+    if (merged.length > 0) return { fields: merged, open: false };
   }
 
   // Catch-all for variable shapes (`EventPayload`, unions we can't flatten).
   // Validator falls back to "object payload, unknown fields" — still better
   // than no schema at all because L1's event-name-declared check still fires.
-  return [{ name: "_payload", type: "object", required: false }];
+  return { fields: [], open: true };
 }
 
 /**
@@ -3039,6 +3059,7 @@ function mapPropertySignatureToProp(
     extracted.requiredFields = mapped.requiredFields;
   }
   if (mapped.emitPayloadSchema) extracted.emitPayloadSchema = mapped.emitPayloadSchema;
+  if (mapped.emitPayloadOpen) extracted.emitPayloadOpen = true;
   // Retype the entity-row field in the emit schema so the REGISTRY is the
   // single authority. Applying it only in `lolo-ui` left the render-ui binding
   // checker comparing the registry's `row: object` against the generated
@@ -3067,6 +3088,7 @@ function mapPropertySignatureToProp(
     }
   }
   if (mapped.listenPayloadSchema) extracted.listenPayloadSchema = mapped.listenPayloadSchema;
+  if (mapped.listenPayloadOpen) extracted.listenPayloadOpen = true;
   if (mapped.callbackArgs) extracted.callbackArgs = mapped.callbackArgs;
   if (mapped.renderCallback) extracted.renderCallback = true;
   if (mapped.nonEmittable) extracted.nonEmittable = true;

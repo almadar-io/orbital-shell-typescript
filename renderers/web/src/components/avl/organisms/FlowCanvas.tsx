@@ -999,17 +999,17 @@ function FlowCanvasInner({
                     </Typography>
                   </Box>
                   {selectedOrbital && systemMap ? (
-                    <Button variant="secondary" size="sm" rightIcon="chevron-right" onClick={() => openTraits(selectedOrbital)} data-testid="dependency-open-traits">
+                    <Button variant="secondary" size="sm" iconRight="chevron-right" onClick={() => openTraits(selectedOrbital)} data-testid="dependency-open-traits">
                       {t('avl.system.openTraits')}
                     </Button>
                   ) : null}
                   {selectedOrbital && systemMap?.openCodeEvent ? (
-                    <Button variant="secondary" size="sm" leftIcon="code" action={systemMap.openCodeEvent} actionPayload={{ orbital: selectedOrbital }}>
+                    <Button variant="secondary" size="sm" icon="code" action={systemMap.openCodeEvent} actionPayload={{ orbital: selectedOrbital }}>
                       {t('avl.system.openCode')}
                     </Button>
                   ) : null}
                   {selectedBehavior && openBehaviorEvent ? (
-                    <Button variant="secondary" size="sm" leftIcon="code" action={openBehaviorEvent} actionPayload={{ name: selectedBehavior }}>
+                    <Button variant="secondary" size="sm" icon="code" action={openBehaviorEvent} actionPayload={{ name: selectedBehavior }}>
                       {t('avl.system.openCode')}
                     </Button>
                   ) : null}
@@ -1120,7 +1120,7 @@ function FlowCanvasInner({
                     <Button
                       variant="secondary"
                       size="sm"
-                      rightIcon="chevron-right"
+                      iconRight="chevron-right"
                       data-testid="flow-show-traits"
                       onClick={() => setTraitView({ lens: 'traits', filter: { unit: selectedUnit.name, traits: [...selectedUnit.traits, ...selectedUnit.renderPieces] } })}
                     >

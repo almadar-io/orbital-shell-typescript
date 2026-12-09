@@ -693,11 +693,6 @@
         "doc": "`UpstreamTrait [client]`: replaces the imported trait's dispatch mode."
       },
       {
-        "name": "owner",
-        "type": "Option<TraitOwner>",
-        "doc": "`UpstreamTrait [program]` / `[row]`: replaces the imported trait's step owner."
-      },
-      {
         "name": "retired_words",
         "type": "Vec<RetiredWord>",
         "doc": "Bracket words outside the dispatch modes; lowering rejects each."
@@ -1328,23 +1323,6 @@
     ]
   },
   {
-    "name": "TraitOwner",
-    "kind": "enum",
-    "doc": "Who owns a trait's steps, declared in the header bracket: `[program]` or `[row]`. No word is the viewer, which is what a `[client]` trait always is.",
-    "fields": [
-      {
-        "name": "Program",
-        "type": "",
-        "doc": ""
-      },
-      {
-        "name": "Row",
-        "type": "",
-        "doc": ""
-      }
-    ]
-  },
-  {
     "name": "Trait",
     "kind": "struct",
     "doc": "A `trait` declaration: an inline state machine bound to an entity, or a reference to an imported trait with call-site overrides.",
@@ -1393,11 +1371,6 @@
         "name": "dispatch",
         "type": "Option<TraitDispatch>",
         "doc": "`[client]` / `[server]` header word; `None` is undeclared (server)."
-      },
-      {
-        "name": "owner",
-        "type": "Option<TraitOwner>",
-        "doc": "`[program]` / `[row]` header word; `None` is the viewer."
       },
       {
         "name": "retired_words",

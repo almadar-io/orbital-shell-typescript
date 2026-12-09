@@ -6,8 +6,9 @@
  * clean architecture (event bus stays pure pub/sub).
  *
  * This provider:
- * - Listens to UI:VIEW and UI:SELECT events to track selected entity
- * - Listens to UI:CLOSE, UI:DESELECT, UI:CANCEL to clear selection
+ * - Listens to the events its `selectEvents` prop names to track the selected entity
+ * - Listens to the events its `deselectEvents` prop names to clear the selection
+ * - Names no event itself: an embedder that wants selection states the bus names
  * - Provides the selected entity to any component that needs it
  *
  * @packageDocumentation
@@ -59,11 +60,17 @@ interface SelectionProviderProps {
   debug?: boolean;
   /** Custom comparison function for isSelected */
   compareEntities?: (a: EntityRow, b: EntityRow) => boolean;
+  /** Bus events (without the `UI:` prefix) whose `row` payload becomes the selection. */
+  selectEvents?: readonly string[];
+  /** Bus events (without the `UI:` prefix) that clear the selection. */
+  deselectEvents?: readonly string[];
 }
 
 /**
  * Default entity comparison - compares by id field
  */
+const NO_EVENTS: readonly string[] = [];
+
 const defaultCompareEntities = (a: EntityRow, b: EntityRow): boolean => {
   if (a === b) return true;
   if (!a || !b) return false;
@@ -93,6 +100,8 @@ export function SelectionProvider({
   children,
   debug = false,
   compareEntities = defaultCompareEntities,
+  selectEvents = NO_EVENTS,
+  deselectEvents = NO_EVENTS,
 }: SelectionProviderProps) {
   const eventBus = useEventBus();
   const [selected, setSelectedState] = useState<EntityRow | null>(null);
@@ -159,23 +168,15 @@ export function SelectionProvider({
       }
     };
 
-    // Subscribe to selection events
-    const unsubView = eventBus.on('UI:VIEW', handleSelect);
-    const unsubSelect = eventBus.on('UI:SELECT', handleSelect);
-
-    // Subscribe to deselection events
-    const unsubClose = eventBus.on('UI:CLOSE', handleDeselect);
-    const unsubDeselect = eventBus.on('UI:DESELECT', handleDeselect);
-    const unsubCancel = eventBus.on('UI:CANCEL', handleDeselect);
+    const unsubs = [
+      ...selectEvents.map((name) => eventBus.on(`UI:${name}`, handleSelect)),
+      ...deselectEvents.map((name) => eventBus.on(`UI:${name}`, handleDeselect)),
+    ];
 
     return () => {
-      unsubView();
-      unsubSelect();
-      unsubClose();
-      unsubDeselect();
-      unsubCancel();
+      for (const unsub of unsubs) unsub();
     };
-  }, [eventBus, setSelected, clearSelection, debug]);
+  }, [eventBus, setSelected, clearSelection, debug, selectEvents, deselectEvents]);
 
   const contextValue: SelectionContextType = {
     selected,

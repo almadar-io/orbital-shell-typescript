@@ -104,8 +104,6 @@
     "runtime",
     "shared",
     "client",
-    "program",
-    "row",
     "server",
     "browser",
     "identity",

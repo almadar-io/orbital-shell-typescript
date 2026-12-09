@@ -179,7 +179,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 data-event={action.event}
                 data-testid={action.event ? actionTestId(action.event) : undefined}
                 variant={action.variant || (idx === 0 ? "primary" : "secondary")}
-                leftIcon={action.icon || undefined}
+                icon={action.icon || undefined}
                 onClick={createActionHandler(action)}
                 isLoading={action.loading || isLoading}
                 disabled={action.disabled}

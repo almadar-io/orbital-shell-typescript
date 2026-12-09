@@ -175,7 +175,12 @@ export type DeliverRefusal = { kind: DeliverRefusalKind, id: string, };
 
 export type DeliverRefusalKind = "mailbox-full" | "hop-cap" | "unknown-instance" | "denied" | "down" | "payload-invalid" | "key-invalid";
 
-export type DeliveryRecord = { event: string, payload?: EventPayload, source: BusEventSource, };
+export type DeliveryRecord = { event: string, payload?: EventPayload, source: BusEventSource, 
+/**
+ * The payload of this delivery is the payload of the request that carries it: the wire states it once, as the
+ * request's, and the receiver reads it back from there ([`Self::resolved`]).
+ */
+payloadFromRequest?: boolean, };
 
 export type DesktopKind = "notify" | "speak" | "brightness" | "volume" | "power";
 
@@ -1417,7 +1422,7 @@ function checkDeliverRefusalKind(v: JsonValue | undefined): boolean {
 }
 
 function checkDeliveryRecord(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]));
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && (v["payloadFromRequest"] === undefined || typeof v["payloadFromRequest"] === 'boolean'));
 }
 
 function checkDesktopKind(v: JsonValue | undefined): boolean {
@@ -2177,7 +2182,7 @@ function buildDeliverRefusalKind(v: JsonValue | undefined, p: string): DeliverRe
 }
 
 function buildDeliveryRecord(v: JsonValue | undefined, p: string): DeliveryRecord {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": r0["source"] === undefined ? {  } : buildBusEventSource(r0["source"], p + '.source') }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": r0["source"] === undefined ? {  } : buildBusEventSource(r0["source"], p + '.source'), ...(r0["payloadFromRequest"] === undefined || r0["payloadFromRequest"] === null ? {} : { "payloadFromRequest": bool(r0["payloadFromRequest"], p + '.payloadFromRequest') }) }));
 }
 
 function buildDesktopKind(v: JsonValue | undefined, p: string): DesktopKind {

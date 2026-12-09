@@ -12,7 +12,7 @@ use orbital_core::embed::wire::{CallSiteWire, Settled};
 use orbital_core::js_readable::to_js_readable_json;
 use orbital_core::runtime::kernel::schedule::Schedule;
 use orbital_core::runtime::os::{OsError, OsOp};
-use orbital_core::runtime::os_grants::{EnvSnapshot, OsAnchors};
+use orbital_core::runtime::os_grants::{EnvSnapshot, OsAnchors, OsGrants};
 use orbital_core::runtime::os_host::completion::OsCompletionSink;
 use orbital_core::runtime::os_host::{answer_os, OsHandles, OsHost as KernelOsHost};
 use orbital_core::runtime::resumable::{CallSite, IoAnswer, IoRequest};
@@ -722,17 +722,23 @@ impl OsHost {
         Ok(Self { handles })
     }
 
-    /// One `os/` ask in place, under the grants of `orbital` in `server`: a `Settled<value, OsError>` as JSON.
-    #[napi]
+    /// One `os/` ask, under the grants of `orbital` in `server`, answered on the libuv thread pool so a blocking op
+    /// (`os/wait`, `os/recv`) never stalls the event loop: a promise of a `Settled<value, OsError>` as JSON.
+    #[napi(ts_return_type = "Promise<string>")]
     pub fn answer(
         &self,
         server: &Server,
         op: String,
         args_json: String,
         orbital: Option<String>,
-    ) -> napi::Result<String> {
+    ) -> napi::Result<napi::bindgen_prelude::AsyncTask<AnswerTask>> {
         let request = os_request(&op, &args_json, None, None, orbital.clone())?;
-        self.ask(server, &request, orbital.as_deref())
+        let grants = self.grants(server, orbital.as_deref())?;
+        Ok(napi::bindgen_prelude::AsyncTask::new(AnswerTask {
+            handles: std::sync::Arc::clone(&self.handles),
+            grants,
+            request,
+        }))
     }
 
     /// A keyed ask from the call site `site_json` (a `CallSiteWire`): `{"deferred":true}` when it runs in the background
@@ -769,29 +775,57 @@ impl OsHost {
         self.handles.close_all();
     }
 
+    fn grants(&self, server: &Server, orbital: Option<&str>) -> napi::Result<OsGrants> {
+        Ok(server
+            .api
+            .get()
+            .map_err(js)?
+            .api()
+            .embedded()
+            .os_grants_for(orbital))
+    }
+
     fn ask(
         &self,
         server: &Server,
         request: &IoRequest,
         orbital: Option<&str>,
     ) -> napi::Result<String> {
-        let grants = server
-            .api
-            .get()
-            .map_err(js)?
-            .api()
-            .embedded()
-            .os_grants_for(orbital);
-        let host = KernelOsHost {
-            grants: &grants,
-            handles: &*self.handles,
-            secrets: None,
-        };
-        match answer_os(Some(&host), request) {
-            IoAnswer::Os(answer) => Ok(settled_json(answer.map(|secret| secret.into_inner()))),
-            IoAnswer::ServiceDeferred => Ok(r#"{"deferred":true}"#.to_string()),
-            other => Err(js(format!("an os ask answered as {other:?}"))),
-        }
+        let grants = self.grants(server, orbital)?;
+        answered_json(&self.handles, &grants, request)
+    }
+}
+
+fn answered_json(handles: &OsHandles, grants: &OsGrants, request: &IoRequest) -> napi::Result<String> {
+    let host = KernelOsHost {
+        grants,
+        handles,
+        secrets: None,
+    };
+    match answer_os(Some(&host), request) {
+        IoAnswer::Os(answer) => Ok(settled_json(answer.map(|secret| secret.into_inner()))),
+        IoAnswer::ServiceDeferred => Ok(r#"{"deferred":true}"#.to_string()),
+        other => Err(js(format!("an os ask answered as {other:?}"))),
+    }
+}
+
+/// One unkeyed `os/` ask run off the event loop: it holds what it answers from, never the `Server`.
+pub struct AnswerTask {
+    handles: std::sync::Arc<OsHandles>,
+    grants: OsGrants,
+    request: IoRequest,
+}
+
+impl napi::Task for AnswerTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> napi::Result<String> {
+        answered_json(&self.handles, &self.grants, &self.request)
+    }
+
+    fn resolve(&mut self, _env: Env, output: String) -> napi::Result<String> {
+        Ok(output)
     }
 }
 

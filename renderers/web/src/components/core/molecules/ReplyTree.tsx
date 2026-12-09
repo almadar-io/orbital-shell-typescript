@@ -146,7 +146,7 @@ const ReplyTreeNode: React.FC<ReplyTreeNodeProps> = ({
                         onClick={handleToggle}
                         aria-label={isCollapsed ? t('replyTree.expandReplies') : t('replyTree.collapseReplies')}
                         aria-expanded={!isCollapsed}
-                        leftIcon={isCollapsed ? "chevron-right" : "chevron-down"}
+                        icon={isCollapsed ? "chevron-right" : "chevron-down"}
                         className={cn(
                             "w-6 h-6 p-0 min-w-0",
                             "rounded-interactive text-muted-foreground",
@@ -196,7 +196,7 @@ const ReplyTreeNode: React.FC<ReplyTreeNodeProps> = ({
                         <Button
                             variant="ghost"
                             size="sm"
-                            leftIcon="message-square"
+                            icon="message-square"
                             onClick={handleReply}
                             aria-label={t('replyTree.replyTo', { author: authorName })}
                         >
@@ -205,7 +205,7 @@ const ReplyTreeNode: React.FC<ReplyTreeNodeProps> = ({
                         <Button
                             variant="ghost"
                             size="sm"
-                            leftIcon="flag"
+                            icon="flag"
                             onClick={handleFlag}
                             aria-label={t('replyTree.flagReplyBy', { author: authorName })}
                         >
@@ -228,7 +228,7 @@ const ReplyTreeNode: React.FC<ReplyTreeNodeProps> = ({
                             <Button
                                 variant="primary"
                                 size="sm"
-                                leftIcon="send"
+                                icon="send"
                                 onClick={handleSubmitReply}
                                 disabled={!draft.trim()}
                             >
@@ -247,7 +247,7 @@ const ReplyTreeNode: React.FC<ReplyTreeNodeProps> = ({
                             variant="ghost"
                             size="sm"
                             onClick={handleContinue}
-                            rightIcon="chevron-right"
+                            iconRight="chevron-right"
                             className={cn(
                                 "self-start gap-1 px-0 h-auto",
                                 "text-sm text-primary hover:underline hover:bg-transparent",

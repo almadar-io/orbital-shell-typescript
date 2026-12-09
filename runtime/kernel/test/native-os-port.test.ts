@@ -11,7 +11,7 @@ const server: NativeOsServer = { setOsAnchors: () => '[]' };
 
 function fakeAddon(answer: string): { port: ReturnType<typeof createNativeOsPort>; report: Report } {
   let report: Report | undefined;
-  const host: NativeOsHost = { answer: () => answer, answerKeyed: () => answer, cancel: () => true, close: () => undefined };
+  const host: NativeOsHost = { answer: () => Promise.resolve(answer), answerKeyed: () => answer, cancel: () => true, close: () => undefined };
   const addon: NativeOsHostClass = class {
     constructor(_anchors: string, onCompletion: Report) {
       report = onCompletion;

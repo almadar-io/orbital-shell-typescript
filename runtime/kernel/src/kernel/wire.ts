@@ -223,8 +223,8 @@ export interface KernelGpuServerHandle extends KernelServerHandle {
 export type NativeOsServer = Pick<KernelServerHandle, 'setOsAnchors'>;
 
 export interface NativeOsHost {
-  /** One ask in place: a `Settled<value, OsError>` as JSON. */
-  answer(server: NativeOsServer, op: string, argsJson: string, orbital?: string): string;
+  /** One ask, answered off the event loop: a promise of a `Settled<value, OsError>` as JSON. */
+  answer(server: NativeOsServer, op: string, argsJson: string, orbital?: string): Promise<string>;
   /** A keyed ask from `siteJson` (a `CallSiteWire`): `{"deferred":true}` when it completes through the callback, else the in-place `Settled`. */
   answerKeyed(server: NativeOsServer, op: string, argsJson: string, key: string, siteJson: string, orbital?: string): string;
   /** Drop the pending completion of `key`, or stop its stream; `false` when none is open. */

@@ -43,7 +43,7 @@ export const Overlay: React.FC<OverlayProps> = ({
   return (
     <div
       className={cn(
-        "fixed inset-0 z-40 bg-scrim",
+        "fixed inset-0 z-overlay bg-scrim",
         blur && "backdrop-blur-sm",
         animClass,
         className,

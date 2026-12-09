@@ -25,7 +25,7 @@ describe('inline text markers', () => {
   });
 
   it('Button marks its label, and only the label', () => {
-    const { container } = render(<Button label="Save" leftIcon="check" />);
+    const { container } = render(<Button label="Save" icon="check" />);
     expect(marked(container)?.getAttribute(INLINE_TEXT_ATTR)).toBe('label');
     expect(marked(container)?.textContent).toBe('Save');
   });

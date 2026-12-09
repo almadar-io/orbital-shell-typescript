@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 
 const EMAIL_FOR_SIGN_IN_KEY = 'emailForSignIn';
+const RETURN_TO_KEY = 'returnToAfterSignIn';
 
 /** The navigation state an `access: authenticated` page's gate sends here. */
 const SignInNavState = z.object({ returnTo: z.string().regex(/^\/(?!\/)/) });
@@ -42,9 +43,17 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
   // Redirect on successful auth
   const { user } = useAuthContext();
   useEffect(() => {
+    const parsed = SignInNavState.safeParse(navState);
+    if (parsed.success) window.localStorage.setItem(RETURN_TO_KEY, parsed.data.returnTo);
+  }, [navState]);
+
+  useEffect(() => {
     if (user) {
       const parsed = SignInNavState.safeParse(navState);
-      navigate(parsed.success ? parsed.data.returnTo : '/', { replace: true });
+      const kept = SignInNavState.safeParse({ returnTo: window.localStorage.getItem(RETURN_TO_KEY) });
+      window.localStorage.removeItem(RETURN_TO_KEY);
+      const target = parsed.success ? parsed.data.returnTo : kept.success ? kept.data.returnTo : '/';
+      navigate(target, { replace: true });
     }
   }, [user, navigate, navState]);
 

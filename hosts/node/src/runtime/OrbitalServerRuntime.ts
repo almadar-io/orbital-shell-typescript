@@ -1044,6 +1044,7 @@ export class OrbitalServerRuntime {
       payload: request.payload ?? {},
       ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
       ...(request.askedUnder !== undefined ? { askedUnder: request.askedUnder } : {}),
+      ...(request.clientId !== undefined ? { clientId: request.clientId } : {}),
     }, onPush);
   }
 

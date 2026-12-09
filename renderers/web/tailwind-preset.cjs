@@ -860,6 +860,8 @@ module.exports = {
         'row-normal': 'var(--row-height-normal, 40px)',
         'row-spacious': 'var(--row-height-spacious, 48px)',
         'icon-default': 'var(--icon-default-size, 16px)',
+        'switch-track': 'var(--switch-track-height, 1.5rem)',
+        'switch-thumb': 'var(--switch-thumb-size, 1.25rem)',
       },
       minHeight: {
         'button-sm': 'var(--button-height-sm, 28px)',
@@ -877,6 +879,15 @@ module.exports = {
       ),
       width: {
         'icon-default': 'var(--icon-default-size, 16px)',
+        'switch-track': 'var(--switch-track-width, 2.75rem)',
+        'switch-thumb': 'var(--switch-thumb-size, 1.25rem)',
+      },
+      translate: {
+        'switch-thumb': 'var(--switch-thumb-size, 1.25rem)',
+      },
+      zIndex: {
+        overlay: 'var(--z-overlay, 40)',
+        popover: 'var(--z-popover, 50)',
       },
       // Geometry-axis radius rhythm (codemod targets for `rounded-*` by intent).
       // The existing sm/md/lg/xl/full keys above continue to work as-is.

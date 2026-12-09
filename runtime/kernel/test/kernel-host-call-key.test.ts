@@ -114,3 +114,20 @@ describe('no host names the viewer (EXEC-IDENTITY-1, -4)', () => {
     expect(inputAdmissionQuery('O', { targetTrait: 'T', event: 'GO', payload: { a: 1 }, entityId: 'e1' })).toEqual({ kind: 'admitInput', orbital: 'O', trait: 'T', event: 'GO', payload: { a: 1 }, entityId: 'e1' });
   });
 });
+
+describe('a service call that dispatches back into the program carries the asking tab (G-CROSS-594)', () => {
+  it('the host the call is lent names the requesting tab on its dispatchInput', async () => {
+    const sent: Array<{ to: string; clientId: string | undefined }> = [];
+    const callService: KernelCallService = async (_service, _method, _args, context) => {
+      await context?.host?.dispatchInput('Main', { targetTrait: 'Panel', event: 'SHOW' });
+      return { answer: 1 };
+    };
+    const { host } = hostWith(callService, null, false);
+    const lent: KernelHostPorts = {
+      ...host,
+      servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], read: async () => [], dispatchInput: async (to, input) => { sent.push({ to, clientId: input.clientId }); return { success: true, transitioned: false, states: {}, emittedEvents: [] }; } }),
+    };
+    await answerRequest(lent, request('job'), { orbital: 'Main', originClientId: 'tab-1' });
+    expect(sent).toEqual([{ to: 'Main', clientId: 'tab-1' }]);
+  });
+});

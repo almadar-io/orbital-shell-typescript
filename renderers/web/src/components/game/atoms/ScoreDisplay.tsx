@@ -13,8 +13,6 @@ export interface ScoreDisplayProps extends Omit<React.AriaAttributes, keyof A11y
   assetUrl?: Asset;
   /** Current score value */
   value: number;
-  /** Alias for value — common schema binding name */
-  score?: number;
   /** Label to display before score */
   label?: string;
   /** Icon component or emoji */
@@ -39,7 +37,6 @@ const sizeMap = {
 export function ScoreDisplay({
   assetUrl,
   value,
-  score,
   label,
   icon,
   size = 'md',
@@ -50,12 +47,7 @@ export function ScoreDisplay({
 }: ScoreDisplayProps) {
   const formatLocale = useFormatLocale();
   const locale = localeProp ?? formatLocale;
-  // Accept "score" as alias for "value" (common schema binding)
-  const resolvedValue = typeof value === 'number' && !Number.isNaN(value)
-    ? value
-    : typeof score === 'number' && !Number.isNaN(score)
-      ? score
-      : 0;
+  const resolvedValue = typeof value === 'number' && !Number.isNaN(value) ? value : 0;
 
   const formattedValue = displayValue ?? new Intl.NumberFormat(locale).format(resolvedValue);
 

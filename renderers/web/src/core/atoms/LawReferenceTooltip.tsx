@@ -134,7 +134,7 @@ export const LawReferenceTooltip: React.FC<LawReferenceTooltipProps> = ({
           rounded="lg"
           position="absolute"
           className={cn(
-            "z-50 w-64 bg-foreground text-background shadow-elevation-popover",
+            "z-popover w-64 bg-foreground text-background shadow-elevation-popover",
             positionStyles[position],
           )}
           role="tooltip"

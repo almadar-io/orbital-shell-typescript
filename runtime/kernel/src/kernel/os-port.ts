@@ -241,7 +241,7 @@ export function createNativeOsPort(host: NativeOsHostClass, anchors: OsAnchors, 
   return {
     answer: async (op, args, orbital) => {
       try {
-        const answered: Settled<JsonValue, OsError> = JSON.parse(native.answer(serverOf(), op, JSON.stringify(args), orbital));
+        const answered: Settled<JsonValue, OsError> = JSON.parse(await native.answer(serverOf(), op, JSON.stringify(args), orbital));
         return answered;
       } catch (cause) {
         return failure(cause);

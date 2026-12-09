@@ -97,7 +97,7 @@ export interface TimelineProps extends Omit<React.AriaAttributes, keyof A11yProp
     title?: string;
     /** Timeline items */
     items?: readonly TimelineItem[];
-    /** Entity fields the timeline draws; each slot is named by its own `*Field` prop. */
+    /** Entity fields the timeline draws: those no `*Field` slot names show as tags under the description. */
     fields?: readonly string[];
     /** Entity field holding each item's title. */
     titleField?: string;
@@ -154,6 +154,7 @@ const STATUS_STYLES: Record<
 export const Timeline: React.FC<TimelineProps> = ({
     title,
     items: propItems,
+    fields,
     titleField,
     descriptionField,
     dateField,
@@ -178,8 +179,14 @@ export const Timeline: React.FC<TimelineProps> = ({
         if (propItems && propItems.length > 0) return propItems;
         if (entityData.length === 0) return [];
 
+        const slotFields = [titleField, descriptionField, dateField, statusField, "id"];
+        const extraFields = (fields ?? []).filter((name) => !slotFields.includes(name));
         return entityData.map((record, idx) => {
+            const extras = extraFields
+                .filter((name) => record[name] !== undefined && record[name] !== null && record[name] !== "")
+                .map((name) => String(record[name]));
             return {
+                tags: extras.length > 0 ? extras : undefined,
                 id: String(record.id ?? idx),
                 title: titleField ? String(record[titleField] ?? "") : "",
                 description: descriptionField && record[descriptionField] ? String(record[descriptionField]) : undefined,
@@ -187,7 +194,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                 status: statusField ? (record[statusField] as TimelineItemStatus) || "pending" : "pending",
             };
         });
-    }, [propItems, entityData, titleField, descriptionField, dateField, statusField]);
+    }, [propItems, entityData, fields, titleField, descriptionField, dateField, statusField]);
     // An event added on top pushes the others down with a glide.
     const moves = useItemMoves(true);
 

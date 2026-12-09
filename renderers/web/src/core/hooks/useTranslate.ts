@@ -153,6 +153,9 @@ export function useFormatContext(): FormatContext {
  * t('missing.key') // → 'missing.key' (fallback)
  * ```
  *
+ * A message with a numeric `count` param reads `<key>_<one|two|few|many|other>` first (the locale's `Intl.PluralRules`
+ * category), then the plain key.
+ *
  * Pass `locale` so built-in component labels the app catalog doesn't carry
  * come from the UI's own catalog for that locale before English.
  */
@@ -161,8 +164,12 @@ export function createTranslate(
   locale?: string,
 ): TranslateFunction {
   const uiCatalog = locale !== undefined ? uiLocales[locale] : undefined;
+  const rules = new Intl.PluralRules(locale ?? 'en');
+  const find = (k: string): string | undefined => messages[k] ?? uiCatalog?.[k] ?? coreLocale[k];
   return (key, params) => {
-    let msg = messages[key] ?? uiCatalog?.[key] ?? coreLocale[key] ?? key;
+    const count = params?.count;
+    const plural = typeof count === 'number' ? find(`${key}_${rules.select(count)}`) : undefined;
+    let msg = plural ?? find(key) ?? key;
     if (params) {
       for (const [k, v] of Object.entries(params)) {
         msg = msg.split(`{{${k}}}`).join(String(v));

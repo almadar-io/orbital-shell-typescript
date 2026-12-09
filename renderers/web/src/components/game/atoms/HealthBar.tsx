@@ -3,6 +3,7 @@ import type { A11yProps, Asset } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
+import { useTranslate } from '../../../core';
 import { Typography } from '../../../core';
 
 // Generic ratio/progress bar — covers health (hearts/bar/numeric) and XP/progress (progress format with optional level badge).
@@ -65,6 +66,7 @@ export function HealthBar({
   fillAsset,
   ...rest
 }: HealthBarProps) {
+  const { t } = useTranslate();
   const sizes = sizeMap[size];
   const percentage = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 0;
 
@@ -127,7 +129,7 @@ export function HealthBar({
               sizes.badge,
             )}
           >
-            Lv.{level}
+            {t('game.level', { level })}
           </Typography>
         )}
         <Box className="flex-1 flex flex-col gap-0.5">

@@ -304,7 +304,7 @@ export const Tabs: React.FC<TabsProps> = ({
               <Button
                 variant="ghost"
                 size="sm"
-                leftIcon="chevron-left"
+                icon="chevron-left"
                 aria-label={t('tabs.scrollStart')}
                 data-testid="tabs-scroll-start"
                 className="absolute start-0 top-1/2 -translate-y-1/2 px-1 rtl:rotate-180"
@@ -318,7 +318,7 @@ export const Tabs: React.FC<TabsProps> = ({
               <Button
                 variant="ghost"
                 size="sm"
-                leftIcon="chevron-right"
+                icon="chevron-right"
                 aria-label={t('tabs.scrollEnd')}
                 data-testid="tabs-scroll-end"
                 className="absolute end-0 top-1/2 -translate-y-1/2 px-1 rtl:rotate-180"

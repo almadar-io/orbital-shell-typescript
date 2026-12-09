@@ -29,8 +29,8 @@ import type { RelationOption } from './RelationSelect';
 import { createLogger } from '@almadar/logger';
 
 const dataListLog = createLogger('almadar:ui:data-list');
-import { getNestedValue } from '../../../lib/getNestedValue';
 import { groupRows } from '../../../lib/groupRows';
+import { getNestedValue } from '../../../lib/getNestedValue';
 import { useEventBus, useNavStack } from '../../../core';
 import { enterClassName } from '../../../lib/enter';
 import { useItemMoves } from '../../../lib/item-move';

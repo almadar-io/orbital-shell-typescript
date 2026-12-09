@@ -83,8 +83,10 @@ fn digest(backend: &TypeScriptBackend) -> u64 {
 /// navigation facts), read from this test's own failure output. Re-recorded 2026-12-07 after the erlang batch's compile
 /// changes (spacing tokens, client theme helpers moved into core, kernel-wire types), read from this test's failure output,
 /// and again the same day after the output diff against main was inspected (the http transport takes the kernel's
-/// refusal, register answers the in-process flag, the locale is read from the kernel evaluator).
-const KERNEL_OUTPUT_DIGEST: u64 = 8_023_920_846_431_661_145;
+/// refusal, register answers the in-process flag, the locale is read from the kernel evaluator). Re-recorded 2026-12-09
+/// after the freeze wave (whole numbers lower as ints, host-ask contracts, the fetch `entityName` option), read from this
+/// test's failure output.
+const KERNEL_OUTPUT_DIGEST: u64 = 7_500_747_576_258_313_328;
 
 #[test]
 fn control_the_default_output_is_the_recorded_kernel_output() {

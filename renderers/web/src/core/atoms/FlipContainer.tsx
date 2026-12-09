@@ -33,7 +33,7 @@ export const FlipContainer = ({
   return (
     <Box
       className={cn('relative w-full cursor-pointer', className)}
-      style={{ perspective: '1000px' }}
+      style={{ perspective: 'var(--perspective-flip, 1000px)' }}
       {...domPassthrough(rest)}
       {...pressableProps(onClick)}
     >

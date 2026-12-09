@@ -146,6 +146,8 @@ export function toPatternEntry(
       ...(prop.requiredFields && prop.requiredFields.length > 0 ? { requiredFields: prop.requiredFields } : {}),
       ...(prop.emitPayloadSchema ? { emitPayloadSchema: prop.emitPayloadSchema } : {}),
       ...(prop.listenPayloadSchema ? { listenPayloadSchema: prop.listenPayloadSchema } : {}),
+      ...(prop.emitPayloadOpen ? { emitPayloadOpen: true } : {}),
+      ...(prop.listenPayloadOpen ? { listenPayloadOpen: true } : {}),
       ...(prop.callbackArgs ? { callbackArgs: prop.callbackArgs } : {}),
       ...(prop.renderCallback ? { renderCallback: true } : {}),
       ...(prop.nonEmittable ? { nonEmittable: true } : {}),

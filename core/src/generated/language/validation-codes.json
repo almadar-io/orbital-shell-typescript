@@ -900,6 +900,11 @@
     "description": "A trait emits an event another trait has an arm for, but no declared listens route delivers it"
   },
   {
+    "code": "ORB_ENTITY_INSTANCES_UNSEEDED",
+    "category": "entity",
+    "description": "An entity declares instances but the program composes no std-seed-instances"
+  },
+  {
     "code": "ORB_ENTITY_INTRINSIC_FIELD_PERSISTED",
     "category": "entity_mutation",
     "description": "A persist data literal names an @intrinsic field, which is trait-owned view-state and never a persisted column"
@@ -1028,6 +1033,11 @@
     "code": "ORB_FETCH_DELIVER_IDS_ROWS_READ",
     "category": "effect",
     "description": "A fetch with deliver ids delivers a row-set reference as the success event's data; any use other than passing it whole as a render-ui prop value reads rows that were never delivered"
+  },
+  {
+    "code": "ORB_FETCH_INCLUDE_RETIRED",
+    "category": "effect",
+    "description": "A fetch with an include option, which the kernel no longer honours"
   },
   {
     "code": "ORB_FETCH_NEEDS_COMPOSITE_INDEX",
@@ -1570,6 +1580,11 @@
     "description": "A persist effect names its row id with an expression instead of a binding path or literal id, so no row key resolves"
   },
   {
+    "code": "ORB_PERSIST_RELATION_DELETE_UNGUARDED",
+    "category": "persist",
+    "description": "A persist delete of an entity other entities point at, with no composed relation guard or cascade"
+  },
+  {
     "code": "ORB_PERSIST_UPDATE_WITHOUT_CREATE",
     "category": "cross",
     "description": "A persistent entity the program updates but never creates, upserts or batch-creates, and that declares no instances: the update can never find a row. An update made by a trait authored in this program that binds the entity as its `@rebindable` placeholder is not judged, since the program that composes the trait owns the rows; nor is an update by a trait of an orbital that declares `expects entity` for that entity (a composed copy included), which states that another part of the program supplies the rows"
@@ -1768,6 +1783,11 @@
     "code": "ORB_RUI_PROP_TYPE_MISMATCH",
     "category": "render_ui",
     "description": "A render-ui pattern prop has a value that is not one of its allowed values"
+  },
+  {
+    "code": "ORB_RUI_RELATION_OPTIONS_UNBOUND",
+    "category": "render_ui",
+    "description": "A form field over a relation has no explicit options binding"
   },
   {
     "code": "ORB_RUI_RENDERABLE_IN_GENERIC_FIELD",

@@ -86,6 +86,14 @@ describe('a client host answers a `host-ask` client effect with the same actions
     expect(seen).toEqual(['sign-out', 'audio/play-sound']);
   });
 
+  it('a generic host/ask is answered by contract name with raw I/O, and an unanswered contract is unprovided', async () => {
+    const actions = { contracts: { ClipboardWrite: async (payload: { text?: unknown }) => ({ written: payload.text === 'hi' }) } };
+    expect(await performHostAnswer(actions, 'host/ask', ['ClipboardWrite', { text: 'hi' }])).toEqual({ ok: { written: true } });
+    expect(await performHostAnswer(actions, 'host/ask', ['OpenExternalUrl', { url: 'https://x.test' }])).toEqual({ unprovided: 'host/ask' });
+    expect(await performHostAnswer({}, 'host/ask', ['ClipboardWrite', { text: 'hi' }])).toEqual({ unprovided: 'host/ask' });
+    expect(await performHostAnswer(actions, 'host/ask', ['ClipboardWrite'])).toEqual({ error: 'host/ask takes a contract name and its payload', kind: 'invalid' });
+  });
+
   it('control: an ask the host cannot answer, or answers badly, is refused by name', async () => {
     expect(await performHostAsk(undefined, 'auth/sign-out', [])).toEqual({ unprovided: true });
     expect(await performHostAsk({}, 'audio/stop-music', [500])).toEqual({ unprovided: true });
@@ -418,6 +426,36 @@ describe('browser/geolocation-current: the device position answers the ask (R6)'
 
   it('control: a host with no geolocation answers unavailable', async () => {
     expect(await performHostAnswer({}, 'browser/geolocation-current', [])).toEqual({ unprovided: 'browser/geolocation-current' });
+  });
+});
+
+describe('browser/camera-capture and browser/scan-code: the camera answers flat on the success payload', () => {
+  const photo = { dataUrl: 'data:image/jpeg;base64,eA==', mime: 'image/jpeg', width: 640, height: 480 };
+
+  it('camera-capture answers the photo flat and passes the facing through', async () => {
+    const asked: unknown[] = [];
+    const actions = { cameraCapture: async (request: { facing: 'user' | 'environment' }) => { asked.push(request); return photo; } };
+    expect(await performHostAnswer(actions, 'browser/camera-capture', [{ facing: 'environment' }])).toEqual({ ok: photo });
+    expect(asked).toEqual([{ facing: 'environment' }]);
+  });
+
+  it('scan-code answers { text, format } and passes facing and formats through', async () => {
+    const asked: unknown[] = [];
+    const actions = { scanCode: async (request: { facing: 'user' | 'environment'; formats: readonly string[] }) => { asked.push(request); return { text: 'HELLO', format: 'qr_code' }; } };
+    expect(await performHostAnswer(actions, 'browser/scan-code', [{ facing: 'user', formats: ['qr_code'] }])).toEqual({ ok: { text: 'HELLO', format: 'qr_code' } });
+    expect(asked).toEqual([{ facing: 'user', formats: ['qr_code'] }]);
+  });
+
+  it('control: a dismissed camera keeps its kind, a wrong facing is invalid without asking, and a host with none is unprovided', async () => {
+    let asked = 0;
+    const actions = { cameraCapture: async () => { asked += 1; throw new HostAskError('cancelled', 'the camera was closed'); }, scanCode: async () => { asked += 1; throw new HostAskError('unavailable', 'no detector'); } };
+    expect(await performHostAnswer(actions, 'browser/camera-capture', [{ facing: 'user' }])).toEqual({ error: 'the camera was closed', kind: 'cancelled' });
+    expect(await performHostAnswer(actions, 'browser/scan-code', [{ facing: 'user', formats: [] }])).toEqual({ error: 'no detector', kind: 'unavailable' });
+    expect(await performHostAnswer(actions, 'browser/camera-capture', [{ facing: 'rear' }])).toMatchObject({ kind: 'invalid' });
+    expect(await performHostAnswer(actions, 'browser/scan-code', [{ facing: 'user', formats: [1] }])).toMatchObject({ kind: 'invalid' });
+    expect(asked).toBe(2);
+    expect(await performHostAnswer({}, 'browser/camera-capture', [{ facing: 'user' }])).toEqual({ unprovided: 'browser/camera-capture' });
+    expect(await performHostAnswer({}, 'browser/scan-code', [{ facing: 'user', formats: [] }])).toEqual({ unprovided: 'browser/scan-code' });
   });
 });
 

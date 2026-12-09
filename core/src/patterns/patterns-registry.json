@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-08T11:25:22.996Z",
+  "exportedAt": "2026-12-09T04:45:43.989Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -576,6 +576,16 @@
                   ]
                 }
               },
+              "iconMap": {
+                "types": [
+                  "object"
+                ],
+                "mapValue": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
               "type": {
                 "types": [
                   "string"
@@ -995,6 +1005,11 @@
                   ]
                 }
               },
+              "currency": {
+                "types": [
+                  "string"
+                ]
+              },
               "variant": {
                 "types": [
                   "string"
@@ -1147,6 +1162,16 @@
                 }
               },
               "labels": {
+                "types": [
+                  "object"
+                ],
+                "mapValue": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
+              "iconMap": {
                 "types": [
                   "object"
                 ],
@@ -14549,39 +14574,25 @@
           "description": "isLoading prop",
           "default": false
         },
-        "leftIcon": {
-          "types": [
-            "icon",
-            "string"
-          ],
-          "description": "Left icon: a Lucide component or a canonical icon name string (e.g. \"plus\", \"trash\")."
-        },
-        "rightIcon": {
-          "types": [
-            "icon",
-            "string"
-          ],
-          "description": "Right icon: a Lucide component or a canonical icon name string."
-        },
         "icon": {
           "types": [
             "icon",
             "string"
           ],
-          "description": "Alias for leftIcon"
+          "description": "Leading icon: a Lucide component or a canonical icon name string (e.g. \"plus\", \"trash\")."
         },
         "iconRight": {
           "types": [
             "icon",
             "string"
           ],
-          "description": "Alias for rightIcon"
+          "description": "Trailing icon: a Lucide component or a canonical icon name string."
         },
         "iconAsset": {
           "types": [
             "object"
           ],
-          "description": "Asset image rendered as the leading icon; takes precedence over icon/leftIcon when provided.",
+          "description": "Asset image rendered as the leading icon; takes precedence over icon when provided.",
           "properties": {
             "url": {
               "types": [
@@ -16356,6 +16367,13 @@
           "description": "Declarative event key emitted on click for trait dispatch",
           "kind": "event"
         },
+        "actionPayload": {
+          "types": [
+            "object"
+          ],
+          "description": "Payload sent with the action event.",
+          "eventPayloadBrand": true
+        },
         "loading": {
           "types": [
             "boolean"
@@ -16701,20 +16719,6 @@
             "danger"
           ],
           "default": "primary"
-        },
-        "color": {
-          "types": [
-            "string"
-          ],
-          "description": "Color variant (alias for variant; `variant` applies when omitted)",
-          "enumValues": [
-            "default",
-            "primary",
-            "success",
-            "warning",
-            "error",
-            "danger"
-          ]
         },
         "showPercentage": {
           "types": [
@@ -33286,6 +33290,13 @@
           ],
           "description": "App name"
         },
+        "homeHref": {
+          "types": [
+            "string"
+          ],
+          "description": "Where the brand link goes",
+          "default": "/"
+        },
         "logo": {
           "types": [
             "node"
@@ -33962,6 +33973,13 @@
             "string"
           ],
           "description": "App name shown in sidebar"
+        },
+        "homeHref": {
+          "types": [
+            "string"
+          ],
+          "description": "Where the brand link goes",
+          "default": "/"
         },
         "logo": {
           "types": [
@@ -36726,7 +36744,7 @@
           "types": [
             "array"
           ],
-          "description": "Entity fields the timeline draws; each slot is named by its own `*Field` prop.",
+          "description": "Entity fields the timeline draws: those no `*Field` slot names show as tags under the description.",
           "items": {
             "types": [
               "string"
@@ -49056,6 +49074,16 @@
                     "string"
                   ]
                 }
+              },
+              "iconMap": {
+                "types": [
+                  "object"
+                ],
+                "mapValue": {
+                  "types": [
+                    "string"
+                  ]
+                }
               }
             },
             "required": [
@@ -49146,6 +49174,16 @@
                 }
               },
               "labels": {
+                "types": [
+                  "object"
+                ],
+                "mapValue": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
+              "iconMap": {
                 "types": [
                   "object"
                 ],
@@ -50034,6 +50072,16 @@
                   ]
                 }
               },
+              "iconMap": {
+                "types": [
+                  "object"
+                ],
+                "mapValue": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
               "hrefField": {
                 "types": [
                   "string"
@@ -50128,6 +50176,16 @@
                 }
               },
               "labels": {
+                "types": [
+                  "object"
+                ],
+                "mapValue": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
+              "iconMap": {
                 "types": [
                   "object"
                 ],
@@ -50648,22 +50706,6 @@
           ],
           "description": "Items shown before one \"Show all (N)\" button that reveals the rest. Defaults to 5. Set to 0 to show all.",
           "default": 5
-        },
-        "sortBy": {
-          "types": [
-            "string"
-          ],
-          "description": "Field name to order rows by. Values are compared by their own type — numbers numerically, date-like strings chronologically, everything else alphabetically — never by what the field is called. Empty cells sort last. Unset leaves the incoming order untouched. Orders only the rows already fetched: a collection larger than its `limit` still needs ordering at the data layer."
-        },
-        "sortDirection": {
-          "types": [
-            "string"
-          ],
-          "description": "Direction for `sortBy`. Defaults to ascending.",
-          "enumValues": [
-            "asc",
-            "desc"
-          ]
         },
         "look": {
           "types": [
@@ -52358,7 +52400,7 @@
           "types": [
             "string"
           ],
-          "description": "Override automatic direction detection (positive=up, negative=down, zero=flat)",
+          "description": "The direction the program states; without it nothing renders",
           "enumValues": [
             "up",
             "down",
@@ -69233,12 +69275,6 @@
           "description": "Current score value",
           "required": true
         },
-        "score": {
-          "types": [
-            "number"
-          ],
-          "description": "Alias for value — common schema binding name"
-        },
         "label": {
           "types": [
             "string"
@@ -85917,9 +85953,8 @@
           "types": [
             "string"
           ],
-          "description": "Stroke color. `auto` (default): success when the series trends up (last ≥ first), error when it trends down.",
+          "description": "Stroke color, as the program states it. Default primary.",
           "enumValues": [
-            "auto",
             "primary",
             "success",
             "warning",
@@ -85927,7 +85962,7 @@
             "info",
             "muted"
           ],
-          "default": "auto"
+          "default": "primary"
         },
         "width": {
           "types": [
@@ -87980,6 +88015,11 @@
                   ]
                 }
               },
+              "currency": {
+                "types": [
+                  "string"
+                ]
+              },
               "variant": {
                 "types": [
                   "string"
@@ -88144,6 +88184,11 @@
                     "string"
                   ]
                 }
+              },
+              "currency": {
+                "types": [
+                  "string"
+                ]
               },
               "variant": {
                 "types": [
@@ -88947,15 +88992,6 @@
             ]
           }
         },
-        "entity": {
-          "types": [
-            "object",
-            "array"
-          ],
-          "description": "Entity data (single record or collection) used to compute metrics.",
-          "kind": "entity",
-          "cardinality": "collection"
-        },
         "label": {
           "types": [
             "string"
@@ -88982,29 +89018,17 @@
             ]
           }
         },
-        "previousValue": {
-          "types": [
-            "number"
-          ],
-          "description": "Previous value for comparison"
-        },
-        "currentValue": {
-          "types": [
-            "number"
-          ],
-          "description": "Current value as number for trend calculation"
-        },
         "trend": {
           "types": [
             "number"
           ],
-          "description": "Manual trend percentage (overrides calculation)"
+          "description": "Trend percentage, as the program computed it"
         },
         "trendDirection": {
           "types": [
             "string"
           ],
-          "description": "Trend direction (overrides calculation)",
+          "description": "Trend direction, as the program states it; absent paints a neutral trend",
           "enumValues": [
             "up",
             "down",
@@ -89086,11 +89110,6 @@
               "object"
             ],
             "properties": {
-              "field": {
-                "types": [
-                  "string"
-                ]
-              },
               "label": {
                 "types": [
                   "string"
@@ -89111,38 +89130,6 @@
               "format": {
                 "types": [
                   "string"
-                ]
-              },
-              "aggregate": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "count",
-                  "sum"
-                ]
-              },
-              "filter": {
-                "types": [
-                  "object"
-                ],
-                "properties": {
-                  "field": {
-                    "types": [
-                      "string"
-                    ]
-                  },
-                  "equals": {
-                    "types": [
-                      "string",
-                      "number",
-                      "boolean"
-                    ]
-                  }
-                },
-                "required": [
-                  "field",
-                  "equals"
                 ]
               }
             },
@@ -124520,7 +124507,7 @@
           "types": [
             "object"
           ],
-          "description": "Asset image rendered as the leading icon; takes precedence over icon/leftIcon when provided.",
+          "description": "Asset image rendered as the leading icon; takes precedence over icon when provided.",
           "properties": {
             "url": {
               "types": [

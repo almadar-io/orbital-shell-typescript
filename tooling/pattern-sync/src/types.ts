@@ -386,6 +386,8 @@ export interface ExtractedProp {
    * `emits { EVENT { ... } }` payload.
    */
   emitPayloadSchema?: ExtractedPayloadField[];
+  /** `P` has a variable field set (a union or an unresolved alias): no named fields are declared and the validator skips the shape compare. */
+  emitPayloadOpen?: boolean;
   /**
    * For `kind: "event-listen"` whose source is `EventListen<P>`: the
    * structural shape of `P`, as the payload the component subscribes to.
@@ -393,6 +395,8 @@ export interface ExtractedProp {
    * emit site.
    */
   listenPayloadSchema?: ExtractedPayloadField[];
+  /** The listened payload has a variable field set; see `emitPayloadOpen`. */
+  listenPayloadOpen?: boolean;
   /**
    * For `kind: "callback"`: positional parameter list of the function type.
    * Validator uses these names to build the param-name → payload-field map
@@ -614,7 +618,9 @@ export interface PatternEntry {
       notification?: boolean;
       requiredFields?: string[];
       emitPayloadSchema?: ExtractedPayloadField[];
+      emitPayloadOpen?: boolean;
       listenPayloadSchema?: ExtractedPayloadField[];
+      listenPayloadOpen?: boolean;
       callbackArgs?: ExtractedCallbackArg[];
       renderCallback?: boolean;
       /** A `=> void` callback with a non-serializable arg (`File[]`, DOM `Event`)

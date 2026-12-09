@@ -20,7 +20,6 @@ export type ProgressBarVariant =
   | "warning"
   | "error"
   | "danger"; // backward-compat alias for 'error'
-export type ProgressBarColor = ProgressBarVariant;
 
 /**
  * @role progressbar
@@ -50,11 +49,6 @@ export interface ProgressBarProps extends A11yProps {
    * @default 'primary'
    */
   variant?: ProgressBarVariant;
-
-  /**
-   * Color variant (alias for variant; `variant` applies when omitted)
-   */
-  color?: ProgressBarColor;
 
   /**
    * Show percentage text
@@ -110,7 +104,6 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   max = 100,
   progressType = "linear",
   variant = "primary",
-  color,
   showPercentage = false,
   showLabel = false,
   label,
@@ -123,8 +116,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   const fmt = useFormatContext();
   const percentage = Math.min(Math.max((value / max) * 100, 0), 100);
   const percentText = formatValue(Math.round(percentage), "percent", fmt);
-  // Use color if provided, else variant
-  const effectiveColor = color ?? variant;
+  const effectiveColor = variant;
   // Use showLabel as alias for showPercentage
   const effectiveShowPercentage = showPercentage || showLabel;
 

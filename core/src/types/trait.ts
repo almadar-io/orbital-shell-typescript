@@ -1325,11 +1325,6 @@ export const TraitDispatchModeSchema = z.enum(['client', 'server'], {
     error: (issue) => (issue.input === 'optimistic' ? RETIRED_OPTIMISTIC_MESSAGE : undefined),
 });
 
-/** Who owns a trait's steps: `program` (`[program]`) or `row` (`[row]`); absent = the viewer. */
-export type TraitOwner = 'program' | 'row';
-
-export const TraitOwnerSchema = z.enum(['program', 'row']);
-
 export type Trait = {
     /** V4 dual-carry id sibling of `name` — optional until the Phase-7 flip. */
     id?: TraitId;
@@ -1368,8 +1363,6 @@ export type Trait = {
      * `TraitDefinition.dispatch` field; never inferred from effects.
      */
     dispatch?: TraitDispatchMode;
-    /** Declared step owner, `[program]` / `[row]` on the `.lolo` trait header; absent = the viewer. */
-    owner?: TraitOwner;
     /**
      * The entity this trait is linked to.
      * Required for inline trait definitions within an orbital.
@@ -1521,7 +1514,6 @@ export const TraitSchema = z.object({
     entityBindingDescription: z.string().optional(),
     entityBindingSynonyms: z.string().optional(),
     dispatch: TraitDispatchModeSchema.optional(),
-    owner: TraitOwnerSchema.optional(),
     linkedEntity: z.string().optional(),
     linkedEntityId: EntityIdSchema.optional(),
     entityRefIds: z.record(z.string().min(1), EntityIdSchema).optional(),

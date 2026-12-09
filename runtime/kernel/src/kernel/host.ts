@@ -199,6 +199,34 @@ export interface GeolocationFix {
   accuracy: number;
 }
 
+/** Which camera a `browser/camera-capture` or `browser/scan-code` opens. */
+export type CameraFacing = 'user' | 'environment';
+
+/** What `browser/camera-capture` asks the system camera for. */
+export interface CameraCaptureRequest {
+  facing: CameraFacing;
+}
+
+/** The photo `browser/camera-capture` answers. */
+export interface CameraPhoto {
+  dataUrl: string;
+  mime: string;
+  width: number;
+  height: number;
+}
+
+/** What `browser/scan-code` asks the camera to read: the code formats to look for. */
+export interface CodeScanRequest {
+  facing: CameraFacing;
+  formats: readonly string[];
+}
+
+/** The code `browser/scan-code` answers. */
+export interface ScannedCode {
+  text: string;
+  format: string;
+}
+
 /** How a `browser/beacon` left: on the browser's beacon queue (no status), or by one keepalive fetch and its status. */
 export type BeaconSent = { via: 'queue'; status: null } | { via: 'fetch'; status: number };
 
@@ -230,8 +258,14 @@ export interface KernelHostActions {
   clipboardRead?: () => Promise<string>;
   /** Write text to the system clipboard (`browser/clipboard-write`). */
   clipboardWrite?: (text: string) => Promise<void>;
+  /** Raw I/O for the generic `host/ask` (EXEC-DIST-13b), by contract name: takes the contract's `HOST_ASK` payload and answers its `HOST_REPLY` fields; the kernel has checked both. A contract with no entry is `unprovided`. */
+  contracts?: { [contract: string]: (payload: JsonObject) => Promise<JsonObject> };
   /** The device position (`browser/geolocation-current`); it throws a `denied` HostAskError when the permission is refused. */
   geolocation?: (request: GeolocationRequest) => Promise<GeolocationFix>;
+  /** One photo from the system camera (`browser/camera-capture`); it throws a `cancelled` HostAskError when the viewer dismisses the camera. */
+  cameraCapture?: (request: CameraCaptureRequest) => Promise<CameraPhoto>;
+  /** One code read from a camera photo (`browser/scan-code`); it throws `unavailable` with no detector, `failed` when the photo holds no code, `cancelled` when dismissed. */
+  scanCode?: (request: CodeScanRequest) => Promise<ScannedCode>;
   /** Post the text to the url without reading a reply (`browser/beacon`), its egress already checked by the kernel. */
   beacon?: (url: string, text: string) => Promise<BeaconSent>;
 }
@@ -365,8 +399,13 @@ async function callService(
   const call = async (signal?: AbortSignal, outsideRequest?: true): Promise<JsonValue> => {
     const lent = site !== undefined ? ports.servicePorts({ orbital, trait: site.trait }, callerViewer(caller), message) : undefined;
     const flight = scope.flight;
-    const host = lent !== undefined && flight !== undefined
-      ? { ...lent, dispatchInput: (to: string, sent: Omit<ExternalInputRequest, 'user'>) => lent.dispatchInput(to, { ...sent, askedUnder: flight }) }
+    const asker = scope.originClientId;
+    const host = lent !== undefined && (flight !== undefined || asker !== undefined)
+      ? {
+          ...lent,
+          dispatchInput: (to: string, sent: Omit<ExternalInputRequest, 'user'>) =>
+            lent.dispatchInput(to, { ...sent, ...(flight !== undefined ? { askedUnder: flight } : {}), ...(asker !== undefined ? { clientId: asker } : {}) }),
+        }
       : lent;
     const context: ServiceCallContext | undefined =
       caller !== undefined || signal !== undefined || host !== undefined || outsideRequest !== undefined
@@ -733,6 +772,42 @@ async function performGeolocation(actions: KernelHostActions | undefined, args: 
   }
 }
 
+function parseFacing(op: string, value: JsonValue | undefined): CameraFacing | { error: string } {
+  return value === 'user' || value === 'environment' ? value : { error: `${op}: facing is "user" or "environment"` };
+}
+
+/** `browser/camera-capture`: one photo, flat as `{ dataUrl, mime, width, height }`. */
+async function performCameraCapture(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
+  const [options] = args;
+  if (args.length !== 1 || !isJsonObject(options)) return { error: 'browser/camera-capture takes one options object { facing }', kind: 'invalid' };
+  const facing = parseFacing('browser/camera-capture', options.facing);
+  if (typeof facing === 'object') return { error: facing.error, kind: 'invalid' };
+  if (actions?.cameraCapture === undefined) return { unprovided: 'browser/camera-capture' };
+  try {
+    const { dataUrl, mime, width, height } = await actions.cameraCapture({ facing });
+    return { ok: { dataUrl, mime, width, height } };
+  } catch (error) {
+    return hostFailure(error instanceof Error ? error : String(error));
+  }
+}
+
+/** `browser/scan-code`: one code read from the camera, flat as `{ text, format }`. */
+async function performScanCode(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
+  const [options] = args;
+  if (args.length !== 1 || !isJsonObject(options)) return { error: 'browser/scan-code takes one options object { facing, formats }', kind: 'invalid' };
+  const facing = parseFacing('browser/scan-code', options.facing);
+  if (typeof facing === 'object') return { error: facing.error, kind: 'invalid' };
+  const { formats } = options;
+  if (!Array.isArray(formats) || !formats.every((format): format is string => typeof format === 'string')) return { error: 'browser/scan-code: formats is a list of format names', kind: 'invalid' };
+  if (actions?.scanCode === undefined) return { unprovided: 'browser/scan-code' };
+  try {
+    const { text, format } = await actions.scanCode({ facing, formats });
+    return { ok: { text, format } };
+  } catch (error) {
+    return hostFailure(error instanceof Error ? error : String(error));
+  }
+}
+
 /** `browser/beacon`: how the text left, flat as `{ sent, via, status, key }`, the request's key echoed (null when it names none). */
 async function performBeacon(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   const [url, request] = args;
@@ -761,8 +836,22 @@ function performPageFacts(actions: KernelHostActions | undefined, args: readonly
   return { ok: { available: facts.available, hostname: facts.hostname, referrer: facts.referrer, screenWidth: facts.screenWidth, href: facts.href } };
 }
 
+/** `host/ask`: the answer by contract name, raw I/O only; the kernel checked the payload before the ask and checks the reply after. */
+async function performContractAsk(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
+  const [contract, payload] = args;
+  if (typeof contract !== 'string' || payload === undefined || payload === null || !isJsonObject(payload)) return { error: 'host/ask takes a contract name and its payload', kind: 'invalid' };
+  const answer = actions?.contracts?.[contract];
+  if (answer === undefined) return { unprovided: 'host/ask' };
+  try {
+    return { ok: await answer(payload) };
+  } catch (error) {
+    return hostFailure(error instanceof Error ? error : String(error));
+  }
+}
+
 export async function performHostAnswer(actions: KernelHostActions | undefined, op: string, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   if (op === 'program/host-ask') return performRelayedAsk(actions, args);
+  if (op === 'host/ask') return performContractAsk(actions, args);
   if (isKvHostOp(op)) return actions?.kv === undefined ? { unprovided: op } : actions.kv(op, args);
   if (op === 'auth/consent') return performConsent(actions, args);
   if (op === 'audio/schedule') return performAudioSchedule(actions, args);
@@ -773,6 +862,8 @@ export async function performHostAnswer(actions: KernelHostActions | undefined, 
   if (op === 'browser/page-facts') return performPageFacts(actions, args);
   if (op === 'browser/clipboard-read' || op === 'browser/clipboard-write') return performClipboard(actions, op, args);
   if (op === 'browser/geolocation-current') return performGeolocation(actions, args);
+  if (op === 'browser/camera-capture') return performCameraCapture(actions, args);
+  if (op === 'browser/scan-code') return performScanCode(actions, args);
   if (op === 'browser/beacon') return performBeacon(actions, args);
   if (op === 'os/fetch') return actions?.osFetch === undefined ? { unprovided: 'os/fetch' } : actions.osFetch(args);
   if (op !== 'auth/sign-in') {

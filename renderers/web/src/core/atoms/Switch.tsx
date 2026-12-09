@@ -85,7 +85,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
             // redefine --space-11 to 68px, which makes w-11 enormous and leaves
             // the thumb stuck near the left edge. The switch geometry must stay
             // proportional regardless of a theme's density scale.
-            "relative inline-flex h-[1.5rem] w-[2.75rem] shrink-0 cursor-pointer items-center rounded-full border-heavy border-transparent transition-colors duration-fast",
+            "relative inline-flex h-switch-track w-switch-track shrink-0 cursor-pointer items-center rounded-full border-heavy border-transparent transition-colors duration-fast",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             // The off track must clear 3:1 against the page (WCAG 1.4.11); the muted surface colour does not.
             isChecked ? "bg-primary" : "bg-muted-foreground",
@@ -94,8 +94,8 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         >
           <span
             className={cn(
-              "pointer-events-none block h-[1.25rem] w-[1.25rem] rounded-full bg-background shadow-elevation-interactive ring-0 transition-transform duration-fast",
-              isChecked ? "translate-x-[1.25rem]" : "translate-x-0",
+              "pointer-events-none block h-switch-thumb w-switch-thumb rounded-full bg-background shadow-elevation-interactive ring-0 transition-transform duration-fast",
+              isChecked ? "translate-x-switch-thumb" : "translate-x-0",
             )}
           />
         </button>

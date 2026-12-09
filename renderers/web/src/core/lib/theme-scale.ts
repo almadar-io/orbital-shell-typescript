@@ -5,9 +5,11 @@
  * when the preset gains a key that is missing here.
  */
 export const THEME_SCALE_KEYS = {
-  height: ['button-sm', 'button-md', 'button-lg', 'input-sm', 'input-md', 'input-lg', 'row-compact', 'row-normal', 'row-spacious', 'icon-default'],
+  height: ['button-sm', 'button-md', 'button-lg', 'input-sm', 'input-md', 'input-lg', 'row-compact', 'row-normal', 'row-spacious', 'icon-default', 'switch-track', 'switch-thumb'],
   minHeight: ['button-sm', 'button-md', 'button-lg', 'input-sm', 'input-md', 'input-lg', 'row-compact', 'row-normal', 'row-spacious'],
-  width: ['icon-default'],
+  width: ['icon-default', 'switch-track', 'switch-thumb'],
+  translate: ['switch-thumb'],
+  zIndex: ['overlay', 'popover'],
   fontSize: ['display-1', 'display-2'],
   borderRadius: ['container', 'interactive', 'pill'],
   boxShadow: ['elevation-card', 'elevation-popover', 'elevation-dialog', 'elevation-toast', 'elevation-interactive', 'elevation-pressed'],

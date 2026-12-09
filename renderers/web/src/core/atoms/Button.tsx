@@ -39,15 +39,11 @@ export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonE
   variant?: ButtonVariant;
   size?: ButtonSize;
   isLoading?: boolean;
-  /** Left icon: a Lucide component or a canonical icon name string (e.g. "plus", "trash"). */
-  leftIcon?: IconInput;
-  /** Right icon: a Lucide component or a canonical icon name string. */
-  rightIcon?: IconInput;
-  /** Alias for leftIcon */
+  /** Leading icon: a Lucide component or a canonical icon name string (e.g. "plus", "trash"). */
   icon?: IconInput;
-  /** Alias for rightIcon */
+  /** Trailing icon: a Lucide component or a canonical icon name string. */
   iconRight?: IconInput;
-  /** Asset image rendered as the leading icon; takes precedence over icon/leftIcon when provided. */
+  /** Asset image rendered as the leading icon; takes precedence over icon when provided. */
   iconAsset?: Asset;
   /** Declarative event name — emits UI:{action} via eventBus on click */
   action?: EventKey;
@@ -190,10 +186,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       disabled,
       htmlType,
       type: nativeType,
-      leftIcon,
-      rightIcon,
-      icon: iconProp,
-      iconRight: iconRightProp,
+      icon: leftIconValue,
+      iconRight: rightIconValue,
       iconAsset,
       action,
       actionPayload,
@@ -221,10 +215,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       if (!action) return;
       activate((pendingKey) => eventBus.emit(`UI:${action}`, actionPayload ?? {}, { pendingKey }));
     };
-
-    // Merge icon/leftIcon and iconRight/rightIcon (icon and iconRight are aliases)
-    const leftIconValue = leftIcon || iconProp;
-    const rightIconValue = rightIcon || iconRightProp;
 
     const px = size === 'sm' ? 16 : size === 'lg' ? 20 : 16;
     const resolvedLeftIcon = iconAsset?.url

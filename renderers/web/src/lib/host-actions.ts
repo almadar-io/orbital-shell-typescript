@@ -5,6 +5,7 @@ import { HostAskError, performHostAnswer, type HostAskFailureKind, type HostCons
 import { readAudioClock, scheduleAudio } from '../providers/audio-scheduler';
 import { browserConsentEnv, consentByPopup } from './consent-popup';
 import { pickFiles } from './file-picker';
+import { captureCamera, scanCamera } from './camera';
 import { currentPosition, readClipboard, sendBeacon, writeClipboard } from './device-asks';
 import { openAudioIn } from './audio-in';
 import { answerAudioAsk } from './audio-out';
@@ -81,6 +82,22 @@ async function fetchHostAction(args: readonly JsonValue[]): Promise<HostAskOutco
   return isJsonObject(settled.ok) ? { ok: settled.ok } : { error: 'os/fetch answered a non-record', kind: 'invalid' };
 }
 
+/** The generic `host/ask` contracts the web answers (EXEC-DIST-13b), by name. */
+const webContracts: NonNullable<KernelHostActions['contracts']> = {
+  ClipboardWrite: async (payload) => {
+    const text = payload['text'];
+    if (typeof text !== 'string') throw new HostAskError('invalid', 'ClipboardWrite takes text');
+    await writeClipboard(text);
+    return { written: true };
+  },
+  OpenExternalUrl: async (payload) => {
+    const url = payload['url'];
+    if (typeof url !== 'string') throw new HostAskError('invalid', 'OpenExternalUrl takes a url');
+    if (typeof window === 'undefined') throw new HostAskError('unavailable', 'this host has no window');
+    return { opened: window.open(url, '_blank', 'noopener') !== null };
+  },
+};
+
 export const webHostActions: KernelHostActions = {
   audio: answerAudioAsk,
   pageFacts: readPageFacts,
@@ -96,7 +113,10 @@ export const webHostActions: KernelHostActions = {
   openFilePicker: pickFiles,
   clipboardRead: readClipboard,
   clipboardWrite: writeClipboard,
+  contracts: webContracts,
   geolocation: currentPosition,
+  cameraCapture: captureCamera,
+  scanCode: scanCamera,
   beacon: sendBeacon,
   get pushSubscribe() {
     return pushHost;

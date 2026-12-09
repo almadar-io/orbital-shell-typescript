@@ -21,6 +21,7 @@ import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
 import type { SurfaceMode } from '@almadar/core';
 import { entityRows } from '../../../lib/entityRows';
+import { groupRows } from '../../../lib/groupRows';
 import { formatValue, type FormatContext } from '../../../core';
 import { resolveRelationCellDisplay } from '../../../lib/relationLabel';
 import type { RelationOption } from './RelationSelect';
@@ -28,7 +29,6 @@ import { createLogger } from '@almadar/logger';
 
 const tableViewLog = createLogger('almadar:ui:table-view');
 import { getNestedValue } from '../../../lib/getNestedValue';
-import { groupRows } from '../../../lib/groupRows';
 import { useEventBus } from '../../../core';
 import { useRowActions, useRowActionFire } from '../../../hooks/useRowActions';
 import type { RowActionCondition, RowActionPayload } from '../../../lib/row-action-when';
@@ -79,6 +79,8 @@ export interface TableViewColumn {
   labels?: Readonly<Record<string, string>>;
   /** Lucide icon name per exact value (for `format: 'badge'`), shown inside the badge so status is never colour alone */
   iconMap?: Readonly<Record<string, string>>;
+  /** ISO 4217 code a `format: 'currency'` cell is written in (e.g. `EUR`), stated by the program ahead of the host's default */
+  currency?: string;
   /** `h3`/`h4` marks the row's title column: on narrow tables it heads the stacked card, unlabelled */
   variant?: 'h3' | 'h4';
   /** Lucide icon name or component shown before the header label. */
@@ -234,6 +236,9 @@ const formatCell = (
   if (relationDisplay !== undefined) return relationDisplay;
   return formatValue(value, format, fmt);
 };
+
+/** The format context a column writes under: its own stated currency, else the app's. */
+const colFmt = (fmt: FormatContext, currency: string | undefined): FormatContext => (currency === undefined ? fmt : { ...fmt, currency });
 
 /** Ceiling on a measured column floor, so one prose column can't starve the rest. */
 const MAX_MEASURED_COL_CH = 32;
@@ -434,7 +439,7 @@ export function TableView({
   const colFloors = React.useMemo(
     () => colDefs.map((col) => {
       const longest = data.reduce((widest, row) => {
-        const cell = formatCell(cellRaw(row, col), col.format, relationsData?.[col.field ?? col.key], fmt);
+        const cell = formatCell(cellRaw(row, col), col.format, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency));
         return Math.max(widest, cell.length);
       }, columnLabel(col).length);
       // A badge wraps its text in padding, so the raw character count
@@ -640,7 +645,7 @@ export function TableView({
             return (
               <Box key={col.key} role="cell" className={cellBase}>
                 {stackedLabel}
-                {asControl(<span className={cn(col.wrap ? 'whitespace-normal break-words' : 'block min-w-0 truncate', 'text-foreground')}>{formatCell(raw, col.format, relationsData?.[col.field ?? col.key], fmt)}</span>)}
+                {asControl(<span className={cn(col.wrap ? 'whitespace-normal break-words' : 'block min-w-0 truncate', 'text-foreground')}>{formatCell(raw, col.format, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency))}</span>)}
               </Box>
             );
           })

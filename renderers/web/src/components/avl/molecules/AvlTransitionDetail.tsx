@@ -155,7 +155,7 @@ const TransitionDetailBody: React.FC<ResolvedDetailProps> = ({ orbital, trait, t
                     setPayload(json.success && isJsonObject(json.data) ? json.data : {});
                   }} />
                 </Box>
-                <Button variant="primary" size="sm" action={stepEvent} actionPayload={request} leftIcon="skip-forward">
+                <Button variant="primary" size="sm" action={stepEvent} actionPayload={request} icon="skip-forward">
                   {t('avl.play.step')}
                 </Button>
               </HStack>

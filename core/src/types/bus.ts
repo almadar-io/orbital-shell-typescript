@@ -167,6 +167,7 @@ export const DeliveryRecordSchema: z.ZodType<DeliveryRecord, object> = z.object(
   event: z.string(),
   payload: EventPayloadSchema.optional(),
   source: BusEventSourceSchema,
+  payloadFromRequest: z.boolean().optional(),
 });
 
 /** Zod twin of `DispatchLog`. */
@@ -331,6 +332,8 @@ export type ExternalInputRequest = {
   entityId?: string;
   /** Set by the host on a service's dispatch back into the program: the parked dispatch whose asks it answers (`EventRequest.askedUnder`). */
   askedUnder?: number;
+  /** Set by the host on a service's dispatch back into the program: the client whose session the input runs in, so its screen repaints (EXEC-AGENT-1). */
+  clientId?: string;
 };
 
 export type EventStreamItem =
