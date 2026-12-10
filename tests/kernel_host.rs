@@ -86,7 +86,9 @@ fn digest(backend: &TypeScriptBackend) -> u64 {
 /// refusal, register answers the in-process flag, the locale is read from the kernel evaluator). Re-recorded 2026-12-09
 /// after the freeze wave (whole numbers lower as ints, host-ask contracts, the fetch `entityName` option), read from this
 /// test's failure output.
-const KERNEL_OUTPUT_DIGEST: u64 = 7_500_747_576_258_313_328;
+/// Re-recorded 2026-12-10 after main's second sync into erlang (client programs carry `serverInputs`, the emit scope's
+/// own arm, wired config defaults), read from this test's failure output.
+const KERNEL_OUTPUT_DIGEST: u64 = 2_666_186_861_658_156_570;
 
 #[test]
 fn control_the_default_output_is_the_recorded_kernel_output() {

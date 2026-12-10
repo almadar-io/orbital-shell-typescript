@@ -541,6 +541,7 @@
     "sections": "sections",
     "seedMock": "seedMock",
     "semanticRole": "semanticRole",
+    "serverInputs": "serverInputs",
     "serverListens": "serverListens",
     "serverPath": "serverPath",
     "services": "services",

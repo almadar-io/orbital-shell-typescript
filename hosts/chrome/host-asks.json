@@ -33,6 +33,7 @@
     "browser/tab-query": true,
     "browser/tab-unwatch": true,
     "browser/tab-watch": true,
+    "host/ask": false,
     "os/audio-in": true,
     "os/video-decode": true,
     "os/video-feed": true,
