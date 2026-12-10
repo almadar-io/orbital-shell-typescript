@@ -39444,6 +39444,14 @@
             }
           ]
         },
+        "backgroundClickEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{backgroundClickEvent} with {} when a tap lands away from every node, so a screen can close what a node selection opened.",
+          "kind": "event-ref",
+          "emitPayloadSchema": []
+        },
         "selectedNodeId": {
           "types": [
             "string"

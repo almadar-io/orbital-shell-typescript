@@ -4056,6 +4056,7 @@ export interface PatternPropsMap {
     onNodeDoubleClick?: ((...args: never[]) => unknown) | string | SExpr;
     onBadgeClick?: ((...args: never[]) => unknown) | string | SExpr;
     nodeClickEvent?: string | SExpr;
+    backgroundClickEvent?: string | SExpr;
     selectedNodeId?: string | SExpr;
     selectedNodeActions?: unknown[] | string | SExpr;
     repulsion?: number | string | SExpr;
