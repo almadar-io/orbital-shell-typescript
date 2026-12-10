@@ -9,26 +9,26 @@ importers:
   .:
     dependencies:
       '@almadar/core':
-        specifier: ^11.7.0
-        version: 11.7.0
+        specifier: ^11.8.0
+        version: 11.8.0
       '@almadar/kernel':
-        specifier: ^19.5.0
-        version: 19.5.0
+        specifier: ^19.6.0
+        version: 19.6.0
       '@almadar/logger':
-        specifier: ^2.7.0
-        version: 2.7.0
+        specifier: ^2.8.0
+        version: 2.8.0
       '@almadar/shell-browser':
-        specifier: ^1.5.0
-        version: 1.5.0
+        specifier: ^1.6.0
+        version: 1.6.0
       '@almadar/shell-runtime':
-        specifier: ^1.5.0
-        version: 1.5.0
+        specifier: ^1.6.0
+        version: 1.6.0
       '@almadar/std':
-        specifier: ^17.5.0
-        version: 17.5.0
+        specifier: ^17.6.0
+        version: 17.6.0
       '@almadar/syntax':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ^2.6.0
+        version: 2.6.0
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -112,8 +112,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@almadar/eslint-plugin':
-        specifier: ^3.2.0
-        version: 3.2.0(eslint@10.0.0(jiti@1.21.7))
+        specifier: ^3.3.0
+        version: 3.3.0(eslint@10.0.0(jiti@1.21.7))
       '@tanstack/react-query':
         specifier: ^5.0.0
         version: 5.105.0(@types/react@19.3.0)(react@19.3.1)
@@ -229,36 +229,36 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@almadar/core@11.7.0':
-    resolution: {integrity: sha512-8Yb5GhFzzZZK9wjK1yiP28dgF8CEw/d06mkGkE20nU37mpkmN2mxz9aIzu/I5YhY2hAmGyTUKzQXIR8IigODWQ==}
+  '@almadar/core@11.8.0':
+    resolution: {integrity: sha512-Xqys2xWAwY5csUjA3ZyWve4AK86uLvZ2ocQ7s+N+O+oNJAfcpxUXedYhHpr8LxlDInfcBL2Lev44l3JOWRUSiQ==}
     engines: {node: '>=22'}
 
-  '@almadar/eslint-plugin@3.2.0':
-    resolution: {integrity: sha512-t7poehQKfy91CxxdB14cGf0gSi1EtxGTiXlDGeywt3xUq54PV7PATFPxNG7Ut0iUn9f4Q36df/3iWua+OF9cJg==}
+  '@almadar/eslint-plugin@3.3.0':
+    resolution: {integrity: sha512-R2jDiOnNWDgFr+Uw4dfFi5z8KsRoiF94eSXWS/dCTyZN8e4mBCZPoMp1IFvaGtp4QIrcJ2Buj8Goz1nUEFR2Dw==}
     engines: {node: '>=22'}
     peerDependencies:
       eslint: '>=8.0.0'
 
-  '@almadar/kernel@19.5.0':
-    resolution: {integrity: sha512-LwMJzPft3YtC0A+MFhcTNUbQn4po0SmyYvA4WfYrnjsxj7j2ttkmJn6pIEG2PRGf9wvoQrnQ6lEBtQLcG81lmw==}
+  '@almadar/kernel@19.6.0':
+    resolution: {integrity: sha512-XRsHKRP4+MHmPnuZofHJOBbOqRXYdio8E6mHnic4IoVzlKNSvh56lrYQPlCNmO/mWMiPgbBDMYgPiABSlansFg==}
     engines: {node: '>=22'}
 
-  '@almadar/logger@2.7.0':
-    resolution: {integrity: sha512-N5PcYJfIIP8out15opud62dc3v37/rQQn3DVRsCWyoGpLcufML25AV/TXexnVd9gG4W3PpfqaiNbv/Dxpgk1Pw==}
+  '@almadar/logger@2.8.0':
+    resolution: {integrity: sha512-3cmJzKYzhm0YH9lRA4XvPbKcHiOFAuqYkQnr/ZqJDoV9SyPxOq8JHti16qTbHCvZDPpaoKJMMo5kQFyB9jQl+A==}
     engines: {node: '>=22'}
 
-  '@almadar/shell-browser@1.5.0':
-    resolution: {integrity: sha512-Sej8Zpdks5A90ZhVy+iE+aF0rfwAZU4FIfC/xAkqkNyxTq8BQoj/FDK/4Wv1fGvJYKRAtiUgjRmF8wn+ROeoXA==}
+  '@almadar/shell-browser@1.6.0':
+    resolution: {integrity: sha512-aUr+zG4e9042qZ0mwoVOHUDIGDgRxSKxFsXbFmVL1CV0Xmgepxe3SkpBxBmPYaVtAxlN1GyRb13KMIgkGWcXBw==}
 
-  '@almadar/shell-runtime@1.5.0':
-    resolution: {integrity: sha512-EYWKCTlfa75iG7ocRpW0ZEWegGAl904A5TcAeKuYMi1Z9EpCvHNil7EN5gYgXqHILDU3b7csJTnBDr89U4WOZw==}
+  '@almadar/shell-runtime@1.6.0':
+    resolution: {integrity: sha512-MnHmLf+PKsXpueOHdJs2oJhQlbEbfMxt35M8KzaflqJdhMUqspvhVGTRYByvUlfquTXqSETFkNTW38jzTWxFtA==}
 
-  '@almadar/std@17.5.0':
-    resolution: {integrity: sha512-a+1bqH8DtJ5ent2v8GIc9R/W5EbPoR8jclRuR0JE9EV/On+GnLNuzi1ZQ4lUfywr/F0FBnz507pwz+wfnQKXlg==}
+  '@almadar/std@17.6.0':
+    resolution: {integrity: sha512-BMIHYyJ7RQPZvb0J0xcDwkBUrlC+2zAdkVUR5v12PnwZBxID2sUDisNpuXkqCIgikqUaJJQMF9Nf94na/HX37Q==}
     engines: {node: '>=22'}
 
-  '@almadar/syntax@2.5.0':
-    resolution: {integrity: sha512-+m8l3KcqU4dkQRbWc2rnbXdz+WVK26eJNp974oJF6Y4IBuNKCzUyX42oO9+RjJcUHtpqhn6SALtExWnl5/7Reg==}
+  '@almadar/syntax@2.6.0':
+    resolution: {integrity: sha512-elrS3E8sa7PduEXXCbDJMsjyJcyjpVwkDi8wcB7yLS3rqrZHUHrtTg94h636CuDAZFyL3cTxGa9Ts0mFMGk0vQ==}
     engines: {node: '>=22'}
 
   '@antfu/install-pkg@2.1.0':
@@ -786,32 +786,6 @@ packages:
   '@eslint/plugin-kit@0.6.1':
     resolution: {integrity: sha512-iH1B076HoAshH1mLpHMgwdGeTs0CYwL0SPMkGuSebZrwBp16v415e9NZXg2jtrqPVQjf6IANe2Vtlr5KswtcZQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
-
-  '@firebase/app@0.13.2':
-    resolution: {integrity: sha512-jwtMmJa1BXXDCiDx1vC6SFN/+HfYG53UkfJa6qeN5ogvOunzbFDO3wISZy5n9xgYFUrEP6M7e8EG++riHNTv9w==}
-    engines: {node: '>=18.0.0'}
-
-  '@firebase/auth@1.10.8':
-    resolution: {integrity: sha512-GpuTz5ap8zumr/ocnPY57ZanX02COsXloY6Y/2LYPAuXYiaJRf6BAGDEdRq1BMjP93kqQnKNuKZUTMZbQ8MNYA==}
-    engines: {node: '>=18.0.0'}
-    peerDependencies:
-      '@firebase/app': 0.x
-      '@react-native-async-storage/async-storage': ^1.18.1
-    peerDependenciesMeta:
-      '@react-native-async-storage/async-storage':
-        optional: true
-
-  '@firebase/component@0.6.18':
-    resolution: {integrity: sha512-n28kPCkE2dL2U28fSxZJjzPPVpKsQminJ6NrzcKXAI0E/lYC8YhfwpyllScqVEvAI3J2QgJZWYgrX+1qGI+SQQ==}
-    engines: {node: '>=18.0.0'}
-
-  '@firebase/logger@0.4.4':
-    resolution: {integrity: sha512-mH0PEh1zoXGnaR8gD1DeGeNZtWFKbnz9hDO91dIml3iou1gpOnLqXQ2dJfB71dj6dpmUjcQ6phY3ZZJbjErr9g==}
-    engines: {node: '>=18.0.0'}
-
-  '@firebase/util@1.12.1':
-    resolution: {integrity: sha512-zGlBn/9Dnya5ta9bX/fgEoNC3Cp8s6h+uYPYaDieZsFOAdHP/ExzQ/eaDgxD3GOROdPkLKpvKY0iIzr9adle0w==}
-    engines: {node: '>=18.0.0'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2306,9 +2280,6 @@ packages:
     resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
     engines: {node: '>=0.10.0'}
 
-  idb@7.1.1:
-    resolution: {integrity: sha512-gchesWBzyvGHRO9W8tzUWFDycow5gwjvFKfyV9FF32Y7F50yZMp7mP+T2mJIWFx49zicqyC4uefHM17o6xKIVQ==}
-
   ignore@5.3.2:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
     engines: {node: '>= 4'}
@@ -3568,46 +3539,42 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@almadar/core@11.7.0':
+  '@almadar/core@11.8.0':
     dependencies:
       '@noble/hashes': 1.8.0
       zod: 4.6.7
 
-  '@almadar/eslint-plugin@3.2.0(eslint@10.0.0(jiti@1.21.7))':
+  '@almadar/eslint-plugin@3.3.0(eslint@10.0.0(jiti@1.21.7))':
     dependencies:
       eslint: 10.0.0(jiti@1.21.7)
       jsonc-eslint-parser: 3.1.0
 
-  '@almadar/kernel@19.5.0': {}
+  '@almadar/kernel@19.6.0': {}
 
-  '@almadar/logger@2.7.0':
+  '@almadar/logger@2.8.0':
     dependencies:
-      '@almadar/core': 11.7.0
+      '@almadar/core': 11.8.0
 
-  '@almadar/shell-browser@1.5.0':
+  '@almadar/shell-browser@1.6.0':
     dependencies:
-      '@almadar/core': 11.7.0
-      '@firebase/app': 0.13.2
-      '@firebase/auth': 1.10.8(@firebase/app@0.13.2)
+      '@almadar/core': 11.8.0
       zod: 4.6.7
-    transitivePeerDependencies:
-      - '@react-native-async-storage/async-storage'
 
-  '@almadar/shell-runtime@1.5.0':
+  '@almadar/shell-runtime@1.6.0':
     dependencies:
-      '@almadar/core': 11.7.0
-      '@almadar/kernel': 19.5.0
-      '@almadar/logger': 2.7.0
-      '@almadar/std': 17.5.0
+      '@almadar/core': 11.8.0
+      '@almadar/kernel': 19.6.0
+      '@almadar/logger': 2.8.0
+      '@almadar/std': 17.6.0
 
-  '@almadar/std@17.5.0':
+  '@almadar/std@17.6.0':
     dependencies:
-      '@almadar/core': 11.7.0
+      '@almadar/core': 11.8.0
 
-  '@almadar/syntax@2.5.0':
+  '@almadar/syntax@2.6.0':
     dependencies:
-      '@almadar/core': 11.7.0
-      '@almadar/std': 17.5.0
+      '@almadar/core': 11.8.0
+      '@almadar/std': 17.6.0
 
   '@antfu/install-pkg@2.1.0':
     dependencies:
@@ -4022,35 +3989,6 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
-
-  '@firebase/app@0.13.2':
-    dependencies:
-      '@firebase/component': 0.6.18
-      '@firebase/logger': 0.4.4
-      '@firebase/util': 1.12.1
-      idb: 7.1.1
-      tslib: 2.9.1
-
-  '@firebase/auth@1.10.8(@firebase/app@0.13.2)':
-    dependencies:
-      '@firebase/app': 0.13.2
-      '@firebase/component': 0.6.18
-      '@firebase/logger': 0.4.4
-      '@firebase/util': 1.12.1
-      tslib: 2.9.1
-
-  '@firebase/component@0.6.18':
-    dependencies:
-      '@firebase/util': 1.12.1
-      tslib: 2.9.1
-
-  '@firebase/logger@0.4.4':
-    dependencies:
-      tslib: 2.9.1
-
-  '@firebase/util@1.12.1':
-    dependencies:
-      tslib: 2.9.1
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -5611,8 +5549,6 @@ snapshots:
   iconv-lite@0.6.3:
     dependencies:
       safer-buffer: 2.1.2
-
-  idb@7.1.1: {}
 
   ignore@5.3.2: {}
 

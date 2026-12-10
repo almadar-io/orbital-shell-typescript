@@ -1,5 +1,5 @@
 [package]
-version = "19.5.0"
+version = "19.6.0"
 name = "orbital-shell-typescript"
 edition = "2021"
 license = "FSL-1.1-ALv2"

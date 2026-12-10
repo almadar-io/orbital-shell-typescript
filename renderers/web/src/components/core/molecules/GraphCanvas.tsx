@@ -126,6 +126,8 @@ export interface GraphCanvasProps extends A11yProps {
     onBadgeClick?: (node: GraphNode) => void;
     /** Node click event */
     nodeClickEvent?: EventEmit<{ id: string }>;
+    /** Emits UI:{backgroundClickEvent} with {} when a tap lands away from every node. */
+    backgroundClickEvent?: EventEmit<Record<string, never>>;
     /** Currently selected node id (rendered emphasized) */
     selectedNodeId?: string;
     /** Actions offered beside the selected node, where it was clicked. */
@@ -261,6 +263,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     onNodeDoubleClick,
     onBadgeClick,
     nodeClickEvent,
+    backgroundClickEvent,
     selectedNodeId,
     selectedNodeActions,
     repulsion = 800,
@@ -926,10 +929,12 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                         return;
                     }
                     handleNodeClick(node);
+                } else if (backgroundClickEvent) {
+                    eventBus.emit(`UI:${backgroundClickEvent}`, {});
                 }
             }
         },
-        [toCoords, nodeAt, handleNodeClick, onBadgeClick, onMarkClick, selectedNodeId],
+        [toCoords, nodeAt, handleNodeClick, onBadgeClick, onMarkClick, selectedNodeId, backgroundClickEvent, eventBus],
     );
 
     const handlePointerLeave = useCallback(() => {

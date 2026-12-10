@@ -1,6 +1,6 @@
 {
   "name": "@almadar/shell-node",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "orbRelease": { "severity": "normal" },
   "description": "Almadar TS shell node runtime pack: the Node program host of the kernel (KernelProgram, workspace, program host); os asks are answered only by the native add-on.",
   "license": "FSL-1.1-ALv2",
@@ -41,12 +41,12 @@
     "test": "vitest --run"
   },
   "dependencies": {
-    "@almadar/core": "^11.7.0",
-    "@almadar/kernel": "^19.5.0",
-    "@almadar/logger": "^2.7.0",
+    "@almadar/core": "^11.8.0",
+    "@almadar/kernel": "^19.6.0",
+    "@almadar/logger": "^2.8.0",
     "zod": "^4.6.7",
-    "@almadar/std": "^17.5.0",
-    "@almadar/shell-runtime": "^1.5.0"
+    "@almadar/std": "^17.6.0",
+    "@almadar/shell-runtime": "^1.6.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

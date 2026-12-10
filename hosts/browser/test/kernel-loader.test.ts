@@ -12,8 +12,13 @@ function stubWasm(log: string[], language = '{"bundle":1}') {
     log.push(`fetch ${url}`);
     return new Response(url.endsWith('.wasm') ? 'wasm-bytes' : language, url.endsWith('.wasm') ? { headers: { 'content-type': 'application/wasm' } } : undefined);
   });
-  vi.spyOn(WebAssembly, 'compileStreaming').mockImplementation(async () => {
-    log.push('compile');
+  vi.spyOn(WebAssembly, 'compileStreaming').mockImplementation(async (source) => {
+    const response = await source;
+    log.push(`compile ${response.bodyUsed ? 'read' : 'streamed'}`);
+    return compiled;
+  });
+  vi.spyOn(WebAssembly, 'compile').mockImplementation(async () => {
+    log.push('compile bytes');
     return compiled;
   });
 }
@@ -24,7 +29,7 @@ afterEach(() => {
 });
 
 describe('loadBrowserKernel', () => {
-  it('compiles the wasm once, starts the module from it, then installs the language fetched from its own location', async () => {
+  it('compiles the wasm once from its response as it streams, so the browser caches the compiled code, starts the module from it, then installs the language fetched from its own location', async () => {
     const log: string[] = [];
     stubWasm(log);
     const kernel = glue(log);
@@ -36,7 +41,7 @@ describe('loadBrowserKernel', () => {
       language: '/language.json',
     });
     expect(loaded.name).toBe('main');
-    expect(log).toEqual(['fetch /kernel.wasm', 'fetch /language.json', 'compile', 'init compiled', 'install main {"bundle":1}']);
+    expect(log).toEqual(['fetch /kernel.wasm', 'fetch /language.json', 'compile streamed', 'init compiled', 'install main {"bundle":1}']);
   });
 
   it('isolate makes a new instance from the same compiled module and language, without fetching or compiling again', async () => {
@@ -70,10 +75,19 @@ describe('loadBrowserKernel', () => {
     expect(log.filter((l) => l.startsWith('install'))).toEqual([]);
   });
 
+  it('edge: a wasm served without the wasm content type fails the load with the browser\'s reason, never compiled from bytes instead', async () => {
+    const log: string[] = [];
+    stubWasm(log);
+    vi.spyOn(WebAssembly, 'compileStreaming').mockRejectedValue(new TypeError("Incorrect response MIME type. Expected 'application/wasm'."));
+    await expect(loadBrowserKernel({ init: async () => undefined, glue: glue(log), createInstance: async () => glue(log), wasm: '/k.wasm', language: '/language.json' }))
+      .rejects.toThrow('application/wasm');
+    expect(log.filter((l) => l.startsWith('compile') || l.startsWith('install'))).toEqual([]);
+  });
+
   it('edge: a wasm or language that cannot be fetched fails the load, naming it, and installs nothing', async () => {
     const log: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => (url.endsWith('.json') ? new Response('missing', { status: 404, statusText: 'Not Found' }) : new Response('wasm')));
-    vi.spyOn(WebAssembly, 'compileStreaming').mockResolvedValue(compiled);
+    vi.spyOn(WebAssembly, 'compileStreaming').mockImplementation(async (source) => { await source; return compiled; });
     await expect(loadBrowserKernel({ init: async () => undefined, glue: glue(log), createInstance: async () => glue(log), wasm: '/k.wasm', language: '/language.json' }))
       .rejects.toThrow('/language.json: 404 Not Found');
     vi.stubGlobal('fetch', async (url: string) => (url.endsWith('.wasm') ? new Response('missing', { status: 404, statusText: 'Not Found' }) : new Response('{}')));
