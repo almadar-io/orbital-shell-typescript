@@ -160,6 +160,49 @@ function useContentStable(orbitals: readonly OrbitalDefinition[]): readonly Orbi
   return held.current.value;
 }
 
+/** The kernel of the program `orbitals` form: built alone, or in `programKernel` (EXEC-LOAD-2) under the key its orbital names make. */
+function openProgram(
+  programKernel: ProgramKernel | null,
+  loadModule: KernelEngineValue['loadModule'],
+  orbitals: readonly OrbitalDefinition[],
+  metadata: SchemaMetadata | undefined,
+  stamp: ProgramStamp | undefined,
+): Promise<KernelInstance> {
+  const orbitalName = orbitals[0]?.name ?? '';
+  const program = (): Uint8Array => new TextEncoder().encode(writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) }));
+  const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
+    const kernel = new mod.Kernel(program(), getTabClientId());
+    // Every host this view posts to runs the whole worklist, listeners of a dispatched emit included.
+    kernel.setHostFansOut(true);
+    // A verifier judges each hop's `@ensures` on the entity before and after it; the kernel records them only then.
+    if (verifierAttached()) {
+      kernel.setRecordEntityAfter(true);
+      kernel.setHopEffects(true);
+      kernel.setFrameEffectResults(true);
+    }
+    return kernel;
+  });
+  return programKernel === null
+    ? make()
+    : programKernel.open(orbitals.map((o) => o.name).join('\u0000'), make, (kernel) => kernel.registerLazy(program()));
+}
+
+/**
+ * Opens a program that has lazy pages in its program kernel before any page of it mounts, so a lazy page the view
+ * opens on loads into its program's kernel instead of building one of its own (the server's frames name the program's
+ * traits, which a kernel holding the lazy page alone refuses).
+ */
+export function ProgramKernelPrimer({ schema }: { schema: OrbitalSchema }): null {
+  const programKernel = useContext(ProgramKernelContext);
+  const engine = useKernelEngine();
+  const stamp = useMemo(() => programStamp(schema), [schema]);
+  useMemo(() => {
+    if (programKernel === null || engine === null) return;
+    openProgram(programKernel, engine.loadModule, schema.orbitals, schema._metadata, stamp).catch((err) => log.error('kernel-load-failed', { error: String(err) }));
+  }, [programKernel, engine, schema, stamp]);
+  return null;
+}
+
 export function useCircuitKernel(
   options: UseCircuitKernelOptions,
 ): CircuitKernelHandle {

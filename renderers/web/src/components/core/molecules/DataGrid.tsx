@@ -818,7 +818,6 @@ export function DataGrid({
                           label: action.label,
                           icon: action.icon,
                           image: action.image,
-                          image: action.image,
                           variant: action.variant === 'danger' ? ('danger' as const) : ('default' as const),
                           onClick: () => fireAction(action, itemData),
                         }))}
