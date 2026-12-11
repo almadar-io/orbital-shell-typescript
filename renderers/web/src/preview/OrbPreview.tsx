@@ -50,7 +50,7 @@ import type { PersistenceAdapter } from '@almadar/core';
 import { Skeleton } from '../components/core/molecules/Skeleton';
 import { ErrorState } from '../components/core/molecules/ErrorState';
 import { useBrowserStore } from '../hooks/circuit/useBrowserStore';
-import { programStamp, type ProgramStamp } from '../hooks/circuit/useCircuitKernel';
+import { programStamp, ProgramKernelPrimer, type ProgramStamp } from '../hooks/circuit/useCircuitKernel';
 import { KernelEngineProvider, useKernelEngine } from '../providers/KernelEngineContext';
 import { ClientTicksPausedContext } from '../hooks/circuit/useClientTicks';
 import { TransitionTapContext, type TransitionTap } from '../hooks/circuit/transitionTap';
@@ -1082,6 +1082,7 @@ export function OrbPreview({
       <Box ref={containerRef} className={`overflow-auto ${className ?? ''}`} style={{ height }} onPointerOver={prefetchLinkedLazy} onPointerDown={prefetchLinkedLazy}>
         {lazyLoad.status === 'error' && <ErrorState data-testid="lazy-page-error" message={lazyLoad.error} />}
         {lazyLoad.status !== 'error' && shownLazy === null && <PageOpening />}
+        {!isLazyPageOfRegisteredProgram && parsedSchema !== null && <ProgramKernelPrimer schema={parsedSchema} />}
         {lazyLoad.status !== 'error' && shownLazy !== null && (
           <BrowserStoreApp.Provider value={inheritedStoreApp ?? parsedSchema?.name ?? 'app'}>
           <LazyPageOfRegisteredProgram.Provider value={true}>
@@ -1102,6 +1103,11 @@ export function OrbPreview({
             themeOverride={themeOverride}
             lazyLoader={lazyLoader}
             onUnmatchedNavigate={handleNavigate}
+            {...(localFallbackTimeoutMs !== undefined ? { localFallbackTimeoutMs } : {})}
+            {...(onSignIn !== undefined ? { onSignIn } : {})}
+            {...(onSignOut !== undefined ? { onSignOut } : {})}
+            {...(onSignInAsk !== undefined ? { onSignInAsk } : {})}
+            {...(onConsentAsk !== undefined ? { onConsentAsk } : {})}
           />
           </LazyPageOfRegisteredProgram.Provider>
           </BrowserStoreApp.Provider>

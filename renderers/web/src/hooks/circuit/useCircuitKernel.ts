@@ -47,16 +47,17 @@ import { createLazyKernelClient } from '../../lib/kernel-client-lazy';
 import type { KernelClient } from '../../lib/kernel-client';
 import type { KernelInstance } from '../../lib/kernel-wire';
 import { kernelOrbitals } from '../../lib/kernel-schema';
-import { ProgramKernelContext } from './programKernel';
-import { KernelLoaderMissingError, type KernelEngineValue } from '../../providers/KernelEngineContext';
+import { ProgramKernelContext, type ProgramKernel } from './programKernel';
+import { KernelLoaderMissingError, useKernelEngine, type KernelEngineValue } from '../../providers/KernelEngineContext';
 import { useTranslate, useRenderI18n } from '../../core';
 
 /** A program's type-contract stamp: the kernel refuses to register a program carrying neither field. */
-export type ProgramStamp = Pick<OrbitalSchema, 'resolved' | 'typeContractVersion' | 'theme' | 'themes' | 'locales' | 'messages' | 'osGrants' | 'egress'>;
+export type ProgramStamp = Pick<OrbitalSchema, 'resolved' | 'typeContractVersion' | 'theme' | 'themes' | 'locales' | 'messages' | 'osGrants' | 'egress' | 'lazyPages'>;
 
 /** The program-level fields a kernel registration carries, field for field; nothing is minted. The app's `theme` and
  *  `themes` are the keys `theme/set` may bind and `@currentTheme` falls back to; `locales` and `messages` are the text
- *  `i18n/t` paints; `osGrants` and `egress` are the app-level grants every orbital's own grants extend (a browser-run `program/open { local }` needs the app's kernel guest grant). */
+ *  `i18n/t` paints; `osGrants` and `egress` are the app-level grants every orbital's own grants extend (a browser-run `program/open { local }` needs the app's kernel guest grant);
+ *  `lazyPages` names the traits of the lazy pages not loaded yet, whose frames the kernel holds until their page loads. */
 export function programStamp(schema: ProgramStamp): ProgramStamp {
   return {
     ...(schema.resolved !== undefined ? { resolved: schema.resolved } : {}),
@@ -67,6 +68,7 @@ export function programStamp(schema: ProgramStamp): ProgramStamp {
     ...(schema.messages !== undefined ? { messages: schema.messages } : {}),
     ...(schema.osGrants !== undefined ? { osGrants: schema.osGrants } : {}),
     ...(schema.egress !== undefined ? { egress: schema.egress } : {}),
+    ...(schema.lazyPages !== undefined ? { lazyPages: schema.lazyPages } : {}),
   };
 }
 
@@ -157,6 +159,49 @@ function useContentStable(orbitals: readonly OrbitalDefinition[]): readonly Orbi
   return held.current.value;
 }
 
+/** The kernel of the program `orbitals` form: built alone, or in `programKernel` (EXEC-LOAD-2) under the key its orbital names make. */
+function openProgram(
+  programKernel: ProgramKernel | null,
+  loadModule: KernelEngineValue['loadModule'],
+  orbitals: readonly OrbitalDefinition[],
+  metadata: SchemaMetadata | undefined,
+  stamp: ProgramStamp | undefined,
+): Promise<KernelInstance> {
+  const orbitalName = orbitals[0]?.name ?? '';
+  const program = (): Uint8Array => new TextEncoder().encode(writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) }));
+  const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
+    const kernel = new mod.Kernel(program(), getTabClientId());
+    // Every host this view posts to runs the whole worklist, listeners of a dispatched emit included.
+    kernel.setHostFansOut(true);
+    // A verifier judges each hop's `@ensures` on the entity before and after it; the kernel records them only then.
+    if (verifierAttached()) {
+      kernel.setRecordEntityAfter(true);
+      kernel.setHopEffects(true);
+      kernel.setFrameEffectResults(true);
+    }
+    return kernel;
+  });
+  return programKernel === null
+    ? make()
+    : programKernel.open(orbitals.map((o) => o.name).join('\u0000'), make, (kernel) => kernel.registerLazy(program()));
+}
+
+/**
+ * Opens a program that has lazy pages in its program kernel before any page of it mounts, so a lazy page the view
+ * opens on loads into its program's kernel instead of building one of its own (the server's frames name the program's
+ * traits, which a kernel holding the lazy page alone refuses).
+ */
+export function ProgramKernelPrimer({ schema }: { schema: OrbitalSchema }): null {
+  const programKernel = useContext(ProgramKernelContext);
+  const engine = useKernelEngine();
+  const stamp = useMemo(() => programStamp(schema), [schema]);
+  useMemo(() => {
+    if (programKernel === null || engine === null) return;
+    openProgram(programKernel, engine.loadModule, schema.orbitals, schema._metadata, stamp).catch((err) => log.error('kernel-load-failed', { error: String(err) }));
+  }, [programKernel, engine, schema, stamp]);
+  return null;
+}
+
 export function useCircuitKernel(
   options: UseCircuitKernelOptions,
 ): CircuitKernelHandle {
@@ -169,22 +214,7 @@ export function useCircuitKernel(
 
   const programKernel = useContext(ProgramKernelContext);
   const kernelInstance = useMemo<Promise<KernelInstance>>(() => {
-    const program = (): Uint8Array => new TextEncoder().encode(writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) }));
-    const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
-      const kernel = new mod.Kernel(program(), getTabClientId());
-      // Every host this view posts to runs the whole worklist, listeners of a dispatched emit included.
-      kernel.setHostFansOut(true);
-      // A verifier judges each hop's `@ensures` on the entity before and after it; the kernel records them only then.
-      if (verifierAttached()) {
-        kernel.setRecordEntityAfter(true);
-        kernel.setHopEffects(true);
-        kernel.setFrameEffectResults(true);
-      }
-      return kernel;
-    });
-    const instance = programKernel === null
-      ? make()
-      : programKernel.open(orbitals.map((o) => o.name).join('\u0000'), make, (kernel) => kernel.registerLazy(program()));
+    const instance = openProgram(programKernel, loadModule, orbitals, metadata, stamp);
     // A failure surfaces on the first dispatch that awaits it; a circuit with nothing to run never does.
     instance.catch((err) => log.error('kernel-load-failed', { error: String(err) }));
     return instance;
