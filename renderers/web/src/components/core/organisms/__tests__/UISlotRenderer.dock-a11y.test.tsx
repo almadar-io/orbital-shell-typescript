@@ -38,4 +38,21 @@ describe('UISlotRenderer dock slot is named on every width', () => {
     fireEvent.click(screen.getByTestId('open'));
     expect(screen.getByRole('complementary').getAttribute('aria-label') ?? '').not.toBe('');
   });
+
+  it('on a wide screen Escape closes the docked panel', () => {
+    stubWidth(false);
+    render(<UISlotProvider><Harness /></UISlotProvider>);
+    fireEvent.click(screen.getByTestId('open'));
+    expect(screen.queryByRole('complementary')).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('control: another key leaves the docked panel open', () => {
+    stubWidth(false);
+    render(<UISlotProvider><Harness /></UISlotProvider>);
+    fireEvent.click(screen.getByTestId('open'));
+    fireEvent.keyDown(document, { key: 'Enter' });
+    expect(screen.queryByRole('complementary')).not.toBeNull();
+  });
 });

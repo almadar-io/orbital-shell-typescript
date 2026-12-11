@@ -895,7 +895,7 @@ const DOCK_INSET = "384px";
  * `--almadar-dock-inset`, which the base theme pads the body by). Compact
  * (<1024px): the existing right `Drawer`, full width on phones. The content
  * carries its own close control (an explicit `.lolo` affordance); Escape on
- * the drawer is the only chrome dismiss.
+ * the panel (both widths) is the only chrome dismiss.
  */
 function DockSlotFrame({ open, onExited, onDismiss, contained = false, children }: {
   open: boolean;
@@ -926,6 +926,15 @@ function DockSlotFrame({ open, onExited, onDismiss, contained = false, children 
   useEffect(() => {
     if (!open && !compact) onExited();
   }, [open, compact, onExited]);
+
+  useEffect(() => {
+    if (!pushes) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onDismiss();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [pushes, onDismiss]);
 
   if (compact) {
     return (
