@@ -894,6 +894,20 @@ export function overlayText(value: string): string {
   return value === '' || value.endsWith('\n') ? `${value} ` : value;
 }
 
+/** False until the browser is idle after the block mounted, so a page's first paint shows the plain code and tokenizing waits its turn. */
+function useIdleAfterMount(): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(() => setIdle(true));
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = window.setTimeout(() => setIdle(true), 0);
+    return () => window.clearTimeout(handle);
+  }, []);
+  return idle;
+}
+
 /** Loads the Prism grammar for `language` on demand; returns readiness so the
  *  highlight re-renders once the lazy chunk arrives. */
 function useLanguageReady(language: string): boolean {
@@ -1160,6 +1174,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     ) : null;
 
     const prism = usePrism();
+    const idleAfterMount = useIdleAfterMount();
     const activeStyle = resolveHighlightStyle(prism, language, 'dark');
     const overCapacity = code.length > HIGHLIGHT_CAPACITY_BYTES;
     const plainCodeColor = plainCodeColorOf(activeStyle);
@@ -1572,7 +1587,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     // without rendering inline numbers. lineNumberContainerStyle hides the gutter.
     const highlightedElement = useMemo(
       () =>
-        overCapacity || prism === undefined ? (
+        overCapacity || prism === undefined || !idleAfterMount ? (
           <PlainCodeChunks
             code={code}
             style={{
@@ -1604,7 +1619,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
           {code}
         </prism.SyntaxHighlighter>
         ),
-      [code, overCapacity, plainCodeColor, language, activeStyle, languageReady, standardLineProps, prism],
+      [code, overCapacity, plainCodeColor, language, activeStyle, languageReady, standardLineProps, prism, idleAfterMount],
     );
 
     // ── Memoized viewer-mode highlight (non-diff) ──
@@ -1617,7 +1632,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     const viewerOverCapacity = activeCode.length > HIGHLIGHT_CAPACITY_BYTES;
     const viewerHighlightedElement = useMemo(
       () =>
-        viewerOverCapacity || prism === undefined ? (
+        viewerOverCapacity || prism === undefined || !idleAfterMount ? (
           <PlainCodeChunks
             code={activeCode}
             style={{
@@ -1663,7 +1678,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
           {activeCode}
         </prism.SyntaxHighlighter>
         ),
-      [activeCode, viewerOverCapacity, viewerPlainCodeColor, activeLanguage, viewerStyle, wrap, showLineNumbers, viewerLineProps, languageReady, codeDir, prism],
+      [activeCode, viewerOverCapacity, viewerPlainCodeColor, activeLanguage, viewerStyle, wrap, showLineNumbers, viewerLineProps, languageReady, codeDir, prism, idleAfterMount],
     );
 
     // ── Memoized diff-mode row highlighting ──

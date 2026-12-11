@@ -4,9 +4,9 @@
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
 import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, orbitalInlineEntities, storesRowsInBrowser, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
-import { decodeEventRequest, decodeEventResponse, type ProgramSurface } from '@almadar/core/kernel-wire';
+import { decodeEventRequest, decodeEventResponse, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
 
-import { decodeAnswer, decodeWake, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, type KernelWake } from './decode.js';
+import { decodeAnswer, decodeWake, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, type KernelWake, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ResolveProgressWire, ServerProgressWire } from './wire.js';
 
@@ -45,6 +45,12 @@ export interface KernelLiveItem {
   originClientId?: string;
   target?: 'peers' | 'origin';
   dispatch?: KernelLiveDispatch;
+}
+
+/** What the kernel released to the live windows: the items in seal order and the ids of the open live streams with a frame to read. */
+export interface KernelReleased {
+  items: LiveBroadcastItem[];
+  streams: number[];
 }
 
 /** The completion a host ran for a deferred call: which trait stepped, on what, for the tab that asked. */
@@ -310,6 +316,11 @@ export class KernelEngine {
     this.handle.setStateful(true);
   }
 
+  /** The `[background]` ticks that name their states and wait on the one their trait is in (EXEC-INBOUND awaited answer). */
+  pendingBackgroundTicks(): PendingBackgroundTick[] {
+    return decodePendingBackgroundTicks(this.handle.pendingBackgroundTicks());
+  }
+
   /** Whether the program declares any tick: the host runs its timer only then. */
   declaresTicks(): boolean {
     return this.handle.declaresTicks();
@@ -391,6 +402,16 @@ export class KernelEngine {
   /** Publish `item` to the clients' live windows; answers the open live streams with a frame to read. */
   livePublish(item: KernelLiveItem): number[] {
     return JSON.parse(this.handle.livePublish(JSON.stringify(item)));
+  }
+
+  /** `livePublish` in frame-version order: the items released, in seal order, and the open live streams with a frame to read. */
+  liveRelease(item: KernelLiveItem): KernelReleased {
+    return JSON.parse(this.handle.liveRelease(JSON.stringify(item)));
+  }
+
+  /** A response carrying `frames` was answered straight to its tab: the items of its session freed behind those versions, in seal order, and the streams to read. */
+  liveDirectAnswered(frames: FrameDelta): KernelReleased {
+    return JSON.parse(this.handle.liveDirectAnswered(JSON.stringify(frames)));
   }
 
   /** Stop the kernel's tick clock; its phase is kept. */

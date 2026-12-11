@@ -883,6 +883,9 @@
   "reflection.answerQuestion": "Answer this question",
   "activation.title": "Before You Begin...",
   "activation.placeholder": "Jot down your thoughts...",
+  "activation.continue": "Continue to Lesson →",
+  "activation.skip": "Skip for now",
+  "activation.answeredEdit": "✓ Answered · Edit response",
   "connection.title": "Building On What You Know",
   "likert.stronglyDisagree": "Strongly Disagree",
   "likert.disagree": "Disagree",
@@ -1304,8 +1307,8 @@
   "aria.annotatedMedia": "Media to review",
   "aria.annotatedTimeline": "Comment timeline",
   "aria.selectComment": "Select comment {{n}}",
-  "calendar.moreEvents": "+{{count}} more",
   "form.timePlaceholder": "HH:MM",
   "dataList.replyOne": "1 reply",
-  "dataList.replyOther": "{{count}} replies"
+  "dataList.replyOther": "{{count}} replies",
+  "calendar.moreEvents": "+{{count}} more"
 }

@@ -12,6 +12,7 @@ export default defineConfig({
           include: ['test/*.test.ts', 'test/runtime/**/*.test.ts', 'src/runtime/**/__tests__/*.test.ts'],
           environment: 'node',
           globals: true,
+          setupFiles: ['./test/ui/helpers/kernel-evaluator.setup.ts'],
         },
       },
       {

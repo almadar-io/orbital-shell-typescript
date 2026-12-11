@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HostAskError, type AudioScheduleCommand, type HostAskFailureKind } from '@almadar/shell-runtime/kernel/host';
-import { readAudioClock, resetAudioScheduler, scheduleAudio } from '../audio-scheduler';
+import { AUDIO_BUFFER_LIMIT, AUDIO_ENDED_VOICE_LIMIT, readAudioClock, resetAudioScheduler, scheduleAudio } from '../audio-scheduler';
 
 type Call = [string, ...number[]];
 
@@ -188,5 +188,21 @@ describe('audio/schedule and audio/clock host asks', () => {
     vi.stubGlobal('AudioContext', undefined);
     expect(await failure(readAudioClock())).toMatchObject({ kind: 'unavailable' });
     expect(await failure(scheduleAudio([start('a')]))).toMatchObject({ kind: 'unavailable' });
+  });
+  it('keeps at most AUDIO_BUFFER_LIMIT decoded sources: the least recently used one is fetched again', async () => {
+    for (let i = 0; i <= AUDIO_BUFFER_LIMIT; i += 1) await scheduleAudio([start(`k${i}`, {}), { start: { key: `s${i}`, source: `/s${i}.ogg`, at: 2, offset: 0, rate: 1, gain: 1 } }]);
+    const before = vi.mocked(fetch).mock.calls.length;
+    await scheduleAudio([{ start: { key: 'again', source: '/s0.ogg', at: 3, offset: 0, rate: 1, gain: 1 } }]);
+    expect(vi.mocked(fetch).mock.calls.length).toBe(before + 1);
+  });
+
+  it('releases the oldest ended voices past AUDIO_ENDED_VOICE_LIMIT and never one still playing', async () => {
+    const total = AUDIO_ENDED_VOICE_LIMIT + 5;
+    for (let i = 0; i < total; i += 1) await scheduleAudio([start(`v${i}`)]);
+    for (const source of FakeContext.made[0].sources) source.onended?.();
+    expect(await failure(scheduleAudio([{ stop: { key: 'v0', at: 9 } }]))).toMatchObject({ kind: 'invalid' });
+    await scheduleAudio([{ stop: { key: `v${total - 1}`, at: 9 } }]);
+    await scheduleAudio([start('live')]);
+    await scheduleAudio([{ stop: { key: 'live', at: 9 } }]);
   });
 });

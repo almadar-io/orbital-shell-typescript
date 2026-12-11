@@ -1115,6 +1115,11 @@
     "description": "A host effect is given an option outside the set of options it accepts"
   },
   {
+    "code": "ORB_HOST_PATTERN_UNPAINTED",
+    "category": "host",
+    "description": "The program paints a pattern that the renderer of a host its app header targets does not paint, so that host shows a not-supported notice for it"
+  },
+  {
     "code": "ORB_HTTP_EGRESS_ENTRY_INVALID",
     "category": "http",
     "description": "An egress allowlist entry is not of the form scheme://host[:port]"
@@ -2065,11 +2070,6 @@
     "description": "A trait writes a frame entity ticked on the client but declares no dispatch mode, so a server step overwrites the live frame"
   },
   {
-    "code": "ORB_T_CONFIG_MISSING_REQUIRED_KEY",
-    "category": "trait",
-    "description": "A trait reference does not supply a config knob that the referenced trait declares as required"
-  },
-  {
     "code": "ORB_T_CONFIG_OBJECT_ARRAY_FORBIDDEN",
     "category": "trait",
     "description": "A config field uses a banned bare object or array type instead of a named struct alias"
@@ -2303,6 +2303,11 @@
     "code": "ORB_W_LOOP_INVARIANT_PARSE",
     "category": "lint",
     "description": "A parse inside a lambda re-parses the same value for every element and should be bound once outside"
+  },
+  {
+    "code": "ORB_W_MOCK_UNDECLARED",
+    "category": "entity",
+    "description": "A field of a persistent entity declares no mock and no default, so the mock seeder invents a placeholder value for it"
   },
   {
     "code": "ORB_X_BARE_LISTEN_UNROUTED",

@@ -251,6 +251,16 @@ impl Server {
     }
 
     #[napi]
+    pub fn live_release(&self, item_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_release(&item_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_direct_answered(&self, delta_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_direct_answered(&delta_json).map_err(js)
+    }
+
+    #[napi]
     pub fn start_client(&self, orbital: String, request_json: String) -> napi::Result<String> {
         self.api
             .get()
@@ -577,6 +587,11 @@ impl Server {
     pub fn set_stateful(&self, stateful: bool) -> napi::Result<()> {
         self.api.get().map_err(js)?.api().set_stateful(stateful);
         Ok(())
+    }
+
+    #[napi]
+    pub fn pending_background_ticks(&self) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().pending_background_ticks().map_err(js)
     }
 
     #[napi]

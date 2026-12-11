@@ -1165,7 +1165,12 @@ role?: string, permissions?: Array<string>,
  * Whether the program keeps an `[identity]` roster; the kernel sets it, so a substrate rule can stay open in a
  * program that signs no one in and scope rows where it does.
  */
-roster?: boolean, claims: Array<Claim>, };
+roster?: boolean, 
+/**
+ * Whether the step acts as the program (its `stepOwner` is `program`, EXEC-OWNER-1); the kernel stamps it in a
+ * program step's own context, so an `@update` predicate can name the program as one of its arms.
+ */
+program?: boolean, claims: Array<Claim>, };
 
 export type WriteCapabilities = { guards: GuardCapabilities, conditional: boolean, returnsRow: boolean, stopRuns: boolean, atomicBatch: boolean, rekey?: boolean, 
 /**

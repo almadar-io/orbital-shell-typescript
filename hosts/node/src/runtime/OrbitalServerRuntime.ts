@@ -83,7 +83,7 @@ import type { ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { dispatchInbound } from "@almadar/shell-runtime";
 import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
-import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelRequestCaller } from "@almadar/shell-runtime";
+import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelReleased, type KernelRequestCaller } from "@almadar/shell-runtime";
 import { nativeOsHost } from "../os-native.js";
 import { kernelEventRequestParser, kernelOsCompletions, kernelOsGrants, kernelOsTls, type OsGrantPort, type OsHostPort } from "@almadar/shell-runtime";
 import { createSecretPorts, createSecretStore, InFlightCalls, type SecretPorts, type SecretPortsOptions, type KernelModule } from "@almadar/shell-runtime";
@@ -815,11 +815,32 @@ export class OrbitalServerRuntime {
   }
 
   private publishLiveItem(item: LiveBroadcastItem): void {
-    this.liveBroadcastSink?.(item);
-    for (const receive of this.liveSubscribers) receive(item);
     const engine = this.kernelEngine;
-    if (engine === null) return;
-    for (const stream of engine.livePublish(item)) this.drainLive(engine, stream);
+    if (engine === null) {
+      this.sendLive([item]);
+      return;
+    }
+    this.sendReleased(engine, engine.liveRelease(item));
+  }
+
+  /** Send exactly the items the kernel released, in the order it released them, and drain the windows with a frame to read. */
+  private sendReleased(engine: KernelEngine, released: KernelReleased): void {
+    this.sendLive(released.items);
+    for (const stream of released.streams) this.drainLive(engine, stream);
+  }
+
+  private sendLive(items: LiveBroadcastItem[]): void {
+    for (const item of items) {
+      this.liveBroadcastSink?.(item);
+      for (const receive of this.liveSubscribers) receive(item);
+    }
+  }
+
+  /** A response answered straight to its tab moved its session's versions on: the kernel releases the pushes waiting behind them. */
+  private noteDirectAnswer(response: EventResponse): void {
+    const engine = this.kernelEngine;
+    if (engine === null || response.frames === undefined) return;
+    this.sendReleased(engine, engine.liveDirectAnswered(response.frames));
   }
 
   /** Write live stream `stream`'s frames the kernel has for it to its socket. */
@@ -999,6 +1020,7 @@ export class OrbitalServerRuntime {
     const streamItems: EventStreamItem[] = [];
     const onPush = stream ? (item: PushItem): void => { streamItems.push({ ...item, timestamp: item.timestamp ?? Date.now() }); } : undefined;
     const answer = (full: EventResponse): DispatchRequestOutcome => {
+      this.noteDirectAnswer(full);
       const response = wire ? this.requireKernelEngine().clientView(full) : full;
       return {
         ok: true, response,

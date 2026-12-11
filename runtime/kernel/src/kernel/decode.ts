@@ -65,3 +65,21 @@ export function decodeWake(json: string): KernelWake {
   if (next !== null && typeof next !== 'number') throw new Error('wake.nextWakeInMs: the kernel answered a non-number');
   return { ticks: byOrbital, relayed: relayed.map(decodeLiveBroadcastItem), nextWakeInMs: next ?? undefined };
 }
+
+/** One `[background]` tick waiting on the state its trait is in. */
+export interface PendingBackgroundTick {
+  trait: string;
+  tick: string;
+}
+
+export function decodePendingBackgroundTicks(json: string): PendingBackgroundTick[] {
+  const value: JsonValue = JSON.parse(json);
+  if (!Array.isArray(value)) throw new Error('pendingBackgroundTicks: the kernel answered a non-list');
+  return value.map((item) => {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) throw new Error('pendingBackgroundTicks: the kernel answered a non-object item');
+    const trait = item['trait'];
+    const tick = item['tick'];
+    if (typeof trait !== 'string' || typeof tick !== 'string') throw new Error('pendingBackgroundTicks: an item lacks its trait or tick');
+    return { trait, tick };
+  });
+}

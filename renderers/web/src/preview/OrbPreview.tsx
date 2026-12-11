@@ -95,7 +95,7 @@ function PageOpening(): React.ReactElement {
  * its own `sendEvent`/mount-time dispatch resolves — this component only
  * decides WHICH transport (or none) the kernel dispatches through.
  */
-function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, readLazy, orbitals, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
+function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
   /** The page the kernel answers the circuit of; absent: the initial page. */
   pageName?: string;
   /** The concrete path the page is opened at: `$MOUNT.route` and the declared ancestors derive from it. */
@@ -110,6 +110,8 @@ function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, 
   readLazy?: (file: string) => Promise<LazyAnswer>;
   /** The resolved schema's full orbital set — `useCircuitKernel`'s one input. */
   orbitals: readonly OrbitalDefinition[];
+  /** The program's declared name: the device store is keyed by it. */
+  programName?: string;
   /** The program's `_metadata`: a compiled client program's operator sites and dispatch facts ride it into the kernel. */
   metadata?: SchemaMetadata;
   /** The program's message catalogs by locale: the page paints in the session's bound locale (`locale/set`) from them. */
@@ -164,6 +166,7 @@ function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, 
 
   const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer } = useTraitStateMachine(uiSlots, {
     orbitals,
+    ...(programName !== undefined ? { programName } : {}),
     ...(pageName !== undefined ? { page: pageName } : {}),
     ...(routePath !== undefined ? { routePath } : {}),
     ...(opened !== undefined ? { opened } : {}),
@@ -380,6 +383,7 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, pageName, 
           {...(onClient !== undefined ? { onClient } : {})}
           {...(readLazy !== undefined ? { readLazy } : {})}
           orbitals={schema.orbitals}
+          {...(schema.name !== undefined ? { programName: schema.name } : {})}
           {...(schema._metadata !== undefined ? { metadata: schema._metadata } : {})}
           {...(schema.messages !== undefined ? { messages: schema.messages } : {})}
           stamp={stamp}

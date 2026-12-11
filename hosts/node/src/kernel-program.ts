@@ -161,8 +161,8 @@ export class KernelProgram {
         { orbital: route.orbital },
       );
       emitted.push(...first.emittedEvents);
-      // The kernel's clock decides when a tick is due and what it runs; this host only sleeps until the instant the kernel names and starts each tick it fires, while the hook's answer has not come (EXEC-INBOUND, EXEC-TICK-1).
-      while (first.error === undefined && !emitted.some((emit) => emit.event === route.answer)) {
+      // The kernel's clock decides when a tick is due and what it runs; this host only sleeps until the instant the kernel names and starts each tick it fires, while the hook's answer has not come and a `[background]` tick that names its trait's state is pending (EXEC-INBOUND, EXEC-TICK-1).
+      while (first.error === undefined && !emitted.some((emit) => emit.event === route.answer) && this.engine.pendingBackgroundTicks().length > 0) {
         const inMs = this.engine.nextWakeInMs(performance.now());
         if (inMs === undefined) break;
         await new Promise<void>((done) => setTimeout(done, inMs));

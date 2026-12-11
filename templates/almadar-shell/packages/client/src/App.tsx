@@ -25,6 +25,7 @@ import Login from './features/auth/components/Login';
 import { loadKernel } from './kernel-host';
 import { Canvas3D, SceneCanvas } from '@almadar/kernel/client';
 import { APP_ROOT } from './app-root';
+import { INITIAL_VIEWER_EPOCH, nextViewerEpoch } from './viewer-epoch';
 import { LocaleRoot } from './locale';
 import { ThemeProvider } from '@almadar/shell-web/core';
 
@@ -47,7 +48,12 @@ function KernelApp({ programPath }: { programPath: string }): React.ReactElement
   const signInAsk = useMemo(() => (auth === null ? undefined : hostSignIn(auth)), [auth]);
   const location = useLocation();
   const navigate = useNavigate();
-  const accessToken = useCallback(async (): Promise<string | undefined> => (auth ? auth.idToken() : undefined), [auth]);
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  // Read through a ref so the transport stays one object while the saved session is restored beside the booting program.
+  const accessToken = useCallback(async (): Promise<string | undefined> => (authRef.current ? authRef.current.idToken() : undefined), []);
+  const viewer = useRef(INITIAL_VIEWER_EPOCH);
+  viewer.current = nextViewerEpoch(viewer.current, authority, user?.uid);
   const apiBase = program === undefined ? undefined : serverBase(program);
   useEffect(() => (apiBase === undefined ? undefined : registerHostPushSubscribe(webPushSubscribe(apiBase))), [apiBase]);
   const http = useMemo(() => createHttpTransport({ serverUrl: `${apiBase ?? ''}/api/orbitals`, refusalOf: kernelRefusalOf, getAccessToken: accessToken }), [apiBase, accessToken]);
@@ -58,11 +64,10 @@ function KernelApp({ programPath }: { programPath: string }): React.ReactElement
   );
   if (failure) throw failure;
   if (!program) return null;
-  // Until the saved session is restored the viewer is unknown: a page mounted then would ask the server as anonymous.
-  if (!SERVERLESS && authority === 'pending') return null;
+  // The program mounts while the saved session is restored: the kernel holds every page that is not public until the credential is told (EXEC-ENDPOINT-3).
   return (
     <OrbPreview
-      key={user?.uid ?? 'anonymous'}
+      key={viewer.current.epoch}
       schema={program}
       {...(SERVERLESS ? {} : { transport })}
       lazyLoader={lazyLoader}

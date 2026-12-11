@@ -76,6 +76,8 @@ export function programStamp(schema: ProgramStamp): ProgramStamp {
 export interface UseCircuitKernelOptions {
   /** The program's orbitals (`OrbitalSchema.orbitals`): the kernel is built from them, and it answers the page's circuit. */
   orbitals: readonly OrbitalDefinition[];
+  /** The program's declared name: the device (kv) store is keyed by it, never by an orbital's name. */
+  programName?: string;
   /** The page the kernel answers the circuit of; neither `page` nor `route`: the initial page. */
   page?: string;
   route?: string;
@@ -212,6 +214,7 @@ export function useCircuitKernel(
   const orbitalName = orbitals[0]?.name ?? '';
   const metadata = options.metadata;
   const stamp = options.stamp;
+  const programName = options.programName ?? '';
 
   const [generation, setGeneration] = useState(0);
   const rebuildKernel = useCallback((error: Error) => {
@@ -346,12 +349,6 @@ export function useCircuitKernel(
 
   // A transition the client paints locally resolves `i18n/t` in the page's locale, as the server leg does.
   const viewerLocale = i18n?.locale;
-  const hasLocale = viewerLocale !== undefined;
-  const pageKvLocale = useCallback((): string => {
-    const current = pageLocale.current;
-    if (current === undefined) throw new Error('kv: the page has no locale');
-    return current;
-  }, []);
   const readLazy = options.readLazy;
   const makeGpu = options.engine.gpu;
   const clock = options.engine.clock;
@@ -368,9 +365,9 @@ export function useCircuitKernel(
     ...(effectiveTransport !== undefined ? { transport: effectiveTransport } : {}),
     ...(gpu !== undefined ? { gpu } : {}),
     ...(readLazy !== undefined ? { readLazy } : {}),
-    // The kv store reads the page's locale per ask, so a locale switch keeps this client (and its local legs) open.
-    ...(orbitalName !== '' && hasLocale ? { kvStore: { app: orbitalName, locale: pageKvLocale } } : {}),
-  }), [kernelInstance, store, traitIndex, registered, clock, effectiveTransport, options.observer, gpu, orbitalName, hasLocale, pageKvLocale, readLazy, rebuildKernel]);
+    // The kv store is keyed by the program's name alone, so a locale switch keeps this client (and its local legs) open and its kept data in place.
+    ...(programName !== '' ? { kvStore: { app: programName } } : {}),
+  }), [kernelInstance, store, traitIndex, registered, clock, effectiveTransport, options.observer, gpu, programName, readLazy, rebuildKernel]);
   useEffect(() => {
     if (viewerLocale === undefined) return;
     kernelClient.viewerLocale(viewerLocale).catch((err: Error) => log.error('locale:refused', { locale: viewerLocale, error: err.message }));

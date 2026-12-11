@@ -194,8 +194,8 @@ export interface KernelClientOptions {
   observer?: TransitionObserver;
   /** The GPU answerer installed into the kernel before its first dispatch; absent, a `gpu/` ask answers `unsupported`. */
   gpu?: Promise<KernelGpuHost | undefined>;
-  /** The program and locale whose browser kv store (IndexedDB) answers the kernel's `kv/` host asks; absent, they answer `unavailable`. A locale getter is read per ask. */
-  kvStore?: { app: string; locale: string | (() => string) };
+  /** The program, by its declared name, whose browser kv store (IndexedDB) answers the kernel's `kv/` host asks; absent, they answer `unavailable`. The viewer's locale is no part of the key. */
+  kvStore?: { app: string };
   /** The clock the kernel's port runs on; absent, the page's. */
   clock?: KernelClock;
   /** This tab's client id, which addresses its live stream. */
@@ -326,7 +326,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     .map(([name]) => [name, presenceGroup(traitIndex, name)]);
 
   const kvPorts = opts.kvStore === undefined ? undefined : {
-    page: createKvWebPort({ app: opts.kvStore.app, locale: opts.kvStore.locale }),
+    page: createKvWebPort({ app: opts.kvStore.app, locale: 'device' }),
     // The kept locale chooses the language, so it lives in the app's store that no locale owns.
     session: createKvWebPort({ app: opts.kvStore.app, locale: 'session' }),
   };
@@ -581,7 +581,10 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           served.push(out.response);
           hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
         } else if (out.kind === 'done') {
-          for (const response of out.responses) shared.paint(response);
+          for (const response of out.responses) {
+            shared.paint(response);
+            hooks?.onServer?.(response.clientEffectsByTrait ?? []);
+          }
           served.push(...out.responses);
           release();
           const answered = merged(served);
@@ -645,7 +648,10 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
             served.push(out.response);
             hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
           } else if (out.kind === 'done') {
-            for (const response of out.responses) shared.paint(response);
+            for (const response of out.responses) {
+              shared.paint(response);
+              hooks?.onServer?.(response.clientEffectsByTrait ?? []);
+            }
             served.push(...out.responses);
           }
         }, () => {

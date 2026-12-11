@@ -4,6 +4,7 @@ import { getAtlas, subRectFor, isAtlasAsset, type SpriteRef } from '../lib/atlas
 import type { A11yProps } from '@almadar/core';
 import { cn } from '../lib/cn';
 import { domPassthrough } from '../lib/domPassthrough';
+import { BoundedCache } from '../lib/boundedCache';
 
 /** Asset-compatible input: sheet url + optional atlas sub-texture reference. */
 export interface AtlasImageAsset extends SpriteRef {
@@ -28,7 +29,8 @@ export interface AtlasImageProps extends Omit<A11yProps, 'aria-hidden'> {
 }
 
 /** slice cache key → dataURL of the extracted sub-image (for CSS border-image / repeat). */
-const sliceDataUrlCache = new Map<string, string>();
+export const SLICE_DATA_URL_CACHE_LIMIT = 256;
+const sliceDataUrlCache = new BoundedCache<string, string>(SLICE_DATA_URL_CACHE_LIMIT);
 
 /**
  * Resolve an atlas slice to a standalone dataURL (extracted once, cached) so CSS can 9-slice or
@@ -100,8 +102,9 @@ export function AtlasPanel({ asset, borderSlice = 16, borderWidth = 16, mode = '
 AtlasPanel.displayName = 'AtlasPanel';
 
 /** sheet url → loaded image (shared across instances; load triggers subscriber re-render). */
-const imageCache = new Map<string, HTMLImageElement | null>();
+export const SHEET_IMAGE_CACHE_LIMIT = 64;
 const imageWaiters = new Map<string, Set<() => void>>();
+const imageCache = new BoundedCache<string, HTMLImageElement | null>(SHEET_IMAGE_CACHE_LIMIT, (url) => { imageWaiters.delete(url); });
 
 function getSheetImage(url: string, onReady: () => void): HTMLImageElement | null {
     const cached = imageCache.get(url);
@@ -114,6 +117,10 @@ function getSheetImage(url: string, onReady: () => void): HTMLImageElement | nul
         img.onload = () => {
             imageCache.set(url, img);
             imageWaiters.get(url)?.forEach((fn) => fn());
+            imageWaiters.delete(url);
+        };
+        img.onerror = () => {
+            imageCache.delete(url);
             imageWaiters.delete(url);
         };
         img.src = url;

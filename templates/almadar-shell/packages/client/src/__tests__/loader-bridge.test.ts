@@ -121,4 +121,32 @@ describe('bridgeBootLoader', () => {
     await settle();
     expect(document.querySelectorAll('[data-orb-loader-bridge]')).toHaveLength(0);
   });
+  it('keeps the loader a box-served page carries as static HTML until the live loader mounts', async () => {
+    const staticCopy = document.createElement('div');
+    staticCopy.setAttribute('data-orb-boot-static', '');
+    staticCopy.append(loader('Hi'));
+    document.body.append(staticCopy);
+    const slot = document.createElement('div');
+    document.body.append(slot);
+    stop = bridgeBootLoader(document.body);
+    await settle();
+    expect(document.querySelectorAll('[data-orb-boot-static]')).toHaveLength(1);
+    slot.append(loader('Hi'));
+    await settle();
+    expect(document.querySelectorAll('[data-orb-boot-static]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-orb-loader]')).toHaveLength(1);
+  });
+
+  it('the static loader leaves too when a settled page arrives without a loader', async () => {
+    const staticCopy = document.createElement('div');
+    staticCopy.setAttribute('data-orb-boot-static', '');
+    staticCopy.append(loader('Hi'));
+    document.body.append(staticCopy);
+    stop = bridgeBootLoader(document.body);
+    const settled = document.createElement('main');
+    settled.setAttribute('data-orb-settled', '');
+    document.body.append(settled);
+    await settle();
+    expect(document.querySelectorAll('[data-orb-boot-static]')).toHaveLength(0);
+  });
 });

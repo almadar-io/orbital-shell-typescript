@@ -322,6 +322,7 @@
     "createdAt": "createdAt",
     "credential": "credential",
     "curName": "curName",
+    "currency": "currency",
     "customPatterns": "customPatterns",
     "darkMode": "darkMode",
     "dataEntities": "dataEntities",

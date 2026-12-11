@@ -17,3 +17,18 @@ describe('the Node host and a hook answered by a background tick', () => {
     }
   }, 20_000);
 });
+
+describe('the Node host and a hook with only a tick that names no state', () => {
+  it('does not wait on the perpetual tick: the delivery ends once no state-scoped tick is pending', async () => {
+    const unscoped = fileURLToPath(new URL('./fixtures/tick-unscoped/tick-unscoped.lolo', import.meta.url));
+    const p = await KernelProgram.open(await resolveProgramFile(unscoped, process.cwd()), options);
+    try {
+      const started = Date.now();
+      const answer = await p.deliverInbound('tick-echo', { headers: {}, rawBody: '{}' });
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(answer.status).not.toBe(200);
+    } finally {
+      p.close();
+    }
+  }, 20_000);
+});

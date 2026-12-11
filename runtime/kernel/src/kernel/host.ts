@@ -1395,7 +1395,7 @@ export async function answerRequest(ports: KernelHostPorts, request: IoRequestWi
     case 'listRows':
       return {
         kind: 'rows',
-        result: await settle(async () => await persistence.list(request.collection)),
+        result: await settle(async () => await persistence.list(request.collection, request.limit)),
       };
     case 'queryRows':
       return queryRows(persistence, request);

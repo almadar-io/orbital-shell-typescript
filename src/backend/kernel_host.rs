@@ -82,7 +82,7 @@ pub fn client_program_orb(schema: &orbital_core_base::schema::types::OrbitalSche
     let origin_env = program.get("orbitals").and_then(orbital_core_base::runs_on::declared_server_origin_env);
     let from_env = origin_env.and_then(|name| std::env::var(name).ok());
     let client = with_origin_from_env(orbital_core_base::runs_on::client_program(program), from_env);
-    Ok(orbital_core_base::json_value::value_json_string_with_defs(&client))
+    Ok(orbital_core_base::json_value::program_json_string_with_defs(&client))
 }
 
 /// The client program with the origin its `originFromEnv` named, read when the client was compiled, unless the program

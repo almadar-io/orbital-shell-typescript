@@ -37,7 +37,7 @@ import { IconButton } from '../../core/molecules/IconButton';
 import { useCompactLayout } from '../../core/organisms/layout/DockLayout';
 import { legibleFitViewport } from '../../../lib/avl-legible-fit';
 import { ElementEditAccessContext, type ElementEditAccessResolver } from '../../../lib/element-edit-access';
-import { OrbPreviewNode, ScreenSizeContext, PatternSelectionContext, CanvasToolsContext, CardPreviewInertContext, CanvasStatePickerContext, CanvasVerifyContext, CanvasCardWidthContext, type CanvasStatePicker, type CanvasVerify, type SelectedPattern } from '../molecules/OrbPreviewNode';
+import { OrbPreviewNode, ScreenSizeContext, PatternSelectionContext, CanvasToolsContext, CardPreviewInertContext, CanvasPreviewMinZoomContext, DEFAULT_PREVIEW_MIN_ZOOM, CanvasStatePickerContext, CanvasVerifyContext, CanvasCardWidthContext, type CanvasStatePicker, type CanvasVerify, type SelectedPattern } from '../molecules/OrbPreviewNode';
 import { CANVAS_TOOLS, type CanvasTool } from '../../../lib/canvas-tools';
 import { TraitCardNode, TraitCardSelectionContext, type TraitCardTransitionClick } from '../molecules/TraitCardNode';
 import { SystemNode, SystemBandNode, DependencyNode, DependencyColumnNode, SystemMapContext, useOpenTraits, type SystemMapContextValue } from '../molecules/SystemNode';
@@ -198,6 +198,8 @@ export interface FlowCanvasProps {
   editable?: boolean;
   /** When true, each card's preview is a picture: it cannot be focused or clicked and has no Play; the card itself still opens on double-click. */
   inertPreviews?: boolean;
+  /** Below this zoom (and offscreen) a card shows its name and icon instead of the live preview. Default `DEFAULT_PREVIEW_MIN_ZOOM`; 0 trims offscreen cards only. */
+  previewMinZoom?: number;
   /** Called when the user edits the schema via the inspector. */
   onSchemaChange?: (schema: OrbitalSchema) => void;
   /** Called when the user presses Delete/Backspace with patterns selected (all of a multi-select). */
@@ -322,6 +324,7 @@ function FlowCanvasInner({
   initialSelectedNode,
   editable,
   inertPreviews = false,
+  previewMinZoom = DEFAULT_PREVIEW_MIN_ZOOM,
   onSchemaChange,
   onPatternDelete,
   tools = CANVAS_TOOLS,
@@ -943,6 +946,7 @@ function FlowCanvasInner({
     <ScreenSizeContext.Provider value={screenSize}>
     <CanvasToolsContext.Provider value={tools}>
     <CardPreviewInertContext.Provider value={inertPreviews}>
+    <CanvasPreviewMinZoomContext.Provider value={previewMinZoom}>
     <CanvasStatePickerContext.Provider value={traitLevel || systemLevel ? null : statePicker}>
     <CanvasVerifyContext.Provider value={verify ?? null}>
     <CanvasCardWidthContext.Provider value={handleCardWidth}>
@@ -1216,6 +1220,7 @@ function FlowCanvasInner({
           fitPadding={fitPadding}
           compact={compact}
           nodesDraggable={scope === 'world'}
+          onlyRenderVisibleElements
           elementsSelectable
         />
         </Box>
@@ -1256,6 +1261,7 @@ function FlowCanvasInner({
     </CanvasCardWidthContext.Provider>
     </CanvasVerifyContext.Provider>
     </CanvasStatePickerContext.Provider>
+    </CanvasPreviewMinZoomContext.Provider>
     </CardPreviewInertContext.Provider>
     </CanvasToolsContext.Provider>
     </ScreenSizeContext.Provider>

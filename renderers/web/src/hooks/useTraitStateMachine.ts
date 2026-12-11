@@ -96,6 +96,8 @@ export interface UseTraitStateMachineOptions {
   routePath?: string;
   /** The program's orbitals: the kernel is built from them. */
   orbitals: readonly OrbitalDefinition[];
+  /** The program's declared name: the device store is keyed by it. */
+  programName?: string;
   /** The navigation that opened this page (EXEC-ENDPOINT-3): its mount is what the page paints; the hook enters nothing itself. */
   opened?: Opened;
   /** Hears the kernel client of each page, through which its host posts navigation to the program's one port. */
@@ -145,6 +147,7 @@ export function useTraitStateMachine(
   const engine = useKernelEngine();
   const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, engineSettled, circuit } = useCircuitKernel({
     orbitals: options.orbitals,
+    ...(options.programName !== undefined ? { programName: options.programName } : {}),
     ...(options.page !== undefined ? { page: options.page } : {}),
     ...(options.routePath !== undefined ? { route: options.routePath } : {}),
     ...(options.metadata !== undefined ? { metadata: options.metadata } : {}),

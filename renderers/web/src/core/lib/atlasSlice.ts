@@ -14,6 +14,7 @@
  */
 
 import type { SpriteSheetAtlas, TextureAtlas, Tilesheet } from '@almadar/core';
+import { BoundedCache } from './boundedCache';
 
 /** The minimal draw-relevant projection of an `Asset` — a sheet URL plus an optional atlas
  *  sub-texture reference. A full `@almadar/core` `Asset` is structurally assignable. */
@@ -26,7 +27,8 @@ export interface SpriteRef {
 type ParsedAtlas = TextureAtlas | Tilesheet | SpriteSheetAtlas;
 
 /** url → parsed atlas (undefined while in-flight; null on failure — both mean "not ready"). */
-const atlasCache = new Map<string, ParsedAtlas | null | undefined>();
+export const ATLAS_CACHE_LIMIT = 64;
+const atlasCache = new BoundedCache<string, ParsedAtlas | null | undefined>(ATLAS_CACHE_LIMIT);
 
 function isTilesheet(a: ParsedAtlas): a is Tilesheet {
     return typeof (a as Tilesheet).tileWidth === 'number';

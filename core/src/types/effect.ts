@@ -979,7 +979,7 @@ export type ProgramEffect = ['program/read' | 'program/print' | 'program/eval' |
  * its `@read` policy for the caller. Success carries `{ result }`, failure `{ error, errors? }`.
  * @example ['program/dispatch', '@payload.address', '@payload.arguments', { emit: { success: 'DISPATCHED', failure: 'DISPATCH_FAILED' } }]
  */
-export type AgentPortEffect = ['program/inputs' | 'program/dispatch' | 'persist/read-named', ...SExpr[]];
+export type AgentPortEffect = ['program/inputs' | 'program/dispatch' | 'persist/read-named' | 'store/sample', ...SExpr[]];
 
 /**
  * Remaining agent-path operator effects: session/* (workspace session ops),
@@ -1112,7 +1112,7 @@ export const EFFECT_OPERATORS = [
   'prob/seed', 'prob/condition', 'workspace/write-orbital', 'workspace/write-file',
   'workspace/write-schema', 'workspace/write-plan', 'workspace/archive-orbital', 'behavior/catalog',
   'behavior/describe', 'behavior/source', 'behavior/resolve', 'behavior/dependencies', 'behavior/packages', 'program/read', 'program/print', 'program/eval', 'program/validate', 'program/prove', 'program/os-grants', 'program/compose', 'program/step',
-  'program/inputs', 'program/dispatch', 'program/open', 'program/navigate', 'program/lazy', 'program/close', 'program/host-ask', 'program/live', 'program/self', 'program/tick', 'program/resolve-rows', 'persist/read-named',
+  'program/inputs', 'program/dispatch', 'program/open', 'program/navigate', 'program/lazy', 'program/close', 'program/host-ask', 'program/live', 'program/self', 'program/tick', 'program/resolve-rows', 'persist/read-named', 'store/sample',
   'mem/arena-new', 'mem/arena-drop', 'mem/alloc', 'mem/free', 'mem/borrow', 'mem/release', 'mem/write', 'mem/freeze',
   'mem/atomic-load', 'mem/atomic-store', 'mem/atomic-add', 'mem/atomic-cas', 'kernel/queue-front', 'kernel/queue-back', 'kernel/commit', 'ffi/call',
   'gpu/device-open', 'gpu/device-close', 'gpu/buffer-create', 'gpu/texture-create', 'gpu/sampler-create', 'gpu/query-create', 'gpu/shader-create', 'gpu/pipeline-create', 'gpu/bind-group-create', 'gpu/submit', 'gpu/release',

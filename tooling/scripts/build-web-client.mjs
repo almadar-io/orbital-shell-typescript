@@ -20,7 +20,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -87,6 +88,17 @@ try {
   // only ever see a complete directory. rename(2) cannot replace a non-empty directory, so the old one moves aside first.
   fs.mkdirSync(path.dirname(out), { recursive: true });
   run('pnpm', ['exec', 'vite', 'build', '--outDir', staging, '--emptyOutDir', ...(profiling ? ['--minify', 'false'] : [])], client, { ALMADAR_GENERIC_CLIENT: '1', ALMADAR_SHELL_BASE: './', NODE_OPTIONS: '--max-old-space-size=6144' });
+  // The boot loader producer `orb compile --web-client` runs with plain node: self-contained, so an installed shell needs no vite or sources.
+  const vite = await import(pathToFileURL(createRequire(path.join(client, 'package.json')).resolve('vite')).href);
+  const emptyCss = { name: 'empty-css', enforce: 'pre', resolveId: (id) => (id.endsWith('.css') ? `\0empty:${id}` : null), load: (id) => (id.startsWith('\0empty:') ? 'export default ""' : null) };
+  await vite.build({
+    root: client,
+    configFile: false,
+    logLevel: 'warn',
+    plugins: [emptyCss],
+    ssr: { noExternal: true },
+    build: { ssr: path.join(client, 'scripts', 'boot-loader.mjs'), outDir: staging, emptyOutDir: false, minify: false, rollupOptions: { output: { format: 'es', entryFileNames: 'boot-loader.mjs' } } },
+  });
   if (fs.existsSync(out)) fs.renameSync(out, retired);
   fs.renameSync(staging, out);
 } finally {

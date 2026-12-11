@@ -72,6 +72,11 @@
         "doc": "`formatLocale: \"sl-SI\"` — the region whose date, time and number rules the app follows."
       },
       {
+        "name": "currency",
+        "type": "Option<String>",
+        "doc": "`currency: \"EUR\"` — the ISO 4217 currency of the app's money values."
+      },
+      {
         "name": "sign_up",
         "type": "bool",
         "doc": "`signUp: true` — the web sign-in page offers creating an account (default false)."

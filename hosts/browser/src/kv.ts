@@ -1,7 +1,7 @@
 /**
  * The `kv` port of a browser kernel host: `kv/get|put|delete|scan|batch` over IndexedDB, with no Node builtin in sight.
  * The grant check is the Rust `OsGrants` kv requirement, passed in as `allows`; this file only maps a verified request.
- * One IndexedDB database per app and locale (`kv:<app>:<locale>`), one object store per kv store, out-of-line string keys.
+ * One IndexedDB database per app and partition (`kv:<app>:<partition>`; the web client passes the fixed partition `device`, never the viewer's locale), one object store per kv store, out-of-line string keys.
  */
 import { kernelEvaluator, type JsonValue, type KernelEvaluator } from '@almadar/core';
 import type { OsError, OsErrorKind, Settled } from '@almadar/core/kernel-wire';
@@ -87,8 +87,23 @@ function openDatabase(factory: IDBFactory, name: string, version: number | undef
   });
 }
 
+/** The partition the web client keeps an app's device data in; the viewer's locale is no part of the key. */
+export const KV_DEVICE_PARTITION = 'device';
+/** The partition that keeps the viewer's chosen locale: it is not a per-locale database and stays. */
+const KV_SESSION_PARTITION = 'session';
+
+function deleteDatabase(factory: IDBFactory, name: string): Promise<void> {
+  return new Promise((resolve) => {
+    const req = factory.deleteDatabase(name);
+    req.onsuccess = () => resolve();
+    req.onerror = () => resolve();
+    req.onblocked = () => resolve();
+  });
+}
+
 export class KvWebPort implements KvHostPort {
   private db: IDBDatabase | null = null;
+  private legacySwept = false;
   private lane: Promise<void> = Promise.resolve();
   private closed = false;
   private readonly pending = new Map<string, { cancelled: boolean }>();
@@ -127,7 +142,23 @@ export class KvWebPort implements KvHostPort {
       db = await this.connect(factory, name, next, store);
     }
     this.db = db;
+    if (locale === KV_DEVICE_PARTITION && !this.legacySwept) {
+      this.legacySwept = true;
+      await this.dropLegacy(factory);
+    }
     return db;
+  }
+
+  /** The per-locale databases (`kv:<app>:<locale>`) an earlier layout left beside the device database: opening the device database retires them. */
+  private async dropLegacy(factory: IDBFactory): Promise<void> {
+    if (typeof factory.databases !== 'function') return;
+    const prefix = `kv:${this.options.app}:`;
+    const keep = new Set([kvDatabaseName(this.options.app, KV_DEVICE_PARTITION), kvDatabaseName(this.options.app, KV_SESSION_PARTITION)]);
+    const all = await factory.databases();
+    for (const info of all) {
+      const name = info.name;
+      if (name !== undefined && name.startsWith(prefix) && !keep.has(name)) await deleteDatabase(factory, name);
+    }
   }
 
   /** Calls of one port run one at a time: a store added mid-flight would otherwise close the connection under another call's transaction. */

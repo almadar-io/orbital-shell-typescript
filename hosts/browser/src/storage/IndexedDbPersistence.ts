@@ -159,10 +159,10 @@ export class IndexedDbPersistence implements PersistenceAdapter {
     return row ?? null;
   }
 
-  async list(entityType: string): Promise<EntityRow[]> {
+  async list(entityType: string, limit?: number): Promise<EntityRow[]> {
     const db = await this.live();
     const tx = db.transaction(this.store(entityType), "readonly");
-    return request<EntityRow[]>(tx.objectStore(entityType).getAll());
+    return request<EntityRow[]>(tx.objectStore(entityType).getAll(undefined, limit));
   }
 
   writeCapabilities(_entityType: string): WriteCapabilities {

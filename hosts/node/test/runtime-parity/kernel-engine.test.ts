@@ -236,6 +236,45 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(heard['tab-2']).toEqual([expect.objectContaining({ event: 'SAVED' })]);
   });
 
+  // G-ORBITAL-SHELL-RUST-052: the kernel orders a session's pushes by frame version; a direct answer to the tab moves the order on, so a push after it is not held.
+  it('a push after a direct answer is not held, and a push ahead of an unpublished version is released when that version is', async () => {
+    const persistence = await nativeMemory();
+    const runtime = await open(notes(), { persistence });
+    await mount(runtime, 'Main', 'tab-1');
+    const heard: Array<{ from: number; to: number }> = [];
+    const sunk: Array<{ from: number; to: number }> = [];
+    runtime.setLiveBroadcastSink((item) => {
+      const frames = item.dispatch?.response.frames;
+      if (frames !== undefined) sunk.push({ from: frames.from, to: frames.to });
+    });
+    const stream = runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId: 'tab-1' }]);
+    stream?.subscribe((frame) => {
+      const delta = (frame as { response?: { frames?: FrameDelta } }).response?.frames;
+      if (delta !== undefined) heard.push({ from: delta.from, to: delta.to });
+    });
+    const direct = (from: number, to: number): void => runtime['noteDirectAnswer']({ success: true, emittedEvents: [], frames: delta(from, to) });
+    const epoch = { boot: 1, life: 1 };
+    const delta = (from: number, to: number): FrameDelta => ({ session: 'tab-1', epoch, from, to, ops: [] });
+    const push = (from: number, to: number) => ({
+      event: 'DONE',
+      source: {},
+      originClientId: 'tab-1',
+      target: 'origin' as const,
+      dispatch: { orbitalName: 'Main', request: { event: 'DONE' }, response: { success: true, frames: delta(from, to) } },
+    });
+    direct(0, 1);
+    runtime['publishLiveItem'](push(2, 3));
+    expect(heard, 'the push whose earlier version is not out yet waits').toEqual([]);
+    expect(sunk, 'and the broadcast sink does not see it ahead of its turn').toEqual([]);
+    runtime['publishLiveItem'](push(1, 2));
+    expect(heard).toEqual([{ from: 1, to: 2 }, { from: 2, to: 3 }]);
+    expect(sunk, 'the broadcast sink sees seal order').toEqual([{ from: 1, to: 2 }, { from: 2, to: 3 }]);
+    direct(3, 4);
+    runtime['publishLiveItem'](push(4, 5));
+    expect(heard.at(-1), 'a push after a direct answer is not held').toEqual({ from: 4, to: 5 });
+    expect(sunk.at(-1)).toEqual({ from: 4, to: 5 });
+  });
+
   it('boots exactly the kernel\'s server mounts: a boot-endpoint trait is mounted and a route trait is not', async () => {
     const runtime = await open(endpoints(), { persistence: await nativeMemory() });
     expect(runtime.getState('Main', 'BootT')).toMatchObject({ currentState: 'ready' });

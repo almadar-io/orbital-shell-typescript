@@ -63,6 +63,8 @@ function scripted(log: string[], service = false): KernelModule {
     liveStreamNext(): string { throw new Error('not used by this test'); }
     closeLiveStream(): boolean { throw new Error('not used by this test'); }
     livePublish(): string { throw new Error('not used by this test'); }
+    liveRelease(): string { throw new Error('not used by this test'); }
+    liveDirectAnswered(): string { throw new Error('not used by this test'); }
     dropHeldPayload(): boolean { throw new Error('not used by this test'); }
     clientView(_responseJson: string): string { throw new Error('not used by this test'); }
     browserRuns(_traitName: string): boolean { throw new Error('not used by this test'); }
@@ -126,6 +128,7 @@ function scripted(log: string[], service = false): KernelModule {
     setStateful(): void {}
     relayTick(): boolean { return false; }
     setTickRelayInterval(): void {}
+    pendingBackgroundTicks(): string { return '[]'; }
     declaresTicks(): boolean { return false; }
     wake(): string { return '{"ticks":{},"relayed":[],"nextWakeInMs":null}'; }
     nextWakeInMs(): undefined { return undefined; }

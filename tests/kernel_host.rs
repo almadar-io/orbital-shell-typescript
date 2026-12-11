@@ -87,8 +87,9 @@ fn digest(backend: &TypeScriptBackend) -> u64 {
 /// after the freeze wave (whole numbers lower as ints, host-ask contracts, the fetch `entityName` option), read from this
 /// test's failure output.
 /// Re-recorded 2026-12-10 after main's second sync into erlang (client programs carry `serverInputs`, the emit scope's
-/// own arm, wired config defaults), read from this test's failure output.
-const KERNEL_OUTPUT_DIGEST: u64 = 2_666_186_861_658_156_570;
+/// own arm, wired config defaults), read from this test's failure output. Re-recorded 2026-12-11 after the freeze run
+/// (the `store/sample` operator, `row/fits` `changed`, the regenerated language reference), read from this test's failure output.
+const KERNEL_OUTPUT_DIGEST: u64 = 14_304_087_343_967_965_156;
 
 #[test]
 fn control_the_default_output_is_the_recorded_kernel_output() {

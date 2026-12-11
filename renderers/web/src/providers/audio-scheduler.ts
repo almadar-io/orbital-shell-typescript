@@ -1,3 +1,4 @@
+import { BoundedCache } from '../core/lib/boundedCache';
 import { HostAskError, type AudioClockAnswer, type AudioScheduleCommand } from '@almadar/shell-runtime/kernel/host';
 
 interface Voice {
@@ -9,7 +10,9 @@ interface Voice {
 }
 
 let context: AudioContext | undefined;
-const buffers = new Map<string, Promise<AudioBuffer>>();
+export const AUDIO_BUFFER_LIMIT = 32;
+export const AUDIO_ENDED_VOICE_LIMIT = 64;
+const buffers = new BoundedCache<string, Promise<AudioBuffer>>(AUDIO_BUFFER_LIMIT);
 const voices = new Map<string, Voice>();
 let declared = new Set<string>();
 let inflight = 0;
@@ -45,6 +48,12 @@ function load(ctx: AudioContext, source: string): Promise<AudioBuffer> {
   return pending;
 }
 
+/** Past the declared bound, the oldest voices that already ended are released; a voice still playing is never dropped. */
+function releaseEndedVoices(): void {
+  const ended = [...voices].filter(([, voice]) => voice.ended);
+  for (const [key] of ended.slice(0, Math.max(0, ended.length - AUDIO_ENDED_VOICE_LIMIT))) voices.delete(key);
+}
+
 function begin(ctx: AudioContext, buffer: AudioBuffer, spec: { key: string; at: number; offset: number; duration?: number; rate: number; gain: number }): void {
   const previous = voices.get(spec.key);
   if (previous !== undefined) previous.source.stop(spec.at);
@@ -59,6 +68,7 @@ function begin(ctx: AudioContext, buffer: AudioBuffer, spec: { key: string; at: 
   voices.set(spec.key, voice);
   source.onended = () => {
     voice.ended = true;
+    releaseEndedVoices();
   };
   if (spec.duration !== undefined) source.start(spec.at, spec.offset, spec.duration);
   else source.start(spec.at, spec.offset);

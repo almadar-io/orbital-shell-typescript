@@ -139,6 +139,10 @@ export interface KernelServerHandle {
   closeLiveStream(id: number): boolean;
   /** Publish a `LiveBroadcastItem` to the clients' live windows; answers the ids of the open live streams with a frame to read, as JSON. */
   livePublish(itemJson: string): string;
+  /** `livePublish` in frame-version order: answers `{ items, streams }` as JSON, the items released (those freed by this one included) in seal order, each published to the live windows, and the open live streams with a frame to read. */
+  liveRelease(itemJson: string): string;
+  /** A response with frames `deltaJson` was answered straight to its tab: its session's waiting pushes are released to the live windows in frame-version order; answers `{ items, streams }` as JSON, as `liveRelease` does. */
+  liveDirectAnswered(deltaJson: string): string;
   /** A row-set reference resolved through the host-answered store for the identity `clientId`'s session bound (the anonymous viewer with none); a `ResolveProgressWire` as JSON. */
   resolveRows(refJson: string, clientId?: string): string;
   /** Every row of `entity` as the viewer `viewerJson` (a `UserContext`; none: no viewer) reads it, the entity's `@read` applied by the kernel; a `ResolveProgressWire` as JSON, resumed with `resumeResolve`. */
@@ -188,6 +192,8 @@ export interface KernelServerHandle {
   /** Queue the tick-stamped request (an `EventRequest` as JSON) of `orbital`, at monotonic `nowMs`, for the coalesced peer relay; `false` when it carries no tick. The window's items come out of `wake`. */
   relayTick(orbital: string, requestJson: string, nowMs: number): boolean;
   setTickRelayInterval(intervalMs: number): void;
+  /** The `[{trait, tick}]` JSON of the `[background]` ticks that name their states and wait on the one their trait is in. */
+  pendingBackgroundTicks(): string;
   /** Whether the program declares any tick. */
   declaresTicks(): boolean;
   /** One wake of the kernel's clock at monotonic `nowMs`, as `Wake` JSON: the ticks due by orbital, the relayed items whose window closed, and the next wake. */
