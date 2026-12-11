@@ -153,7 +153,7 @@ export const SegmentRenderer: React.FC<SegmentRendererProps> = ({
     <div
       {...domPassthrough(rest)}
       className={cn(
-        'border border-border rounded-container p-2 md:p-4 overflow-x-auto space-y-6',
+        'md:border md:border-border md:rounded-container md:p-4 overflow-x-auto space-y-6',
         containerClassName,
         className,
       )}

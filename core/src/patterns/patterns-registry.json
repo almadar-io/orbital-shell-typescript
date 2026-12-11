@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-11T03:03:39.146Z",
+  "exportedAt": "2026-12-11T08:11:33.805Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -21241,6 +21241,11 @@
                   "string"
                 ]
               },
+              "image": {
+                "types": [
+                  "asset"
+                ]
+              },
               "badge": {
                 "types": [
                   "string",
@@ -39636,6 +39641,11 @@
                   "string"
                 ]
               },
+              "image": {
+                "types": [
+                  "asset"
+                ]
+              },
               "variant": {
                 "types": [
                   "string"
@@ -49395,6 +49405,11 @@
                 "types": [
                   "icon",
                   "string"
+                ]
+              },
+              "image": {
+                "types": [
+                  "asset"
                 ]
               },
               "variant": {

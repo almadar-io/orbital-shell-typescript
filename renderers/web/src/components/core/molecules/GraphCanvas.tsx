@@ -13,7 +13,8 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback, useMemo } from "react";
-import type { A11yProps, EventKey, EventEmit, EventPayload } from "@almadar/core";
+import type { A11yProps, AssetUrl, EventKey, EventEmit, EventPayload } from "@almadar/core";
+import { Image } from "../../../core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Card, Typography, Badge, Button, Box } from '../../../core';
@@ -85,6 +86,8 @@ export interface GraphNodeAction {
     label: string;
     event: EventKey;
     icon?: string;
+    /** A picture drawn before the label in place of the icon (a brand mark). */
+    image?: AssetUrl;
     variant?: "primary" | "secondary" | "ghost";
 }
 
@@ -1152,9 +1155,10 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                                         key={action.event}
                                         size="sm"
                                         variant={action.variant ?? "ghost"}
-                                        icon={action.icon}
+                                        icon={action.image ? undefined : action.icon}
                                         onClick={() => eventBus.emit(`UI:${action.event}`, { id: selectedNode.id })}
                                     >
+                                        {action.image && <Image src={action.image} alt="" fit="contain" className="h-4 w-4 me-1 inline-block" />}
                                         {action.label}
                                     </Button>
                                 ))}

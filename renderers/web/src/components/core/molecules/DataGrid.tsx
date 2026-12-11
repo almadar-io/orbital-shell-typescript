@@ -13,7 +13,8 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React, { useCallback, useEffect, useState } from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName } from '@almadar/core';
+import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName, AssetUrl } from '@almadar/core';
+import { Image } from '../../../core';
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
@@ -72,6 +73,8 @@ export interface DataGridItemAction {
   navigatesTo?: RowActionRoute;
   /** Lucide icon name or component */
   icon?: IconInput;
+  /** A picture drawn in place of the icon (a brand mark). */
+  image?: AssetUrl;
   /** Button variant */
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   /** Per-row condition, authored as `(fn row <bool>)`: the row's button is drawn only when it returns true. Omit = always shown. */
@@ -555,7 +558,9 @@ export function DataGrid({
                           data-testid={action.event ? actionTestId(action.event) : undefined}
                           data-row-id={String(itemData.id)}
                         >
-                          {action.icon && renderIconInput(action.icon, { size: 'xs', className: 'mr-1' })}
+                          {action.image
+                            ? <Image src={action.image} alt="" fit="contain" className="h-4 w-4 mr-1" />
+                            : action.icon && renderIconInput(action.icon, { size: 'xs', className: 'mr-1' })}
                           {action.label}
                         </Button>
                       ))}
@@ -785,9 +790,11 @@ export function DataGrid({
                         data-row-id={String(itemData.id)}
                         aria-label={action.label}
                         title={action.label}
-                        className={cn(action.icon && 'px-2')}
+                        className={cn((action.icon || action.image) && 'px-2')}
                       >
-                        {action.icon
+                        {action.image
+                          ? <Image src={action.image} alt="" fit="contain" className="h-4 w-4" />
+                          : action.icon
                           ? renderIconInput(action.icon, { size: 'xs' })
                           : action.label}
                       </Button>
@@ -803,6 +810,8 @@ export function DataGrid({
                         items={rowAct.menu.map((action) => ({
                           label: action.label,
                           icon: action.icon,
+                          image: action.image,
+                          image: action.image,
                           variant: action.variant === 'danger' ? ('danger' as const) : ('default' as const),
                           onClick: () => fireAction(action, itemData),
                         }))}

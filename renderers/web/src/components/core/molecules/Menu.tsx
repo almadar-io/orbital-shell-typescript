@@ -20,7 +20,8 @@ import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import { useNavStack } from '../../../core';
 import { followHref } from '../../../core';
-import type { EventKey, A11yProps } from "@almadar/core";
+import type { EventKey, A11yProps, AssetUrl } from "@almadar/core";
+import { Image } from '../../../core';
 import { ThemedPortal } from "../../../lib/ThemedPortal";
 import { useDialogBehavior } from '../../../core';
 
@@ -38,6 +39,8 @@ export interface MenuItem {
   description?: string;
   /** Item icon (Lucide icon name or component) */
   icon?: IconInput;
+  /** A picture drawn in place of the icon (a brand mark). */
+  image?: AssetUrl;
   /** Item badge */
   badge?: string | number;
   /** Disable item */
@@ -270,7 +273,8 @@ function SubMenu({
               isDanger && "text-foreground hover:bg-error/10 border-s-heavy border-error",
             )}
           >
-            {item.icon &&
+            {item.image && <Image src={item.image} alt="" fit="contain" className="h-4 w-4 flex-shrink-0" />}
+            {!item.image && item.icon &&
               (typeof item.icon === "string" ? (
                 <Icon name={item.icon} size="sm" className={cn("flex-shrink-0", isDanger && "text-error")} />
               ) : (
@@ -385,7 +389,8 @@ function MenuItemRow({
         )}
       >
         <Box className="flex items-center gap-3 flex-1 min-w-0">
-          {item.icon &&
+          {item.image && <Image src={item.image} alt="" fit="contain" className="h-4 w-4 flex-shrink-0" />}
+          {!item.image && item.icon &&
             (typeof item.icon === "string" ? (
               <Icon name={item.icon} size="sm" className={cn("flex-shrink-0", isDanger && "text-error")} />
             ) : (
