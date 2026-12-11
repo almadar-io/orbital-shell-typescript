@@ -59,6 +59,12 @@ export interface KernelEvaluatorExports {
   routeParams(pattern: string, route: string): string;
   hostAskRoute(completionJson: string, outcomeJson: string): string | undefined;
   localeOfPath(path: string, localesJson: string, viewer?: string): string | undefined;
+  kvCheckRequest(op: string, argsJson: string): string;
+  lexLolo(source: string): string;
+  localizeLolo(source: string, lang: string): string;
+  localizeMap(lang: string): string;
+  localizeOrb(valueJson: string, lang: string): string;
+  kvOrderScan(entriesJson: string, prefix: string, limit?: number): string;
   scopeRows(bindingsJson: string, rowsJson: string, policyJson: string, filterJson: string, entityType: string): string;
   checkMutationAccess(operation: string, bindingsJson: string, rowJson: string, policyJson: string, entityType: string): string;
   resolveRowBinding(term: string, bindingsJson: string): string;
@@ -97,6 +103,39 @@ export class KernelEvaluatorNotInstalledError extends Error {
   }
 }
 
+export type LoloTokenKind = 'comment' | 'string' | 'number' | 'identifier' | 'literal' | 'sigil' | 'payload-sigil' | 'punct';
+
+/** One `.lolo` token: `start`/`end`/`textStart` are byte offsets into the source. */
+export interface LoloToken {
+  kind: LoloTokenKind;
+  start: number;
+  end: number;
+  text: string;
+  textStart: number;
+}
+
+/** One kv row on the wire. */
+export interface KvEntryWire {
+  key: string;
+  value: JsonValue;
+}
+
+/** A `kv/` ask after the kernel checked it (`invalid` when its arguments are wrong). */
+export type KvCheckWire =
+  | {
+      ok: {
+        store: string;
+        mode: 'read' | 'write';
+        action:
+          | { kind: 'get'; key: string }
+          | { kind: 'put'; key: string; value: JsonValue }
+          | { kind: 'delete'; key: string }
+          | { kind: 'scan'; prefix: string; limit: number | null }
+          | { kind: 'batch'; ops: Array<{ kind: 'put'; key: string; value: JsonValue } | { kind: 'delete'; key: string }> };
+      };
+    }
+  | { error: { kind: string; message: string } };
+
 export interface KernelEvaluator {
   /** Every expression of one render against one context, in one crossing; a failing expression is its own outcome. */
   evaluateMany(context: EvalContextWire, expressions: readonly SExpr[]): EvalOutcomeWire[];
@@ -119,6 +158,18 @@ export interface KernelEvaluator {
   hostAskRoute(completion: HostAskCompletion, outcome: HostAskOutcomeWire): HostAskRouteWire | null;
   /** The declared locale `path` renders under: the one its first segment names, else the viewer's when declared, else the first declared; `null` with no locales. */
   localeOfPath(path: string, locales: readonly string[], viewer?: string): string | null;
+  /** The tokens of a `.lolo` source (never fails); byte offsets into the source. */
+  lexLolo(source: string): LoloToken[];
+  /** An English `.lolo` source rendered in `lang`, formatting preserved. The language pack must be installed in the kernel. */
+  localizeLolo(source: string, lang: string): string;
+  /** The English to native word map of `lang`. */
+  localizeMap(lang: string): ReadonlyMap<string, string>;
+  /** An English `.orb` document rendered in `lang`. */
+  localizeOrb(value: JsonValue, lang: string): JsonValue;
+  /** A `kv/` ask checked by the kernel's own rules: what store, grant mode and action it names, or why it is `invalid`. */
+  kvCheckRequest(op: string, args: readonly JsonValue[]): KvCheckWire;
+  /** The entries a kv scan returns: under `prefix`, in UTF-8 byte order of the key, cut to `limit`. */
+  kvOrderScan(entries: readonly KvEntryWire[], prefix: string, limit: number | null): KvEntryWire[];
   /** The rows that pass the declared `@read` policy and the call-site filter, under the bindings' viewer. */
   scopeRows<T extends EntityRow>(bindings: EvalContextWire, rows: readonly T[], policy: SExpr | undefined, filter: SExpr | undefined, entityType: string): T[];
   /** Whether `row` may undergo `operation` under the declared directive (no directive allows). */
@@ -211,6 +262,26 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     },
     localeOfPath(path, locales, viewer) {
       return kernel.localeOfPath(path, JSON.stringify(locales), viewer) ?? null;
+    },
+    lexLolo(source) {
+      return JSON.parse(kernel.lexLolo(source)) as LoloToken[];
+    },
+    localizeLolo(source, lang) {
+      return kernel.localizeLolo(source, lang);
+    },
+    localizeMap(lang) {
+      return new Map(Object.entries(JSON.parse(kernel.localizeMap(lang)) as Record<string, string>));
+    },
+    localizeOrb(value, lang) {
+      return JSON.parse(kernel.localizeOrb(JSON.stringify(value), lang)) as JsonValue;
+    },
+    kvCheckRequest(op, args) {
+      const unencodable = unencodablePath(args, '');
+      if (unencodable !== null) return { error: { kind: 'invalid', message: `kv value at ${unencodable} is not JSON` } };
+      return JSON.parse(kernel.kvCheckRequest(op, JSON.stringify(args))) as KvCheckWire;
+    },
+    kvOrderScan(entries, prefix, limit) {
+      return JSON.parse(kernel.kvOrderScan(JSON.stringify(entries), prefix, limit ?? undefined)) as KvEntryWire[];
     },
     scopeRows<T extends EntityRow>(bindings: EvalContextWire, rows: readonly T[], policy: SExpr | undefined, filter: SExpr | undefined, entityType: string): T[] {
       if (policy === undefined && filter === undefined) return [...rows];
@@ -341,6 +412,12 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     routeParams: (pattern, route) => kernel().routeParams(pattern, route),
     hostAskRoute: (completion, outcome) => kernel().hostAskRoute(completion, outcome),
     localeOfPath: (path, locales, viewer) => kernel().localeOfPath(path, locales, viewer),
+    lexLolo: (source) => kernel().lexLolo(source),
+    localizeLolo: (source, lang) => kernel().localizeLolo(source, lang),
+    localizeMap: (lang) => kernel().localizeMap(lang),
+    localizeOrb: (value, lang) => kernel().localizeOrb(value, lang),
+    kvCheckRequest: (op, args) => kernel().kvCheckRequest(op, args),
+    kvOrderScan: (entries, prefix, limit) => kernel().kvOrderScan(entries, prefix, limit),
     scopeRows: (bindings, rows, policy, filter, entityType) => kernel().scopeRows(bindings, rows, policy, filter, entityType),
     checkMutationAccess: (operation, bindings, row, policy, entityType) =>
       kernel().checkMutationAccess(operation, bindings, row, policy, entityType),
@@ -363,4 +440,23 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     skinTriangleAffine: (src, dst) => kernel().skinTriangleAffine(src, dst),
     skinVertexBounds: (points) => kernel().skinVertexBounds(points),
   };
+}
+
+// A value JSON cannot carry (a non-finite number, undefined) would be rewritten by JSON.stringify; it is refused instead.
+function unencodablePath(value: unknown, path: string): string | null {
+  if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) return path === '' ? 'value' : path;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      const found = unencodablePath(value[i], `${path}[${i}]`);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const [key, field] of Object.entries(value)) {
+      const found = unencodablePath(field, path === '' ? key : `${path}.${key}`);
+      if (found !== null) return found;
+    }
+  }
+  return null;
 }

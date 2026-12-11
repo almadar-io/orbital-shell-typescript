@@ -3,7 +3,7 @@
  * The grant check is the Rust `OsGrants` kv requirement, passed in as `allows`; this file only maps a verified request.
  * One IndexedDB database per app and locale (`kv:<app>:<locale>`), one object store per kv store, out-of-line string keys.
  */
-import type { JsonValue } from '@almadar/core';
+import { kernelEvaluator, type JsonValue, type KernelEvaluator } from '@almadar/core';
 import type { OsError, OsErrorKind, Settled } from '@almadar/core/kernel-wire';
 
 export type KvOp = 'kv/get' | 'kv/put' | 'kv/delete' | 'kv/scan' | 'kv/batch';
@@ -15,8 +15,6 @@ export interface KvRequirement {
   store: string;
   mode: KvMode;
 }
-
-export type KvBatchOp = { kind: 'put'; key: string; value: JsonValue } | { kind: 'delete'; key: string };
 
 export interface KvHostPort {
   answer(op: KvOp, args: JsonValue[]): Promise<Settled<JsonValue, OsError>>;
@@ -33,6 +31,8 @@ export interface KvWebOptions {
   factory?: IDBFactory;
   /** The wasm grant decision (`OsGrants` kv requirement). Absent means every request is allowed. */
   allows?: (need: KvRequirement) => boolean;
+  /** The kernel that checks every ask and orders every scan; defaults to the installed `kernelEvaluator()`. */
+  kernel?: Pick<KernelEvaluator, 'kvCheckRequest' | 'kvOrderScan'>;
   /** Fails an ask with `timeout` when storage has not answered in this many milliseconds. */
   timeoutMs?: number;
 }
@@ -84,58 +84,6 @@ function openDatabase(factory: IDBFactory, name: string, version: number | undef
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
     // Blocked is a notice: the open completes once the other connection closes on versionchange.
-  });
-}
-
-function isJsonValue(value: JsonValue | undefined): boolean {
-  if (value === undefined) return false;
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
-  if (typeof value === 'number') return Number.isFinite(value);
-  if (Array.isArray(value)) return value.every((item) => isJsonValue(item));
-  if (typeof value !== 'object') return false;
-  return Object.values(value).every((item) => isJsonValue(item));
-}
-
-/** Code point order equals UTF-8 byte order; IndexedDB compares UTF-16 code units, which differs above U+FFFF. */
-function compareUtf8(a: string, b: string): number {
-  const left = Array.from(a);
-  const right = Array.from(b);
-  const length = Math.min(left.length, right.length);
-  for (let i = 0; i < length; i += 1) {
-    const diff = (left[i].codePointAt(0) ?? 0) - (right[i].codePointAt(0) ?? 0);
-    if (diff !== 0) return diff;
-  }
-  return left.length - right.length;
-}
-
-function storeName(value: JsonValue | undefined): string {
-  if (typeof value !== 'string' || value.length === 0) throw new KvFailure('invalid', 'kv: the store name must be a non-empty string');
-  return value;
-}
-
-function keyName(value: JsonValue | undefined): string {
-  if (typeof value !== 'string') throw new KvFailure('invalid', 'kv: the key must be a string');
-  return value;
-}
-
-function jsonValue(value: JsonValue | undefined): JsonValue {
-  if (value === undefined || !isJsonValue(value)) throw new KvFailure('invalid', 'kv/put: the value must be JSON');
-  return value;
-}
-
-function scanLimit(value: JsonValue | undefined): number | null {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new KvFailure('invalid', 'kv/scan: limit must be a non-negative integer');
-  return value;
-}
-
-function batchOps(value: JsonValue | undefined): KvBatchOp[] {
-  if (!Array.isArray(value)) throw new KvFailure('invalid', 'kv/batch: ops must be an array');
-  return value.map((item, index): KvBatchOp => {
-    if (item === null || typeof item !== 'object' || Array.isArray(item)) throw new KvFailure('invalid', `kv/batch: op ${index} must be an object`);
-    if (item.kind === 'put') return { kind: 'put', key: keyName(item.key), value: jsonValue(item.value) };
-    if (item.kind === 'delete') return { kind: 'delete', key: keyName(item.key) };
-    throw new KvFailure('invalid', `kv/batch: op ${index} has an unknown kind`);
   });
 }
 
@@ -191,76 +139,59 @@ export class KvWebPort implements KvHostPort {
 
   private async run(op: KvOp, args: JsonValue[]): Promise<JsonValue> {
     if (this.closed) throw new KvFailure('closed', 'kv: the host is closed');
-    const store = storeName(args[0]);
-    const allow = (mode: KvMode): void => {
-      if (this.options.allows && !this.options.allows({ need: 'kv', store, mode })) {
-        throw new KvFailure('denied', `kv: no ${mode} grant for store "${store}"`);
-      }
-    };
-    switch (op) {
-      case 'kv/get': {
-        const key = keyName(args[1]);
-        allow('read');
-        const db = await this.handle(store);
+    const kernel = this.options.kernel ?? kernelEvaluator();
+    const checked = kernel.kvCheckRequest(op, args);
+    if ('error' in checked) throw new KvFailure(checked.error.kind as OsErrorKind, checked.error.message);
+    const { store, mode, action } = checked.ok;
+    if (this.options.allows && !this.options.allows({ need: 'kv', store, mode })) {
+      throw new KvFailure('denied', `kv: no ${mode} grant for store "${store}"`);
+    }
+    const db = await this.handle(store);
+    switch (action.kind) {
+      case 'get': {
         const tx = db.transaction(store, 'readonly');
         const objectStore = tx.objectStore(store);
-        if ((await request(objectStore.count(key))) === 0) return { found: false };
-        return { found: true, value: await request<JsonValue>(objectStore.get(key)) };
+        if ((await request(objectStore.count(action.key))) === 0) return { found: false };
+        return { found: true, value: await request<JsonValue>(objectStore.get(action.key)) };
       }
-      case 'kv/put': {
-        const key = keyName(args[1]);
-        const value = jsonValue(args[2]);
-        allow('write');
-        const db = await this.handle(store);
+      case 'put': {
         const tx = db.transaction(store, 'readwrite');
-        tx.objectStore(store).put(value, key);
+        tx.objectStore(store).put(action.value, action.key);
         await done(tx);
-        return { storedKey: key };
+        return { storedKey: action.key };
       }
-      case 'kv/delete': {
-        const key = keyName(args[1]);
-        allow('write');
-        const db = await this.handle(store);
+      case 'delete': {
         const tx = db.transaction(store, 'readwrite');
         const objectStore = tx.objectStore(store);
-        const existed = (await request(objectStore.count(key))) > 0;
-        objectStore.delete(key);
+        const existed = (await request(objectStore.count(action.key))) > 0;
+        objectStore.delete(action.key);
         await done(tx);
         return { existed };
       }
-      case 'kv/scan': {
-        const prefix = args[1];
-        if (typeof prefix !== 'string') throw new KvFailure('invalid', 'kv/scan: the prefix must be a string');
-        const limit = scanLimit(args[2]);
-        allow('read');
-        const db = await this.handle(store);
+      case 'scan': {
         const tx = db.transaction(store, 'readonly');
         const found: Array<{ key: string; value: JsonValue }> = [];
         await new Promise<void>((resolve, reject) => {
-          const cursor = tx.objectStore(store).openCursor(prefix === '' ? undefined : IDBKeyRange.lowerBound(prefix));
+          const cursor = tx.objectStore(store).openCursor(action.prefix === '' ? undefined : IDBKeyRange.lowerBound(action.prefix));
           cursor.onerror = () => reject(cursor.error);
           cursor.onsuccess = () => {
             const at = cursor.result;
             if (!at) return resolve();
             const key = String(at.key);
-            if (!key.startsWith(prefix)) return resolve();
+            if (!key.startsWith(action.prefix)) return resolve();
             found.push({ key, value: at.value as JsonValue });
             at.continue();
           };
         });
-        found.sort((a, b) => compareUtf8(a.key, b.key));
-        return { entries: limit === null ? found : found.slice(0, limit) };
+        return { entries: kernel.kvOrderScan(found, action.prefix, action.limit).map(({ key, value }): JsonValue => ({ key, value })) };
       }
-      case 'kv/batch': {
-        const ops = batchOps(args[1]);
-        allow('write');
-        const db = await this.handle(store);
-        if (ops.length === 0) return { applied: 0 };
+      case 'batch': {
+        if (action.ops.length === 0) return { applied: 0 };
         const tx = db.transaction(store, 'readwrite');
         const objectStore = tx.objectStore(store);
         const finished = done(tx);
         try {
-          for (const item of ops) {
+          for (const item of action.ops) {
             if (item.kind === 'put') objectStore.put(item.value, item.key);
             else objectStore.delete(item.key);
           }
@@ -270,7 +201,7 @@ export class KvWebPort implements KvHostPort {
           throw cause;
         }
         await finished;
-        return { applied: ops.length };
+        return { applied: action.ops.length };
       }
     }
   }

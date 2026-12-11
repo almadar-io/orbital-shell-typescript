@@ -8,17 +8,11 @@ import {
   localizeLoloSource,
   localizeMap,
   localizeOrbValue,
-  vocabularyOperators,
   type LanguageCode,
-  type OperatorTables,
 } from '../src/i18n/index.js';
 import { installFirstPartyPacks } from './language-packs.js';
 
 await installFirstPartyPacks();
-
-function operatorsFor(lang: LanguageCode): OperatorTables | undefined {
-  return vocabularyOperators(lang);
-}
 
 const SAMPLE = `app TaskApp "1.0.0"
 
@@ -86,7 +80,7 @@ describe('localizeLoloSource', () => {
   });
 
   it.each(['ar', 'sl'] as const)('translates the vocabulary of %s', (lang) => {
-    const out = localizeLoloSource(SAMPLE, lang, { operators: operatorsFor(lang) });
+    const out = localizeLoloSource(SAMPLE, lang);
     const t = getVocabulary(lang);
     expect(out).toContain(t.keywords.app);
     expect(out).toContain(t.keywords.orbital);
@@ -105,7 +99,7 @@ describe('localizeLoloSource', () => {
   });
 
   it.each(['ar', 'sl'] as const)('leaves every author identifier alone in %s', (lang) => {
-    const out = localizeLoloSource(SAMPLE, lang, { operators: operatorsFor(lang) });
+    const out = localizeLoloSource(SAMPLE, lang);
     for (const name of ['TaskApp', 'TaskManager', 'Task', 'tasks', 'TaskBrowser', 'active', 'COMPLETE']) {
       expect(out).toContain(name);
     }
@@ -114,13 +108,13 @@ describe('localizeLoloSource', () => {
   it.each(['ar', 'sl'] as const)('leaves pattern props opaque in %s', (lang) => {
     // `parse_object_literal` reads object keys verbatim, so a prop that spells
     // a keyword (`type`, `entity`, `fields`) must survive untranslated.
-    const out = localizeLoloSource(SAMPLE, lang, { operators: operatorsFor(lang) });
+    const out = localizeLoloSource(SAMPLE, lang);
     expect(out).toContain('{ type: "data-list", entity: "Task", fields: ["title", "completed"] }');
   });
 
   it.each(['ar', 'sl'] as const)('never translates a field name that spells a keyword (%s)', (lang) => {
     const source = 'app A "1"\norbital O {\n  entity E [runtime] {\n    state : string\n    name : string\n    event : string\n  }\n}\n';
-    const out = localizeLoloSource(source, lang, { operators: operatorsFor(lang) });
+    const out = localizeLoloSource(source, lang);
     expect(out).toContain('state : ');
     expect(out).toContain('name : ');
     expect(out).toContain('event : ');
@@ -130,21 +124,21 @@ describe('localizeLoloSource', () => {
     // `(let ((match …)) …)` — `match` is the author's variable, not the
     // match operator, even though it sits right after a `(`.
     const source = 'app A "1"\norbital O {\n  entity E [runtime] { id : string }\n  trait T -> E [interaction] {\n    initial: s\n    state s {\n      INIT -> s\n        (let ((match (array/first @items))) (set @entity.id @match))\n    }\n  }\n}\n';
-    const out = localizeLoloSource(source, lang, { operators: operatorsFor(lang) });
+    const out = localizeLoloSource(source, lang);
     expect(out).toContain('(match ');
     expect(out).toContain('@match');
   });
 
   it.each(['ar', 'sl'] as const)('keeps symbolic operators as symbols in %s', (lang) => {
     const source = 'app A "1"\norbital O {\n  entity E [runtime] { n : number }\n  trait T -> E [interaction] {\n    initial: s\n    state s {\n      INIT -> s when (>= @entity.n 1)\n        (set @entity.n (+ @entity.n 1))\n    }\n  }\n}\n';
-    const out = localizeLoloSource(source, lang, { operators: operatorsFor(lang) });
+    const out = localizeLoloSource(source, lang);
     expect(out).toContain('(>= ');
     expect(out).toContain('(+ ');
   });
 
   it.each(['ar', 'sl'] as const)('preserves comments, blank lines and alignment in %s', (lang) => {
     const source = ';; a comment about state\napp A "1"\n\norbital O {\n  entity E [runtime] {\n    id    : string\n    title : string\n  }\n}\n';
-    const out = localizeLoloSource(source, lang, { operators: operatorsFor(lang) });
+    const out = localizeLoloSource(source, lang);
     expect(out).toContain(';; a comment about state');
     expect(out.split('\n')).toHaveLength(source.split('\n').length);
     expect(out).toMatch(/id {4}: /);

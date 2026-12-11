@@ -6,7 +6,8 @@ import type { BrowserAuth, SignedInUser } from './index.js';
 export const IssuerDeclarationSchema = z.object({
   issuer: z.string().min(1),
   app: z.string().min(1),
-  googleClientId: z.string().min(1),
+  /** Empty when the issuer signs in by password only: Google sign-in then fails typed. */
+  googleClientId: z.string(),
 });
 export type IssuerDeclaration = z.infer<typeof IssuerDeclarationSchema>;
 
@@ -311,8 +312,10 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
     (deps.replaceUrl ?? ((next) => window.history.replaceState(null, '', next)))(url.toString());
   };
 
-  const googleAnswer = async (): Promise<z.infer<typeof SessionAnswerSchema>> =>
-    sessionAnswer('/v1/google', { app: config.app, idToken: await googleIdToken(config.googleClientId) });
+  const googleAnswer = async (): Promise<z.infer<typeof SessionAnswerSchema>> => {
+    if (config.googleClientId === '') throw new IssuerAuthError('auth/operation-not-allowed', 'This app does not sign in with Google');
+    return sessionAnswer('/v1/google', { app: config.app, idToken: await googleIdToken(config.googleClientId) });
+  };
 
   schedule();
 

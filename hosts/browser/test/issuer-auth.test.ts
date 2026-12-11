@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectIssuerAuth, readAuthDeclaration, IssuerAuthError, type IssuerAuthDeps } from '../src/auth/issuer.js';
+import { connectIssuerAuth, readAuthDeclaration, IssuerDeclarationSchema, IssuerAuthError, type IssuerAuthDeps } from '../src/auth/issuer.js';
 
 const b64 = (value: object): string => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const jwt = (claims: object): string => `${b64({ alg: 'ES256', typ: 'JWT' })}.${b64(claims)}.sig`;
@@ -29,6 +29,19 @@ function harness(replies: Array<{ status: number; body: object }>, start = 1_000
   const config = { issuer: 'https://auth.test/', app: 'kflow', googleClientId: 'cid' };
   return { calls, store, clock, deps, config, make: () => connectIssuerAuth(config, deps) };
 }
+
+describe('issuer without Google', () => {
+  it('a declaration with an empty googleClientId parses', () => {
+    expect(IssuerDeclarationSchema.parse({ issuer: 'http://localhost:3001', app: 'kflow', googleClientId: '' }).googleClientId).toBe('');
+  });
+
+  it('google sign-in with no client id fails typed and never asks Google or the issuer', async () => {
+    const h = harness([]);
+    const auth = connectIssuerAuth({ ...h.config, googleClientId: '' }, { ...h.deps, googleIdToken: async () => { throw new Error('asked Google'); } });
+    await expect(auth.signInWithGoogle()).rejects.toMatchObject({ code: 'auth/operation-not-allowed' });
+    expect(h.calls).toEqual([]);
+  });
+});
 
 describe('issuer sign-in endpoints', () => {
   it('google posts the Google ID token and hands back our JWT', async () => {

@@ -2,10 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readLanguageBundle } from '../src/language-data.js';
 import { installKernelEvaluator, type KernelEvaluatorExports } from '../src/kernel-evaluator.js';
 
 interface WasmGlue extends KernelEvaluatorExports {
   initSync(input: { module: Buffer }): void;
+  installLanguage(bundleJson: string): void;
 }
 
 const resolveInstalled = createRequire(import.meta.url).resolve;
@@ -34,5 +36,6 @@ export async function installTestKernel(): Promise<void> {
   const files = kernelFiles();
   const glue: WasmGlue = await import(/* @vite-ignore */ pathToFileURL(files.glue).href);
   glue.initSync({ module: readFileSync(files.wasm) });
+  glue.installLanguage(JSON.stringify(readLanguageBundle(process.cwd())));
   installKernelEvaluator(glue);
 }

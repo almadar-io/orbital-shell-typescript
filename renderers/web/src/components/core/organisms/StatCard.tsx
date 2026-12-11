@@ -38,7 +38,7 @@ export interface StatCardProps extends DisplayStateProps, Omit<React.AriaAttribu
   /** Title (alias for label) */
   title?: string;
   /** Primary value - accepts array from generated code (will use first element or length) */
-  value?: string | number | (string | number | undefined)[];
+  value?: string | number;
   /** Trend percentage, as the program computed it */
   trend?: number;
   /** Trend direction, as the program states it; absent paints a neutral trend */
@@ -163,11 +163,7 @@ export const StatCard: React.FC<StatCardProps> = ({
 
   // Use schema stats if available (single metric), otherwise use props
   const label = schemaStats?.[0]?.label || labelToUse || t('statCard.defaultLabel');
-  // Handle array values (use first element or array length)
-  const normalizedPropValue = Array.isArray(propValue)
-    ? (propValue[0] ?? propValue.length)
-    : propValue;
-  const value = schemaStats?.[0]?.value ?? normalizedPropValue ?? 0;
+  const value = schemaStats?.[0]?.value ?? propValue ?? 0;
 
   const trendDirection = manualDirection ?? "neutral";
 

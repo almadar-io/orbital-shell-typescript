@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-09T04:45:43.989Z",
+  "exportedAt": "2026-12-11T09:34:38.939Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -39465,7 +39465,7 @@
           "types": [
             "string"
           ],
-          "description": "Emits UI:{backgroundClickEvent} with {} when a tap lands away from every node, so a screen can close what a node selection opened.",
+          "description": "Emits UI:{backgroundClickEvent} with {} when a tap lands away from every node.",
           "kind": "event-ref",
           "emitPayloadSchema": []
         },
@@ -50358,26 +50358,33 @@
           ],
           "default": "default"
         },
-        "groupBy": {
+        "groups": {
           "types": [
-            "string"
+            "array"
           ],
-          "description": "Group items by a field value (renders section headers between groups)"
-        },
-        "groupFormat": {
-          "types": [
-            "string"
-          ],
-          "description": "How a `groupBy` value is bucketed and labelled (`date` = one section per day)",
-          "enumValues": [
-            "date",
-            "time",
-            "datetime",
-            "currency",
-            "number",
-            "boolean",
-            "percent"
-          ]
+          "description": "Sections the program built: `[{ label, items }]` in first-seen order; each label heads its rows",
+          "items": {
+            "types": [
+              "object"
+            ],
+            "properties": {
+              "label": {
+                "types": [
+                  "string"
+                ]
+              },
+              "items": {
+                "types": [
+                  "object",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "label",
+              "items"
+            ]
+          }
         },
         "senderField": {
           "types": [
@@ -88325,7 +88332,7 @@
           "types": [
             "string"
           ],
-          "description": "The whole row is clickable and emits UI:{itemClickEvent} with { id, row } (action-button clicks stopPropagation so they still win). Mirrors DataList's contract. Required: every list opens its row on click (owner ruling 2026-12-08).",
+          "description": "The whole row is clickable and emits UI:{itemClickEvent} with { id, row } (action-button clicks stopPropagation so they still win). Mirrors DataList's contract. Required: every list opens its row on click (owner ruling 2026-12-08); `null` only for a detail look's line items (owner ruling 2026-12-09, P-074 (12)).",
           "required": true,
           "kind": "event-ref",
           "entityRowField": "row",
@@ -88531,11 +88538,33 @@
           ],
           "default": null
         },
-        "groupBy": {
+        "groups": {
           "types": [
-            "string"
+            "array"
           ],
-          "description": "Group rows under section headers by a field value."
+          "description": "Sections the program built: `[{ label, items }]` in first-seen order; each label heads its rows.",
+          "items": {
+            "types": [
+              "object"
+            ],
+            "properties": {
+              "label": {
+                "types": [
+                  "string"
+                ]
+              },
+              "items": {
+                "types": [
+                  "object",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "label",
+              "items"
+            ]
+          }
         },
         "pageSize": {
           "types": [
@@ -89015,16 +89044,9 @@
         "value": {
           "types": [
             "string",
-            "number",
-            "array"
+            "number"
           ],
-          "description": "Primary value - accepts array from generated code (will use first element or length)",
-          "items": {
-            "types": [
-              "string",
-              "number"
-            ]
-          }
+          "description": "Primary value - accepts array from generated code (will use first element or length)"
         },
         "trend": {
           "types": [

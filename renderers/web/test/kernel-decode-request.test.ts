@@ -26,7 +26,7 @@ const SAMPLES: { readonly [K in IoRequestWire['kind']]: Extract<IoRequestWire, {
   secret: { kind: 'secret', name: 'n', principal: 'p' },
   secretSet: { kind: 'secretSet', name: 'n', value: 'v', ttlMs: 5, principal: 'p' },
   secretRotate: { kind: 'secretRotate', name: 'n', value: 'v', principal: 'p' },
-  deliver: { kind: 'deliver', envelope: { id: 'e', from: ref, to: ref, event: 'EV', payload: { a: 1 }, causalId: 'c', hop: 1 }, key: 'k', site },
+  deliver: { kind: 'deliver', envelope: { id: 'e', from: ref, to: ref, event: 'EV', payload: { a: 1 }, causalId: 'c', hop: 1, seq: 0 }, key: 'k', site },
   random: { kind: 'random', bytes: 4 },
   gpu: { kind: 'gpu', ticket: 3, op: 'gpu/submit', key: 'k' },
   os: { kind: 'os', op: 'os/recv', args: [1, 2], key: 'k', site },

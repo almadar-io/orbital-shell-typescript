@@ -29,7 +29,7 @@ import type { RelationOption } from './RelationSelect';
 import { createLogger } from '@almadar/logger';
 
 const dataListLog = createLogger('almadar:ui:data-list');
-import { groupRows } from '../../../lib/groupRows';
+import { orderGroups, pageGroups, type RowGroup } from '../../../lib/pageGroups';
 import { getNestedValue } from '../../../lib/getNestedValue';
 import { useEventBus, useNavStack } from '../../../core';
 import { enterClassName } from '../../../lib/enter';
@@ -128,10 +128,8 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   gap?: 'none' | 'sm' | 'md' | 'lg';
   /** Visual variant */
   variant?: 'default' | 'card' | 'compact' | 'message' | 'feed';
-  /** Group items by a field value (renders section headers between groups) */
-  groupBy?: string;
-  /** How a `groupBy` value is bucketed and labelled (`date` = one section per day) */
-  groupFormat?: DisplayFieldFormat;
+  /** Sections the program built: `[{ label, items }]` in first-seen order; each label heads its rows */
+  groups?: readonly RowGroup[];
   /** Field name identifying the sender (used with variant: "message") */
   senderField?: string;
   /**
@@ -267,8 +265,7 @@ export function DataList({
   scrollToSelected = false,
   gap = 'none',
   variant = 'default',
-  groupBy,
-  groupFormat,
+  groups: groupsProp,
   senderField,
   senderLabelField,
   currentUser,
@@ -542,7 +539,7 @@ export function DataList({
   // ── Feed variant: every row left-aligned under its author, as a team chat reads ──
   if (variant === 'feed') {
     const items = [...data];
-    const groups = groupBy ? groupRows(items, groupBy, groupFormat, fmt) : [{ label: '', items }];
+    const groups = groupsProp ? pageGroups(orderGroups(groupsProp, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     const timestampField = fieldDefs.find((f) => f.format === 'date' || f.format === 'datetime' || f.format === 'time');
     const metaFields = fieldDefs.filter(
@@ -756,7 +753,7 @@ export function DataList({
   // ── Message variant ──────────────────────────────────────────────
   if (isMessage) {
     const items = [...data];
-    const groups = groupBy ? groupRows(items, groupBy, groupFormat, fmt) : [{ label: '', items }];
+    const groups = groupsProp ? pageGroups(orderGroups(groupsProp, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     // The bubble label. Falls back to the raw sender cell so existing callers
     // are unchanged; with `senderLabelField` an id-keyed thread shows the name.
@@ -883,7 +880,7 @@ export function DataList({
 
   // ── Grouped rendering (non-message variants) ─────────────────────
   const items = [...data];
-  const groups = groupBy ? groupRows(items, groupBy, groupFormat, fmt) : [{ label: '', items }];
+  const groups = groupsProp ? pageGroups(orderGroups(groupsProp, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
 
   const idFieldName = dndItemIdField ?? 'id';
   const renderItem = (itemData: EntityRow, index: number, isLast: boolean) => {

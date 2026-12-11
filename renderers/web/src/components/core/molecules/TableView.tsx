@@ -21,7 +21,7 @@ import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
 import type { SurfaceMode } from '@almadar/core';
 import { entityRows } from '../../../lib/entityRows';
-import { groupRows } from '../../../lib/groupRows';
+import { pageGroups, type RowGroup } from '../../../lib/pageGroups';
 import { formatValue, type FormatContext } from '../../../core';
 import { resolveRelationCellDisplay } from '../../../lib/relationLabel';
 import type { RelationOption } from './RelationSelect';
@@ -137,9 +137,9 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   maxInlineActions?: number;
   /** The whole row is clickable and emits UI:{itemClickEvent} with
    *  { id, row } (action-button clicks stopPropagation so they still win).
-   *  Mirrors DataList's contract. Required: every list opens its row on click (owner ruling 2026-12-08). */
+   *  Mirrors DataList's contract. Required: every list opens its row on click (owner ruling 2026-12-08); `null` only for a detail look's line items (owner ruling 2026-12-09, P-074 (12)). */
   /** @entityRow row */
-  itemClickEvent: EventEmit<ItemActionPayload>;
+  itemClickEvent: EventEmit<ItemActionPayload> | null;
   /** Render a leading checkbox column. Selection changes emit `selectEvent`. */
   selectable?: boolean;
   /** Event emitted on selection change: UI:{selectEvent} with { selectedIds }. */
@@ -162,8 +162,8 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   skeleton?: SkeletonSpec;
   /** Error state. */
   error?: UiError | null;
-  /** Group rows under section headers by a field value. */
-  groupBy?: string;
+  /** Sections the program built: `[{ label, items }]` in first-seen order; each label heads its rows. */
+  groups?: readonly RowGroup[];
   /** Rows shown before one "Show all (N)" button that reveals the rest. Defaults to 0 (show all). */
   pageSize?: number;
   /**
@@ -311,7 +311,7 @@ export function TableView({
   isLoading = false,
   skeleton = 'table',
   error = null,
-  groupBy,
+  groups: groupsProp,
   pageSize = 0,
   children,
   renderItem: _schemaRenderItem,
@@ -700,7 +700,7 @@ export function TableView({
   };
 
   const items = Array.from(data);
-  const groups = groupBy ? groupRows(items, groupBy) : [{ label: '', items }];
+  const groups = groupsProp ? pageGroups(groupsProp, items.length) : [{ label: '', items }];
 
   let runningIndex = 0;
   const body = (

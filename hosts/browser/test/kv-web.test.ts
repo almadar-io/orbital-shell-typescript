@@ -34,6 +34,13 @@ describe('kv-web', () => {
     expect(await ok(port, 'kv/get', ['rows', 'null'])).toEqual({ found: true, value: null });
   });
 
+  it('scan orders by UTF-8 bytes, as the kernel does for the native store', async () => {
+    const port = open();
+    for (const key of ['\u{10000}', '\uFFFF', 'b']) await ok(port, 'kv/put', ['rows', key, 1]);
+    const keys = ((await ok(port, 'kv/scan', ['rows', ''])) as { entries: Array<{ key: string }> }).entries.map((e) => e.key);
+    expect(keys).toEqual(['b', '\uFFFF', '\u{10000}']);
+  });
+
   it('delete reports existed', async () => {
     const port = open();
     await ok(port, 'kv/put', ['rows', 'a', 1]);

@@ -79,7 +79,7 @@ export function stdOperatorTables(lang: LanguageCode): OperatorTables {
  */
 export function translateLolo(source: string, lang: LanguageCode): string {
   if (lang !== 'en') requireNativeLanguages();
-  return localizeLoloSource(source, lang, { operators: vocabularyOperators(lang) });
+  return localizeLoloSource(source, lang);
 }
 
 /**
@@ -93,15 +93,14 @@ export function translateLolo(source: string, lang: LanguageCode): string {
  */
 export function translateOrb(json: string | JsonValue, lang: LanguageCode): string | JsonValue {
   if (lang !== 'en') requireNativeLanguages();
-  const options = { operators: vocabularyOperators(lang) };
-  if (typeof json !== 'string') return localizeOrbValue(json, lang, options);
+  if (typeof json !== 'string') return localizeOrbValue(json, lang);
   let parsed: JsonValue;
   try {
     parsed = JSON.parse(json);
   } catch {
     return json;
   }
-  return JSON.stringify(localizeOrbValue(parsed, lang, options), null, 2);
+  return JSON.stringify(localizeOrbValue(parsed, lang), null, 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -113,7 +112,7 @@ const vocabularyCache = new Map<LanguageCode, ReadonlyMap<string, string>>();
 function vocabulary(lang: LanguageCode): ReadonlyMap<string, string> {
   const cached = vocabularyCache.get(lang);
   if (cached) return cached;
-  const map = localizeMap(lang, stdOperatorTables(lang));
+  const map = localizeMap(lang);
   vocabularyCache.set(lang, map);
   return map;
 }

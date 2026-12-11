@@ -1,49 +1,5 @@
 [
   {
-    "name": "Span",
-    "kind": "struct",
-    "doc": "Source span for error reporting.",
-    "fields": [
-      {
-        "name": "line",
-        "type": "u32",
-        "doc": ""
-      },
-      {
-        "name": "col",
-        "type": "u32",
-        "doc": ""
-      },
-      {
-        "name": "len",
-        "type": "u16",
-        "doc": ""
-      },
-      {
-        "name": "scope_end",
-        "type": "Option<(u32, u32)>",
-        "doc": ""
-      }
-    ]
-  },
-  {
-    "name": "Comment",
-    "kind": "struct",
-    "doc": "A source comment (`;;`, `#`, or `#= … =#`), captured by the lexer as trivia so the formatter can re-emit it. `line` is the 1-based source line; `text` is the verbatim comment text starting at its marker (leading indentation is dropped — the formatter re-indents).",
-    "fields": [
-      {
-        "name": "line",
-        "type": "u32",
-        "doc": ""
-      },
-      {
-        "name": "text",
-        "type": "String",
-        "doc": ""
-      }
-    ]
-  },
-  {
     "name": "Program",
     "kind": "struct",
     "doc": "Top-level program. One `.lolo` file is one `Program`.",

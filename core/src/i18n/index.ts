@@ -12,7 +12,8 @@
 import orbNotationRaw from './orb-notation.json';
 import enRaw from './en.json';
 import { LOLO_FIRST_TOKEN_KEYWORDS, RTL_LOCALES } from '../generated/i18n-tables.js';
-import { kernelEvaluator } from '../kernel-evaluator.js';
+import { kernelEvaluator, type LoloToken } from '../kernel-evaluator.js';
+import type { JsonValue } from '../types/json.js';
 
 /** A language's code (`en`, `ar`, `pt-BR`, …). `en` is the canonical language. */
 export type LanguageCode = string;
@@ -514,14 +515,27 @@ export function reportIdenticalToEnglish(input: I18nCoverageInput): I18nProblem[
 }
 
 // ---------------------------------------------------------------------------
-// Forward direction (English → native) — see ./localize.ts
+// Forward direction (English → native): the kernel renders it; these only marshal.
 // ---------------------------------------------------------------------------
 
-export { lexLolo } from './lolo-lexer.js';
-export type { LoloToken, LoloTokenKind } from './lolo-lexer.js';
-export {
-  localizeMap,
-  localizeLoloSource,
-  localizeOrbValue,
-} from './localize.js';
-export type { LocalizeLoloOptions } from './localize.js';
+export type { LoloToken, LoloTokenKind } from '../kernel-evaluator.js';
+
+/** Tokenize a `.lolo` source; never throws. Offsets are bytes. */
+export function lexLolo(source: string): LoloToken[] {
+  return kernelEvaluator().lexLolo(source);
+}
+
+/** The English → native word map of `lang`. The kernel must hold the language pack. */
+export function localizeMap(lang: LanguageCode): ReadonlyMap<string, string> {
+  return kernelEvaluator().localizeMap(lang);
+}
+
+/** An English `.lolo` source rendered in `lang`, formatting preserved. English returns the source. */
+export function localizeLoloSource(source: string, lang: LanguageCode): string {
+  return kernelEvaluator().localizeLolo(source, lang);
+}
+
+/** An English `.orb` document rendered in `lang`. English returns the value. */
+export function localizeOrbValue(value: JsonValue, lang: LanguageCode): JsonValue {
+  return lang === 'en' ? value : kernelEvaluator().localizeOrb(value, lang);
+}

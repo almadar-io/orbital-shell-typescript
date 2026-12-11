@@ -415,6 +415,11 @@
     "description": "An emit from an inline-expanded trait collides with an emit of different payload"
   },
   {
+    "code": "ORB_T_ENTITY_SHAPE_UNCLOSED",
+    "category": "trait",
+    "description": "A trait's typed record names an entity or type whose declared shape cannot be closed"
+  },
+  {
     "code": "ORB_T_LAMBDA_STATEFUL_TRAIT",
     "category": "trait",
     "description": "A trait used as a lambda keeps its own state machine"
@@ -1095,6 +1100,11 @@
     "description": "A trait that does not run on the client paints a guest-view, so the kernel cannot route a click inside the guest"
   },
   {
+    "code": "ORB_HOST_ASK_UNANSWERED",
+    "category": "host",
+    "description": "The program calls a host ask that the shell of a host its app header targets does not answer, so the ask is refused there"
+  },
+  {
     "code": "ORB_HOST_EFFECT_ARITY",
     "category": "effect",
     "description": "A host effect is called with the wrong number of arguments"
@@ -1403,6 +1413,11 @@
     "code": "ORB_OS_GRANT_UNUSED",
     "category": "os",
     "description": "A granted entry that no os/ call of the orbital (or of the program, at app level) uses; a warning"
+  },
+  {
+    "code": "ORB_OS_GUEST_GRANT_MISSING",
+    "category": "os",
+    "description": "A guest the program names with behavior/ref declares an env, net or fs grant that the program, as opener, does not hold"
   },
   {
     "code": "ORB_OS_TARGET_NOT_STATIC",
@@ -2253,6 +2268,11 @@
     "code": "ORB_T_UNRESOLVED_TYPE_PARAM",
     "category": "trait",
     "description": "A declaration uses a type variable that no trait parameter binds"
+  },
+  {
+    "code": "ORB_T_VIEWER_STEP_WRITES_SERVER_FIELD",
+    "category": "trait",
+    "description": "A persist in a viewer step (a trait mounted on a routed page, not reached from a background tick, not stating the stepOwner program) writes a field the entity declares @update server, which refuses every viewer, so it is denied on every run"
   },
   {
     "code": "ORB_UI_ICON_EMPTY",
