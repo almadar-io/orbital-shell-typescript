@@ -42,7 +42,7 @@ function fixtureOrbitals(): OrbitalSchema['orbitals'] {
       traits: [
         {
           name: 'Writer',
-          linkedEntity: 'Board',
+          linkedEntity: 'Board', dispatch: 'client',
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }],
             events: [],
@@ -61,7 +61,7 @@ function fixtureOrbitals(): OrbitalSchema['orbitals'] {
         // G-RUNTIME-026/027 shape: its own frame must see Writer's write.
         {
           name: 'Chart',
-          linkedEntity: 'Board',
+          linkedEntity: 'Board', dispatch: 'client',
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }, { name: 'listened' }],
             events: [],

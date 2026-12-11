@@ -30,6 +30,19 @@ const feed: Trait = {
   },
 };
 
+const clientFeed: Trait = {
+  name: 'ClientFeed',
+  linkedEntity: 'Entry',
+  dispatch: 'client',
+  stateMachine: {
+    states: [{ name: 'idle', isInitial: true }],
+    events: [],
+    transitions: [
+      { from: 'idle', to: 'idle', event: 'PING', effects: [['render-ui', 'main', { type: 'stack', children: ['@trait.Body'] }]] },
+    ],
+  },
+};
+
 const body: Trait = {
   name: 'Body',
   linkedEntity: 'Entry',
@@ -44,9 +57,9 @@ const body: Trait = {
 const orbitals: OrbitalSchema['orbitals'] = [{
   name: 'DiaryOrbital',
   id: 'orb_diary' as OrbitalId,
-  pages: [{ name: 'Diary', path: '/diary', traits: [{ ref: 'Feed' }, { ref: 'Body' }] }],
+  pages: [{ name: 'Diary', path: '/diary', traits: [{ ref: 'Feed' }, { ref: 'ClientFeed' }, { ref: 'Body' }] }],
   entity: { name: 'Entry', persistence: 'persistent', collection: 'entries', fields: [{ name: 'id', type: 'string' }, { name: 'title', type: 'string' }] },
-  traits: [feed, body],
+  traits: [feed, clientFeed, body],
 }];
 
 const loaded: EventResponse = {
@@ -108,8 +121,8 @@ async function mounted() {
     const calls = slots.render.mock.calls.filter(([arg]) => (arg as { sourceTrait?: string }).sourceTrait === 'Body');
     return calls.length > 0 ? (calls[calls.length - 1][0] as { props?: { entity?: EntityRow[] } }) : undefined;
   };
-  const send = async (event: string, payload?: Record<string, EntityRow[]>) => {
-    bus.emit(`UI:DiaryOrbital.Feed.${event}`, payload);
+  const send = async (trait: string, event: string, payload?: Record<string, EntityRow[]>) => {
+    bus.emit(`UI:DiaryOrbital.${trait}.${event}`, payload);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   };
   return { hook, lastBody, send };
@@ -125,7 +138,7 @@ describe('callsite capture after a server-settled dispatch', () => {
   it('control: a client-only transition still repaints the child under its own payload', async () => {
     const m = await mounted();
     const fresh: EntityRow[] = [{ id: 't3', title: 'Roof' }];
-    await m.send('PING', { data: fresh });
+    await m.send('ClientFeed', 'PING', { data: fresh });
     expect(m.lastBody()?.props?.entity).toEqual(fresh);
   });
 });

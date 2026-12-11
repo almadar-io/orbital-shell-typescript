@@ -80,7 +80,7 @@ describe('clearBySource on a real UISlotManager — un-stacking a dropped trait'
 function wiringOrbitals(): OrbitalSchema['orbitals'] {
   const mkTrait = (name: string) => ({
     name,
-    linkedEntity: 'Item',
+    linkedEntity: 'Item', dispatch: 'client',
     stateMachine: {
       states: [{ name: 'idle', isInitial: true }],
       events: [],
@@ -105,7 +105,7 @@ function wiringOrbitals(): OrbitalSchema['orbitals'] {
 function wiringOrbitalsWithInit(): OrbitalSchema['orbitals'] {
   const mkTrait = (name: string, transitions: NonNullable<Trait['stateMachine']>['transitions']) => ({
     name,
-    linkedEntity: 'Item',
+    linkedEntity: 'Item', dispatch: 'client',
     stateMachine: {
       states: [{ name: 'idle', isInitial: true }],
       events: [],

@@ -2200,6 +2200,11 @@
     "description": "A state machine declares no states and so has no initial state"
   },
   {
+    "code": "ORB_T_PROGRAM_STEP_WRITE_DENIED",
+    "category": "trait",
+    "description": "A persist in a step of the program session writes a field that is not @update server of an entity whose @update reads a viewer fact in every arm, so it is denied on every run"
+  },
+  {
     "code": "ORB_T_REBIND_MISSING_FIELDS",
     "category": "trait",
     "description": "A trait is rebound to an entity that lacks fields the trait requires"

@@ -185,4 +185,14 @@ describe('resolveRenderBindingMarkers — i18n/t in a deferred expression', () =
     if (typeof out === 'string') throw new Error('expected object props');
     expect(out.content).toBeNull();
   });
+  it('compiles a renderItem lambda nested in a resolved marker value', () => {
+    const inner = { type: 'data-list', entity: [{ n: 1 }], renderItem: ['fn', 'x', { type: 'typography', content: '@x.n' }] };
+    const props: SlotProps = {
+      children: [marker(['if', true, { type: 'box', title: ['i18n/t', 'site:board.todo'], children: [inner] }, null])],
+    };
+    const out = resolveRenderBindingMarkers(props, 'Board', {}, undefined, 'playing', { locale: 'en', messages: { 'site:board.todo': 'Todo' } });
+    if (typeof out === 'string') throw new Error(`expected object props, got ${typeof out}`);
+    const box = (out.children as Array<{ children: Array<{ renderItem: SlotPropValue }> }>)[0];
+    expect(typeof box.children[0].renderItem).toBe('function');
+  });
 });

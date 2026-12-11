@@ -12,12 +12,12 @@ import type { EventPayload, OrbitalId, OrbitalSchema, Trait } from '@almadar/cor
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
 const content: Trait = {
-  name: 'Content', linkedEntity: 'Deal',
+  name: 'Content', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'stack', children: ['@trait.Panel'] }]] }] },
 };
 const panel: Trait = {
-  name: 'Panel', linkedEntity: 'Deal',
+  name: 'Panel', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [
       { from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'stack', children: [] }]] },
@@ -26,7 +26,7 @@ const panel: Trait = {
     ] },
 };
 const won: Trait = {
-  name: 'Won', linkedEntity: 'Deal',
+  name: 'Won', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', {
       type: 'stat-display', label: 'Won',
@@ -34,12 +34,12 @@ const won: Trait = {
     }]] }] },
 };
 const title: Trait = {
-  name: 'Title', linkedEntity: 'Deal',
+  name: 'Title', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'typography', content: 'Deals' }]] }] },
 };
 const reloader: Trait = {
-  name: 'Reloader', linkedEntity: 'Deal',
+  name: 'Reloader', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['set', '@entity.id', 'r'], ['render-ui', 'main', { type: 'typography', content: '@callsitePayload.label' }]] }] },
 };

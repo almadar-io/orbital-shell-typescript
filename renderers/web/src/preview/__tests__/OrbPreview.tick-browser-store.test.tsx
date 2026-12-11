@@ -9,7 +9,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import type { OrbitalSchema } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
-import { clientProgram } from '../../test-support/lolo-program';
+import { clientProgram, withInstances } from '../../test-support/lolo-program';
 
 const program = (tick: string, failure: { arm: string; emit: string }) => `app ticks [
   version: "1.0.0"
@@ -22,16 +22,13 @@ orbital Books {
     @update none "A test ledger: it signs no one in, so every visitor may change an invoice."
     id : string!
     client : string = ""
-    instances [
-      { id: "INV-1042", client: "Noor Logistics" }
-    ]
   }
 
   entity Beat [runtime] {
     id : string!
   }
 
-  trait InvoiceList -> Invoice {
+  trait InvoiceList -> Invoice [client] {
     initial: loading
 
     state loading {
@@ -40,12 +37,13 @@ orbital Books {
       LOAD_FAILED -> loading
         (render-ui main { type: "typography", variant: "body", content: "The invoices failed to load" })
       LOADED -> browsing
-        (render-ui main { type: "data-grid", entity: @payload.data, fields: [{ name: "client", label: "Client" }] })
+        (render-ui main { type: "data-grid", entity: @payload.data, itemClickEvent: "OPEN", fields: [{ name: "client", label: "Client" }] })
     }
 
     state browsing {
       INIT -> loading
         (fetch Invoice { limit: 50, emit: { success: LOADED, failure: LOAD_FAILED } })
+      OPEN -> browsing
       RELOAD -> loading
         (fetch Invoice { limit: 50, emit: { success: LOADED, failure: LOAD_FAILED } })
     }
@@ -58,6 +56,10 @@ orbital Books {
     }
 
     emits {
+      OPEN -> internal {
+        row : @entity
+        id : string
+      }
       LOADED -> internal {
         data : [Invoice]
       }
@@ -110,7 +112,7 @@ const writesNothing = `    ticks {
 `;
 
 function schema(name: string, tick: string, failure: { arm: string; emit: string }): OrbitalSchema {
-  return { ...clientProgram(program(tick, failure)), name };
+  return { ...withInstances(clientProgram(program(tick, failure)), 'Invoice', [{ id: 'INV-1042', client: 'Noor Logistics' }]), name };
 }
 
 describe('OrbPreview — a tick writing a browser-stored entity', () => {

@@ -403,6 +403,19 @@ describe("G-CROSS-685 a pointer carries the device it came from", () => {
         await runFrames(2);
         const surface = container.querySelector('canvas');
         if (surface === null) throw new Error('no canvas');
+        surface.setPointerCapture = vi.fn();
+        if (typeof PointerEvent === 'undefined') {
+          class PointerEventStub extends MouseEvent {
+            readonly pointerId: number;
+            readonly pointerType: string;
+            constructor(type: string, init: PointerEventInit = {}) {
+              super(type, init);
+              this.pointerId = init.pointerId ?? 0;
+              this.pointerType = init.pointerType ?? '';
+            }
+          }
+          Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, value: PointerEventStub });
+        }
         fireEvent.pointerDown(surface, { pointerId: 3, pointerType: 'touch', clientX: 5, clientY: 6 });
         fireEvent.pointerDown(surface, { pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 6 });
         const touches = view.inputPointerKind.mock.calls.map((call) => call[5]);

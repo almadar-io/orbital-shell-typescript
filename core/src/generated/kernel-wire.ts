@@ -180,7 +180,7 @@ export type DeliveryRecord = { event: string, payload?: EventPayload, source: Bu
  * The payload of this delivery is the payload of the request that carries it: the wire states it once, as the
  * request's, and the receiver reads it back from there ([`Self::resolved`]).
  */
-payloadFromRequest?: boolean, };
+payloadFromRequest: boolean, };
 
 export type DesktopKind = "notify" | "speak" | "brightness" | "volume" | "power";
 
@@ -239,6 +239,10 @@ export type EnvTail = { name: string, last4?: string, };
 export type EnvTails = { "kind": "held", tails: Array<EnvTail>, } | { "kind": "unsupported" };
 
 export type Envelope = { id: string, from: InstanceRef, to: InstanceRef, event: string, payload: JsonValue, causalId: string, hop: number, 
+/**
+ * The sequence of the sender's dispatch that emitted it: monotone per sender, so a receiver dedupes inside a bounded window.
+ */
+seq: number, 
 /**
  * The emit the receiving listener heard, when that listener has a `when` guard: the receiver judges its own guard
  * against it before it dispatches (EXEC-QUEUE-9, owner 2026-11-12, G-ORB-325).
@@ -471,7 +475,12 @@ export type HopEffectStatus = "executed" | "failed" | "skipped";
 
 export type HopObservation = { payload: JsonValue, entityBefore: JsonValue, entityAfter: JsonValue, };
 
-export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, onMessage?: string, };
+export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, onMessage?: string, 
+/**
+ * A generic `host/ask`'s declared reply shape (the `HOST_REPLY` fields, as JSON text), which the kernel checks the
+ * host's `{ ok }` against before the route fires (EXEC-DIST-13b).
+ */
+reply?: string, };
 
 export type HostCredential = "restoring" | "held" | "absent";
 
@@ -592,7 +601,7 @@ export type OsError = { kind: OsErrorKind, message: string, };
 
 export type OsErrorKind = "denied" | "not-found" | "exists" | "invalid" | "io" | "timeout" | "unsupported" | "closed" | "tls" | "borrowed" | "crashed";
 
-export type OsGrantFinding = { code: OsGrantFindingCode, orbital?: string, call?: string, entry?: string, site: string, grant?: string, app?: boolean, argument?: number, via?: OsGrantVia, };
+export type OsGrantFinding = { code: OsGrantFindingCode, orbital?: string, call?: string, entry?: string, site: string, grant?: string, app?: boolean, argument?: number, via?: OsGrantVia, bounded?: boolean, };
 
 export type OsGrantFindingCode = "missing" | "unused" | "entry-invalid" | "target-not-static" | "shader-invalid" | "binding-mismatch";
 
@@ -1422,7 +1431,7 @@ function checkDeliverRefusalKind(v: JsonValue | undefined): boolean {
 }
 
 function checkDeliveryRecord(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && (v["payloadFromRequest"] === undefined || typeof v["payloadFromRequest"] === 'boolean'));
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && typeof v["payloadFromRequest"] === 'boolean');
 }
 
 function checkDesktopKind(v: JsonValue | undefined): boolean {
@@ -1478,7 +1487,7 @@ function checkEnvTails(v: JsonValue | undefined): boolean {
 }
 
 function checkEnvelope(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["id"] === 'string' && checkInstanceRef(v["from"]) && checkInstanceRef(v["to"]) && typeof v["event"] === 'string' && accepts((x, q) => any(x, q), v["payload"]) && typeof v["causalId"] === 'string' && typeof v["hop"] === 'number' && (v["listen"] === undefined || checkEnvelopeListen(v["listen"])));
+  return (isRecord(v) && typeof v["id"] === 'string' && checkInstanceRef(v["from"]) && checkInstanceRef(v["to"]) && typeof v["event"] === 'string' && accepts((x, q) => any(x, q), v["payload"]) && typeof v["causalId"] === 'string' && typeof v["hop"] === 'number' && typeof v["seq"] === 'number' && (v["listen"] === undefined || checkEnvelopeListen(v["listen"])));
 }
 
 function checkEnvelopeListen(v: JsonValue | undefined): boolean {
@@ -1590,7 +1599,7 @@ function checkHopObservation(v: JsonValue | undefined): boolean {
 }
 
 function checkHostAskCompletion(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["key"] === undefined || typeof v["key"] === 'string') && (v["success"] === undefined || typeof v["success"] === 'string') && (v["failure"] === undefined || typeof v["failure"] === 'string') && (v["onMessage"] === undefined || typeof v["onMessage"] === 'string'));
+  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["key"] === undefined || typeof v["key"] === 'string') && (v["success"] === undefined || typeof v["success"] === 'string') && (v["failure"] === undefined || typeof v["failure"] === 'string') && (v["onMessage"] === undefined || typeof v["onMessage"] === 'string') && (v["reply"] === undefined || typeof v["reply"] === 'string'));
 }
 
 function checkHostDispatch(v: JsonValue | undefined): boolean {
@@ -1710,7 +1719,7 @@ function checkOsErrorKind(v: JsonValue | undefined): boolean {
 }
 
 function checkOsGrantFinding(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && checkOsGrantFindingCode(v["code"]) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["call"] === undefined || typeof v["call"] === 'string') && (v["entry"] === undefined || typeof v["entry"] === 'string') && typeof v["site"] === 'string' && (v["grant"] === undefined || typeof v["grant"] === 'string') && (v["app"] === undefined || typeof v["app"] === 'boolean') && (v["argument"] === undefined || typeof v["argument"] === 'number') && (v["via"] === undefined || checkOsGrantVia(v["via"])));
+  return (isRecord(v) && checkOsGrantFindingCode(v["code"]) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["call"] === undefined || typeof v["call"] === 'string') && (v["entry"] === undefined || typeof v["entry"] === 'string') && typeof v["site"] === 'string' && (v["grant"] === undefined || typeof v["grant"] === 'string') && (v["app"] === undefined || typeof v["app"] === 'boolean') && (v["argument"] === undefined || typeof v["argument"] === 'number') && (v["via"] === undefined || checkOsGrantVia(v["via"])) && (v["bounded"] === undefined || typeof v["bounded"] === 'boolean'));
 }
 
 function checkOsGrantFindingCode(v: JsonValue | undefined): boolean {
@@ -2182,7 +2191,7 @@ function buildDeliverRefusalKind(v: JsonValue | undefined, p: string): DeliverRe
 }
 
 function buildDeliveryRecord(v: JsonValue | undefined, p: string): DeliveryRecord {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": r0["source"] === undefined ? {  } : buildBusEventSource(r0["source"], p + '.source'), ...(r0["payloadFromRequest"] === undefined || r0["payloadFromRequest"] === null ? {} : { "payloadFromRequest": bool(r0["payloadFromRequest"], p + '.payloadFromRequest') }) }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": r0["source"] === undefined ? {  } : buildBusEventSource(r0["source"], p + '.source'), "payloadFromRequest": r0["payloadFromRequest"] === undefined ? false : bool(r0["payloadFromRequest"], p + '.payloadFromRequest') }));
 }
 
 function buildDesktopKind(v: JsonValue | undefined, p: string): DesktopKind {
@@ -2238,7 +2247,7 @@ function buildEnvTails(v: JsonValue | undefined, p: string): EnvTails {
 }
 
 function buildEnvelope(v: JsonValue | undefined, p: string): Envelope {
-  return obj(v, p, null, (r0) => ({ "id": str(r0["id"], p + '.id'), "from": buildInstanceRef(r0["from"], p + '.from'), "to": buildInstanceRef(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), "payload": any(r0["payload"], p + '.payload'), "causalId": str(r0["causalId"], p + '.causalId'), "hop": int(r0["hop"], p + '.hop', 0, 4294967295, "u32"), ...(r0["listen"] === undefined || r0["listen"] === null ? {} : { "listen": buildEnvelopeListen(r0["listen"], p + '.listen') }) }));
+  return obj(v, p, null, (r0) => ({ "id": str(r0["id"], p + '.id'), "from": buildInstanceRef(r0["from"], p + '.from'), "to": buildInstanceRef(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), "payload": any(r0["payload"], p + '.payload'), "causalId": str(r0["causalId"], p + '.causalId'), "hop": int(r0["hop"], p + '.hop', 0, 4294967295, "u32"), "seq": r0["seq"] === undefined ? 0 : int(r0["seq"], p + '.seq', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["listen"] === undefined || r0["listen"] === null ? {} : { "listen": buildEnvelopeListen(r0["listen"], p + '.listen') }) }));
 }
 
 function buildEnvelopeListen(v: JsonValue | undefined, p: string): EnvelopeListen {
@@ -2350,7 +2359,7 @@ function buildHopObservation(v: JsonValue | undefined, p: string): HopObservatio
 }
 
 function buildHostAskCompletion(v: JsonValue | undefined, p: string): HostAskCompletion {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }), ...(r0["reply"] === undefined || r0["reply"] === null ? {} : { "reply": str(r0["reply"], p + '.reply') }) }));
 }
 
 function buildHostDispatch(v: JsonValue | undefined, p: string): HostDispatch {
@@ -2470,7 +2479,7 @@ function buildOsErrorKind(v: JsonValue | undefined, p: string): OsErrorKind {
 }
 
 function buildOsGrantFinding(v: JsonValue | undefined, p: string): OsGrantFinding {
-  return obj(v, p, null, (r0) => ({ "code": buildOsGrantFindingCode(r0["code"], p + '.code'), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["call"] === undefined || r0["call"] === null ? {} : { "call": str(r0["call"], p + '.call') }), ...(r0["entry"] === undefined || r0["entry"] === null ? {} : { "entry": str(r0["entry"], p + '.entry') }), "site": str(r0["site"], p + '.site'), ...(r0["grant"] === undefined || r0["grant"] === null ? {} : { "grant": str(r0["grant"], p + '.grant') }), ...(r0["app"] === undefined || r0["app"] === null ? {} : { "app": bool(r0["app"], p + '.app') }), ...(r0["argument"] === undefined || r0["argument"] === null ? {} : { "argument": int(r0["argument"], p + '.argument', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["via"] === undefined || r0["via"] === null ? {} : { "via": buildOsGrantVia(r0["via"], p + '.via') }) }));
+  return obj(v, p, null, (r0) => ({ "code": buildOsGrantFindingCode(r0["code"], p + '.code'), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["call"] === undefined || r0["call"] === null ? {} : { "call": str(r0["call"], p + '.call') }), ...(r0["entry"] === undefined || r0["entry"] === null ? {} : { "entry": str(r0["entry"], p + '.entry') }), "site": str(r0["site"], p + '.site'), ...(r0["grant"] === undefined || r0["grant"] === null ? {} : { "grant": str(r0["grant"], p + '.grant') }), ...(r0["app"] === undefined || r0["app"] === null ? {} : { "app": bool(r0["app"], p + '.app') }), ...(r0["argument"] === undefined || r0["argument"] === null ? {} : { "argument": int(r0["argument"], p + '.argument', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["via"] === undefined || r0["via"] === null ? {} : { "via": buildOsGrantVia(r0["via"], p + '.via') }), ...(r0["bounded"] === undefined || r0["bounded"] === null ? {} : { "bounded": bool(r0["bounded"], p + '.bounded') }) }));
 }
 
 function buildOsGrantFindingCode(v: JsonValue | undefined, p: string): OsGrantFindingCode {

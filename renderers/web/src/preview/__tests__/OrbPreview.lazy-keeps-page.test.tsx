@@ -30,7 +30,7 @@ const site: OrbitalSchema = {
       entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
           name: "HomeScreen",
-          linkedEntity: 'Item',
+          linkedEntity: 'Item', dispatch: 'client',
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }],
             events: [],
@@ -53,7 +53,7 @@ const docs: OrbitalSchema = {
       entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
           name: "DocsScreen",
-          linkedEntity: 'Item',
+          linkedEntity: 'Item', dispatch: 'client',
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }],
             events: [],
@@ -120,7 +120,7 @@ function linkSite(href: string): OrbitalSchema {
         traits: [
           {
             name: 'HomeScreen',
-            linkedEntity: 'Item',
+            linkedEntity: 'Item', dispatch: 'client',
             stateMachine: {
               states: [{ name: 'idle', isInitial: true }],
               events: [],
@@ -129,7 +129,7 @@ function linkSite(href: string): OrbitalSchema {
           },
           {
             name: 'AboutScreen',
-            linkedEntity: 'Item',
+            linkedEntity: 'Item', dispatch: 'client',
             stateMachine: {
               states: [{ name: 'idle', isInitial: true }],
               events: [],

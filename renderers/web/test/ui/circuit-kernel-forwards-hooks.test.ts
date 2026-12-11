@@ -15,7 +15,7 @@ const orbitals: OrbitalSchema['orbitals'] = [{
   name: 'Main', pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Notes' }] }],
   entity: { name: 'Note', persistence: 'persistent', collection: 'notes', fields: [{ name: 'id', type: 'string' }] },
   traits: [{
-    name: 'Notes', linkedEntity: 'Note',
+    name: 'Notes', linkedEntity: 'Note', dispatch: 'client',
     stateMachine: {
       states: [{ name: 'idle', isInitial: true }], events: [],
       transitions: [
@@ -67,7 +67,8 @@ describe.each(ENGINES)('useCircuitKernel [%s engine] forwards dispatch hooks', (
     rerender({ pending: false });
     await new Promise((r) => setTimeout(r, 0));
     expect(server.sent).toHaveLength(1);
-    expect(server.sent[0]?.traits).toBeDefined();
+    expect(server.sent[0]?.framesProtocol).toBe(2);
+    expect(server.sent[0]?.traits).toBeUndefined();
     server.release();
     await done;
   });

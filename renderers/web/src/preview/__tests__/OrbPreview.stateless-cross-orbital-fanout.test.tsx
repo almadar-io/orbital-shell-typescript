@@ -44,7 +44,7 @@ function schema(): OrbitalSchema {
         traits: [
           {
             name: 'Searcher',
-            linkedEntity: 'Query',
+            linkedEntity: 'Query', dispatch: 'client',
             emits: [{ event: 'REQUESTED', scope: 'external', payloadSchema: [{ name: 'moduleKey', type: 'string' }] }],
             listens: [{ event: 'RESULTS', source: { kind: 'any' }, triggers: 'RESULTS' }],
             stateMachine: {
@@ -88,7 +88,7 @@ function schema(): OrbitalSchema {
         traits: [
           {
             name: 'Responder',
-            linkedEntity: 'Item',
+            linkedEntity: 'Item', dispatch: 'client',
             emits: [{ event: 'RESULTS', scope: 'external', payloadSchema: [{ name: 'moduleKey', type: 'string' }] }],
             listens: [{ event: 'REQUESTED', source: { kind: 'any' }, triggers: 'REQUESTED' }],
             stateMachine: {

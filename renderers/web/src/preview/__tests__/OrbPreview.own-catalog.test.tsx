@@ -29,7 +29,7 @@ function program(messages?: OrbitalSchema['messages']): OrbitalSchema {
       entity: { name: 'HomeState', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
         name: 'HomeView',
-        linkedEntity: 'HomeState',
+        linkedEntity: 'HomeState', dispatch: 'client',
         stateMachine: {
           states: [{ name: 'idle', isInitial: true }],
           events: [],

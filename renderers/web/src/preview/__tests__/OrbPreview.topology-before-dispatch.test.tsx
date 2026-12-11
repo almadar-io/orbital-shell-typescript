@@ -72,6 +72,6 @@ describe('mount dispatches wait for the bridge topology', () => {
     await screen.findByText('loaded', {}, { timeout: 10_000 });
     expect(sends.length).toBeGreaterThan(0);
     expect(sends.filter((x) => !x.registered).map((x) => x.request.event)).toEqual([]);
-    expect(sends[0].request.traits).toBeDefined();
+    expect(sends[0].request.event).toBe('INIT');
   }, 30_000);
 });

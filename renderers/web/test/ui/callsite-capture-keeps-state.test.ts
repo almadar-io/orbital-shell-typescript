@@ -14,7 +14,7 @@ import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
 const parent: Trait = {
   name: 'Catalog',
-  linkedEntity: 'Item',
+  linkedEntity: 'Item', dispatch: 'client',
   stateMachine: {
     states: [{ name: 'idle', isInitial: true }],
     events: [],
@@ -27,7 +27,7 @@ const parent: Trait = {
 
 const ledger: Trait = {
   name: 'Ledger',
-  linkedEntity: 'Item',
+  linkedEntity: 'Item', dispatch: 'client',
   stateMachine: {
     states: [{ name: 'loading', isInitial: true }, { name: 'browsing' }, { name: 'closed' }],
     events: [],

@@ -15,6 +15,7 @@ import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 const chat: Trait = {
   name: 'Chat',
   linkedEntity: 'Turn',
+  dispatch: 'client',
   listens: [{ event: 'STEP', source: { kind: 'trait', trait: 'Loop' }, triggers: 'STEP' }],
   stateMachine: {
     states: [{ name: 'idle', isInitial: true }],
@@ -108,6 +109,7 @@ describe('server push ingress', () => {
 const creator: Trait = {
   name: 'Creator',
   linkedEntity: 'Turn',
+  dispatch: 'client',
   emits: [{ event: 'GOAL_PROGRESS', scope: 'internal' }],
   stateMachine: {
     states: [{ name: 'creating', isInitial: true }],

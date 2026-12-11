@@ -264,12 +264,13 @@ describeKernel('useCircuitKernel on the kernel engine', () => {
     expect(server.sent[0]?.traits).toBeUndefined();
   });
 
-  it('control: a stateless host is posted nothing for a dispatch that delegated nothing', async () => {
+  it('a host that keeps no browser copy is still posted the event of a server trait (P-071: the browser steps no server trait)', async () => {
     const server = new Server({ success: true, transitioned: true, states: {}, emittedEvents: [] });
     const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('persistent', []), transport: server, registered: registeredInProcess(true), engine: KERNEL_ENGINE }));
     await circuitReady(result);
     await act(async () => { await result.current.kernel.dispatch({ event: 'INIT', targetTrait: 'Driver' }); });
-    expect(server.sent).toHaveLength(0);
+    expect(server.sent).toHaveLength(1);
+    expect(server.sent[0]?.traits).toBeUndefined();
   });
 
   it('a mount posts one leg for all the seeds of an orbital', async () => {
@@ -538,7 +539,7 @@ describeKernel('kernel engine parity', () => {
         name: 'O', pages: [{ name: 'Home', path: '/', traits: [{ ref: 'T' }] }],
         entity: { name: 'E', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
         traits: [{
-          name: 'T', linkedEntity: 'E',
+          name: 'T', linkedEntity: 'E', dispatch: 'client',
           config: { hint: { type: 'string' } },
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }], events: [],
@@ -593,11 +594,11 @@ describeKernel('kernel engine parity', () => {
         entity: { name: 'S', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
         traits: [
           {
-            name: 'Play', linkedEntity: 'S',
+            name: 'Play', linkedEntity: 'S', dispatch: 'client',
             stateMachine: { states: [{ name: 'on', isInitial: true }], events: [], transitions: [{ from: 'on', to: 'on', event: 'UP', effects: [['emit', 'TURN', { dir: 'up' }]] }] },
           },
           {
-            name: 'Mechanic', linkedEntity: 'S',
+            name: 'Mechanic', linkedEntity: 'S', dispatch: 'client',
             listens: [{ event: 'Play.TURN', triggers: 'STEER' }],
             stateMachine: { states: [{ name: 'on', isInitial: true }], events: [], transitions: [{ from: 'on', to: 'on', event: 'STEER', effects: [['set', '@entity.dir', '@payload.dir']] }] },
           },

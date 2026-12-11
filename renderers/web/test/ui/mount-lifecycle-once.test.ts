@@ -10,10 +10,10 @@ import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
 const WITH_INIT = ['Header', 'Detail', 'Sidebar'];
 
-function orbitals(): OrbitalSchema['orbitals'] {
+function orbitals(serverTraits: string[] = []): OrbitalSchema['orbitals'] {
   const mk = (name: string): Trait => ({
     name,
-    linkedEntity: 'Item',
+    linkedEntity: 'Item', ...(serverTraits.includes(name) ? {} : { dispatch: 'client' as const }),
     stateMachine: {
       states: [{ name: 'idle', isInitial: true }],
       events: [],
@@ -187,7 +187,7 @@ class LiveTransport implements EventTransport {
 
 function mountLive(transport: LiveTransport) {
   const slots = stubSlots();
-  const orbs = orbitals();
+  const orbs = orbitals(['Detail', 'Sidebar']);
   const hook = renderHook(
     ({ mountKey }: { mountKey: string }) =>
       usePortedTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: orbs, transport }, { path: ROUTES[mountKey] }),
@@ -225,12 +225,12 @@ describe('useTraitStateMachine — the live stream outlives a page change', () =
     await mountsSettled(hook.result, 1);
     hook.rerender({ mountKey: 'PageB' });
     await mountsSettled(hook.result, 2);
-    expect(inits('Sidebar')).toBe(1);
+    expect(inits('Sidebar')).toBe(0);
     await act(async () => {
       transport.hostDispatch('Sidebar');
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(inits('Sidebar')).toBe(2);
+    expect(inits('Sidebar')).toBe(1);
   });
 
   it('control: a host dispatch for a trait that left with the old page paints nothing', async () => {
@@ -243,6 +243,6 @@ describe('useTraitStateMachine — the live stream outlives a page change', () =
       transport.hostDispatch('Detail');
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(inits('Detail')).toBe(1);
+    expect(inits('Detail')).toBe(0);
   });
 });

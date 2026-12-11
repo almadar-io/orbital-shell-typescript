@@ -13,7 +13,7 @@ import { TransportStatusError, registeredInProcess } from '@almadar/shell-runtim
 import { TEST_TYPE_CONTRACT_VERSION } from '../../test-support/kernel-engine';
 
 const footer: Trait = {
-  name: 'Footer', linkedEntity: 'Item',
+  name: 'Footer', linkedEntity: 'Item', dispatch: 'client',
   stateMachine: {
     states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'typography', content: 'footer' }]] }],
@@ -30,7 +30,7 @@ function schemaWith(items: string | string[]): OrbitalSchema {
       entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
         name: 'Layout',
-        linkedEntity: 'Item',
+        linkedEntity: 'Item', dispatch: 'client',
         stateMachine: {
           states: [{ name: 'idle', isInitial: true }],
           events: [],
@@ -47,7 +47,7 @@ function schemaWith(items: string | string[]): OrbitalSchema {
 
 function schemaWithServerRows(): OrbitalSchema {
   const trait = (name: string): Trait => ({
-    name, linkedEntity: 'Row',
+    name, linkedEntity: 'Row', dispatch: 'client',
     stateMachine: {
       states: [{ name: 'idle', isInitial: true }], events: [],
       transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['fetch', 'Row'], ['render-ui', 'main', { type: 'typography', content: name }]] }],

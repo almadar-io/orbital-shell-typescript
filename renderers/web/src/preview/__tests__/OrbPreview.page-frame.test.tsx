@@ -18,7 +18,7 @@ const schema: OrbitalSchema = {
     entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
     traits: [{
       name: 'Panel',
-      linkedEntity: 'Item',
+      linkedEntity: 'Item', dispatch: 'client',
       stateMachine: {
         states: [{ name: 'idle', isInitial: true }],
         events: [],

@@ -24,7 +24,7 @@ function orbital(name: string, path: string): OrbitalSchema['orbitals'][number] 
     entity: { name: `${name}State`, persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
     traits: [{
       name: `${name}View`,
-      linkedEntity: `${name}State`,
+      linkedEntity: `${name}State`, dispatch: 'client',
       stateMachine: {
         states: [{ name: 'idle', isInitial: true }],
         events: [],

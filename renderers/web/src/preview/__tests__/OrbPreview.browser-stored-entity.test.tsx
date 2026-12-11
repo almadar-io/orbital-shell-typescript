@@ -10,7 +10,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { OrbitalSchema } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
 import { I18nProvider, createTranslate } from '../../core';
-import { clientProgram } from '../../test-support/lolo-program';
+import { clientProgram, withInstances } from '../../test-support/lolo-program';
 
 const books = `
 app books [
@@ -24,17 +24,9 @@ orbital Books {
     @read none "A test ledger: it signs no one in, so every visitor reads every invoice."
     id : string!
     client : string = ""
-    instances [
-      { id: "INV-1042", client: "Noor Logistics" },
-      { id: "INV-1043", client: "Bled Studio" }
-    ]
-    instances ar [
-      { id: "INV-1042", client: "نور للخدمات اللوجستية" },
-      { id: "INV-1043", client: "استوديو بليد" }
-    ]
   }
 
-  trait InvoiceList -> Invoice {
+  trait InvoiceList -> Invoice [client] {
     initial: loading
 
     state loading {
@@ -45,11 +37,12 @@ orbital Books {
       LOADED -> browsing
         (render-ui main { type: "stack", direction: "vertical", gap: "md", children: [
           { type: "button", label: "Add invoice", action: "ADD" },
-          { type: "data-grid", entity: @payload.data, fields: [{ name: "client", label: "Client" }] }
+          { type: "data-grid", entity: @payload.data, itemClickEvent: "OPEN", fields: [{ name: "client", label: "Client" }] }
         ] })
     }
 
     state browsing {
+      OPEN -> browsing
       INIT -> loading
         (fetch Invoice { limit: 50, emit: { success: LOADED, failure: LOAD_FAILED } })
       ADD -> browsing
@@ -61,6 +54,10 @@ orbital Books {
     }
 
     emits {
+      OPEN -> internal {
+        row : @entity
+        id : string
+      }
       LOADED -> internal {
         data : [Invoice]
       }
@@ -81,7 +78,12 @@ orbital Books {
 `;
 
 function schema(name: string): OrbitalSchema {
-  return { ...clientProgram(books), name };
+  return {
+    ...withInstances(clientProgram(books), 'Invoice',
+      [{ id: 'INV-1042', client: 'Noor Logistics' }, { id: 'INV-1043', client: 'Bled Studio' }],
+      { ar: [{ id: 'INV-1042', client: 'نور للخدمات اللوجستية' }, { id: 'INV-1043', client: 'استوديو بليد' }] }),
+    name,
+  };
 }
 
 describe('OrbPreview — browser-stored entity, no server', () => {
