@@ -52,7 +52,7 @@ export function resetArbitraryClassStyles(): void {
 
 export function useArbitraryClassStyles(schema: OrbitalSchema | null | undefined): void {
   const compile = useContext(CompilerContext);
-  const classes = useMemo(() => (schema ? arbitraryClassesOf(schema) : []), [schema]);
+  const classes = useMemo(() => (compile && schema ? arbitraryClassesOf(schema) : []), [compile, schema]);
 
   useEffect(() => {
     if (!compile) return;

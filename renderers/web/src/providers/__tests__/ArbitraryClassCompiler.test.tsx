@@ -91,6 +91,24 @@ describe('useArbitraryClassStyles', () => {
     expect(document.getElementById(ARBITRARY_CLASS_STYLE_ID)).toBeNull();
   });
 
+  it('without a compiler the schema is never walked', () => {
+    const reads: PropertyKey[] = [];
+    const watched = new Proxy(schemaWith('w-[243px]'), { get: (target, key, receiver) => (reads.push(key), Reflect.get(target, key, receiver)) });
+    render(<Probe schema={watched} />);
+    expect(reads).toEqual([]);
+  });
+
+  it('control: with a compiler the schema is walked', () => {
+    const reads: PropertyKey[] = [];
+    const watched = new Proxy(schemaWith('w-[243px]'), { get: (target, key, receiver) => (reads.push(key), Reflect.get(target, key, receiver)) });
+    render(
+      <ArbitraryClassCompilerProvider compile={async () => ''}>
+        <Probe schema={watched} />
+      </ArbitraryClassCompilerProvider>,
+    );
+    expect(reads).toContain('orbitals');
+  });
+
   it('a failed compile is retried on the next render instead of being remembered', async () => {
     const compile = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue('/*ok*/');
     const { rerender } = render(
