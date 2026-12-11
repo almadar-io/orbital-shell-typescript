@@ -209,13 +209,13 @@ function TraitInitializer({ pageName, routePath, crumb, routeParams, mountKey, o
 
   // The kernel's session locale (`locale/set`) is painted ahead of the address's locale (G-CROSS-941); either way the
   // page reads its own program's catalogs, never those of an app it runs inside (a review guest).
-  const { locale: inheritedLocale } = useTranslate();
+  const { locale: inheritedLocale, formatLocale: inheritedFormatLocale, currency: inheritedCurrency } = useTranslate();
   const sessionI18n = useMemo(() => {
     if (sessionLocale === undefined && messages === undefined) return undefined;
     const locale = sessionLocale ?? inheritedLocale;
     const catalog = messages?.[locale] ?? {};
-    return { locale, direction: localeDirection(locale), messages: catalog, t: createTranslate(catalog, locale) };
-  }, [sessionLocale, inheritedLocale, messages]);
+    return { locale, direction: localeDirection(locale), messages: catalog, t: createTranslate(catalog, locale), formatLocale: inheritedFormatLocale, currency: inheritedCurrency };
+  }, [sessionLocale, inheritedLocale, inheritedFormatLocale, inheritedCurrency, messages]);
 
   if (circuit.status === 'pending') return <PageOpening />;
   if (circuit.status === 'failed') return <ErrorState data-testid="page-circuit-error" message={circuit.error.message} />;
