@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { DetailPanel } from '../DetailPanel';
 import type { DetailPanelProps } from '../DetailPanel';
 import { EventBusProvider } from '../../../../core';
+import { FormatLocale } from '../../../../core/hooks/useTranslate';
 import { useEventBus } from '../../../../core';
 
 function Spy({ event, onEvent }: { event: string; onEvent: () => void }) {
@@ -20,10 +21,10 @@ function renderPanel(props: DetailPanelProps, spy?: { event: string; onEvent: ()
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <EventBusProvider debug={false}>
+        <FormatLocale value={undefined} currency="USD"><EventBusProvider debug={false}>
           {spy && <Spy event={spy.event} onEvent={spy.onEvent} />}
           <DetailPanel {...props} />
-        </EventBusProvider>
+        </EventBusProvider></FormatLocale>
       </MemoryRouter>
     </QueryClientProvider>,
   );

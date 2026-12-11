@@ -18,7 +18,6 @@ import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useQuerySingleton } from '../../../hooks/useQuerySingleton';
 import { useTranslate } from '../../../core';
-import { Typography } from '../../../core';
 import { Button } from '../../../core';
 import { SuggestionListbox, type InputSuggestion } from '../../../core/lib/suggestionList';
 import { HStack } from '../../../core';
@@ -300,16 +299,13 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   return (
     <>
       <Button
-        variant="secondary"
+        variant="ghost"
         icon={Search}
         aria-label={resolvedPlaceholder}
+        title={searchValue || resolvedPlaceholder}
         onClick={() => { setExpanded(true); setListOpen(true); }}
-        className={cn('w-full justify-start font-normal', className)}
-      >
-        <Typography as="span" variant="small" color={searchValue ? undefined : 'muted'} className="truncate">
-          {searchValue || resolvedPlaceholder}
-        </Typography>
-      </Button>
+        className={cn('shrink-0 min-h-[44px] min-w-[44px]', className)}
+      />
       <Modal isOpen={expanded} onClose={() => setExpanded(false)} showCloseButton={false} size="full" look="full-screen">
         <HStack align="start" gap="sm">
           <Box className="min-w-0 flex-1">{renderBox(true)}</Box>

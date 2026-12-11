@@ -132,7 +132,7 @@ function renderRichFieldValue(
             href={str}
             target="_blank"
             rel="noreferrer"
-            className="text-primary hover:underline break-all"
+            className="text-link hover:underline break-all"
           >
             {str}
           </a>
@@ -211,12 +211,7 @@ function renderRichFieldValue(
 
     case "money": {
       const n = typeof value === "number" ? value : Number(str);
-      if (!isNaN(n)) {
-        return new Intl.NumberFormat(locale, {
-          style: "currency",
-          currency: "USD",
-        }).format(n);
-      }
+      if (!isNaN(n)) return formatValue(n, "currency", fmt);
       return str;
     }
 
@@ -291,14 +286,14 @@ function renderRichFieldValue(
 
     case "email":
       return (
-        <a href={`mailto:${str}`} className="text-primary hover:underline break-all">
+        <a href={`mailto:${str}`} className="text-link hover:underline break-all">
           {str}
         </a>
       );
 
     case "phone":
       return (
-        <a href={`tel:${str}`} className="text-primary hover:underline">
+        <a href={`tel:${str}`} className="text-link hover:underline">
           {str}
         </a>
       );

@@ -2,8 +2,9 @@
 /**
  * ActivationBlock Molecule Component
  *
- * Pre-lesson activation prompt. Invites learners to surface prior knowledge
- * before content begins. Emits `UI:SAVE_ACTIVATION { response }`.
+ * Pre-lesson activation prompt, inline above the open lesson. Invites learners to
+ * surface prior knowledge; the thoughts save when the box is left after a change.
+ * Emits `UI:SAVE_ACTIVATION { response }`.
  *
  * Event Contract:
  * - Emits: UI:SAVE_ACTIVATION { response }
@@ -37,13 +38,14 @@ export const ActivationBlock: React.FC<ActivationBlockProps> = ({
   ...rest
 }) => {
   const [response, setResponse] = useState(savedResponse ?? '');
-  const [isExpanded, setIsExpanded] = useState(!savedResponse);
+  const [saved, setSaved] = useState(savedResponse ?? '');
   const { emit } = useEventBus();
   const { t } = useTranslate();
 
-  const handleSubmit = () => {
+  const handleBlur = () => {
+    if (response === saved) return;
     emit(`UI:${saveEvent}`, { response });
-    setIsExpanded(false);
+    setSaved(response);
   };
 
   return (
@@ -59,42 +61,15 @@ export const ActivationBlock: React.FC<ActivationBlockProps> = ({
         <div className="flex-1">
           <h4 className="heading-voice text-primary mb-2">{t('activation.title')}</h4>
           <p className="text-foreground mb-3 text-sm md:text-base">{question}</p>
-
-          {isExpanded ? (
-            <>
-              <textarea
-                className="w-full p-3 border border-input rounded-interactive bg-card text-foreground focus:ring-2 focus:ring-ring focus:border-transparent text-sm"
-                placeholder={t('activation.placeholder')}
-                value={response}
-                onChange={(e) => setResponse(e.target.value)}
-                rows={3}
-              />
-              <div className="flex gap-2 mt-3">
-                <button
-                  onClick={handleSubmit}
-                  className="px-4 py-2 bg-primary text-primary-foreground rounded-interactive hover:bg-primary-hover text-sm font-medium transition-colors"
-                >
-                  {t('activation.continue')}
-                </button>
-                <button
-                  onClick={() => {
-                    emit(`UI:${saveEvent}`, { response: '' });
-                    setIsExpanded(false);
-                  }}
-                  className="px-4 py-2 text-primary hover:underline text-sm"
-                >
-                  {t('activation.skip')}
-                </button>
-              </div>
-            </>
-          ) : (
-            <button
-              onClick={() => setIsExpanded(true)}
-              className="text-sm text-primary hover:underline font-medium"
-            >
-              {t('activation.answeredEdit')}
-            </button>
-          )}
+          <textarea
+            className="w-full p-3 border border-input rounded-interactive bg-card text-foreground focus:ring-2 focus:ring-ring focus:border-transparent text-sm"
+            placeholder={t('activation.placeholder')}
+            aria-label={t('activation.title')}
+            value={response}
+            onChange={(e) => setResponse(e.target.value)}
+            onBlur={handleBlur}
+            rows={2}
+          />
         </div>
       </div>
     </div>

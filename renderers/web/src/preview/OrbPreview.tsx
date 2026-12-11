@@ -1067,7 +1067,7 @@ export function OrbPreview({
     ) : bridged;
     const ticked = <ClientTicksPausedContext.Provider value={paused}>{engined}</ClientTicksPausedContext.Provider>;
     const tapped = onTransition === undefined ? ticked : <TransitionTapContext.Provider value={onTransition}>{ticked}</TransitionTapContext.Provider>;
-    const formatted = <FormatLocale value={parsedSchema?.formatLocale}>{tapped}</FormatLocale>;
+    const formatted = <FormatLocale value={parsedSchema?.formatLocale} currency={parsedSchema?.currency}>{tapped}</FormatLocale>;
     const localized = routeLocale === undefined ? formatted : <I18nProvider value={routeLocale}>{formatted}</I18nProvider>;
     // A preview nested inside this one is its own program unless it is marked as this program's lazy page.
     return (

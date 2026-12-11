@@ -1,7 +1,6 @@
 /**
- * The secondary button's label must stay legible in every theme: a theme's accent is often a
- * signature bright (Bauhaus/Memphis yellow) that fails as text on a light page, so the accent is
- * the button's border and hover fill, and the label paints in the foreground.
+ * The secondary button draws from the theme's secondary tokens (fill, foreground, hairline border),
+ * never the accent outline; ghost and danger stay distinct looks.
  */
 import React from 'react';
 import { describe, it, expect } from 'vitest';
@@ -9,18 +8,26 @@ import { render, screen } from '@testing-library/react';
 import { Button } from '../../index';
 
 describe('Button secondary variant', () => {
-  it('paints its label in the foreground and keeps the accent as the border', () => {
+  it('uses the secondary tokens with a hairline border', () => {
     render(<Button variant="secondary">Step</Button>);
     const cls = screen.getByRole('button', { name: 'Step' }).className;
-    expect(cls).toContain('text-foreground');
-    expect(cls).toContain('border-accent');
-    expect(cls).not.toMatch(/(^|\s)text-accent(\s|$)/);
+    expect(cls).toContain('bg-secondary');
+    expect(cls).toContain('text-secondary-foreground');
+    expect(cls).toContain('border-border');
+    expect(cls).toContain('hover:bg-secondary-hover');
   });
 
-  it('control: hover still fills with the accent and switches to its foreground', () => {
+  it('draws no accent outline or accent hover fill', () => {
     render(<Button variant="secondary">Run</Button>);
     const cls = screen.getByRole('button', { name: 'Run' }).className;
-    expect(cls).toContain('hover:bg-accent');
-    expect(cls).toContain('hover:text-accent-foreground');
+    expect(cls).not.toContain('border-accent');
+    expect(cls).not.toContain('bg-accent');
+  });
+
+  it('control: ghost stays transparent and primary stays filled', () => {
+    render(<><Button variant="ghost">G</Button><Button variant="primary">P</Button></>);
+    expect(screen.getByRole('button', { name: 'G' }).className).toContain('bg-transparent');
+    expect(screen.getByRole('button', { name: 'G' }).className).not.toContain('bg-secondary');
+    expect(screen.getByRole('button', { name: 'P' }).className).toContain('bg-primary');
   });
 });

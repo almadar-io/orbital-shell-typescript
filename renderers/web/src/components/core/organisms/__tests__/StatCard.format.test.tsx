@@ -5,12 +5,11 @@ import { StatCard } from '../StatCard';
 import { EventBusProvider } from '../../../../core';
 
 const wrap = (ui: React.ReactElement) => render(<EventBusProvider debug={false}>{ui}</EventBusProvider>);
-const usd = (n: number) => new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(n);
 
 describe('StatCard formatting', () => {
   it('applies a metric format (currency)', () => {
     wrap(<StatCard metrics={[{ label: 'Revenue', value: 1234.5, format: 'currency' }]} />);
-    expect(screen.getByText(usd(1234.5))).toBeTruthy();
+    expect(screen.getByText('1,234.50')).toBeTruthy();
   });
 
   it('formats plain numeric values with grouping', () => {

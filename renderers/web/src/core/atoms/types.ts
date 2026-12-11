@@ -109,4 +109,10 @@ export interface DisplayField {
   colorMap?: Readonly<Record<string, BadgeColor>>;
   /** Display text per exact value (e.g. `in_progress` → "In progress"); unmapped values show as stored */
   labels?: Readonly<Record<string, string>>;
+  /** What an empty value shows. Defaults to "—" for number/currency/percent fields; other fields show nothing. */
+  emptyValue?: string;
+  /** Also show `emptyValue` (or "—") when a numeric value is exactly zero */
+  emptyOnZero?: boolean;
+  /** `negative` paints a numeric value red only when it is below zero */
+  tone?: 'negative';
 }

@@ -46,6 +46,29 @@ describe('DashboardLayout on a phone-width container', () => {
     expect(screen.getByRole('banner').textContent).toContain('Notes');
   });
 
+  it('shows the app mark beside the title in the phone top bar', () => {
+    renderLayout(390, { logo: <img alt="Notes mark" src="/mark.svg" /> });
+    expect(screen.getByRole('banner').querySelector('img[alt="Notes mark"]')).not.toBeNull();
+  });
+
+  it('control: with no logo the phone top bar still names the app', () => {
+    renderLayout(390);
+    expect(screen.getByRole('banner').querySelector('img')).toBeNull();
+    expect(screen.getByRole('banner').textContent).toContain('Notes');
+  });
+
+  it('on a phone the header slot packs its items to the end without stretching the first', () => {
+    const { container } = renderLayout(390, { headerActions: <div className="slot-content contents"><button type="button">find</button></div> });
+    const slot = container.querySelector('[data-dashboard-header-slot]');
+    expect(slot?.className).toContain('justify-end');
+    expect(slot?.className).not.toContain('[&>.slot-content:first-child>*]:flex-1');
+  });
+
+  it('control: on a wide container the header slot stretches its first item', () => {
+    const { container } = renderLayout(1280, { headerActions: <div className="slot-content contents"><input aria-label="find" /></div> });
+    expect(container.querySelector('[data-dashboard-header-slot]')?.className).toContain('[&>.slot-content:first-child>*]:flex-1');
+  });
+
   it('search collapses to a named icon that expands the field', () => {
     const onSearchSubmit = vi.fn();
     renderLayout(390, { onSearchSubmit });

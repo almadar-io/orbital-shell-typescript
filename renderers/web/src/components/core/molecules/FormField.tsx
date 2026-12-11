@@ -23,6 +23,8 @@ export interface FormFieldProps extends A11yProps {
   required?: boolean;
   error?: string;
   hint?: string;
+  /** The label names the field for assistive technology only; the page's heading already asks the question. */
+  hideLabel?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -32,6 +34,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   required,
   error,
   hint,
+  hideLabel,
   className,
   children,
   ...rest
@@ -51,7 +54,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     .join(' ') || undefined;
   return (
     <VStack {...domPassthrough(rest)} gap="xs" className={className}>
-      <Label required={required} htmlFor={fieldId}>{label}</Label>
+      <Label required={required} htmlFor={fieldId} className={hideLabel ? 'sr-only' : undefined}>{label}</Label>
       {field
         ? React.cloneElement(field, {
             id: fieldId,

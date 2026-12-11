@@ -1,5 +1,7 @@
+import { rmSync } from 'node:fs';
 import { defineConfig } from 'tsup';
 import { ensureUseClient } from './scripts/lib/ensure-use-client.mjs';
+import { linkCssBundles } from './scripts/lib/link-css-bundles.mjs';
 
 // `build:dev` skips declarations (the slow step); `build` always emits them.
 const emitDts = process.env.SHELL_WEB_SKIP_DTS !== '1';
@@ -34,9 +36,14 @@ export default defineConfig([
     sourcemap: false,
     splitting: true,
     treeshake: true,
+    metafile: true,
     external: REACT_EXTERNAL,
     banner: { js: '"use client";' },
-    onSuccess: async () => ensureUseClient('dist', Object.keys(ESM_ENTRIES), 'js'),
+    onSuccess: async () => {
+      ensureUseClient('dist', Object.keys(ESM_ENTRIES), 'js');
+      linkCssBundles('dist/metafile-esm.json');
+      rmSync('dist/metafile-esm.json');
+    },
   },
   // SSR-safe subset for Docusaurus/webpack sites (ESM + CJS, self-contained).
   {

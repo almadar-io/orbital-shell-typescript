@@ -97,6 +97,59 @@ function Code({ className: codeClassName, children, ...props }: React.ComponentP
   );
 }
 
+const EDGE_FADE = '2rem';
+
+/** The mask that fades a scroll box's physical left and/or right edge. */
+function edgeMask(left: boolean, right: boolean): string | undefined {
+  if (!left && !right) return undefined;
+  return `linear-gradient(to right, ${left ? 'transparent' : 'black'}, black ${EDGE_FADE}, black calc(100% - ${EDGE_FADE}), ${right ? 'transparent' : 'black'})`;
+}
+
+// A wide table scrolls in its own box; the side with more to see fades out until it is scrolled into view.
+function EdgeTable({ children, ...props }: React.ComponentPropsWithoutRef<'table'>) {
+  const { t } = useTranslate();
+  const boxRef = React.useRef<HTMLDivElement | null>(null);
+  const [more, setMore] = React.useState({ start: false, end: false });
+  const measure = React.useCallback(() => {
+    const box = boxRef.current;
+    if (box === null) return;
+    const max = box.scrollWidth - box.clientWidth;
+    const pos = Math.abs(box.scrollLeft);
+    const next = { start: max > 1 && pos > 1, end: max > 1 && pos < max - 1 };
+    setMore((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+  }, []);
+  React.useLayoutEffect(() => {
+    measure();
+    const box = boxRef.current;
+    if (box === null || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [measure]);
+  const rtl = boxRef.current !== null && getComputedStyle(boxRef.current).direction === 'rtl';
+  const mask = edgeMask(rtl ? more.end : more.start, rtl ? more.start : more.end);
+  return (
+    <div
+      ref={boxRef}
+      className="overflow-x-auto my-4"
+      role="group"
+      tabIndex={0}
+      aria-label={t('aria.table')}
+      onScroll={measure}
+      data-more-start={more.start ? 'true' : undefined}
+      data-more-end={more.end ? 'true' : undefined}
+      style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+    >
+      <table
+        {...props}
+        className="min-w-full border-collapse border border-[var(--color-border)]"
+      >
+        {children}
+      </table>
+    </div>
+  );
+}
+
 // One identity per override: an inline map remounts every code block and link each time streamed content grows.
 const STATIC_COMPONENTS: Components = {
   code: Code,
@@ -106,7 +159,7 @@ const STATIC_COMPONENTS: Components = {
       <a
         href={href}
         {...props}
-        className="text-primary hover:underline"
+        className="text-link hover:underline"
         target={href?.startsWith('http') ? '_blank' : undefined}
         rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
       >
@@ -115,19 +168,7 @@ const STATIC_COMPONENTS: Components = {
     );
   },
   // Style tables
-  table({ children, ...props }: React.ComponentPropsWithoutRef<'table'>) {
-    const { t } = useTranslate();
-    return (
-      <div className="overflow-x-auto my-4" role="group" tabIndex={0} aria-label={t('aria.table')}>
-        <table
-          {...props}
-          className="min-w-full border-collapse border border-[var(--color-border)]"
-        >
-          {children}
-        </table>
-      </div>
-    );
-  },
+  table: EdgeTable,
   th({ children, ...props }: React.ComponentPropsWithoutRef<'th'>) {
     return (
       <th

@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { AnimatedCounter } from '../AnimatedCounter';
+import { FormatLocale } from '../../../../core/hooks/useTranslate';
 
 type IOCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
 
@@ -72,10 +73,10 @@ describe('AnimatedCounter', () => {
 
   it('formats currency and percent', () => {
     render(
-      <>
+      <FormatLocale value={undefined} currency="USD">
         <AnimatedCounter value={12.5} format="currency" />
         <AnimatedCounter value={41.6} format="percent" />
-      </>,
+      </FormatLocale>,
     );
     scrollIntoView();
     expect(screen.getByText('$12.50')).toBeInTheDocument();

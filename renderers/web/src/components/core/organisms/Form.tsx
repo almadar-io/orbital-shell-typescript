@@ -235,6 +235,8 @@ export interface SchemaField {
   /** Help text rendered under the input — sourced from the entity field's
    *  `@description` (auto, via schema enrichment) or a call-site override. */
   hint?: string;
+  /** The label names the field for assistive technology only; the page's heading already asks the question. */
+  hideLabel?: boolean;
 }
 
 /**
@@ -1097,7 +1099,7 @@ export const Form: React.FC<FormProps> = ({
 
       return (
         <Box key={fieldName} data-field={fieldName}>
-          <FormField label={label} required={field.required} hint={field.hint} error={error}>
+          <FormField label={label} required={field.required} hint={field.hint} error={error} hideLabel={field.hideLabel}>
             {renderFieldInput(field, fieldName, inputType, currentValue, label)}
           </FormField>
         </Box>
@@ -1609,7 +1611,7 @@ export const Form: React.FC<FormProps> = ({
           gap="sm"
           justify="end"
           wrap
-          className="pt-4 border-t-[length:var(--border-width)] border-border"
+          className={surface === 'none' ? 'pt-2' : 'pt-4 border-t-[length:var(--border-width)] border-border'}
         >
           {shouldShowCancel && (
             <Button
@@ -1617,6 +1619,7 @@ export const Form: React.FC<FormProps> = ({
               variant="secondary"
               onClick={handleCancel}
               disabled={isLoading}
+              className="max-sm:w-full"
               data-event={cancelEvent}
               data-testid={actionTestId(cancelEvent)}
             >
@@ -1628,6 +1631,7 @@ export const Form: React.FC<FormProps> = ({
               type="submit"
               variant="primary"
               isLoading={isLoading}
+              className="max-sm:w-full"
               data-event={submitEvent}
               data-testid={actionTestId(submitEvent)}
             >

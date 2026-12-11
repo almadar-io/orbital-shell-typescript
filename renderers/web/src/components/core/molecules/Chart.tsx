@@ -77,6 +77,8 @@ export interface ChartSeriesPoint {
     label: string;
     value: number;
     color?: string;
+    /** On a line chart the segment that ends at this point is drawn dashed (a month-to-date value continuing the solid line). */
+    dashed?: boolean;
 }
 
 export interface ChartScatterPoint {
@@ -92,6 +94,12 @@ export interface ChartSeries {
     data: readonly ChartSeriesPoint[];
     color?: string;
     dashed?: boolean;
+}
+
+/** A horizontal target line across a bar chart, at `value` on the value scale, named by `label`. */
+export interface ChartReferenceLine {
+    value: number;
+    label: string;
 }
 
 export interface ChartAction {
@@ -132,6 +140,8 @@ export interface ChartProps extends Omit<React.AriaAttributes, keyof A11yProps>,
     showLegend?: boolean;
     /** Show values on chart */
     showValues?: boolean;
+    /** A target line drawn across bar charts at `value`, captioned with `label` (ignored by a normalised stack). */
+    referenceLine?: ChartReferenceLine;
     /** Stack mode for bar / area */
     stack?: ChartStackMode;
     /** Format X-axis labels as time (ISO date in → "Mar 2026"-style label out) */
@@ -209,6 +219,40 @@ export const formatTimeLabel = (
     }
 };
 
+/** The target line inside one bar column (vertical bars) or row (horizontal bars); the caption shows once. */
+const ReferenceMark: React.FC<{
+    reference: ChartReferenceLine;
+    maxValue: number;
+    horizontal: boolean;
+    showLabel: boolean;
+}> = ({ reference, maxValue, horizontal, showLabel }) => {
+    const pct = Math.min(100, Math.max(0, (reference.value / maxValue) * 100));
+    const text = `${reference.label}: ${reference.value}`;
+    return (
+        <Box
+            data-chart-reference-line=""
+            title={text}
+            className="absolute pointer-events-none"
+            style={
+                horizontal
+                    ? { left: `${pct}%`, top: 0, bottom: 0, borderLeft: "2px dashed var(--color-foreground)" }
+                    : { bottom: `${pct}%`, left: 0, right: 0, borderTop: "2px dashed var(--color-foreground)" }
+            }
+        >
+            {showLabel && (
+                <Typography
+                    variant="caption"
+                    color="secondary"
+                    className="absolute whitespace-nowrap bg-card/80 px-1 rounded-sm"
+                    style={horizontal ? { left: 4, top: 0 } : { right: 0, bottom: 2 }}
+                >
+                    {text}
+                </Typography>
+            )}
+        </Box>
+    );
+};
+
 /** Bar chart renderer — multi-series + stack modes */
 const BarChart: React.FC<{
     series: readonly ChartSeries[];
@@ -219,8 +263,9 @@ const BarChart: React.FC<{
     period?: ChartTimePeriod;
     histogram?: boolean;
     horizontal?: boolean;
+    referenceLine?: ChartReferenceLine;
     onPointClick?: (point: ChartSeriesPoint, seriesName: string) => void;
-}> = ({ series, height, showValues, stack, timeAxis, period, histogram = false, horizontal = false, onPointClick }) => {
+}> = ({ series, height, showValues, stack, timeAxis, period, histogram = false, horizontal = false, referenceLine, onPointClick }) => {
     const i18n = useTranslate();
     const formatLocale = useFormatLocale();
     const formatI18n = { t: i18n.t, locale: formatLocale };
@@ -255,15 +300,16 @@ const BarChart: React.FC<{
 
     const maxValue = useMemo(() => {
         if (stack === "normalize") return 100;
+        let m = referenceLine ? Math.max(1, referenceLine.value) : 1;
         if (stack === "stack" && columnTotals) {
-            return Math.max(...columnTotals, 1);
+            return Math.max(...columnTotals, m);
         }
-        let m = 1;
         for (const s of series) {
             for (const p of s.data) if (p.value > m) m = p.value;
         }
         return m;
-    }, [series, stack, columnTotals]);
+    }, [series, stack, columnTotals, referenceLine]);
+    const reference = stack === "normalize" ? undefined : referenceLine;
 
     // A category that joins or leaves slides the others along with a glide.
     const moves = useItemMoves(true);
@@ -287,9 +333,10 @@ const BarChart: React.FC<{
                             <HStack
                                 gap={stack === "none" ? "xs" : "none"}
                                 align="center"
-                                className="flex-1 min-w-0"
+                                className="flex-1 min-w-0 relative"
                                 style={{ height: 24 }}
                             >
+                                {reference && <ReferenceMark reference={reference} maxValue={maxValue} horizontal showLabel={catIdx === 0} />}
                                 {series.map((s, sIdx) => {
                                     const value = valueAt(s, label);
                                     const ratio =
@@ -357,7 +404,8 @@ const BarChart: React.FC<{
                             data-item-key={label}
                             data-item-move={moves.row}
                         >
-                            <HStack gap={histogram ? "none" : "xs"} align="end" justify={histogram ? undefined : "center"} className="w-full flex-1 min-h-0">
+                            <HStack gap={histogram ? "none" : "xs"} align="end" justify={histogram ? undefined : "center"} className="w-full flex-1 min-h-0 relative">
+                                {reference && <ReferenceMark reference={reference} maxValue={maxValue} horizontal={false} showLabel={catIdx === categories.length - 1} />}
                                 {series.map((s, sIdx) => {
                                     const value = valueAt(s, label);
                                     const barHeight = (value / maxValue) * 100;
@@ -414,7 +462,8 @@ const BarChart: React.FC<{
                         data-item-key={label}
                         data-item-move={moves.row}
                     >
-                        <VStack gap="none" className="w-full flex-1 min-h-0" justify="end">
+                        <VStack gap="none" className="w-full flex-1 min-h-0 relative" justify="end">
+                            {reference && <ReferenceMark reference={reference} maxValue={maxValue} horizontal={false} showLabel={catIdx === categories.length - 1} />}
                             {series.map((s, sIdx) => {
                                 const value = valueAt(s, label);
                                 const ratio =
@@ -663,19 +712,35 @@ const LineChart: React.FC<{
             })}
             {series.map((s, sIdx) => {
                 const color = seriesColor(s, sIdx);
-                const points = labels.map((label, idx) => {
+                const points = labels.flatMap((label, idx) => {
                     const point = s.data.find((d) => d.label === label);
-                    return {
+                    if (!point) return [];
+                    return [{
                         x: xFor(idx),
-                        y: yFor(point ? point.value : 0),
-                        value: point ? point.value : 0,
+                        y: yFor(point.value),
+                        value: point.value,
                         label,
-                    };
+                        dashed: s.dashed === true || point.dashed === true,
+                        gapBefore: idx > 0 && !s.data.some((d) => d.label === labels[idx - 1]),
+                    }];
                 });
-                const linePath = points
-                    .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`)
+                const runs: (typeof points)[] = [];
+                for (const p of points) {
+                    if (runs.length === 0 || p.gapBefore) runs.push([p]);
+                    else runs[runs.length - 1].push(p);
+                }
+                let linePath = "";
+                let dashedPath = "";
+                for (const run of runs) {
+                    for (let i = 1; i < run.length; i++) {
+                        const seg = `M ${run[i - 1].x} ${run[i - 1].y} L ${run[i].x} ${run[i].y} `;
+                        if (run[i].dashed) dashedPath += seg;
+                        else linePath += seg;
+                    }
+                }
+                const areaPath = runs
+                    .map((run) => `${run.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ")} L ${run[run.length - 1].x} ${padding.top + chartHeight} L ${run[0].x} ${padding.top + chartHeight} Z`)
                     .join(" ");
-                const areaPath = `${linePath} L ${points[points.length - 1]?.x ?? 0} ${padding.top + chartHeight} L ${points[0]?.x ?? padding.left} ${padding.top + chartHeight} Z`;
                 return (
                     <g key={s.name}>
                         {fill && (
@@ -685,15 +750,28 @@ const LineChart: React.FC<{
                                 opacity={series.length > 1 ? 0.08 : 0.1}
                             />
                         )}
-                        <path
-                            d={linePath}
-                            fill="none"
-                            stroke={color}
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeDasharray={s.dashed ? "6 4" : undefined}
-                        />
+                        {linePath && (
+                            <path
+                                d={linePath}
+                                fill="none"
+                                stroke={color}
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        )}
+                        {dashedPath && (
+                            <path
+                                data-chart-dashed=""
+                                d={dashedPath}
+                                fill="none"
+                                stroke={color}
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeDasharray="6 4"
+                            />
+                        )}
                         {points.map((p, idx) => (
                             <g key={idx}>
                                 <circle
@@ -874,6 +952,7 @@ export const Chart: React.FC<ChartProps> = ({
     chartType,
     look,
     series,
+    referenceLine,
     data: simpleData,
     scatterData,
     height = 200,
@@ -1009,6 +1088,7 @@ export const Chart: React.FC<ChartProps> = ({
                             stack={stack}
                             timeAxis={timeAxis}
                             period={period}
+                            referenceLine={referenceLine}
                             onPointClick={drillEvent ? handlePointClick : undefined}
                         />
                     )}
@@ -1021,6 +1101,7 @@ export const Chart: React.FC<ChartProps> = ({
                             timeAxis={timeAxis}
                             period={period}
                             horizontal
+                            referenceLine={referenceLine}
                             onPointClick={drillEvent ? handlePointClick : undefined}
                         />
                     )}

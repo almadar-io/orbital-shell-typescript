@@ -513,6 +513,8 @@ module.exports = {
       // Primary as text reads at AA on the card and background; fills, borders and rings keep primary.
       textColor: {
         primary: { DEFAULT: withOpacity('--color-primary-text, var(--color-primary)') },
+        // One link color: a theme sets --color-link, else primary's text shade pulled toward the foreground (30% primary) so a bright primary stays readable.
+        link: { DEFAULT: withOpacity('--color-link, color-mix(in srgb, var(--color-primary-text, var(--color-primary)) 30%, var(--color-foreground))') },
       },
       // MarkdownContent draws its own inline-code chip; drop the plugin's literal backticks
       typography: {
