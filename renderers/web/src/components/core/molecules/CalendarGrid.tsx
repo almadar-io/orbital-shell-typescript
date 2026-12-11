@@ -113,6 +113,11 @@ export interface CalendarGridProps extends A11yProps {
    * its start day. The values match `date-range-selector`, so a range pick can drive the grid directly.
    */
   span?: CalendarSpan;
+  /**
+   * Hide the per-month heading in the month grids, for a caller whose toolbar already shows the period title.
+   * Defaults to false, so other callers keep the heading.
+   */
+  hideMonthHeading?: boolean;
 }
 
 export type CalendarSpan = 'week' | 'month' | '3months' | 'year';
@@ -322,6 +327,7 @@ export function CalendarGrid({
   children,
   renderItem,
   span = 'week',
+  hideMonthHeading = false,
   ...rest
 }: CalendarGridProps): React.JSX.Element {
   const evs = Array.isArray(events) ? events : events ? [events] : [];
@@ -480,7 +486,9 @@ export function CalendarGrid({
       <VStack {...domPassthrough(rest)} gap="lg" className={cn(contentSurface.className && cn(contentSurface.className, 'p-card-sm'), className)} data-calendar-span={span}>
         {months.map((m) => (
           <VStack key={`${m.getFullYear()}-${m.getMonth()}`} gap="sm">
-            <Typography variant="h5">{m.toLocaleDateString(formatLocale, { month: 'long', year: 'numeric' })}</Typography>
+            {!hideMonthHeading && (
+              <Typography variant="h5">{m.toLocaleDateString(formatLocale, { month: 'long', year: 'numeric' })}</Typography>
+            )}
             <Box className="grid grid-cols-7 gap-px rounded-md border border-border bg-border overflow-hidden">
               {weekdayNames.map((name) => (
                 <Box key={name} className="bg-muted px-2 py-1 text-center">
@@ -495,7 +503,7 @@ export function CalendarGrid({
                     <Typography variant="caption" className={cn(day.toDateString() === today && 'font-bold bg-primary text-primary-foreground rounded-full px-1.5')}>{day.getDate()}</Typography>
                     {dayEvents.slice(0, CHIPS_PER_DAY).map((ev) => renderEvent(ev))}
                     {dayEvents.length > CHIPS_PER_DAY && (
-                      <Typography variant="caption" color="muted">{`+${dayEvents.length - CHIPS_PER_DAY}`}</Typography>
+                      <Typography variant="caption" color="muted">{t('calendar.moreEvents', { count: String(dayEvents.length - CHIPS_PER_DAY) })}</Typography>
                     )}
                   </Box>
                 );

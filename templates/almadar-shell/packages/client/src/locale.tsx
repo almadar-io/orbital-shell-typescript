@@ -22,6 +22,7 @@ export function localeValue(program: OrbitalSchema, locale: string): I18nContext
     messages,
     t: createTranslate(messages, locale),
     ...(program.formatLocale === undefined ? {} : { formatLocale: program.formatLocale }),
+    ...(program.currency === undefined ? {} : { currency: program.currency }),
   };
 }
 

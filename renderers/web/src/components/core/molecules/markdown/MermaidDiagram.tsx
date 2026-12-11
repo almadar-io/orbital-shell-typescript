@@ -35,6 +35,10 @@ import { useScrollRegionStop } from '../../../../hooks/useScrollRegionStop';
 import { mermaidThemeVariables } from '../../../../lib/mermaidTheme';
 import { useTranslate } from '../../../../core';
 import { cn } from '../../../../core';
+import { Button } from '../../../../core';
+import { HStack } from '../../../../core';
+import { Modal } from '../Modal';
+import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 
 const log = createLogger('almadar:ui:mermaid-diagram');
 
@@ -46,6 +50,14 @@ export interface MermaidDiagramProps {
 }
 
 type MermaidApi = typeof import('mermaid').default;
+
+const ZOOM_STEP = 1.25;
+
+/** The width a drawn diagram asks for, read from its viewBox. */
+function naturalWidth(svg: string): number | null {
+  const m = /viewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+[\d.]+"/.exec(svg);
+  return m ? Number(m[1]) : null;
+}
 
 let mermaidModule: Promise<MermaidApi> | null = null;
 function loadMermaid(): Promise<MermaidApi> {
@@ -59,6 +71,9 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
     const { t } = useTranslate();
     const containerRef = useRef<HTMLDivElement | null>(null);
     const [unrenderable, setUnrenderable] = useState(false);
+    const [drawn, setDrawn] = useState<string | null>(null);
+    const [full, setFull] = useState(false);
+    const [zoom, setZoom] = useState(1);
     const reactId = useId();
     const { theme: canvasTheme, version: themeVersion } = useCanvasTheme(containerRef);
     const containerStop = useScrollRegionStop(containerRef);
@@ -93,6 +108,7 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
             container.innerHTML = svg;
             container.dataset.mermaidRepaired = String(index > 0);
             setUnrenderable(false);
+            setDrawn(svg);
             if (index > 0) log.debug('mermaid:repaired', { candidate: index });
             return;
           } catch (err: unknown) {
@@ -102,6 +118,7 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
         if (!active) return;
         log.warn('mermaid:unrenderable', { error: firstError?.message ?? '', code });
         setUnrenderable(true);
+        setDrawn(null);
       })();
       return () => {
         active = false;
@@ -111,7 +128,7 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
     // The container stays mounted through the failure state so a corrected
     // `code` prop can re-render into it (the effect writes via its ref).
     return (
-      <Box className={cn('not-prose my-4', className)}>
+      <Box className={cn('not-prose my-4 relative', className)}>
         {unrenderable && (
           <Box className="space-y-2 mb-2" data-testid="mermaid-unrenderable">
             <Typography variant="caption" className="text-muted-foreground">
@@ -123,12 +140,39 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
         <Box
           ref={containerRef}
           data-testid="mermaid-diagram"
-          className="overflow-x-auto"
+          onClick={drawn !== null ? () => { setZoom(1); setFull(true); } : undefined}
+          className={cn('overflow-x-auto', drawn !== null && 'cursor-zoom-in')}
           role="group"
           tabIndex={containerStop}
           aria-label={t('aria.diagram')}
           style={unrenderable ? { display: 'none' } : undefined}
         />
+        {drawn !== null && !unrenderable && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Maximize2}
+            className="absolute top-1 end-1 bg-card/90 backdrop-blur-sm"
+            onClick={() => { setZoom(1); setFull(true); }}
+            aria-label={t('mermaid.openFull')}
+          />
+        )}
+        {drawn !== null && (
+          <Modal isOpen={full} onClose={() => setFull(false)} size="full" title={t('aria.diagram')}>
+            <HStack gap="none" align="center" className="mb-2 w-fit rounded-container border-[length:var(--border-width)] border-border bg-card p-0.5">
+              <Button variant="ghost" size="sm" icon={ZoomOut} onClick={() => setZoom((z) => Math.max(z / ZOOM_STEP, 0.25))} aria-label={t('aria.zoomOut')} />
+              <Button variant="ghost" size="sm" icon={ZoomIn} onClick={() => setZoom((z) => Math.min(z * ZOOM_STEP, 4))} aria-label={t('aria.zoomIn')} />
+            </HStack>
+            <Box className="overflow-auto max-h-[75vh]">
+              <Box
+                data-testid="mermaid-full"
+                className="[&_svg]:!max-w-none [&_svg]:w-full [&_svg]:h-auto"
+                style={{ width: `${Math.round((naturalWidth(drawn) ?? 800) * zoom)}px` }}
+                dangerouslySetInnerHTML={{ __html: drawn }}
+              />
+            </Box>
+          </Modal>
+        )}
       </Box>
     );
   },

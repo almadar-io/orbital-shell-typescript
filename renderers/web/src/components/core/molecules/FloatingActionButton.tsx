@@ -108,8 +108,10 @@ export interface FloatingActionButtonProps extends A11yProps {
   variant?: "primary" | "secondary" | "success" | "danger" | "warning";
 
   /**
-   * Optional label shown via `aria-label` (visually hidden in single-action
-   * mode; rendered as a tooltip beside expanded actions in multi-action mode).
+   * Optional label. Single-action mode: an extended button showing the label beside the icon from the `sm`
+   * width up (below it the button stays a compact icon whose label is the tooltip and `aria-label`; an
+   * `image` button keeps it as tooltip and `aria-label` only). Multi-action mode: a tooltip beside each
+   * expanded action.
    */
   label?: string;
 
@@ -213,12 +215,13 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
           size="lg"
           icon={image ? undefined : resolvedAction.icon}
           onClick={resolvedAction.onClick}
-          className={cn("rounded-full shadow-elevation-popover max-sm:size-11", image && "size-16 p-0 overflow-hidden")}
+          className={cn("rounded-full shadow-elevation-popover max-sm:size-11", resolvedAction.label && !image && "sm:gap-2", image && "size-16 p-0 overflow-hidden")}
           aria-label={rest['aria-label'] ?? (resolvedAction.label || t('fab.action'))}
+          title={resolvedAction.label}
         >
           {image && <Image src={image} alt="" fit="contain" aria-hidden />}
           {resolvedAction.label && (
-            <Typography as="span" className="sr-only">{resolvedAction.label}</Typography>
+            <Typography as="span" className={image ? "sr-only" : "max-sm:sr-only"}>{resolvedAction.label}</Typography>
           )}
         </Button>
       </Box>

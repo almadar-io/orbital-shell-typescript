@@ -625,6 +625,7 @@
   "richTextEditor.placeholder": "Začnite pisati …",
   "form.imageUrlFallback": "…ali prilepite naslov slike",
   "mermaid.unrenderable": "Tega diagrama ni bilo mogoče prikazati. Njegova izvorna koda je prikazana spodaj.",
+  "mermaid.openFull": "Odpri čez cel zaslon",
   "orbPreview.play": "Predvajaj — uporabljaj ta zaslon",
   "orbPreview.pause": "Premor — izberi in uredi",
   "inlineText.boundValue": "To besedilo prihaja iz podatkov, zato ga tukaj ni mogoče urejati.",
@@ -882,9 +883,6 @@
   "reflection.answerQuestion": "Odgovori na to vprašanje",
   "activation.title": "Preden začneš ...",
   "activation.placeholder": "Zapiši svoje misli ...",
-  "activation.continue": "Nadaljuj na lekcijo →",
-  "activation.skip": "Preskoči za zdaj",
-  "activation.answeredEdit": "✓ Odgovorjeno · Uredi odgovor",
   "connection.title": "Gradimo na tem, kar že veš",
   "likert.stronglyDisagree": "Sploh se ne strinjam",
   "likert.disagree": "Ne strinjam se",
@@ -1265,6 +1263,7 @@
   "agentActivity.earlierActivity": "Prejšnja dejavnost",
   "tabs.scrollStart": "Pomakni zavihke nazaj",
   "tabs.scrollEnd": "Pomakni zavihke naprej",
+  "tabs.more": "Več",
   "agentChat.workedThrough": "Opravil {{count}} korakov",
   "agentChat.newMessages": "Nova sporočila",
   "agentChat.copy": "Kopiraj odgovor",
@@ -1307,5 +1306,6 @@
   "aria.selectComment": "Izberi komentar {{n}}",
   "form.timePlaceholder": "HH:MM",
   "dataList.replyOne": "1 odgovor",
-  "dataList.replyOther": "{{count}} odgovorov"
+  "dataList.replyOther": "{{count}} odgovorov",
+  "calendar.moreEvents": "+{{count}} več"
 }

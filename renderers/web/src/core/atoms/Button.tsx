@@ -81,10 +81,9 @@ const variantStyles = {
     "active:scale-[var(--active-scale)] active:shadow-elevation-pressed",
   ].join(" "),
   secondary: [
-    // The accent is often a signature bright that fails as text on a light page.
-    "bg-transparent text-foreground",
-    "border border-accent",
-    "hover:bg-accent hover:text-accent-foreground hover:border-accent",
+    "bg-secondary text-secondary-foreground",
+    "border-[length:var(--border-width-thin)] border-border",
+    "hover:bg-secondary-hover",
     "active:scale-[var(--active-scale)]",
   ].join(" "),
   ghost: [

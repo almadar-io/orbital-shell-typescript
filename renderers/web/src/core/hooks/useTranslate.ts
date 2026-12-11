@@ -15,7 +15,7 @@
  */
 
 import React, { createContext, useContext, useEffect, useMemo } from 'react';
-import { DEFAULT_CURRENCY, type FormatContext } from '../lib/format';
+import { type FormatContext } from '../lib/format';
 import coreLocaleRaw from '../locales/en.json';
 import arLocaleRaw from '../locales/ar.json';
 import slLocaleRaw from '../locales/sl.json';
@@ -101,10 +101,13 @@ export function I18nProvider({ value, children, documentRoot }: I18nProviderProp
   return React.createElement(I18nContext.Provider, { value }, children);
 }
 
-/** Gives everything inside the program's `formatLocale`, keeping the rest of the surrounding locale. */
-export function FormatLocale({ value, children }: { value: string | undefined; children?: React.ReactNode }): React.ReactElement {
+/** Gives everything inside the program's `formatLocale` and `currency`, keeping the rest of the surrounding locale. */
+export function FormatLocale({ value, currency, children }: { value: string | undefined; currency?: string; children?: React.ReactNode }): React.ReactElement {
   const parent = useContext(I18nContext);
-  const merged = useMemo(() => (value === undefined ? parent : { ...parent, formatLocale: value }), [parent, value]);
+  const merged = useMemo(
+    () => (value === undefined && currency === undefined ? parent : { ...parent, ...(value === undefined ? {} : { formatLocale: value }), ...(currency === undefined ? {} : { currency }) }),
+    [parent, value, currency],
+  );
   return React.createElement(I18nContext.Provider, { value: merged }, children);
 }
 
@@ -138,7 +141,7 @@ export function useRenderI18n(): RenderI18n | undefined {
 export function useFormatContext(): FormatContext {
   const { t, locale, currency, formatLocale } = useContext(I18nContext);
   return useMemo(
-    () => ({ locale: formatLocale ?? locale, currency: currency ?? DEFAULT_CURRENCY, booleanLabels: { yes: t('common.yes'), no: t('common.no') } }),
+    () => ({ locale: formatLocale ?? locale, currency, booleanLabels: { yes: t('common.yes'), no: t('common.no') } }),
     [t, locale, currency, formatLocale],
   );
 }

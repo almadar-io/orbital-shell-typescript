@@ -20,8 +20,8 @@ describe('formatValue locale-aware numbers', () => {
   });
 
   it('currency is formatted by Intl for the locale', () => {
-    expect(formatValue(1234.5, 'currency', { locale: 'en' })).toBe(new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(1234.5));
-    expect(formatValue(1234.5, 'currency', { locale: 'de' })).toBe(new Intl.NumberFormat('de', { style: 'currency', currency: 'USD' }).format(1234.5));
+    expect(formatValue(1234.5, 'currency', { locale: 'en', currency: 'USD' })).toBe('$1,234.50');
+    expect(formatValue(1234.5, 'currency', { locale: 'de', currency: 'EUR' })).toBe(new Intl.NumberFormat('de', { style: 'currency', currency: 'EUR' }).format(1234.5));
   });
 
   it('percent keeps percent units (45 → 45%) with locale placement', () => {
@@ -39,8 +39,9 @@ describe('formatValue locale-aware numbers', () => {
     expect(formatValue(10, 'currency', { locale: 'sl', currency: 'EUR' })).toBe(new Intl.NumberFormat('sl', { style: 'currency', currency: 'EUR' }).format(10));
   });
 
-  it('control: with no declared currency it is USD', () => {
-    expect(formatValue(10, 'currency', { locale: 'en' })).toBe(new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(10));
+  it('control: with no declared currency money shows two decimals and no guessed symbol', () => {
+    expect(formatValue(10, 'currency', { locale: 'en' })).toBe('10.00');
+    expect(formatValue(1234.5, 'currency', { locale: 'sl' })).not.toContain('$');
   });
 });
 

@@ -5,6 +5,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import type { AssetUrl } from '@almadar/core';
 import { GraphCanvas } from '../GraphCanvas';
 import { EventBusProvider, useEventBus } from '../../../../core';
 
@@ -42,4 +43,15 @@ describe('GraphCanvas selected node actions', () => {
     mount({ selectedNodeActions: [{ label: 'Open', event: 'OPEN_PATH' }] });
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
   });
+
+  it('an action that declares an image draws it beside its label', () => {
+    mount({ selectedNodeId: 'b', selectedNodeActions: [{ label: 'Learn with others', event: 'CONNECT', image: '/mark.svg' as AssetUrl }] });
+    expect(document.querySelector('img[src="/mark.svg"]')).not.toBeNull();
+  });
+
+  it('control: an icon-only action draws no picture', () => {
+    mount({ selectedNodeId: 'b', selectedNodeActions: [{ label: 'Open', event: 'OPEN_PATH', icon: 'arrow-right' }] });
+    expect(document.querySelector('img')).toBeNull();
+  });
 });
+

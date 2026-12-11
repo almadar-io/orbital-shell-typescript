@@ -2,6 +2,7 @@
  * The one resolver for declared display fields: normalizes the accepted field
  * spellings and picks a badge colour only from a declared `colorMap`.
  */
+import type { FieldValue } from '@almadar/core';
 import type { BadgeVariant } from '../core';
 import type { BadgeColor, DisplayField } from '../core';
 
@@ -58,4 +59,19 @@ export function titleFieldOf(fields: readonly DisplayField[]): DisplayField | un
 /** The heading a title field declares; `h4` when it declares none. */
 export function titleHeadingOf(field: DisplayField | undefined): TitleHeading {
   return field !== undefined && isTitleHeading(field.variant) ? field.variant : 'h4';
+}
+
+const NUMERIC_FORMATS: ReadonlySet<string> = new Set(['number', 'currency', 'percent']);
+
+/** A field's empty-cell text when `value` is empty, else undefined (undefined also for an undeclared, non-numeric field: it draws nothing). */
+export function emptyTextFor(value: FieldValue | undefined, field: DisplayField): string | undefined {
+  const empty = value === undefined || value === null || value === '' || (field.emptyOnZero === true && value === 0);
+  if (!empty) return undefined;
+  if (field.emptyValue !== undefined) return field.emptyValue;
+  return field.format !== undefined && NUMERIC_FORMATS.has(field.format) ? '—' : undefined;
+}
+
+/** True when the field declares `tone: negative` and the value is a number below zero. */
+export function isNegativeTone(value: FieldValue | undefined, field: DisplayField): boolean {
+  return field.tone === 'negative' && typeof value === 'number' && value < 0;
 }

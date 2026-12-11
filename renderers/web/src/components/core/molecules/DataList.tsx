@@ -14,7 +14,7 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue } from "@almadar/core";
+import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, AssetUrl } from "@almadar/core";
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
@@ -45,6 +45,7 @@ import { Badge } from '../../../core';
 import { Avatar } from '../../../core';
 import { Button } from '../../../core';
 import { Icon } from '../../../core';
+import { Image } from '../../../core';
 import type { IconInput } from '../../../core';
 import { ProgressBar } from '../../../core';
 import { Divider } from '../../../core';
@@ -71,6 +72,10 @@ export interface DataListItemAction {
   event: EventKey;
   /** Lucide icon name or component */
   icon?: IconInput;
+  /** Picture drawn in place of the icon (a mark or logo) */
+  image?: AssetUrl;
+  /** Draw only the icon or image; the label becomes the accessible name and tooltip, and the action stays on a custom row on every pointer */
+  iconOnly?: boolean;
   /** Button variant */
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   /** Per-row condition, authored as `(fn row <bool>)`: the row's button is drawn only when it returns true. Omit = always shown. */
@@ -216,6 +221,12 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
+
+/** An action's picture: its image when it declares one, else its icon. */
+function actionGlyph(action: Pick<DataListItemAction, 'image' | 'icon'>, className?: string): React.ReactNode {
+  if (action.image) return <Image src={action.image} alt="" fit="contain" className={cn('h-4 w-4', className)} />;
+  return action.icon ? renderIconInput(action.icon, { size: 'xs', className }) : null;
+}
 
 function renderIconInput(icon: IconInput, props: React.ComponentProps<typeof Icon>): React.ReactElement {
   return typeof icon === 'string'
@@ -448,6 +459,8 @@ export function DataList({
             onClick={handleActionClick(action, itemData)}
             data-testid={actionTestId(action.event)}
             data-row-id={String(itemData.id)}
+            aria-label={action.iconOnly ? action.label : undefined}
+            title={action.iconOnly ? action.label : undefined}
             className={cn(
               action.variant === 'danger' && 'text-foreground hover:bg-error/10',
               // Must sit on the Button itself: the variant's own text colour
@@ -455,8 +468,8 @@ export function DataList({
               onPrimary && '!text-primary-foreground hover:bg-primary-foreground/15',
             )}
           >
-            {action.icon && renderIconInput(action.icon, { size: 'xs', className: 'mr-1' })}
-            {action.label}
+            {actionGlyph(action, action.iconOnly ? undefined : 'mr-1')}
+            {!action.iconOnly && action.label}
           </Button>
         ))}
         {overflow.length > 0 && (
@@ -710,7 +723,7 @@ export function DataList({
                               data-testid={actionTestId(action.event)}
                               data-row-id={rowId}
                             >
-                              {action.icon ? renderIconInput(action.icon, { size: 'xs' }) : action.label}
+                              {action.image || action.icon ? actionGlyph(action) : action.label}
                             </Button>
                           ))}
                         </HStack>
@@ -911,8 +924,10 @@ export function DataList({
       const allActions = itemActions ? rowActions(itemActions, itemData) : [];
       // The row's call to action stays visible on every pointer; the rest are hover/kebab.
       const primaryActions = allActions.filter((a) => a.variant === 'primary');
-      const otherActions = allActions.filter((a) => a.variant !== 'primary');
+      const pinnedActions = allActions.filter((a) => a.variant !== 'primary' && a.iconOnly);
+      const otherActions = allActions.filter((a) => a.variant !== 'primary' && !a.iconOnly);
       const primary = primaryActions.length > 0 ? renderItemActions(itemData, false, primaryActions) : null;
+      const pinned = pinnedActions.length > 0 ? renderItemActions(itemData, false, pinnedActions) : null;
       const actions = otherActions.length > 0 ? renderItemActions(itemData, false, otherActions) : null;
       return wrapDnd(
         <Box key={id} ref={isSelected ? selectedRowRef : undefined} data-entity-row data-entity-id={id} data-item-key={id} data-item-move={moves.row} data-row-pending={pending} aria-busy={pending} {...selectedProps}
@@ -931,6 +946,11 @@ export function DataList({
             <HStack justify="end" className={cn('relative px-4 pb-3', STRETCHED_ABOVE)}>
               {primary}
             </HStack>
+          )}
+          {pinned && (
+            <Box onClick={(e) => e.stopPropagation()} className={cn('absolute top-1/2 -translate-y-1/2 z-10', actions ? 'end-14' : 'end-2')}>
+              {pinned}
+            </Box>
           )}
           {actions && (
             <Box onClick={(e) => e.stopPropagation()} className="absolute top-2 right-2 z-10 opacity-0 group-hover/rowactions:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity duration-fast">

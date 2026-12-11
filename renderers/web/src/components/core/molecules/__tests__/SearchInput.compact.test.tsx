@@ -83,7 +83,15 @@ describe('SearchInput expandOnCompact', () => {
     fireEvent.change(within(screen.getByRole('dialog')).getByRole('combobox'), { target: { value: 'Ann' } });
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('button', { name: 'Search people…' }).textContent).toContain('Ann');
+    expect(screen.getByRole('button', { name: 'Search people…' }).getAttribute('title')).toBe('Ann');
+  });
+
+  it('on a phone the closed search is an icon button with no visible text', () => {
+    phone(true);
+    setup({ expandOnCompact: true });
+    const trigger = screen.getByRole('button', { name: 'Search people…' });
+    expect(trigger.textContent).toBe('');
+    expect(trigger.querySelector('svg.lucide-search')).not.toBeNull();
   });
 
   it('control: on a wide screen the box stays inline', () => {

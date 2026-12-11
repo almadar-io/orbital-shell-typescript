@@ -125,6 +125,8 @@ export interface FilterGroupProps extends A11yProps {
   clearEvent?: EventEmit<{ entity: string; query?: string }>;
   /** Text of the chip or option that clears a select filter (for example "All · 6"); empty keeps the localized "All" */
   allLabel?: string;
+  /** The values currently applied, one entry per field (std-filter `selections`); the bar follows it, so a re-mounted bar still shows the applied value */
+  selections?: readonly { field: string; value: string }[];
 }
 
 // Layer 2 look styles target actual form controls (input / select / button)
@@ -159,6 +161,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
   event,
   clearEvent,
   allLabel,
+  selections,
   ...rest
 }) => {
   const { t } = useTranslate();
@@ -169,6 +172,9 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
   // Initialize from query singleton if available
   const [selectedValues, setSelectedValues] = useState<Record<string, string>>(
     () => {
+      if (selections) {
+        return Object.fromEntries(selections.map((s) => [s.field, s.value]));
+      }
       if (queryState?.filters) {
         // Convert query filters to string values for display
         return Object.fromEntries(
@@ -192,6 +198,14 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
       setSelectedValues(newValues);
     }
   }, [queryState?.filters]);
+
+  const selectionsKey = selections ? JSON.stringify(selections) : null;
+  useEffect(() => {
+    if (selections) {
+      setSelectedValues(Object.fromEntries(selections.map((s) => [s.field, s.value])));
+    }
+    // selectionsKey is the by-value identity of selections
+  }, [selectionsKey]);
 
   const handleFilterSelect = useCallback(
     (field: string, value: string | null) => {
@@ -260,27 +274,27 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
       <HStack
         gap="md"
         align="center"
-        className={cn("flex-wrap", lookStyles[look], className)}
+        className={cn("flex-nowrap overflow-x-auto max-w-full", lookStyles[look], className)}
         {...domPassthrough(rest)}
       >
         {showIcon && (
-          <Icon name="filter" className="h-4 w-4 text-muted-foreground" />
+          <Icon name="filter" className="h-4 w-4 shrink-0 text-muted-foreground" />
         )}
         {filters.map((filter) => (
-          <HStack key={filter.field} gap="xs" align="center">
-            <span className="text-sm font-medium text-muted-foreground">
+          <HStack key={filter.field} gap="xs" align="center" className="shrink-0">
+            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
               {filter.label}:
             </span>
             <HStack
               gap="none"
-              className="rounded-interactive overflow-hidden border-[length:var(--border-width)] border-border"
+              className="rounded-interactive overflow-hidden border-[length:var(--border-width)] border-border shrink-0"
             >
               <button
                 type="button"
                 onClick={() => handleFilterSelect(filter.field, null)}
                 aria-pressed={!selectedValues[filter.field]}
                 className={cn(
-                  "px-3 py-1.5 text-sm font-medium transition-all duration-fast",
+                  "px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-all duration-fast",
                   !selectedValues[filter.field]
                     ? "bg-primary text-primary-foreground"
                     : "bg-card text-muted-foreground hover:bg-muted",
@@ -295,7 +309,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
                   onClick={() => handleFilterSelect(filter.field, option)}
                   aria-pressed={selectedValues[filter.field] === option}
                   className={cn(
-                    "px-3 py-1.5 text-sm font-medium transition-all duration-fast",
+                    "px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-all duration-fast",
                     "border-l-[length:var(--border-width)] border-border",
                     selectedValues[filter.field] === option
                       ? "bg-primary text-primary-foreground"
@@ -316,6 +330,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
             size="sm"
             onClick={handleClearAll}
             icon="x"
+            className="shrink-0"
           >
             {t('filterGroup.clear')}
           </Button>
@@ -607,6 +622,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
       onClearAll={handleClearAll}
       allLabel={allLabel}
       activeFilterCount={activeFilterCount}
+      chipLook={look === "chips"}
       className={cn(lookStyles[look], className)}
       rest={domPassthrough(rest)}
     />
@@ -646,6 +662,8 @@ interface FilterToolbarProps {
   onClearAll: () => void;
   allLabel?: string;
   activeFilterCount: number;
+  /** Select filters draw as removable "Label: value" chips on one scrolling line */
+  chipLook?: boolean;
   className?: string;
   rest: ReturnType<typeof domPassthrough>;
 }
@@ -657,6 +675,7 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
   onClearAll,
   allLabel,
   activeFilterCount,
+  chipLook = false,
   className,
   rest,
 }) => {
@@ -664,9 +683,11 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
   const barRef = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(barRef);
   const [panelOpen, setPanelOpen] = useState(false);
-  const narrow = width !== null && width > 0 && width < NARROW_BAR_PX;
-  const inline = narrow ? [] : filters.filter((f) => f.primary === true).slice(0, MAX_INLINE_FILTERS);
-  const behind = filters.filter((f) => !inline.includes(f));
+  const narrow = !chipLook && width !== null && width > 0 && width < NARROW_BAR_PX;
+  const isChip = (f: FilterDefinition) => chipLook && !isDateRange(f) && !isNumberRange(f) && resolveFilterType(f) !== "date" && resolveFilterType(f) !== "text";
+  const chipFilters = filters.filter(isChip);
+  const inline = chipLook ? [] : narrow ? [] : filters.filter((f) => f.primary === true).slice(0, MAX_INLINE_FILTERS);
+  const behind = filters.filter((f) => !inline.includes(f) && !chipFilters.includes(f));
   const behindActive = behind.filter((f) => keysOf(f).some((k) => selectedValues[k] !== undefined)).length;
 
   const chips = filters.flatMap((filter) =>
@@ -681,7 +702,15 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
 
   return (
     <div ref={barRef} className={cn("w-full", className)} {...rest}>
-      <HStack gap="sm" align="center" className="flex-wrap" data-testid="filter-bar">
+      <HStack gap="sm" align="center" className={chipLook ? "flex-nowrap overflow-x-auto" : "flex-wrap"} data-testid="filter-bar">
+        {chipFilters.map((filter) => (
+          <FilterChipSelect key={filter.field} filter={filter} value={selectedValues[filter.field]} onSelect={onSelect} allLabel={allLabel} />
+        ))}
+        {chipLook && activeFilterCount > 0 && (
+          <Button variant="ghost" size="sm" onClick={onClearAll} className="shrink-0" data-testid="filter-clear">
+            {t('filterGroup.clear')}
+          </Button>
+        )}
         {inline.map((filter) => (
           <FilterField key={filter.field} filter={filter} selectedValues={selectedValues} onSelect={onSelect} allLabel={allLabel} layout="inline" />
         ))}
@@ -719,7 +748,7 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
           </Popover>
         )}
       </HStack>
-      {chips.length > 0 && (
+      {!chipLook && chips.length > 0 && (
         <HStack gap="sm" align="center" className="flex-wrap mt-2" data-testid="active-filter-pills">
           {chips.map((chip) => (
             <ActiveFilterChip
@@ -749,6 +778,75 @@ const FilterToolbar: React.FC<FilterToolbarProps> = ({
 };
 
 FilterToolbar.displayName = "FilterToolbar";
+
+/** One select filter as a chip "Label: value ▾" opening its options; a set chip carries a × that removes it. */
+const FilterChipSelect: React.FC<{
+  filter: FilterDefinition;
+  value: string | undefined;
+  onSelect: (field: string, value: string | null) => void;
+  allLabel?: string;
+}> = ({ filter, value, onSelect, allLabel }) => {
+  const { t } = useTranslate();
+  const [open, setOpen] = useState(false);
+  const shown = value === undefined ? (allLabel || t('filterGroup.all')) : (filter.optionLabels?.[value] ?? value);
+  const choose = (v: string | null) => {
+    onSelect(filter.field, v);
+    setOpen(false);
+  };
+  return (
+    <HStack gap="none" align="center" className="shrink-0 rounded-pill border-[length:var(--border-width)] border-border bg-muted" data-filter-field={filter.field}>
+      <Popover
+        position="bottom"
+        showArrow={false}
+        open={open}
+        onOpenChange={setOpen}
+        content={
+          <div className="flex flex-col min-w-[min(theme(minWidth.modal-sm),100%)]" role="listbox" aria-label={filter.label}>
+            {[null, ...(filter.options ?? [])].map((opt) => {
+              const selected = (opt ?? undefined) === value;
+              return (
+                <button
+                  key={opt ?? "all"}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => choose(opt)}
+                  className={cn("px-3 py-1.5 text-left text-sm whitespace-nowrap hover:bg-muted", selected && "font-medium")}
+                >
+                  {opt === null ? (allLabel || t('filterGroup.all')) : (filter.optionLabels?.[opt] ?? opt)}
+                </button>
+              );
+            })}
+          </div>
+        }
+      >
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          data-testid="filter-chip-trigger"
+          className="inline-flex items-center gap-1 whitespace-nowrap px-3 py-1 text-sm"
+        >
+          <span className="text-muted-foreground">{filter.label}:</span>
+          <span className="font-medium">{shown}</span>
+          <Icon name="chevron-down" className="h-3.5 w-3.5 text-muted-foreground" />
+        </button>
+      </Popover>
+      {value !== undefined && (
+        <button
+          type="button"
+          onClick={() => onSelect(filter.field, null)}
+          aria-label={t('filterGroup.remove', { label: filter.label, value: shown })}
+          className="pr-2 pl-0.5 py-1"
+        >
+          <Icon name="x" className="h-3.5 w-3.5 text-muted-foreground" />
+        </button>
+      )}
+    </HStack>
+  );
+};
+
+FilterChipSelect.displayName = "FilterChipSelect";
 
 const ActiveFilterChip: React.FC<{ label: string; shown: React.ReactNode; ariaValue: string; onRemove: () => void }> = ({ label, shown, ariaValue, onRemove }) => {
   const { t } = useTranslate();

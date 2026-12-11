@@ -127,22 +127,19 @@ export interface FormatContext {
   booleanLabels?: BooleanLabels;
 }
 
-/** Money is USD unless the host declares the app's currency (I18nContext `currency`). */
-export const DEFAULT_CURRENCY = 'USD';
-
 /**
  * Format a field value for display. Booleans always render Yes/No regardless
  * of the declared format (a raw `true`/`false` cell is never intended output).
  */
 export function formatValue(value: FieldValue | undefined, format?: string, fmt: FormatContext = {}): string {
   if (value === undefined || value === null) return '';
-  const { locale, currency = DEFAULT_CURRENCY, booleanLabels = DEFAULT_BOOLEAN_LABELS } = fmt;
+  const { locale, currency, booleanLabels = DEFAULT_BOOLEAN_LABELS } = fmt;
   if (typeof value === 'boolean') return asYesNo(value, booleanLabels);
   switch (format) {
     case 'date': return formatDate(value, locale);
     case 'time': return formatTime(value, locale);
     case 'datetime': return formatDateTime(value, locale);
-    case 'currency': return typeof value === 'number' ? new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value) : String(value);
+    case 'currency': return typeof value === 'number' ? new Intl.NumberFormat(locale, currency === undefined ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { style: 'currency', currency }).format(value) : String(value);
     case 'number': return typeof value === 'number' ? new Intl.NumberFormat(locale).format(value) : String(value);
     case 'percent': return typeof value === 'number' ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value / 100) : String(value);
     case 'boolean': return asYesNo(value, booleanLabels);

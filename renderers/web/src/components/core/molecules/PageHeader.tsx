@@ -1,11 +1,12 @@
 'use client';
 import { actionTestId } from '@almadar/core';
 import React from "react";
-import type { EventKey, EventEmit, A11yProps, SkeletonSpec } from "@almadar/core";
+import type { EventKey, EventEmit, A11yProps, SkeletonSpec, AssetUrl } from "@almadar/core";
 import { cn } from '../../../core';
 import { Button } from '../../../core';
 import { Box } from '../../../core';
 import { Icon } from '../../../core';
+import { Image } from '../../../core';
 import type { IconInput } from '../../../core';
 import { Typography } from '../../../core';
 import { useEventBus, useNavStack } from '../../../core';
@@ -35,6 +36,10 @@ export interface SchemaAction {
   event?: EventKey;
   variant?: "primary" | "secondary" | "ghost" | "danger";
   icon?: IconInput;
+  /** Picture drawn in place of the icon (a mark or logo) */
+  image?: AssetUrl;
+  /** Draw only the icon or image; the label becomes the accessible name and tooltip, and the action stays visible at every width */
+  iconOnly?: boolean;
   loading?: boolean;
   disabled?: boolean;
 }
@@ -113,6 +118,23 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     eventBus.emit(`UI:${backEvent}`);
   };
 
+  const subtitleRef = React.useRef<HTMLDivElement>(null);
+  const [subtitleOpen, setSubtitleOpen] = React.useState(false);
+  const [subtitleLong, setSubtitleLong] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const text = subtitleRef.current?.firstElementChild;
+    if (!(text instanceof HTMLElement) || subtitleOpen) return;
+    const check = () => setSubtitleLong(text.scrollHeight > text.clientHeight + 1);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(text);
+    return () => ro.disconnect();
+  }, [subtitle, subtitleOpen]);
+
+  const labelled = (actions ?? []).filter((action) => !action.iconOnly);
+  const pinned = (actions ?? []).filter((action) => action.iconOnly);
+
   // Create click handler for schema actions
   const createActionHandler = (action: SchemaAction) => () => {
     // Emit event via event bus if defined (for trait state machine integration)
@@ -162,9 +184,26 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               )}
             </Box>
             {subtitle != null && subtitle !== "" && (
-              <Typography variant="body" color="muted" className="mt-1 text-sm">
-                {String(subtitle)}
-              </Typography>
+              <Box
+                ref={subtitleRef}
+                className={cn("mt-1", subtitleLong && !subtitleOpen && "cursor-pointer")}
+                onClick={subtitleLong && !subtitleOpen ? () => setSubtitleOpen(true) : undefined}
+              >
+                <Typography variant="body" color="muted" className={cn("text-sm", !subtitleOpen && "line-clamp-2")}>
+                  {String(subtitle)}
+                </Typography>
+                {subtitleLong && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={subtitleOpen}
+                    onClick={() => setSubtitleOpen((open) => !open)}
+                    className="px-0 h-auto min-h-0 text-sm text-primary hover:bg-transparent"
+                  >
+                    {subtitleOpen ? t('common.showLess') : t('common.showMore')}
+                  </Button>
+                )}
+              </Box>
             )}
           </Box>
         </Box>
@@ -173,7 +212,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             menu; a narrow header keeps only the first inline. */}
         {actions && actions.length > 0 && (
           <Box className="flex items-center gap-2 shrink-0">
-            {actions.slice(0, MAX_VISIBLE_ACTIONS).map((action, idx) => (
+            {labelled.slice(0, MAX_VISIBLE_ACTIONS).map((action, idx) => (
               <Button
                 key={`action-${idx}`}
                 data-event={action.event}
@@ -188,7 +227,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 {action.label}
               </Button>
             ))}
-            {actions.length > 1 && (
+            {labelled.length > 1 && (
               <Box className="sm:hidden">
                 <Menu
                   position="bottom-end"
@@ -197,7 +236,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                       <Icon name="more-horizontal" size="sm" />
                     </Button>
                   }
-                  items={actions.slice(1).map((action) => ({
+                  items={labelled.slice(1).map((action) => ({
                     label: action.label,
                     icon: action.icon,
                     disabled: action.disabled || isLoading,
@@ -207,7 +246,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 />
               </Box>
             )}
-            {actions.length > MAX_VISIBLE_ACTIONS && (
+            {labelled.length > MAX_VISIBLE_ACTIONS && (
               <Box className="hidden sm:block">
                 <Menu
                   position="bottom-end"
@@ -216,7 +255,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                       <Icon name="more-horizontal" size="sm" />
                     </Button>
                   }
-                  items={actions.slice(MAX_VISIBLE_ACTIONS).map((action) => ({
+                  items={labelled.slice(MAX_VISIBLE_ACTIONS).map((action) => ({
                     label: action.label,
                     icon: action.icon,
                     disabled: action.disabled || isLoading,
@@ -226,6 +265,26 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 />
               </Box>
             )}
+            {pinned.map((action, idx) => (
+              <Button
+                key={`pinned-${idx}`}
+                variant={action.variant || "ghost"}
+                size="sm"
+                data-event={action.event}
+                data-testid={action.event ? actionTestId(action.event) : undefined}
+                aria-label={action.label}
+                title={action.label}
+                onClick={createActionHandler(action)}
+                isLoading={action.loading || isLoading}
+                disabled={action.disabled}
+              >
+                {action.image
+                  ? <Image src={action.image} alt="" fit="contain" className="h-5 w-5" />
+                  : action.icon
+                    ? (typeof action.icon === "string" ? <Icon name={action.icon} size="sm" /> : <Icon icon={action.icon} size="sm" />)
+                    : null}
+              </Button>
+            ))}
           </Box>
         )}
       </Box>

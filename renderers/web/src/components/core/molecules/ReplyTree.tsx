@@ -250,7 +250,7 @@ const ReplyTreeNode: React.FC<ReplyTreeNodeProps> = ({
                             iconRight="chevron-right"
                             className={cn(
                                 "self-start gap-1 px-0 h-auto",
-                                "text-sm text-primary hover:underline hover:bg-transparent",
+                                "text-sm text-link hover:underline hover:bg-transparent",
                             )}
                         >
                             {t('replyTree.continueThread')}

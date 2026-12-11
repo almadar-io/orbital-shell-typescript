@@ -216,6 +216,8 @@ export interface OrbitalSchema {
   locales?: string[];
   /** `formatLocale: "sl-SI"` — the language-region tag whose rules the app's dates, times and numbers follow; absent, they follow the UI locale. */
   formatLocale?: string;
+  /** `currency: "EUR"` — the ISO 4217 currency of the app's money values; `format: currency` renders in it. Absent, money shows no currency symbol. */
+  currency?: string;
   /** `signUp: true` — the web sign-in page offers creating an account; absent or false, it is sign-in only. */
   signUp?: boolean;
   /** The program's messages, written by resolution and never authored: the program carries its own text wherever it is opened. */

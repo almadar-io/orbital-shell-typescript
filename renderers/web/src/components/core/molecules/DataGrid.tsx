@@ -13,7 +13,8 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React, { useCallback, useEffect, useState } from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName } from '@almadar/core';
+import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName, AssetUrl } from '@almadar/core';
+import { Image } from '../../../core';
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
@@ -52,7 +53,7 @@ import { InfiniteScrollSentinel } from '../../../core';
 import { Menu } from './Menu';
 import { useDataDnd, type DataDndProps } from './useDataDnd';
 import type { DisplayField, UiError } from '../../../core';
-import { badgeVariantFor, titleFieldOf, titleHeadingOf, valueLabelFor } from '../../../lib/displayField';
+import { badgeVariantFor, emptyTextFor, isNegativeTone, titleFieldOf, titleHeadingOf, valueLabelFor } from '../../../lib/displayField';
 import { Checkbox } from '../../../core';
 
 // ── Field Definition ─────────────────────────────────────────────────
@@ -72,6 +73,8 @@ export interface DataGridItemAction {
   navigatesTo?: RowActionRoute;
   /** Lucide icon name or component */
   icon?: IconInput;
+  /** A picture drawn in place of the icon (a brand mark). */
+  image?: AssetUrl;
   /** Button variant */
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   /** Per-row condition, authored as `(fn row <bool>)`: the row's button is drawn only when it returns true. Omit = always shown. */
@@ -480,8 +483,8 @@ export function DataGrid({
         {...(scrollX ? { role: 'region', tabIndex: 0, 'aria-label': t('aria.scrollableBoard') } : {})}
         className={cn(
           asRows
-            ? cn('flex flex-col divide-y divide-border', contentSurface.className && cn(contentSurface.className, 'overflow-hidden'))
-            : cn('grid', gapStyles[gap], scrollX ? cn('grid-flow-col overflow-x-auto snap-x snap-mandatory [&>*]:snap-start pb-2', fills && 'items-start [&>*]:max-h-full [&>*]:min-h-0 [&>*]:flex [&>*]:flex-col') : colsClass, lookStyles[look]),
+            ? cn('flex flex-col divide-y divide-border', cn('overflow-x-auto max-w-full', contentSurface.className))
+            : cn('grid max-w-full min-w-0', gapStyles[gap], scrollX ? cn('grid-flow-col overflow-x-auto snap-x snap-mandatory [&>*]:snap-start pb-2', fills && 'items-start [&>*]:max-h-full [&>*]:min-h-0 [&>*]:flex [&>*]:flex-col') : colsClass, lookStyles[look]),
           className,
         )}
         style={
@@ -562,7 +565,9 @@ export function DataGrid({
                           data-testid={action.event ? actionTestId(action.event) : undefined}
                           data-row-id={String(itemData.id)}
                         >
-                          {action.icon && renderIconInput(action.icon, { size: 'xs', className: 'mr-1' })}
+                          {action.image
+                            ? <Image src={action.image} alt="" fit="contain" className="h-4 w-4 mr-1" />
+                            : action.icon && renderIconInput(action.icon, { size: 'xs', className: 'mr-1' })}
                           {action.label}
                         </Button>
                       ))}
@@ -610,9 +615,10 @@ export function DataGrid({
             <HStack gap="md" className="flex-wrap gap-y-1">
               {bodyFields.filter((f) => (f.variant !== 'caption' || f.format === 'boolean') && f.variant !== 'progress').map((field) => {
                 const value = getNestedValue(itemData, field.name);
-                if (value === undefined || value === null || value === '') return null;
+                const emptyText = emptyTextFor(value, field);
+                if (emptyText === undefined && (value === undefined || value === null || value === '')) return null;
 
-                if (field.format === 'boolean') {
+                if (field.format === 'boolean' && emptyText === undefined) {
                   return (
                     <HStack key={field.name} gap="xs" className="items-center">
                       {field.icon && renderIconInput(field.icon, { size: 'xs', className: 'text-muted-foreground' })}
@@ -635,8 +641,8 @@ export function DataGrid({
                     <Typography variant="caption" color="secondary" className={field.icon ? "sr-only" : undefined}>
                       {(field.label ?? fieldLabel(field.name)) + ':'}
                     </Typography>
-                    <Typography variant="small" color="secondary">
-                      {resolveRelationCellDisplay(value as FieldValue, relationsData?.[field.name]) ?? formatValue(value, field.format, fmt)}
+                    <Typography variant="small" color="secondary" className={cn(isNegativeTone(value, field) && 'text-error', field.format !== undefined && ['number', 'currency', 'percent'].includes(field.format) && 'tabular-nums')}>
+                      {emptyText ?? resolveRelationCellDisplay(value as FieldValue, relationsData?.[field.name]) ?? formatValue(value, field.format, fmt)}
                     </Typography>
                   </HStack>
                 );
@@ -791,9 +797,11 @@ export function DataGrid({
                         data-row-id={String(itemData.id)}
                         aria-label={action.label}
                         title={action.label}
-                        className={cn(action.icon && 'px-2')}
+                        className={cn((action.icon || action.image) && 'px-2')}
                       >
-                        {action.icon
+                        {action.image
+                          ? <Image src={action.image} alt="" fit="contain" className="h-4 w-4" />
+                          : action.icon
                           ? renderIconInput(action.icon, { size: 'xs' })
                           : action.label}
                       </Button>
@@ -809,6 +817,8 @@ export function DataGrid({
                         items={rowAct.menu.map((action) => ({
                           label: action.label,
                           icon: action.icon,
+                          image: action.image,
+                          image: action.image,
                           variant: action.variant === 'danger' ? ('danger' as const) : ('default' as const),
                           onClick: () => fireAction(action, itemData),
                         }))}

@@ -17,8 +17,12 @@ import { Button } from '../../../core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
+import { Menu } from './Menu';
 
 import { domPassthrough } from '../../../core';
+/** Tabs drawn in a horizontal strip before the rest go under the "More" menu. */
+export const MAX_VISIBLE_TABS = 5;
+
 export interface TabItem {
   /**
    * Tab ID. Optional — schema-driven callers may pass `value` instead;
@@ -114,6 +118,15 @@ export const Tabs: React.FC<TabsProps> = ({
     defaultActiveTab || initialActive || safeItems[0]?.id || ''
   );
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : internalActiveTab;
+  // The active tab always stays visible: when it sits past the cap it takes the last visible slot.
+  const capped = orientation === 'horizontal' && safeItems.length > MAX_VISIBLE_TABS;
+  const activeIndex = safeItems.findIndex((item) => item.id === activeTab);
+  const shown: NormalizedTabItem[] = !capped
+    ? safeItems
+    : activeIndex >= MAX_VISIBLE_TABS
+      ? [...safeItems.slice(0, MAX_VISIBLE_TABS - 1), safeItems[activeIndex]]
+      : safeItems.slice(0, MAX_VISIBLE_TABS);
+  const moreItems = capped ? safeItems.filter((item) => !shown.includes(item)) : [];
   const tabRefs = useRef<Record<string, HTMLElement | null>>({});
   const uid = useId();
   const tabId = (id: string) => `${uid}-tab-${id}`;
@@ -169,12 +182,12 @@ export const Tabs: React.FC<TabsProps> = ({
     // they don't fight the page's own horizontal scrolling/focus.
     const prevKey = orientation === 'vertical' ? 'ArrowUp' : 'ArrowLeft';
     const nextKey = orientation === 'vertical' ? 'ArrowDown' : 'ArrowRight';
-    const enabled = safeItems.filter((item) => !item.disabled);
+    const enabled = shown.filter((item) => !item.disabled);
     if (e.key === prevKey || e.key === nextKey) {
       e.preventDefault();
       const step = e.key === prevKey ? -1 : 1;
-      for (let i = 1; i <= safeItems.length; i++) {
-        const candidate = safeItems[(index + step * i + safeItems.length * i) % safeItems.length];
+      for (let i = 1; i <= shown.length; i++) {
+        const candidate = shown[(index + step * i + shown.length * i) % shown.length];
         if (!candidate.disabled) {
           focusTab(candidate);
           return;
@@ -238,7 +251,7 @@ export const Tabs: React.FC<TabsProps> = ({
         variant === 'underline' && orientation === 'vertical' && 'border-b-0'
       )}
     >
-      {safeItems.map((item, index) => {
+      {shown.map((item, index) => {
         const isActive = item.id === activeTab;
         const isDisabled = item.disabled;
 
@@ -296,7 +309,8 @@ export const Tabs: React.FC<TabsProps> = ({
   return (
     <Box {...domPassthrough(rest)} className={cn('w-full', orientation === 'vertical' && 'flex flex-row', className)}>
       {orientation === 'horizontal' ? (
-        <Box className="relative">
+        <Box className="flex items-stretch">
+        <Box className="relative flex-1 min-w-0">
           {tablist}
           {hidden.start && (
             <>
@@ -326,6 +340,27 @@ export const Tabs: React.FC<TabsProps> = ({
               />
             </>
           )}
+        </Box>
+        {moreItems.length > 0 && (
+          <Box className="flex shrink-0 items-center border-b-[length:var(--border-width)] border-border">
+            <Menu
+              position="bottom-end"
+              trigger={
+                <Button variant="ghost" size="sm" rightIcon="chevron-down" data-testid="tabs-more">
+                  {t('tabs.more')}
+                </Button>
+              }
+              items={moreItems.map((item) => ({
+                id: item.id,
+                label: item.label,
+                icon: item.icon,
+                badge: item.badge,
+                disabled: item.disabled,
+                onClick: () => handleTabChange(item.id, item.event),
+              }))}
+            />
+          </Box>
+        )}
         </Box>
       ) : tablist}
 

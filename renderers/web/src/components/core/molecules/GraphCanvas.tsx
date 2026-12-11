@@ -13,7 +13,8 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback, useMemo } from "react";
-import type { A11yProps, EventKey, EventEmit, EventPayload } from "@almadar/core";
+import type { A11yProps, AssetUrl, EventKey, EventEmit, EventPayload } from "@almadar/core";
+import { Image } from "../../../core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Card, Typography, Badge, Button, Box } from '../../../core';
@@ -85,6 +86,8 @@ export interface GraphNodeAction {
     label: string;
     event: EventKey;
     icon?: string;
+    /** A picture drawn before the label in place of the icon (a brand mark). */
+    image?: AssetUrl;
     variant?: "primary" | "secondary" | "ghost";
 }
 
@@ -176,12 +179,64 @@ type SimNode = GraphNode & {
 
 /** Offscreen 2D context reused to measure label widths (matches the rendered label font). */
 let labelMeasureCtx: CanvasRenderingContext2D | null = null;
-function measureLabelWidth(text: string, fontFamily = "system-ui"): number {
-    if (typeof document === "undefined") return text.length * 6;
+function measureLabelWidth(text: string, font: string, px: number): number {
+    if (typeof document === "undefined") return text.length * px * 0.55;
     if (!labelMeasureCtx) labelMeasureCtx = document.createElement("canvas").getContext("2d");
-    if (!labelMeasureCtx) return text.length * 6;
-    labelMeasureCtx.font = `12px ${fontFamily}`;
+    if (!labelMeasureCtx) return text.length * px * 0.55;
+    labelMeasureCtx.font = font;
     return labelMeasureCtx.measureText(text).width + 4;
+}
+
+/** A label's gap below its circle and its line height, as the layout reserves them. */
+const FIT_LABEL_GAP = 12;
+const FIT_LABEL_H = 16;
+/** A zoomed-out label grows back toward reading size only this far, so a dense graph's labels do not pile onto each other. */
+const MAX_LABEL_SCALE = 1.5;
+/** The fit zooms a bunched graph in to fill its view, at most this far. */
+const MAX_FIT_ZOOM = 2;
+
+/** The zoom and offset that fit every node (and its label) centred in a view of the given size, zooming in at most MAX_FIT_ZOOM. */
+export function fitView(
+    nodes: ReadonlyArray<{ x?: number; y?: number; size?: number; labelW?: number }>,
+    viewW: number,
+    viewH: number,
+    showLabels: boolean,
+): { zoom: number; offset: { x: number; y: number } } {
+    if (nodes.length === 0) return { zoom: 1, offset: { x: 0, y: 0 } };
+    const fitPad = Math.min(40, viewW * 0.06);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const node of nodes) {
+        const x = node.x ?? 0;
+        const y = node.y ?? 0;
+        const r = node.size || 8;
+        const lw = showLabels ? (node.labelW ?? 0) : 0;
+        minX = Math.min(minX, x - r, x - lw / 2);
+        minY = Math.min(minY, y - r);
+        maxX = Math.max(maxX, x + r, x + lw / 2);
+        maxY = Math.max(maxY, y + r + (showLabels ? FIT_LABEL_GAP + FIT_LABEL_H : 0));
+    }
+    const contentW = Math.max(1, maxX - minX);
+    const contentH = Math.max(1, maxY - minY);
+    const zoom = Math.min(MAX_FIT_ZOOM, (viewW - fitPad * 2) / contentW, (viewH - fitPad * 2) / contentH);
+    return {
+        zoom,
+        offset: { x: (viewW - contentW * zoom) / 2 - minX * zoom, y: (viewH - contentH * zoom) / 2 - minY * zoom },
+    };
+}
+
+/** How much a label is scaled against the view so a zoomed-out fit keeps it at reading size. */
+/** How much larger the virtual layout space is than the view, for a graph of this many nodes. */
+function layoutScaleFor(count: number): number {
+    return Math.max(1, Math.min(3, Math.sqrt(count / 12)));
+}
+
+/** The scale at which the layout reserves each label's box: the size it is drawn at once the layout is fitted back into view. */
+export function labelReserve(count: number): number {
+    return Math.min(layoutScaleFor(count), MAX_LABEL_SCALE);
+}
+
+export function labelScale(zoom: number): number {
+    return zoom < 1 ? Math.min(1 / zoom, MAX_LABEL_SCALE) : 1 / zoom;
 }
 
 function getGroupColor(group: string | undefined, groups: string[]): string {
@@ -288,6 +343,8 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     const [zoom, setZoom] = useState(1);
     const [offset, setOffset] = useState({ x: 0, y: 0 });
     // Mirror zoom/offset into refs so gesture handlers read current values without stale closures.
+    // Set once the person zooms or pans, so a resize no longer refits over their view.
+    const userMovedRef = useRef(false);
     const zoomRef = useRef(zoom);
     zoomRef.current = zoom;
     const offsetRef = useRef(offset);
@@ -297,7 +354,9 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     const laidOutRef = useRef(false);
     const [, forceUpdate] = useState(0);
     // Logical drawing width in CSS px (the canvas backing store is this × devicePixelRatio for crisp text).
-    const [logicalW, setLogicalW] = useState(800);
+    // 0 until the canvas is measured, so the first layout uses the real width (hosts without ResizeObserver keep 800).
+    const [logicalW, setLogicalW] = useState(typeof ResizeObserver === "undefined" ? 800 : 0);
+    const measured = logicalW > 0;
     // Ambient pulse for proposed (uncommitted) nodes — a rAF phase, advanced only while any is visible.
     const hasProposed = useMemo(() => propNodes.some(n => n.mark?.kind === 'proposed'), [propNodes]);
     const [pulseTick, setPulseTick] = useState(0);
@@ -403,17 +462,17 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     // Initialize node positions
     useEffect(() => {
         const canvas = canvasRef.current;
-        if (!canvas || propNodes.length === 0) return;
+        if (!canvas || propNodes.length === 0 || !measured) return;
 
         const viewW = logicalW;
         const viewH = height;
         // Virtual canvas: dense graphs (45 nodes + labels) need far more room than the visible
         // card. Lay out in a larger virtual space, then auto-fit the result back into view.
-        const layoutScale = Math.max(1, Math.min(3, Math.sqrt(propNodes.length / 12)));
+        const layoutScale = layoutScaleFor(propNodes.length);
         const w = viewW * layoutScale;
         const h = viewH * layoutScale;
         // Theme font the labels render in — used to size the collision boxes so they match the text on screen.
-        const labelFont = canvasTheme ? canvasTheme.faces[canvasTheme.label.font] : "system-ui";
+        const labelFace = canvasTheme ? themeLabelFont(canvasTheme, { textSize: "sm" }) : { font: "14px system-ui", px: 14 };
         const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
         // Preserve settled positions across data changes so the graph doesn't re-explode
@@ -463,12 +522,13 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
 
         if (layout === "force") {
             if (fullRelayout) {
-                const LABEL_GAP = 12; // label sits below the circle (matches render)
-                const LABEL_H = 16; // one line of 12px text
+                const reserve = labelReserve(propNodes.length);
+                const LABEL_GAP = 14 * reserve; // label sits below the circle (matches render)
+                const LABEL_H = (labelFace.px + 4) * reserve; // one line of the rendered label font
 
-                // Cache each node's TRUNCATED label width so the collide radius and the
-                // rectangle cleanup keep rendered text from overlapping.
-                for (const n of simNodes) n.labelW = showLabels && n.label ? measureLabelWidth(truncateLabel(n.label), labelFont) : 0;
+                // Cache each node's TRUNCATED label width, measured in the font the canvas draws
+                // it with, so the collide radius and the rectangle cleanup keep text from overlapping.
+                for (const n of simNodes) n.labelW = showLabels && n.label ? measureLabelWidth(canvasTheme ? labelText(canvasTheme, truncateLabel(n.label)) : truncateLabel(n.label), labelFace.font, labelFace.px) * reserve : 0;
 
                 // Per-group sector targets so same-group nodes form visible islands (deterministic,
                 // arranged on a ring). A single-cluster graph falls back to gentle global centering.
@@ -533,7 +593,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                         ? { axis: "x", depth: ox, sign: r1[0] + r1[2] < r2[0] + r2[2] ? 1 : -1 }
                         : { axis: "y", depth: oy, sign: r1[1] + r1[3] < r2[1] + r2[3] ? 1 : -1 };
                 };
-                for (let pass = 0; pass < 24; pass++) {
+                for (let pass = 0; pass < 64; pass++) {
                     let moved = false;
                     for (let i = 0; i < simNodes.length; i++) {
                         for (let j = i + 1; j < simNodes.length; j++) {
@@ -562,23 +622,11 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                     if (!moved) break;
                 }
 
-                // Auto-fit the virtual layout into the visible viewport so dense graphs don't
-                // appear cramped and the user sees the whole picture on first load.
-                const fitPad = 40;
-                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-                for (const node of nodesRef.current) {
-                    const r = node.size || 8;
-                    const lw = showLabels ? (node.labelW ?? 0) : 0;
-                    minX = Math.min(minX, node.x! - r, node.x! - lw / 2);
-                    minY = Math.min(minY, node.y! - r);
-                    maxX = Math.max(maxX, node.x! + r, node.x! + lw / 2);
-                    maxY = Math.max(maxY, node.y! + r + LABEL_GAP + LABEL_H);
-                }
-                const bboxW = Math.max(1, maxX - minX + fitPad * 2);
-                const bboxH = Math.max(1, maxY - minY + fitPad * 2);
-                const nextZoom = Math.min(1, viewW / bboxW, viewH / bboxH);
-                setZoom(nextZoom);
-                setOffset({ x: fitPad - minX * nextZoom, y: fitPad - minY * nextZoom });
+                // Auto-fit the virtual layout into the visible viewport so the whole picture shows on first load.
+                const fit = fitView(nodesRef.current, viewW, viewH, showLabels);
+                setZoom(fit.zoom);
+                setOffset(fit.offset);
+                userMovedRef.current = false;
 
                 laidOutRef.current = true;
             } else {
@@ -615,7 +663,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
         return () => {
             cancelAnimationFrame(animRef.current);
         };
-    }, [nodesKey, edgesKey, propSimilarity, layout, repulsion, linkDistance, nodeSpacing, showLabels, canvasMounted]);
+    }, [nodesKey, edgesKey, propSimilarity, layout, repulsion, linkDistance, nodeSpacing, showLabels, canvasMounted, measured]);
 
     // Render
     useEffect(() => {
@@ -774,7 +822,12 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 ctx.fillStyle = fgColor;
-                fillLabel(ctx, theme, displayLabel, node.x!, node.y! + radius + 14);
+                const ls = labelScale(zoom);
+                ctx.save();
+                ctx.translate(node.x!, node.y! + radius + 14 * ls);
+                ctx.scale(ls, ls);
+                fillLabel(ctx, theme, displayLabel, 0, 0);
+                ctx.restore();
             }
 
             // Merge-count badge (top-right) — click expands the cluster.
@@ -800,12 +853,22 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
         ctx.restore();
     });
 
-    const handleZoomIn = useCallback(() => setZoom((z) => Math.min(z * 1.2, 3)), []);
-    const handleZoomOut = useCallback(() => setZoom((z) => Math.max(z / 1.2, 0.3)), []);
+    const handleZoomIn = useCallback(() => { userMovedRef.current = true; setZoom((z) => Math.min(z * 1.2, 3)); }, []);
+    const handleZoomOut = useCallback(() => { userMovedRef.current = true; setZoom((z) => Math.max(z / 1.2, 0.3)); }, []);
     const handleReset = useCallback(() => {
-        setZoom(1);
-        setOffset({ x: 0, y: 0 });
-    }, []);
+        const fit = fitView(nodesRef.current, logicalW, height, showLabels);
+        userMovedRef.current = false;
+        setZoom(fit.zoom);
+        setOffset(fit.offset);
+    }, [logicalW, height, showLabels]);
+
+    // The first layout may run before the canvas knows its real width: refit on resize until the person moves the view.
+    useEffect(() => {
+        if (!laidOutRef.current || userMovedRef.current) return;
+        const fit = fitView(nodesRef.current, logicalW, height, showLabels);
+        setZoom(fit.zoom);
+        setOffset(fit.offset);
+    }, [logicalW, height, showLabels]);
 
     // Zoom by `factor` keeping the canvas point (cx,cy) fixed. Shared by wheel + pinch
     // (via useCanvasGestures). Refs avoid stale zoom/offset inside the gesture callbacks.
@@ -814,6 +877,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
         const oldZoom = zoomRef.current;
         const newZoom = Math.max(0.3, Math.min(3, oldZoom * factor));
         if (newZoom === oldZoom) return;
+        userMovedRef.current = true;
         const o = offsetRef.current;
         setOffset({
             x: cx - (cx - o.x) * (newZoom / oldZoom),
@@ -824,6 +888,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
 
     const applyPanDelta = useCallback((dx: number, dy: number) => {
         if (!interactive) return;
+        userMovedRef.current = true;
         setOffset((o) => ({ x: o.x + dx, y: o.y + dy }));
     }, [interactive]);
 
@@ -1016,15 +1081,15 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     }
 
     return (
-        <Card className={cn("overflow-hidden", className)}>
+        <Card padding="none" className={cn("overflow-hidden", className)}>
             <VStack gap="none">
-                {/* Header */}
-                {(title || (actions && actions.length > 0) || interactive) && (
+                {(title || (actions && actions.length > 0)) && (
                     <HStack
                         gap="sm"
                         align="center"
                         justify="between"
                         className="px-4 py-2 border-b border-border"
+                        data-graph-header
                     >
                         {title && (
                             <Typography variant="h6">
@@ -1032,13 +1097,6 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                             </Typography>
                         )}
                         <HStack gap="xs" align="center">
-                            {interactive && (
-                                <>
-                                    <Button variant="ghost" size="sm" icon={ZoomOut} onClick={handleZoomOut} aria-label={t('avl.zoomOut')} />
-                                    <Button variant="ghost" size="sm" icon={ZoomIn} onClick={handleZoomIn} aria-label={t('avl.zoomIn')} />
-                                    <Button variant="ghost" size="sm" icon={RotateCcw} onClick={handleReset} aria-label={t('common.reset')} />
-                                </>
-                            )}
                             {actions?.map((action, idx) => (
                                 <Badge
                                     key={idx}
@@ -1054,10 +1112,17 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                 )}
 
                 {/* Canvas — necessary for performant graph rendering */}
-                <Box className="relative w-full bg-background">
+                <Box className="relative w-full bg-background" data-graph-stage>
+                    {interactive && (
+                        <HStack gap="none" align="center" className="absolute bottom-2 end-2 z-10 rounded-container border-[length:var(--border-width)] border-border bg-card/90 backdrop-blur-sm shadow-elevation-popover p-0.5">
+                            <Button variant="ghost" size="sm" icon={ZoomOut} onClick={handleZoomOut} aria-label={t('avl.zoomOut')} />
+                            <Button variant="ghost" size="sm" icon={ZoomIn} onClick={handleZoomIn} aria-label={t('avl.zoomIn')} />
+                            <Button variant="ghost" size="sm" icon={RotateCcw} onClick={handleReset} aria-label={t('common.reset')} />
+                        </HStack>
+                    )}
                     <canvas
                         ref={canvasRef}
-                        width={Math.round(logicalW * ((typeof window !== "undefined" && window.devicePixelRatio) || 1))}
+                        width={Math.round(Math.max(1, logicalW) * ((typeof window !== "undefined" && window.devicePixelRatio) || 1))}
                         height={Math.round(height * ((typeof window !== "undefined" && window.devicePixelRatio) || 1))}
                         className="w-full cursor-grab active:cursor-grabbing touch-none"
                         style={{ height }}
@@ -1090,9 +1155,10 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                                         key={action.event}
                                         size="sm"
                                         variant={action.variant ?? "ghost"}
-                                        icon={action.icon}
+                                        icon={action.image ? undefined : action.icon}
                                         onClick={() => eventBus.emit(`UI:${action.event}`, { id: selectedNode.id })}
                                     >
+                                        {action.image && <Image src={action.image} alt="" fit="contain" className="h-4 w-4 me-1 inline-block" />}
                                         {action.label}
                                     </Button>
                                 ))}

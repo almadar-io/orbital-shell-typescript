@@ -193,8 +193,10 @@ describe('SegmentRenderer segments + shared annotation', () => {
     expect(screen.getByText('What do you know?')).toBeInTheDocument();
     expect(screen.getByText('Intro text about gravity.')).toBeInTheDocument();
     expect(screen.getByText('Compute g?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /skip/i }));
-    expect(act1).toHaveBeenCalledWith(expect.objectContaining({ payload: { response: '' } }));
+    const activation = screen.getByRole('textbox', { name: /activation|before|know/i });
+    fireEvent.change(activation, { target: { value: 'It pulls things down.' } });
+    fireEvent.blur(activation);
+    expect(act1).toHaveBeenCalledWith(expect.objectContaining({ payload: { response: 'It pulls things down.' } }));
     fireEvent.click(screen.getByRole('button', { name: /reveal/i }));
     expect(bloom).toHaveBeenCalledWith(expect.objectContaining({ payload: { index: 0, level: 'apply' } }));
   });

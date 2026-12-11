@@ -525,9 +525,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {/* Phone app bar names the app; it gives way to an open search. */}
               {isMobile && !searchOpen && (
-                <Typography variant="label" weight="medium" truncate className="flex-1 min-w-0 text-foreground">
-                  {appName}
-                </Typography>
+                <Link to="/" className="flex flex-1 min-w-0 items-center gap-2">
+                  {logo}
+                  <Typography variant="label" weight="medium" truncate className="min-w-0 text-foreground" as="span">
+                    {appName}
+                  </Typography>
+                </Link>
               )}
 
               {/* Drawer mode on a wide screen: the brand sits beside the menu button. */}
@@ -617,7 +620,15 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               )}
               {/* Without the built-in search, the header slot (an app's own search box) takes the free width. */}
               {!searchEnabled && (
-                <Box data-dashboard-header-slot className="flex-1 min-w-0 flex items-center gap-2 [&>:first-child]:flex-1 [&>:first-child]:min-w-0">
+                <Box
+                  data-dashboard-header-slot
+                  className={cn(
+                    "flex-1 min-w-0 flex items-center gap-2",
+                    isMobile
+                      ? "justify-end"
+                      : "[&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>:first-child]:max-w-xl [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0 [&>.slot-content:first-child>*]:max-w-xl",
+                  )}
+                >
                   {headerActions}
                 </Box>
               )}

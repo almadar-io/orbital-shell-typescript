@@ -72,12 +72,12 @@ export interface TableViewColumn {
   /** Render the cell value with the given font weight. */
   weight?: 'normal' | 'medium' | 'semibold';
   /** Value formatting hint. `badge` renders a status Badge. */
-  format?: 'badge' | 'date' | 'datetime' | 'currency' | 'number' | 'percent' | 'boolean';
+  format?: 'badge' | 'date' | 'datetime' | 'currency' | 'number' | 'percent' | 'boolean' | 'bar';
   /** Badge colour per exact value (for `format: 'badge'`); unmapped values are neutral. */
   colorMap?: Readonly<Record<string, BadgeColor>>;
   /** Display text per exact value (for `format: 'badge'`); unmapped values show as stored */
   labels?: Readonly<Record<string, string>>;
-  /** Lucide icon name per exact value (for `format: 'badge'`), shown inside the badge so status is never colour alone */
+  /** Lucide icon name per exact value: shown inside the badge (`format: 'badge'`), or before the text of any other cell, tinted by the value's `colorMap` entry, so status is never colour alone */
   iconMap?: Readonly<Record<string, string>>;
   /** ISO 4217 code a `format: 'currency'` cell is written in (e.g. `EUR`), stated by the program ahead of the host's default */
   currency?: string;
@@ -93,9 +93,38 @@ export interface TableViewColumn {
   keys?: readonly EntityFieldName[];
   /** Text between the joined `keys` values; empty when unset. */
   separator?: string;
+  /** What an empty cell shows. Defaults to "—" for number/currency/percent columns and to nothing for the rest. */
+  emptyValue?: string;
+  /** Also show `emptyValue` (or "—") when a numeric value is exactly zero, for columns where zero means "none" (a credit note). */
+  emptyOnZero?: boolean;
+  /** `negative` paints a numeric value red only when it is below zero. */
+  tone?: 'negative';
 }
 
 // ── Item Action Definition ───────────────────────────────────────────
+
+/** Narrow-width card layout: the primary column with its secondary under it, then one meta line. */
+export interface TableViewMobileCard {
+  /** Column key shown as the card title (it opens the row). */
+  primary: EntityFieldName;
+  /** Column key shown under the title. */
+  secondary?: EntityFieldName;
+  /** Column keys joined on one quiet line. */
+  meta?: readonly EntityFieldName[];
+}
+
+/** Container width under which `mobileCard` takes over from columns. */
+export const MOBILE_CARD_MAX_WIDTH = 480;
+
+const ICON_TONE: Record<string, string> = {
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-error',
+  error: 'text-error',
+  destructive: 'text-error',
+  info: 'text-info',
+  primary: 'text-primary',
+};
 
 export interface TableViewItemAction {
   /** Button label. */
@@ -191,6 +220,8 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
    *  compiled codegen; resolves stored foreign ids to display names for a
    *  column whose field is relation-typed. Same contract DetailPanel takes. */
   relationsData?: Record<string, readonly RelationOption[]>;
+  /** When the table's own container is narrower than 480px, rows draw as two-line cards (primary + secondary, one meta line) instead of columns. */
+  mobileCard?: TableViewMobileCard;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -222,6 +253,18 @@ function asFieldValue(v: ReturnType<typeof getNestedValue>): FieldValue | undefi
   return undefined;
 }
 
+const NUMERIC_FORMATS: ReadonlySet<string> = new Set(['number', 'currency', 'percent', 'bar']);
+const isNumericColumn = (col: TableViewColumn): boolean => col.format !== undefined && NUMERIC_FORMATS.has(col.format);
+/** Number-like columns right-align unless the column declares otherwise. */
+const columnAlign = (col: TableViewColumn): NonNullable<TableViewColumn['align']> => col.align ?? (isNumericColumn(col) ? 'right' : 'left');
+
+/** The column's empty-cell text when `raw` is empty, else undefined. */
+function emptyText(raw: FieldValue | undefined, col: TableViewColumn): string | undefined {
+  const empty = raw === undefined || raw === null || raw === '' || (col.emptyOnZero === true && raw === 0);
+  if (!empty) return undefined;
+  return col.emptyValue ?? (isNumericColumn(col) ? '—' : '');
+}
+
 const formatCell = (
   value: FieldValue | undefined,
   format: TableViewColumn['format'] | undefined,
@@ -239,6 +282,13 @@ const formatCell = (
 
 /** The format context a column writes under: its own stated currency, else the app's. */
 const colFmt = (fmt: FormatContext, currency: string | undefined): FormatContext => (currency === undefined ? fmt : { ...fmt, currency });
+
+const displayCell = (
+  raw: FieldValue | undefined,
+  col: TableViewColumn,
+  relationOptions: readonly RelationOption[] | undefined,
+  fmt: FormatContext,
+): string => emptyText(raw, col) ?? formatCell(raw, col.format === 'bar' ? 'percent' : col.format, relationOptions, fmt);
 
 /** Ceiling on a measured column floor, so one prose column can't starve the rest. */
 const MAX_MEASURED_COL_CH = 32;
@@ -328,6 +378,7 @@ export function TableView({
   dndItemIdField,
   dndRoot,
   relationsData,
+  mobileCard,
   ...rest
 }: TableViewProps) {
   const eventBus = useEventBus();
@@ -335,6 +386,18 @@ export function TableView({
   const { t } = useTranslate();
   const fmt = useFormatContext();
   const [visibleCount, setVisibleCount] = React.useState(pageSize > 0 ? pageSize : Infinity);
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const [narrow, setNarrow] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!mobileCard || !el || typeof ResizeObserver === 'undefined') { setNarrow(false); return undefined; }
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? el.clientWidth;
+      setNarrow(width > 0 && width < MOBILE_CARD_MAX_WIDTH);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mobileCard]);
   const [localSelected, setLocalSelected] = React.useState<ReadonlySet<string>>(new Set());
 
   // Both `columns`/`fields` and `itemActions` coerce to an array first: a
@@ -371,6 +434,7 @@ export function TableView({
   const hasMore = pageSize > 0 && visibleCount < ordered.length;
   const hasRenderProp = typeof children === 'function';
   const wide = layout === 'columns';
+  const cardMode = mobileCard !== undefined && narrow && !hasRenderProp;
   const idField = dndItemIdField ?? 'id';
 
   // `tableViewLog` was declared and never called, so every diagnosis of this
@@ -439,7 +503,7 @@ export function TableView({
   const colFloors = React.useMemo(
     () => colDefs.map((col) => {
       const longest = data.reduce((widest, row) => {
-        const cell = formatCell(cellRaw(row, col), col.format, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency));
+        const cell = displayCell(cellRaw(row, col), col, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency));
         return Math.max(widest, cell.length);
       }, columnLabel(col).length);
       // A badge wraps its text in padding, so the raw character count
@@ -502,7 +566,7 @@ export function TableView({
       role="row"
       style={{ gridTemplateColumns }}
       className={cn(
-        wide ? 'grid' : 'hidden @sm/table:grid',
+        cardMode ? 'hidden' : wide ? 'grid' : 'hidden @sm/table:grid',
         'items-center gap-3 sticky top-0 z-10',
         'bg-[color:var(--color-card)] bg-[image:linear-gradient(var(--color-surface-subtle),var(--color-surface-subtle))] border-b border-[var(--color-border)]',
         // No font size here: track floors are `ch`, resolved per row, so the
@@ -524,7 +588,7 @@ export function TableView({
             key={col.key}
             role="columnheader"
             aria-sort={col.sortable && sortEvent ? (active ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
-            className={cn('flex items-center min-w-0', alignClass[col.align ?? 'left'])}
+            className={cn('flex items-center min-w-0', alignClass[columnAlign(col)])}
           >
             <Box
               {...pressableProps(col.sortable && sortEvent ? () => handleSort(col) : undefined)}
@@ -567,10 +631,10 @@ export function TableView({
         aria-busy={isRowPending(id) || undefined}
         aria-selected={selectable ? selected.has(id) : undefined}
         onClick={onOpen}
-        style={!hasRenderProp ? { gridTemplateColumns } : undefined}
+        style={!hasRenderProp && !cardMode ? { gridTemplateColumns } : undefined}
         className={cn(
           'group relative transition-colors duration-fast',
-          hasRenderProp ? 'flex items-center gap-3' : wide ? 'grid items-center gap-3' : 'flex flex-col gap-1 @sm/table:grid @sm/table:items-center @sm/table:gap-3',
+          hasRenderProp ? 'flex items-center gap-3' : cardMode ? 'flex flex-col gap-1' : wide ? 'grid items-center gap-3' : 'flex flex-col gap-1 @sm/table:grid @sm/table:items-center @sm/table:gap-3',
           rowClickEvent && 'cursor-pointer',
           lk.rowPad,
           lk.divider && 'border-b border-[var(--color-border)]',
@@ -593,7 +657,22 @@ export function TableView({
             />
           </Box>
         )}
-        {hasRenderProp ? (
+        {cardMode && mobileCard ? (() => {
+          const byKey = (k: EntityFieldName) => colDefs.find((c) => c.key === k);
+          const text = (col: TableViewColumn): string => displayCell(cellRaw(row, col), col, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency));
+          const primaryCol = byKey(mobileCard.primary);
+          const secondaryCol = mobileCard.secondary !== undefined ? byKey(mobileCard.secondary) : undefined;
+          const metaText = (mobileCard.meta ?? []).map(byKey).filter((c): c is TableViewColumn => c !== undefined).map(text).filter((v) => v !== '').join(' · ');
+          return (
+            <Box role="cell" data-mobile-card className={cn('flex flex-col gap-0.5 min-w-0', hasActions && 'pr-10')}>
+              {primaryCol && (onOpen
+                ? <Box {...rowOpenControlProps(true)} className={cn('min-w-0 font-medium truncate', STRETCHED_CONTROL)}>{text(primaryCol)}</Box>
+                : <span className="min-w-0 font-medium truncate">{text(primaryCol)}</span>)}
+              {secondaryCol && <span className="min-w-0 truncate text-sm text-muted-foreground">{text(secondaryCol)}</span>}
+              {metaText !== '' && <span className="min-w-0 truncate text-xs text-muted-foreground">{metaText}</span>}
+            </Box>
+          );
+        })() : hasRenderProp ? (
           <Box role="cell" className="relative flex-1 min-w-0">
             {onOpen && (
               <Box
@@ -622,7 +701,8 @@ export function TableView({
               'flex items-center min-w-0 gap-3',
               wide ? (isTitle ? 'font-medium' : '') : (isTitle ? 'font-medium @sm/table:font-[inherit]' : 'justify-between'),
               !wide && isTitle && hasActions && 'pr-10 @sm/table:pr-0',
-              (wide ? alignClassWide : alignClass)[col.align ?? 'left'],
+              (wide ? alignClassWide : alignClass)[columnAlign(col)],
+              isNumericColumn(col) && 'tabular-nums',
               weightClass[col.weight ?? 'normal'],
               col.className,
             );
@@ -642,10 +722,29 @@ export function TableView({
                 </Box>
               );
             }
+            const iconName = raw != null && raw !== '' ? col.iconMap?.[String(raw)] : undefined;
+            const iconTone = iconName !== undefined ? ICON_TONE[badgeVariantFor(String(raw), col.colorMap)] : undefined;
+            if (col.format === 'bar' && typeof raw === 'number') {
+              const pct = Math.min(100, Math.max(0, raw));
+              return (
+                <Box key={col.key} role="cell" className={cellBase}>
+                  {stackedLabel}
+                  {asControl(
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-1.5 w-16 shrink-0 overflow-hidden rounded-pill bg-[var(--color-surface-subtle)]">
+                        <span className="block h-full bg-primary" style={{ width: `${pct}%` }} />
+                      </span>
+                      <span className="tabular-nums">{displayCell(raw, col, undefined, colFmt(fmt, col.currency))}</span>
+                    </span>,
+                  )}
+                </Box>
+              );
+            }
             return (
               <Box key={col.key} role="cell" className={cellBase}>
                 {stackedLabel}
-                {asControl(<span className={cn(col.wrap ? 'whitespace-normal break-words' : 'block min-w-0 truncate', 'text-foreground')}>{formatCell(raw, col.format, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency))}</span>)}
+                {iconName !== undefined && <span data-testid="cell-icon" className={cn('shrink-0 inline-flex', iconTone)}><Icon name={iconName} size="xs" /></span>}
+                {asControl(<span className={cn(col.wrap ? 'whitespace-normal break-words' : 'block min-w-0 truncate', col.tone === 'negative' && typeof raw === 'number' && raw < 0 ? 'text-error' : 'text-foreground')}>{displayCell(raw, col, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency))}</span>)}
               </Box>
             );
           })
@@ -721,9 +820,10 @@ export function TableView({
 
   return contentSurface.provide(
     <Box
+      ref={rootRef}
       role="table"
       {...domPassthrough(rest)}
-      className={cn('@container/table w-full text-sm', contentSurface.className && cn(contentSurface.className, 'overflow-hidden'), className)}
+      className={cn('@container/table w-full text-sm', contentSurface.className && contentSurface.className, 'overflow-x-auto overflow-y-hidden max-w-full', className)}
     >
       {showHeader && header}
       {dnd.wrapContainer(statusNode ? (

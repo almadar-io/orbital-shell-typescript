@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-11T09:34:38.939Z",
+  "exportedAt": "2026-12-11T11:08:26.388Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -586,6 +586,24 @@
                   ]
                 }
               },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
+                ]
+              },
               "type": {
                 "types": [
                   "string"
@@ -960,7 +978,8 @@
                   "currency",
                   "number",
                   "percent",
-                  "boolean"
+                  "boolean",
+                  "bar"
                 ]
               },
               "colorMap": {
@@ -1049,6 +1068,24 @@
               "separator": {
                 "types": [
                   "string"
+                ]
+              },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
                 ]
               },
               "key": {
@@ -1180,6 +1217,24 @@
                     "string"
                   ]
                 }
+              },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
+                ]
               },
               "type": {
                 "types": [
@@ -1785,6 +1840,16 @@
                 "types": [
                   "icon",
                   "string"
+                ]
+              },
+              "image": {
+                "types": [
+                  "asset"
+                ]
+              },
+              "iconOnly": {
+                "types": [
+                  "boolean"
                 ]
               },
               "loading": {
@@ -2453,6 +2518,11 @@
                 "types": [
                   "string"
                 ]
+              },
+              "hideLabel": {
+                "types": [
+                  "boolean"
+                ]
               }
             }
           }
@@ -3062,6 +3132,11 @@
                     "hint": {
                       "types": [
                         "string"
+                      ]
+                    },
+                    "hideLabel": {
+                      "types": [
+                        "boolean"
                       ]
                     }
                   }
@@ -3726,6 +3801,11 @@
                 "types": [
                   "string"
                 ]
+              },
+              "hideLabel": {
+                "types": [
+                  "boolean"
+                ]
               }
             }
           }
@@ -4335,6 +4415,11 @@
                     "hint": {
                       "types": [
                         "string"
+                      ]
+                    },
+                    "hideLabel": {
+                      "types": [
+                        "boolean"
                       ]
                     }
                   }
@@ -5403,6 +5488,33 @@
             "string"
           ],
           "description": "Text of the chip or option that clears a select filter (for example \"All · 6\"); empty keeps the localized \"All\""
+        },
+        "selections": {
+          "types": [
+            "array"
+          ],
+          "description": "The values currently applied, one entry per field (std-filter `selections`); the bar follows it, so a re-mounted bar still shows the applied value",
+          "items": {
+            "types": [
+              "object"
+            ],
+            "properties": {
+              "field": {
+                "types": [
+                  "string"
+                ]
+              },
+              "value": {
+                "types": [
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "field",
+              "value"
+            ]
+          }
         },
         "enter": {
           "types": [
@@ -21133,6 +21245,11 @@
                   "string"
                 ]
               },
+              "image": {
+                "types": [
+                  "asset"
+                ]
+              },
               "badge": {
                 "types": [
                   "string",
@@ -26939,7 +27056,7 @@
           "types": [
             "string"
           ],
-          "description": "Optional label shown via `aria-label` (visually hidden in single-action mode; rendered as a tooltip beside expanded actions in multi-action mode)."
+          "description": "Optional label. Single-action mode: an extended button showing the label beside the icon from the `sm` width up (below it the button stays a compact icon whose label is the tooltip and `aria-label`; an `image` button keeps it as tooltip and `aria-label` only). Multi-action mode: a tooltip beside each expanded action."
         },
         "position": {
           "types": [
@@ -27277,6 +27394,12 @@
             "string"
           ],
           "description": "hint prop"
+        },
+        "hideLabel": {
+          "types": [
+            "boolean"
+          ],
+          "description": "The label names the field for assistive technology only; the page's heading already asks the question."
         },
         "className": {
           "types": [
@@ -35512,6 +35635,11 @@
                       "types": [
                         "string"
                       ]
+                    },
+                    "dashed": {
+                      "types": [
+                        "boolean"
+                      ]
                     }
                   },
                   "required": [
@@ -35560,6 +35688,11 @@
               "color": {
                 "types": [
                   "string"
+                ]
+              },
+              "dashed": {
+                "types": [
+                  "boolean"
                 ]
               }
             },
@@ -35631,6 +35764,28 @@
           ],
           "description": "Show values on chart",
           "default": false
+        },
+        "referenceLine": {
+          "types": [
+            "object"
+          ],
+          "description": "A target line drawn across bar charts at `value`, captioned with `label` (ignored by a normalised stack).",
+          "properties": {
+            "value": {
+              "types": [
+                "number"
+              ]
+            },
+            "label": {
+              "types": [
+                "string"
+              ]
+            }
+          },
+          "propertyRequired": [
+            "value",
+            "label"
+          ]
         },
         "stack": {
           "types": [
@@ -39501,6 +39656,11 @@
               "icon": {
                 "types": [
                   "string"
+                ]
+              },
+              "image": {
+                "types": [
+                  "asset"
                 ]
               },
               "variant": {
@@ -46267,6 +46427,13 @@
           ],
           "default": "week"
         },
+        "hideMonthHeading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Hide the per-month heading in the month grids, for a caller whose toolbar already shows the period title. Defaults to false, so other callers keep the heading.",
+          "default": false
+        },
         "enter": {
           "types": [
             "string"
@@ -49092,6 +49259,24 @@
                     "string"
                   ]
                 }
+              },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
+                ]
               }
             },
             "required": [
@@ -49200,6 +49385,24 @@
                     "string"
                   ]
                 }
+              },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
+                ]
               }
             },
             "required": [
@@ -49239,6 +49442,11 @@
                 "types": [
                   "icon",
                   "string"
+                ]
+              },
+              "image": {
+                "types": [
+                  "asset"
                 ]
               },
               "variant": {
@@ -50090,6 +50298,24 @@
                   ]
                 }
               },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
+                ]
+              },
               "hrefField": {
                 "types": [
                   "string"
@@ -50203,6 +50429,24 @@
                   ]
                 }
               },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
+                ]
+              },
               "hrefField": {
                 "types": [
                   "string"
@@ -50241,6 +50485,16 @@
                 "types": [
                   "icon",
                   "string"
+                ]
+              },
+              "image": {
+                "types": [
+                  "asset"
+                ]
+              },
+              "iconOnly": {
+                "types": [
+                  "boolean"
                 ]
               },
               "variant": {
@@ -87985,7 +88239,8 @@
                   "currency",
                   "number",
                   "percent",
-                  "boolean"
+                  "boolean",
+                  "bar"
                 ]
               },
               "colorMap": {
@@ -88074,6 +88329,24 @@
               "separator": {
                 "types": [
                   "string"
+                ]
+              },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
                 ]
               }
             },
@@ -88155,7 +88428,8 @@
                   "currency",
                   "number",
                   "percent",
-                  "boolean"
+                  "boolean",
+                  "bar"
                 ]
               },
               "colorMap": {
@@ -88244,6 +88518,24 @@
               "separator": {
                 "types": [
                   "string"
+                ]
+              },
+              "emptyValue": {
+                "types": [
+                  "string"
+                ]
+              },
+              "emptyOnZero": {
+                "types": [
+                  "boolean"
+                ]
+              },
+              "tone": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "negative"
                 ]
               }
             },
@@ -88680,6 +88972,40 @@
               ]
             }
           }
+        },
+        "mobileCard": {
+          "types": [
+            "object"
+          ],
+          "description": "When the table's own container is narrower than 480px, rows draw as two-line cards (primary + secondary, one meta line) instead of columns.",
+          "properties": {
+            "primary": {
+              "types": [
+                "string"
+              ],
+              "kind": "field-ref"
+            },
+            "secondary": {
+              "types": [
+                "string"
+              ],
+              "kind": "field-ref"
+            },
+            "meta": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "string"
+                ],
+                "kind": "field-ref"
+              }
+            }
+          },
+          "propertyRequired": [
+            "primary"
+          ]
         },
         "enter": {
           "types": [

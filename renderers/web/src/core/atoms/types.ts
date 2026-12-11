@@ -111,4 +111,10 @@ export interface DisplayField {
   labels?: Readonly<Record<string, string>>;
   /** Icon per exact value (for `variant: 'badge'`), shown beside the text; unmapped values show no icon */
   iconMap?: Readonly<Record<string, string>>;
+  /** What an empty value shows. Defaults to "—" for number/currency/percent fields; other fields show nothing. */
+  emptyValue?: string;
+  /** Also show `emptyValue` (or "—") when a numeric value is exactly zero */
+  emptyOnZero?: boolean;
+  /** `negative` paints a numeric value red only when it is below zero */
+  tone?: 'negative';
 }
