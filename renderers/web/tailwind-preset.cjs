@@ -586,6 +586,8 @@ module.exports = {
         //   Avatar / Badge      → rounded-pill
         container: 'var(--radius-container, var(--radius-md))',
         interactive: 'var(--radius-interactive, var(--radius-md))',
+        // Multi-line field: never rounder than a card, so a pill theme keeps pill buttons, not a pill text box.
+        field: 'min(var(--radius-interactive, var(--radius-md)), var(--radius-container, var(--radius-md)))',
         pill: 'var(--radius-pill, var(--radius-full))',
       },
       borderWidth: {

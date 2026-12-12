@@ -221,7 +221,7 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
         >
           {image && <Image src={image} alt="" fit="contain" aria-hidden />}
           {resolvedAction.label && (
-            <Typography as="span" className={image ? "sr-only" : "max-sm:sr-only"}>{resolvedAction.label}</Typography>
+            <Typography as="span" color="inherit" className={image ? "sr-only" : "max-sm:sr-only"}>{resolvedAction.label}</Typography>
           )}
         </Button>
       </Box>

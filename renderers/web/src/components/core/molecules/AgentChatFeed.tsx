@@ -302,7 +302,7 @@ export function AgentChatFeed({ activities, emptyTitle, rawLlmPreferenceKey, idP
             data-testid="agent-chat-new-messages"
           >
             <Icon name="arrow-down" size="xs" />
-            <Typography variant="caption">{t('agentChat.newMessages')}</Typography>
+            <Typography variant="caption" color="inherit">{t('agentChat.newMessages')}</Typography>
           </Button>
         </Box>
       ) : null}
