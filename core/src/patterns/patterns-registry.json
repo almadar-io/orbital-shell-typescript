@@ -108896,6 +108896,12 @@
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
         },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
+        },
         "wheel": {
           "types": [
             "boolean"
@@ -109846,6 +109852,12 @@
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
         },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
+        },
         "wheel": {
           "types": [
             "boolean"
@@ -110248,6 +110260,12 @@
             "boolean"
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
+        },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
         },
         "wheel": {
           "types": [
@@ -110698,6 +110716,12 @@
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
         },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
+        },
         "wheel": {
           "types": [
             "boolean"
@@ -110842,6 +110866,11 @@
               "hit": {
                 "types": [
                   "boolean"
+                ]
+              },
+              "hitText": {
+                "types": [
+                  "string"
                 ]
               },
               "wheel": {
@@ -111760,6 +111789,12 @@
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
         },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
+        },
         "wheel": {
           "types": [
             "boolean"
@@ -111904,6 +111939,11 @@
               "hit": {
                 "types": [
                   "boolean"
+                ]
+              },
+              "hitText": {
+                "types": [
+                  "string"
                 ]
               },
               "wheel": {
@@ -112295,6 +112335,12 @@
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
         },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
+        },
         "wheel": {
           "types": [
             "boolean"
@@ -112439,6 +112485,11 @@
               "hit": {
                 "types": [
                   "boolean"
+                ]
+              },
+              "hitText": {
+                "types": [
+                  "string"
                 ]
               },
               "wheel": {
@@ -116757,6 +116808,12 @@
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
         },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
+        },
         "wheel": {
           "types": [
             "boolean"
@@ -117501,6 +117558,12 @@
             "boolean"
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
+        },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
         },
         "wheel": {
           "types": [
@@ -119586,6 +119649,12 @@
             "boolean"
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
+        },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
         },
         "wheel": {
           "types": [
@@ -123391,6 +123460,12 @@
             "boolean"
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
+        },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
         },
         "wheel": {
           "types": [
@@ -143459,6 +143534,12 @@
             "boolean"
           ],
           "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
+        },
+        "hitText": {
+          "types": [
+            "string"
+          ],
+          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
         },
         "wheel": {
           "types": [
