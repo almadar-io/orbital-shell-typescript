@@ -7,7 +7,7 @@
  * Selecting the row and restoring to it are separate controls.
  */
 import React, { useCallback } from 'react';
-import type { EventEmit, A11yProps } from '@almadar/core';
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -56,7 +56,7 @@ export interface CommitRowProps extends A11yProps {
   selectEvent?: EventEmit<{ sha: string }>;
   /** Emitted by the Restore button. Payload: { sha }. */
   restoreEvent?: EventEmit<{ sha: string }>;
-  className?: string;
+  className?: ClassString;
 }
 
 export const CommitRow: React.FC<CommitRowProps> = ({

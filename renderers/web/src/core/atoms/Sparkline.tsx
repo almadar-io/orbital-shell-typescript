@@ -6,7 +6,7 @@
  * include a trend visualization without compositing the whole card.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
 import { cn } from "../lib/cn";
@@ -33,7 +33,7 @@ export interface SparklineProps extends A11yProps {
   /** Fill the area under the line with the stroke color at low opacity. */
   fill?: boolean;
   /** Additional CSS classes. */
-  className?: string;
+  className?: ClassString;
 }
 
 const COLOR_VAR: Record<SparklineColor, string> = {

@@ -39,6 +39,7 @@ import { Button } from '../../../../core';
 import { HStack } from '../../../../core';
 import { Modal } from '../Modal';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import type { ClassString } from '@almadar/core';
 
 const log = createLogger('almadar:ui:mermaid-diagram');
 
@@ -46,7 +47,7 @@ export interface MermaidDiagramProps {
   /** Mermaid diagram source (the fenced ```mermaid block body) */
   code: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 type MermaidApi = typeof import('mermaid').default;

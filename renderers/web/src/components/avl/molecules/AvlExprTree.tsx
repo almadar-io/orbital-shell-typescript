@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlExprTreeNode {
   label: string;
@@ -10,7 +11,7 @@ export interface AvlExprTreeNode {
 
 export interface AvlExprTreeProps {
   expression: AvlExprTreeNode;
-  className?: string;
+  className?: ClassString;
   color?: string;
   animated?: boolean;
 }

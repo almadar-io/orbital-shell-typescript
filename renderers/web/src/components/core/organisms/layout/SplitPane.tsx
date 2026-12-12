@@ -8,7 +8,7 @@
  * Uses wireframe theme styling (high contrast, sharp edges).
  */
 import React, { useState, useRef, useCallback } from "react";
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../../core';
 import { domPassthrough } from '../../../../core';
 import { useMediaQuery, MOBILE_MEDIA_QUERY } from '../../../../core';
@@ -27,11 +27,11 @@ export interface SplitPaneProps extends Omit<React.AriaAttributes, keyof A11yPro
   /** Content for the right/bottom pane */
   right: React.ReactNode;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Class for left/top pane */
-  leftClassName?: string;
+  leftClassName?: ClassString;
   /** Class for right/bottom pane */
-  rightClassName?: string;
+  rightClassName?: ClassString;
   /** Called with the new ratio while dragging. Providing this makes `ratio`
    *  controlled — the rendered split always tracks the prop instead of
    *  internal state, mirroring a controlled input. Omit for uncontrolled

@@ -27,6 +27,7 @@ import {
   type CircuitNode,
   type NodeState,
 } from '../../../lib/avl-circuit-layout';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlCircuitProps {
   /** The Lisp code to draw (an `.orb` S-expression). */
@@ -39,7 +40,7 @@ export interface AvlCircuitProps {
   title?: string;
   /** Show the code line under the title. @default true */
   showCode?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 const MIN_SCALE = 0.85;

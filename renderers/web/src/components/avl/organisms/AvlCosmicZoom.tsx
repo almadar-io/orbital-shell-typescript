@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import type { OrbitalSchema } from '@almadar/core';
+import type { OrbitalSchema, ClassString } from '@almadar/core';
 import { FlowCanvas } from './FlowCanvas';
 import type { ZoomLevel } from '../../../lib/avl-zoom-state';
 
@@ -21,7 +21,7 @@ export interface AvlCosmicZoomProps {
   /** The orbital schema (parsed object or JSON string) */
   schema: OrbitalSchema | string;
   /** CSS class for the outer container */
-  className?: string;
+  className?: ClassString;
   /** Primary color for the visualization */
   color?: string;
   /** Enable animations (default: true) */

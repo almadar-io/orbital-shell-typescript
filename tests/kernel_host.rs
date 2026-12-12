@@ -95,14 +95,31 @@ const KERNEL_OUTPUT_DIGEST: u64 = 14_304_087_343_967_965_156;
 fn control_the_default_output_is_the_recorded_kernel_output() {
     let backend = TypeScriptBackend {
         browser_schema: Some(schema()),
+        theme_sheet: Some(oracle(&[])),
         ..TypeScriptBackend::default()
     };
     assert_eq!(digest(&backend), KERNEL_OUTPUT_DIGEST);
 }
 
+/// The sheet Rust's own generator paints for `declared`: the oracle the compile-time `std-theme-boot` sheet equals.
+fn oracle(declared: &[orbital_core_base::schema::ThemeDefinition]) -> orbital_core_base::theme::ThemeSheet {
+    let definitions = orbital_core_base::theme::program_themes(declared);
+    orbital_core_base::theme::ThemeSheet {
+        css: orbital_core_base::theme::program_themes_css(declared),
+        files: orbital_core_base::theme::theme_font_files(&definitions),
+        blocks: definitions
+            .iter()
+            .map(|t| orbital_core_base::theme::ThemeBlock { name: t.name.clone(), css: orbital_core_base::theme::generate_theme_css(t) })
+            .collect(),
+        themes: definitions.iter().map(|t| t.name.clone()).collect(),
+        definitions,
+    }
+}
+
 fn kernel_backend() -> TypeScriptBackend {
     TypeScriptBackend {
         browser_schema: Some(schema()),
+        theme_sheet: Some(oracle(&[])),
         ..TypeScriptBackend::default()
     }
 }
@@ -205,7 +222,7 @@ fn two_programs_compile_to_the_same_client_source_and_differ_only_in_their_runti
     other_module.name = "Other".to_string();
     other_module.themes = vec![serde_json::from_value(serde_json::json!({ "name": "clay", "displayName": "Clay", "tokens": { "colors": { "primary": "#c96" } }, "variants": { "dark": { "colors": { "primary": "#963" } } } })).unwrap()];
     other_module.default_theme = Some("clay-dark".to_string());
-    let backend = TypeScriptBackend { schema_language: "ar".to_string(), ..kernel_backend() };
+    let backend = TypeScriptBackend { schema_language: "ar".to_string(), theme_sheet: Some(oracle(&other_module.themes)), ..kernel_backend() };
     let other: Vec<(String, String)> = backend.generate(&other_module).files.into_iter().map(|f| (f.path, f.content)).collect();
     for files in [&books, &other] {
         for (path, _) in files.iter() {

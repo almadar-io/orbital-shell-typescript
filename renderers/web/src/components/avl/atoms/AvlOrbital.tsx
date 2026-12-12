@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlOrbitalProps {
   cx?: number;
@@ -9,7 +10,7 @@ export interface AvlOrbitalProps {
   label?: string;
   color?: string;
   opacity?: number;
-  className?: string;
+  className?: ClassString;
 }
 
 export const AvlOrbital: React.FC<AvlOrbitalProps> = ({

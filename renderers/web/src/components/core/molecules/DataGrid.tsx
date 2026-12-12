@@ -13,7 +13,7 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React, { useCallback, useEffect, useState } from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName, AssetUrl } from '@almadar/core';
+import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName, AssetUrl, ClassString } from '@almadar/core';
 import { Image } from '../../../core';
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
@@ -126,7 +126,7 @@ export interface DataGridProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   /** Minimum card width in pixels (used when cols is not set, default 280) */
   minCardWidth?: number;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */

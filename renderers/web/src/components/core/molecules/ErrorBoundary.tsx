@@ -5,6 +5,7 @@ import type { ReactNode, ErrorInfo } from 'react';
 import { cn } from '../../../core';
 import { ErrorState } from './ErrorState';
 import { useTranslate } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 const DefaultFallback: React.FC<{ error: Error; onRetry: () => void }> = ({ error, onRetry }) => {
   const { t } = useTranslate();
@@ -23,7 +24,7 @@ export interface ErrorBoundaryProps {
   /** Fallback UI when an error is caught — ReactNode or render function */
   fallback?: ReactNode | ((error: Error, reset: () => void) => ReactNode);
   /** Additional CSS classes for the wrapper */
-  className?: string;
+  className?: ClassString;
   /**
    * Called when an error is caught (for logging/telemetry)
    * @notification

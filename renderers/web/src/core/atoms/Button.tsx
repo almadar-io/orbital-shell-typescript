@@ -1,7 +1,7 @@
 'use client';
 import { actionTestId } from '@almadar/core';
 import React from "react";
-import type { A11yProps, Asset, EventKey, EventPayload, VisibleText } from "@almadar/core";
+import type { A11yProps, Asset, EventKey, EventPayload, VisibleText, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { Loader2, type LucideIcon } from "lucide-react";
 import { usePendingAction } from "../lib/pendingDispatch";
@@ -33,7 +33,7 @@ export type ButtonSize = "sm" | "md" | "lg";
  */
 export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, keyof A11yProps | 'onClick'>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Tooltip text shown on hover; give an icon-only button the same words as its aria-label so sighted users can learn what it does. */
   title?: string;
   variant?: ButtonVariant;

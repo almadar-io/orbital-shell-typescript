@@ -19,6 +19,7 @@
 import React, { useId } from 'react';
 import { cn, resolveColorToken } from '../../../core';
 import type { ColorToken } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 export type EdgeVariant = 'arch' | 'vine' | 'lattice';
 export type EdgeSide = 'left' | 'right' | 'both';
@@ -36,7 +37,7 @@ export interface EdgeDecorationProps {
     strokeWidth?: number;
     /** Width of the decoration area as percentage of container (default: 15) */
     width?: number;
-    className?: string;
+    className?: ClassString;
 }
 
 /* ── Arch: Concentric mihrab half-arches ──────────────────────────────

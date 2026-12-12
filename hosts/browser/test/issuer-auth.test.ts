@@ -31,13 +31,22 @@ function harness(replies: Array<{ status: number; body: object }>, start = 1_000
 }
 
 describe('issuer without Google', () => {
-  it('a declaration with an empty googleClientId parses', () => {
-    expect(IssuerDeclarationSchema.parse({ issuer: 'http://localhost:3001', app: 'kflow', googleClientId: '' }).googleClientId).toBe('');
+  it('a declaration without googleClientId parses and offers no Google', () => {
+    expect(IssuerDeclarationSchema.parse({ issuer: 'http://localhost:3001', app: 'kflow' }).googleClientId).toBeUndefined();
+    const { googleClientId: _omitted, ...password } = harness([]).config;
+    expect(connectIssuerAuth(password, harness([]).deps).offersGoogle).toBe(false);
+    expect(harness([]).make().offersGoogle).toBe(true);
+  });
+
+  it('an empty googleClientId is refused with a message naming the field', () => {
+    const parsed = IssuerDeclarationSchema.safeParse({ issuer: 'http://localhost:3001', app: 'kflow', googleClientId: '' });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.message).toContain('googleClientId must be a non-empty');
   });
 
   it('google sign-in with no client id fails typed and never asks Google or the issuer', async () => {
     const h = harness([]);
-    const auth = connectIssuerAuth({ ...h.config, googleClientId: '' }, { ...h.deps, googleIdToken: async () => { throw new Error('asked Google'); } });
+    const auth = connectIssuerAuth({ issuer: h.config.issuer, app: h.config.app }, { ...h.deps, googleIdToken: async () => { throw new Error('asked Google'); } });
     await expect(auth.signInWithGoogle()).rejects.toMatchObject({ code: 'auth/operation-not-allowed' });
     expect(h.calls).toEqual([]);
   });

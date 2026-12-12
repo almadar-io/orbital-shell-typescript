@@ -28,7 +28,7 @@
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createLogger } from '@almadar/logger';
-import type { A11yProps, Asset, AssetUrl, Camera, EventEmit, EventKey, PatternConfig } from '@almadar/core';
+import type { A11yProps, Asset, AssetUrl, Camera, EventEmit, EventKey, PatternConfig, ClassString } from '@almadar/core';
 import { Box, cn, domPassthrough, useTranslate } from '../../../core';
 import type { DrawableNode } from '../../../lib/drawable/paintDispatch';
 import { DrawableRegistryContext, type DrawableRegistrar } from '../../../lib/drawable/registry';
@@ -59,7 +59,7 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     projection?: Projection;
 
     // --- Shared view config ---
-    className?: string;
+    className?: ClassString;
     isLoading?: boolean;
     /** 3D: take the height of the box that holds the canvas, with no minimum (a small scene in a header or a rail). Default false: the surface is at least 400px tall. Orbital 2D: `true` takes the container's whole box; `'width'` takes the container's width and `worldHeight` CSS px, so the page scrolls past a long scene (a 3D scene treats `'width'` as false). */
     fillContainer?: boolean | 'width';

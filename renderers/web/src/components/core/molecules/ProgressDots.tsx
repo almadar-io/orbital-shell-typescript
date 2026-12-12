@@ -7,7 +7,7 @@
  */
 
 import React, { useCallback } from 'react';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
@@ -27,7 +27,7 @@ export interface ProgressDotsProps extends A11yProps {
   /** Callback when a dot is clicked */
   onDotClick?: (index: number) => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Dot size */
   size?: DotSize;
 }

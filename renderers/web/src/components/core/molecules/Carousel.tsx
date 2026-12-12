@@ -10,7 +10,7 @@
  */
 
 import React, { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
-import type { A11yProps, AssetUrl, EventEmit, JsonObject } from '@almadar/core';
+import type { A11yProps, AssetUrl, EventEmit, JsonObject, ClassString } from '@almadar/core';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
@@ -83,7 +83,7 @@ export interface CarouselProps<T = CarouselItem> extends A11yProps {
   /** A load is in flight; no further request until it lands. */
   isLoadingMore?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const Carousel = <T = CarouselItem,>({

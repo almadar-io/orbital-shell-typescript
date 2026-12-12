@@ -8,7 +8,7 @@
  */
 
 import React from "react";
-import type { A11yProps, Asset } from "@almadar/core";
+import type { A11yProps, Asset, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { resolveGameFontFamily } from "../../../lib/gameFonts";
@@ -31,7 +31,7 @@ export interface GameShellProps extends Omit<React.AriaAttributes, keyof A11yPro
     /** Centered overlay layer (victory/defeat banners, dialogs). Legacy chrome surface: new behaviors emit overlays via `render-ui "overlay"` (clear with `render-ui "overlay" null` on every exit) instead. */
     overlay?: React.ReactNode;
     /** Extra class name on the root container */
-    className?: string;
+    className?: ClassString;
     /** Whether to show the title chip (default: true) */
     showTopBar?: boolean;
     /** Game content — fills the whole surface underneath the overlays */

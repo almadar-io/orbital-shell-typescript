@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import type { TraitConfigValue, TraitConfigObject, ConfigFieldDeclaration } from '@almadar/core';
+import type { TraitConfigValue, TraitConfigObject, ConfigFieldDeclaration, ClassString } from '@almadar/core';
 import { VStack } from '../../../core';
 import { Select } from '../../../core';
 import { Typography } from '../../../core';
@@ -30,7 +30,7 @@ export interface NodeSlotEditorProps {
   /** Fired with the next value. */
   onChange: (next: TraitConfigValue) => void;
   /** Additional CSS classes. */
-  className?: string;
+  className?: ClassString;
 }
 
 /**

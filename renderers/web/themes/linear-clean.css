@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/linear-clean.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/linear-clean.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="linear-clean-light"] {
@@ -22,14 +22,14 @@
     --color-card-foreground: #0a0a0a;
     --color-surface: #f7f7f5;
     --color-border: #e6e6e2;
-    --color-input: #d8d8d4;
+    --color-input: #85857f;
     --color-ring: #5e6ad2;
     --color-table-header: #f7f7f5;
     --color-table-border: #e6e6e2;
     --color-table-row-hover: #f4f4f2;
     --color-surface-hover: #ececea;
     --color-border-hover: #c9c9c4;
-    --color-placeholder: #9a998f;
+    --color-placeholder: #6b6b66;
     --color-error: #d92d20;
     --color-error-foreground: #ffffff;
     --color-success: #067647;
@@ -120,6 +120,9 @@
     --font-family-display: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/geist/Geist%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/geist/Geist%5Bwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/geistmono/GeistMono%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.022em;
@@ -245,21 +248,21 @@
     --color-accent: #8b93e8;
     --color-accent-foreground: #0a0a0c;
     --color-muted: #18181b;
-    --color-muted-foreground: #8b8b90;
+    --color-muted-foreground: #9c9da1;
     --color-background: #0a0a0c;
     --color-foreground: #fafafa;
     --color-card: #121214;
     --color-card-foreground: #fafafa;
     --color-surface: #18181b;
     --color-border: #26262b;
-    --color-input: #2e2e34;
+    --color-input: #6b6b70;
     --color-ring: #8b93e8;
     --color-table-header: #18181b;
     --color-table-border: #26262b;
     --color-table-row-hover: #161618;
     --color-surface-hover: #222226;
     --color-border-hover: #3a3a40;
-    --color-placeholder: #6b6b70;
+    --color-placeholder: #7d7d83;
     --color-error: #f97066;
     --color-error-foreground: #0a0a0c;
     --color-success: #47cd89;
@@ -350,6 +353,9 @@
     --font-family-display: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/geist/Geist%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/geist/Geist%5Bwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/geistmono/GeistMono%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.022em;

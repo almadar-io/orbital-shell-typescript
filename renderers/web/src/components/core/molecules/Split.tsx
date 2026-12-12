@@ -4,7 +4,7 @@
  * A two-column layout with configurable ratios.
  * Perfect for sidebar/content layouts or side-by-side comparisons.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -31,11 +31,11 @@ export interface SplitProps extends A11yProps {
   /** Align items vertically */
   align?: 'start' | 'center' | 'end' | 'stretch';
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Left/first panel class name */
-  leftClassName?: string;
+  leftClassName?: ClassString;
   /** Right/second panel class name */
-  rightClassName?: string;
+  rightClassName?: ClassString;
   /** Exactly two children: [left, right] */
   children?: [React.ReactNode, React.ReactNode];
   /** Loading state indicator */

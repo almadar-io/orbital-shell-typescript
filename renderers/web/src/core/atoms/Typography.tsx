@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { formatValue } from "../lib/format";
 import { INLINE_TEXT_ATTR } from "../lib/inlineText";
@@ -62,7 +62,7 @@ export interface TypographyProps extends Omit<React.AriaAttributes, keyof A11yPr
   /** HTML id attribute */
   id?: string;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
   /** Inline style */
   style?: React.CSSProperties;
   /**

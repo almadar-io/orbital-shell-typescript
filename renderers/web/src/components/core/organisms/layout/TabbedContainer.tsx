@@ -9,7 +9,7 @@
  */
 import React from "react";
 import { Tabs, type TabItem } from "../../molecules/Tabs";
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../../core';
 import { domPassthrough } from '../../../../core';
 
@@ -40,7 +40,7 @@ export interface TabbedContainerProps extends Omit<React.AriaAttributes, keyof A
   /** Tab position */
   position?: "top" | "left";
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 /**

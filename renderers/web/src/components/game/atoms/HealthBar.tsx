@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -25,7 +25,7 @@ export interface HealthBarProps extends Omit<React.AriaAttributes, keyof A11yPro
   /** Size variant */
   size?: 'sm' | 'md' | 'lg';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Animation on change */
   animated?: boolean;
   /** Sprite image used as the bar track/frame border for bar/progress formats. Falls back to CSS rounded bg-muted. */

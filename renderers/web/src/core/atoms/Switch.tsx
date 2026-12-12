@@ -1,6 +1,6 @@
 'use client';
 import * as React from "react";
-import type { A11yProps, EventEmit, EventPayload } from "@almadar/core";
+import type { A11yProps, EventEmit, EventPayload, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { domPassthrough } from "../lib/domPassthrough";
 import { useEventBus } from "../hooks/useEventBus";
@@ -25,7 +25,7 @@ export interface SwitchProps extends A11yProps {
   label?: string;
   id?: string;
   name?: string;
-  className?: string;
+  className?: ClassString;
 }
 
 export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(

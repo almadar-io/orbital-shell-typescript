@@ -1,16 +1,16 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/mid-century.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/mid-century.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="mid-century-light"] {
-    --color-primary: #b5531a;
-    --color-primary-hover: #94430f;
+    --color-primary: #a24a15;
+    --color-primary-hover: #873c0e;
     --color-primary-foreground: #fff8ea;
     --color-primary-text: #a24a15;
-    --color-secondary: #1f7a7a;
-    --color-secondary-hover: #186262;
+    --color-secondary: #1a6a6a;
+    --color-secondary-hover: #145858;
     --color-secondary-foreground: #f2fffe;
     --color-accent: #ddaa24;
     --color-accent-foreground: #2a1c00;
@@ -23,7 +23,7 @@
     --color-surface: #f1e5c8;
     --color-border: #6b4a32;
     --color-input: #6b4a32;
-    --color-ring: #1f7a7a;
+    --color-ring: #1a6a6a;
     --color-table-header: #f1e5c8;
     --color-table-border: #6b4a32;
     --color-table-row-hover: #f8efd9;
@@ -119,6 +119,8 @@
     --font-family-display: "DM Serif Display", Georgia, serif;
     --font-family-body: "Work Sans", "Helvetica Neue", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/worksans/WorkSans%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: none;
     --heading-tracking: 0em;
@@ -345,6 +347,8 @@
     --font-family-display: "DM Serif Display", Georgia, serif;
     --font-family-body: "Work Sans", "Helvetica Neue", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/worksans/WorkSans%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: none;
     --heading-tracking: 0em;

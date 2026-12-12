@@ -1,4 +1,4 @@
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { Icon } from "./Icon";
 import { cn } from "../lib/cn";
@@ -14,7 +14,7 @@ export type TrendIndicatorSize = "sm" | "md" | "lg";
  */
 export interface TrendIndicatorProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Numeric value to display (e.g., 12.5 for +12.5%) */
   value?: number;
   /** The direction the program states; without it nothing renders */

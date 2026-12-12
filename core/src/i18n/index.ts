@@ -2,8 +2,8 @@
  * Internationalization (i18n) — vocabulary tables for the `.lolo`/`.orb`
  * language. English is built in and canonical; every other language is a
  * language pack (an npm package declaring `orbVocabulary`) a host registers
- * with {@link registerVocabulary} — Node hosts read the installed packs with
- * `@almadar/core/language-data`'s `readVocabularyPacks`. See
+ * with {@link registerVocabulary} — Node hosts ask `orb` for the installed packs with
+ * `@almadar/core/language-data`'s `installedVocabularyPacks`. See
  * `Almadar_i18n.md` for the section contract; this module is the JS-path owner.
  *
  * @packageDocumentation

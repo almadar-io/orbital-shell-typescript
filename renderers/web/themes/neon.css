@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/neon.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/neon.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="neon-light"] {
@@ -21,9 +21,9 @@
     --color-card: #ffffff;
     --color-card-foreground: #134e4a;
     --color-surface: #ccfbf1;
-    --color-border: rgba(34, 211, 238, 0.3);
-    --color-input: rgba(34, 211, 238, 0.35);
-    --color-ring: #22d3ee;
+    --color-border: #0e7490;
+    --color-input: #0e7490;
+    --color-ring: #7e22ce;
     --color-error: #dc2626;
     --color-error-foreground: #ffffff;
     --color-success: #15803d;
@@ -113,6 +113,8 @@
     --font-family-display: "Tilt Neon", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Exo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/tiltneon/TiltNeon%5BXROT%2CYROT%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/exo2/Exo2%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.08em;
@@ -246,8 +248,8 @@
     --color-card-foreground: #e2e8f0;
     --color-surface: #1e293b;
     --color-border: rgba(34, 211, 238, 0.85);
-    --color-input: rgba(34, 211, 238, 0.35);
-    --color-ring: #22d3ee;
+    --color-input: rgba(34, 211, 238, 0.6);
+    --color-ring: #ffee00;
     --color-error: #ff6b6b;
     --color-error-foreground: #000000;
     --color-success: #4ade80;
@@ -337,6 +339,8 @@
     --font-family-display: "Tilt Neon", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Exo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/tiltneon/TiltNeon%5BXROT%2CYROT%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/exo2/Exo2%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.08em;

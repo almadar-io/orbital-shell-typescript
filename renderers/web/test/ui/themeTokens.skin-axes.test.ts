@@ -21,6 +21,7 @@ import type {
   ElevationTokens,
   GeometryTokens,
   IconographyTokens,
+  InteractionTokens,
   MotionTokens,
   ThemeTokens,
   ThemeVariant,
@@ -124,6 +125,38 @@ describe('themeTokensToCssVars — TypeScale axis', () => {
   });
 });
 
+describe('themeTokensToCssVars — Interaction axis', () => {
+  it('emits hover, press, focus ring and icon color vars', () => {
+    const interaction: InteractionTokens = {
+      hoverScale: '1.02',
+      hoverTranslateY: '-1px',
+      activeScale: '0.98',
+      focusRingWidth: '3px',
+      focusRingColor: '#3b8cff',
+      iconColor: '#1f6fe0',
+    };
+    expect(themeTokensToCssVars({ interaction }, 'light')).toEqual({
+      '--hover-scale': '1.02',
+      '--hover-translate-y': '-1px',
+      '--active-scale': '0.98',
+      '--focus-ring-width': '3px',
+      '--focus-ring-color': '#3b8cff',
+      '--icon-color': '#1f6fe0',
+    });
+  });
+
+  it('takes the dark variant interaction axis wholesale', () => {
+    const tokens: ThemeTokens = { interaction: { hoverScale: '1.02', iconColor: '#111' } };
+    const dark: ThemeVariant = { interaction: { iconColor: '#eee' } };
+    expect(themeTokensToCssVars(tokens, 'dark', dark)).toEqual({ '--icon-color': '#eee' });
+  });
+
+  it('control: only the declared interaction fields emit', () => {
+    const vars = themeTokensToCssVars({ interaction: { hoverScale: '1.02' } }, 'light');
+    expect(Object.keys(vars)).toEqual(['--hover-scale']);
+  });
+});
+
 describe('themeTokensToCssVars — Motion axis', () => {
   it('emits duration palette', () => {
     const motion: MotionTokens = {
@@ -133,7 +166,20 @@ describe('themeTokensToCssVars — Motion axis', () => {
       '--duration-fast': '100ms',
       '--duration-normal': '200ms',
       '--duration-dramatic': '600ms',
+      '--transition-fast': '100ms',
+      '--transition-normal': '200ms',
     });
+  });
+
+  it('emits the standard easing as --transition-timing and the fast/normal/slow durations as --transition-*', () => {
+    const motion: MotionTokens = {
+      durations: { slow: '300ms' },
+      easings: { standard: 'ease-out' },
+    };
+    const vars = themeTokensToCssVars({ motion }, 'light');
+    expect(vars['--transition-slow']).toBe('300ms');
+    expect(vars['--transition-timing']).toBe('ease-out');
+    expect(vars['--transition-fast']).toBeUndefined();
   });
 
   it('emits easing palette', () => {
@@ -291,6 +337,7 @@ describe('themeTokensToCssVars — combined-axis fixture (round-trip parity anch
       '--intent-body-default-weight': 'var(--font-weight-normal)',
       '--intent-body-default-leading': 'var(--leading-base)',
       '--duration-normal': '200ms',
+      '--transition-normal': '200ms',
       '--intent-hover-duration': 'var(--duration-fast)',
       '--intent-hover-easing': 'var(--easing-standard)',
       '--icon-family': 'lucide',

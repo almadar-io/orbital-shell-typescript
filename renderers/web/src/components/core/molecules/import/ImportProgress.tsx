@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { Box } from '../../../../core';
 import { Badge } from '../../../../core';
 import { Icon } from '../../../../core';
@@ -40,7 +40,7 @@ export interface ImportProgressProps extends A11yProps {
   /** Step label overrides */
   labels?: Partial<Record<ImportProgressStep, string>>;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 const PIPELINE: Exclude<ImportProgressStep, 'done' | 'failed'>[] = [

@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import type { TraitConfigValue, TraitConfigObject } from '@almadar/core';
+import type { TraitConfigValue, TraitConfigObject, ClassString } from '@almadar/core';
 import { VStack, HStack } from '../../../core';
 import { Button } from '../../../core';
 import { Input } from '../../../core';
@@ -358,7 +358,7 @@ export interface JsonTreeEditorProps {
   /** Fired with the next value on any edit. Unused in readonly mode. */
   onChange: (next: TraitConfigValue) => void;
   /** Additional CSS classes. */
-  className?: string;
+  className?: ClassString;
   /** Suppresses all edit controls — renders a read-only viewer. */
   readonly?: boolean;
 }

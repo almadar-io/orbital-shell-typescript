@@ -18,6 +18,7 @@ import { cn } from '../../../core';
 import { PatternTile, getTileDimensions } from '../../../core';
 import type { PatternVariant } from '../../../core';
 import { Box } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 export interface GeometricPatternProps {
     /** Which geometric tile design */
@@ -34,7 +35,7 @@ export interface GeometricPatternProps {
     strokeWidth?: number;
     /** Content to wrap (used in frame mode) */
     children?: React.ReactNode;
-    className?: string;
+    className?: ClassString;
 }
 
 /* ── Shared pattern SVG definition ────────────────────────────────────── */
@@ -91,7 +92,7 @@ function BackgroundMode({
     color: string;
     strokeWidth: number;
     opacity: number;
-    className?: string;
+    className?: ClassString;
 }) {
     return (
         <svg
@@ -135,7 +136,7 @@ function SideMode({
     strokeWidth: number;
     opacity: number;
     side: 'left' | 'right';
-    className?: string;
+    className?: ClassString;
 }) {
     const maskId = `${patternId}-mask`;
     const gradientId = `${patternId}-grad`;
@@ -194,7 +195,7 @@ function DualMode({
     color: string;
     strokeWidth: number;
     opacity: number;
-    className?: string;
+    className?: ClassString;
 }) {
     const maskId = `${patternId}-dmask`;
     const gradientId = `${patternId}-dgrad`;
@@ -252,7 +253,7 @@ function AroundMode({
     color: string;
     strokeWidth: number;
     opacity: number;
-    className?: string;
+    className?: ClassString;
 }) {
     const maskId = `${patternId}-amask`;
     const gradientId = `${patternId}-agrad`;

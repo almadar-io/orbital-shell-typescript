@@ -8,7 +8,7 @@
  */
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createLogger } from '@almadar/logger';
-import type { EventKey, EventPayload, PatternConfig, PatternType } from '@almadar/core';
+import type { EventKey, EventPayload, PatternConfig, PatternType, ClassString } from '@almadar/core';
 import type { KernelSceneCanvas } from '@almadar/shell-runtime/kernel/wire';
 import { useEventBus, cn, useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core/hooks/usePrefersReducedMotion';
@@ -20,7 +20,7 @@ import { keyMapCode, resolveKeyMapEvent } from '../../keyMapEvent';
 export interface OrbitalSceneCanvasProps<P extends PatternType> {
     pattern: P;
     config: PatternConfig<P>;
-    className?: string;
+    className?: ClassString;
     /** The scene's authored size: the surface fills its container's width at this aspect ratio, at most 70vh tall, centered. */
     width: number;
     height: number;

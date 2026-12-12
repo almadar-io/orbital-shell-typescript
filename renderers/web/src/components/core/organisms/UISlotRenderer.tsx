@@ -21,7 +21,7 @@ import { resolveRenderBindingMarkers, isEvaluatorResolvedData } from "../../../l
 import { useRowSetResolver } from "../../../providers/RowSetResolverContext";
 import { TraitScopeProvider, useTraitScope } from '../../../core';
 import { RenderSlotProvider } from "../../../providers/RenderSlotContext";
-import type { EntityRow, EventPayload, EventPayloadValue, RenderItemLambda } from "@almadar/core";
+import type { EntityRow, EventPayload, EventPayloadValue, RenderItemLambda, ClassString } from "@almadar/core";
 import { isRenderBindingMarker, PATTERN_PROP_TYPE_ERROR_TESTID } from "@almadar/core";
 import type { AnyPatternConfig } from "@almadar/core/patterns";
 import { SELF_OVERLAY_PATTERN_TYPES } from "@almadar/core/patterns";
@@ -247,7 +247,7 @@ export interface UISlotComponentProps {
     | "top-left"
     | "bottom-right"
     | "bottom-left";
-  className?: string;
+  className?: ClassString;
   draggable?: boolean;
   isLoading?: boolean;
   error?: UiError | null;
@@ -955,7 +955,7 @@ function DockSlotFrame({ open, onExited, onDismiss, contained = false, children 
 
 interface CompiledPortalProps {
   slot: UISlot;
-  className?: string;
+  className?: ClassString;
   pattern?: string;
   sourceTrait?: string;
   children: React.ReactNode;
@@ -1111,7 +1111,7 @@ interface SlotPortalProps {
   /** False while a cleared modal/drawer plays its exit animation. */
   open: boolean;
   onExited: () => void;
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
   entity?: string;
@@ -1323,7 +1323,7 @@ interface SlotContentRendererProps {
    * ConfirmDialog) receives it as `isOpen`/`onExited` so it plays its own exit.
    */
   presence?: { open: boolean; onExited: () => void };
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
   entity?: string;
@@ -2195,7 +2195,7 @@ export interface UISlotRendererProps {
   /** Include floating slot */
   includeFloating?: boolean;
   /** Additional class name for the container */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */

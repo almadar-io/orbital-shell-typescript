@@ -3,9 +3,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
+const declared = vi.hoisted(() => ({ offersGoogle: true }));
+
 vi.mock('../../AuthContext', () => ({
   useAuthContext: () => ({
     user: null,
+    offersGoogle: declared.offersGoogle,
     loading: false,
     error: null,
     signInWithGoogle: () => Promise.resolve(),
@@ -27,6 +30,24 @@ const renderLogin = (signUp: boolean) =>
       <Login signUp={signUp} />
     </MemoryRouter>,
   );
+
+describe('Login Google declaration', () => {
+  it('the Google button shows when the issuer declares a Google client', () => {
+    declared.offersGoogle = true;
+    renderLogin(false);
+    expect(screen.getByText('Sign in with Google')).toBeTruthy();
+    cleanup();
+  });
+
+  it('no Google button when the issuer declares none, and the email form stays', () => {
+    declared.offersGoogle = false;
+    renderLogin(false);
+    expect(screen.queryByText('Sign in with Google')).toBeNull();
+    expect(screen.getByPlaceholderText('Email address')).toBeTruthy();
+    declared.offersGoogle = true;
+    cleanup();
+  });
+});
 
 describe('Login sign-up declaration', () => {
   it('a program declaring signUp offers the toggle and the sign-up form', () => {

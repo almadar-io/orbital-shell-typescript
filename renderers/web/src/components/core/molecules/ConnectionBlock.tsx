@@ -10,7 +10,7 @@
  * - entityAware: false
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { Link2 } from 'lucide-react';
 import { MarkdownContent } from './markdown/MarkdownContent';
@@ -25,7 +25,7 @@ export interface ConnectionBlockProps extends A11yProps {
   /** Markdown content summarising what the learner already knows */
   content: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const ConnectionBlock: React.FC<ConnectionBlockProps> = ({ content, className, ...rest }) => {

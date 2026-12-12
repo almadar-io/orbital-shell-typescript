@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { getAtlas, subRectFor, isAtlasAsset, type SpriteRef } from '../lib/atlasSlice';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../lib/cn';
 import { domPassthrough } from '../lib/domPassthrough';
 import { BoundedCache } from '../lib/boundedCache';
@@ -23,7 +23,7 @@ export interface AtlasImageProps extends Omit<A11yProps, 'aria-hidden'> {
     fill?: boolean;
     fit?: 'contain' | 'cover' | 'fill';
     alt?: string;
-    className?: string;
+    className?: ClassString;
     style?: React.CSSProperties;
     'aria-hidden'?: boolean;
 }
@@ -68,7 +68,7 @@ export interface AtlasPanelProps extends Omit<A11yProps, 'aria-hidden'> {
     borderWidth?: number;
     /** 'nineSlice' scales edges crisp (panels/buttons); 'repeat' tiles the slice (pattern fills). */
     mode?: 'nineSlice' | 'repeat';
-    className?: string;
+    className?: ClassString;
     style?: React.CSSProperties;
     children?: React.ReactNode;
     'aria-hidden'?: boolean;

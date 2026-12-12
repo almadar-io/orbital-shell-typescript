@@ -9,7 +9,7 @@
  */
 
 import React from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { domPassthrough } from "../lib/domPassthrough";
 import { cn } from "../lib/cn";
 import { useEventBus } from "../hooks/useEventBus";
@@ -53,7 +53,7 @@ export interface TextHighlightProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /**
    * Highlighted text content

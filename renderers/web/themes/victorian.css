@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/victorian.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/victorian.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="victorian-light"] {
@@ -12,7 +12,7 @@
     --color-secondary: #1f4d33;
     --color-secondary-hover: #173b27;
     --color-secondary-foreground: #f2fbf5;
-    --color-accent: #8a6a14;
+    --color-accent: #6f5410;
     --color-accent-foreground: #fff8e4;
     --color-muted: #eadfc2;
     --color-muted-foreground: #54452a;
@@ -119,6 +119,8 @@
     --font-family-display: "Playfair Display", "Libre Baskerville", Georgia, serif;
     --font-family-body: "Libre Baskerville", Georgia, serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/librebaskerville/LibreBaskerville%5Bwght%5D.ttf;
     --heading-weight: 700;
     --heading-transform: none;
     --heading-tracking: 0.005em;
@@ -344,6 +346,8 @@
     --font-family-display: "Playfair Display", "Libre Baskerville", Georgia, serif;
     --font-family-body: "Libre Baskerville", Georgia, serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/librebaskerville/LibreBaskerville%5Bwght%5D.ttf;
     --heading-weight: 700;
     --heading-transform: none;
     --heading-tracking: 0.005em;

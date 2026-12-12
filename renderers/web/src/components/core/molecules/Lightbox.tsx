@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
-import type { AssetUrl, A11yProps } from "@almadar/core";
+import type { AssetUrl, A11yProps, ClassString } from "@almadar/core";
 import { Box } from '../../../core';
 import { Button } from '../../../core';
 import { Typography } from '../../../core';
@@ -47,7 +47,7 @@ export interface LightboxProps extends A11yProps {
    */
   onIndexChange?: (index: number) => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const Lightbox: React.FC<LightboxProps> = ({

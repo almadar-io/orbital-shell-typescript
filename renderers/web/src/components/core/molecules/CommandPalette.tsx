@@ -13,7 +13,7 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import type { EventKey, EventPayload, A11yProps } from '@almadar/core';
+import type { EventKey, EventPayload, A11yProps, ClassString } from '@almadar/core';
 import { Box } from '../../../core';
 import { VStack } from '../../../core';
 import { Typography } from '../../../core';
@@ -67,7 +67,7 @@ export interface CommandPaletteProps extends A11yProps {
   /** Label shown when no command matches the query. Defaults to the translated message. */
   emptyLabel?: string;
   /** Additional CSS classes on the overlay's dialog */
-  className?: string;
+  className?: ClassString;
 }
 
 /** Case-insensitive subsequence match — every character of `query`, in

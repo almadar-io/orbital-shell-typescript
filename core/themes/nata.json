@@ -117,19 +117,6 @@
       "border-width": "1px",
       "border-width-thin": "1px",
       "border-width-thick": "2px",
-      "icon-color": "currentColor",
-      "transition-fast": "120ms",
-      "transition-normal": "200ms",
-      "transition-slow": "320ms",
-      "transition-timing": "cubic-bezier(0.2, 0, 0, 1)",
-      "hover-scale": "1.0",
-      "hover-translate-y": "-2px",
-      "hover-translate-x": "0",
-      "active-scale": "0.98",
-      "active-translate-y": "0",
-      "focus-ring-width": "2px",
-      "focus-ring-offset": "2px",
-      "focus-ring-color": "#4f46e5",
       "font-family": "\"Plus Jakarta Sans\", \"IBM Plex Sans Arabic\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
       "letter-spacing": "-0.005em",
       "line-height": "1.6"
@@ -185,6 +172,17 @@
     },
     "illustration": {
       "loadingAsset": "data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22 fill=%22none%22%3E%3Cdefs%3E%3C/defs%3E%3Cstyle%3E.s1%7Banimation:s1 4.8s ease-in-out infinite%7D%40keyframes s1%7B0%25,14%25%7Bopacity:1%7D30%25,76%25%7Bopacity:0%7D92%25,100%25%7Bopacity:1%7D%7D.p2%7Bopacity:0;animation:p2 4.8s ease-in-out infinite%7D%40keyframes p2%7B0%25,14%25%7Bopacity:0%7D30%25,76%25%7Bopacity:1%7D92%25,100%25%7Bopacity:0%7D%7D.sl%7Banimation:sl 4.8s ease-in-out infinite%7D%40keyframes sl%7B0%25,14%25%7Btransform:translateY(0)%7D18%25%7Btransform:translateY(-3px)%7D22%25%7Btransform:translateY(3px)%7D26%25%7Btransform:translateY(-2px)%7D30%25,76%25%7Btransform:translateY(0)%7D80%25%7Btransform:translateY(2px)%7D84%25%7Btransform:translateY(-3px)%7D88%25%7Btransform:translateY(3px)%7D92%25,100%25%7Btransform:translateY(0)%7D%7D.ph%7Bfill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:36 200;opacity:0%7D.in%7Banimation:in 4.8s linear infinite%7D%40keyframes in%7B0%25%7Bstroke-dashoffset:36;opacity:1%7D15%25%7Bstroke-dashoffset:-64;opacity:1%7D16%25,100%25%7Bopacity:0%7D%7D.out%7Banimation:out 4.8s linear infinite%7D%40keyframes out%7B0%25,76%25%7Bopacity:0;stroke-dashoffset:36%7D77%25%7Bopacity:1;stroke-dashoffset:36%7D93%25%7Bstroke-dashoffset:-100;opacity:1%7D94%25,100%25%7Bopacity:0%7D%7D%40media (prefers-reduced-motion:reduce)%7B*%7Banimation:none!important%7D%7D%3C/style%3E%3Cg class=%22sl%22%3E%3Cg class=%22s1%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2217%22 fill=%22%239c6233%22/%3E%3Ccircle cx=%2245%22 cy=%2245%22 r=%226%22 fill=%22%23e6c09a%22/%3E%3C/g%3E%3Cg class=%22p2%22%3E%3Cpath d=%22M50,50 C39,44 33,31 36,20 C39,9 61,9 64,20 C67,31 61,44 50,50 Z%22 fill=%22%239c6233%22/%3E%3Cpath d=%22M50,50 C39,56 33,69 36,80 C39,91 61,91 64,80 C67,69 61,56 50,50 Z%22 fill=%22%23e6c09a%22/%3E%3C/g%3E%3C/g%3E%3Cpath class=%22ph in%22 pathLength=%22100%22 d=%22M-4,50 q3.5,-7 7,0 t7,0 t7,0 t7,0 t7,0 t7,0 t7,0%22 stroke=%22%239c6233%22 transform=%22rotate(-35 50 50)%22/%3E%3Cpath class=%22ph out%22 pathLength=%22100%22 d=%22M54,50 q3.5,-7 7,0 t7,0 t7,0 t7,0 t7,0 t7,0 t7,0%22 stroke=%22%239c6233%22 transform=%22rotate(-35 50 50)%22/%3E%3C/svg%3E"
+    },
+    "interaction": {
+      "hoverScale": "1.0",
+      "hoverTranslateX": "0",
+      "hoverTranslateY": "-2px",
+      "activeScale": "0.98",
+      "activeTranslateY": "0",
+      "focusRingWidth": "2px",
+      "focusRingOffset": "2px",
+      "focusRingColor": "#4f46e5",
+      "iconColor": "currentColor"
     }
   },
   "variants": {
@@ -238,19 +236,6 @@
         "border-width": "1px",
         "border-width-thin": "1px",
         "border-width-thick": "2px",
-        "icon-color": "currentColor",
-        "transition-fast": "120ms",
-        "transition-normal": "200ms",
-        "transition-slow": "320ms",
-        "transition-timing": "cubic-bezier(0.2, 0, 0, 1)",
-        "hover-scale": "1.0",
-        "hover-translate-y": "-2px",
-        "hover-translate-x": "0",
-        "active-scale": "0.98",
-        "active-translate-y": "0",
-        "focus-ring-width": "2px",
-        "focus-ring-offset": "2px",
-        "focus-ring-color": "#818cf8",
         "font-family": "\"Plus Jakarta Sans\", \"IBM Plex Sans Arabic\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
         "letter-spacing": "-0.005em",
         "line-height": "1.6"
@@ -269,6 +254,17 @@
       },
       "illustration": {
         "loadingAsset": "data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22 fill=%22none%22%3E%3Cdefs%3E%3C/defs%3E%3Cstyle%3E.s1%7Banimation:s1 4.8s ease-in-out infinite%7D%40keyframes s1%7B0%25,14%25%7Bopacity:1%7D30%25,76%25%7Bopacity:0%7D92%25,100%25%7Bopacity:1%7D%7D.p2%7Bopacity:0;animation:p2 4.8s ease-in-out infinite%7D%40keyframes p2%7B0%25,14%25%7Bopacity:0%7D30%25,76%25%7Bopacity:1%7D92%25,100%25%7Bopacity:0%7D%7D.sl%7Banimation:sl 4.8s ease-in-out infinite%7D%40keyframes sl%7B0%25,14%25%7Btransform:translateY(0)%7D18%25%7Btransform:translateY(-3px)%7D22%25%7Btransform:translateY(3px)%7D26%25%7Btransform:translateY(-2px)%7D30%25,76%25%7Btransform:translateY(0)%7D80%25%7Btransform:translateY(2px)%7D84%25%7Btransform:translateY(-3px)%7D88%25%7Btransform:translateY(3px)%7D92%25,100%25%7Btransform:translateY(0)%7D%7D.ph%7Bfill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:36 200;opacity:0%7D.in%7Banimation:in 4.8s linear infinite%7D%40keyframes in%7B0%25%7Bstroke-dashoffset:36;opacity:1%7D15%25%7Bstroke-dashoffset:-64;opacity:1%7D16%25,100%25%7Bopacity:0%7D%7D.out%7Banimation:out 4.8s linear infinite%7D%40keyframes out%7B0%25,76%25%7Bopacity:0;stroke-dashoffset:36%7D77%25%7Bopacity:1;stroke-dashoffset:36%7D93%25%7Bstroke-dashoffset:-100;opacity:1%7D94%25,100%25%7Bopacity:0%7D%7D%40media (prefers-reduced-motion:reduce)%7B*%7Banimation:none!important%7D%7D%3C/style%3E%3Cg class=%22sl%22%3E%3Cg class=%22s1%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2217%22 fill=%22%23eab88a%22/%3E%3Ccircle cx=%2245%22 cy=%2245%22 r=%226%22 fill=%22%238a6040%22/%3E%3C/g%3E%3Cg class=%22p2%22%3E%3Cpath d=%22M50,50 C39,44 33,31 36,20 C39,9 61,9 64,20 C67,31 61,44 50,50 Z%22 fill=%22%23eab88a%22/%3E%3Cpath d=%22M50,50 C39,56 33,69 36,80 C39,91 61,91 64,80 C67,69 61,56 50,50 Z%22 fill=%22%238a6040%22/%3E%3C/g%3E%3C/g%3E%3Cpath class=%22ph in%22 pathLength=%22100%22 d=%22M-4,50 q3.5,-7 7,0 t7,0 t7,0 t7,0 t7,0 t7,0 t7,0%22 stroke=%22%23eab88a%22 transform=%22rotate(-35 50 50)%22/%3E%3Cpath class=%22ph out%22 pathLength=%22100%22 d=%22M54,50 q3.5,-7 7,0 t7,0 t7,0 t7,0 t7,0 t7,0 t7,0%22 stroke=%22%23eab88a%22 transform=%22rotate(-35 50 50)%22/%3E%3C/svg%3E"
+      },
+      "interaction": {
+        "hoverScale": "1.0",
+        "hoverTranslateX": "0",
+        "hoverTranslateY": "-2px",
+        "activeScale": "0.98",
+        "activeTranslateY": "0",
+        "focusRingWidth": "2px",
+        "focusRingOffset": "2px",
+        "focusRingColor": "#818cf8",
+        "iconColor": "currentColor"
       }
     }
   }

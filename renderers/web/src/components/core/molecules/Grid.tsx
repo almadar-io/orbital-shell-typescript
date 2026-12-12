@@ -4,7 +4,7 @@
  * A CSS Grid wrapper with responsive column support.
  * Useful for creating multi-column layouts.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 
@@ -45,7 +45,7 @@ export interface GridProps extends A11yProps {
   /** Auto-flow direction */
   flow?: 'row' | 'col' | 'row-dense' | 'col-dense';
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Inline styles */
   style?: React.CSSProperties;
   /** Children elements */

@@ -15,7 +15,7 @@
  * Renders nothing when `fields` is empty.
  */
 import React, { useState } from 'react';
-import type { EntityRow, EventEmit, FieldValue, A11yProps } from '@almadar/core';
+import type { EntityRow, EventEmit, FieldValue, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { formatValue } from '../../../core';
 import { getNestedValue } from '../../../lib/getNestedValue';
@@ -86,7 +86,7 @@ export interface DocumentDetailsProps extends A11yProps {
   relationsData?: Readonly<Record<string, ReadonlyArray<{ value: string; label: string }>>>;
   /** Card heading (defaults to the localized "Details") */
   title?: string;
-  className?: string;
+  className?: ClassString;
 }
 
 function renderIconInput(icon: IconInput, props: React.ComponentProps<typeof Icon>): React.ReactElement {

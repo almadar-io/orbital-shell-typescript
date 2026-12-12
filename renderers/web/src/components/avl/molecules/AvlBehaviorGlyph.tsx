@@ -18,6 +18,7 @@ import { cn } from '../../../core';
 import { avlSeries, effectCategoryOf } from '../../../lib/avl-theme';
 import { type EntityPersistence } from '@almadar/core';
 import { type EffectCategory, EFFECT_CATEGORY_COLORS } from '../../../lib/avl-theme';
+import type { ClassString } from '@almadar/core';
 
 // ─── Domain Colors ────────────────────────────────────────────
 const DOMAIN_ORDER = [
@@ -75,7 +76,7 @@ export interface AvlBehaviorGlyphProps {
   /** Animate orbital rings */
   animated?: boolean;
   /** Additional className */
-  className?: string;
+  className?: ClassString;
   /** Click handler */
   onClick?: () => void;
 }

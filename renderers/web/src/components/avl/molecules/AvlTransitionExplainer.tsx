@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import type { A11yProps, SExpr } from '@almadar/core';
+import type { A11yProps, SExpr, ClassString } from '@almadar/core';
 import { Box } from '../../../core';
 import { domPassthrough } from '../../../core';
 import { AvlTransitionDetail } from './AvlTransitionDetail';
@@ -44,7 +44,7 @@ export interface AvlTransitionExplainerProps extends A11yProps {
    * @example {"transitions":{"PAY":{"title":"Paying","body":"The customer pays the order total."}},"effects":{"persist":{"body":"Saves the order."}}}
    */
   annotations?: AvlAnnotations;
-  className?: string;
+  className?: ClassString;
 }
 
 export const AvlTransitionExplainer: React.FC<AvlTransitionExplainerProps> = ({ orbitalName, traitName, transition, annotations, className, ...rest }) => {

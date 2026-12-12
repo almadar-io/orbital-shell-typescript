@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/win95.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/win95.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="win95-light"] {
@@ -248,7 +248,7 @@
     --color-card-foreground: #ffffff;
     --color-surface: #2f2f2f;
     --color-border: #5a5a5a;
-    --color-input: #101010;
+    --color-input: #8c8c8c;
     --color-ring: #9db4ff;
     --color-table-header: #2f2f2f;
     --color-table-border: #5a5a5a;

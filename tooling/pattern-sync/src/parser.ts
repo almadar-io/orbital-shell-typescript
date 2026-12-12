@@ -135,6 +135,7 @@ function mappedToPropTypeSchema(m: MappedType): PropTypeSchema {
   if (m.kind === 'field-ref') out.kind = 'field-ref';
   if (m.of) out.of = m.of;
   if (m.kind === 'text') out.kind = 'text';
+  if (m.kind === 'class-string') out.kind = 'class-string';
   if (m.payloadFor) out.payloadFor = m.payloadFor;
   if (m.changedBy) out.changedBy = m.changedBy;
   if (m.items) out.items = mappedToPropTypeSchema(m.items);
@@ -1323,6 +1324,10 @@ function mapTypeNode(
 
     if (typeName === "VisibleText" && coreImports.has("VisibleText")) {
       return { types: ["string"], kind: "text" };
+    }
+
+    if (typeName === "ClassString" && coreImports.has("ClassString")) {
+      return { types: ["string"], kind: "class-string" };
     }
 
     // Phantom-typed brand from `@almadar/core` for declarative bus-emit
@@ -3423,18 +3428,6 @@ export function parseComponent(
       { name: "positionEvent", types: ["string"], description: "Bus event fired N times per drop (one per item in affected zones) so the trait can persist new positions for the WHOLE zone, not just the moved item. Payload: { id, position }", required: false },
       { name: "dndItemIdField", types: ["string"], description: "Row field used as the @dnd-kit draggable id (default 'id')", required: false },
       { name: "dndRoot", types: ["boolean"], description: "Mark this container as the DnD root for its subtree — descendant zones share one DndContext (cross-container drag). Use on an outer container whose own items are not draggable.", required: false },
-    ],
-    // Every neutral drawable (draw-sprite/shape/text) extends this. `id` is the
-    // source-tagged hit-test handle the canvas host indexes (ScenePos→id) to turn a
-    // pointer/raycast at a cell into a unit/entity click; no id → tile click.
-    DrawableBase: [
-      { name: "id", types: ["string"], description: "Optional source-tagged hit-test handle — the host indexes the drawable's ScenePos→id so a pointer/raycast at that cell resolves to this id (unit/entity click). No id → the host emits only the coordinate (tile click).", required: false },
-      { name: "hit", types: ["boolean"], description: "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it.", required: false },
-      { name: "wheel", types: ["boolean"], description: "With `hit`, the region takes the wheel: the canvas sends `wheelEvent` for it and keeps the wheel from the page. Over anything else the page scrolls.", required: false },
-      { name: "semantic", types: ["object"], properties: { role: { types: ["string"] }, name: { types: ["string"] }, value: { types: ["string"] }, checked: { types: ["boolean"] }, disabled: { types: ["boolean"] }, order: { types: ["number"] }, focused: { types: ["boolean"] }, caret: { types: ["number"] }, selectionStart: { types: ["number"] }, selectionEnd: { types: ["number"] }, multiline: { types: ["boolean"] } }, propertyRequired: ["role", "name"], description: "Accessibility node for this drawable.", required: false },
-      { name: "spring", types: ["object"], properties: { stiffness: { types: ["number"] }, damping: { types: ["number"] } }, propertyRequired: ["stiffness", "damping"], description: "With an `id`: when a repaint changes this drawable's animatable fields, the canvas moves them to the new values by this spring.", required: false },
-      { name: "fixed", types: ["boolean"], description: "On a canvas that declares `scroll`, the drawable (and everything a group holds) stays where it is drawn while the page scrolls: a header, a rail, a backdrop.", required: false },
-      { name: "drag", types: ["boolean"], description: "With `hit`, a press on the region keeps the pointer's travel: on a canvas that declares `scroll` the page does not take a touch that starts here (a slider, a draggable).", required: false },
     ],
   };
 

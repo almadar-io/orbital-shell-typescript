@@ -525,7 +525,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {/* Phone app bar names the app; it gives way to an open search. */}
               {isMobile && !searchOpen && (
-                <Link to="/" className="flex flex-1 min-w-0 items-center gap-2">
+                <Link to={homeHref} className="flex flex-1 min-w-0 items-center gap-2">
                   {logo}
                   <Typography variant="label" weight="medium" truncate className="min-w-0 text-foreground" as="span">
                     {appName}

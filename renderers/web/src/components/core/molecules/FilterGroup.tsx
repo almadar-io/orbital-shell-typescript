@@ -14,7 +14,7 @@
  */
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import type { A11yProps, EventEmit, EntityFieldName } from "@almadar/core";
+import type { A11yProps, EventEmit, EntityFieldName, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Button } from '../../../core';
@@ -104,7 +104,7 @@ export interface FilterGroupProps extends A11yProps {
   /** Callback to clear all filters */
   onClearAll?: () => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Variant style */
   variant?: "default" | "compact" | "pills" | "vertical";
   /** Show filter icon */
@@ -664,7 +664,7 @@ interface FilterToolbarProps {
   activeFilterCount: number;
   /** Select filters draw as removable "Label: value" chips on one scrolling line */
   chipLook?: boolean;
-  className?: string;
+  className?: ClassString;
   rest: ReturnType<typeof domPassthrough>;
 }
 

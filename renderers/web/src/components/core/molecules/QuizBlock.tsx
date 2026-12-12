@@ -9,7 +9,7 @@
  * - entityAware: false
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useState } from 'react';
 import { HelpCircle } from 'lucide-react';
 import { Card } from './Card';
@@ -34,7 +34,7 @@ export interface QuizBlockProps extends A11yProps {
   /** The quiz answer (revealed on toggle) */
   answer: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const QuizBlock: React.FC<QuizBlockProps> = ({

@@ -1,6 +1,6 @@
 'use client';
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../lib/domPassthrough';
 import React from 'react';
 
@@ -12,7 +12,7 @@ export interface SvgStackProps extends A11yProps {
   height?: number;
   color?: string;
   opacity?: number;
-  className?: string;
+  className?: ClassString;
   labels?: string[];
   /** When true (default), wraps in a standalone <svg> so the shape is visible without a parent SVG context. */
   asRoot?: boolean;

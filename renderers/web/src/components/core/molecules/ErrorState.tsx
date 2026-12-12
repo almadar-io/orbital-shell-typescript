@@ -1,6 +1,6 @@
 'use client';
 import React from "react";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Button } from '../../../core';
 import { Box } from '../../../core';
@@ -18,7 +18,7 @@ export interface ErrorStateProps extends A11yProps {
   /** Alias for message (schema compatibility) */
   description?: string;
   onRetry?: () => void;
-  className?: string;
+  className?: ClassString;
   /** Declarative retry event — emits UI:{retryEvent} via eventBus when retry button is clicked */
   retryEvent?: EventEmit<Record<string, never>>;
 }

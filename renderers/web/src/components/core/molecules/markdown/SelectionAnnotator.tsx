@@ -15,7 +15,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { A11yProps, EventEmit } from '@almadar/core';
+import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import { Box } from '../../../../core';
 import { Button } from '../../../../core';
 import { HStack } from '../../../../core';
@@ -34,7 +34,7 @@ export interface SelectionAnnotatorProps extends A11yProps {
   /** Note action label (default: translated `selection.note`) */
   noteLabel?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   children?: React.ReactNode;
 }
 

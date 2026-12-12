@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useRef, useEffect } from "react";
-import type { EventKey, EventPayload, A11yProps, AssetUrl } from "@almadar/core";
+import type { EventKey, EventPayload, A11yProps, AssetUrl, ClassString } from "@almadar/core";
 import { Button } from '../../../core';
 import { Box } from '../../../core';
 import type { IconInput } from '../../../core';
@@ -131,7 +131,7 @@ export interface FloatingActionButtonProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 }
 
 export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({

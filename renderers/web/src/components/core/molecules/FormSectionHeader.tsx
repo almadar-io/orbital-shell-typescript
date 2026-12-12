@@ -5,7 +5,7 @@
  * Provides consistent styling and interaction for section headers.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -37,7 +37,7 @@ export interface FormSectionHeaderProps extends A11yProps {
   /** Whether section is complete */
   isComplete?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const FormSectionHeader: React.FC<FormSectionHeaderProps> = ({

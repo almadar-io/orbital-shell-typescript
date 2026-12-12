@@ -4,7 +4,7 @@
  * A simplified grid that automatically adjusts columns based on available space.
  * Perfect for card layouts and item collections.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { Box } from '../../../core';
 import { cn } from '../../../core';
@@ -25,7 +25,7 @@ export interface SimpleGridProps extends A11yProps {
   /** Gap between items */
   gap?: SimpleGridGap;
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Children elements */
   children: React.ReactNode;
   /** Element id forwarded to the grid element. */

@@ -25,6 +25,7 @@ import type { TraitLevelData } from '../../../lib/avl-schema-parser';
 import type { AvlAnnotations } from '../../../lib/avl-annotations';
 import { AvlEffectChip } from './AvlEffectChip';
 import { AvlExplain } from './AvlExplain';
+import type { ClassString } from '@almadar/core';
 
 const log = createLogger('almadar:ui:avl:state-machine');
 
@@ -63,7 +64,7 @@ export interface AvlStateMachineProps extends A11yProps {
    * @example {"states":{"pending":{"title":"Unpaid","body":"Every order starts here."}},"transitions":{"PAY":{"body":"Only fires when the amount is positive."}},"effects":{"persist":{"body":"Saves the order."}}}
    */
   annotations?: AvlAnnotations;
-  className?: string;
+  className?: ClassString;
 }
 
 export const MONO_CHAR = 7.3;

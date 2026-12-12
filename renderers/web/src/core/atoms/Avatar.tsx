@@ -7,7 +7,7 @@
 
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
-import type { A11yProps, AssetUrl, EventKey, EventPayload } from "@almadar/core";
+import type { A11yProps, AssetUrl, EventKey, EventPayload, ClassString } from "@almadar/core";
 import { Icon, resolveIcon, type IconInput } from "./Icon";
 import { cn } from "../lib/cn";
 import { statusColors } from "./StatusDot";
@@ -73,7 +73,7 @@ export interface AvatarProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /**
    * Click handler

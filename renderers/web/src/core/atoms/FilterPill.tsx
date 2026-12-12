@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import type { A11yProps, EventEmit, EventPayload } from "@almadar/core";
+import type { A11yProps, EventEmit, EventPayload, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { pressableProps } from "../lib/pressable";
 import { useEventBus } from "../hooks/useEventBus";
@@ -19,7 +19,7 @@ export type FilterPillSize = "sm" | "md" | "lg";
 
 export interface FilterPillProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, "onClick" | keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   variant?: FilterPillVariant;
   size?: FilterPillSize;
   /** Pill label text (alternative to children for schema-driven rendering). */

@@ -1,11 +1,11 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/aqua.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/aqua.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="aqua-light"] {
-    --color-primary: #1f6fe0;
+    --color-primary: #1a63cf;
     --color-primary-hover: #1859b8;
     --color-primary-foreground: #ffffff;
     --color-primary-text: #1a63cf;
@@ -22,8 +22,8 @@
     --color-card-foreground: #1c2a3a;
     --color-surface: #eef2f8;
     --color-border: #6b7f9c;
-    --color-input: #8a9bb4;
-    --color-ring: #3b8cff;
+    --color-input: #718199;
+    --color-ring: #1f6fe0;
     --color-table-header: #eef2f8;
     --color-table-border: #6b7f9c;
     --color-table-row-hover: #dfe6f1;
@@ -119,6 +119,9 @@
     --font-family-display: "Noto Sans", "Lucida Grande", system-ui, sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: "Noto Sans Mono", Monaco, ui-monospace, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmono/NotoSansMono%5Bwdth%2Cwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: -0.01em;
@@ -247,8 +250,8 @@
     --color-card: #262d38;
     --color-card-foreground: #e8eef8;
     --color-surface: #20262f;
-    --color-border: #56647a;
-    --color-input: #56647a;
+    --color-border: #7a8aa2;
+    --color-input: #7a8aa2;
     --color-ring: #7db4ff;
     --color-table-header: #20262f;
     --color-table-border: #56647a;
@@ -345,6 +348,9 @@
     --font-family-display: "Noto Sans", "Lucida Grande", system-ui, sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: "Noto Sans Mono", Monaco, ui-monospace, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmono/NotoSansMono%5Bwdth%2Cwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: -0.01em;

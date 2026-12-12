@@ -40,6 +40,7 @@ import type {
   GeometryTokens,
   IllustrationTokens,
   IconographyTokens,
+  InteractionTokens,
   MotionDurationKey,
   MotionEasingKey,
   MotionIntent,
@@ -190,6 +191,19 @@ export const MOTION_SHAPE_VARS: ReadonlyArray<FlatVarEntry<MotionShapeTokens>> =
   { cssVar: '--motion-enter-slide-from-transform', key: 'enterSlide' },
 ];
 
+/** Interaction axis — flat fields. */
+export const INTERACTION_VARS: ReadonlyArray<FlatVarEntry<InteractionTokens>> = [
+  { cssVar: '--hover-scale', key: 'hoverScale' },
+  { cssVar: '--hover-translate-x', key: 'hoverTranslateX' },
+  { cssVar: '--hover-translate-y', key: 'hoverTranslateY' },
+  { cssVar: '--active-scale', key: 'activeScale' },
+  { cssVar: '--active-translate-y', key: 'activeTranslateY' },
+  { cssVar: '--focus-ring-width', key: 'focusRingWidth' },
+  { cssVar: '--focus-ring-offset', key: 'focusRingOffset' },
+  { cssVar: '--focus-ring-color', key: 'focusRingColor' },
+  { cssVar: '--icon-color', key: 'iconColor' },
+];
+
 /** Iconography axis — flat fields. */
 export const ICONOGRAPHY_VARS: ReadonlyArray<FlatVarEntry<IconographyTokens>> = [
   { cssVar: '--icon-family', key: 'family' },
@@ -289,6 +303,8 @@ export const LEGACY_PREFIXES = {
  * - `tokens.spacing.<k>`    → `--space-<k>`
  * - `tokens.typography.<k>` → `--<k>` (keys already include their `font-`/
  *                                       `letter-`/`line-` prefix)
+ * - `tokens.motion.durations|easings.standard` → `--transition-fast|normal|slow|timing`
+ * - `tokens.interaction.<k>` → `--hover-*`, `--active-*`, `--focus-ring-*`, `--icon-color`
  * - `tokens.shadows.<k>`    → `--shadow-<k>` (schema key has no prefix)
  *
  * In `'dark'` mode, the `darkVariant` overrides are merged on top of the
@@ -362,6 +378,9 @@ export function themeTokensToCssVars(
 
   const pickMotion = isDark && darkVariant?.motion ? darkVariant.motion : tokens.motion;
   emitMotion(pickMotion, vars);
+
+  const pickInteraction = isDark && darkVariant?.interaction ? darkVariant.interaction : tokens.interaction;
+  applyFlat(pickInteraction, INTERACTION_VARS, vars);
 
   const pickIconography = isDark && darkVariant?.iconography ? darkVariant.iconography : tokens.iconography;
   emitIconography(pickIconography, vars);
@@ -450,6 +469,10 @@ function emitMotion(m: MotionTokens | undefined, vars: Record<string, string>): 
       if (v !== undefined) vars[`--duration-${k}`] = v;
     }
   }
+  if (m.durations?.fast !== undefined) vars['--transition-fast'] = m.durations.fast;
+  if (m.durations?.normal !== undefined) vars['--transition-normal'] = m.durations.normal;
+  if (m.durations?.slow !== undefined) vars['--transition-slow'] = m.durations.slow;
+  if (m.easings?.standard !== undefined) vars['--transition-timing'] = m.easings.standard;
   if (m.easings) {
     const e = m.easings;
     for (const k of MOTION_EASING_KEYS) {

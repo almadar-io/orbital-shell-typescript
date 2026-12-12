@@ -14,7 +14,7 @@
  * DocumentViewer and `<svg>` in JazariStateMachine/StateMachineView.
  */
 
-import type { A11yProps, EventEmit } from '@almadar/core';
+import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useScrollRegionStop } from '../../../../hooks/useScrollRegionStop';
 import ReactMarkdown, { defaultUrlTransform, type Components, type UrlTransform } from 'react-markdown';
@@ -230,7 +230,7 @@ export interface MarkdownContentProps extends A11yProps {
   /** Event emitted when a highlighted passage is clicked (as `UI:<annotationEvent>`) */
   annotationEvent?: EventEmit<{ annotationId?: string }>;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const MarkdownContent = React.memo<MarkdownContentProps>(

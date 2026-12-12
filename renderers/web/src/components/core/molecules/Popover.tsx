@@ -6,7 +6,7 @@
  * Uses Button, Typography, and Icon atoms.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useState, useRef, useEffect, useLayoutEffect, useId } from "react";
 import { Typography } from '../../../core';
 import { usePresence } from '../../../core';
@@ -68,7 +68,7 @@ export interface PopoverProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 }
 
 const arrowClasses: Record<PopoverPosition, string> = {

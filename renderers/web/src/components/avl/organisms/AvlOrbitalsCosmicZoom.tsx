@@ -10,7 +10,7 @@
  */
 
 import React, { useMemo, useState, useCallback, useEffect, useReducer } from 'react';
-import type { EventEmit, OrbitalSchema } from '@almadar/core';
+import type { EventEmit, OrbitalSchema, ClassString } from '@almadar/core';
 import { parseTraitLevel } from '../../../lib/avl-schema-parser';
 import { pressableProps } from '../../../core';
 import { transitionPlayback, type AvlPlayStep, type AvlStepRequest } from '../../../lib/avl-play';
@@ -31,7 +31,7 @@ export interface AvlOrbitalsCosmicZoomProps {
   /** The orbital schema (parsed object or JSON string) */
   schema: OrbitalSchema | string;
   /** CSS class for the outer container */
-  className?: string;
+  className?: ClassString;
   /** Accent for the breadcrumb */
   color?: string;
   /** Container width */

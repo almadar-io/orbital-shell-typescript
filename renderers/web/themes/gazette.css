@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/gazette.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/gazette.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="gazette-light"] {
@@ -12,7 +12,7 @@
     --color-secondary: #5c7a4d;
     --color-secondary-hover: #4f6c41;
     --color-secondary-foreground: #fdfbf6;
-    --color-accent: #a85436;
+    --color-accent: #8f4429;
     --color-accent-foreground: #fdfbf6;
     --color-muted: #f3eee3;
     --color-muted-foreground: #6b5f55;
@@ -22,7 +22,7 @@
     --color-card-foreground: #1a1614;
     --color-surface: #f8f3e8;
     --color-border: #e6dccb;
-    --color-input: #e6dccb;
+    --color-input: #7a6e62;
     --color-ring: #1f3a5a;
     --color-error: #b3402c;
     --color-error-foreground: #fdfbf6;
@@ -113,6 +113,9 @@
     --font-family-display: "Fraunces", Georgia, "Times New Roman", serif;
     --font-family-body: "Newsreader", Georgia, "Times New Roman", serif;
     --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/newsreader/Newsreader%5Bopsz%2Cwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.02em;
@@ -235,7 +238,7 @@
     --color-secondary: #8aac76;
     --color-secondary-hover: #9dbf89;
     --color-secondary-foreground: #14110d;
-    --color-accent: #c0664a;
+    --color-accent: #cc7155;
     --color-accent-foreground: #14110d;
     --color-muted: #1f1a16;
     --color-muted-foreground: #a89e91;
@@ -245,7 +248,7 @@
     --color-card-foreground: #f5efe6;
     --color-surface: #1a1612;
     --color-border: #2e2620;
-    --color-input: #2e2620;
+    --color-input: #8a7e72;
     --color-ring: #8fb0d0;
     --color-error: #d96650;
     --color-error-foreground: #14110d;
@@ -336,6 +339,9 @@
     --font-family-display: "Fraunces", Georgia, "Times New Roman", serif;
     --font-family-body: "Newsreader", Georgia, "Times New Roman", serif;
     --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/newsreader/Newsreader%5Bopsz%2Cwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.02em;

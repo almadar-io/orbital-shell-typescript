@@ -4,7 +4,7 @@
  * A progress bar component with linear, circular, and stepped variants.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
 import { cn } from "../lib/cn";
@@ -81,7 +81,7 @@ export interface ProgressBarProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 }
 
 const colorClasses: Record<ProgressBarVariant, string> = {

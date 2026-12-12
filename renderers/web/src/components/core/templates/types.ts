@@ -10,7 +10,7 @@
  * @see docs/Almadar_Templates.md
  */
 
-import type { EntityRow } from "@almadar/core";
+import type { EntityRow, ClassString } from "@almadar/core";
 
 /** Base props for all templates — enforces entity-only data flow.
  *
@@ -31,5 +31,5 @@ export interface TemplateProps<E extends { id?: string } = EntityRow> {
      */
     entity?: E | EntityRow | readonly (E | EntityRow)[];
     /** External styling override */
-    className?: string;
+    className?: ClassString;
 }

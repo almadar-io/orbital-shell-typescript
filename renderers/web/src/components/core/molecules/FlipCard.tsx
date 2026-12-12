@@ -5,7 +5,7 @@
  * absolute face positioning, and `front`/`back` ReactNode props for lolo consumers.
  */
 import React from 'react';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
 import { FlipContainer } from '../../../core';
@@ -27,7 +27,7 @@ export interface FlipCardProps extends A11yProps {
   /** Callback when the card is clicked to flip */
   onFlip?: () => void;
   /** Optional className for the outer container */
-  className?: string;
+  className?: ClassString;
   /** Card height as a Tailwind class (default: 'h-64') */
   height?: string;
 }

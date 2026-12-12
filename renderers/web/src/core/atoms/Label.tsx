@@ -1,10 +1,10 @@
 import React from "react";
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 
 export interface LabelProps extends Omit<React.LabelHTMLAttributes<HTMLLabelElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Label text content */
   text?: string;
   /** Associated input element ID */

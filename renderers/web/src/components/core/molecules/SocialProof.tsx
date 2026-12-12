@@ -7,7 +7,7 @@
  * Box, and Typography atoms.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -34,7 +34,7 @@ export interface SocialProofProps extends A11yProps {
   /** Display variant */
   variant?: 'logos' | 'quotes' | 'badges';
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 const LogosVariant: React.FC<{ items: SocialProofItem[] }> = ({ items }) => (

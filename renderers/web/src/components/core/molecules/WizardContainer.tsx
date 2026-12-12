@@ -9,7 +9,7 @@
  */
 import React, { useState, useCallback } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { JsonValue, EventKey, EventEmit, ControlValue, FieldValue, A11yProps } from "@almadar/core";
+import type { JsonValue, EventKey, EventEmit, ControlValue, FieldValue, A11yProps, ClassString } from "@almadar/core";
 import { Button } from '../../../core';
 import { Typography } from '../../../core';
 import { Box } from '../../../core';
@@ -168,7 +168,7 @@ export interface WizardContainerProps extends A11yProps {
   /** Modal mode (compact header, no padding) */
   compact?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */

@@ -41,6 +41,8 @@ export type ExtractedPropKind =
   | 'field-ref'
   /** The value is user-visible text (`VisibleText`). */
   | 'text'
+  /** The value is a CSS class string the component applies to an element (`ClassString`). */
+  | 'class-string'
   /** Universal element-entry prop (`enter`/`enterDelay`): folded into the element's class, never passed to the component. */
   | 'entry'
   /** Injected universal `skeleton` prop on a component that declares none: feeds the awaiting-skeleton prediction, never passed to the component. */

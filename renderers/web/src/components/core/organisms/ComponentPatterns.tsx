@@ -12,7 +12,7 @@
 
 import { actionTestId } from '@almadar/core';
 import React from 'react';
-import type { EventKey, EventPayload } from '@almadar/core';
+import type { EventKey, EventPayload, ClassString } from '@almadar/core';
 import type { UiError } from '../../../core';
 import { useEventBus } from '../../../core';
 
@@ -28,7 +28,7 @@ import { IconButton } from '../molecules/IconButton';
  * Base closed circuit props required by all organism components.
  */
 interface ClosedCircuitProps {
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
   entity?: string;
@@ -136,7 +136,7 @@ export interface LinkPatternProps extends ClosedCircuitProps {
    *  @payloadFor action
    */
   actionPayload?: EventPayload;
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -193,7 +193,7 @@ export interface TextPatternProps extends ClosedCircuitProps {
   weight?: 'normal' | 'medium' | 'semibold' | 'bold';
   color?: string;
   align?: 'left' | 'center' | 'right';
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -232,7 +232,7 @@ export interface LabelPatternProps extends ClosedCircuitProps {
   text: string;
   htmlFor?: string;
   required?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -263,7 +263,7 @@ export interface AlertPatternProps extends ClosedCircuitProps, Pick<AlertProps, 
   variant?: AlertVariant;
   dismissible?: boolean;
   onDismiss?: string;
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -324,7 +324,7 @@ export interface FloatButtonPatternProps extends ClosedCircuitProps {
   onClick?: string;
   position?: 'bottom-right' | 'bottom-left' | 'bottom-center';
   variant?: 'primary' | 'secondary';
-  className?: string;
+  className?: ClassString;
 }
 
 /**

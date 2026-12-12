@@ -35,7 +35,7 @@ import {
   Strikethrough,
   Underline,
 } from 'lucide-react';
-import type { EventEmit, A11yProps } from '@almadar/core';
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
 import { Button } from '../../../core';
@@ -51,7 +51,7 @@ export interface RichTextEditorProps extends A11yProps {
   readOnly?: boolean;
   placeholder?: string;
   showToolbar?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 const CHANGE_DEBOUNCE_MS = 400;

@@ -31,7 +31,7 @@
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createLogger } from '@almadar/logger';
-import type { A11yProps, Asset, AssetUrl, EventEmit, EventKey, ScenePos } from '@almadar/core';
+import type { A11yProps, Asset, AssetUrl, EventEmit, EventKey, ScenePos, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
@@ -136,7 +136,7 @@ export interface Canvas2DProps extends A11yProps {
     description?: string;
     // --- Closed-circuit ---
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
     /** Loading state indicator */
     isLoading?: boolean;
     /** Error state */

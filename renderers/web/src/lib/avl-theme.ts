@@ -4,7 +4,7 @@
  * saturated color is reserved for meaning (the focused/active element).
  */
 
-import type { EffectOperator, EffectOperatorFamily } from '@almadar/core';
+import type { EffectOperator, EffectOperatorFamily, ClassString } from '@almadar/core';
 import type { OperatorCategory } from '@almadar/std';
 import { THEME_SERIES } from './theme-color';
 
@@ -58,7 +58,7 @@ export interface AvlBaseProps {
   y?: number;
   color?: string;
   opacity?: number;
-  className?: string;
+  className?: ClassString;
 }
 
 // ─── States ───────────────────────────────────────────────────

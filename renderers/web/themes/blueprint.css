@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/blueprint.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/blueprint.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="blueprint-light"] {
@@ -119,6 +119,9 @@
     --font-family-display: "IBM Plex Mono", "Share Tech Mono", monospace;
     --font-family-body: var(--font-family);
     --font-family-mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf;
     --heading-weight: 500;
     --heading-transform: uppercase;
     --heading-tracking: 0.14em;
@@ -346,6 +349,9 @@
     --font-family-display: "IBM Plex Mono", "Share Tech Mono", monospace;
     --font-family-body: var(--font-family);
     --font-family-mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf;
     --heading-weight: 500;
     --heading-transform: uppercase;
     --heading-tracking: 0.14em;

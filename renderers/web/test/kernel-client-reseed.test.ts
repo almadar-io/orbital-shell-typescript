@@ -1,0 +1,82 @@
+// G-ORBITAL-SHELL-TYPESCRIPT-169: a route change builds a new client and store over the same kernel while an answer is in flight.
+import { describe, expect, it } from 'vitest';
+import type { TraitDefinition } from '@almadar/core';
+import { createMemoryCircuitStore } from '../src/index.js';
+import { createKernelClient } from '../src/lib/kernel-client';
+import { NO_CIRCUIT } from '../src/lib/circuit-surface';
+import type { KernelInstance } from '../src/lib/kernel-wire';
+
+const trait: TraitDefinition = {
+  name: 'Catalog',
+  states: [{ name: 'idle', isInitial: true }, { name: 'open' }],
+  transitions: [{ from: 'idle', to: 'open', event: 'OPEN' }],
+};
+
+function heldKernel() {
+  let late = false;
+  let release = false;
+  const kernel: KernelInstance = {
+    post: (message) => {
+      if (message.includes('"dispatch"')) late = true;
+      return 1;
+    },
+    run: () => undefined,
+    take: () => {
+      if (!late || !release) return '[]';
+      late = false;
+      return JSON.stringify([{ kind: 'done', input: 1, responses: [{ success: true, transitioned: true, states: { Catalog: 'open' }, emittedEvents: [] }], rejections: [] }]);
+    },
+    answerFramed: () => 1,
+    installGpu: () => undefined,
+    registerLazy: () => undefined,
+    heldReleased: () => '[]',
+    blobsReleased: () => '[]',
+    framesSince: () => '{}',
+    sessionTheme: () => undefined,
+    sessionLocale: () => undefined,
+    sessionIdentity: () => undefined,
+    dispatchMode: () => '"hybridClientOnly"',
+    traitConfig: () => '{}',
+    getState: () => 'open',
+    setViewerLocale: () => undefined,
+    setRecordEntityAfter: () => undefined,
+    setHopEffects: () => undefined,
+    setTraceOn: () => undefined,
+    takeTrace: () => '[]',
+    setTraceCost: () => undefined,
+    setTraceSteps: () => undefined,
+    takeTraceViews: () => '[]',
+    setFrameEffectResults: () => undefined,
+    bootMounts: () => '[]',
+    routeMounts: () => '[]',
+    pageCircuit: () => '{}',
+    contractQuery: () => '{}',
+    seed: () => undefined,
+    free: () => undefined,
+  };
+  return { kernel, release: () => { release = true; } };
+}
+
+describe('two clients over one kernel with an answer in flight across the swap', () => {
+  it('paints the newest store without throwing, and leaves the retired store untouched', async () => {
+    const { kernel, release } = heldKernel();
+    const options = (store: ReturnType<typeof createMemoryCircuitStore>) => ({
+      instance: Promise.resolve(kernel),
+      store,
+      traitIndex: NO_CIRCUIT,
+      registered: Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
+      clientId: 'test',
+    });
+    const oldStore = createMemoryCircuitStore([trait]);
+    const newStore = createMemoryCircuitStore([trait]);
+    const oldClient = createKernelClient(options(oldStore));
+    const inFlight = oldClient.dispatch({ event: 'OPEN', targetTrait: 'Catalog' }, { onLocal: () => undefined, onServer: () => undefined });
+    await Promise.resolve();
+    const newClient = createKernelClient(options(newStore));
+    const successor = newClient.dispatch({ event: 'OPEN', targetTrait: 'Catalog' }, { onLocal: () => undefined, onServer: () => undefined });
+    release();
+    await expect(Promise.all([inFlight, successor])).resolves.toBeDefined();
+    expect(newStore.states.getState('Catalog')?.currentState).toBe('open');
+    expect(oldStore.states.getState('Catalog')?.currentState).toBe('idle');
+  });
+});

@@ -25,7 +25,7 @@
 import React, { createContext, useContext, useState } from "react";
 import { Box } from '../../../../core';
 import { HStack, VStack } from '../../../../core';
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../../core';
 import { domPassthrough, type DomPassthrough } from '../../../../core';
 import { SplitPane } from "./SplitPane";
@@ -177,13 +177,13 @@ export interface DockLayoutProps extends Omit<React.AriaAttributes, keyof A11yPr
   topBarActions?: React.ReactNode;
 
   /** Additional CSS classes on the root frame. */
-  className?: string;
-  railClassName?: string;
-  sidebarClassName?: string;
-  mainClassName?: string;
-  bottomPanelClassName?: string;
-  statusBarClassName?: string;
-  secondarySidebarClassName?: string;
+  className?: ClassString;
+  railClassName?: ClassString;
+  sidebarClassName?: ClassString;
+  mainClassName?: ClassString;
+  bottomPanelClassName?: ClassString;
+  statusBarClassName?: ClassString;
+  secondarySidebarClassName?: ClassString;
 }
 
 /**

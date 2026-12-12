@@ -9,7 +9,7 @@
  * - entityAware: false
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useState } from 'react';
 import { PauseCircle } from 'lucide-react';
 import { useEventBus } from '../../../core';
@@ -27,7 +27,7 @@ export interface ReflectionBlockProps extends A11yProps {
   /** Event name emitted on save (as `UI:<saveEvent>`). Defaults to 'SAVE_REFLECTION'. */
   saveEvent?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const ReflectionBlock: React.FC<ReflectionBlockProps> = ({

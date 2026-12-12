@@ -25,7 +25,7 @@ import {
   type EdgeTypes,
   type Connection,
 } from '@xyflow/react';
-import type { EditFocus, EventEmit, EventKey, OrbitalSchema, ThemeDefinition, EntityData } from '@almadar/core';
+import type { EditFocus, EventEmit, EventKey, OrbitalSchema, ThemeDefinition, EntityData, ClassString } from '@almadar/core';
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
 import { HStack } from '../../../core';
@@ -133,7 +133,7 @@ export interface CanvasNodePlacement {
 export interface FlowCanvasProps {
   schema: OrbitalSchema | string;
   mockData?: EntityData;
-  className?: string;
+  className?: ClassString;
   width?: number | string;
   height?: number | string;
   onNodeClick?: (context: {

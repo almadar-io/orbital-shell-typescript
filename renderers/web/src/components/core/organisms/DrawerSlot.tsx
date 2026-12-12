@@ -18,6 +18,7 @@ import { useEventBus } from '../../../core';
 import { useEntitySchemaOptional } from '../../../providers/EntitySchemaContext';
 import { RenderSlotProvider } from '../../../providers/RenderSlotContext';
 import type { UiError } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 interface ComponentWithTitle {
   title?: string;
@@ -33,7 +34,7 @@ export interface DrawerSlotProps {
   /** Drawer size */
   size?: DrawerSize;
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Error state */

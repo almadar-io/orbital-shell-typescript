@@ -6,7 +6,7 @@
  */
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
-import type { A11yProps, EventKey } from "@almadar/core";
+import type { A11yProps, EventKey, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { useEventBus } from "../hooks/useEventBus";
 import { usePresence } from "./Presence";
@@ -14,7 +14,7 @@ import { usePresence } from "./Presence";
 export interface OverlayProps extends A11yProps {
   isVisible?: boolean;
   onClick?: (e: React.MouseEvent) => void;
-  className?: string;
+  className?: ClassString;
   blur?: boolean;
   /** Declarative event name — emits UI:{action} via eventBus on click */
   action?: EventKey;

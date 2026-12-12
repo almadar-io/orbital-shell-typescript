@@ -6,7 +6,7 @@
  * Think of it as a styled div with consistent design tokens.
  */
 import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
-import type { A11yProps, EventKey, EventPayload, EventEmit } from "@almadar/core";
+import type { A11yProps, EventKey, EventPayload, EventEmit, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { bandPadding } from "../lib/bandShapes";
 import type { BandEdge, BandEdgeColor } from "../lib/bandShapes";
@@ -56,7 +56,7 @@ export interface BoxMarquee {
  */
 export interface BoxProps extends Omit<React.HTMLAttributes<HTMLDivElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Inline styles applied to the root element. */
   style?: React.CSSProperties;
   /** Data-theme attribute applied to the root element for CSS theme scoping (e.g. almadar-website-dark). */

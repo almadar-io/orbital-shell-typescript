@@ -7,7 +7,7 @@
  */
 
 import React, { useCallback, useState } from "react";
-import type { EventEmit, EntityRow, EntityWith, A11yProps } from "@almadar/core";
+import type { EventEmit, EntityRow, EntityWith, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -40,7 +40,7 @@ export interface ReplyTreeProps extends A11yProps {
     flagEvent?: EventEmit<{ nodeId: string }>;
     continueThreadEvent?: EventEmit<{ nodeId: string }>;
     showActions?: boolean;
-    className?: string;
+    className?: ClassString;
 }
 
 interface ReplyTreeNodeProps {

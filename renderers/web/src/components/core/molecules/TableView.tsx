@@ -14,7 +14,7 @@
  */
 import { ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EntityWith, FieldValue, EventKey, EventEmit, EntityFieldName } from '@almadar/core';
+import type { A11yProps, SkeletonSpec, EntityRow, EntityWith, FieldValue, EventKey, EventEmit, EntityFieldName, ClassString } from '@almadar/core';
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
@@ -68,7 +68,7 @@ export interface TableViewColumn {
   /** Horizontal alignment of the column's cells. */
   align?: 'left' | 'center' | 'right';
   /** Extra cell classes (e.g. "font-mono tabular-nums truncate"). */
-  className?: string;
+  className?: ClassString;
   /** Render the cell value with the given font weight. */
   weight?: 'normal' | 'medium' | 'semibold';
   /** Value formatting hint. `badge` renders a status Badge. */
@@ -182,7 +182,7 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   /** Current sort direction (display hint). */
   sortDirection?: 'asc' | 'desc';
   /** Additional CSS classes applied to the table root. */
-  className?: string;
+  className?: ClassString;
   /** Message shown when there are no rows. */
   emptyMessage?: string;
   /** Loading state. */

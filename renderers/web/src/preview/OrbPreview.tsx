@@ -29,7 +29,7 @@ import { UISlotProvider, useUISlots } from '../providers/UISlotContext';
 import { UISlotRenderer } from '../components/core/organisms/UISlotRenderer';
 import { useTranslate } from '../core';
 import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTranslate';
-import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, ViewerAuthority, SchemaMetadata, EventPayload } from '@almadar/core';
+import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, ViewerAuthority, SchemaMetadata, EventPayload, ClassString } from '@almadar/core';
 import type { LazyAnswer } from '@almadar/core/kernel-wire';
 import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
 import { usePortNavigation } from '../hooks/usePortNavigation';
@@ -460,7 +460,7 @@ export interface OrbPreviewProps {
    */
   frame?: 'contained' | 'page';
   /** CSS class for the outer container. */
-  className?: string;
+  className?: ClassString;
   /** Server URL for dual execution (e.g. "/api/orbitals"). When set, events are forwarded to the server. */
   serverUrl?: string;
   /**

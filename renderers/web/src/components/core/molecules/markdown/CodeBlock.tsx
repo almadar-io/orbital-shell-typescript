@@ -381,7 +381,7 @@ import { useTranslate } from '../../../../core';
 import { useMediaQuery } from '../../../../core';
 import { useScopedMode } from '../../../../core';
 import { createLogger } from '@almadar/logger';
-import type { A11yProps, EventEmit, EventKey, EventListen } from "@almadar/core";
+import type { A11yProps, EventEmit, EventKey, EventListen, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../../core';
 import { useEditorCapabilities } from './useEditorCapabilities';
 import { SelectionAnnotator } from './SelectionAnnotator';
@@ -587,7 +587,7 @@ export interface CodeBlockProps extends A11yProps {
   /** Enable brace-based code folding of multi-line `{}`/`[]` blocks (default: true). */
   foldable?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /**
    * When true, render an editable surface that composes a transparent `Textarea`
    * over a Prism-highlighted overlay. The overlay re-tokenizes on each keystroke
@@ -695,6 +695,13 @@ export interface CodeBlockProps extends A11yProps {
    * @tier presentation
    */
   onKey?: EventEmit<{ editorId: string; key: string; code: string; ctrl: boolean; alt: boolean; shift: boolean; meta: boolean; repeat: boolean }>;
+  /**
+   * Position in the declared focus cycle among the key-taking components on the page. A host that has no
+   * pointer focus (the terminal) gives keys only to the focused component, Tab and Shift-Tab walk the
+   * ascending orders, and a component without one is not reachable by Tab.
+   * @tier presentation
+   */
+  focusOrder?: number;
   /**
    * Motion vocabulary this editor accepts. Default: the full `EditorMotion` set.
    * @tier presentation

@@ -1,4 +1,4 @@
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import patternTileGeometry from '@almadar/core/patterns/pattern-tile-geometry.json';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from 'react';
@@ -14,7 +14,7 @@ export interface PatternTileProps extends A11yProps {
     size?: number;
     color?: string;
     strokeWidth?: number;
-    className?: string;
+    className?: ClassString;
 }
 
 export const PatternTile: React.FC<PatternTileProps> = ({

@@ -15,7 +15,7 @@
 
 import { actionTestId, FORM_PATTERN } from '@almadar/core';
 import React from "react";
-import type { A11yProps, ControlValue, EntityRow, EventEmit, EventKey, EventPayload, FieldValue, FormSubmitPayload, SkeletonSpec } from "@almadar/core";
+import type { A11yProps, ControlValue, EntityRow, EventEmit, EventKey, EventPayload, FieldValue, FormSubmitPayload, SkeletonSpec, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { toDateInputValue, toDateTimeInputValue, fromDateTimeInputValue } from '../../../core';
 import { Input } from '../../../core';
@@ -282,7 +282,7 @@ export interface FormProps extends Omit<
   /** Gap between fields */
   gap?: "sm" | "md" | "lg";
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 
   // Schema-based props
   /** Entity type name or schema object. When OrbitalEntity, fields are auto-derived if not provided. */

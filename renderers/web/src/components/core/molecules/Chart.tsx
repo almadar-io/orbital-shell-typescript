@@ -20,7 +20,7 @@ import { useItemMoves } from "../../../lib/item-move";
 import React, { useMemo, useCallback } from "react";
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
-import type { A11yProps, SkeletonSpec } from "@almadar/core";
+import type { A11yProps, SkeletonSpec, ClassString } from "@almadar/core";
 import { Skeleton } from "./Skeleton";
 import { domPassthrough } from '../../../core';
 import { formatValue } from '../../../core';
@@ -159,7 +159,7 @@ export interface ChartProps extends Omit<React.AriaAttributes, keyof A11yProps>,
     /** Error state */
     error?: UiError | null;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 function pointName(label: string, seriesName: string, value: number): string {

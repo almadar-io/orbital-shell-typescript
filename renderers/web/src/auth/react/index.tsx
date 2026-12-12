@@ -11,6 +11,8 @@ export type AuthAuthority = ViewerAuthority;
 export interface AuthContextValue {
   /** The sign-in surface, or null when the app has no auth configured. */
   auth: BrowserAuth | null;
+  /** The declaration names a Google client; false with no sign-in surface. */
+  offersGoogle: boolean;
   user: SignedInUser | null;
   authority: AuthAuthority;
   /** An interactive auth action (or the initial connect) is in flight. */
@@ -102,6 +104,7 @@ export function AuthProvider({ connect, children }: AuthProviderProps): ReactEle
 
   const value = useMemo<AuthContextValue>(() => ({
     auth,
+    offersGoogle: auth?.offersGoogle ?? false,
     user,
     authority,
     loading,

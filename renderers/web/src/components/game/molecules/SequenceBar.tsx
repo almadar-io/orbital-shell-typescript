@@ -9,7 +9,7 @@
  */
 
 import React, { useCallback } from 'react';
-import type { A11yProps, EventEmit } from '@almadar/core';
+import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { HStack, Typography } from '../../../core';
 import { cn } from '../../../core';
@@ -45,7 +45,7 @@ export interface SequenceBarProps extends Omit<React.AriaAttributes, keyof A11yP
     /** Accessible name for remove controls; author supplies translated text. */
     removeLabel?: string;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 export function SequenceBar({

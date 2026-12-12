@@ -14,7 +14,7 @@
 
 import { useItemMoves } from "../../../lib/item-move";
 import React from "react";
-import type { A11yProps, SkeletonSpec, EventKey } from "@almadar/core";
+import type { A11yProps, SkeletonSpec, EventKey, ClassString } from "@almadar/core";
 import { Skeleton } from "../molecules/Skeleton";
 import { domPassthrough } from '../../../core';
 import { entityRows } from "../../../lib/entityRows";
@@ -79,7 +79,7 @@ export interface TimelineProps extends Omit<React.AriaAttributes, keyof A11yProp
     /** Content surface: `auto` paints the theme's surface behind this block unless it already sits on one (a card, dialog or another block); `none` opts out. */
     surface?: SurfaceMode;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
     /** Loading state indicator */
     isLoading?: boolean;
     /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */

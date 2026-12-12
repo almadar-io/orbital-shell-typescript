@@ -8,7 +8,7 @@
  * Uses wireframe theme styling (high contrast, sharp edges).
  */
 import React from "react";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 import { Typography } from '../../../core';
 import { Box } from '../../../core';
 import { Icon } from '../../../core';
@@ -43,7 +43,7 @@ export interface WizardProgressProps extends A11yProps {
   /** Compact mode (smaller, no titles) */
   compact?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /**
    * Declarative step click event — emits UI:{stepClickEvent} with { stepIndex }.
    * Setting it requires declaring that event (with a `{ stepIndex }` payload)

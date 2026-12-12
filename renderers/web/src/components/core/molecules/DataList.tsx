@@ -14,7 +14,7 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, AssetUrl } from "@almadar/core";
+import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, AssetUrl, ClassString } from "@almadar/core";
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
@@ -163,7 +163,7 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
    */
   emptyMessage?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */

@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useRef, useId, useLayoutEffect, useCallback } from 'react';
-import type { EventKey, Asset, EventEmit, A11yProps } from '@almadar/core';
+import type { EventKey, Asset, EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { Icon } from '../../../core';
 import type { IconInput } from '../../../core';
 import { Badge } from '../../../core';
@@ -85,7 +85,7 @@ export interface TabsProps extends A11yProps {
   /** Tab orientation */
   orientation?: 'horizontal' | 'vertical';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const Tabs: React.FC<TabsProps> = ({

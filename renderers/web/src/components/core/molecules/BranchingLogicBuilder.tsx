@@ -16,7 +16,7 @@ import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
-import type { SurfaceMode } from '@almadar/core';
+import type { SurfaceMode, ClassString } from '@almadar/core';
 
 import { domPassthrough } from '../../../core';
 export type BranchingQuestion = {
@@ -82,7 +82,7 @@ export interface BranchingLogicBuilderProps extends A11yProps {
   /** Event name dispatched via event bus when rules change. Payload: `{ rules }`. */
   rulesChangeEvent?: EventEmit<{ rules: BranchingRule[] }>;
   readOnly?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 type ViewMode = 'edit' | 'graph';

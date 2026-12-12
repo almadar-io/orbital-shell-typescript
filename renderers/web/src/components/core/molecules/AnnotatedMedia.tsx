@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import type { A11yProps, AssetUrl, EventEmit } from '@almadar/core';
+import type { A11yProps, AssetUrl, EventEmit, ClassString } from '@almadar/core';
 import { cn, domPassthrough, getTraitPresence, useEventBus, useTranslate } from '../../../core';
 import { outputRect, traitOutputAt, type InspectedTrait } from '../../../hooks/useTraitInspector';
 import { renderAddressOf, type RenderAddress } from '../../../lib/derive-edit-focus';
@@ -67,7 +67,7 @@ export interface AnnotatedMediaProps extends A11yProps {
   /** Event fired when a pointer goes down outside the open card and not on a pin, so the composer can close it */
   dismissEvent?: EventEmit<Record<string, never>>;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
   /** The live content to annotate when mediaType is content */
   children?: React.ReactNode;
 }

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useRef } from "react";
 import { useScrollRegionStop } from "../../../hooks/useScrollRegionStop";
-import type { EventEmit, A11yProps } from '@almadar/core';
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { Typography } from '../../../core';
 import { Box } from '../../../core';
@@ -39,7 +39,7 @@ export interface MatrixQuestionProps extends A11yProps {
   /** Visual size */
   size?: 'sm' | 'md';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const DEFAULT_MATRIX_COLUMN_KEYS: ReadonlyArray<{ value: number | string; labelKey: string }> = [

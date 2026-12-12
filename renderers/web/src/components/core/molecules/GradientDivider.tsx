@@ -6,7 +6,7 @@
  * Used between major sections for visual separation without hard background-color breaks.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn, resolveColorToken } from '../../../core';
 import { Box } from '../../../core';
@@ -17,7 +17,7 @@ export interface GradientDividerProps extends A11yProps {
   /** Semantic palette token or a raw CSS color value. Defaults to 'primary'. */
   color?: ColorToken | string;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 export const GradientDivider: React.FC<GradientDividerProps> = ({

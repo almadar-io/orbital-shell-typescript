@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlTraitProps {
   cx?: number;
@@ -11,7 +12,7 @@ export interface AvlTraitProps {
   label?: string;
   color?: string;
   opacity?: number;
-  className?: string;
+  className?: ClassString;
 }
 
 export const AvlTrait: React.FC<AvlTraitProps> = ({

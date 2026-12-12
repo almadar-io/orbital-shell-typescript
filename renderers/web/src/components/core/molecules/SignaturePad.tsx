@@ -13,7 +13,7 @@
  */
 
 import React, { useRef, useState, useCallback, useEffect } from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Card, Typography, Button, Box, Input } from '../../../core';
 import { VStack, HStack } from '../../../core';
@@ -57,7 +57,7 @@ export interface SignaturePadProps extends A11yProps {
     /** Error state */
     error?: UiError | null;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 export const SignaturePad: React.FC<SignaturePadProps> = ({

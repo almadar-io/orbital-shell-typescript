@@ -4,7 +4,7 @@ import { Icon, type IconInput } from '../../../core';
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
 import { GameIcon } from '../../../core';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { useFormatLocale } from '../../../core';
 
@@ -20,7 +20,7 @@ export interface ScoreDisplayProps extends Omit<React.AriaAttributes, keyof A11y
   /** Size variant */
   size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Number formatting locale */
   locale?: string;
   /** Formatted value supplied by the program's presentation expression. */

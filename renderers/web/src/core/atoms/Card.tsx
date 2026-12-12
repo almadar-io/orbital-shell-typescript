@@ -1,5 +1,5 @@
 import React from "react";
-import type { A11yProps, EventKey, EventPayload } from "@almadar/core";
+import type { A11yProps, EventKey, EventPayload, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { SurfaceBoundary } from "../providers/SurfaceContext";
 import { useEventBus } from "../hooks/useEventBus";
@@ -23,7 +23,7 @@ export type CardLook =
 
 export interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   variant?: "default" | "bordered" | "elevated" | "interactive";
   padding?: "none" | "sm" | "md" | "lg";
   /** Card title - renders in header if provided */

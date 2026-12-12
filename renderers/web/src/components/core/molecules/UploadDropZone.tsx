@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useRef, useState } from "react";
-import type { EventEmit, EventPayload, A11yProps } from "@almadar/core";
+import type { EventEmit, EventPayload, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Icon } from '../../../core';
 import type { IconInput } from '../../../core';
@@ -44,7 +44,7 @@ export interface UploadDropZoneProps extends A11yProps {
   /** Direct onFiles callback */
   onFiles?: (files: File[]) => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export function formatFileSize(bytes: number): string {

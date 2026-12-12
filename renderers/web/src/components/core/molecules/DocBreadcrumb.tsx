@@ -6,7 +6,7 @@
  * Composes from HStack, Typography, and Icon atoms.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -34,7 +34,7 @@ export interface DocBreadcrumbProps extends A11yProps {
   /** Breadcrumb path items, last item is treated as current page */
   items: DocBreadcrumbItem[];
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const DocBreadcrumb: React.FC<DocBreadcrumbProps> = ({

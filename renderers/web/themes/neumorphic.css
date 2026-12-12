@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/neumorphic.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/neumorphic.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="neumorphic-light"] {
@@ -21,8 +21,8 @@
     --color-card: #e0e5ec;
     --color-card-foreground: #2d3748;
     --color-surface: #e0e5ec;
-    --color-border: #b9c2d0;
-    --color-input: #c5ccd9;
+    --color-border: #6b7689;
+    --color-input: #6b7689;
     --color-ring: #4353b8;
     --color-error: #b42323;
     --color-error-foreground: #ffffff;
@@ -37,7 +37,7 @@
     --color-table-row-hover: #d8dde7;
     --color-surface-hover: #d8dde7;
     --color-border-hover: #4353b8;
-    --color-placeholder: #5f6b7e;
+    --color-placeholder: #4a5568;
     --color-scrim: rgba(0, 0, 0, 0.6);
     --color-series-1: #7d45bc;
     --color-series-2: #a8325e;
@@ -119,6 +119,8 @@
     --font-family-display: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: 0;
@@ -245,8 +247,8 @@
     --color-card: #2a2e3b;
     --color-card-foreground: #e4e8f2;
     --color-surface: #2a2e3b;
-    --color-border: #434a5e;
-    --color-input: #3a4054;
+    --color-border: #6f7a96;
+    --color-input: #6f7a96;
     --color-ring: #9aabff;
     --color-error: #ff7a7a;
     --color-error-foreground: #2a0808;
@@ -343,6 +345,8 @@
     --font-family-display: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: 0;

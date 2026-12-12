@@ -196,6 +196,12 @@ fn backend(request: &GenerateRequest) -> Result<TypeScriptBackend, ShellFailure>
             return Err(ShellFailure::new(CODE_BAD_REQUEST, format!("named type {name} conflicts with generated schema module binding {}", crate::backend::NAMED_SCHEMA_MODULE_BINDING)));
         }
     }
+    let sheet_given = request.options.contains_key(orbital_core_base::theme::THEME_SHEET_OPTION);
+    let theme_sheet = if sheet_given || request.write.mode != orbital_core_base::generate::ShellMode::Server {
+        Some(orbital_core_base::theme::ThemeSheet::from_options(&request.options).map_err(|e| ShellFailure::new(CODE_BAD_REQUEST, e))?)
+    } else {
+        None
+    };
     Ok(TypeScriptBackend {
         type_projection,
         extra_mappings: request.options.get(PROJECT_PATTERNS).and_then(component_mappings),
@@ -204,6 +210,7 @@ fn backend(request: &GenerateRequest) -> Result<TypeScriptBackend, ShellFailure>
         browser_schema: request.resolved.clone(),
         served_schema: request.served.clone(),
         browser_lazy: request.lazy.clone(),
+        theme_sheet,
         ..TypeScriptBackend::default()
     })
 }
@@ -268,8 +275,27 @@ mod tests {
             served: None,
             source_path: None,
             write: Default::default(),
-            options: options.iter().map(|(k, v)| (k.to_string(), Value::String(v.to_string()))).collect(),
+            options: options
+                .iter()
+                .map(|(k, v)| (k.to_string(), Value::String(v.to_string())))
+                .chain(std::iter::once((
+                    orbital_core_base::theme::THEME_SHEET_OPTION.to_string(),
+                    serde_json::json!({ "css": "/* themes */", "files": [], "blocks": [], "themes": [], "definitions": [] }),
+                )))
+                .collect(),
         }
+    }
+
+    #[test]
+    fn a_client_writing_generate_without_a_themes_sheet_is_refused_and_a_server_one_needs_none() {
+        let mut request = request_with(&[]);
+        request.options.remove(orbital_core_base::theme::THEME_SHEET_OPTION);
+        request.write.mode = orbital_core_base::generate::ShellMode::Full;
+        let refused = backend(&request).err().map(|e| e.message).unwrap_or_default();
+        assert!(refused.contains("themeSheet"), "{refused}");
+        request.write.mode = orbital_core_base::generate::ShellMode::Server;
+        assert!(backend(&request).expect("a server writes no client").theme_sheet.is_none());
+        assert!(backend(&request_with(&[])).expect("a sheet is read").theme_sheet.is_some(), "control: a carried sheet is read");
     }
 
     #[test]

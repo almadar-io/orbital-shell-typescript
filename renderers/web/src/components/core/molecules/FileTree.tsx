@@ -11,7 +11,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { pressableProps } from '../../../core';
 import { Box } from '../../../core';
@@ -107,7 +107,7 @@ export interface FileTreeProps extends Omit<React.AriaAttributes, keyof A11yProp
    *  @offByDefault */
   onNodeReorder?: (id: string, newParentId: string | null, index: number) => void;
   /** CSS class */
-  className?: string;
+  className?: ClassString;
   /** Indent size per level in px (default: 16) */
   indent?: number;
 }
@@ -209,7 +209,7 @@ function TreeRoot({
   children,
 }: {
   defaultKey: string | undefined;
-  className?: string;
+  className?: ClassString;
   rest: object;
   children: React.ReactNode;
 }) {

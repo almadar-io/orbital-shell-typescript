@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createLogger } from '@almadar/logger';
-import type { EventKey, PatternConfig } from '@almadar/core';
+import type { EventKey, PatternConfig, ClassString } from '@almadar/core';
 import type { KernelCanvas3D } from '@almadar/shell-runtime/kernel/wire';
 import { useEventBus, cn, useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core/hooks/usePrefersReducedMotion';
@@ -34,7 +34,7 @@ export interface OrbitalCanvas3DProps<P extends Pattern3D> {
     drawables?: readonly DrawableNode[];
     /** A learning canvas's click on one of its items: orbital-canvas resolves the pattern's `{ id, index }` payload. */
     onShapeClick?: (payload: { id: string; index: number }) => void;
-    className?: string;
+    className?: ClassString;
     /** Take the container's height with no minimum; without it the surface is at least 400px tall. */
     fillContainer?: boolean;
     series?: readonly string[];

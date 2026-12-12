@@ -69,6 +69,14 @@ export type RowFieldName<P extends string> = string;
 export type VisibleText = string;
 
 /**
+ * A CSS class string (or an `if` form of class strings) a component applies to
+ * an element. A marker alias over `string`, found by type identity; the
+ * pattern-sync tool writes `kind: "class-string"` into the patterns registry,
+ * and `orb tailwind-content` reads every prop carrying it.
+ */
+export type ClassString = string;
+
+/**
  * Phantom-typed brand for declarative bus-emit props on UI components.
  *
  * Used by component authors to BOTH mark a prop as a bus-event reference

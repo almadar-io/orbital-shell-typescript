@@ -6,7 +6,7 @@
  * Molecule-level replacement for the stats (StatCard) organism in behavior schemas.
  * No entity prop, no data fetching, no hooks beyond icon resolution.
  */
-import type { A11yProps, SkeletonSpec } from '@almadar/core';
+import type { A11yProps, SkeletonSpec, ClassString } from '@almadar/core';
 import { Skeleton } from "./Skeleton";
 import React, { useCallback } from 'react';
 import { cn } from '../../../core';
@@ -84,7 +84,7 @@ export interface StatDisplayProps extends A11yProps {
   /** Content surface: `auto` paints the theme's surface behind this block unless it already sits on one (a card, dialog or another block); `none` opts out. */
   surface?: SurfaceMode;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */

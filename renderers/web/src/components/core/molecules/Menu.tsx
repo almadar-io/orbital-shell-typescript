@@ -20,7 +20,7 @@ import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import { useNavStack } from '../../../core';
 import { followHref } from '../../../core';
-import type { EventKey, A11yProps, AssetUrl } from "@almadar/core";
+import type { EventKey, A11yProps, AssetUrl, ClassString } from "@almadar/core";
 import { Image } from '../../../core';
 import { ThemedPortal } from "../../../lib/ThemedPortal";
 import { useDialogBehavior } from '../../../core';
@@ -94,7 +94,7 @@ export interface MenuProps extends A11yProps {
   /** Menu position */
   position?: MenuPosition;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Optional slot rendered above the items. */
   header?: React.ReactNode;
   /** Optional slot rendered below the items. */

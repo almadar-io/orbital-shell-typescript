@@ -7,7 +7,7 @@
  */
 
 import React, { useState } from "react";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 
 import { Icon } from '../../../core';
 import { Typography } from '../../../core';
@@ -88,7 +88,7 @@ export interface AccordionProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /** Declarative toggle event — emits UI:{toggleEvent} with { itemId, isOpen } */
   toggleEvent?: EventEmit<{ itemId: string; isOpen: boolean }>;

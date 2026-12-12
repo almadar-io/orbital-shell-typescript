@@ -10,7 +10,7 @@
  */
 
 import React, { useCallback } from 'react';
-import type { EventEmit, A11yProps } from '@almadar/core';
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate, type TranslateFunction } from '../../../core';
@@ -45,7 +45,7 @@ export interface OptionConstraintGroupProps extends A11yProps {
   onChange?: (selected: string[]) => void;
   changeEvent?: EventEmit<{ selected: string[] }>;
   size?: 'sm' | 'md';
-  className?: string;
+  className?: ClassString;
 }
 
 const formatPriceDelta = (delta: number): string => {

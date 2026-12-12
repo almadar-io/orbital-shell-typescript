@@ -12,7 +12,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { A11yProps, EventEmit, MountedOrbital, MountedTrait } from '@almadar/core';
+import type { A11yProps, EventEmit, MountedOrbital, MountedTrait, ClassString } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
@@ -85,7 +85,7 @@ export interface AvlOrbitalMachineProps extends A11yProps {
   maxHeight?: string;
   /** Flow direction. @default 'ltr' */
   direction?: 'ltr' | 'rtl';
-  className?: string;
+  className?: ClassString;
 }
 
 const MONO = 7.3;
