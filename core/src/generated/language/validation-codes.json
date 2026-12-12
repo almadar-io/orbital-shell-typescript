@@ -1215,6 +1215,11 @@
     "description": "An inbound hook verifies a header against a credential, but the header is not a lower-case header name or the credential is not a credential name"
   },
   {
+    "code": "ORB_INDEX_ORDER_FIELD_OPTIONAL",
+    "category": "index",
+    "description": "An index path orders by a field a row may lack, so a store that orders by it leaves those rows out"
+  },
+  {
     "code": "ORB_INDEX_PATH_DUPLICATE",
     "category": "index",
     "description": "The same index path, with the same ordering, is declared more than once on an entity"
