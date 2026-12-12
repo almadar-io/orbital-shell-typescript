@@ -1240,6 +1240,7 @@ export interface PatternPropsMap {
     featureClickEvent?: string | SExpr;
     pointerDownEvent?: string | SExpr;
     pointerUpEvent?: string | SExpr;
+    pointerHoldEvent?: string | SExpr;
     pointerEnterEvent?: string | SExpr;
     pointerLeaveEvent?: string | SExpr;
     pointerMoveEvent?: string | SExpr;

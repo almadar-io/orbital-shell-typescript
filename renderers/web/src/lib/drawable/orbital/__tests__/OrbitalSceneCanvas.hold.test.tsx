@@ -1,0 +1,168 @@
+/**
+ * A touch held still is a long-press: browsers send no such event, so the web host times it and sends the canvas
+ * host the same `long-press` input the native hosts send.
+ */
+import React from 'react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act, fireEvent, render } from '@testing-library/react';
+import type { KernelSceneCanvas } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelEngineValue } from '../../../../providers/KernelEngineContext';
+
+let current: KernelEngineValue | null = null;
+vi.mock('../../../../providers/KernelEngineContext', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../../../providers/KernelEngineContext')>();
+    return { ...actual, useKernelEngine: () => current };
+});
+
+import { OrbitalSceneCanvas, HOLD_MS, HOLD_SLOP_PX } from '../OrbitalSceneCanvas';
+
+interface FakeView extends KernelSceneCanvas {
+    setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
+    resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
+    setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
+    frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
+    render: ReturnType<typeof vi.fn<() => void>>;
+    input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
+    inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
+    wheel: ReturnType<typeof vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>>;
+    zoom: ReturnType<typeof vi.fn<(factor: number, x: number, y: number) => boolean>>;
+    doubleTap: ReturnType<typeof vi.fn<(x: number, y: number) => void>>;
+    takeEvents: ReturnType<typeof vi.fn<() => string>>;
+    semanticTree: ReturnType<typeof vi.fn<() => string>>;
+    textInput: ReturnType<typeof vi.fn<(target: string, text: string, composing: boolean) => void>>;
+    keyInput: ReturnType<typeof vi.fn<(target: string, key: string, shift: boolean, alt: boolean, ctrl: boolean, meta: boolean) => void>>;
+    accessAction: ReturnType<typeof vi.fn<(target: string, action: string) => void>>;
+    webgpu: ReturnType<typeof vi.fn<() => boolean>>;
+    contrastAudit: ReturnType<typeof vi.fn<() => Promise<string>>>;
+    contrastAuditAll: ReturnType<typeof vi.fn<() => Promise<string>>>;
+    free: ReturnType<typeof vi.fn<() => void>>;
+}
+
+function fakeView(): FakeView {
+    return {
+        setScene: vi.fn<(nodeJson: string) => void>(),
+        resize: vi.fn<(w: number, h: number, r: number) => void>(),
+        setMotion: vi.fn<(enabled: boolean) => void>(),
+        frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
+        render: vi.fn<() => void>(),
+        input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
+        inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),
+        wheel: vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>(() => false),
+        zoom: vi.fn<(factor: number, x: number, y: number) => boolean>(() => false),
+        doubleTap: vi.fn<(x: number, y: number) => void>(),
+        takeEvents: vi.fn<() => string>(() => '[]'),
+        semanticTree: vi.fn<() => string>(() => '[]'),
+        textInput: vi.fn<(target: string, text: string, composing: boolean) => void>(),
+        keyInput: vi.fn<(target: string, key: string, shift: boolean, alt: boolean, ctrl: boolean, meta: boolean) => void>(),
+        accessAction: vi.fn<(target: string, action: string) => void>(),
+        webgpu: vi.fn<() => boolean>(() => true),
+        contrastAudit: vi.fn<() => Promise<string>>(() => Promise.resolve("[]")),
+        contrastAuditAll: vi.fn<() => Promise<string>>(() => Promise.resolve("[]")),
+        free: vi.fn<() => void>(),
+    };
+}
+
+let frames: FrameRequestCallback[] = [];
+let fitters: ResizeObserverCallback[] = [];
+const observerOf: ResizeObserver = { observe: () => undefined, unobserve: () => undefined, disconnect: () => undefined };
+
+function install(): void {
+    frames = [];
+    fitters = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback): number => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', (): void => undefined);
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(cb: ResizeObserverCallback) {
+                fitters.push(cb);
+            }
+            observe(): void {}
+            disconnect(): void {}
+        },
+    );
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+
+async function mount(view: FakeView, scale: number) {
+    install();
+    current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+        isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
+    const ui = (s: number) => (
+        <div>
+            <p>beside</p>
+            <OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', unitScale: s }} width={400} height={300} />
+        </div>
+    );
+    const result = render(ui(scale));
+    await act(async () => {
+        await Promise.resolve();
+    });
+    return { ...result, rerenderWith: (s: number) => result.rerender(ui(s)) };
+}
+
+
+describe('OrbitalSceneCanvas touch hold', () => {
+    afterEach(() => vi.useRealTimers());
+
+    // jsdom has no PointerEvent: without one the fired events carry no pointerType, pointerId or position
+    class TestPointerEvent extends MouseEvent {
+        readonly pointerType: string;
+        readonly pointerId: number;
+        constructor(type: string, init: PointerEventInit = {}) {
+            super(type, init);
+            this.pointerType = init.pointerType ?? '';
+            this.pointerId = init.pointerId ?? 0;
+        }
+    }
+
+    async function canvasOf(view: FakeView): Promise<HTMLCanvasElement> {
+        vi.stubGlobal('PointerEvent', TestPointerEvent);
+        const { container } = await mount(view, 1);
+        const canvas = container.querySelector('canvas');
+        if (!canvas) throw new Error('no canvas');
+        canvas.setPointerCapture = () => undefined;
+        return canvas;
+    }
+
+    function holds(view: FakeView): number {
+        return view.inputPointer.mock.calls.filter(([kind]) => kind === 'long-press').length;
+    }
+
+    it('a touch held still for the hold time is sent to the view as a long-press at its point', async () => {
+        vi.useFakeTimers();
+        const view = fakeView();
+        const canvas = await canvasOf(view);
+        fireEvent.pointerDown(canvas, { pointerType: 'touch', pointerId: 7, clientX: 40, clientY: 50, button: 0 });
+        await act(async () => {
+            vi.advanceTimersByTime(HOLD_MS + 1);
+        });
+        const hold = view.inputPointer.mock.calls.find(([kind]) => kind === 'long-press');
+        expect(hold).toBeDefined();
+        expect(hold?.[4]).toBe(7);
+    });
+
+    it('control: a touch that moves past the slop, lifts early, or a mouse press sends no long-press', async () => {
+        vi.useFakeTimers();
+        const view = fakeView();
+        const canvas = await canvasOf(view);
+        fireEvent.pointerDown(canvas, { pointerType: 'touch', pointerId: 1, clientX: 40, clientY: 50, button: 0 });
+        fireEvent.pointerMove(canvas, { pointerType: 'touch', pointerId: 1, clientX: 40 + HOLD_SLOP_PX + 4, clientY: 50, buttons: 1 });
+        await act(async () => {
+            vi.advanceTimersByTime(HOLD_MS + 1);
+        });
+        fireEvent.pointerUp(canvas, { pointerType: 'touch', pointerId: 1, clientX: 52, clientY: 50, button: 0 });
+        fireEvent.pointerDown(canvas, { pointerType: 'touch', pointerId: 2, clientX: 40, clientY: 50, button: 0 });
+        fireEvent.pointerUp(canvas, { pointerType: 'touch', pointerId: 2, clientX: 40, clientY: 50, button: 0 });
+        await act(async () => {
+            vi.advanceTimersByTime(HOLD_MS + 1);
+        });
+        fireEvent.pointerDown(canvas, { pointerType: 'mouse', pointerId: 3, clientX: 40, clientY: 50, button: 0 });
+        await act(async () => {
+            vi.advanceTimersByTime(HOLD_MS + 1);
+        });
+        expect(holds(view)).toBe(0);
+    });
+});
