@@ -361,6 +361,8 @@ export function DataList({
   const allData = dnd.orderedItems as readonly EntityRow[];
   const data = pageSize > 0 ? allData.slice(0, visibleCount) : allData;
   const hasMoreLocal = pageSize > 0 && visibleCount < allData.length;
+  // `groups: []` is the program building no sections (the std knob default): the rows paint ungrouped.
+  const sections = groupsProp !== undefined && groupsProp.length > 0 ? groupsProp : undefined;
   // The compiled (orbital-rust) codegen path passes the per-item renderer
   // as the `renderItem` PROP (a real function); the interpreted/runtime
   // path passes it as `children` (a function-as-children render-prop).
@@ -552,7 +554,7 @@ export function DataList({
   // ── Feed variant: every row left-aligned under its author, as a team chat reads ──
   if (variant === 'feed') {
     const items = [...data];
-    const groups = groupsProp ? pageGroups(orderGroups(groupsProp, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+    const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     const timestampField = fieldDefs.find((f) => f.format === 'date' || f.format === 'datetime' || f.format === 'time');
     const metaFields = fieldDefs.filter(
@@ -766,7 +768,7 @@ export function DataList({
   // ── Message variant ──────────────────────────────────────────────
   if (isMessage) {
     const items = [...data];
-    const groups = groupsProp ? pageGroups(orderGroups(groupsProp, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+    const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     // The bubble label. Falls back to the raw sender cell so existing callers
     // are unchanged; with `senderLabelField` an id-keyed thread shows the name.
@@ -893,7 +895,7 @@ export function DataList({
 
   // ── Grouped rendering (non-message variants) ─────────────────────
   const items = [...data];
-  const groups = groupsProp ? pageGroups(orderGroups(groupsProp, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+  const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
 
   const idFieldName = dndItemIdField ?? 'id';
   const renderItem = (itemData: EntityRow, index: number, isLast: boolean) => {

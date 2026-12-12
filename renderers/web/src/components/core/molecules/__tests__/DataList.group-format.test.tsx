@@ -29,6 +29,17 @@ describe('DataList groups', () => {
     expect(screen.getByText('Open lab')).toBeInTheDocument();
   });
 
+  it('an empty groups list is no sections: every row paints, ungrouped', () => {
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={[]} pageSize={0} renderItem={renderRow} />);
+    expect(screen.getByText('Morning flow')).toBeInTheDocument();
+    expect(screen.getByText('Open lab')).toBeInTheDocument();
+  });
+
+  it('edge: an empty groups list in the compact variant still paints its rows', () => {
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={[]} variant="compact" pageSize={5} renderItem={renderRow} />);
+    expect(screen.getByText('Lunch HIIT')).toBeInTheDocument();
+  });
+
   it('control: without groups there are no section headers', () => {
     wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} pageSize={0} renderItem={renderRow} />);
     expect(screen.queryByText('Wed 7 Oct')).toBeNull();
