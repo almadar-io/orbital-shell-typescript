@@ -65,7 +65,7 @@ export const ReflectionBlock: React.FC<ReflectionBlockProps> = ({
           {isExpanded ? (
             <>
               <textarea
-                className="w-full p-2 border border-input rounded-interactive text-sm bg-card text-foreground focus:ring-2 focus:ring-ring focus:border-transparent"
+                className="w-full p-2 border border-input rounded-field text-sm bg-card text-foreground focus:ring-2 focus:ring-ring focus:border-transparent"
                 placeholder={t('reflection.placeholder')}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}

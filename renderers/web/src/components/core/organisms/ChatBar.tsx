@@ -151,7 +151,7 @@ export function ChatBar({
     status === 'error' ? (
       <Button variant="secondary" size="sm" action="RETRY_GENERATION" className="rounded-none flex-shrink-0 h-auto">
         <Icon name="refresh-cw" size="xs" />
-        <Typography variant="caption">{t('openFile.retry')}</Typography>
+        <Typography variant="caption" color="inherit">{t('openFile.retry')}</Typography>
       </Button>
     ) : status === 'running' ? (
       <>
@@ -183,7 +183,7 @@ export function ChatBar({
         className="rounded-none flex-shrink-0 h-auto"
       >
         <Icon name="play" size="xs" />
-        <Typography variant="caption">{t('chatBar.resume')}</Typography>
+        <Typography variant="caption" color="inherit">{t('chatBar.resume')}</Typography>
       </Button>
     ) : (
       <Button

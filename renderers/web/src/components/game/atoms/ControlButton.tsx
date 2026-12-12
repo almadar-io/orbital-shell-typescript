@@ -144,7 +144,7 @@ export function ControlButton({
             : (() => { const I = icon; return <I className="w-6 h-6" />; })()}
         </Box>
       ) : label ? (
-        <Typography as="span">{label}</Typography>
+        <Typography as="span" color="inherit">{label}</Typography>
       ) : null}
     </Button>
   );

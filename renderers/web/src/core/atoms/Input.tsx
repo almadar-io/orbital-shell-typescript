@@ -142,7 +142,8 @@ export const Input = React.forwardRef<
 
     const isMultiline = type === "textarea";
     const baseClassName = cn(
-      "block w-full rounded-interactive transition-all duration-fast",
+      "block w-full transition-all duration-fast",
+      isMultiline ? "rounded-field" : "rounded-interactive",
       "border-[length:var(--border-width-thin)] border-border interactive-border",
       isMultiline ? "px-3 py-2 text-sm" : "h-input-md px-3 text-sm",
       "bg-card hover:bg-muted focus:bg-card",

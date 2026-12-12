@@ -62,7 +62,7 @@ export const ActivationBlock: React.FC<ActivationBlockProps> = ({
           <h4 className="heading-voice text-primary mb-2">{t('activation.title')}</h4>
           <p className="text-foreground mb-3 text-sm md:text-base">{question}</p>
           <textarea
-            className="w-full p-3 border border-input rounded-interactive bg-card text-foreground focus:ring-2 focus:ring-ring focus:border-transparent text-sm"
+            className="w-full p-3 border border-input rounded-field bg-card text-foreground focus:ring-2 focus:ring-ring focus:border-transparent text-sm"
             placeholder={t('activation.placeholder')}
             aria-label={t('activation.title')}
             value={response}

@@ -495,6 +495,13 @@ export function useUISlotManager(): UISlotManager {
         return id;
       }
       lastWriteRef.current.set(writeKey, content);
+      // The trait's index entry (what its TraitFrame shows) changes when the call is made, as `updateTraitContent` and
+      // `clearBySource` change it, so writes land in call order (G-CROSS-1147). A portal-slot render (toast, modal, …) is an
+      // overlay and leaves it as it was; a lower-priority write the slot keeps out leaves it too.
+      if (content.sourceTrait && !isNotificationSlot(config.target) && !(last !== undefined && last.priority > content.priority)) {
+        indexTraitRender(content.sourceTrait, content);
+        notifyTraitSubscribers(content.sourceTrait, content);
+      }
 
       // Set auto-dismiss timer if specified
       if (config.autoDismissMs && config.autoDismissMs > 0) {
@@ -586,15 +593,6 @@ export function useUISlotManager(): UISlotManager {
           });
         }
 
-        // Maintain the trait-scoped reverse index + notify per-trait
-        // subscribers. The index holds a trait's INLINE presentation (what
-        // its TraitFrame shows); a portal-slot render (toast, modal, …) is
-        // an overlay and leaves it as it was.
-        if (content.sourceTrait && !isNotificationSlot(config.target)) {
-          indexTraitRender(content.sourceTrait, content);
-          notifyTraitSubscribers(content.sourceTrait, content);
-        }
-
         log.info('slot:written', {
           slot: config.target,
           sourceKey,
@@ -645,13 +643,25 @@ export function useUISlotManager(): UISlotManager {
   const clearBySource = useCallback(
     (slot: UISlot, sourceTrait: string) => {
       const sourceKey = sourceTrait;
-      lastWriteRef.current.delete(`${slot}\u0000${sourceKey}`);
+      const writeKey = `${slot}\u0000${sourceKey}`;
+      const paintedSlot = lastWriteRef.current.delete(writeKey);
+      // An embedded trait's sidecar is written now (`updateTraitContent`), so its clear is too: queued behind the
+      // slot updates, it would wipe a paint the same batch made after it (G-CROSS-1147).
+      const embeddedNow = traitIndexRef.current.get(sourceTrait);
+      if (!paintedSlot && embeddedNow !== undefined && embeddedNow.slot === slot) {
+        unindexTrait(sourceTrait);
+        notifyTraitSubscribers(sourceTrait, null);
+        log.info('slot:cleared-embedded', { slot, sourceTrait, lastPatternType: embeddedNow.pattern });
+        return;
+      }
+      // The queued update drops the trait's index entry only if no write replaced it meanwhile.
+      const unchanged = (): boolean => traitIndexRef.current.get(sourceTrait) === embeddedNow;
       setSources((prev) => {
         const slotSources = prev[slot];
         if (!slotSources || !(sourceKey in slotSources)) {
           // An embedded trait paints only its sidecar (`updateTraitContent`): a null there clears it too.
           const embedded = traitIndexRef.current.get(sourceTrait);
-          if (embedded !== undefined && embedded.slot === slot) {
+          if (embedded !== undefined && embedded.slot === slot && unchanged()) {
             unindexTrait(sourceTrait);
             notifyTraitSubscribers(sourceTrait, null);
             log.info('slot:cleared-embedded', { slot, sourceTrait, lastPatternType: embedded.pattern });
@@ -667,7 +677,7 @@ export function useUISlotManager(): UISlotManager {
           timersRef.current.delete(content.id);
         }
         content.onDismiss?.();
-        if (content.sourceTrait && !isNotificationSlot(slot)) {
+        if (content.sourceTrait && !isNotificationSlot(slot) && unchanged()) {
           unindexTrait(content.sourceTrait);
           notifyTraitSubscribers(content.sourceTrait, null);
         }
