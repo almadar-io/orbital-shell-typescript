@@ -192,7 +192,9 @@ export function useSlotFlush(
         if (repaint === 'rows-changed') notifyRowsChanged(rowSetsRef.current, props);
       } else if (kind === 'navigate') {
         const [, route, params, options] = effect;
-        onNavigate?.(route, params ?? undefined, options?.crumb, options?.replace);
+        // an `external` navigate leaves the app: the kernel admits only http, https and mailto addresses here
+        if (options?.external === true) window.open(route, '_blank', 'noopener,noreferrer');
+        else onNavigate?.(route, params ?? undefined, options?.crumb, options?.replace);
       } else if (kind === 'navigate-back') {
         onNavigateBack?.();
       } else if (kind === 'host-ask') {

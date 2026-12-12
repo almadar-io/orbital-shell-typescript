@@ -396,6 +396,12 @@ const wheelFactor = (deltaY: number): number => Math.pow(1.1, -deltaY / 100);
 
 const log = createLogger('almadar:ui:orbital-scene-canvas');
 
+/** A touch held this long without moving is a long-press: browsers send none, so the host times it (the native hosts
+ *  send the same `long-press` input from their platform gesture). */
+export const HOLD_MS = 500;
+/** How far a held touch may drift and still count as held, in CSS pixels. */
+export const HOLD_SLOP_PX = 8;
+
 export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
     const readyRef = useRef(sceneReady === true);
     readyRef.current = sceneReady === true;
@@ -610,6 +616,37 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
         return () => surface.removeEventListener('wheel', wheel);
     }, [ready]);
 
+    const holdRef = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; pointerId: number } | null>(null);
+    const clearHold = (): void => {
+        if (holdRef.current) clearTimeout(holdRef.current.timer);
+        holdRef.current = null;
+    };
+    useEffect(
+        () => () => {
+            if (holdRef.current) clearTimeout(holdRef.current.timer);
+        },
+        [],
+    );
+    const startHold = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+        clearHold();
+        if (e.pointerType !== 'touch') return;
+        const box = e.currentTarget.getBoundingClientRect();
+        const at = { x: e.clientX - box.left, y: e.clientY - box.top, pointerId: e.pointerId };
+        const timer = setTimeout(() => {
+            holdRef.current = null;
+            const view = viewRef.current;
+            if (!view) return;
+            guardRef.current.call(() => view.inputPointer('long-press', at.x, at.y, 0, at.pointerId), setError);
+            flush();
+            drawRef.current();
+        }, HOLD_MS);
+        holdRef.current = { timer, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    };
+    const driftHold = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+        const held = holdRef.current;
+        if (held && held.pointerId === e.pointerId && Math.hypot(e.clientX - held.x, e.clientY - held.y) > HOLD_SLOP_PX) clearHold();
+    };
+
     const send = (kind: string, e: React.PointerEvent<HTMLCanvasElement> | React.MouseEvent<HTMLCanvasElement>, button: number): void => {
         const view = viewRef.current;
         if (!view) return;
@@ -655,18 +692,26 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
                 onPointerDown={(e) => {
                     e.currentTarget.setPointerCapture(e.pointerId);
                     send('touch-down', e, e.button);
+                    startHold(e);
                 }}
                 onMouseDown={(e) => {
                     // The program decides focus: a press must not move browser focus off the field it holds focused.
                     if (semantics.some((n) => n.role === 'textbox' && n.focused)) e.preventDefault();
                 }}
                 onPointerMove={(e) => {
+                    driftHold(e);
                     if (e.buttons !== 0 || e.pointerType === 'touch') send('touch-move', e, e.button);
                     else send('hover', e, 0);
                 }}
                 onPointerLeave={(e) => send('leave', e, 0)}
-                onPointerUp={(e) => send('touch-up', e, e.button)}
-                onPointerCancel={(e) => send('touch-cancel', e, e.button)}
+                onPointerUp={(e) => {
+                    clearHold();
+                    send('touch-up', e, e.button);
+                }}
+                onPointerCancel={(e) => {
+                    clearHold();
+                    send('touch-cancel', e, e.button);
+                }}
                 onDoubleClick={(e) => send('double-tap', e, 0)}
             />
             {semantics.length > 0 && <SemanticMirror nodes={semantics} handlers={mirror} shiftRef={shiftRef} />}

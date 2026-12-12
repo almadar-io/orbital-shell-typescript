@@ -113601,6 +113601,11 @@
               "name": "y",
               "type": "number",
               "required": true
+            },
+            {
+              "name": "index",
+              "type": "number",
+              "required": false
             }
           ]
         },
@@ -113625,6 +113630,40 @@
               "name": "y",
               "type": "number",
               "required": true
+            },
+            {
+              "name": "index",
+              "type": "number",
+              "required": false
+            }
+          ]
+        },
+        "pointerHoldEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "A press held still (the host long-press input: the platform gesture on Android and iOS, a timed touch on the web), sent to the drawable that took the down; on a hit draw-text it carries the caret index (orbital painter).",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "target",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "index",
+              "type": "number",
+              "required": false
             }
           ]
         },
@@ -113697,6 +113736,11 @@
               "name": "y",
               "type": "number",
               "required": true
+            },
+            {
+              "name": "index",
+              "type": "number",
+              "required": false
             }
           ]
         },

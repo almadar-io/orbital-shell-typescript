@@ -39,4 +39,22 @@ describe('useSlotFlush.applyClientEffects: navigate options', () => {
     result.current.applyClientEffects([{ traitName: 'Board', effect: ['navigate', '/tasks', null, { crumb: 'Tasks' }] }], onNavigate);
     expect(onNavigate).toHaveBeenCalledWith('/tasks', undefined, 'Tasks', undefined);
   });
+
+  it('an external navigate opens the address in a new tab and never reaches the app router', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const { result } = renderHook(() => useSlotFlush(stubSlots(), undefined));
+    const onNavigate = vi.fn();
+    result.current.applyClientEffects([{ traitName: 'Lesson', effect: ['navigate', 'https://docs.test/a', null, { external: true }] }], onNavigate);
+    expect(open).toHaveBeenCalledWith('https://docs.test/a', '_blank', 'noopener,noreferrer');
+    expect(onNavigate).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('control: a navigate without external opens no tab', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const { result } = renderHook(() => useSlotFlush(stubSlots(), undefined));
+    result.current.applyClientEffects([{ traitName: 'Board', effect: ['navigate', '/tasks'] }], vi.fn());
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
 });

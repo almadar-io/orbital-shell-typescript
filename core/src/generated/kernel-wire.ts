@@ -474,7 +474,7 @@ export type MutationOpWire = "create" | "update" | "delete";
 
 export type MutationVerdictWire = { allowed: boolean, message?: string, };
 
-export type NavigateOptions = { crumb?: string, replace?: boolean, };
+export type NavigateOptions = { crumb?: string, replace?: boolean, external?: boolean, };
 
 export type NetGrant = { target: string, kinds: Array<NetKind>, };
 
@@ -1482,7 +1482,7 @@ function checkMountWire(v: JsonValue | undefined): boolean {
 }
 
 function checkNavigateOptions(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["replace"] === undefined || typeof v["replace"] === 'boolean'));
+  return (isRecord(v) && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["replace"] === undefined || typeof v["replace"] === 'boolean') && (v["external"] === undefined || typeof v["external"] === 'boolean'));
 }
 
 function checkNetGrant(v: JsonValue | undefined): boolean {
@@ -2234,7 +2234,7 @@ function buildMountWire(v: JsonValue | undefined, p: string): MountWire {
 }
 
 function buildNavigateOptions(v: JsonValue | undefined, p: string): NavigateOptions {
-  return obj(v, p, null, (r0) => ({ ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["replace"] === undefined || r0["replace"] === null ? {} : { "replace": bool(r0["replace"], p + '.replace') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["replace"] === undefined || r0["replace"] === null ? {} : { "replace": bool(r0["replace"], p + '.replace') }), ...(r0["external"] === undefined || r0["external"] === null ? {} : { "external": bool(r0["external"], p + '.external') }) }));
 }
 
 function buildNetGrant(v: JsonValue | undefined, p: string): NetGrant {
