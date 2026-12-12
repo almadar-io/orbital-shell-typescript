@@ -142,7 +142,7 @@ export interface FormSection {
   id: string;
   title: string;
   condition?: SExpression;
-  fields: SchemaField[];
+  fields: readonly (string | Readonly<SchemaField>)[];
   collapsible?: boolean;
 }
 
@@ -1111,10 +1111,8 @@ export const Form: React.FC<FormProps> = ({
 
   // Normalize fields - handle both string[] and SchemaField[], with entity-derived fallback
   const effectiveFields = entityDerivedFields ?? fields;
-  const normalizedFields = React.useMemo(() => {
-    if (!effectiveFields || effectiveFields.length === 0) return [];
-
-    return effectiveFields.map((field): SchemaField => {
+  const normalizeFields = React.useCallback((list: readonly (string | Readonly<SchemaField>)[]): SchemaField[] => {
+    return list.map((field): SchemaField => {
       // If field is a string, convert to SchemaField object
       if (typeof field === 'string') {
         // Look up type info from the entity schema when available
@@ -1161,7 +1159,22 @@ export const Form: React.FC<FormProps> = ({
           : {}),
       };
     });
-  }, [effectiveFields, resolvedEntity, fieldOverrides]);
+  }, [resolvedEntity, fieldOverrides]);
+
+  const normalizedFields = React.useMemo(
+    () => (effectiveFields && effectiveFields.length > 0 ? normalizeFields(effectiveFields) : []),
+    [effectiveFields, normalizeFields],
+  );
+
+  // A section's `fields` take names or field objects, like the form's own `fields`.
+  const resolvedSections = React.useMemo(
+    () => sections.map((section) => ({ ...section, fields: normalizeFields(section.fields) })),
+    [sections, normalizeFields],
+  );
+  const sectionedNames = React.useMemo(
+    () => new Set(resolvedSections.flatMap((sec) => sec.fields.map((f) => f.name || f.field))),
+    [resolvedSections],
+  );
 
   // Generate form fields from schema
   const schemaFields = React.useMemo(() => {
@@ -1174,14 +1187,17 @@ export const Form: React.FC<FormProps> = ({
       debugGroupEnd();
     }
 
-    return normalizedFields.map(renderField).filter(Boolean);
-  }, [normalizedFields, renderField, entityName, conditionalFields]);
+    return normalizedFields
+      .filter((f) => !sectionedNames.has(f.name || f.field))
+      .map(renderField)
+      .filter(Boolean);
+  }, [normalizedFields, sectionedNames, renderField, entityName, conditionalFields]);
 
   // Generate form sections with nested fields
   const sectionElements = React.useMemo(() => {
-    if (!sections || sections.length === 0) return null;
+    if (resolvedSections.length === 0) return null;
 
-    return sections
+    return resolvedSections
       .map((section) => {
         if (!isSectionVisible(section)) {
           return null;
@@ -1225,7 +1241,7 @@ export const Form: React.FC<FormProps> = ({
         );
       })
       .filter(Boolean);
-  }, [sections, isSectionVisible, collapsedSections, renderField, gap]);
+  }, [resolvedSections, isSectionVisible, collapsedSections, renderField, gap]);
 
   /**
    * Render the appropriate input component based on field type
@@ -1575,7 +1591,7 @@ export const Form: React.FC<FormProps> = ({
           <HStack gap="sm" wrap>
             {invalidFields.map((name) => {
               const def = normalizedFields.find((f) => (f.name || f.field) === name)
-                ?? sections.flatMap((sec) => sec.fields).find((f) => (f.name || f.field) === name);
+                ?? resolvedSections.flatMap((sec) => sec.fields).find((f) => (f.name || f.field) === name);
               return (
                 <Button key={name} variant="link" className="h-auto p-0" onClick={() => focusField(name)}>
                   {def?.label ?? name}

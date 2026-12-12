@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// G-CROSS-101: the kernel owns an embedded child's lifecycle. A child named only under a conditional render is held
-// from the page's mounts until its composer composes it; the shell seeds exactly what the kernel's mounts answer.
+// G-CROSS-101 (owner 2026-12-12): no render-shape heuristic holds an embed back. A child drawn under a conditional render
+// mounts with its page like every page-listed trait; the shell seeds exactly what the kernel's mounts answer.
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { mountsSettled, usePortedTraitStateMachine } from '../../src/test-support/ported-page';
@@ -11,7 +11,7 @@ import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 const host: Trait = {
   name: 'Host', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
-    transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'stack', children: [['if', ['=', '@user.role', 'admin'], '@trait.Admin']] }]] }] },
+    transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'stack', children: [['if', ['=', '@user.role', 'admin'], '@trait.Admin', null]] }]] }] },
 };
 const admin: Trait = {
   name: 'Admin', linkedEntity: 'Deal', dispatch: 'client',
@@ -40,13 +40,13 @@ function stubSlots(): UISlotManager & { render: ReturnType<typeof vi.fn> } {
   };
 }
 
-describe('a role-gated embedded child is mounted by the kernel, not the shell', () => {
-  it('is not seeded at mount while its composer has not composed it, and a sibling still is', async () => {
+describe('a role-gated embedded child mounts with its page', () => {
+  it('is seeded at mount like its sibling, whatever the composer draws', async () => {
     const slots = stubSlots();
     const hook = renderHook(() => usePortedTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals }, { path: '/deals' }));
     await mountsSettled(hook.result, 1);
     const sources = slots.render.mock.calls.map(([arg]) => (arg as { sourceTrait?: string }).sourceTrait);
-    expect(sources).not.toContain('Admin');
+    expect(sources).toContain('Admin');
     expect(sources).toContain('Sibling');
   });
 });

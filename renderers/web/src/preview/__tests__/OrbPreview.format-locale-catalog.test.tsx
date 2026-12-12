@@ -31,6 +31,7 @@ function program(withCatalog: boolean): OrbitalSchema {
       traits: [{
         name: 'HomeView',
         linkedEntity: 'HomeState',
+        dispatch: 'client',
         stateMachine: {
           states: [{ name: 'idle', isInitial: true }],
           events: [],

@@ -97,7 +97,7 @@ export type { AwaitingSkeletonSource } from './AwaitingSkeletonContext';
 // their entity map as a hook argument directly.
 
 // Audio scheduler (the `audio/schedule` and `audio/clock` host asks)
-export { readAudioClock, resetAudioScheduler, scheduleAudio } from './audio-scheduler';
+export { AUDIO_BUFFER_LIMIT, AUDIO_ENDED_VOICE_LIMIT, readAudioClock, resetAudioScheduler, scheduleAudio } from './audio-scheduler';
 
 // Verification provider
 export { VerificationProvider, mapServerEffectResults } from './VerificationProvider';

@@ -160,7 +160,8 @@ describe('a view of a program its host runs entirely', () => {
     await waitFor(() => expect(screen.getByText('Seen an item')).toBeTruthy());
 
     const names = (await indexedDB.databases()).map((d) => d.name);
-    expect(names).toEqual(['almadar:host-runs-program']);
+    expect(names.filter((n) => !n?.startsWith('kv:'))).toEqual(['almadar:host-runs-program']);
+    expect(names.filter((n) => n?.startsWith('kv:')).sort()).toEqual(['kv:host-runs-program:device', 'kv:host-runs-program:session']);
     const rows = await new Promise<number>((resolve) => {
       const open = indexedDB.open('almadar:host-runs-program');
       open.onsuccess = () => {

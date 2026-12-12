@@ -39,6 +39,16 @@ const log = createLogger('almadar:ui:kernel-client');
 const paintsOf = (r: EventResponse): string => (r.clientEffectsByTrait ?? []).map((e) => `${e.traitName ?? ''}.${e.event ?? ''}`).join(',');
 const statesOf = (r: EventResponse): string => Object.entries(r.states).map(([t, st]) => `${t}=${st}`).join(',');
 
+/** The traits whose state in the store differs from the kernel's, once an input has settled (a settled store mirrors the kernel). */
+export function divergedTraits(store: CircuitStore, kernelState: (trait: string) => string): Array<{ trait: string; store: string; kernel: string }> {
+  const out: Array<{ trait: string; store: string; kernel: string }> = [];
+  for (const [trait, held] of store.states.getAllStates()) {
+    const kernel = kernelState(trait);
+    if (kernel !== '' && held.currentState !== kernel) out.push({ trait, store: held.currentState, kernel });
+  }
+  return out;
+}
+
 /** Reports every rejection a dispatch response carried, so a cascade the kernel cut is never silent. */
 export function reportRejections(rejections: readonly TransitionRejection[]): void {
   for (const rejection of rejections) {
@@ -419,9 +429,14 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       driver: new PortDriver(opts.onTrap === undefined ? k : trapGuarded(k, opts.onTrap), host(), (text) => readAnswer<ClientOut[]>(k, text), {
         unclaimed: (out) => {
           log.debug('port:unclaimed', { kind: out.kind, input: out.input, ...(out.kind === 'folded' ? { paints: paintsOf(out.response), states: statesOf(out.response) } : {}) });
+          if (out.kind === 'folded' || out.kind === 'done') log.error('port-output-unclaimed', { kind: out.kind, input: out.input });
           if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
         },
-        drained: () => publishTrace(k),
+        drained: () => {
+          const diverged = divergedTraits(shared.store, (trait) => k.getState(trait));
+          if (diverged.length > 0) log.error('store-diverged-from-kernel', { traits: diverged.map((d) => `${d.trait}: store=${d.store} kernel=${d.kernel}`).join('; ') });
+          publishTrace(k);
+        },
       }),
     };
     presence?.onChange(() => {
