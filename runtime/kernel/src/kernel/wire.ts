@@ -72,6 +72,8 @@ export interface KernelSceneCanvas {
   input(kind: string, x: number, y: number, button: number): void;
   /** `input` from one of several pointers (`PointerEvent.pointerId`): a further finger reaches the region holding capture, and a multi-touch gesture's events carry `touches`. */
   inputPointer(kind: string, x: number, y: number, button: number, pointerId: number): void;
+  /** The modifier keys held now (shift, alt, ctrl, meta); every later pointer event carries them. */
+  setModifiers(shift: boolean, alt: boolean, ctrl: boolean, meta: boolean): void;
   /** The wheel at a point in CSS pixels with its pixel deltas, and whether it is a zoom (a trackpad pinch, or Ctrl or Command held); true when the canvas declares `wheelEvent` (the page must not take the wheel). */
   wheel(x: number, y: number, dx: number, dy: number, zoom: boolean): boolean;
   /** Whether the scene took the zoom (a pannable scene); the page scrolls when it did not. */

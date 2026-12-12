@@ -652,7 +652,10 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
         if (!view) return;
         const box = e.currentTarget.getBoundingClientRect();
         if (kind === 'double-tap') guardRef.current.call(() => view.doubleTap(e.clientX - box.left, e.clientY - box.top), setError);
-        else guardRef.current.call(() => view.inputPointer(kind, e.clientX - box.left, e.clientY - box.top, button, 'pointerId' in e ? e.pointerId : 0), setError);
+        else guardRef.current.call(() => {
+            view.setModifiers(e.shiftKey, e.altKey, e.ctrlKey, e.metaKey);
+            view.inputPointer(kind, e.clientX - box.left, e.clientY - box.top, button, 'pointerId' in e ? e.pointerId : 0);
+        }, setError);
         flush();
         drawRef.current();
     };
@@ -713,6 +716,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
                     send('touch-cancel', e, e.button);
                 }}
                 onDoubleClick={(e) => send('double-tap', e, 0)}
+                // the secondary button reaches the canvas as its context gesture; the browser menu would cover it
+                onContextMenu={(e) => e.preventDefault()}
             />
             {semantics.length > 0 && <SemanticMirror nodes={semantics} handlers={mirror} shiftRef={shiftRef} />}
             {error && (

@@ -1242,6 +1242,8 @@ export interface PatternPropsMap {
     pointerDownEvent?: string | SExpr;
     pointerUpEvent?: string | SExpr;
     pointerHoldEvent?: string | SExpr;
+    pointerContextEvent?: string | SExpr;
+    pointerDoubleEvent?: string | SExpr;
     pointerEnterEvent?: string | SExpr;
     pointerLeaveEvent?: string | SExpr;
     pointerMoveEvent?: string | SExpr;

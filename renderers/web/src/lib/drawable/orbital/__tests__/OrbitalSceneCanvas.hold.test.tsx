@@ -24,6 +24,7 @@ interface FakeView extends KernelSceneCanvas {
     render: ReturnType<typeof vi.fn<() => void>>;
     input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
     inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
+    setModifiers: ReturnType<typeof vi.fn<(shift: boolean, alt: boolean, ctrl: boolean, meta: boolean) => void>>;
     wheel: ReturnType<typeof vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>>;
     zoom: ReturnType<typeof vi.fn<(factor: number, x: number, y: number) => boolean>>;
     doubleTap: ReturnType<typeof vi.fn<(x: number, y: number) => void>>;
@@ -47,6 +48,7 @@ function fakeView(): FakeView {
         render: vi.fn<() => void>(),
         input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
         inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),
+        setModifiers: vi.fn<(shift: boolean, alt: boolean, ctrl: boolean, meta: boolean) => void>(),
         wheel: vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>(() => false),
         zoom: vi.fn<(factor: number, x: number, y: number) => boolean>(() => false),
         doubleTap: vi.fn<(x: number, y: number) => void>(),
@@ -164,5 +166,23 @@ describe('OrbitalSceneCanvas touch hold', () => {
             vi.advanceTimersByTime(HOLD_MS + 1);
         });
         expect(holds(view)).toBe(0);
+    });
+
+    it('a press reports the modifier keys before its pointer input, and the browser menu never opens', async () => {
+        const view = fakeView();
+        const canvas = await canvasOf(view);
+        fireEvent.pointerDown(canvas, { pointerType: 'mouse', pointerId: 1, clientX: 10, clientY: 10, button: 0, shiftKey: true, metaKey: true });
+        expect(view.setModifiers).toHaveBeenLastCalledWith(true, false, false, true);
+        const order = (fn: { mock: { invocationCallOrder: number[] } }) => fn.mock.invocationCallOrder[0] ?? 0;
+        expect(order(view.setModifiers)).toBeLessThan(order(view.inputPointer));
+        const menu = fireEvent.contextMenu(canvas);
+        expect(menu).toBe(false);
+    });
+
+    it('control: a plain press reports no modifier held', async () => {
+        const view = fakeView();
+        const canvas = await canvasOf(view);
+        fireEvent.pointerDown(canvas, { pointerType: 'mouse', pointerId: 1, clientX: 10, clientY: 10, button: 0 });
+        expect(view.setModifiers).toHaveBeenLastCalledWith(false, false, false, false);
     });
 });
