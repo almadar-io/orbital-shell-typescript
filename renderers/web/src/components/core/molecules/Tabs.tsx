@@ -346,7 +346,7 @@ export const Tabs: React.FC<TabsProps> = ({
             <Menu
               position="bottom-end"
               trigger={
-                <Button variant="ghost" size="sm" rightIcon="chevron-down" data-testid="tabs-more">
+                <Button variant="ghost" size="sm" iconRight="chevron-down" data-testid="tabs-more">
                   {t('tabs.more')}
                 </Button>
               }

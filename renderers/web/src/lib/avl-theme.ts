@@ -211,6 +211,7 @@ export const OPERATOR_CATEGORY_COLORS: Record<OperatorCategory, string> = {
   'std-behavior': avlBlend('var(--color-accent)', 60, 'var(--color-success)'),
   'std-mem': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-error)'), 'std-mem-read': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-info)'),
   'std-kernel': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-accent)'), 'std-kernel-read': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-success)'),
+  'std-entity': avlBlend('var(--color-info)', 60, 'var(--color-primary)'),
   'std-ffi': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-warning)'), 'std-gpu': avlBlend('var(--color-muted-foreground)', 60, 'var(--color-accent)'),
 };
 

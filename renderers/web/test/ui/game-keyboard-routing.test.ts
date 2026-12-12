@@ -34,7 +34,7 @@ function snakeOrbitals(): OrbitalSchema['orbitals'] {
   const mk = (name: string, transitions: NonNullable<Trait['stateMachine']>['transitions']) => ({
     name,
     ...(name === 'SnakePlay' ? { emits: [{ event: 'TURN', scope: 'internal' as const }] } : {}),
-    linkedEntity: 'Snake', dispatch: 'client',
+    linkedEntity: 'Snake', dispatch: 'client' as const,
     stateMachine: {
       states: [{ name: 'playing', isInitial: true }],
       events: [],

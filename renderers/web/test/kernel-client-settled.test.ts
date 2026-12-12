@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TraitDefinition } from '@almadar/core';
 import { createMemoryCircuitStore } from '../src/index.js';
-import { divergedTraits } from '../src/lib/kernel-client';
+import { divergedTraits, sinklessInput } from '../src/lib/kernel-client';
+import { PortDriver, type PortHost } from '../src/lib/kernel-port';
 
 const trait = (name: string): TraitDefinition => ({
   name,
@@ -27,5 +28,30 @@ describe('divergedTraits', () => {
   it('control: a trait the kernel does not know is not a divergence', () => {
     const store = createMemoryCircuitStore([trait('Local')]);
     expect(divergedTraits(store, () => '')).toEqual([]);
+  });
+});
+
+describe('sinklessInput', () => {
+  const host: PortHost = {
+    now: () => 0,
+    wakeAfter: () => () => undefined,
+    registered: () => Promise.resolve({ kind: 'answered', status: 200, body: '{}' }),
+    post: () => Promise.resolve({ kind: 'answered', status: 200, body: '{}' }),
+    feeds: false,
+    openFeed: () => () => undefined,
+    keepIdentity: () => undefined,
+    keepLocale: () => undefined,
+    keepTrails: () => undefined,
+    readLazy: () => Promise.resolve({ kind: 'unreadable', message: 'none' }),
+  };
+  const kernel = { post: () => 0, run: () => undefined, take: () => JSON.stringify([{ kind: 'done', input: 0 }]), answerFramed: () => 0 };
+
+  it('claims the done of a pause, while a done posted with no sink is still reported unclaimed', () => {
+    const unclaimed: string[] = [];
+    const driver = new PortDriver(kernel, host, (text) => JSON.parse(text), { unclaimed: (o) => unclaimed.push(o.kind), drained: () => undefined });
+    driver.send({ kind: 'pause' }, sinklessInput);
+    expect(unclaimed).toEqual([]);
+    driver.send({ kind: 'pause' });
+    expect(unclaimed).toEqual(['done']);
   });
 });

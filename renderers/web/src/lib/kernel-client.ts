@@ -36,6 +36,11 @@ import { kvHostAction, registerHostKv, type TraceStreamOptions } from './host-ac
 import { PortDriver, trapGuarded, type InputOut, type InputSink, type PortHost } from './kernel-port';
 
 const log = createLogger('almadar:ui:kernel-client');
+
+/** The sink of an input whose outs are of no view's concern (`pause`, `resume`): its folds and `done` are claimed, a failure still logs. */
+export const sinklessInput: InputSink = (out) => {
+  if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
+};
 const paintsOf = (r: EventResponse): string => (r.clientEffectsByTrait ?? []).map((e) => `${e.traitName ?? ''}.${e.event ?? ''}`).join(',');
 const statesOf = (r: EventResponse): string => Object.entries(r.states).map(([t, st]) => `${t}=${st}`).join(',');
 
@@ -402,7 +407,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         const feed = feedListeners.size > 0 && shared.driver.host.feeds;
         if (tick && !shared.ticking) {
           shared.ticking = true;
-          shared.driver.send({ kind: 'resume' });
+          shared.driver.send({ kind: 'resume' }, sinklessInput);
         }
         if (feed && !shared.feeding) {
           shared.feeding = true;
@@ -417,7 +422,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
             shared.stopCheck = false;
             if (shared.ticking && !(framePainters.size > 0 && !shared.hidden)) {
               shared.ticking = false;
-              shared.driver.send({ kind: 'pause' });
+              shared.driver.send({ kind: 'pause' }, sinklessInput);
             }
             if (shared.feeding && !(feedListeners.size > 0 && shared.driver.host.feeds)) {
               shared.feeding = false;

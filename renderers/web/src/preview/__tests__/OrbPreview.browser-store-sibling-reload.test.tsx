@@ -104,10 +104,13 @@ orbital NotesOrbital {
 
 const SAVE_REPAINT = '        (render-ui main { type: form-section, fields: [{ name: "title", label: "title" }], submitEvent: SAVE, mode: create, entity: {} })\n      NoteSaveFailed';
 
+const withoutRepaint = notes.replace(SAVE_REPAINT, '      NoteSaveFailed');
+if (withoutRepaint === notes) throw new Error('the SAVE arm no longer repaints the form as written here');
+// Compiled at collection: the compile lock is shared across test processes, so a wait on it inside a test spends its timeout.
+const programs = { repaints: clientProgram(notes), silent: clientProgram(withoutRepaint) };
+
 function schema(name: string, saveRepaintsForm = true): OrbitalSchema {
-  const source = saveRepaintsForm ? notes : notes.replace(SAVE_REPAINT, '      NoteSaveFailed');
-  if (!saveRepaintsForm && source === notes) throw new Error('the SAVE arm no longer repaints the form as written here');
-  return { ...withInstances(clientProgram(source), 'Note', [{ id: 'N-1', title: 'First note' }]), name };
+  return { ...withInstances(structuredClone(saveRepaintsForm ? programs.repaints : programs.silent), 'Note', [{ id: 'N-1', title: 'First note' }]), name };
 }
 
 describe('OrbPreview — a sibling save reloads a browser-stored list', () => {

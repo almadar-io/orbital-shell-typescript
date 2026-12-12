@@ -68,7 +68,7 @@ describe.each(ENGINES)('useCircuitKernel [%s engine] forwards dispatch hooks', (
     await new Promise((r) => setTimeout(r, 0));
     expect(server.sent).toHaveLength(1);
     expect(server.sent[0]?.framesProtocol).toBe(2);
-    expect(server.sent[0]?.traits).toBeUndefined();
+    expect(server.sent[0]?.traits).toEqual([{ trait: 'Notes', event: 'INIT', from: 'idle' }]);
     server.release();
     await done;
   });

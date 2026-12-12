@@ -51,7 +51,7 @@ import type { PersistenceAdapter } from '@almadar/core';
 import { Skeleton } from '../components/core/molecules/Skeleton';
 import { ErrorState } from '../components/core/molecules/ErrorState';
 import { useBrowserStore } from '../hooks/circuit/useBrowserStore';
-import { programStamp, ProgramKernelPrimer, type ProgramStamp } from '../hooks/circuit/useCircuitKernel';
+import { programStamp, type ProgramStamp } from '../hooks/circuit/useCircuitKernel';
 import { KernelEngineProvider, useKernelEngine } from '../providers/KernelEngineContext';
 import { ClientTicksPausedContext } from '../hooks/circuit/useClientTicks';
 import { TransitionTapContext, type TransitionTap } from '../hooks/circuit/transitionTap';

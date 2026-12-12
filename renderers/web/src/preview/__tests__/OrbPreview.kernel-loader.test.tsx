@@ -38,7 +38,12 @@ orbital Books {
 }
 `;
 
-const schema = (name: string): OrbitalSchema => ({ ...clientProgram(greeterProgram), name });
+// Compiled at collection: the compile lock is shared across test processes, so a wait on it inside a test spends its timeout.
+const greeter = KERNEL_AVAILABLE ? clientProgram(greeterProgram) : undefined;
+const schema = (name: string): OrbitalSchema => {
+  if (greeter === undefined) throw new Error('no kernel: the greeter program was not compiled');
+  return { ...structuredClone(greeter), name };
+};
 
 const describeKernel = KERNEL_AVAILABLE ? describe : describe.skip;
 

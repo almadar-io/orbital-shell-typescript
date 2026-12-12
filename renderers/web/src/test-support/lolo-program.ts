@@ -80,7 +80,7 @@ export function withInstances(schema: OrbitalSchema, entityName: string, rows: E
   for (const orbital of schema.orbitals) {
     if (typeof orbital === 'string') continue;
     for (const entity of [orbital.entity, ...(orbital.auxiliaryEntities ?? [])]) {
-      if (entity === undefined || typeof entity === 'string' || entity.name !== entityName) continue;
+      if (entity === undefined || typeof entity === 'string' || 'extends' in entity || entity.name !== entityName) continue;
       entity.instances = rows;
       if (Object.keys(byLocale).length > 0) entity.localeInstances = { ...byLocale };
       found = true;
