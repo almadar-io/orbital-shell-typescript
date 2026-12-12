@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EventPayload } from '@almadar/core';
 import { answerHostAsk, registerHostSignOut, webHostActions } from '../host-actions';
 import { answerAudioAsk } from '../audio-out';
@@ -21,6 +21,17 @@ describe('web host actions', () => {
     first();
     expect(webHostActions.signOut).toBe(second);
     offSecond();
+  });
+
+  it('answers OpenExternalUrl by whether a window opened, with the opener cut', async () => {
+    const child: Window = Object.create(window);
+    Object.defineProperty(child, 'opener', { value: window, writable: true });
+    const open = vi.spyOn(window, 'open').mockReturnValueOnce(child).mockReturnValueOnce(null);
+    const ask = webHostActions.contracts?.['OpenExternalUrl'];
+    expect(await ask?.({ url: 'https://x.test' })).toEqual({ opened: true });
+    expect(child.opener).toBeNull();
+    expect(await ask?.({ url: 'https://x.test' })).toEqual({ opened: false });
+    open.mockRestore();
   });
 });
 

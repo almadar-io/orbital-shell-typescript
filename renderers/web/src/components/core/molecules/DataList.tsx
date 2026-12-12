@@ -359,6 +359,7 @@ export function DataList({
     dndRoot,
   });
   const allData = dnd.orderedItems as readonly EntityRow[];
+  const dragOrder = dnd.orderedItems === allDataRaw ? [] : allData;
   const data = pageSize > 0 ? allData.slice(0, visibleCount) : allData;
   const hasMoreLocal = pageSize > 0 && visibleCount < allData.length;
   // `groups: []` is the program building no sections (the std knob default): the rows paint ungrouped.
@@ -554,7 +555,7 @@ export function DataList({
   // ── Feed variant: every row left-aligned under its author, as a team chat reads ──
   if (variant === 'feed') {
     const items = [...data];
-    const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+    const groups = sections ? pageGroups(orderGroups(sections, dragOrder, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     const timestampField = fieldDefs.find((f) => f.format === 'date' || f.format === 'datetime' || f.format === 'time');
     const metaFields = fieldDefs.filter(
@@ -768,7 +769,7 @@ export function DataList({
   // ── Message variant ──────────────────────────────────────────────
   if (isMessage) {
     const items = [...data];
-    const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+    const groups = sections ? pageGroups(orderGroups(sections, dragOrder, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     // The bubble label. Falls back to the raw sender cell so existing callers
     // are unchanged; with `senderLabelField` an id-keyed thread shows the name.
@@ -895,7 +896,7 @@ export function DataList({
 
   // ── Grouped rendering (non-message variants) ─────────────────────
   const items = [...data];
-  const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+  const groups = sections ? pageGroups(orderGroups(sections, dragOrder, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
 
   const idFieldName = dndItemIdField ?? 'id';
   const renderItem = (itemData: EntityRow, index: number, isLast: boolean) => {

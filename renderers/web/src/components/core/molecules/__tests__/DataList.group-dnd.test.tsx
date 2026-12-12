@@ -53,13 +53,13 @@ function over(id: string): Over {
   };
 }
 
-function mount(): HTMLElement {
+function mount(sections = groups): HTMLElement {
   return render(
     <EventBusProvider debug={false}>
       <DataList
         itemClickEvent="ROW_OPENED"
         entity={rows}
-        groups={groups}
+        groups={sections}
         pageSize={0}
         sortable
         dragGroup="todo"
@@ -91,5 +91,10 @@ describe('DataList groups with drag reorder', () => {
 
   it('control: no drag keeps the given group order', () => {
     expect(titles(mount())).toEqual(['A', 'B', 'C', 'D']);
+  });
+
+  it('keeps the program order of a group that differs from data order while no drag is live', () => {
+    const c = mount([{ label: 'First', items: [rows[2], rows[0], rows[1]] }, { label: 'Second', items: [rows[3]] }]);
+    expect(titles(c)).toEqual(['C', 'A', 'B', 'D']);
   });
 });

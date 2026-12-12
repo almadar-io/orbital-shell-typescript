@@ -18,7 +18,7 @@ export function pageGroups(groups: readonly RowGroup[], limit: number): RowGroup
   return out;
 }
 
-/** Repaints each group's items in the order `ordered` holds them (the drag gesture); items absent from it keep their given order after. */
+/** Repaints each group's items in the order `ordered` holds them (the drag gesture); items absent from it keep their given order after. An empty `ordered` (no drag) keeps the program's order. */
 export function orderGroups(
   groups: readonly RowGroup[],
   ordered: readonly EntityRow[],

@@ -94,7 +94,9 @@ const webContracts: NonNullable<KernelHostActions['contracts']> = {
     const url = payload['url'];
     if (typeof url !== 'string') throw new HostAskError('invalid', 'OpenExternalUrl takes a url');
     if (typeof window === 'undefined') throw new HostAskError('unavailable', 'this host has no window');
-    return { opened: window.open(url, '_blank', 'noopener') !== null };
+    const opened = window.open(url, '_blank');
+    if (opened) opened.opener = null;
+    return { opened: opened !== null };
   },
 };
 
