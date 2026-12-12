@@ -64,6 +64,23 @@ describe('framed answers (EXEC-DIST-16b)', () => {
 
   it('refuses a marker naming a blob the body does not carry', () => {
     expect(() => new BlobTable().readFramed(framed(answer({ $blob: 1 }), ['{}']))).toThrow(/blob 1/);
+    expect(() => new BlobTable().keepFramed(framed(answer({ $blob: 1 }), ['{}']))).toThrow(/blob 1/);
+  });
+
+  it('a kept head names each blob by the id it hands the kernel, never by its place in the body', () => {
+    const table = new BlobTable();
+    table.readFramed<Answer>(framed(answer({ $blob: 0 }), ['{"name":"held"}']));
+    const { head, handed } = table.keepFramed(framed(answer({ $blob: 0 }), ['{"name":"crm"}']));
+    const kept: Answer = JSON.parse(new TextDecoder().decode(head));
+    expect(handed).toHaveLength(1);
+    expect(kept.emittedEvents[0].payload.program.$blob).toBe(handed[0]);
+    expect(new TextDecoder().decode(table.bytes(handed[0]))).toBe('{"name":"crm"}');
+  });
+
+  it('control: a kept head naming no blob is the head as sent', () => {
+    const { head, handed } = new BlobTable().keepFramed(framed('{"success":true}', []));
+    expect(JSON.parse(new TextDecoder().decode(head))).toEqual({ success: true });
+    expect(handed).toEqual([]);
   });
 });
 

@@ -543,8 +543,8 @@ export type CredentialAdminOperator =
 
 /**
  * Credential administration effect - `(credential-<verb> request { emit })`. `credential-list` is open; `set`,
- * `remove`, `test`, `mode` and `rotate` need the caller's `@user.role` among `ALMADAR_CREDENTIAL_ADMIN_ROLES` (default
- * admin, owner). Failures carry
+ * `remove`, `test`, `mode` and `rotate` need the program grant `credentials: [admin]`; the kernel checks no
+ * `@user.role`: who may call them is the role check of the std-credential-admin atom the program composes. Failures carry
  * {@link CredentialAdminFailure}. Server-only.
  * @example ['credential-set', { service: 'KeysOrbital', envVar: 'ALMADAR_API_KEY_SALT', value: '@payload.value' }, { emit: { success: 'SAVED' } }]
  */
@@ -979,7 +979,7 @@ export type ProgramEffect = ['program/read' | 'program/print' | 'program/eval' |
  * its `@read` policy for the caller. Success carries `{ result }`, failure `{ error, errors? }`.
  * @example ['program/dispatch', '@payload.address', '@payload.arguments', { emit: { success: 'DISPATCHED', failure: 'DISPATCH_FAILED' } }]
  */
-export type AgentPortEffect = ['program/inputs' | 'program/dispatch' | 'persist/read-named', ...SExpr[]];
+export type AgentPortEffect = ['program/inputs' | 'program/dispatch' | 'persist/read-named' | 'store/sample' | 'host/ask', ...SExpr[]];
 
 /**
  * Remaining agent-path operator effects: session/* (workspace session ops),
@@ -997,6 +997,7 @@ export type AudioEffect = [`audio/${string}`, ...SExpr[]];
 export type AuthEffect = [`auth/${string}`, ...SExpr[]];
 export type IdentityEffect = [`identity/${string}`, ...SExpr[]];
 export type ThemeEffect = [`theme/${string}`, ...SExpr[]];
+export type LocaleEffect = [`locale/${string}`, ...SExpr[]];
 
 /** Effect operators the std registry declares that had no typed tuple (arity from the registry). */
 export type NotifyEffect = ['notify', SExpr] | ['notify', SExpr, SExpr];
@@ -1061,6 +1062,7 @@ export type TypedEffect =
     | AuthEffect
     | IdentityEffect
     | ThemeEffect
+    | LocaleEffect
     | NotifyEffect
     | SendServerEffect
     | ProbSeedEffect
@@ -1110,7 +1112,7 @@ export const EFFECT_OPERATORS = [
   'prob/seed', 'prob/condition', 'workspace/write-orbital', 'workspace/write-file',
   'workspace/write-schema', 'workspace/write-plan', 'workspace/archive-orbital', 'behavior/catalog',
   'behavior/describe', 'behavior/source', 'behavior/resolve', 'behavior/dependencies', 'behavior/packages', 'program/read', 'program/print', 'program/eval', 'program/validate', 'program/prove', 'program/os-grants', 'program/compose', 'program/step',
-  'program/inputs', 'program/dispatch', 'program/open', 'program/navigate', 'program/lazy', 'program/close', 'program/host-ask', 'program/live', 'program/self', 'program/tick', 'program/resolve-rows', 'persist/read-named',
+  'program/inputs', 'program/dispatch', 'program/open', 'program/navigate', 'program/lazy', 'program/close', 'program/host-ask', 'program/live', 'program/self', 'program/tick', 'program/resolve-rows', 'persist/read-named', 'store/sample', 'host/ask',
   'mem/arena-new', 'mem/arena-drop', 'mem/alloc', 'mem/free', 'mem/borrow', 'mem/release', 'mem/write', 'mem/freeze',
   'mem/atomic-load', 'mem/atomic-store', 'mem/atomic-add', 'mem/atomic-cas', 'kernel/queue-front', 'kernel/queue-back', 'kernel/commit', 'ffi/call',
   'gpu/device-open', 'gpu/device-close', 'gpu/buffer-create', 'gpu/texture-create', 'gpu/sampler-create', 'gpu/query-create', 'gpu/shader-create', 'gpu/pipeline-create', 'gpu/bind-group-create', 'gpu/submit', 'gpu/release',
@@ -1119,7 +1121,7 @@ export const EFFECT_OPERATORS = [
 /** Namespaced effect families (`<family>/<name>`, e.g. `llm/generate`) the {@link Effect} union declares. */
 export const EFFECT_OPERATOR_FAMILIES = [
   'agent', 'os', 'browser', 'llm', 'session', 'trace', 'memory', 'kv',
-  'application', 'audio', 'auth', 'identity', 'theme',
+  'application', 'audio', 'auth', 'identity', 'theme', 'locale',
 ] as const;
 
 export type EffectOperator = (typeof EFFECT_OPERATORS)[number];

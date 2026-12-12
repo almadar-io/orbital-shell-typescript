@@ -5,15 +5,15 @@
  * @packageDocumentation
  */
 import type { KernelModule } from '../lib/kernel-wire';
-import type { FrameScheduler } from '../lib/kernel-frames';
+import type { KernelClock } from '../lib/kernel-frames';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { KernelCanvas3DFactory, KernelGpuHost, KernelSceneCanvasFactory } from '@almadar/shell-runtime/kernel/wire';
 
 export interface KernelEngineValue {
   /** Resolves the initialised `@almadar/kernel` module, its language installed (`@almadar/shell-browser/kernel-loader`); shared by every circuit under the provider. */
   loadModule: () => Promise<KernelModule>;
-  /** Supplies the frame clock the kernel's ticks run on; absent = `requestAnimationFrame`. */
-  scheduleFrame?: FrameScheduler;
+  /** The clock every circuit kernel's port runs on (its ticks and live-stream deadlines); absent, the page's. */
+  clock?: KernelClock;
   /** The host's `os` port (`createFetchOsHost(fetch)`) every local-store kernel under the provider is opened with; absent, a program's `os` asks are denied. */
   os?: OsHostPort;
   /** The host's GPU answerer (the kernel module's `GpuHost`), made once after the module loads and installed into every circuit kernel under the provider; absent, a `gpu/` ask answers `unsupported`. */
@@ -28,7 +28,7 @@ export interface KernelEngineValue {
 
 /** What a host gives an engine beside its loader. */
 export interface KernelEngineHost {
-  scheduleFrame?: FrameScheduler;
+  clock?: KernelClock;
   os?: OsHostPort;
   /** Makes the GPU answerer from the loaded module (`(module) => new module.GpuHost()`): a kernel installs only one of its own instance. */
   gpu?: (module: KernelModule) => KernelGpuHost;
@@ -40,7 +40,7 @@ export interface KernelEngineHost {
 
 /** The engine whose circuits run on the module `loadModule` resolves; `isolated()` is the same engine on a new instance of it. */
 export function kernelEngine(loadModule: () => Promise<KernelModule>, host: KernelEngineHost = {}): KernelEngineValue {
-  const { scheduleFrame, os, gpu, canvas3d, sceneCanvas } = host;
+  const { clock, os, gpu, canvas3d, sceneCanvas } = host;
   let loaded: KernelModule | undefined;
   let gpuHost: KernelGpuHost | undefined;
   const ready = (): Promise<KernelModule> => loadModule().then((module) => (loaded = module));
@@ -50,7 +50,7 @@ export function kernelEngine(loadModule: () => Promise<KernelModule>, host: Kern
   };
   return {
     loadModule: ready,
-    ...(scheduleFrame !== undefined ? { scheduleFrame } : {}),
+    ...(clock !== undefined ? { clock } : {}),
     ...(os !== undefined ? { os } : {}),
     ...(gpu !== undefined ? { gpu: () => (gpuHost ??= gpu(loadedModule())) } : {}),
     ...(canvas3d !== undefined ? { canvas3d: (canvas: HTMLCanvasElement) => ready().then(() => canvas3d(canvas)) } : {}),

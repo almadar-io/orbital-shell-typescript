@@ -14,7 +14,7 @@ function mount(item: TopNavItemData, activeHref?: string) {
   const navigate = vi.fn();
   render(
     <MemoryRouter>
-      <NavStackProvider pages={[]} currentPath="/" navigate={navigate}>
+      <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={navigate}>
         <TopNavItem item={item} activeHref={activeHref} />
       </NavStackProvider>
     </MemoryRouter>,

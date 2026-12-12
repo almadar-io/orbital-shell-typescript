@@ -15,7 +15,7 @@
  * - 4f (61+): Multi-lobe - Violet
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useMemo } from "react";
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
@@ -60,7 +60,7 @@ export interface OrbitalVisualizationProps extends A11yProps {
   /** Click handler */
   onClick?: () => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */
@@ -195,7 +195,7 @@ interface OrbitalSphereProps {
   config: OrbitalConfig;
   size: number;
   animated: boolean;
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
 }
@@ -237,7 +237,7 @@ interface DumbbellOrbitalProps {
   size: number;
   animated: boolean;
   rotation?: number;
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
 }
@@ -314,7 +314,7 @@ interface CloverleafOrbitalProps {
   config: OrbitalConfig;
   size: number;
   animated: boolean;
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
 }

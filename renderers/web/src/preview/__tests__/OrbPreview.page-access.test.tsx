@@ -27,7 +27,7 @@ function orbital(name: string, path: string, content: string | string[], access?
     entity: { name: `${name}State`, persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
     traits: [{
       name: `${name}View`,
-      linkedEntity: `${name}State`,
+      linkedEntity: `${name}State`, dispatch: 'client',
       stateMachine: {
         states: [{ name: 'idle', isInitial: true }],
         events: [],
@@ -75,7 +75,7 @@ describe('page access on the interpreter', () => {
     const onPageChange = open('/account', 'anonymous');
     expect(await screen.findByText('Sign in, then back to /account')).toBeTruthy();
     expect(screen.queryByText('Private account')).toBeNull();
-    expect(onPageChange).toHaveBeenCalledWith('/welcome');
+    expect(onPageChange).toHaveBeenCalledWith('/welcome', true);
   });
 
   it('treats a host with no sign-in (no authority given) as unavailable', async () => {

@@ -1,8 +1,9 @@
 import * as React from 'react';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
+import { useTranslate } from '../../../core';
 import { Typography } from '../../../core';
 
 // Generic ratio/progress bar — covers health (hearts/bar/numeric) and XP/progress (progress format with optional level badge).
@@ -24,7 +25,7 @@ export interface HealthBarProps extends Omit<React.AriaAttributes, keyof A11yPro
   /** Size variant */
   size?: 'sm' | 'md' | 'lg';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Animation on change */
   animated?: boolean;
   /** Sprite image used as the bar track/frame border for bar/progress formats. Falls back to CSS rounded bg-muted. */
@@ -65,6 +66,7 @@ export function HealthBar({
   fillAsset,
   ...rest
 }: HealthBarProps) {
+  const { t } = useTranslate();
   const sizes = sizeMap[size];
   const percentage = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 0;
 
@@ -127,7 +129,7 @@ export function HealthBar({
               sizes.badge,
             )}
           >
-            Lv.{level}
+            {t('game.level', { level })}
           </Typography>
         )}
         <Box className="flex-1 flex flex-col gap-0.5">

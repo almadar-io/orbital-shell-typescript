@@ -16,6 +16,7 @@ import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import { useMediaQuery } from '../../../core';
 import { useContainerWidth } from '../../../hooks/useContainerWidth';
+import { useScrollRegionStop } from '../../../hooks/useScrollRegionStop';
 import { domPassthrough } from '../../../core';
 import { gearTeethPath } from '../../../lib/jazari/svg-paths';
 import { computeTraitLayout, roundedEdgePath, type ElkLayout, type TraitLayoutMetrics } from '../../../lib/avl-elk-layout';
@@ -24,6 +25,7 @@ import type { TraitLevelData } from '../../../lib/avl-schema-parser';
 import type { AvlAnnotations } from '../../../lib/avl-annotations';
 import { AvlEffectChip } from './AvlEffectChip';
 import { AvlExplain } from './AvlExplain';
+import type { ClassString } from '@almadar/core';
 
 const log = createLogger('almadar:ui:avl:state-machine');
 
@@ -62,7 +64,7 @@ export interface AvlStateMachineProps extends A11yProps {
    * @example {"states":{"pending":{"title":"Unpaid","body":"Every order starts here."}},"transitions":{"PAY":{"body":"Only fires when the amount is positive."}},"effects":{"persist":{"body":"Saves the order."}}}
    */
   annotations?: AvlAnnotations;
-  className?: string;
+  className?: ClassString;
 }
 
 export const MONO_CHAR = 7.3;
@@ -136,6 +138,7 @@ export const AvlStateMachine: React.FC<AvlStateMachineProps> = ({
   const [layoutAttempt, setLayoutAttempt] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
   const hostWidth = useContainerWidth(hostRef);
+  const hostStop = useScrollRegionStop(hostRef);
   const traitKey = useMemo(() => JSON.stringify(trait), [trait]);
 
   useEffect(() => {
@@ -212,7 +215,7 @@ export const AvlStateMachine: React.FC<AvlStateMachineProps> = ({
   return (
     <Box data-testid="avl-state-machine" className={className} style={{ width: '100%' }} {...passthrough}>
       {header}
-      <Box ref={hostRef} className="overflow-x-auto" style={{ width: '100%' }} role="group" tabIndex={0} aria-label={t('aria.diagram')}>
+      <Box ref={hostRef} className="overflow-x-auto" style={{ width: '100%' }} role="group" tabIndex={hostStop} aria-label={t('aria.diagram')}>
         {layout ? (
           <Box className="relative mx-auto" style={{ width: w * scale, height: h * scale }}>
             <Box className="absolute left-0 top-0" style={{ width: w, height: h, transform: `scale(${scale})`, transformOrigin: '0 0' }}>

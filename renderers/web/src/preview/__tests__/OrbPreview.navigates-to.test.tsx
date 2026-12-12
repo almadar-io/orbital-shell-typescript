@@ -30,7 +30,7 @@ function schema(action: Record<string, string>): OrbitalSchema {
         traits: [
           {
             name: 'Home',
-            linkedEntity: 'Item',
+            linkedEntity: 'Item', dispatch: 'client',
             stateMachine: {
               states: [{ name: 'idle', isInitial: true }],
               events: [],
@@ -41,7 +41,7 @@ function schema(action: Record<string, string>): OrbitalSchema {
           },
           {
             name: 'Start',
-            linkedEntity: 'Item',
+            linkedEntity: 'Item', dispatch: 'client',
             stateMachine: {
               states: [{ name: 'idle', isInitial: true }],
               events: [],

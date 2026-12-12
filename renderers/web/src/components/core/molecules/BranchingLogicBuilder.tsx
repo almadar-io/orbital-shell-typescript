@@ -16,7 +16,7 @@ import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
-import type { SurfaceMode } from '@almadar/core';
+import type { SurfaceMode, ClassString } from '@almadar/core';
 
 import { domPassthrough } from '../../../core';
 export type BranchingQuestion = {
@@ -82,7 +82,7 @@ export interface BranchingLogicBuilderProps extends A11yProps {
   /** Event name dispatched via event bus when rules change. Payload: `{ rules }`. */
   rulesChangeEvent?: EventEmit<{ rules: BranchingRule[] }>;
   readOnly?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 type ViewMode = 'edit' | 'graph';
@@ -313,7 +313,7 @@ const RuleRow: React.FC<RuleRowProps> = ({
           <Button
             variant="ghost"
             size="sm"
-            leftIcon={Trash}
+            icon={Trash}
             action="DELETE_RULE"
             actionPayload={{ ruleId: rule.id }}
             onClick={onDelete}
@@ -561,7 +561,7 @@ export const BranchingLogicBuilder: React.FC<BranchingLogicBuilderProps> = ({
           <Button
             variant={view === 'edit' ? 'primary' : 'ghost'}
             size="sm"
-            leftIcon={Pencil}
+            icon={Pencil}
             action="VIEW_EDIT"
             onClick={() => setView('edit')}
           >
@@ -570,7 +570,7 @@ export const BranchingLogicBuilder: React.FC<BranchingLogicBuilderProps> = ({
           <Button
             variant={view === 'graph' ? 'primary' : 'ghost'}
             size="sm"
-            leftIcon={Eye}
+            icon={Eye}
             action="VIEW_GRAPH"
             onClick={() => setView('graph')}
           >
@@ -608,7 +608,7 @@ export const BranchingLogicBuilder: React.FC<BranchingLogicBuilderProps> = ({
               <Button
                 variant="secondary"
                 size="sm"
-                leftIcon={Plus}
+                icon={Plus}
                 action="ADD_RULE"
                 onClick={handleAddRule}
                 disabled={noQuestions}

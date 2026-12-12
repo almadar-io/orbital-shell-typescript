@@ -4,7 +4,7 @@
  * Flex exposes direction, wrap, grow, shrink, basis individually; use it
  * when you need those extra axes or inline-flex behavior.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 
@@ -35,7 +35,7 @@ export interface FlexProps extends A11yProps {
   /** Flex basis */
   basis?: string | number;
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Children elements */
   children: React.ReactNode;
   /** HTML element to render as */

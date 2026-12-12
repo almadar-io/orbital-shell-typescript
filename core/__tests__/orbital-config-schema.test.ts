@@ -157,12 +157,15 @@ describe('OrbitalRefObjectSchema', () => {
     });
 
     it('keeps a per-trait dispatch override; control: an unknown mode is refused', () => {
-        const withMode = { ref: 'Shop.orbitals.CartOrbital', traits: { CartView: { dispatch: 'optimistic' } } };
+        const withMode = { ref: 'Shop.orbitals.CartOrbital', traits: { CartView: { dispatch: 'client' } } };
         expect(OrbitalRefObjectSchema.parse(withMode)).toEqual(withMode);
         const server = { ref: 'Shop.orbitals.CartOrbital', traits: { CartView: { dispatch: 'server' } } };
         expect(OrbitalRefObjectSchema.parse(server)).toEqual(server);
         expect(() =>
             OrbitalRefObjectSchema.parse({ ref: 'Shop.orbitals.CartOrbital', traits: { CartView: { dispatch: 'local' } } }),
+        ).toThrow();
+        expect(() =>
+            OrbitalRefObjectSchema.parse({ ref: 'Shop.orbitals.CartOrbital', traits: { CartView: { dispatch: 'optimistic' } } }),
         ).toThrow();
     });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef } from "react";
-import type { A11yProps, EventEmit, EventPayload } from "@almadar/core";
+import type { A11yProps, EventEmit, EventPayload, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Icon } from '../../../core';
 import { useEventBus } from '../../../core';
@@ -41,7 +41,7 @@ export interface NumberStepperProps extends A11yProps {
    */
   actionPayload?: EventPayload;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Accessible label */
   label?: string;
 }

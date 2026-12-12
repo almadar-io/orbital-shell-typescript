@@ -8,6 +8,7 @@
 import React from 'react';
 import { Box } from './Box';
 import { cn } from '../lib/cn';
+import type { ClassString } from '@almadar/core';
 
 export type SvgMarkSize = 'sm' | 'md' | 'lg';
 
@@ -16,7 +17,7 @@ export interface SvgMarkProps {
   svg: string;
   /** @default 'md' */
   size?: SvgMarkSize;
-  className?: string;
+  className?: ClassString;
 }
 
 const SIZE: Record<SvgMarkSize, string> = { sm: 'w-5 h-5', md: 'w-8 h-8', lg: 'w-10 h-10' };

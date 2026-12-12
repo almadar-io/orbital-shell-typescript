@@ -40,7 +40,7 @@ describe('DataGrid single-column rows', () => {
     render(
       <EventBusProvider>
         <Spy />
-        <NavStackProvider pages={[]} currentPath="/" navigate={(url) => { fired.push(url); }}>
+        <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={(url) => { fired.push(url); }}>
           <DataGrid itemClickEvent="ROW_OPENED" entity={[rows[0]]} fields={fields} cols={1} itemActions={[{
             label: 'Open', event: 'VIEW', navigatesTo: ['fn', 'row', ['str/concat', '/contacts/', '@row.id']], variant: 'primary',
           }]} />

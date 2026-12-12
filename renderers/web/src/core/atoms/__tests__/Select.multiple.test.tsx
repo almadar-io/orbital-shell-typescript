@@ -46,7 +46,7 @@ describe('multi-select shows picked labels', () => {
       const bus = useEventBus();
       React.useEffect(() => bus.on('UI:PICK', (e) => {
         const v = e.payload?.value;
-        if (Array.isArray(v)) received.push(v);
+        if (Array.isArray(v) && v.every((x): x is string => typeof x === 'string')) received.push(v);
       }), [bus]);
       return null;
     }

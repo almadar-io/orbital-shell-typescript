@@ -4,7 +4,7 @@
  * A semantic section wrapper with optional title, description, and action.
  * Perfect for grouping related content with consistent spacing.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { Typography } from '../../../core';
@@ -30,13 +30,13 @@ export interface SectionProps extends A11yProps {
   /** Show divider below header */
   divider?: boolean;
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Children elements */
   children: React.ReactNode;
   /** Header custom class name */
-  headerClassName?: string;
+  headerClassName?: ClassString;
   /** Content custom class name */
-  contentClassName?: string;
+  contentClassName?: ClassString;
   /** HTML element to render as */
   as?: React.ElementType;
   /** Loading state indicator */

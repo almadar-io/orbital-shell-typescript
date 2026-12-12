@@ -578,7 +578,10 @@ export type TraitTick = {
     name: string;
     description?: string;
     priority?: number;
-    interval: string | number;
+    /** Absent on a deadline tick (`at`). */
+    interval?: string | number;
+    /** A deadline tick's instant, read per row; null leaves the row unarmed (EXEC-TICK-9). */
+    at?: Expression;
     appliesTo?: string[];
     /** `[background]`: runs with no client mounted; otherwise paused while no client has the trait mounted. */
     runsInBackground?: boolean;
@@ -632,7 +635,8 @@ export const TraitTickSchema = z.object({
     name: z.string().min(1),
     description: z.string().optional(),
     priority: z.number().optional(),
-    interval: TickIntervalSchema,
+    interval: TickIntervalSchema.optional(),
+    at: ExpressionSchema.optional(),
     appliesTo: z.array(z.string()).optional(),
     runsInBackground: z.boolean().optional(),
     whileVisible: z.boolean().optional(),
@@ -1309,12 +1313,17 @@ export const EffectRowSchema = z.array(EffectUseSchema);
  */
 export type { DispatchMode };
 
-export const DispatchModeSchema = z.enum(['persistedAwaited', 'hybridClientOnly', 'runtimeOptimistic']);
+export const DispatchModeSchema = z.enum(['persistedAwaited', 'hybridClientOnly']);
 
-/** The `[client]` / `[optimistic]` / `[server]` trait-header word; absent = server dispatch, `server` is the explicit spelling that overrides an atom's mode. Mirrors Rust `DispatchMode` (serde lowercase). */
-export type TraitDispatchMode = 'client' | 'optimistic' | 'server';
+/** The `[client]` / `[server]` trait-header word; absent = server dispatch, `server` is the explicit spelling that overrides an atom's mode. Mirrors Rust `DispatchMode` (serde lowercase). */
+export type TraitDispatchMode = 'client' | 'server';
 
-export const TraitDispatchModeSchema = z.enum(['client', 'optimistic', 'server']);
+export const RETIRED_OPTIMISTIC_MESSAGE =
+    '`[optimistic]` retired (P-071): write `[client]` for browser-only state, or nothing for a server trait painted by frames';
+
+export const TraitDispatchModeSchema = z.enum(['client', 'server'], {
+    error: (issue) => (issue.input === 'optimistic' ? RETIRED_OPTIMISTIC_MESSAGE : undefined),
+});
 
 export type Trait = {
     /** V4 dual-carry id sibling of `name` — optional until the Phase-7 flip. */
@@ -1349,7 +1358,7 @@ export type Trait = {
     /** `@synonyms "..."` authored on the `@rebindable` binding in `.lolo`. */
     entityBindingSynonyms?: string;
     /**
-     * Dispatch mode authored as `[client]` / `[optimistic]` / `[server]` on the `.lolo` trait
+     * Dispatch mode authored as `[client]` / `[server]` on the `.lolo` trait
      * header. Absent means server dispatch. Mirrors the Rust
      * `TraitDefinition.dispatch` field; never inferred from effects.
      */

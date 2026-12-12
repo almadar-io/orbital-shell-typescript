@@ -8,7 +8,7 @@ import { type EventStreamItem, type EntityRow, type PersistenceAdapter, type Row
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
-import type { KernelModule, KernelServerHandle } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelGpuHost, KernelGpuServerHandle, KernelModule, KernelServerHandle } from '@almadar/shell-runtime/kernel/wire';
 import { stubKernelModule } from '../src/test-support/stub-kernel-module.js';
 import { fixtureRows, untouchedPersistence } from './helpers/persistence.js';
 
@@ -43,7 +43,7 @@ function scripted(log: string[], service = false): KernelModule {
     private tickets = 100;
     resolveRows(_ref: string, _clientId?: string): string {
       log.push('resolveRows');
-      return JSON.stringify({ status: 'await', flight: 7, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket' } }] });
+      return JSON.stringify({ status: 'await', flight: 7, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket', collection: 'Ticket' } }] });
     }
     resumeResolve(flight: number, repliesJson: string): string {
       log.push(`resumeResolve ${flight}`);
@@ -53,17 +53,33 @@ function scripted(log: string[], service = false): KernelModule {
       return JSON.stringify({ status: 'done', rows: rows.filter((r) => reference.ids.includes(String(r.id))), total: rows.length });
     }
     abandon(flight: number): boolean { log.push(`abandon ${flight}`); return true; }
-    installGpu(): void { throw new Error('not used by this test'); }
-    answerGpu(): Promise<string> { throw new Error('not used by this test'); }
+    resolveReady(): boolean { throw new Error('not used by this test'); }
+    readEntityRows(): string { throw new Error('not used by this test'); }
+    liveItems(): string { throw new Error('not used by this test'); }
+    liveMessageItem(): string { throw new Error('not used by this test'); }
+    liveItemsCompletion(): string { throw new Error('not used by this test'); }
+    liveFrame(): string { throw new Error('not used by this test'); }
+    openLiveStream(): number { throw new Error('not used by this test'); }
+    liveStreamNext(): string { throw new Error('not used by this test'); }
+    closeLiveStream(): boolean { throw new Error('not used by this test'); }
+    livePublish(): string { throw new Error('not used by this test'); }
+    liveRelease(): string { throw new Error('not used by this test'); }
+    liveDirectAnswered(): string { throw new Error('not used by this test'); }
     dropHeldPayload(): boolean { throw new Error('not used by this test'); }
     clientView(_responseJson: string): string { throw new Error('not used by this test'); }
     browserRuns(_traitName: string): boolean { throw new Error('not used by this test'); }
     browserCompletionPayload(_traitName: string, _payloadJson: string): string { throw new Error('not used by this test'); }
-    bootMounts(): string { return '[]'; }
+    bootRequests(): string { return '[]'; }
+    completionRequest(_completionJson: string): string { throw new Error('not used by this test'); }
+    endKeyedAsk(_siteJson: string, _key: string): void { throw new Error('not used by this test'); }
     routeMounts(_routePath: string): string { return '[]'; }
     pageCircuit(_page?: string, _route?: string): string { throw new Error('not used by this test'); }
     contractQuery(_queryJson: string): string { return 'null'; }
-    startClient(): string { throw new Error('not used by this test'); }
+    startAs(orbital: string, request: string, _input: boolean, _wire: boolean, _client: boolean | undefined): string {
+      const asker: number | undefined = JSON.parse(request).askedUnder;
+      if (asker !== undefined && this.held && asker === 1) throw new Error(`DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #${asker}'s host asks runs in the process that dispatch holds until this answer: it would wait on itself (EXEC-CONC-2)`);
+      return this.start(orbital, request);
+    }
     start(_orbital: string, request: string): string {
       if (this.held) {
         log.push(`queue ${JSON.parse(request).event}`);
@@ -77,14 +93,14 @@ function scripted(log: string[], service = false): KernelModule {
       log.push(`start ${JSON.parse(request).event}`);
       this.held = true;
       if (service) return JSON.stringify({ status: 'await', flight: 1, requests: [{ id: 0, request: { kind: 'callService', service: 'test', method: 'again', args: {}, site: { orbital: 'Main', trait: 'Worker', followOn: false, emit: {} } } }] });
-      return JSON.stringify({ status: 'await', flight: 1, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket' } }] });
+      return JSON.stringify({ status: 'await', flight: 1, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket', collection: 'Ticket' } }] });
     }
     next(): string {
       const waiting = this.held ? undefined : this.queued.shift();
       if (waiting === undefined) return 'null';
       return JSON.stringify({ outcome: 'started', ticket: waiting.ticket, progress: JSON.parse(this.startNow(waiting.request)) });
     }
-    holdsLane(flight: number): boolean { return this.held && flight === 1; }
+    holdsProcess(flight: number): boolean { return this.held && flight === 1; }
     openSessionStream(): number { return 0; }
     closeSessionStream(): boolean { return true; }
     resume(_flight: number, replies: string): string {
@@ -110,11 +126,12 @@ function scripted(log: string[], service = false): KernelModule {
     unmountClient(): void {}
     releaseClient(): void {}
     setStateful(): void {}
-    relayTick(): string { return 'null'; }
+    relayTick(): boolean { return false; }
     setTickRelayInterval(): void {}
-    flushTickRelay(): string { return '[]'; }
+    pendingBackgroundTicks(): string { return '[]'; }
     declaresTicks(): boolean { return false; }
-    tickPass(): string { return '{}'; }
+    wake(): string { return '{"ticks":{},"relayed":[],"nextWakeInMs":null}'; }
+    nextWakeInMs(): undefined { return undefined; }
     tickPause(): void {}
     tickResume(): void {}
     tickPaused(): boolean { return false; }
@@ -169,18 +186,77 @@ it('reads the canonical ordered stream before another dispatch starts; plain cal
 });
 
 
-it('refuses a service reentering its parked turn instead of waiting on itself', async () => {
+it('refuses a service dispatching back into the process its parked dispatch holds instead of waiting on itself', async () => {
   const log: string[] = [];
   const base = ports(untouchedPersistence());
+  let engine: KernelEngine | undefined;
   const host: KernelHostPorts = {
     ...base,
-    servicePorts: (caller, user, message, assertReentry) => ({ ...base.servicePorts(caller, user, message), dispatchInput: async () => { assertReentry?.(); throw new Error('should not reach dispatch'); } }),
+    servicePorts: (caller, user, message) => ({ ...base.servicePorts(caller, user, message), dispatchInput: async (orbital, request) => {
+      if (engine === undefined) throw new Error('the engine is not open');
+      return engine.evaluate(orbital, request, { orbital });
+    } }),
     callService: async (_service, _method, _args, context) => {
       await context?.host?.dispatchInput('Main', { targetTrait: 'Worker', event: 'AGAIN' });
       return null;
     },
   };
-  const engine = new KernelEngine(scripted(log, true), '{}', host);
+  engine = new KernelEngine(scripted(log, true), '{}', host);
   await engine.evaluate('Main', { event: 'ASK' }, { orbital: 'Main' });
-  expect(log).toEqual(['start ASK', 'resume', 'dispatch #1 (ASK) is parked holding the dispatch lane on this thread; resume or drop it before starting another dispatch']);
+  expect(log).toEqual(['start ASK', 'resume', "DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #1's host asks runs in the process that dispatch holds until this answer: it would wait on itself (EXEC-CONC-2)"]);
+});
+
+describe('KernelEngine on a GPU port', () => {
+  /** The module's GPU-holding server: the scripted handle with the answerer's install, answer and forks logged. */
+  function gpuServer(log: string[]) {
+    const Plain = scripted(log).Server;
+    return class GpuHandle extends Plain implements KernelGpuServerHandle {
+      constructor(schemaJson: string, lazyDir?: string) {
+        super(schemaJson, lazyDir);
+        log.push('open gpu server');
+      }
+      installGpu(): void { log.push('installGpu'); }
+      override startAs(_orbital: string, request: string): string {
+        log.push(`start ${JSON.parse(request).event}`);
+        return JSON.stringify({ status: 'await', flight: 1, requests: [{ id: 0, request: { kind: 'gpu', ticket: 9, op: 'gpu/buffer-create' } }] });
+      }
+      override resume(_flight: number, replies: string): string {
+        log.push(`resume ${JSON.parse(replies)[0].answer.kind}`);
+        return JSON.stringify({ status: 'done', response: { success: true, transitioned: true, states: {}, emittedEvents: [] } });
+      }
+      answerGpu(ticket: number): Promise<string> {
+        log.push(`answerGpu ${ticket}`);
+        return Promise.resolve(JSON.stringify({ kind: 'gpuHeld', ticket: 3 }));
+      }
+      override fork(): KernelGpuServerHandle { log.push('fork gpu server'); return new GpuHandle('{}'); }
+      override forkProgram(programJson: string): KernelGpuServerHandle { log.push('forkProgram gpu server'); return new GpuHandle(programJson); }
+    };
+  }
+  const answerer: KernelGpuHost = { closeAll: () => undefined };
+
+  it('opens on the port\'s server with the answerer installed, and every fork answers its held gpu asks', async () => {
+    const log: string[] = [];
+    const engine = new KernelEngine(scripted(log), '{}', { ...ports(untouchedPersistence()), gpu: { host: answerer, Server: gpuServer(log) } });
+    await engine.fork().evaluate('Main', { event: 'DRAW' }, { orbital: 'Main' });
+    await engine.forkProgram({ name: 'P', orbitals: [] }).evaluate('Main', { event: 'DRAW' }, { orbital: 'Main' });
+    expect(log).toEqual([
+      'open gpu server', 'installGpu',
+      'fork gpu server', 'open gpu server', 'start DRAW', 'answerGpu 9', 'resume gpuHeld',
+      'forkProgram gpu server', 'open gpu server', 'start DRAW', 'answerGpu 9', 'resume gpuHeld',
+    ]);
+  });
+
+  it('control: with no GPU port the engine opens the plain server and installs nothing', () => {
+    const log: string[] = [];
+    const Plain = scripted(log).Server;
+    class Watched extends Plain {
+      constructor(schemaJson: string, lazyDir?: string) {
+        super(schemaJson, lazyDir);
+        log.push('open plain server');
+      }
+    }
+    const engine = new KernelEngine(stubKernelModule(Watched), '{}', ports(untouchedPersistence()));
+    expect(engine.serverHandle()).toBeInstanceOf(Watched);
+    expect(log).toEqual(['open plain server']);
+  });
 });

@@ -8,6 +8,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { DockLayout } from '../DockLayout';
+import type { ClassString } from '@almadar/core';
 
 vi.mock('../SplitPane', () => ({
   SplitPane: (props: {
@@ -16,7 +17,7 @@ vi.mock('../SplitPane', () => ({
     onRatioChange?: (ratio: number) => void;
     left: React.ReactNode;
     right: React.ReactNode;
-    className?: string;
+    className?: ClassString;
     collapsed?: 'left' | 'right';
   }) => (
     <div

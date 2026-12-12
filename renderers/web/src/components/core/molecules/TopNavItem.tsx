@@ -8,7 +8,7 @@
  * dropdown of its children instead; the parent reads as active when it or one
  * of its children is the active page.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useState } from 'react';
 import { cn } from '../../../core';
 import { followHref } from '../../../core';
@@ -40,7 +40,7 @@ export interface TopNavItemProps extends A11yProps {
   activeHref?: string;
   /** Active styling: `solid` fills with the primary colour (dashboard top bar); `soft` tints it (site header). */
   tone?: 'solid' | 'soft';
-  className?: string;
+  className?: ClassString;
 }
 
 function ItemIcon({ icon }: { icon: IconInput }): React.ReactElement {

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -16,7 +16,7 @@ export interface TimerDisplayProps extends Omit<React.AriaAttributes, keyof A11y
   /** Size variant */
   size?: 'sm' | 'md' | 'lg';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Seconds below which to pulse red */
   lowThreshold?: number;
   /** Icon asset rendered to the left of the time value. Falls back to no icon. */

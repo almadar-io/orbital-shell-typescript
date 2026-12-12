@@ -18,7 +18,7 @@ orbital LateOrbital {
       ECHO_ASKED -> ready
         (os/spawn "sleep" ["0.2"] { cwd: null, env: null, stdin: "null", stdout: "null", stderr: "null", detached: false } { emit: { success: SLEEPER_STARTED failure: SLEEP_FAILED } })
       SLEEPER_STARTED -> ready
-        (os/wait @payload.pid { key: "sleeper" emit: { success: SLEEPER_DONE failure: SLEEP_FAILED } })
+        (os/wait @payload.value.pid { key: "sleeper" emit: { success: SLEEPER_DONE failure: SLEEP_FAILED } })
       SLEEPER_DONE -> ready
         (emit ECHO_ANSWERED { status: 200, body: "{\"ok\":true}" })
       SLEEP_FAILED -> ready
@@ -34,8 +34,8 @@ orbital LateOrbital {
 
     emits {
       ECHO_ANSWERED -> internal { status : number! body : string! }
-      SLEEPER_STARTED -> internal { pid : number }
-      SLEEPER_DONE -> internal { code : number signal : string }
+      SLEEPER_STARTED -> internal { value : { pid : number! }! }
+      SLEEPER_DONE -> internal { value : { code : number signal : number }! }
       SLEEP_FAILED -> internal { error : string kind : string }
     }
   }

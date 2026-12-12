@@ -24,7 +24,7 @@ function schema(): OrbitalSchema {
     version: '1.0.0',
     orbitals: [{
       name: 'NoteOrbital',
-      entity: { name: 'Note', persistence: 'persistent', fields: [{ name: 'id', type: 'string' }, { name: 'title', type: 'string' }] },
+      entity: { name: 'Note', persistence: 'persistent', read_policy: true, fields: [{ name: 'id', type: 'string' }, { name: 'title', type: 'string' }] },
       traits: [{
         name: 'NoteList',
         linkedEntity: 'Note',
@@ -53,9 +53,9 @@ function delayedRegisterStatelessTransport(s: OrbitalSchema, sends: Array<{ regi
       registered = true;
       return result;
     },
-    async send(orbital, request) {
+    async post(orbital, request) {
       sends.push({ registered, request });
-      return base.send(orbital, request);
+      return base.post(orbital, request);
     },
   };
 }
@@ -72,6 +72,6 @@ describe('mount dispatches wait for the bridge topology', () => {
     await screen.findByText('loaded', {}, { timeout: 10_000 });
     expect(sends.length).toBeGreaterThan(0);
     expect(sends.filter((x) => !x.registered).map((x) => x.request.event)).toEqual([]);
-    expect(sends[0].request.traits).toBeDefined();
+    expect(sends[0].request.event).toBe('INIT');
   }, 30_000);
 });

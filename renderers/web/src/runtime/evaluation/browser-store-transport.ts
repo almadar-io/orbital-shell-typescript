@@ -8,7 +8,7 @@ import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { SecretPorts } from '@almadar/shell-runtime/kernel/secret-ports';
 import type { KernelModule } from '../../lib/kernel-wire.js';
-import { dispatchDeclaredInput } from '@almadar/shell-runtime/client/declared-input-dispatch';
+import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { EffectHandlers } from '@almadar/shell-runtime/runtime/types';
 import type { DeferredCallOutcome } from '../../kernel/host.js';
@@ -26,27 +26,27 @@ export function browserStoreName(appName: string, locale: string | undefined): s
 
 /** The rows of a browser-stored program, filed by collection: `persistedMemory`'s database over the app's IndexedDB. */
 export interface BrowserStore extends BrowserDatabase {
+  /** The kernel's store for each browser-stored entity. */
+  stores: StoreNames;
   close(): void;
 }
 
-/** The table an entity's rows live in: its declared collection, else its name (`EntitySource::entity_types`, `bind_program_rows`). */
-function tableOf(entity: OrbitalEntity): string {
-  return entity.collection ?? entity.name;
-}
+/** Each browser-stored entity and the store its rows live in, as the kernel names them (`KernelEngine.browserStores`). */
+export type StoreNames = Readonly<Record<string, string>>;
 
 /**
- * Rows once filed under an entity's type name move into the entity's collection store. A type-named store that is also
- * some entity's collection already holds collection rows and stays. A row already in the collection store wins over its
- * old copy.
+ * One-off migration of browser data stored before the kernel named stores. Rows once filed under an entity's type name
+ * move into the entity's collection store. A type-named store that is also some entity's collection already holds
+ * collection rows and stays. A row already in the collection store wins over its old copy.
  */
-async function moveTypeStores(factory: IDBFactory, databaseName: string, entities: readonly OrbitalEntity[]): Promise<void> {
-  const collections = new Set(entities.map(tableOf));
+async function moveTypeStores(factory: IDBFactory, databaseName: string, stores: StoreNames): Promise<void> {
+  const collections = new Set(Object.values(stores));
   const current = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = factory.open(databaseName);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
-  const stale = entities.filter((e) => tableOf(e) !== e.name && !collections.has(e.name) && current.objectStoreNames.contains(e.name));
+  const stale = Object.entries(stores).filter(([entity, store]) => store !== entity && !collections.has(entity) && current.objectStoreNames.contains(entity));
   const next = current.version + 1;
   current.close();
   if (stale.length === 0) return;
@@ -57,11 +57,11 @@ async function moveTypeStores(factory: IDBFactory, databaseName: string, entitie
       const tx = req.transaction;
       if (tx === null) return;
       const moveOne = (index: number): void => {
-        const entity = stale[index];
-        if (entity === undefined) return;
-        const target = tableOf(entity);
+        const move = stale[index];
+        if (move === undefined) return;
+        const [entity, target] = move;
         if (!db.objectStoreNames.contains(target)) db.createObjectStore(target, { keyPath: 'id' });
-        const old = tx.objectStore(entity.name);
+        const old = tx.objectStore(entity);
         const destination = tx.objectStore(target);
         const rows = old.getAll();
         rows.onsuccess = () => {
@@ -69,7 +69,7 @@ async function moveTypeStores(factory: IDBFactory, databaseName: string, entitie
           keys.onsuccess = () => {
             const present = new Set(keys.result);
             for (const row of rows.result) if (!present.has(row.id)) destination.put(row);
-            db.deleteObjectStore(entity.name);
+            db.deleteObjectStore(entity);
             moveOne(index + 1);
           };
         };
@@ -85,15 +85,15 @@ async function moveTypeStores(factory: IDBFactory, databaseName: string, entitie
   });
 }
 
-/** Rows a lazily loaded page once kept in a database of its own move into its app's database; a row the app's database already holds wins. */
+/** One-off migration of browser data stored before the kernel named stores: rows a lazily loaded page once kept in a database of its own move into its app's database; a row the app's database already holds wins. */
 async function adoptDatabase(
   factory: IDBFactory,
   formerName: string,
-  entities: readonly OrbitalEntity[],
+  stores: StoreNames,
   target: { list(table: string): Promise<EntityRow[]>; create(table: string, row: EntityRow): Promise<{ id: string }> },
 ): Promise<void> {
-  await moveTypeStores(factory, formerName, entities);
-  const tables = [...new Set(entities.map(tableOf))];
+  await moveTypeStores(factory, formerName, stores);
+  const tables = [...new Set(Object.values(stores))];
   const former = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = factory.open(formerName);
     req.onsuccess = () => resolve(req.result);
@@ -125,33 +125,34 @@ async function adoptDatabase(
   });
 }
 
-/** Open the store; `null` when no entity is browser-stored. Every entity bound to one collection shares its rows. A program once filed under `formerDatabaseName` has its rows moved in. */
+/** Open the store, its object stores the kernel's own list; `null` when no entity is browser-stored. Every entity bound to one collection shares its rows. A program once filed under `formerDatabaseName` has its rows moved in. */
 export async function openBrowserStore(
   databaseName: string,
-  orbitals: readonly OrbitalDefinition[],
+  schema: OrbitalSchema,
+  kernel: KernelModule,
   factory?: IDBFactory,
   formerDatabaseName?: string,
 ): Promise<BrowserStore | null> {
-  const entities = orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser);
-  if (entities.length === 0) return null;
+  const stores = KernelEngine.browserStores(kernel, schema);
+  if (Object.keys(stores).length === 0) return null;
   const idb = factory ?? globalThis.indexedDB;
   if (!idb) throw new Error('IndexedDbPersistence: this environment has no IndexedDB');
-  await moveTypeStores(idb, databaseName, entities);
-  const tables = new Map(entities.map((e) => [e.name, tableOf(e)]));
-  const table = (entityType: string): string => tables.get(entityType) ?? entityType;
+  await moveTypeStores(idb, databaseName, stores);
+  const table = (entityType: string): string => stores[entityType] ?? entityType;
   const database = await IndexedDbPersistence.open({
     databaseName,
-    entityTypes: [...new Set(tables.values())],
+    entityTypes: [...new Set(Object.values(stores))],
     factory: idb,
   });
   if (formerDatabaseName !== undefined && formerDatabaseName !== databaseName) {
-    await adoptDatabase(idb, formerDatabaseName, entities, database);
+    await adoptDatabase(idb, formerDatabaseName, stores, database);
   }
   return {
     create: (entityType, data) => database.create(table(entityType), data),
     delete: (entityType, id) => database.delete(table(entityType), id),
     list: (entityType) => database.list(table(entityType)),
     changes: () => database.changes(),
+    stores,
     close: () => database.close(),
   };
 }
@@ -179,13 +180,13 @@ export interface BrowserStoreTransportOptions {
 }
 
 export async function openBrowserStoreTransport(options: BrowserStoreTransportOptions): Promise<EventTransport> {
-  const stored = await openBrowserStore(options.databaseName, options.schema.orbitals, options.factory);
+  const stored = await openBrowserStore(options.databaseName, options.schema, options.kernel, options.factory);
   if (stored === null && options.callService === undefined) {
     throw new Error(`openBrowserStoreTransport: schema "${options.schema.name}" declares no browser-stored entity`);
   }
   // Legs that only call browser-only services keep no rows of their own.
   const memory = nativeMemoryPersistence(options.kernel);
-  const persistence = localStorePersistence(options.schema, stored === null ? memory : await persistedMemory(options.kernel, stored, browserEntities(options.schema.orbitals), options.locale), memory);
+  const persistence = stored === null ? memory : localStorePersistence(stored.stores, await persistedMemory(options.kernel, stored, browserEntities(options.schema.orbitals), stored.stores, options.locale), memory);
   return createLocalStoreTransport({
     kernelEngine: openLocalKernel({
       kernel: options.kernel,
@@ -254,24 +255,21 @@ export interface BrowserHost extends EventTransport {
 const tickLog = createLogger('almadar:runtime:browser-host:ticks');
 const queueLog = createLogger('almadar:runtime:browser-host:queue');
 
-/** How often the host asks the kernel's tick clock which ticks are due. */
-const TICK_PASS_MS = 16;
-
 /**
  * Host a whole program in a browser context with no server (an extension's service worker): its
  * browser-stored entities in IndexedDB, any other rows in memory, and every `call-service` answered
  * by `callService`. The host holds the circuit state itself.
  */
 export async function openBrowserHost(options: BrowserHostOptions): Promise<BrowserHost> {
-  const browserStore = await openBrowserStore(options.databaseName, options.schema.orbitals, options.factory);
+  const browserStore = await openBrowserStore(options.databaseName, options.schema, options.kernel, options.factory);
   const memory = nativeMemoryPersistence(options.kernel);
-  const persistence = localStorePersistence(options.schema, browserStore === null ? memory : await persistedMemory(options.kernel, browserStore, browserEntities(options.schema.orbitals), options.locale), memory);
+  const persistence = browserStore === null ? memory : localStorePersistence(browserStore.stores, await persistedMemory(options.kernel, browserStore, browserEntities(options.schema.orbitals), browserStore.stores, options.locale), memory);
   const { schema } = options;
   let transport: EventTransport | undefined;
   const listeners = new Set<InputDispatchListener>();
 
   // The kernel orders every request (EXEC-CONC-2): this host sends each as it arrives and never holds a turn.
-  const servicePorts: KernelHostPorts['servicePorts'] = (caller, user, message, assertReentry) => {
+  const servicePorts: KernelHostPorts['servicePorts'] = (caller, user, message) => {
     return {
       caller,
       inputs: () => kernelEngine.externalInputs(),
@@ -279,10 +277,10 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       dispatchInput: (orbital, request) => {
         const host = transport;
         if (!host) return Promise.reject(new Error('openBrowserHost: the host is not open yet'));
-        assertReentry?.();
-        return dispatchDeclaredInput(kernelEngine, orbital, request, async (o, r) => {
-          const response = await host.send(o, r);
-          for (const listener of listeners) listener(o, r, response);
+        const verdict = kernelEngine.admitInput(orbital, request);
+        if ('refused' in verdict) return Promise.resolve(verdict.refused);
+        return host.send(orbital, verdict.admitted).then((response) => {
+          for (const listener of listeners) listener(orbital, verdict.admitted, response);
           return response;
         });
       },
@@ -307,21 +305,12 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   const local = createLocalStoreTransport({ kernelEngine });
   transport = local;
   // A follow-on call's outcome runs as a dispatch of its own, which the kernel queues behind the lane, and shows in open views.
-  deferred = (call) => {
-    const request: EventRequest = {
-      event: call.event,
-      ...(call.payload !== undefined ? { payload: call.payload } : {}),
-      ...(call.heldPayload !== undefined ? { heldPayload: call.heldPayload } : {}),
-      targetTrait: call.traitName,
-      ...(call.entityId !== undefined ? { entityId: call.entityId } : {}),
-      ...(call.originClientId !== undefined ? { clientId: call.originClientId } : {}),
-      ...(call.locale !== undefined ? { locale: call.locale } : {}),
-    };
-    void local.send(call.orbital, request).then((response) => {
-      for (const listener of listeners) listener(call.orbital, request, response);
+  deferred = ({ orbital, request }) => {
+    void local.send(orbital, request).then((response) => {
+      for (const listener of listeners) listener(orbital, request, response);
     }).catch((error: Error) => {
-      queueLog.error('deferred-outcome:failed', { orbital: call.orbital, event: call.event, trait: call.traitName, error: error.message });
-    });
+      queueLog.error('deferred-outcome:failed', { orbital, event: request.event, trait: request.targetTrait, error: error.message });
+    }).finally(() => arm());
   };
 
   const runnable = new Map<string, { orbitalName: string; traitName: string; tickName: string }>();
@@ -350,25 +339,47 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       tickLog.error('tick:failed', { orbital: tick.orbitalName, trait: tick.traitName, tick: tick.tickName, error: error.message });
     }).finally(() => {
       firing.delete(key);
+      arm();
     });
   };
-  const timer = runnable.size === 0 ? undefined : setInterval(() => {
-    for (const due of Object.values(kernelEngine.tickPass(performance.now())).flat()) {
+  // The host sleeps until the instant the kernel's clock names, asked again after every request (one may arm a deadline).
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
+  const arm = (): void => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    if (closed || runnable.size === 0) return;
+    const inMs = kernelEngine.nextWakeInMs(performance.now());
+    if (inMs !== undefined) timer = setTimeout(wake, inMs);
+  };
+  const wake = (): void => {
+    timer = undefined;
+    for (const due of Object.values(kernelEngine.wake(performance.now()).ticks).flat()) {
       const key = `${due.trait}::${due.tick}`;
       const tick = runnable.get(key);
       if (tick !== undefined) fire(key, tick);
     }
-  }, TICK_PASS_MS);
+    arm();
+  };
+  arm();
 
   return {
     ...local,
+    send: async (orbital, request) => {
+      try {
+        return await local.send(orbital, request);
+      } finally {
+        arm();
+      }
+    },
     onInputDispatched(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     routeMounts: (routePath) => kernelEngine.routeMounts(routePath),
     close() {
-      if (timer !== undefined) clearInterval(timer);
+      closed = true;
+      if (timer !== undefined) clearTimeout(timer);
     },
   };
 }

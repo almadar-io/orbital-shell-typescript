@@ -1,8 +1,12 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/game-sci-fi.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/game-sci-fi.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
+
+[data-theme="game-sci-fi-light"] {
+
+}
 
 [data-theme="game-sci-fi-dark"] {
     --color-primary: #3ea6ff;

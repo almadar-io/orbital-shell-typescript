@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import type { KernelMemoryStoreExports, EmittedEvent, EntityRow, EventPayload, InboundAnswer, InboundDelivery, OrbitalSchema, TransitionRejection, UserContext } from '@almadar/core';
-import { dispatchInbound, KernelEngine, NativeMemoryPersistenceAdapter, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort } from '@almadar/shell-runtime';
+import { KernelEngine, NativeMemoryPersistenceAdapter, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort } from '@almadar/shell-runtime';
 import { resolveOrbBinary } from '@almadar/core/behavior-package';
 import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import { tickEventKey } from '@almadar/core';
@@ -148,12 +148,37 @@ export class KernelProgram {
 
   /** Deliver an `/api/hooks/<name>` request to the program and return the answer it gave (EXEC-INBOUND-1). */
   async deliverInbound(name: string, delivery: InboundDelivery): Promise<InboundAnswer> {
-    return dispatchInbound(this.engine, name, delivery, (orbital, request) => this.engine.evaluate(orbital, request, { orbital }), (credential) => this.secretPorts.secrets.get(credential, undefined));
+    const found = this.engine.findInbound(name);
+    if (!('route' in found)) return found.answer;
+    const { route } = found;
+    const emitted: EmittedEvent[] = [];
+    try {
+      const held = route.verifies !== undefined ? await this.secretPorts.secrets.get(route.verifies.credential, undefined) : undefined;
+      if (route.verifies !== undefined && (held === undefined || held === null || held === '')) return this.engine.credentialUnset(route.verifies.credential);
+      const first = await this.engine.evaluate(
+        route.orbital,
+        { event: route.event, payload: this.engine.inboundPayload(route, delivery, held), targetTrait: route.trait },
+        { orbital: route.orbital },
+      );
+      emitted.push(...first.emittedEvents);
+      // The kernel's clock decides when a tick is due and what it runs; this host only sleeps until the instant the kernel names and starts each tick it fires, while the hook's answer has not come and a `[background]` tick that names its trait's state is pending (EXEC-INBOUND, EXEC-TICK-1).
+      while (first.error === undefined && !emitted.some((emit) => emit.event === route.answer) && this.engine.pendingBackgroundTicks().length > 0) {
+        const inMs = this.engine.nextWakeInMs(performance.now());
+        if (inMs === undefined) break;
+        await new Promise<void>((done) => setTimeout(done, inMs));
+        for (const [orbital, ticks] of Object.entries(this.engine.wake(performance.now()).ticks)) {
+          for (const due of ticks) emitted.push(...(await this.tick(orbital, due.trait, due.tick)).emits);
+        }
+      }
+      return this.engine.inboundAnswer(route, emitted, first.error);
+    } catch (failure) {
+      return this.engine.dispatchFailed(failure instanceof Error ? failure.message : String(failure));
+    }
   }
 
   /** The rows the host's in-memory store holds for `entity` (empty when the native kernel keeps its own `store`). */
   async rows(entity: string): Promise<EntityRow[]> {
-    return this.persistence.list(entity);
+    return this.persistence.list(this.engine.storeOf(entity));
   }
 
   close(): void {

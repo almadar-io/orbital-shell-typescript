@@ -1,49 +1,5 @@
 [
   {
-    "name": "Span",
-    "kind": "struct",
-    "doc": "Source span for error reporting.",
-    "fields": [
-      {
-        "name": "line",
-        "type": "u32",
-        "doc": ""
-      },
-      {
-        "name": "col",
-        "type": "u32",
-        "doc": ""
-      },
-      {
-        "name": "len",
-        "type": "u16",
-        "doc": ""
-      },
-      {
-        "name": "scope_end",
-        "type": "Option<(u32, u32)>",
-        "doc": ""
-      }
-    ]
-  },
-  {
-    "name": "Comment",
-    "kind": "struct",
-    "doc": "A source comment (`;;`, `#`, or `#= … =#`), captured by the lexer as trivia so the formatter can re-emit it. `line` is the 1-based source line; `text` is the verbatim comment text starting at its marker (leading indentation is dropped — the formatter re-indents).",
-    "fields": [
-      {
-        "name": "line",
-        "type": "u32",
-        "doc": ""
-      },
-      {
-        "name": "text",
-        "type": "String",
-        "doc": ""
-      }
-    ]
-  },
-  {
     "name": "Program",
     "kind": "struct",
     "doc": "Top-level program. One `.lolo` file is one `Program`.",
@@ -116,6 +72,11 @@
         "doc": "`formatLocale: \"sl-SI\"` — the region whose date, time and number rules the app follows."
       },
       {
+        "name": "currency",
+        "type": "Option<String>",
+        "doc": "`currency: \"EUR\"` — the ISO 4217 currency of the app's money values."
+      },
+      {
         "name": "sign_up",
         "type": "bool",
         "doc": "`signUp: true` — the web sign-in page offers creating an account (default false)."
@@ -134,6 +95,11 @@
         "name": "inbound",
         "type": "Vec<String>",
         "doc": "`inbound: [\"name\", …]` — the hook names (`/api/hooks/<name>`) the program accepts."
+      },
+      {
+        "name": "hosts",
+        "type": "Vec<orbital_core_base::client_hosts::ClientHost>",
+        "doc": "`hosts: [web, android, …]` — the client hosts the program targets; every host when empty."
       },
       {
         "name": "os_grants",
@@ -685,7 +651,7 @@
       {
         "name": "dispatch",
         "type": "Option<TraitDispatch>",
-        "doc": "`UpstreamTrait [optimistic]`: replaces the imported trait's dispatch mode."
+        "doc": "`UpstreamTrait [client]`: replaces the imported trait's dispatch mode."
       },
       {
         "name": "retired_words",
@@ -764,7 +730,7 @@
       {
         "name": "access_waivers",
         "type": "Vec<(String, String)>",
-        "doc": "`@<op> none \"<reason>\"` waivers, as `(op, reason)`."
+        "doc": "`@<op> none \"<reason>\"`, `@<op> server \"<reason>\"` and `@<op> anyone` (reason empty), as `(op, reason)`."
       }
     ]
   },
@@ -910,7 +876,7 @@
       {
         "name": "access_waivers",
         "type": "Vec<(String, String)>",
-        "doc": "`@<op> none \"<reason>\"` — a DECLARED omission, keyed by op name (`read`/`create`/`update`/`delete`) with the author's stated reason. Behaves exactly like leaving the directive out; it exists so a lint can tell a considered omission from a forgotten one."
+        "doc": "`@<op> none \"<reason>\"` — a DECLARED omission, keyed by op name (`read`/`create`/`update`/`delete`) with the author's stated reason. Behaves exactly like leaving the directive out; it exists so a lint can tell a considered omission from a forgotten one. Also `@read server \"<reason>\"` and `@create server \"<reason>\"` (only the program reads or creates), and `@create anyone`, `@update anyone`, `@delete anyone` (no reason; keyed `\"<op> anyone\"`): every viewer, the anonymous one included, may make that write. In a program that declares an `[identity]` entity, `anyone` is the only line that lets a signed-out viewer's own step write (EXEC-FIELD-4); a predicate, `none` or an omitted directive refuses it. `@read anyone` is refused (ELOLO_READ_ANYONE)."
       },
       {
         "name": "invariants",
@@ -1303,15 +1269,10 @@
   {
     "name": "TraitDispatch",
     "kind": "enum",
-    "doc": "The dispatch mode a trait header declares: `[client]`, `[optimistic]` or `[server]`. No header word means server dispatch that a call site may not distinguish from an atom's own mode; `[server]` is the explicit override.",
+    "doc": "The dispatch mode a trait header declares: `[client]` or `[server]`. No header word means server dispatch that a call site may not distinguish from an atom's own mode; `[server]` is the explicit override.",
     "fields": [
       {
         "name": "Client",
-        "type": "",
-        "doc": ""
-      },
-      {
-        "name": "Optimistic",
         "type": "",
         "doc": ""
       },
@@ -1370,7 +1331,7 @@
       {
         "name": "dispatch",
         "type": "Option<TraitDispatch>",
-        "doc": "`[client]` / `[optimistic]` / `[server]` header word; `None` is undeclared (server)."
+        "doc": "`[client]` / `[server]` header word; `None` is undeclared (server)."
       },
       {
         "name": "retired_words",

@@ -79,20 +79,47 @@ fn digest(backend: &TypeScriptBackend) -> u64 {
 /// default preset a program without themes paints (24afce0). Re-recorded 2026-11-25 when `program.client.orb` began writing
 /// each repeated part once (`$def`). Re-recorded 2026-11-28 when the client program and the language moved to content-named
 /// files under `public/assets/`, named by `client.json` (`program`, `language`), so a host caches them as immutable.
-const KERNEL_OUTPUT_DIGEST: u64 = 2_670_588_852_165_042_436;
+/// Re-recorded 2026-12-06 after the compile changes of 2026-12-02 to 2026-12-05 (the manifest's `signUp`, the drawer-first
+/// navigation facts), read from this test's own failure output. Re-recorded 2026-12-07 after the erlang batch's compile
+/// changes (spacing tokens, client theme helpers moved into core, kernel-wire types), read from this test's failure output,
+/// and again the same day after the output diff against main was inspected (the http transport takes the kernel's
+/// refusal, register answers the in-process flag, the locale is read from the kernel evaluator). Re-recorded 2026-12-09
+/// after the freeze wave (whole numbers lower as ints, host-ask contracts, the fetch `entityName` option), read from this
+/// test's failure output.
+/// Re-recorded 2026-12-10 after main's second sync into erlang (client programs carry `serverInputs`, the emit scope's
+/// own arm, wired config defaults), read from this test's failure output. Re-recorded 2026-12-11 after the freeze run
+/// (the `store/sample` operator, `row/fits` `changed`, the regenerated language reference), read from this test's failure output.
+const KERNEL_OUTPUT_DIGEST: u64 = 14_304_087_343_967_965_156;
 
 #[test]
 fn control_the_default_output_is_the_recorded_kernel_output() {
     let backend = TypeScriptBackend {
         browser_schema: Some(schema()),
+        theme_sheet: Some(oracle(&[])),
         ..TypeScriptBackend::default()
     };
     assert_eq!(digest(&backend), KERNEL_OUTPUT_DIGEST);
 }
 
+/// The sheet Rust's own generator paints for `declared`: the oracle the compile-time `std-theme-boot` sheet equals.
+fn oracle(declared: &[orbital_core_base::schema::ThemeDefinition]) -> orbital_core_base::theme::ThemeSheet {
+    let definitions = orbital_core_base::theme::program_themes(declared);
+    orbital_core_base::theme::ThemeSheet {
+        css: orbital_core_base::theme::program_themes_css(declared),
+        files: orbital_core_base::theme::theme_font_files(&definitions),
+        blocks: definitions
+            .iter()
+            .map(|t| orbital_core_base::theme::ThemeBlock { name: t.name.clone(), css: orbital_core_base::theme::generate_theme_css(t) })
+            .collect(),
+        themes: definitions.iter().map(|t| t.name.clone()).collect(),
+        definitions,
+    }
+}
+
 fn kernel_backend() -> TypeScriptBackend {
     TypeScriptBackend {
         browser_schema: Some(schema()),
+        theme_sheet: Some(oracle(&[])),
         ..TypeScriptBackend::default()
     }
 }
@@ -182,7 +209,7 @@ fn every_client_ships_the_language_its_browser_kernel_installs() {
     }
     let loader = &template("packages/client/src/kernel-host.ts");
     assert!(loader.contains("from '@almadar/shell-browser/kernel-loader'") && loader.contains("loadBrowserKernel({"), "{loader}");
-    assert!(loader.contains("language: `${import.meta.env.BASE_URL}${language}`"), "{loader}");
+    assert!(loader.contains("language: `${APP_ROOT}${language}`"), "{loader}");
     assert!(!loader.contains("loadLanguage") && !loader.contains("fetch("), "the template keeps no loader of its own: {loader}");
 }
 
@@ -195,7 +222,7 @@ fn two_programs_compile_to_the_same_client_source_and_differ_only_in_their_runti
     other_module.name = "Other".to_string();
     other_module.themes = vec![serde_json::from_value(serde_json::json!({ "name": "clay", "displayName": "Clay", "tokens": { "colors": { "primary": "#c96" } }, "variants": { "dark": { "colors": { "primary": "#963" } } } })).unwrap()];
     other_module.default_theme = Some("clay-dark".to_string());
-    let backend = TypeScriptBackend { schema_language: "ar".to_string(), ..kernel_backend() };
+    let backend = TypeScriptBackend { schema_language: "ar".to_string(), theme_sheet: Some(oracle(&other_module.themes)), ..kernel_backend() };
     let other: Vec<(String, String)> = backend.generate(&other_module).files.into_iter().map(|f| (f.path, f.content)).collect();
     for files in [&books, &other] {
         for (path, _) in files.iter() {
@@ -353,7 +380,7 @@ fn the_client_never_registers_the_program_the_server_booted_with() {
     assert!(app.contains("register: async () =>"), "{app}");
     assert!(app.contains("unregister: async () =>"), "{app}");
     assert!(
-        app.contains("deriveCarriesCircuitState('stateless')"),
+        app.contains("answer: registeredInProcess(true)"),
         "{app}"
     );
 }
@@ -424,13 +451,15 @@ fn the_client_runs_a_projection_of_the_program_and_the_server_keeps_the_whole_on
     let app = &template("packages/client/src/App.tsx");
     assert!(app.contains("from './client-program'"), "{app}");
     assert!(
-        app.contains("const CLIENT_ROOT = new URL(import.meta.env.BASE_URL, window.location.origin).href;"),
-        "the app names only the client root its lazy pages sit under: {app}"
+        app.contains("import { APP_ROOT } from './app-root';") && app.contains("new FetchSchemaLoader(APP_ROOT)"),
+        "the app names only the app root its lazy pages sit under: {app}"
     );
+    let root = &template("packages/client/src/app-root.ts");
+    assert!(root.contains("export const APP_ROOT = new URL('/', window.location.origin).href;"), "{root}");
     assert!(!app.contains("program.orb"), "{app}");
     assert!(!app.contains("from '@app/shared'"), "{app}");
     let module = &template("packages/client/src/client-program.ts");
-    assert!(module.contains("fetch(`${import.meta.env.BASE_URL}${path}`)"), "the program is fetched where client.json names it: {module}");
+    assert!(module.contains("fetch(`${APP_ROOT}${path}`)"), "the program is fetched where client.json names it: {module}");
     assert!(!module.contains("import programJson"), "{module}");
 }
 

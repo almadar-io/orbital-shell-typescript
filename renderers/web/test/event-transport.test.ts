@@ -6,16 +6,16 @@
  * React.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { noSessionEnd } from '../src/test-support/refusal.js';
 import type { EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
 import {
   createHttpTransport,
   createInProcessTransport,
-  deriveCarriesCircuitState,
-  AWAY_CLOSE_DELAY_MS,
+  registeredInProcess,
   pagePresence,
   TransportStatusError,
+  type FeedSink,
   type PresenceTarget,
-  type PushPresence,
 } from '@almadar/shell-runtime/client/EventTransport';
 
 const schema: OrbitalSchema = { name: 'Probe', orbitals: [] };
@@ -30,6 +30,7 @@ function headerOf(call: [RequestInfo | URL, RequestInit?], name: string): string
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
+  onopen: (() => void) | null = null;
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: (() => void) | null = null;
   closed = false;
@@ -53,19 +54,6 @@ function ticketFetch() {
   );
 }
 
-
-describe('deriveCarriesCircuitState', () => {
-  it('stateful topology carries no circuit state', () => {
-    expect(deriveCarriesCircuitState('stateful')).toBe(false);
-  });
-  it('stateless topology carries circuit state', () => {
-    expect(deriveCarriesCircuitState('stateless')).toBe(true);
-  });
-  it('absent/undeclared topology defaults to stateless (mirrors ServerBridgeProvider today)', () => {
-    expect(deriveCarriesCircuitState(undefined)).toBe(true);
-  });
-});
-
 describe('createHttpTransport', () => {
   let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>>;
 
@@ -73,34 +61,16 @@ describe('createHttpTransport', () => {
     fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => jsonResponse({ success: true }));
   });
 
-  it('register posts the schema and derives carriesCircuitState from the response topology', async () => {
+  it('register posts the schema and hands back the reply as it came', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: true, topology: 'stateless' }));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     const result = await transport.register(schema);
 
-    expect(result).toEqual({ success: true, carriesCircuitState: true });
+    expect(result).toEqual({ success: true, answer: { kind: 'answered', status: 200, body: JSON.stringify({ success: true, topology: 'stateless' }) } });
     const call = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
     expect(String(call[0])).toBe('https://api.test/api/orbitals/register');
     expect(JSON.parse(String(call[1]?.body))).toEqual({ schema });
-  });
-
-  it('a stateful topology derives carriesCircuitState: false', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ success: true, topology: 'stateful' }));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
-
-    const result = await transport.register(schema);
-
-    expect(result.carriesCircuitState).toBe(false);
-  });
-
-  it('an absent topology (older/unmodified server) defaults carriesCircuitState to true', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ success: true }));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
-
-    const result = await transport.register(schema);
-
-    expect(result.carriesCircuitState).toBe(true);
   });
 
   it('send POSTs the exact EventRequest to <serverUrl>/<orbital>/events and returns the response verbatim', async () => {
@@ -111,7 +81,7 @@ describe('createHttpTransport', () => {
       emittedEvents: [{ event: 'ADDED', payload: { qty: 1 } }],
     };
     fetchMock.mockResolvedValueOnce(jsonResponse(response));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     const request: EventRequest = { event: 'ADD_ITEM', payload: { qty: 1 }, traits: [{ trait: 'Cart', from: 'idle' }] };
     const result = await transport.send('ShoppingCart', request);
@@ -126,7 +96,7 @@ describe('createHttpTransport', () => {
   describe('a non-2xx dispatch answer is a transport failure, never an event response', () => {
     const send = (answer: Response) => {
       fetchMock.mockResolvedValueOnce(answer);
-      return createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock }).send('Cart', { event: 'PING' });
+      return createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock }).send('Cart', { event: 'PING' });
     };
 
     it('401 with an empty body', async () => {
@@ -166,6 +136,7 @@ describe('createHttpTransport', () => {
   it('attaches the bearer token on register, unregister and send', async () => {
     const getAccessToken = vi.fn(async () => 'id-token-1');
     const transport = createHttpTransport({
+      refusalOf: noSessionEnd,
       serverUrl: 'https://api.test/api/orbitals',
       fetch: fetchMock,
       getAccessToken,
@@ -182,7 +153,7 @@ describe('createHttpTransport', () => {
   });
 
   it('sends no Authorization header without a token provider', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     await transport.send('ShoppingCart', { event: 'PING' });
 
@@ -190,17 +161,33 @@ describe('createHttpTransport', () => {
     expect(headerOf(call, 'Authorization')).toBeNull();
   });
 
+  it('post answers the host reply raw, refusals included, and never throws on a status', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    fetchMock.mockResolvedValueOnce(new Response('{"success":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    expect(await transport.post('Shop', { event: 'BUY' })).toEqual({ kind: 'answered', status: 200, body: '{"success":true}' });
+    fetchMock.mockResolvedValueOnce(new Response('{"error":"gone","code":"SESSION_ENDED"}', { status: 410 }));
+    expect(await transport.post('Shop', { event: 'BUY' })).toEqual({ kind: 'answered', status: 410, body: '{"error":"gone","code":"SESSION_ENDED"}' });
+    const call = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
+    expect(String(call[0])).toBe('https://api.test/api/orbitals/Shop/events');
+  });
+
+  it('control: a post that never reaches the host is unreachable', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect(await transport.post('Shop', { event: 'BUY' })).toEqual({ kind: 'unreachable', message: 'Failed to fetch' });
+  });
+
   it('a network failure on register is caught and reported as a failed, assumed-stateless result', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
 
     const result = await transport.register(schema);
 
-    expect(result).toEqual({ success: false, carriesCircuitState: true });
+    expect(result).toEqual({ success: false, answer: { kind: 'unreachable', message: 'Failed to fetch' } });
   });
 });
 
-describe('createHttpTransport push subscribe', () => {
+describe('createHttpTransport openFeed', () => {
   beforeEach(() => {
     vi.stubGlobal('EventSource', FakeEventSource);
     FakeEventSource.instances = [];
@@ -209,15 +196,14 @@ describe('createHttpTransport push subscribe', () => {
     vi.unstubAllGlobals();
   });
 
-  function pageVisibility(initiallyAway = false) {
-    let away = initiallyAway;
-    const listeners = new Set<() => void>();
-    const port: PushPresence = { away: () => away, onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } };
-    const set = (next: boolean): void => {
-      away = next;
-      for (const listener of listeners) listener();
+  function recorder() {
+    const seen = { opened: 0, closed: [] as boolean[], frames: [] as Array<{ id: string | undefined; data: string }> };
+    const sink: FeedSink = {
+      opened: () => { seen.opened += 1; },
+      closed: (refused) => { seen.closed.push(refused); },
+      frame: (id, data) => { seen.frames.push({ id, data }); },
     };
-    return { port, set, listening: () => listeners.size };
+    return { seen, sink };
   }
 
   /** A document stand-in: a real EventTarget whose visibility the test sets. */
@@ -228,44 +214,6 @@ describe('createHttpTransport push subscribe', () => {
       this.dispatchEvent(new Event('visibilitychange'));
     }
   }
-
-  it('G-CROSS-794: a visible page nobody touches keeps its one stream open, however long (owner 2026-11-24: visible means present)', async () => {
-    vi.useFakeTimers();
-    try {
-      const doc = new FakeDocument();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: pagePresence(doc) });
-      const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-visible-untouched' });
-      await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-      await vi.advanceTimersByTimeAsync(3 * 60 * 60_000);
-      expect(FakeEventSource.instances).toHaveLength(1);
-      expect(FakeEventSource.instances[0].closed).toBe(false);
-      unsubscribe();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('control: the same page hidden for the close delay closes its stream, and showing it reopens resuming after the last frame', async () => {
-    vi.useFakeTimers();
-    try {
-      const doc = new FakeDocument();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: pagePresence(doc) });
-      const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-hidden-pause' });
-      await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-      FakeEventSource.instances[0].emit({ type: 'bus', event: 'E', payload: {}, source: { trait: 'T' } }, 'boot1-3');
-      doc.show('hidden');
-      await vi.advanceTimersByTimeAsync(AWAY_CLOSE_DELAY_MS - 1000);
-      expect(FakeEventSource.instances[0].closed).toBe(false);
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(FakeEventSource.instances[0].closed).toBe(true);
-      doc.show('visible');
-      await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(2));
-      expect(new URL(FakeEventSource.instances[1].url).searchParams.get('since')).toBe('boot1-3');
-      unsubscribe();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
 
   it('presence: hidden is away at once, visible is present whatever the input, and only a change is announced', () => {
     vi.useFakeTimers();
@@ -292,246 +240,114 @@ describe('createHttpTransport push subscribe', () => {
     }
   });
 
-  it('a page hidden for the delay closes its stream, and showing it reopens with a fresh ticket resuming after the last frame', async () => {
-    vi.useFakeTimers();
-    try {
-      const page = pageVisibility();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
-      const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-hidden-pause' });
-      await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-      FakeEventSource.instances[0].emit({ type: 'bus', event: 'E', payload: {}, source: { trait: 'T' } }, 'boot1-7');
-      page.set(true);
-      await vi.advanceTimersByTimeAsync(AWAY_CLOSE_DELAY_MS - 1);
-      expect(FakeEventSource.instances[0].closed).toBe(false);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(FakeEventSource.instances[0].closed).toBe(true);
-      page.set(false);
-      await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(2));
-      const reopened = new URL(FakeEventSource.instances[1].url);
-      expect(reopened.searchParams.get('ticket')).toBe('tkt-2');
-      expect(reopened.searchParams.get('since')).toBe('boot1-7');
-      unsubscribe();
-      expect(page.listening()).toBe(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('control: a page hidden for less than the delay keeps its one stream', async () => {
-    vi.useFakeTimers();
-    try {
-      const page = pageVisibility();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
-      const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-hidden-brief' });
-      await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-      page.set(true);
-      await vi.advanceTimersByTimeAsync(AWAY_CLOSE_DELAY_MS / 2);
-      page.set(false);
-      await vi.advanceTimersByTimeAsync(AWAY_CLOSE_DELAY_MS * 2);
-      expect(FakeEventSource.instances).toHaveLength(1);
-      expect(FakeEventSource.instances[0].closed).toBe(false);
-      unsubscribe();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('a paused stream that errors is not reopened until the page is visible again', async () => {
-    vi.useFakeTimers();
-    try {
-      const page = pageVisibility();
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch(), pushPresence: page.port });
-      const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-hidden-error' });
-      await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-      const first = FakeEventSource.instances[0];
-      page.set(true);
-      await vi.advanceTimersByTimeAsync(AWAY_CLOSE_DELAY_MS);
-      first.readyState = 2;
-      first.onerror?.();
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(FakeEventSource.instances).toHaveLength(1);
-      page.set(false);
-      await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(2));
-      unsubscribe();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('a refused stream ticket is minted again after the reopen delay, so the stream opens once the server answers', async () => {
-    vi.useFakeTimers();
-    try {
-      let calls = 0;
-      const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () =>
-        ++calls <= 2 ? new Response('', { status: 401 }) : jsonResponse({ ticket: `tkt-${calls}` }),
-      );
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
-      const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-ticket-refused' });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(FakeEventSource.instances).toHaveLength(0);
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(FakeEventSource.instances).toHaveLength(1);
-      expect(new URL(FakeEventSource.instances[0].url).searchParams.get('ticket')).toBe('tkt-3');
-      expect(fetchMock).toHaveBeenCalledTimes(3);
-      unsubscribe();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('control: a refused ticket on a channel that was unsubscribed is not minted again', async () => {
-    vi.useFakeTimers();
-    try {
-      const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => new Response('', { status: 401 }));
-      const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
-      const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'test-ticket-refused-closed' });
-      await vi.advanceTimersByTimeAsync(0);
-      unsubscribe();
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(FakeEventSource.instances).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('opens the sibling /events channel with the caller-supplied params and a ticket minted with the access token', async () => {
-    const getAccessToken = vi.fn(async () => 'id-token-1');
+  it('mints a ticket with the bearer for the client and opens the stream with it, never putting the access token in the URL', async () => {
     const fetchMock = ticketFetch();
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', getAccessToken, fetch: fetchMock });
-    const onPush = vi.fn();
-
-    const unsubscribe = transport.subscribe!(onPush, { clientId: 'tab-1' });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 'id-token-1', fetch: fetchMock });
+    const { sink } = recorder();
+    const close = transport.openFeed!(undefined, { clientId: 'feed-open' }, sink);
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-
+    const call = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
+    expect(String(call[0])).toBe('https://api.test/api/events/ticket?clientId=feed-open');
+    expect(call[1]?.method).toBe('POST');
+    expect(headerOf(call, 'Authorization')).toBe('Bearer id-token-1');
     const url = new URL(FakeEventSource.instances[0].url);
     expect(url.pathname).toBe('/api/events');
-    expect(url.searchParams.get('clientId')).toBe('tab-1');
     expect(url.searchParams.get('ticket')).toBe('tkt-1');
+    expect(url.searchParams.get('clientId')).toBe('feed-open');
+    expect(url.searchParams.has('since')).toBe(false);
     expect(url.searchParams.has('access_token')).toBe(false);
-    const mint = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
-    expect(String(mint[0])).toBe('https://api.test/api/events/ticket?clientId=tab-1');
-    expect(headerOf(mint, 'Authorization')).toBe('Bearer id-token-1');
-
-    unsubscribe();
+    close();
   });
 
-  it('delivers a bus-type push message to onPush as an EmittedEvent and ignores non-bus messages', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const onPush = vi.fn();
-
-    // Distinct `clientId` per test — `acquirePushChannel` shares one
-    // EventSource per exact URL (incl. query string), so two tests using
-    // an identical URL would silently reuse a channel a prior test never
-    // unsubscribed.
-    const unsubscribe = transport.subscribe!(onPush, { clientId: 'test-bus-message' });
+  it('mints with no clientId query when the kernel names no client', async () => {
+    const fetchMock = ticketFetch();
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    const close = transport.openFeed!(undefined, {}, recorder().sink);
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    const source = FakeEventSource.instances[0];
-
-    source.emit({ type: 'reload' });
-    source.emit({ type: 'bus', event: 'ITEM_ADDED', payload: { qty: 2 }, source: { trait: 'Cart' } });
-
-    expect(onPush).toHaveBeenCalledTimes(1);
-    expect(onPush).toHaveBeenCalledWith({ event: 'ITEM_ADDED', payload: { qty: 2 }, source: { trait: 'Cart' } }, 'peers');
-    unsubscribe();
+    const call = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
+    expect(String(call[0])).toBe('https://api.test/api/events/ticket');
+    close();
   });
 
-  it('an origin push (a running request\'s live message) is delivered as origin', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const onPush = vi.fn();
-    const unsubscribe = transport.subscribe!(onPush, { clientId: 'test-origin-push' });
+  it('resumes after the frame the kernel names', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const close = transport.openFeed!('boot1-3', { clientId: 'feed-since' }, recorder().sink);
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    FakeEventSource.instances[0].emit({ type: 'bus', event: 'STEP', payload: { n: 1 }, source: { trait: 'Loop' }, target: 'origin' });
-    expect(onPush).toHaveBeenCalledWith({ event: 'STEP', payload: { n: 1 }, source: { trait: 'Loop' } }, 'origin');
-    unsubscribe();
+    expect(new URL(FakeEventSource.instances[0].url).searchParams.get('since')).toBe('boot1-3');
+    close();
   });
 
-  it('a host dispatch (a follow-on call\'s outcome the server ran) reaches subscribeHostDispatches on the same channel', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const onPush = vi.fn();
-    const onDispatch = vi.fn();
-    const unsubscribeBus = transport.subscribe!(onPush, { clientId: 'test-host-dispatch' });
-    const unsubscribeDispatch = transport.subscribeHostDispatches!(onDispatch, { clientId: 'test-host-dispatch' });
+  it('hands every frame to the kernel raw, with its event id, numbered or not', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const { seen, sink } = recorder();
+    const close = transport.openFeed!(undefined, {}, sink);
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    const request = { event: 'ANSWERED', targetTrait: 'Helper', clientId: 'test-host-dispatch' };
-    const response = { success: true, transitioned: true, states: { Helper: 'done' }, emittedEvents: [] };
-    FakeEventSource.instances[0].emit({ type: 'dispatch', orbitalName: 'App', request, response });
-    expect(onDispatch).toHaveBeenCalledWith('App', request, response);
-    expect(onPush).not.toHaveBeenCalled();
-    unsubscribeBus();
-    unsubscribeDispatch();
+    const bus = { type: 'bus', event: 'E', payload: { n: 1 }, source: { trait: 'T' } };
+    FakeEventSource.instances[0].emit(bus, 'boot1-4');
+    FakeEventSource.instances[0].emit({ type: 'other' });
+    expect(seen.frames).toEqual([{ id: 'boot1-4', data: JSON.stringify(bus) }, { id: undefined, data: JSON.stringify({ type: 'other' }) }]);
+    close();
   });
 
-  it('control: a bus push never reaches a host-dispatch subscriber', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const onDispatch = vi.fn();
-    const unsubscribe = transport.subscribeHostDispatches!(onDispatch, { clientId: 'test-host-dispatch-control' });
+  it('a stream the server ended reports closed, not refused, and is not reopened by the transport', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const { seen, sink } = recorder();
+    const close = transport.openFeed!(undefined, {}, sink);
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    FakeEventSource.instances[0].emit({ type: 'bus', event: 'STEP', source: { trait: 'Loop' }, target: 'origin' });
-    expect(onDispatch).not.toHaveBeenCalled();
-    unsubscribe();
+    FakeEventSource.instances[0].readyState = 2;
+    FakeEventSource.instances[0].onerror?.();
+    expect(seen.closed).toEqual([false]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(FakeEventSource.instances).toHaveLength(1);
+    close();
   });
 
-  it('a reopened channel asks for the numbered frames after the last one this tab saw', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const first = transport.subscribeHostDispatches!(vi.fn(), { clientId: 'test-resume' });
+  it('control: an error while the stream is still connecting reports nothing (the browser retries it)', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const { seen, sink } = recorder();
+    const close = transport.openFeed!(undefined, {}, sink);
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    FakeEventSource.instances[0].emit({ type: 'dispatch', orbitalName: 'App', request: { event: 'A' }, response: { success: true, transitioned: false, states: {}, emittedEvents: [] } }, 'boot1-7');
-    first();
-    const onDispatch = vi.fn();
-    const second = transport.subscribeHostDispatches!(onDispatch, { clientId: 'test-resume' });
-    await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(2));
-    expect(new URL(FakeEventSource.instances[1].url).searchParams.get('since')).toBe('boot1-7');
-    second();
+    FakeEventSource.instances[0].readyState = 0;
+    FakeEventSource.instances[0].onerror?.();
+    expect(seen.closed).toEqual([]);
+    close();
   });
 
-  it('a replayed frame this tab already applied is dropped', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const onDispatch = vi.fn();
-    const unsubscribe = transport.subscribeHostDispatches!(onDispatch, { clientId: 'test-dedupe' });
-    await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    const frame = { type: 'dispatch', orbitalName: 'App', request: { event: 'A' }, response: { success: true, transitioned: false, states: {}, emittedEvents: [] } };
-    FakeEventSource.instances[0].emit(frame, 'boot1-3');
-    FakeEventSource.instances[0].emit(frame, 'boot1-3');
-    FakeEventSource.instances[0].emit(frame, 'boot1-2');
-    expect(onDispatch).toHaveBeenCalledTimes(1);
-    unsubscribe();
+  it('a refused ticket opens no stream and reports refused', async () => {
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => new Response('{}', { status: 401 }));
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 'bad', fetch: fetchMock });
+    const { seen, sink } = recorder();
+    const close = transport.openFeed!(undefined, {}, sink);
+    await vi.waitFor(() => expect(seen.closed).toEqual([true]));
+    expect(FakeEventSource.instances).toHaveLength(0);
+    close();
   });
 
-  it('edge: a frame from a restarted server (new boot id) is applied even with a lower number', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const onDispatch = vi.fn();
-    const unsubscribe = transport.subscribeHostDispatches!(onDispatch, { clientId: 'test-reboot' });
-    await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    const frame = { type: 'dispatch', orbitalName: 'App', request: { event: 'A' }, response: { success: true, transitioned: false, states: {}, emittedEvents: [] } };
-    FakeEventSource.instances[0].emit(frame, 'boot1-9');
-    FakeEventSource.instances[0].emit(frame, 'boot2-1');
-    expect(onDispatch).toHaveBeenCalledTimes(2);
-    unsubscribe();
+  it('closing before the ticket lands opens no stream', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const close = transport.openFeed!(undefined, {}, recorder().sink);
+    close();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(FakeEventSource.instances).toHaveLength(0);
   });
 
-  it('control: unnumbered frames (peer pushes) are always delivered', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const onPush = vi.fn();
-    const unsubscribe = transport.subscribe!(onPush, { clientId: 'test-unnumbered' });
+  it('the stream reports opened only once its EventSource opens', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const { seen, sink } = recorder();
+    const close = transport.openFeed!(undefined, {}, sink);
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    FakeEventSource.instances[0].emit({ type: 'bus', event: 'SAVED', source: { trait: 'T' } });
-    FakeEventSource.instances[0].emit({ type: 'bus', event: 'SAVED', source: { trait: 'T' } });
-    expect(onPush).toHaveBeenCalledTimes(2);
-    unsubscribe();
+    expect(seen.opened).toBe(0);
+    FakeEventSource.instances[0].onopen?.();
+    expect(seen.opened).toBe(1);
+    close();
   });
 
-  it('closes the EventSource once the last subscriber unsubscribes', async () => {
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
-    const unsubscribeA = transport.subscribe!(vi.fn(), { clientId: 'test-close-on-last-unsubscribe' });
-    const unsubscribeB = transport.subscribe!(vi.fn(), { clientId: 'test-close-on-last-unsubscribe' });
+  it('closing an open stream closes its EventSource', async () => {
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: ticketFetch() });
+    const close = transport.openFeed!(undefined, {}, recorder().sink);
     await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    const source = FakeEventSource.instances[0];
-
-    unsubscribeA();
-    expect(source.closed).toBe(false);
-    unsubscribeB();
-    expect(source.closed).toBe(true);
+    close();
+    expect(FakeEventSource.instances[0].closed).toBe(true);
   });
 });
 
@@ -548,14 +364,14 @@ describe('createInProcessTransport', () => {
     expect(result).toBe(response);
   });
 
-  it('register calls the injected onRegister hook and defaults carriesCircuitState to false', async () => {
+  it('register calls the injected onRegister hook and answers stateful by default', async () => {
     const onRegister = vi.fn();
     const transport = createInProcessTransport(vi.fn(), { onRegister });
 
     const result = await transport.register(schema);
 
     expect(onRegister).toHaveBeenCalledWith(schema);
-    expect(result).toEqual({ success: true, carriesCircuitState: false });
+    expect(result).toEqual({ success: true, answer: { kind: 'answered', status: 200, body: JSON.stringify({ success: true, topology: 'stateful' }) } });
   });
 
   it('unregister calls the injected onUnregister hook', async () => {
@@ -567,79 +383,23 @@ describe('createInProcessTransport', () => {
     expect(onUnregister).toHaveBeenCalledTimes(1);
   });
 
-  it('has no subscribe leg — no server to push from', () => {
+  it('has no live stream — no server to push from', () => {
     const transport = createInProcessTransport(vi.fn());
-    expect(transport.subscribe).toBeUndefined();
+    expect(transport.openFeed).toBeUndefined();
   });
 
-  it('carriesCircuitState is overridable', async () => {
+  it('post answers the evaluator response as the raw leg reply, and a refusal as its status', async () => {
+    const response: EventResponse = { success: true, transitioned: true, states: {}, emittedEvents: [] };
+    expect(await createInProcessTransport(async () => response).post('O', { event: 'A' })).toEqual({ kind: 'answered', status: 200, body: JSON.stringify(response) });
+    const refusing = createInProcessTransport(async () => { throw new TransportStatusError(403, '{"error":"no"}'); });
+    expect(await refusing.post('O', { event: 'A' })).toEqual({ kind: 'answered', status: 403, body: '{"error":"no"}' });
+    const broken = createInProcessTransport(async () => { throw new Error('down'); });
+    expect(await broken.post('O', { event: 'A' })).toEqual({ kind: 'unreachable', message: 'down' });
+  });
+
+  it('carriesCircuitState: true answers a stateless topology', async () => {
     const transport = createInProcessTransport(vi.fn(), { carriesCircuitState: true });
     const result = await transport.register(schema);
-    expect(result.carriesCircuitState).toBe(true);
-  });
-});
-
-describe('createHttpTransport push subscribe, ticket handling', () => {
-  beforeEach(() => {
-    vi.stubGlobal('EventSource', FakeEventSource);
-    FakeEventSource.instances = [];
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
-  });
-
-  function mintingFetch(tickets: string[], status = 200) {
-    return vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () =>
-      new Response(JSON.stringify({ ticket: tickets.shift() }), { status, headers: { 'Content-Type': 'application/json' } }),
-    );
-  }
-
-  it('mints a ticket with the bearer and opens the channel with it, never putting the access token in the URL', async () => {
-    const fetchMock = mintingFetch(['tkt-1']);
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 'id-token-1', fetch: fetchMock });
-    const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'ticket-open' });
-    await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    const call = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
-    expect(String(call[0])).toBe('https://api.test/api/events/ticket?clientId=ticket-open');
-    expect(call[1]?.method).toBe('POST');
-    expect(headerOf(call, 'Authorization')).toBe('Bearer id-token-1');
-    const url = new URL(FakeEventSource.instances[0].url);
-    expect(url.searchParams.get('ticket')).toBe('tkt-1');
-    expect(url.searchParams.get('clientId')).toBe('ticket-open');
-    expect(url.searchParams.has('access_token')).toBe(false);
-    unsubscribe();
-  });
-
-  it('mints with no clientId query when the subscriber names no client', async () => {
-    const fetchMock = mintingFetch(['tkt-1']);
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
-    const unsubscribe = transport.subscribe!(vi.fn(), { scope: 'ticket-no-client' });
-    await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    const call = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit?];
-    expect(String(call[0])).toBe('https://api.test/api/events/ticket');
-    unsubscribe();
-  });
-
-  it('control: a refused ticket opens no stream', async () => {
-    const fetchMock = mintingFetch([], 401);
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 'bad', fetch: fetchMock });
-    const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'ticket-refused' });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(FakeEventSource.instances).toHaveLength(0);
-    unsubscribe();
-  });
-
-  it('a stream the server ended is reopened with a fresh ticket, since a ticket is single use', async () => {
-    const fetchMock = mintingFetch(['tkt-a', 'tkt-b']);
-    const transport = createHttpTransport({ serverUrl: 'https://api.test/api/orbitals', getAccessToken: async () => 't', fetch: fetchMock });
-    const unsubscribe = transport.subscribe!(vi.fn(), { clientId: 'ticket-reopen' });
-    await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    FakeEventSource.instances[0].readyState = 2;
-    FakeEventSource.instances[0].onerror?.();
-    await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(2), { timeout: 3000 });
-    expect(new URL(FakeEventSource.instances[1].url).searchParams.get('ticket')).toBe('tkt-b');
-    unsubscribe();
+    expect(result.answer).toEqual(registeredInProcess(true));
   });
 });

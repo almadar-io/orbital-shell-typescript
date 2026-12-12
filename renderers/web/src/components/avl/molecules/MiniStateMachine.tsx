@@ -19,12 +19,13 @@ import { AvlExplain } from './AvlExplain';
 import { useEffectLines } from './AvlEffectChip';
 import { useTranslate } from '../../../core';
 import { cn } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 export interface MiniStateMachineProps {
   data: TraitLevelData;
   /** Author notes, shown in a popover on hover of a state or an effect. */
   annotations?: AvlAnnotations;
-  className?: string;
+  className?: ClassString;
 }
 
 interface HitBox { left: number; top: number; width: number; height: number }

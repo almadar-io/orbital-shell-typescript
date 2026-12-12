@@ -6,6 +6,7 @@
  */
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
+import { noSessionEnd } from '../../test-support/refusal';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import type { OrbitalSchema, ServiceHostPorts } from '@almadar/core';
@@ -149,7 +150,7 @@ describe('a view of a program its host runs entirely', () => {
     const served = serveChannel(hostEnd, host, { schemaName: program.name });
     host.onInputDispatched((orbital, request, response) => served.pushDispatch(orbital, request, response));
 
-    render(<OrbPreview schema={program} transport={createChannelTransport(viewEnd, { hostsBrowserStore: true })} initialPagePath="/" />);
+    render(<OrbPreview schema={program} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true })} initialPagePath="/" />);
     await waitFor(() => expect(screen.getByText('Watching')).toBeTruthy());
     // A trait over the browser-stored entity with no service of its own is still the host's to run.
     await waitFor(() => expect(screen.getByText('The list the host loaded')).toBeTruthy());
@@ -159,7 +160,8 @@ describe('a view of a program its host runs entirely', () => {
     await waitFor(() => expect(screen.getByText('Seen an item')).toBeTruthy());
 
     const names = (await indexedDB.databases()).map((d) => d.name);
-    expect(names).toEqual(['almadar:host-runs-program']);
+    expect(names.filter((n) => !n?.startsWith('kv:'))).toEqual(['almadar:host-runs-program']);
+    expect(names.filter((n) => n?.startsWith('kv:')).sort()).toEqual(['kv:host-runs-program:device', 'kv:host-runs-program:session']);
     const rows = await new Promise<number>((resolve) => {
       const open = indexedDB.open('almadar:host-runs-program');
       open.onsuccess = () => {
@@ -181,7 +183,7 @@ describe('a view of a program its host runs entirely', () => {
       if (request.runTick?.tick === 'pulse' && response.emittedEvents.some((e) => e.event === 'PULSE')) hostPulses++;
       served.pushDispatch(orbital, request, response);
     });
-    render(<OrbPreview schema={ticking} transport={createChannelTransport(viewEnd, { hostsBrowserStore: true })} initialPagePath="/" />);
+    render(<OrbPreview schema={ticking} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true })} initialPagePath="/" />);
     await waitFor(() => expect(screen.getByText('Beating')).toBeTruthy());
     await new Promise((r) => setTimeout(r, 250));
     host.close();
@@ -194,7 +196,7 @@ describe('a view of a program its host runs entirely', () => {
     const host = await openBrowserHost({ kernel: await loadTestKernel(), databaseName: 'almadar:view-keeps-store:host', schema, callService: async () => ({ watchId: 'w-1' }) });
     const [viewEnd, hostEnd] = pair();
     serveChannel(hostEnd, host, { schemaName: schema.name });
-    render(<OrbPreview schema={schema} transport={createChannelTransport(viewEnd)} initialPagePath="/" />);
+    render(<OrbPreview schema={schema} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd })} initialPagePath="/" />);
     await waitFor(async () => {
       const names = (await indexedDB.databases()).map((d) => d.name ?? '');
       expect(names.some((n) => n.startsWith('almadar:view-keeps-store:') && n !== 'almadar:view-keeps-store:host')).toBe(true);

@@ -4,10 +4,20 @@
  * keyboard user cannot scroll it (axe: scrollable-region-focusable).
  */
 import React from 'react';
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { CodeBlock } from '../../src/components/core/molecules/markdown/CodeBlock';
 import { VersionDiff } from '../../src/components/core/molecules/VersionDiff';
+
+// jsdom measures no layout; a scroller is a tab stop only while its content overflows (useScrollRegionStop), so these tests state an overflowing box.
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: () => 300 });
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 100 });
+});
+afterAll(() => {
+  delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+  delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+});
 
 afterEach(cleanup);
 

@@ -293,11 +293,15 @@ export interface PatternPropDef {
    * `emits { EVENT { ... } }` payload.
    */
   emitPayloadSchema?: PatternPayloadField[];
+  /** The emitted payload has a variable field set: no fields are declared and the shape compare is skipped. */
+  emitPayloadOpen?: boolean;
   /**
    * For `kind: "event-listen"` whose source is `EventListen<P>`: the
    * structural shape of `P` — the payload the component subscribes to.
    */
   listenPayloadSchema?: PatternPayloadField[];
+  /** The listened payload has a variable field set; see `emitPayloadOpen`. */
+  listenPayloadOpen?: boolean;
   /**
    * For `kind: "callback"`: positional parameter list of the function
    * type. C2 uses these names to build the named-arg → object-payload

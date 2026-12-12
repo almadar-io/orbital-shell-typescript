@@ -13,7 +13,7 @@ import { NavStackProvider } from '../../../../core';
 function mount(items: React.ComponentProps<typeof Header>['navigationItems'], navigate = vi.fn()) {
   render(
     <MemoryRouter>
-      <NavStackProvider pages={[]} currentPath="/" navigate={navigate}>
+      <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={navigate}>
         <Header variant="desktop" brandName="Shop" navigationItems={items} />
       </NavStackProvider>
     </MemoryRouter>,

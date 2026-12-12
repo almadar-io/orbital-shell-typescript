@@ -17,7 +17,7 @@
  * overlay's positioning bounds; without it the overlay is a pure absolute
  * layer over the nearest positioned ancestor (and `shake` items are inert).
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -34,7 +34,7 @@ export interface FxOverlayProps extends A11yProps {
     /** Wrapped content — the `shake` target and the overlay's bounds. */
     children?: React.ReactNode;
     /** Additional class names on the outermost element. */
-    className?: string;
+    className?: ClassString;
 }
 
 const DEFAULT_TICK_MS = 500;

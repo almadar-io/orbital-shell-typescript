@@ -4,10 +4,20 @@
  * untitled blocks on one page do not repeat a landmark name (axe landmark-unique).
  */
 import React from 'react';
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { render } from '@testing-library/react';
 import { CodeBlock, preloadCodeHighlighter } from '../CodeBlock';
 import { EventBusProvider } from '../../../../../core';
+
+// jsdom measures no layout; a scroller is a tab stop only while its content overflows (useScrollRegionStop), so these tests state an overflowing box.
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: () => 300 });
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 100 });
+});
+afterAll(() => {
+  delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+  delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+});
 
 beforeAll(() => preloadCodeHighlighter());
 

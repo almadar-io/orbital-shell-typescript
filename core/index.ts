@@ -36,24 +36,6 @@ export {
   type DigestEncoding,
 } from './src/codec';
 
-// Embedded-trait adjacency and `@config.X` forward facts — read by
-// the render substrate (`@almadar/ui`); config itself is the kernel's.
-export {
-  collectTraitEmbedAdjacency,
-  collectTraitConfigRefAdjacency,
-  traitDeclaresConfigForward,
-  traitReferencesCallsitePayload,
-  collectCallsiteCaptureChildren,
-  collectForwardedConfigKeys,
-  collectOrbitalForwardedConfigKeys,
-  traitsEmbeddedByEvent,
-  configReferencesCallsitePayload,
-  traitsEmbeddedByEffects,
-  configForwardTokens,
-  filterConfigToForwardedKeys,
-  orbitalFileOf,
-} from './src/embedded-trait-config';
-
 // Dot-notation nested value lookup — shared by `@almadar/ui` and emitted
 // SERVER code (which cannot import the UI render substrate).
 export { getNestedValue } from './src/lib/get-nested-value';
@@ -77,7 +59,13 @@ export {
   type EventWire,
   type KernelEvaluator,
   type KernelEvaluatorExports,
+  type KvCheckWire,
+  type LoloToken,
+  type LoloTokenKind,
+  type KvEntryWire,
   type LanguagePackWire,
+  type RowActionBindingsWire,
+  type RowActionOutcomeWire,
 } from './src/kernel-evaluator';
 export {
   accessDeniedMessage,
@@ -152,18 +140,8 @@ export {
 
 
 // Route matching — the one path → page-pattern resolver.
-export { matchPath, comparePathSpecificity, matchPathAmong, defaultPage, notFoundPage, pathMatchesPattern } from './src/route-match';
+export { resolveRoute, defaultPage, notFoundPage } from './src/route-match';
 
-// Shared-entity frame merge (mechanics-as-traits DRY primitive: the JS
-// interpreter and the generated TypeScript codegen both fold mechanic
-// writes through this one function).
-export {
-  mergeEntityFrame,
-  resolveEntityView,
-  omitFrameFields,
-  type EntityFieldWrite,
-  type EntityFrameState,
-} from './src/shared-entity/merge';
 export { findEntityAmongOrbitals } from './src/shared-entity/find-entity';
 
 // Pattern registry, component mappings, and pattern utilities (merged from

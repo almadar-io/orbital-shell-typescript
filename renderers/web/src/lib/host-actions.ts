@@ -1,17 +1,19 @@
-import { isJsonObject, type EventPayload, type HostAskCompletion, type JsonObject, type JsonValue } from '@almadar/core';
+import { isJsonObject, kernelEvaluator, type EventPayload, type HostAskCompletion, type JsonObject, type JsonValue } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
-import { HostAskError, hostAskReturn, performHostAnswer, type HostAskFailureKind, type HostConsentAnswer, type HostConsentRequest, type HostSignInAnswer, type HostSignInRequest, type HostAskOutcome, type KernelHostActions } from '@almadar/shell-runtime/kernel/host';
+import { HostAskError, performHostAnswer, type HostAskFailureKind, type HostConsentAnswer, type HostConsentRequest, type HostSignInAnswer, type HostSignInRequest, type HostAskOutcome, type KernelHostActions } from '@almadar/shell-runtime/kernel/host';
 
 import { readAudioClock, scheduleAudio } from '../providers/audio-scheduler';
 import { browserConsentEnv, consentByPopup } from './consent-popup';
 import { pickFiles } from './file-picker';
+import { captureCamera, scanCamera } from './camera';
+import { currentPosition, readClipboard, sendBeacon, writeClipboard } from './device-asks';
 import { openAudioIn } from './audio-in';
 import { answerAudioAsk } from './audio-out';
 import { openVideoDecode, type VideoDecodeStream } from './video-decode';
 import type { KvHostPort } from '@almadar/shell-browser/kv';
 import { readPageFacts } from '@almadar/shell-browser/page-facts';
 import { createFetchOsHost } from '@almadar/shell-runtime/kernel/os-fetch-port';
-import type { OsErrorKind } from '@almadar/core/kernel-wire';
+import { OS_ERROR_FAILURE } from '@almadar/core/kernel-wire';
 
 const log = createLogger('almadar:ui:host-actions');
 
@@ -29,13 +31,11 @@ export function registerHostKv(host: NonNullable<KernelHostActions['kv']>): () =
   };
 }
 
-const KV_FAILURE: Record<OsErrorKind, HostAskFailureKind> = { denied: 'denied', invalid: 'invalid', 'not-found': 'unavailable', exists: 'invalid', io: 'unavailable', timeout: 'unavailable', unsupported: 'unavailable', closed: 'unavailable', tls: 'unavailable', borrowed: 'unavailable' };
-
 /** A kv port's answer as a host ask's outcome: its success payload, or its error with the failure kind the completion reports. */
 export function kvHostAction(port: KvHostPort): NonNullable<KernelHostActions['kv']> {
   return async (op, args) => {
     const settled = await port.answer(op, [...args]);
-    if ('error' in settled) return { error: settled.error.message, kind: KV_FAILURE[settled.error.kind] };
+    if ('error' in settled) return { error: settled.error.message, kind: OS_ERROR_FAILURE[settled.error.kind] };
     return isJsonObject(settled.ok) ? { ok: settled.ok } : { error: `${op} answered a non-record`, kind: 'invalid' };
   };
 }
@@ -78,9 +78,25 @@ const browserFetch = createFetchOsHost((input, init) => fetch(input, init));
 /** A client kernel's `os/fetch` host ask run by the browser's fetch: its answer, or its error with the failure kind. */
 async function fetchHostAction(args: readonly JsonValue[]): Promise<HostAskOutcome> {
   const settled = await browserFetch.answer('os/fetch', [...args]);
-  if ('error' in settled) return { error: settled.error.message, kind: KV_FAILURE[settled.error.kind] };
+  if ('error' in settled) return { error: settled.error.message, kind: OS_ERROR_FAILURE[settled.error.kind] };
   return isJsonObject(settled.ok) ? { ok: settled.ok } : { error: 'os/fetch answered a non-record', kind: 'invalid' };
 }
+
+/** The generic `host/ask` contracts the web answers (EXEC-DIST-13b), by name. */
+const webContracts: NonNullable<KernelHostActions['contracts']> = {
+  ClipboardWrite: async (payload) => {
+    const text = payload['text'];
+    if (typeof text !== 'string') throw new HostAskError('invalid', 'ClipboardWrite takes text');
+    await writeClipboard(text);
+    return { written: true };
+  },
+  OpenExternalUrl: async (payload) => {
+    const url = payload['url'];
+    if (typeof url !== 'string') throw new HostAskError('invalid', 'OpenExternalUrl takes a url');
+    if (typeof window === 'undefined') throw new HostAskError('unavailable', 'this host has no window');
+    return { opened: window.open(url, '_blank', 'noopener') !== null };
+  },
+};
 
 export const webHostActions: KernelHostActions = {
   audio: answerAudioAsk,
@@ -95,6 +111,13 @@ export const webHostActions: KernelHostActions = {
   audioSchedule: scheduleAudio,
   audioClock: readAudioClock,
   openFilePicker: pickFiles,
+  clipboardRead: readClipboard,
+  clipboardWrite: writeClipboard,
+  contracts: webContracts,
+  geolocation: currentPosition,
+  cameraCapture: captureCamera,
+  scanCode: scanCamera,
+  beacon: sendBeacon,
   get pushSubscribe() {
     return pushHost;
   },
@@ -108,6 +131,9 @@ export const webHostActions: KernelHostActions = {
 
 /** Dispatches one event to a trait: the return of a host ask. */
 export type HostAskDispatch = (trait: string, event: string, payload: EventPayload) => Promise<void>;
+
+/** Tells the client kernel a host ask finished (`ClientIn::HostAsked`): the op and whether the host answered `ok`. What it means is the kernel's call. */
+export type HostAskReport = (op: string, succeeded: boolean) => void;
 
 /** A trace stream over the asking kernel's own steps (EXEC-DIST-14); the returned function ends it. */
 export type HostTraceSource = (traits: readonly string[], onItem: (item: JsonObject) => void, options: TraceStreamOptions) => () => void;
@@ -148,17 +174,17 @@ const audioStreams = new Map<string, () => void>();
 
 function streamAudioIn(args: readonly JsonValue[], completion: HostAskCompletion, dispatch: HostAskDispatch | undefined): void {
   const { key, onMessage, trait } = completion;
-  const entity = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
+  const entity: EventPayload = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
   const answer = (outcome: { ok: JsonObject } | { error: string; kind: HostAskFailureKind }): void => {
-    const returned = hostAskReturn(completion, outcome);
-    if (returned !== undefined && dispatch !== undefined) void dispatch(returned.trait, returned.event, { ...returned.payload, ...entity }).catch((error: Error) => log.error('audio-in answer failed', { trait, key, error: error.message }));
+    const returned = kernelEvaluator().hostAskRoute(completion, outcome);
+    if (returned !== null && dispatch !== undefined) void dispatch(returned.trait, returned.event, { ...returned.payload, ...entity }).catch((error: Error) => log.error('audio-in answer failed', { trait, key, error: error.message }));
   };
   if (key === undefined || onMessage === undefined || dispatch === undefined) return answer({ error: 'os/audio-in streams only with a key, an onMessage route and a dispatch', kind: 'invalid' });
   if (audioStreams.has(key)) return answer({ error: `key ${key} already has a microphone open`, kind: 'invalid' });
   const options = args[0];
-  const asked = options !== undefined && options !== null && isJsonObject(options) ? options : {};
-  const sampleRate = typeof asked['sampleRate'] === 'number' ? asked['sampleRate'] : 16000;
-  const channels = typeof asked['channels'] === 'number' ? asked['channels'] : 1;
+  const sampleRate = options !== undefined && options !== null && isJsonObject(options) ? options['sampleRate'] : undefined;
+  const channels = options !== undefined && options !== null && isJsonObject(options) ? options['channels'] : undefined;
+  if (typeof sampleRate !== 'number' || typeof channels !== 'number') return answer({ error: 'os/audio-in needs numeric sampleRate and channels', kind: 'invalid' });
   openAudioIn({ sampleRate, channels }, (data) => {
     void dispatch(trait, onMessage, { data, key, ...entity }).catch((error: Error) => log.error('audio-in frame failed', { trait, key, error: error.message }));
   }).then(
@@ -186,13 +212,13 @@ function fromBase64(text: string): Uint8Array<ArrayBuffer> | undefined {
 
 function returnOutcome(completion: HostAskCompletion | undefined, dispatch: HostAskDispatch | undefined, outcome: { ok: JsonObject } | { error: string; kind: HostAskFailureKind }): void {
   if (completion === undefined) return;
-  const returned = hostAskReturn(completion, outcome);
-  if (returned !== undefined && dispatch !== undefined) void dispatch(returned.trait, returned.event, returned.entityId !== undefined ? { ...returned.payload, entityId: returned.entityId } : returned.payload).catch((error: Error) => log.error('host-ask answer failed', { trait: returned.trait, error: error.message }));
+  const returned = kernelEvaluator().hostAskRoute(completion, outcome);
+  if (returned !== null && dispatch !== undefined) void dispatch(returned.trait, returned.event, returned.entityId !== undefined ? { ...returned.payload, entityId: returned.entityId } : returned.payload).catch((error: Error) => log.error('host-ask answer failed', { trait: returned.trait, error: error.message }));
 }
 
 function streamVideoDecode(args: readonly JsonValue[], completion: HostAskCompletion, dispatch: HostAskDispatch | undefined): void {
   const { key, onMessage, trait } = completion;
-  const entity = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
+  const entity: EventPayload = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
   if (key === undefined || onMessage === undefined || dispatch === undefined) return returnOutcome(completion, dispatch, { error: 'os/video-decode streams only with a key, an onMessage route and a dispatch', kind: 'invalid' });
   if (videoDecoders.has(key)) return returnOutcome(completion, dispatch, { error: `key ${key} already has a video decoder open`, kind: 'invalid' });
   const config = args[0];
@@ -244,7 +270,7 @@ function cancelStreams(args: readonly JsonValue[]): void {
  * an ask with no route is logged by name. A `program/live` trace ask streams the asking kernel's own steps to its
  * `onMessage` route until a host-asked `cancel-call` names its key (EXEC-DIST-14).
  */
-export async function answerHostAsk(op: string, args: readonly JsonValue[], completion: HostAskCompletion | undefined, dispatch: HostAskDispatch | undefined, trace?: HostTraceSource): Promise<void> {
+export async function answerHostAsk(op: string, args: readonly JsonValue[], completion: HostAskCompletion | undefined, dispatch: HostAskDispatch | undefined, trace?: HostTraceSource, report?: HostAskReport): Promise<void> {
   if (op === 'cancel-call') return cancelStreams(args);
   if (op === 'program/live' && completion?.onMessage !== undefined) return streamTrace(args, completion, dispatch, trace);
   if (op === 'os/audio-in' && completion !== undefined) return streamAudioIn(args, completion, dispatch);
@@ -252,9 +278,10 @@ export async function answerHostAsk(op: string, args: readonly JsonValue[], comp
   if (op === 'os/video-feed') return feedVideo(args, completion, dispatch);
   const outcome = await performHostAnswer(webHostActions, op, args);
   if ('error' in outcome) log.error('host-ask refused', { op, error: outcome.error, kind: outcome.kind });
+  report?.(op, 'ok' in outcome);
   if (completion === undefined) return;
-  const returned = hostAskReturn(completion, outcome);
-  if (returned === undefined) return;
+  const returned = kernelEvaluator().hostAskRoute(completion, outcome);
+  if (returned === null) return;
   if (dispatch === undefined) {
     log.error('host-ask has no dispatch to return its answer to', { op, trait: returned.trait, event: returned.event });
     return;

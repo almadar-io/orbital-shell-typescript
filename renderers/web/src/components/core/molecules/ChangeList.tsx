@@ -6,7 +6,7 @@
  * modified or removed thing, with before/after for a modification.
  */
 import React from 'react';
-import type { EventEmit, EventPayloadValue, A11yProps } from '@almadar/core';
+import type { EventEmit, EventPayloadValue, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -39,7 +39,7 @@ export interface ChangeListProps extends A11yProps {
   changes: readonly ChangeListItem[] | EventPayloadValue;
   /** Emitted by a change's Inspect button. Payload: { title, type }. */
   inspectEvent?: EventEmit<{ title: string; type: ChangeType }>;
-  className?: string;
+  className?: ClassString;
 }
 
 const TYPE_STYLE: Record<ChangeType, { icon: string; badge: 'success' | 'warning' | 'error'; text: string }> = {

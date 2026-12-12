@@ -896,6 +896,34 @@ export const IconographyTokensSchema = z.object({
 });
 
 /**
+ * Interaction axis — the hover, press, focus and icon-color values a control paints with.
+ * Transition timing is the `motion` axis (`durations.fast|normal|slow`, `easings.standard`).
+ */
+export type InteractionTokens = {
+  hoverScale?: string;
+  hoverTranslateX?: string;
+  hoverTranslateY?: string;
+  activeScale?: string;
+  activeTranslateY?: string;
+  focusRingWidth?: string;
+  focusRingOffset?: string;
+  focusRingColor?: string;
+  iconColor?: string;
+};
+
+export const InteractionTokensSchema = z.object({
+  hoverScale: z.string().optional(),
+  hoverTranslateX: z.string().optional(),
+  hoverTranslateY: z.string().optional(),
+  activeScale: z.string().optional(),
+  activeTranslateY: z.string().optional(),
+  focusRingWidth: z.string().optional(),
+  focusRingOffset: z.string().optional(),
+  focusRingColor: z.string().optional(),
+  iconColor: z.string().optional(),
+}).strict();
+
+/**
  * Elevation axis — per-layer shadow mapping.
  * Each value references a `--shadow-*` token or a raw CSS shadow value.
  */
@@ -1285,6 +1313,8 @@ export type ThemeTokens = {
   typeScale?: TypeScaleTokens;
   /** Motion axis — duration palette, easing palette, intent mapping */
   motion?: MotionTokens;
+  /** Interaction axis — hover, press, focus ring and icon color */
+  interaction?: InteractionTokens;
   /** Iconography axis — icon family, stroke, default size */
   iconography?: IconographyTokens;
   /** Elevation axis — per-layer shadow mapping */
@@ -1320,6 +1350,7 @@ export const ThemeTokensSchema = z.object({
   density: DensityTokensSchema.optional(),
   typeScale: TypeScaleTokensSchema.optional(),
   motion: MotionTokensSchema.optional(),
+  interaction: InteractionTokensSchema.optional(),
   iconography: IconographyTokensSchema.optional(),
   elevation: ElevationTokensSchema.optional(),
   geometry: GeometryTokensSchema.optional(),
@@ -1348,6 +1379,8 @@ export type ThemeVariant = {
   typeScale?: TypeScaleTokens;
   /** Motion axis overrides */
   motion?: MotionTokens;
+  /** Interaction axis overrides */
+  interaction?: InteractionTokens;
   /** Iconography axis overrides */
   iconography?: IconographyTokens;
   /** Elevation axis overrides */
@@ -1381,6 +1414,7 @@ export const ThemeVariantSchema = z.object({
   density: DensityTokensSchema.optional(),
   typeScale: TypeScaleTokensSchema.optional(),
   motion: MotionTokensSchema.optional(),
+  interaction: InteractionTokensSchema.optional(),
   iconography: IconographyTokensSchema.optional(),
   elevation: ElevationTokensSchema.optional(),
   geometry: GeometryTokensSchema.optional(),

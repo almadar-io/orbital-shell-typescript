@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { EventResponse } from '@almadar/core';
+import { createMemoryCircuitStore } from '../../index';
+import { createKernelClient } from '../kernel-client';
+import { NO_CIRCUIT } from '../circuit-surface';
+import type { KernelInstance } from '../kernel-wire';
+
+const render = (trait: string): EventResponse => ({
+  success: true,
+  transitioned: true,
+  states: {},
+  emittedEvents: [],
+  clientEffectsByTrait: [{ traitName: trait, effect: ['render-ui', 'main', { type: 'stack' }] }],
+});
+
+function fakeKernel(outs: unknown[]): KernelInstance {
+  let ready = false;
+  return {
+    post: (message) => {
+      if (message.includes('"dispatch"')) ready = true;
+      return 1;
+    },
+    run: () => undefined,
+    take: () => {
+      if (!ready) return '[]';
+      ready = false;
+      return JSON.stringify(outs);
+    },
+    answerFramed: () => 1,
+    installGpu: () => undefined,
+    registerLazy: () => undefined,
+    heldReleased: () => '[]',
+    blobsReleased: () => '[]',
+    framesSince: () => '{}',
+    sessionTheme: () => undefined,
+    sessionLocale: () => undefined,
+    sessionIdentity: () => undefined,
+    dispatchMode: () => '"hybridClientOnly"',
+    traitConfig: () => '{}',
+    getState: () => '',
+    setViewerLocale: () => undefined,
+    setRecordEntityAfter: () => undefined,
+    setHopEffects: () => undefined,
+    setTraceOn: () => undefined,
+    takeTrace: () => '[]',
+    setTraceCost: () => undefined,
+    setTraceSteps: () => undefined,
+    takeTraceViews: () => '[]',
+    setFrameEffectResults: () => undefined,
+    bootMounts: () => '[]',
+    routeMounts: () => '[]',
+    pageCircuit: () => '{}',
+    contractQuery: () => '{}',
+    seed: () => undefined,
+    free: () => undefined,
+  };
+}
+
+describe('a dispatch whose server leg settles past its folds', () => {
+  it('hands the settled response to the onServer painter, so a re-fetch repaints', async () => {
+    const local = render('TaskDetail');
+    const folded = render('TaskPersistor');
+    const refetch = render('TaskDetail');
+    const kernel = fakeKernel([
+      { kind: 'local', input: 1, responses: [local], awaiting: [] },
+      { kind: 'folded', input: 1, response: folded },
+      { kind: 'done', input: 1, responses: [refetch], rejections: [] },
+    ]);
+    const client = createKernelClient({
+      instance: Promise.resolve(kernel),
+      store: createMemoryCircuitStore([]),
+      traitIndex: NO_CIRCUIT,
+      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      clientId: 'test',
+    });
+    const onServer = vi.fn();
+    const outcome = await client.dispatch({ event: 'SAVE', targetTrait: 'TaskDetail' }, { onLocal: () => undefined, onServer });
+    expect(onServer).toHaveBeenCalledTimes(2);
+    expect(onServer).toHaveBeenLastCalledWith(refetch.clientEffectsByTrait);
+    expect(outcome.serverPainted).toBe(true);
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/prism.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/prism.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="prism-light"] {
@@ -22,7 +22,7 @@
     --color-card-foreground: #0f172a;
     --color-surface: #f5f5f7;
     --color-border: #e2e8f0;
-    --color-input: #cbd5e1;
+    --color-input: #64748b;
     --color-ring: #6d3fd6;
     --color-error: #dc2626;
     --color-error-foreground: #ffffff;
@@ -83,6 +83,8 @@
     --font-family-display: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: -0.035em;
@@ -175,7 +177,7 @@
     --color-card-foreground: #e2e8f0;
     --color-surface: #1f1d3a;
     --color-border: #2a2748;
-    --color-input: #3a3658;
+    --color-input: #6a6690;
     --color-ring: #a78bfa;
     --color-error: #f87171;
     --color-error-foreground: #000000;
@@ -236,6 +238,8 @@
     --font-family-display: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: -0.035em;

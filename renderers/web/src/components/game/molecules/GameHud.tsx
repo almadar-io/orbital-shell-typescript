@@ -3,7 +3,7 @@ import { cn } from '../../../core';
 import { Box } from '../../../core';
 import { Card } from '../../../core';
 import { StatBadge, type StatBadgeProps } from "./StatBadge";
-import type { A11yProps, Asset } from "@almadar/core";
+import type { A11yProps, Asset, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import type { IconInput } from '../../../core';
 import { useTranslate, type TranslateFunction } from '../../../core';
@@ -55,7 +55,7 @@ export interface GameHudProps extends Omit<React.AriaAttributes, keyof A11yProps
    */
   variant?: "floating" | "bar";
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Whether to use a semi-transparent background */
   transparent?: boolean;
 }

@@ -14,13 +14,14 @@
  */
 import { ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EntityWith, FieldValue, EventKey, EventEmit, EntityFieldName } from '@almadar/core';
+import type { A11yProps, SkeletonSpec, EntityRow, EntityWith, FieldValue, EventKey, EventEmit, EntityFieldName, ClassString } from '@almadar/core';
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
 import type { SurfaceMode } from '@almadar/core';
 import { entityRows } from '../../../lib/entityRows';
+import { pageGroups, type RowGroup } from '../../../lib/pageGroups';
 import { formatValue, type FormatContext } from '../../../core';
 import { resolveRelationCellDisplay } from '../../../lib/relationLabel';
 import type { RelationOption } from './RelationSelect';
@@ -28,7 +29,6 @@ import { createLogger } from '@almadar/logger';
 
 const tableViewLog = createLogger('almadar:ui:table-view');
 import { getNestedValue } from '../../../lib/getNestedValue';
-import { groupRows } from '../../../lib/groupRows';
 import { useEventBus } from '../../../core';
 import { useRowActions, useRowActionFire } from '../../../hooks/useRowActions';
 import type { RowActionCondition, RowActionPayload } from '../../../lib/row-action-when';
@@ -68,7 +68,7 @@ export interface TableViewColumn {
   /** Horizontal alignment of the column's cells. */
   align?: 'left' | 'center' | 'right';
   /** Extra cell classes (e.g. "font-mono tabular-nums truncate"). */
-  className?: string;
+  className?: ClassString;
   /** Render the cell value with the given font weight. */
   weight?: 'normal' | 'medium' | 'semibold';
   /** Value formatting hint. `badge` renders a status Badge. */
@@ -79,6 +79,8 @@ export interface TableViewColumn {
   labels?: Readonly<Record<string, string>>;
   /** Lucide icon name per exact value: shown inside the badge (`format: 'badge'`), or before the text of any other cell, tinted by the value's `colorMap` entry, so status is never colour alone */
   iconMap?: Readonly<Record<string, string>>;
+  /** ISO 4217 code a `format: 'currency'` cell is written in (e.g. `EUR`), stated by the program ahead of the host's default */
+  currency?: string;
   /** `h3`/`h4` marks the row's title column: on narrow tables it heads the stacked card, unlabelled */
   variant?: 'h3' | 'h4';
   /** Lucide icon name or component shown before the header label. */
@@ -164,9 +166,9 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   maxInlineActions?: number;
   /** The whole row is clickable and emits UI:{itemClickEvent} with
    *  { id, row } (action-button clicks stopPropagation so they still win).
-   *  Mirrors DataList's contract. Required: every list opens its row on click (owner ruling 2026-12-08). */
+   *  Mirrors DataList's contract. Required: every list opens its row on click (owner ruling 2026-12-08); `null` only for a detail look's line items (owner ruling 2026-12-09, P-074 (12)). */
   /** @entityRow row */
-  itemClickEvent: EventEmit<ItemActionPayload>;
+  itemClickEvent: EventEmit<ItemActionPayload> | null;
   /** Render a leading checkbox column. Selection changes emit `selectEvent`. */
   selectable?: boolean;
   /** Event emitted on selection change: UI:{selectEvent} with { selectedIds }. */
@@ -180,7 +182,7 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   /** Current sort direction (display hint). */
   sortDirection?: 'asc' | 'desc';
   /** Additional CSS classes applied to the table root. */
-  className?: string;
+  className?: ClassString;
   /** Message shown when there are no rows. */
   emptyMessage?: string;
   /** Loading state. */
@@ -189,8 +191,8 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   skeleton?: SkeletonSpec;
   /** Error state. */
   error?: UiError | null;
-  /** Group rows under section headers by a field value. */
-  groupBy?: string;
+  /** Sections the program built: `[{ label, items }]` in first-seen order; each label heads its rows. */
+  groups?: readonly RowGroup[];
   /** Rows shown before one "Show all (N)" button that reveals the rest. Defaults to 0 (show all). */
   pageSize?: number;
   /**
@@ -278,6 +280,9 @@ const formatCell = (
   return formatValue(value, format, fmt);
 };
 
+/** The format context a column writes under: its own stated currency, else the app's. */
+const colFmt = (fmt: FormatContext, currency: string | undefined): FormatContext => (currency === undefined ? fmt : { ...fmt, currency });
+
 const displayCell = (
   raw: FieldValue | undefined,
   col: TableViewColumn,
@@ -356,7 +361,7 @@ export function TableView({
   isLoading = false,
   skeleton = 'table',
   error = null,
-  groupBy,
+  groups: groupsProp,
   pageSize = 0,
   children,
   renderItem: _schemaRenderItem,
@@ -498,7 +503,7 @@ export function TableView({
   const colFloors = React.useMemo(
     () => colDefs.map((col) => {
       const longest = data.reduce((widest, row) => {
-        const cell = displayCell(cellRaw(row, col), col, relationsData?.[col.field ?? col.key], fmt);
+        const cell = displayCell(cellRaw(row, col), col, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency));
         return Math.max(widest, cell.length);
       }, columnLabel(col).length);
       // A badge wraps its text in padding, so the raw character count
@@ -549,6 +554,7 @@ export function TableView({
   // the standard overflow affordance and covers nothing meaningful.
   const actionsTrack = hasActions ? '3rem' : null;
   const gridTemplateColumns = [
+    dnd.isZone ? '2.5rem' : null,
     selectable ? 'auto' : null,
     ...colDefs.map((c, i) => c.width ?? `minmax(${Math.min(colFloors[i], FIT_FLOOR_CH)}ch, ${colFloors[i]}fr)`),
     actionsTrack,
@@ -562,13 +568,14 @@ export function TableView({
       className={cn(
         cardMode ? 'hidden' : wide ? 'grid' : 'hidden @sm/table:grid',
         'items-center gap-3 sticky top-0 z-10',
-        'bg-[var(--color-surface-subtle)] border-b border-[var(--color-border)]',
+        'bg-[color:var(--color-card)] bg-[image:linear-gradient(var(--color-surface-subtle),var(--color-surface-subtle))] border-b border-[var(--color-border)]',
         // No font size here: track floors are `ch`, resolved per row, so the
         // header row must share the body's font size or columns drift.
         'text-muted-foreground uppercase font-semibold tracking-wide',
         lk.headPad,
       )}
     >
+      {dnd.isZone && <Box aria-hidden />}
       {selectable && (
         <Box role="columnheader" className="flex items-center">
           <Checkbox checked={allSelected} onChange={toggleAll} aria-label={t('aria.selectAllRows')} />
@@ -604,7 +611,7 @@ export function TableView({
         );
       })}
       {hasActions && (
-        <Box aria-hidden className="sticky right-0 bg-[var(--color-surface-subtle)] border-l border-[var(--color-border)] h-full" />
+        <Box aria-hidden className="sticky right-0 bg-[color:var(--color-card)] bg-[image:linear-gradient(var(--color-surface-subtle),var(--color-surface-subtle))] border-l border-[var(--color-border)] h-full" />
       )}
     </Box>
   );
@@ -636,6 +643,11 @@ export function TableView({
           look === 'bordered' && (wide ? '[&>*]:border-r [&>*]:border-[var(--color-border)] [&>*:last-child]:border-r-0' : '@sm/table:[&>*]:border-r @sm/table:[&>*]:border-[var(--color-border)] @sm/table:[&>*:last-child]:border-r-0'),
         )}
       >
+        {dnd.isZone && (
+          <Box role="cell" className={cn('flex items-center', STRETCHED_ABOVE)}>
+            <dnd.DragHandle />
+          </Box>
+        )}
         {selectable && (
           <Box role="cell" className={cn('flex items-center', STRETCHED_ABOVE)} onClick={rowClickEvent ? (e) => e.stopPropagation() : undefined}>
             <Checkbox
@@ -647,7 +659,7 @@ export function TableView({
         )}
         {cardMode && mobileCard ? (() => {
           const byKey = (k: EntityFieldName) => colDefs.find((c) => c.key === k);
-          const text = (col: TableViewColumn): string => displayCell(cellRaw(row, col), col, relationsData?.[col.field ?? col.key], fmt);
+          const text = (col: TableViewColumn): string => displayCell(cellRaw(row, col), col, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency));
           const primaryCol = byKey(mobileCard.primary);
           const secondaryCol = mobileCard.secondary !== undefined ? byKey(mobileCard.secondary) : undefined;
           const metaText = (mobileCard.meta ?? []).map(byKey).filter((c): c is TableViewColumn => c !== undefined).map(text).filter((v) => v !== '').join(' · ');
@@ -722,7 +734,7 @@ export function TableView({
                       <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-1.5 w-16 shrink-0 overflow-hidden rounded-pill bg-[var(--color-surface-subtle)]">
                         <span className="block h-full bg-primary" style={{ width: `${pct}%` }} />
                       </span>
-                      <span className="tabular-nums">{displayCell(raw, col, undefined, fmt)}</span>
+                      <span className="tabular-nums">{displayCell(raw, col, undefined, colFmt(fmt, col.currency))}</span>
                     </span>,
                   )}
                 </Box>
@@ -732,7 +744,7 @@ export function TableView({
               <Box key={col.key} role="cell" className={cellBase}>
                 {stackedLabel}
                 {iconName !== undefined && <span data-testid="cell-icon" className={cn('shrink-0 inline-flex', iconTone)}><Icon name={iconName} size="xs" /></span>}
-                {asControl(<span className={cn(col.wrap ? 'whitespace-normal break-words' : 'block min-w-0 truncate', col.tone === 'negative' && typeof raw === 'number' && raw < 0 ? 'text-error' : 'text-foreground')}>{displayCell(raw, col, relationsData?.[col.field ?? col.key], fmt)}</span>)}
+                {asControl(<span className={cn(col.wrap ? 'whitespace-normal break-words' : 'block min-w-0 truncate', col.tone === 'negative' && typeof raw === 'number' && raw < 0 ? 'text-error' : 'text-foreground')}>{displayCell(raw, col, relationsData?.[col.field ?? col.key], colFmt(fmt, col.currency))}</span>)}
               </Box>
             );
           })
@@ -787,7 +799,7 @@ export function TableView({
   };
 
   const items = Array.from(data);
-  const groups = groupBy ? groupRows(items, groupBy) : [{ label: '', items }];
+  const groups = groupsProp ? pageGroups(groupsProp, items.length) : [{ label: '', items }];
 
   let runningIndex = 0;
   const body = (

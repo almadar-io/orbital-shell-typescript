@@ -1,11 +1,11 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/kawaii.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/kawaii.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="kawaii-light"] {
-    --color-primary: #c2457f;
+    --color-primary: #b83d75;
     --color-primary-hover: #a93569;
     --color-primary-foreground: #ffffff;
     --color-primary-text: #b83d75;
@@ -21,11 +21,11 @@
     --color-card: #ffffff;
     --color-card-foreground: #4a2c4f;
     --color-surface: #ffeaf4;
-    --color-border: #ffc2dd;
-    --color-input: #e89ac0;
-    --color-ring: #5b8cf0;
+    --color-border: #b8548a;
+    --color-input: #b8548a;
+    --color-ring: #2f55d4;
     --color-table-header: #ffe6f1;
-    --color-table-border: #ffc2dd;
+    --color-table-border: #b8548a;
     --color-table-row-hover: #fff0f7;
     --color-surface-hover: #ffe0ee;
     --color-border-hover: #c2457f;
@@ -119,6 +119,8 @@
     --font-family-display: "M PLUS Rounded 1c", "Baloo 2", sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: 0.01em;
@@ -249,11 +251,11 @@
     --color-card: #35233f;
     --color-card-foreground: #ffe9f4;
     --color-surface: #30203a;
-    --color-border: #6b4a7d;
+    --color-border: #9a73b0;
     --color-input: #c79ad8;
     --color-ring: #8fb0ff;
     --color-table-header: #30203a;
-    --color-table-border: #6b4a7d;
+    --color-table-border: #9a73b0;
     --color-table-row-hover: #3a2746;
     --color-surface-hover: #44304f;
     --color-border-hover: #ff9ccc;
@@ -347,6 +349,8 @@
     --font-family-display: "M PLUS Rounded 1c", "Baloo 2", sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: 0.01em;

@@ -6,7 +6,7 @@
  * with optional today highlight.
  */
 import { domPassthrough } from '../lib/domPassthrough';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useCallback } from "react";
 import { cn } from "../lib/cn";
 import { Box } from "./Box";
@@ -23,7 +23,7 @@ export interface DayCellProps extends A11yProps {
   /** Called when the day is clicked */
   onClick?: (date: Date) => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export function DayCell({

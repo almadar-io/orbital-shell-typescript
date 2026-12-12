@@ -11,7 +11,7 @@
  * Uses atoms only internally: Box, VStack, HStack, Typography.
  */
 import React, { useMemo } from 'react';
-import type { EntityRow, EventEmit, FieldValue, A11yProps } from '@almadar/core';
+import type { EntityRow, EventEmit, FieldValue, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { getNestedValue } from '../../../lib/getNestedValue';
 import { useTranslate, useFormatLocale } from '../../../core';
@@ -102,7 +102,7 @@ export interface GanttProps extends EmptyStateSlotProps, A11yProps {
   /** Content surface: `auto` paints the theme's surface behind this block unless it already sits on one (a card, dialog or another block); `none` opts out. */
   surface?: SurfaceMode;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Error state */

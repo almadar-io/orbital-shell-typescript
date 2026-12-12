@@ -20,7 +20,7 @@ import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import { useEntitySchemaOptional } from '../../../providers/EntitySchemaContext';
 import type { UiError } from '../../../core';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 
 /** Props extracted from a React element for toast content */
@@ -40,7 +40,7 @@ export interface ToastSlotProps extends Omit<React.AriaAttributes, keyof A11yPro
   /** Auto-dismiss duration in ms (0 = no auto-dismiss) */
   duration?: number;
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */

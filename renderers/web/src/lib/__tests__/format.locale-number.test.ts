@@ -44,3 +44,10 @@ describe('formatValue locale-aware numbers', () => {
     expect(formatValue(1234.5, 'currency', { locale: 'sl' })).not.toContain('$');
   });
 });
+
+describe('formatValue currency follows the host currency', () => {
+  it('plain currency reads the currency of the format context', () => {
+    expect(formatValue(1234.5, 'currency', { locale: 'en', currency: 'USD' })).toBe('$1,234.50');
+    expect(formatValue(1234.5, 'currency', { locale: 'en', currency: 'EUR' })).toBe('€1,234.50');
+  });
+});

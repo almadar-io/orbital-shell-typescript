@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/vaporwave.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/vaporwave.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="vaporwave-light"] {
@@ -23,7 +23,7 @@
     --color-surface: #ffeef8;
     --color-border: #c4008f;
     --color-input: #6a1bd1;
-    --color-ring: #00a0aa;
+    --color-ring: #6a1bd1;
     --color-table-header: #ffeef8;
     --color-table-border: #c4008f;
     --color-table-row-hover: #ffd6ee;
@@ -119,6 +119,9 @@
     --font-family-display: "VT323", "Space Mono", monospace;
     --font-family-body: "DotGothic16", "Space Mono", monospace;
     --font-family-mono: "Space Mono", ui-monospace, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/dotgothic16/DotGothic16-Regular.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Regular.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.12em;
@@ -345,6 +348,9 @@
     --font-family-display: "VT323", "Space Mono", monospace;
     --font-family-body: "DotGothic16", "Space Mono", monospace;
     --font-family-mono: "Space Mono", ui-monospace, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/dotgothic16/DotGothic16-Regular.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Regular.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.12em;

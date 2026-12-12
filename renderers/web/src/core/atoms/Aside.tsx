@@ -6,7 +6,7 @@
  * semantic-aside primitive without falling back to a raw element.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { cn } from "../lib/cn";
 
@@ -18,7 +18,7 @@ import { cn } from "../lib/cn";
  */
 export interface AsideProps extends Omit<React.HTMLAttributes<HTMLElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Aside contents */
   children?: React.ReactNode;
 }

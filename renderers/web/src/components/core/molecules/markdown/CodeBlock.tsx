@@ -381,12 +381,13 @@ import { useTranslate } from '../../../../core';
 import { useMediaQuery } from '../../../../core';
 import { useScopedMode } from '../../../../core';
 import { createLogger } from '@almadar/logger';
-import type { A11yProps, EventEmit, EventKey, EventListen } from "@almadar/core";
+import type { A11yProps, EventEmit, EventKey, EventListen, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../../core';
 import { useEditorCapabilities } from './useEditorCapabilities';
 import { SelectionAnnotator } from './SelectionAnnotator';
 import { computeLineDiff } from '../../../../lib/lineDiff';
 import { BufferCodeBlock } from './BufferCodeBlock';
+import { useScrollRegionStop } from '../../../../hooks/useScrollRegionStop';
 
 const log = createLogger('almadar:ui:markdown-code');
 
@@ -586,7 +587,7 @@ export interface CodeBlockProps extends A11yProps {
   /** Enable brace-based code folding of multi-line `{}`/`[]` blocks (default: true). */
   foldable?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /**
    * When true, render an editable surface that composes a transparent `Textarea`
    * over a Prism-highlighted overlay. The overlay re-tokenizes on each keystroke
@@ -694,6 +695,13 @@ export interface CodeBlockProps extends A11yProps {
    * @tier presentation
    */
   onKey?: EventEmit<{ editorId: string; key: string; code: string; ctrl: boolean; alt: boolean; shift: boolean; meta: boolean; repeat: boolean }>;
+  /**
+   * Position in the declared focus cycle among the key-taking components on the page. A host that has no
+   * pointer focus (the terminal) gives keys only to the focused component, Tab and Shift-Tab walk the
+   * ascending orders, and a component without one is not reachable by Tab.
+   * @tier presentation
+   */
+  focusOrder?: number;
   /**
    * Motion vocabulary this editor accepts. Default: the full `EditorMotion` set.
    * @tier presentation
@@ -891,6 +899,20 @@ function PlainCodeChunks({ code, style }: { code: string; style: React.CSSProper
  */
 export function overlayText(value: string): string {
   return value === '' || value.endsWith('\n') ? `${value} ` : value;
+}
+
+/** False until the browser is idle after the block mounted, so a page's first paint shows the plain code and tokenizing waits its turn. */
+function useIdleAfterMount(): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(() => setIdle(true));
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = window.setTimeout(() => setIdle(true), 0);
+    return () => window.clearTimeout(handle);
+  }, []);
+  return idle;
 }
 
 /** Loads the Prism grammar for `language` on demand; returns readiness so the
@@ -1159,6 +1181,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     ) : null;
 
     const prism = usePrism();
+    const idleAfterMount = useIdleAfterMount();
     const activeStyle = resolveHighlightStyle(prism, language, 'dark');
     const overCapacity = code.length > HIGHLIGHT_CAPACITY_BYTES;
     const plainCodeColor = plainCodeColorOf(activeStyle);
@@ -1168,6 +1191,8 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     const resolvedMode = useScopedMode();
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const viewerScrollRef = useRef<HTMLDivElement | null>(null);
+    const viewerScrollStop = useScrollRegionStop(viewerScrollRef);
+    const scrollStop = useScrollRegionStop(scrollRef);
     const codeRef = useRef<HTMLDivElement | null>(null);
     const savedScrollLeftRef = useRef<number>(0);
     const [copied, setCopied] = useState(false);
@@ -1569,7 +1594,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     // without rendering inline numbers. lineNumberContainerStyle hides the gutter.
     const highlightedElement = useMemo(
       () =>
-        overCapacity || prism === undefined ? (
+        overCapacity || prism === undefined || !idleAfterMount ? (
           <PlainCodeChunks
             code={code}
             style={{
@@ -1601,7 +1626,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
           {code}
         </prism.SyntaxHighlighter>
         ),
-      [code, overCapacity, plainCodeColor, language, activeStyle, languageReady, standardLineProps, prism],
+      [code, overCapacity, plainCodeColor, language, activeStyle, languageReady, standardLineProps, prism, idleAfterMount],
     );
 
     // ── Memoized viewer-mode highlight (non-diff) ──
@@ -1614,7 +1639,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     const viewerOverCapacity = activeCode.length > HIGHLIGHT_CAPACITY_BYTES;
     const viewerHighlightedElement = useMemo(
       () =>
-        viewerOverCapacity || prism === undefined ? (
+        viewerOverCapacity || prism === undefined || !idleAfterMount ? (
           <PlainCodeChunks
             code={activeCode}
             style={{
@@ -1660,7 +1685,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
           {activeCode}
         </prism.SyntaxHighlighter>
         ),
-      [activeCode, viewerOverCapacity, viewerPlainCodeColor, activeLanguage, viewerStyle, wrap, showLineNumbers, viewerLineProps, languageReady, codeDir, prism],
+      [activeCode, viewerOverCapacity, viewerPlainCodeColor, activeLanguage, viewerStyle, wrap, showLineNumbers, viewerLineProps, languageReady, codeDir, prism, idleAfterMount],
     );
 
     // ── Memoized diff-mode row highlighting ──
@@ -1981,7 +2006,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                 ))}
               </HStack>
             </HStack>
-            <Box ref={viewerScrollRef} className="overflow-auto min-h-0 bg-muted/20" style={{ maxHeight }} dir={codeDir} role="group" tabIndex={0} aria-label={title ?? t('codeBlock.region')}>
+            <Box ref={viewerScrollRef} className="overflow-auto min-h-0 bg-muted/20" style={{ maxHeight }} dir={codeDir} role="group" tabIndex={viewerScrollStop} aria-label={title ?? t('codeBlock.region')}>
               {diffLines ? (
                 <div style={{ display: 'flex', flexDirection: 'column' }} className="font-mono text-xs">
                   {diffRowElements}
@@ -2420,7 +2445,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             // — same resets CodePreviewTabs used to apply locally per call site.
             className="[&_code]:!bg-transparent [&_code]:!p-0 [&_code]:!border-0 [&_code]:!shadow-none [&_span]:!bg-transparent"
             role="group"
-            tabIndex={0}
+            tabIndex={scrollStop}
             aria-label={title ?? t('codeBlock.region')}
             style={{
               flex: 1,

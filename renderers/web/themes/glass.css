@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/glass.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/glass.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="glass-light"] {
@@ -12,17 +12,17 @@
     --color-secondary: rgba(255, 255, 255, 0.55);
     --color-secondary-hover: rgba(255, 255, 255, 0.7);
     --color-secondary-foreground: #3f3d56;
-    --color-accent: #c2417a;
+    --color-accent: #a8316a;
     --color-accent-foreground: #ffffff;
     --color-muted: rgba(255, 255, 255, 0.5);
-    --color-muted-foreground: #5d6a7f;
+    --color-muted-foreground: #4f5b70;
     --color-background: #eef1f8;
     --color-foreground: #1e2235;
-    --color-card: rgba(255, 255, 255, 0.62);
+    --color-card: rgba(255, 255, 255, 0.78);
     --color-card-foreground: #1e2235;
     --color-surface: rgba(255, 255, 255, 0.55);
-    --color-border: rgba(255, 255, 255, 0.35);
-    --color-input: rgba(64, 88, 214, 0.25);
+    --color-border: #7a8199;
+    --color-input: #7a8199;
     --color-ring: #4058d6;
     --color-error: #e11d48;
     --color-error-foreground: #ffffff;
@@ -113,6 +113,8 @@
     --font-family-display: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/sora/Sora%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/outfit/Outfit%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.02em;
@@ -248,8 +250,8 @@
     --color-card: rgba(22, 27, 51, 0.58);
     --color-card-foreground: #e7e9f5;
     --color-surface: rgba(30, 36, 66, 0.55);
-    --color-border: rgba(255, 255, 255, 0.35);
-    --color-input: rgba(255, 255, 255, 0.2);
+    --color-border: rgba(255, 255, 255, 0.45);
+    --color-input: rgba(255, 255, 255, 0.4);
     --color-ring: #8aa0ff;
     --color-error: #fb7185;
     --color-error-foreground: #000000;
@@ -340,6 +342,8 @@
     --font-family-display: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/sora/Sora%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/outfit/Outfit%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.02em;

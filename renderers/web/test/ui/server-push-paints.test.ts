@@ -7,7 +7,7 @@ import { renderHook, act } from '@testing-library/react';
 import { machineReady } from '../../src/test-support/circuit';
 import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
-import type { EventTransport, EventTransportRegisterResult, HostDispatchListener, PushTarget } from '../../src';
+import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type FeedSink, type LegReply, type PushTarget } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
 import type { ClientEffectTuple, EmittedEvent, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
@@ -15,6 +15,7 @@ import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 const chat: Trait = {
   name: 'Chat',
   linkedEntity: 'Turn',
+  dispatch: 'client',
   listens: [{ event: 'STEP', source: { kind: 'trait', trait: 'Loop' }, triggers: 'STEP' }],
   stateMachine: {
     states: [{ name: 'idle', isInitial: true }],
@@ -33,16 +34,26 @@ const orbitals: OrbitalSchema['orbitals'] = [{
   traits: [chat],
 }];
 
+/** A host whose live stream the test writes: `push` sends a peer's or the running call's emit, `dispatch` a dispatch the host ran. */
 class PushingServer implements EventTransport {
   push: ((emitted: EmittedEvent, target: PushTarget) => void) | undefined;
-  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, carriesCircuitState: false }); }
+  dispatch: ((orbitalName: string, request: EventRequest, response: EventResponse) => void) | undefined;
+  feedParams: Record<string, string> | undefined;
+  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, answer: registeredInProcess(false) }); }
   unregister(): Promise<void> { return Promise.resolve(); }
   send(_orbital: string, _request: EventRequest): Promise<EventResponse> {
     return Promise.resolve({ success: true, transitioned: false, states: {}, emittedEvents: [] });
   }
-  subscribe(onPush: (emitted: EmittedEvent, target: PushTarget) => void): () => void {
-    this.push = onPush;
-    return () => { this.push = undefined; };
+  post(orbital: string, request: EventRequest): Promise<LegReply> { return replyOf(this.send(orbital, request)); }
+  openFeed(_since: string | undefined, params: Record<string, string>, sink: FeedSink): () => void {
+    this.feedParams = params;
+    this.push = (emitted, target) => sink.frame(undefined, JSON.stringify({ type: 'bus', event: emitted.event, payload: emitted.payload, source: emitted.source, target }));
+    this.dispatch = (orbitalName, request, response) => sink.frame(undefined, JSON.stringify({ type: 'dispatch', orbitalName, request, response }));
+    sink.opened();
+    return () => {
+      this.push = undefined;
+      this.dispatch = undefined;
+    };
   }
 }
 
@@ -98,6 +109,7 @@ describe('server push ingress', () => {
 const creator: Trait = {
   name: 'Creator',
   linkedEntity: 'Turn',
+  dispatch: 'client',
   emits: [{ event: 'GOAL_PROGRESS', scope: 'internal' }],
   stateMachine: {
     states: [{ name: 'creating', isInitial: true }],
@@ -194,15 +206,7 @@ const builderOrbitals: OrbitalSchema['orbitals'] = [{
   traits: [builder],
 }];
 
-class DispatchingServer extends PushingServer {
-  dispatch: HostDispatchListener | undefined;
-  dispatchParams: Record<string, string> | undefined;
-  subscribeHostDispatches(onDispatch: HostDispatchListener, params?: Record<string, string>): () => void {
-    this.dispatch = onDispatch;
-    this.dispatchParams = params;
-    return () => { this.dispatch = undefined; };
-  }
-}
+class DispatchingServer extends PushingServer {}
 
 describe('a host-run dispatch (a follow-on call\'s outcome)', () => {
   it('lands in the view: the trait repaints with the host\'s result, on the tab\'s own channel', async () => {
@@ -211,7 +215,7 @@ describe('a host-run dispatch (a follow-on call\'s outcome)', () => {
       const { result } = renderHook(() => useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: builderOrbitals, transport: server, routePath: '/' }));
     await machineReady(result);
     slots.render.mockClear();
-    expect(typeof server.dispatchParams?.clientId).toBe('string');
+    expect(typeof server.feedParams?.clientId).toBe('string');
     const effect: ClientEffectTuple = ['render-ui', 'main', { type: 'typography', content: 'Built' }];
     server.dispatch?.('BuildOrbital', { event: 'BUILD_DONE', targetTrait: 'Builder' }, {
       success: true, transitioned: true, states: { Builder: 'built' }, emittedEvents: [],
@@ -281,7 +285,6 @@ describe('a host-run dispatch of a trait this view does not run', () => {
 const relay: Trait = {
   name: 'Relay',
   linkedEntity: 'Turn',
-  dispatch: 'optimistic',
   emits: [{ event: 'RELAYED' }],
   listens: [{ event: 'STEP', source: { kind: 'orbital', orbital: 'WorkerOrbital', trait: 'Worker' }, triggers: 'STEP' }],
   stateMachine: {
@@ -294,7 +297,6 @@ const relay: Trait = {
 const sink: Trait = {
   name: 'Sink',
   linkedEntity: 'Turn',
-  dispatch: 'optimistic',
   listens: [{ event: 'RELAYED', source: { kind: 'trait', trait: 'Relay' }, triggers: 'RELAYED' }],
   stateMachine: {
     states: [{ name: 'idle', isInitial: true }],
@@ -352,27 +354,6 @@ describe('a host-run dispatch whose emit the host already delivered', () => {
   it('control: a client-only page trait still hears it and repaints', async () => {
     expect(await hostRanStamped(clientChat, true)).toEqual({ posted: [], painted: ['reading Task'] });
   });
-
-  it('control: an emit the host did not deliver reaches its listeners, server work posted', async () => {
-    const ran = await hostRanStamped(listener, false);
-    expect(ran.painted).toEqual(['reading Task']);
-    expect(ran.posted).toEqual(['Sink.RELAYED']);
-  });
-});
-
-// The host lists the steps it ran (`transitions`). An optimistic listener on a page this view does not show is run
-// here only when that list shows the host did not run it (G-CROSS-768: The Orb's catalog command was started twice).
-const workerHop = { trait: 'Worker', from: 'idle', to: 'idle', event: 'TICKED', effects: [] };
-const relayHop = { trait: 'Relay', from: 'idle', to: 'idle', event: 'STEP', effects: [] };
-
-describe('a host-run dispatch that lists the steps it ran', () => {
-  it('runs no optimistic listener the list shows the host ran', async () => {
-    expect((await hostRanStamped(listener, true, [workerHop, relayHop])).posted).toEqual([]);
-  });
-
-  it('control: an optimistic listener the list shows the host did not run runs here, and its step is posted so the host\'s copy follows', async () => {
-    expect((await hostRanStamped(listener, true, [workerHop])).posted).toEqual(['Relay.STEP']);
-  });
 });
 
 // A pushed dispatch whose frame delta starts past the version this tab holds (the host sent a later dispatch first,
@@ -398,5 +379,46 @@ describe('a pushed dispatch whose frames start past the version the tab holds', 
 
   it('control: a delta that starts at the tab\'s version asks for nothing', async () => {
     expect(await pushedFrames(0)).toEqual([]);
+  });
+});
+
+// A server trait's state lives on the host: a pushed frame paints it, and the tab holds no run of it. A `[client]`
+// trait is the viewer's: it steps here and posts nothing.
+async function serverPaint(trait: Trait, page: OrbitalSchema['orbitals']) {
+  const slots = stubSlots();
+  const server = new RecordingServer();
+  const { result } = renderHook(() => useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: page, transport: server, routePath: '/' }));
+  await machineReady(result);
+  slots.render.mockClear();
+  server.sent = [];
+  const effect: ClientEffectTuple = ['render-ui', 'main', { type: 'typography', content: 'Built' }];
+  server.dispatch?.('BuildOrbital', { event: 'BUILD_DONE', targetTrait: trait.name }, {
+    success: true, transitioned: true, states: { [trait.name]: 'built' }, emittedEvents: [],
+    clientEffectsByTrait: [{ traitName: trait.name, effect, event: 'BUILD_DONE', fromState: 'building' }],
+  });
+  for (let i = 0; i < 10; i += 1) await settle();
+  return {
+    painted: slots.render.mock.calls.map(([arg]) => (arg as { props?: { content?: string } }).props?.content),
+    posted: server.sent.map((request) => `${request.targetTrait}.${request.event}`),
+  };
+}
+
+describe('a server trait painted by a pushed frame', () => {
+  it('paints the host\'s frame and runs nothing here: no step is posted back', async () => {
+    expect(await serverPaint(builder, builderOrbitals)).toEqual({ painted: ['Built'], posted: [] });
+  });
+
+  it('control: a [client] trait on the same page is stepped here by its own event, posting nothing to the host', async () => {
+    const slots = stubSlots();
+    const server = new RecordingServer();
+    const { result } = renderHook(() => useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: [{ ...orbitals[0], traits: [{ ...chat, dispatch: 'client' }] }], transport: server, routePath: '/' }));
+    await machineReady(result);
+    slots.render.mockClear();
+    server.sent = [];
+    server.push?.({ event: 'STEP', payload: { text: 'reading Task' }, source: { orbital: 'ChatOrbital', trait: 'Loop' } }, 'origin');
+    await settle();
+    await settle();
+    expect(slots.render.mock.calls.map(([arg]) => (arg as { props?: { content?: string } }).props?.content)).toEqual(['reading Task']);
+    expect(server.sent).toEqual([]);
   });
 });

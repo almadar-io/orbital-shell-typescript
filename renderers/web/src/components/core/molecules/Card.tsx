@@ -9,7 +9,7 @@
  */
 
 import React, { useCallback } from "react";
-import type { AssetUrl, EventEmit, EventKey, EventPayload } from "@almadar/core";
+import type { AssetUrl, EventEmit, EventKey, EventPayload, ClassString } from "@almadar/core";
 import type { IconInput } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -46,7 +46,7 @@ export interface CardProps {
   /** Click handler for the entire card */
   onClick?: () => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Declarative event name — emits UI:{action} via eventBus on card click */
   action?: EventKey;
   /** Whether the card is selected (highlighted state) */
@@ -140,7 +140,7 @@ export function Card({
                 key={index}
                 size="sm"
                 variant={cardAction.variant === "primary" ? "primary" : cardAction.variant === "danger" ? "danger" : "secondary"}
-                leftIcon={cardAction.icon}
+                icon={cardAction.icon}
                 disabled={cardAction.disabled}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();

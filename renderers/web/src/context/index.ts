@@ -42,8 +42,6 @@ export {
   UserProvider,
   UserContext,
   useUser,
-  useHasRole,
-  useHasPermission,
   useUserForEvaluation,
   ANONYMOUS_USER,
   type UserData,

@@ -2,8 +2,22 @@
 /**
  * useKeyboardRouter — declared-data keydown capture, sole emitter of UI:KEY.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
+
+const warn = vi.hoisted(() => vi.fn());
+
+vi.mock('@almadar/logger', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@almadar/logger')>();
+  return {
+    ...actual,
+    createLogger: (namespace: string) => {
+      const real = actual.createLogger(namespace);
+      return namespace === 'almadar:ui:keyboard-router' ? { ...real, warn } : real;
+    },
+  };
+});
+
 import React from 'react';
 import { EventBusProvider } from '../../src/core';
 import { useEventBus } from '../../src/core';
@@ -70,6 +84,10 @@ function renderRouterWithBus(captureTable: KeyCaptureTable) {
   });
   return { focus: result.current.focus, received };
 }
+
+beforeEach(() => {
+  warn.mockClear();
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -149,6 +167,29 @@ describe('useKeyboardRouter', () => {
 
     expect(received).toHaveLength(1);
     expect(received[0]).toMatchObject({ editorId: 'shell', key: 'x' });
+  });
+
+  it('logs once per editor id that a focused editor is not declared in the capture table', () => {
+    const captureTable: KeyCaptureTable = { shell: { mode: 'any', keys: new Set() } };
+    const { focus } = renderRouterWithBus(captureTable);
+
+    focus.focus('ghost');
+    dispatchKeyDown({ key: 'a', code: 'KeyA' });
+    dispatchKeyDown({ key: 'b', code: 'KeyB' });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('focused-editor-undeclared', { editorId: 'ghost' });
+  });
+
+  it('logs nothing when the focused editor is declared or only the shell is focused', () => {
+    const captureTable: KeyCaptureTable = { e1: { mode: 'NORMAL', keys: new Set(['h']) } };
+    const { focus } = renderRouterWithBus(captureTable);
+
+    dispatchKeyDown({ key: 'z', code: 'KeyZ' });
+    focus.focus('e1');
+    dispatchKeyDown({ key: 'h', code: 'KeyH' });
+
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('removes the window keydown listener on unmount', () => {

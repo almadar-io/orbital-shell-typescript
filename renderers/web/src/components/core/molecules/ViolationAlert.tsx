@@ -5,7 +5,7 @@
  * an optional "navigate to field" action — use it in inspection/compliance forms only.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { cn } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -50,7 +50,7 @@ export interface ViolationAlertProps extends A11yProps {
   /** Compact display mode */
   compact?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Fallback message from playground render-ui */
   message?: string;
 }

@@ -1,12 +1,12 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/frutiger-aero.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/frutiger-aero.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="frutiger-aero-light"] {
-    --color-primary: #0873b8;
-    --color-primary-hover: #065f9b;
+    --color-primary: #066aa8;
+    --color-primary-hover: #055a8e;
     --color-primary-foreground: #ffffff;
     --color-primary-text: #066aa8;
     --color-secondary: #7ddb8a;
@@ -18,12 +18,12 @@
     --color-muted-foreground: #3d5a70;
     --color-background: #d9f2ff;
     --color-foreground: #0d3350;
-    --color-card: rgba(255, 255, 255, 0.78);
+    --color-card: rgba(255, 255, 255, 0.9);
     --color-card-foreground: #0d3350;
     --color-surface: #eaf7ff;
     --color-border: rgba(255, 255, 255, 0.85);
-    --color-input: rgba(8, 115, 184, 0.45);
-    --color-ring: #0873b8;
+    --color-input: #5a8aa8;
+    --color-ring: #066aa8;
     --color-table-header: #eaf7ff;
     --color-table-border: rgba(255, 255, 255, 0.85);
     --color-table-row-hover: #cdeafb;
@@ -119,6 +119,8 @@
     --font-family-display: "Quicksand", "Nunito", system-ui, sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/quicksand/Quicksand%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf;
     --heading-weight: 700;
     --heading-transform: none;
     --heading-tracking: 0em;
@@ -246,7 +248,7 @@
     --color-muted-foreground: #b9dcf5;
     --color-background: #0a2a4a;
     --color-foreground: #e6f6ff;
-    --color-card: rgba(18, 62, 104, 0.78);
+    --color-card: rgba(18, 62, 104, 0.9);
     --color-card-foreground: #e6f6ff;
     --color-surface: #0f3558;
     --color-border: rgba(255, 255, 255, 0.28);
@@ -347,6 +349,8 @@
     --font-family-display: "Quicksand", "Nunito", system-ui, sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/quicksand/Quicksand%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf;
     --heading-weight: 700;
     --heading-transform: none;
     --heading-tracking: 0em;

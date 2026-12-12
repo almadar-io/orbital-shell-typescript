@@ -4,7 +4,7 @@
  * A divider component for separating content sections.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
 import { cn } from "../lib/cn";
@@ -38,7 +38,7 @@ export interface DividerProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 }
 
 const variantStyles: Record<DividerVariant, string> = {

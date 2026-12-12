@@ -14,6 +14,7 @@ import { Input } from '../../../core';
 import { Badge } from '../../../core';
 import { VStack, HStack } from '../../../core';
 import { useTranslate } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 /**
  * Presentational item shape for a single grid cell. This is a UI-presentation
@@ -51,7 +52,7 @@ export interface GridPickerProps {
   /** Cell edge length in px. */
   cellSize?: GridPickerCellSize;
   /** Additional CSS classes applied to the root. */
-  className?: string;
+  className?: ClassString;
 }
 
 const ALL_CATEGORY = '__all__';

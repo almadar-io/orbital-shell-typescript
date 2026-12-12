@@ -15,6 +15,7 @@ import type { UiError } from '../../../core';
 import { Box, type BoxProps, type BoxPadding, type BoxRounded } from '../../../core';
 import { Spacer } from '../../../core';
 import { Divider, type DividerVariant, type DividerOrientation } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 // ============================================================================
 // Pattern Props Interface
@@ -27,7 +28,7 @@ export interface LayoutPatternProps {
   /** Nested pattern configurations - rendered recursively */
   children?: React.ReactNode;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Inline styles */
   style?: React.CSSProperties;
   /** Loading state */
@@ -97,7 +98,7 @@ export interface SpacerPatternProps {
   /** Size or 'flex' for flexible */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'flex';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Error state */
@@ -143,7 +144,7 @@ export interface DividerPatternProps {
   /** Spacing around divider */
   spacing?: 'xs' | 'sm' | 'md' | 'lg';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Error state */

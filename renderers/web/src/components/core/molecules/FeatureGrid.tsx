@@ -6,7 +6,7 @@
  * Composes SimpleGrid and FeatureCard molecules.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { SimpleGrid } from './SimpleGrid';
@@ -21,7 +21,7 @@ export interface FeatureGridProps extends A11yProps {
   /** Gap between grid items */
   gap?: 'sm' | 'md' | 'lg';
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 export const FeatureGrid: React.FC<FeatureGridProps> = ({

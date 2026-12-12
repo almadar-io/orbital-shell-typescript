@@ -93,13 +93,13 @@ function snapshots(payload: EventPayload): Snapshot[] {
 }
 
 /**
- * The workspace host over `std-workspace`: one kernel program for the host, opened on first use, one request at a time.
- * Each call runs as the calling principal (`@user.id`), which the atom turns into the owner directory.
+ * The workspace host over `std-workspace`: one kernel program for the host, opened on first use; its process runs one
+ * request at a time in arrival order (EXEC-CONC-1). Each call runs as the calling principal (`@user.id`), which the atom
+ * turns into the owner directory.
  */
 export function kernelWorkspaceHost(options: KernelWorkspaceHostOptions): WorkspaceHost {
   const root = workspacesRoot(options.projectRoot);
   let program: Promise<KernelProgram> | undefined;
-  let tail: Promise<unknown> = Promise.resolve();
 
   const open = (): Promise<KernelProgram> => {
     program ??= (async () => {
@@ -118,11 +118,8 @@ export function kernelWorkspaceHost(options: KernelWorkspaceHostOptions): Worksp
     return program;
   };
 
-  const run = <T>(principal: string, event: string, payload: EventPayload, read: (run: ProgramRun) => T): Promise<T> => {
-    const next = tail.then(async () => read(await (await open()).dispatch(ORBITAL, event, payload, TRAIT, { id: principal })));
-    tail = next.catch(() => undefined);
-    return next;
-  };
+  const run = async <T>(principal: string, event: string, payload: EventPayload, read: (run: ProgramRun) => T): Promise<T> =>
+    read(await (await open()).dispatch(ORBITAL, event, payload, TRAIT, { id: principal }));
 
   return {
     root,

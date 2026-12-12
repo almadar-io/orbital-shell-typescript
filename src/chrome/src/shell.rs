@@ -119,32 +119,7 @@ impl Shell for ChromeShell {
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), ShellError> {
-    if !dst.exists() {
-        std::fs::create_dir_all(dst)?;
-    }
-
-    for entry in std::fs::read_dir(src)? {
-        let entry = entry?;
-        let src_path = entry.path();
-        let dst_path = dst.join(entry.file_name());
-
-        let file_name = entry.file_name();
-        let file_name_str = file_name.to_string_lossy();
-        if file_name_str == "generated"
-            || file_name_str == "node_modules"
-            || file_name_str == ".git"
-        {
-            continue;
-        }
-
-        if src_path.is_dir() {
-            copy_dir_recursive(&src_path, &dst_path)?;
-        } else {
-            std::fs::copy(&src_path, &dst_path)?;
-        }
-    }
-
-    Ok(())
+    orbital_core_base::shell::copy_dir_skipping(src, dst, &["generated", "node_modules", ".git"])
 }
 
 #[cfg(test)]

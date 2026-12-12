@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import type { A11yProps, EventKey, Asset } from "@almadar/core";
+import type { A11yProps, EventKey, Asset, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
@@ -36,7 +36,7 @@ export interface ControlButtonProps extends Omit<React.AriaAttributes, keyof A11
   /** Whether the button is disabled */
   disabled?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 const sizeMap = {

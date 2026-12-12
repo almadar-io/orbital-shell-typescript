@@ -4,7 +4,7 @@
  * the host shows, never a silent fallback to another store.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { OrbitalDefinition } from '@almadar/core';
+import type { OrbitalSchema } from '@almadar/core';
 import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import { browserStoreName, openBrowserStore } from '../../runtime';
 import { persistedMemory } from '../../runtime/evaluation/persisted-memory';
@@ -18,11 +18,11 @@ export type BrowserStoreState =
   | { status: 'ready'; store: PersistenceAdapter }
   | { status: 'failed'; error: Error };
 
-export function useBrowserStore(appName: string, orbitals: readonly OrbitalDefinition[], locale?: string,
+export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?: string,
   /** The name this program's rows were filed under before it shared its app's database; they are moved once. */
   formerAppName?: string,
 ): BrowserStoreState {
-  const entities = useMemo(() => orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser), [orbitals]);
+  const entities = useMemo(() => schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser), [schema]);
   const engine = useKernelEngine();
   const [state, setState] = useState<BrowserStoreState>(() => (entities.length === 0 ? { status: 'none' } : { status: 'opening' }));
 
@@ -37,10 +37,11 @@ export function useBrowserStore(appName: string, orbitals: readonly OrbitalDefin
     const open = async (): Promise<void> => {
       try {
         if (engine === null) throw new KernelLoaderMissingError();
-        const database = await openBrowserStore(browserStoreName(appName, locale), orbitals, undefined, formerAppName !== undefined ? browserStoreName(formerAppName, locale) : undefined);
+        const kernel = await engine.loadModule();
+        const database = await openBrowserStore(browserStoreName(appName, locale), schema, kernel, undefined, formerAppName !== undefined ? browserStoreName(formerAppName, locale) : undefined);
         if (database === null) return;
         opened = database;
-        const store = await persistedMemory(await engine.loadModule(), database, entities, locale);
+        const store = await persistedMemory(kernel, database, entities, database.stores, locale);
         if (!cancelled) setState({ status: 'ready', store });
       } catch (err: unknown) {
         if (!cancelled) setState({ status: 'failed', error: err instanceof Error ? err : new Error(String(err)) });
@@ -51,7 +52,7 @@ export function useBrowserStore(appName: string, orbitals: readonly OrbitalDefin
       cancelled = true;
       opened?.close();
     };
-  }, [appName, formerAppName, locale, entities, orbitals, engine]);
+  }, [appName, formerAppName, locale, entities, schema, engine]);
 
   return state;
 }

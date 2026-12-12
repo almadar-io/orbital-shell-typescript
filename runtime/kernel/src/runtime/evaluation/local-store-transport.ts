@@ -4,7 +4,7 @@
  * residence-routed host both use it.
  */
 import type { BrowserTabPort, OnDeviceModelPorts, EventRequest, OrbitalSchema, PersistenceAdapter, RowQueryPage, RowSetRef } from '@almadar/core';
-import { inlineTraitRefs, orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
+import { inlineTraitRefs } from '@almadar/core';
 import type { EffectHandlers } from '../types.js';
 import { KernelEngine, evaluateOnKernel } from '../../kernel/engine.js';
 import type { KernelHostPorts } from '../../kernel/host.js';
@@ -42,10 +42,9 @@ export interface LocalKernelOptions {
   gpu?: KernelHostPorts['gpu'];
 }
 
-/** A local store's rows as the kernel holds them: browser-stored entities in `store`, every other entity in `memory` (a native `MemoryStore` adapter). */
-export function localStorePersistence(schema: OrbitalSchema, store: PersistenceAdapter, memory: PersistenceAdapter): PersistenceAdapter {
-  const browserStored = new Set(schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser).map((entity) => entity.name));
-  return routeByEntity(browserStored, store, memory);
+/** A local store's rows as the kernel holds them: browser-stored entities (`stores`, the kernel's map) in `store`, every other entity in `memory` (a native `MemoryStore` adapter). */
+export function localStorePersistence(stores: Readonly<Record<string, string>>, store: PersistenceAdapter, memory: PersistenceAdapter): PersistenceAdapter {
+  return routeByEntity(new Set(Object.values(stores)), store, memory);
 }
 
 /** A kernel over a local store, answering its I/O with `persistence` and the given ports. */
@@ -63,7 +62,7 @@ export function openLocalKernel(options: LocalKernelOptions): KernelEngine {
       inputs: () => engine.externalInputs(),
       readableEntities: () => engine.readableEntities(),
       dispatchInput: () => Promise.reject(new Error('a local store host takes no input dispatch')),
-      read: async (entity) => engine.readRows(entity, await persistence.list(entity), user),
+      read: (entity) => engine.readEntityRows(entity, user, { orbital: caller.orbital }),
     })),
     deliverLive: () => undefined,
     deferCallOutcome: options.deferCallOutcome ?? (() => undefined),
@@ -97,7 +96,6 @@ export function createLocalStoreTransport(options: LocalStoreTransportOptions): 
       request.locale ?? options.locale?.(),
     ),
     {
-      carriesCircuitState: false,
       ...(options.schema !== undefined ? { resolveRows: resolveOn(options) } : {}),
     },
   );

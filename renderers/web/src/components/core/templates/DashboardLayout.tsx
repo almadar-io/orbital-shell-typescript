@@ -119,6 +119,8 @@ export interface DashboardUser {
 export interface DashboardLayoutProps {
   /** App name shown in sidebar */
   appName?: string;
+  /** Where the brand link goes */
+  homeHref?: string;
   /** Logo component or URL */
   logo?: React.ReactNode;
   /** Navigation items. Apps that need a Settings page should add it
@@ -201,6 +203,7 @@ export interface DashboardLayoutProps {
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   appName: appNameProp,
+  homeHref = "/",
   logo,
   navItems = [],
   user: userProp,
@@ -410,7 +413,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             justify={isRail ? "center" : "between"}
             className={cn("h-16 border-b-[length:var(--border-width)] border-border", isRail ? "px-2" : "px-4")}
           >
-            <Link to="/" className="flex items-center gap-2" title={isRail ? appName : undefined}>
+            <Link to={homeHref} className="flex items-center gap-2" title={isRail ? appName : undefined}>
               {logo || (
                 <Box className="w-8 h-8 bg-primary rounded-interactive flex items-center justify-center">
                   <Typography
@@ -522,7 +525,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {/* Phone app bar names the app; it gives way to an open search. */}
               {isMobile && !searchOpen && (
-                <Link to="/" className="flex flex-1 min-w-0 items-center gap-2">
+                <Link to={homeHref} className="flex flex-1 min-w-0 items-center gap-2">
                   {logo}
                   <Typography variant="label" weight="medium" truncate className="min-w-0 text-foreground" as="span">
                     {appName}
@@ -532,7 +535,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {/* Drawer mode on a wide screen: the brand sits beside the menu button. */}
               {isDrawer && !isMobile && (
-                <Link to="/" className="flex items-center gap-2 shrink-0">
+                <Link to={homeHref} className="flex items-center gap-2 shrink-0">
                   {logo}
                   <Typography variant="label" className="heading-voice text-foreground" as="span">
                     {appName}
@@ -549,7 +552,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   gap="none"
                   className="flex items-center gap-1 overflow-x-auto"
                 >
-                  <Link to="/" className="flex items-center gap-2 mr-3 shrink-0">
+                  <Link to={homeHref} className="flex items-center gap-2 mr-3 shrink-0">
                     {logo || (
                       <Box className="w-7 h-7 bg-primary rounded-interactive flex items-center justify-center">
                         <Typography

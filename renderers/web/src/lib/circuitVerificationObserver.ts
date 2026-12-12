@@ -39,7 +39,7 @@ export function createCircuitVerificationObserver(): TransitionObserver {
         traitName: trace.traitName,
         from: trace.from,
         to: trace.to,
-        event: trace.event,
+        ...(trace.event !== undefined ? { event: trace.event } : {}),
         effects,
         timestamp: Date.now(),
         ...(trace.firedArm !== undefined ? { firedArm: trace.firedArm } : {}),

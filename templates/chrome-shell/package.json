@@ -7,13 +7,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@almadar/core": "^10.116.0",
-    "@almadar/kernel": "^18.0.0",
-    "@almadar/runtime": "^6.112.0",
-    "@almadar/shell-browser": "^0.1.0",
+    "@almadar/core": "^11.8.0",
+    "@almadar/kernel": "^19.6.0",
+    "@almadar/shell-browser": "^1.6.0",
     "@almadar/shell-chrome": "^0.1.0",
-    "@almadar/shell-web": "^0.1.0",
-    "@almadar/std": "^16.255.0",
+    "@almadar/shell-web": "^1.6.0",
+    "@almadar/std": "^17.6.0",
     "@huggingface/transformers": "3.8.1",
     "@tanstack/react-query": "^5.0.0",
     "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4",

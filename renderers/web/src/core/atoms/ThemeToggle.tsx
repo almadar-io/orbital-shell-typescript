@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
 import { Icon } from "./Icon";
@@ -18,7 +18,7 @@ import { useTranslate } from "../hooks/useTranslate";
 
 export interface ThemeToggleProps extends A11yProps {
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Size variant */
   size?: "sm" | "md" | "lg";
   /** Show label text */

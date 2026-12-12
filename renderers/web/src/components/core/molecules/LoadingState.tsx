@@ -1,7 +1,7 @@
 'use client';
 import React from "react";
 import { LOADING_STATE_MARKER } from "@almadar/core";
-import type { A11yProps, AssetUrl } from "@almadar/core";
+import type { A11yProps, AssetUrl, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Box } from '../../../core';
 import { Spinner } from '../../../core';
@@ -14,7 +14,7 @@ import { domPassthrough } from '../../../core';
 export interface LoadingStateProps extends A11yProps {
   title?: string;
   message?: string;
-  className?: string;
+  className?: ClassString;
   /** Center over the whole viewport (fix: inset-0 overlay) instead of inline. */
   fullPage?: boolean;
   /** Lines shown one at a time in turn, rotated by CSS alone so they play before any script runs. */

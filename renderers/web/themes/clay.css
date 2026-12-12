@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/clay.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/clay.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="clay-light"] {
@@ -21,9 +21,9 @@
     --color-card: #fffdf9;
     --color-card-foreground: #3d2c3a;
     --color-surface: #f2e8e2;
-    --color-border: rgba(93, 62, 110, 0.14);
-    --color-input: rgba(93, 62, 110, 0.2);
-    --color-ring: #b97fd8;
+    --color-border: #8a6b9c;
+    --color-input: #5d3e6e;
+    --color-ring: #5d3e6e;
     --color-error: #c92847;
     --color-error-foreground: #ffffff;
     --color-success: #20835b;
@@ -113,6 +113,8 @@
     --font-family-display: "Baloo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/Baloo2%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/dmsans/DMSans%5Bopsz%2Cwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: 0;
@@ -244,8 +246,8 @@
     --color-card: #2f2438;
     --color-card-foreground: #f3e9f2;
     --color-surface: #3a2d42;
-    --color-border: rgba(207, 156, 232, 0.16);
-    --color-input: rgba(207, 156, 232, 0.22);
+    --color-border: #9a7fb0;
+    --color-input: #9a7fb0;
     --color-ring: #cf9ce8;
     --color-error: #f08a9a;
     --color-error-foreground: #3d0f18;
@@ -336,6 +338,8 @@
     --font-family-display: "Baloo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/Baloo2%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/dmsans/DMSans%5Bopsz%2Cwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: 0;

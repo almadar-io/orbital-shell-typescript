@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import type { EventKey, A11yProps, VisibleText } from "@almadar/core";
+import type { EventKey, A11yProps, VisibleText, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Box } from '../../../core';
 import { Icon } from '../../../core';
@@ -39,7 +39,7 @@ export interface AlertProps extends A11yProps {
   actions?: React.ReactNode;
   /** Icon shown instead of the variant's default (Lucide name or component) */
   icon?: IconInput;
-  className?: string;
+  className?: ClassString;
   /** Declarative dismiss event — emits UI:{dismissEvent} via eventBus when alert is dismissed */
   dismissEvent?: EventKey;
 }

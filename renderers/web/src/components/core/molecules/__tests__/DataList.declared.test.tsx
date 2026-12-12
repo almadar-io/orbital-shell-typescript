@@ -48,6 +48,24 @@ describe('DataList badge colour', () => {
   });
 });
 
+describe('DataList badge icon', () => {
+  const iconField = (iconMap?: Record<string, string>): readonly DataListField[] => [
+    { name: 'name', variant: 'h4' },
+    { name: 'status', variant: 'badge', iconMap },
+  ];
+  it('renders the declared iconMap icon inside the badge', () => {
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={iconField({ failed: 'x-circle' })} />);
+    const badge = screen.getByText(/failed/i).closest('.rounded-pill') as HTMLElement;
+    expect(badge.querySelector('svg')).not.toBeNull();
+  });
+
+  it('control: without iconMap the badge has no icon', () => {
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={iconField()} />);
+    const badge = screen.getByText(/failed/i).closest('.rounded-pill') as HTMLElement;
+    expect(badge.querySelector('svg')).toBeNull();
+  });
+});
+
 describe('DataList title', () => {
   it('renders the declared h4 field as the title', () => {
     wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} fields={[{ name: 'status' }, { name: 'name', variant: 'h4' }]} />);

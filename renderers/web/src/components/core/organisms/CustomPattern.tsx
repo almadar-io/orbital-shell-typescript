@@ -10,7 +10,7 @@
  */
 
 import React from "react";
-import type { A11yProps, AssetUrl, EventKey, EventPayload, JsonValue } from "@almadar/core";
+import type { A11yProps, AssetUrl, EventKey, EventPayload, JsonValue, ClassString } from "@almadar/core";
 import type { UiError } from '../../../core';
 import { useEventBus } from '../../../core';
 import { cn } from '../../../core';
@@ -103,7 +103,7 @@ export interface CustomPatternProps {
   /** Element type to render */
   component: AllowedCustomComponent;
   /** Tailwind classes */
-  className?: string;
+  className?: ClassString;
   /** Token path(s) for design token resolution */
   token?: string | string[];
   /** Text content (for leaf elements) */
@@ -415,7 +415,7 @@ CustomPattern.displayName = "CustomPattern";
 export interface CustomPatternConfig {
   type: "custom";
   component: AllowedCustomComponent;
-  className?: string;
+  className?: ClassString;
   token?: string | string[];
   content?: string;
   action?: EventKey;

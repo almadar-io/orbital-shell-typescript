@@ -9,7 +9,7 @@
  */
 
 import React, { useCallback, useMemo } from 'react';
-import type { AssetCatalog, AssetCatalogEntry } from '@almadar/core';
+import type { AssetCatalog, AssetCatalogEntry, ClassString } from '@almadar/core';
 import { GridPicker, type PickerItem } from './GridPicker';
 import { Icon } from '../../../core';
 
@@ -23,7 +23,7 @@ export interface AssetPickerProps {
   /** Fired with the chosen asset's url. */
   onChange: (url: string) => void;
   /** Additional CSS classes applied to the root. */
-  className?: string;
+  className?: ClassString;
 }
 
 /** Kinds that resolve to an inline image preview. */

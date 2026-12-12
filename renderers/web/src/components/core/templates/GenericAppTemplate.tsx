@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { domPassthrough } from '../../../core';
 import { Box } from '../../../core';
@@ -31,7 +31,7 @@ export interface GenericAppTemplateProps extends TemplateProps, Omit<React.AriaA
   /** Footer content */
   footer?: React.ReactNode;
   /** Additional class name */
-  className?: string;
+  className?: ClassString;
 }
 
 export const GenericAppTemplate: React.FC<GenericAppTemplateProps> = ({

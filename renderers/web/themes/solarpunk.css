@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/solarpunk.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/solarpunk.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="solarpunk-light"] {
@@ -29,7 +29,7 @@
     --color-table-row-hover: #f4efd6;
     --color-surface-hover: #efe9cb;
     --color-border-hover: #2e7d4f;
-    --color-placeholder: #6b7559;
+    --color-placeholder: #636d52;
     --color-error: #b3261e;
     --color-error-foreground: #ffffff;
     --color-success: #12733f;
@@ -119,6 +119,8 @@
     --font-family-display: "Fraunces", Georgia, serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/nunitosans/NunitoSans%5BYTLC%2Copsz%2Cwdth%2Cwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.01em;
@@ -352,6 +354,8 @@
     --font-family-display: "Fraunces", Georgia, serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/nunitosans/NunitoSans%5BYTLC%2Copsz%2Cwdth%2Cwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.01em;

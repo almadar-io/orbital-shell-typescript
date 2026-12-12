@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import React, { useCallback } from 'react';
 import { Box, Typography } from '../../../core';
@@ -27,7 +27,7 @@ export interface ActionTileProps extends Omit<React.AriaAttributes, keyof A11yPr
     /** Category → color mapping */
     categoryColors?: Record<string, { bg: string; border: string }>;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 const DRAG_MIME = 'application/x-almadar-slot-item';

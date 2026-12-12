@@ -10,8 +10,9 @@ use napi::{Env, JsFunction};
 use napi_derive::napi;
 use orbital_core::embed::wire::{CallSiteWire, Settled};
 use orbital_core::js_readable::to_js_readable_json;
+use orbital_core::runtime::kernel::schedule::Schedule;
 use orbital_core::runtime::os::{OsError, OsOp};
-use orbital_core::runtime::os_grants::{EnvSnapshot, OsAnchors};
+use orbital_core::runtime::os_grants::{EnvSnapshot, OsAnchors, OsGrants};
 use orbital_core::runtime::os_host::completion::OsCompletionSink;
 use orbital_core::runtime::os_host::{answer_os, OsHandles, OsHost as KernelOsHost};
 use orbital_core::runtime::resumable::{CallSite, IoAnswer, IoRequest};
@@ -21,6 +22,21 @@ use orbital_wasm::stored::{ServerHandle, Slot};
 
 fn js(error: impl std::fmt::Display) -> Error {
     Error::from_reason(error.to_string())
+}
+
+/// A server refusal thrown as a JS `Error` in the kernel's one wording, carrying its `code` and `status`, as the wasm
+/// module throws it.
+fn refused(env: Env, refusal: orbital_core::embed::ServerRefusal) -> Error {
+    let thrown = (|| {
+        let mut error = env.create_error(js(&refusal))?;
+        error.set_named_property("code", env.create_string(refusal.code)?)?;
+        error.set_named_property("status", env.create_uint32(u32::from(refusal.status))?)?;
+        env.throw(error)
+    })();
+    match thrown {
+        Ok(()) => Error::new(napi::Status::PendingException, refusal.to_string()),
+        Err(failed) => failed,
+    }
 }
 
 fn flight_id(flight: f64) -> napi::Result<u64> {
@@ -55,6 +71,7 @@ impl orbital_wasm::LazySource for DirLazySource {
 #[napi]
 pub struct Server {
     api: Slot<ServerHandle>,
+    schedule: std::sync::Mutex<Option<std::sync::Arc<Schedule>>>,
 }
 
 #[napi]
@@ -72,6 +89,7 @@ impl Server {
         };
         Ok(Self {
             api: Slot::new(handle.map_err(js)?),
+            schedule: std::sync::Mutex::new(None),
         })
     }
 
@@ -85,6 +103,7 @@ impl Server {
     pub fn fork(&self) -> napi::Result<Server> {
         Ok(Server {
             api: Slot::new(self.api.get().map_err(js)?.fork().map_err(js)?),
+            schedule: std::sync::Mutex::new(None),
         })
     }
 
@@ -98,6 +117,7 @@ impl Server {
                     .fork_program(&program_json)
                     .map_err(js)?,
             ),
+            schedule: std::sync::Mutex::new(None),
         })
     }
 
@@ -151,12 +171,93 @@ impl Server {
     }
 
     #[napi]
-    pub fn start(&self, orbital: String, request_json: String) -> napi::Result<String> {
+    pub fn start(&self, env: Env, orbital: String, request_json: String) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .start(&orbital, &request_json)
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
+    }
+
+    /// [`Self::start`] as a caller the request does not describe: `input` admits only a declared external input of its trait, `wire` is a browser's request, `client` is the door's stated `client` option, absent when it states none (G-CROSS-959).
+    #[napi]
+    pub fn start_as(&self, env: Env, orbital: String, request_json: String, input: bool, wire: bool, client: Option<bool>) -> napi::Result<String> {
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .start_as(&orbital, &request_json, input, wire, client)
+            .map_err(|refusal| refused(env, refusal))
+    }
+
+    #[napi]
+    pub fn browser_completion_payload(&self, trait_name: String, payload_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().browser_completion_payload(&trait_name, &payload_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn browser_runs(&self, trait_name: String) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.api().browser_runs(&trait_name))
+    }
+
+    #[napi]
+    pub fn client_view(&self, response_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().client_view(&response_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn drop_held_payload(&self, held_payload: f64) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.api().embedded().drop_held_payload(flight_id(held_payload)?))
+    }
+
+    #[napi]
+    pub fn live_items(&self, response_json: String, client_id: Option<String>) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_items(&response_json, client_id.as_deref()).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_message_item(&self, trait_name: String, event: String, payload_json: String, client_id: Option<String>) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_message_item(&trait_name, &event, &payload_json, client_id.as_deref()).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_items_completion(&self, ran_json: String, response_json: String, client_id: Option<String>) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_items_completion(&ran_json, &response_json, client_id.as_deref()).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_frame(&self, item_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_frame(&item_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn open_live_stream(&self, client: String, since: Option<String>) -> napi::Result<f64> {
+        self.api.get().map_err(js)?.api().open_live_stream(&client, since.as_deref()).map(|id| id as f64).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_stream_next(&self, id: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_stream_next(flight_id(id)?).map_err(js)
+    }
+
+    #[napi]
+    pub fn close_live_stream(&self, id: f64) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.api().close_live_stream(flight_id(id)?))
+    }
+
+    #[napi]
+    pub fn live_publish(&self, item_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_publish(&item_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_release(&self, item_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_release(&item_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn live_direct_answered(&self, delta_json: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_direct_answered(&delta_json).map_err(js)
     }
 
     #[napi]
@@ -193,22 +294,22 @@ impl Server {
     }
 
     #[napi]
-    pub fn resume(&self, flight: f64, replies_json: String) -> napi::Result<String> {
+    pub fn resume(&self, env: Env, flight: f64, replies_json: String) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .resume(flight_id(flight)?, &replies_json)
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
     }
 
     #[napi]
-    pub fn next(&self) -> napi::Result<String> {
-        self.api.get().map_err(js)?.next().map_err(js)
+    pub fn next(&self, env: Env) -> napi::Result<String> {
+        self.api.get().map_err(js)?.next().map_err(|refusal| refused(env, refusal))
     }
 
     #[napi]
-    pub fn holds_lane(&self, flight: f64) -> napi::Result<bool> {
-        Ok(self.api.get().map_err(js)?.holds_lane(flight_id(flight)?))
+    pub fn holds_process(&self, flight: f64) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.holds_process(flight_id(flight)?))
     }
 
     #[napi]
@@ -228,6 +329,7 @@ impl Server {
     #[napi]
     pub fn resolve_rows(
         &self,
+        env: Env,
         ref_json: String,
         client_id: Option<String>,
     ) -> napi::Result<String> {
@@ -235,16 +337,44 @@ impl Server {
             .get()
             .map_err(js)?
             .resolve_rows(&ref_json, client_id.as_deref())
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
     }
 
     #[napi]
-    pub fn resume_resolve(&self, flight: f64, replies_json: String) -> napi::Result<String> {
+    pub fn read_entity_rows(
+        &self,
+        env: Env,
+        entity: String,
+        viewer_json: Option<String>,
+    ) -> napi::Result<String> {
+        self.api
+            .get()
+            .map_err(js)?
+            .read_entity_rows(&entity, viewer_json.as_deref())
+            .map_err(|refusal| refused(env, refusal))
+    }
+
+    #[napi]
+    pub fn resume_resolve(&self, env: Env, flight: f64, replies_json: String) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .resume_resolve(flight_id(flight)?, &replies_json)
-            .map_err(js)
+            .map_err(|refusal| refused(env, refusal))
+    }
+
+    /// `on_ready()` once resolve `flight`, which awaited no host request, has the reply it is parked on (the kernel's wake); `false` when none waits as `flight`.
+    #[napi]
+    pub fn resolve_ready(&self, env: Env, flight: f64, on_ready: JsFunction) -> napi::Result<bool> {
+        let mut tsfn: ThreadsafeFunction<(), ErrorStrategy::Fatal> =
+            on_ready.create_threadsafe_function(0, |_ctx: ThreadSafeCallContext<()>| Ok(Vec::<napi::JsUnknown>::new()))?;
+        tsfn.unref(&env)?;
+        Ok(self.api.get().map_err(js)?.when_resolve_ready(
+            flight_id(flight)?,
+            Box::new(move || {
+                let _ = tsfn.call((), ThreadsafeFunctionCallMode::NonBlocking);
+            }),
+        ))
     }
 
     #[napi]
@@ -288,12 +418,32 @@ impl Server {
     }
 
     #[napi]
-    pub fn boot_mounts(&self, side: String) -> napi::Result<String> {
+    pub fn boot_requests(&self, side: String) -> napi::Result<String> {
         self.api
             .get()
             .map_err(js)?
             .api()
-            .boot_mounts(&side)
+            .boot_requests(&side)
+            .map_err(js)
+    }
+
+    #[napi]
+    pub fn end_keyed_ask(&self, site_json: String, key: String) -> napi::Result<()> {
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .end_keyed_ask(&site_json, &key)
+            .map_err(js)
+    }
+
+    #[napi]
+    pub fn completion_request(&self, completion_json: String) -> napi::Result<String> {
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .completion_request(&completion_json)
             .map_err(js)
     }
 
@@ -394,13 +544,23 @@ impl Server {
     }
 
     #[napi]
-    pub fn relay_tick(&self, orbital: String, request_json: String) -> napi::Result<String> {
+    pub fn relay_tick(&self, orbital: String, request_json: String, now_ms: f64) -> napi::Result<bool> {
         self.api
             .get()
             .map_err(js)?
             .api()
-            .relay_tick(&orbital, &request_json)
+            .relay_tick(&orbital, &request_json, now_ms.max(0.0) as u64)
             .map_err(js)
+    }
+
+    #[napi]
+    pub fn set_unconnected_session_expiry(&self, expiry_ms: Option<f64>) -> napi::Result<()> {
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .set_unconnected_session_expiry(expiry_ms.map(|ms| ms.max(0.0) as u64));
+        Ok(())
     }
 
     #[napi]
@@ -414,13 +574,13 @@ impl Server {
     }
 
     #[napi]
-    pub fn flush_tick_relay(&self) -> napi::Result<String> {
-        self.api
-            .get()
-            .map_err(js)?
-            .api()
-            .flush_tick_relay()
-            .map_err(js)
+    pub fn wake(&self, now_ms: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().wake(now_ms.max(0.0) as u64).map_err(js)
+    }
+
+    #[napi]
+    pub fn next_wake_in_ms(&self, now_ms: f64) -> napi::Result<Option<f64>> {
+        Ok(self.api.get().map_err(js)?.api().next_wake_in_ms(now_ms.max(0.0) as u64).map(|ms| ms as f64))
     }
 
     #[napi]
@@ -430,18 +590,13 @@ impl Server {
     }
 
     #[napi]
-    pub fn declares_ticks(&self) -> napi::Result<bool> {
-        Ok(self.api.get().map_err(js)?.api().declares_ticks())
+    pub fn pending_background_ticks(&self) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().pending_background_ticks().map_err(js)
     }
 
     #[napi]
-    pub fn tick_pass(&self, now_ms: f64) -> napi::Result<String> {
-        self.api
-            .get()
-            .map_err(js)?
-            .api()
-            .tick_pass(now_ms.max(0.0) as u64)
-            .map_err(js)
+    pub fn declares_ticks(&self) -> napi::Result<bool> {
+        Ok(self.api.get().map_err(js)?.api().declares_ticks())
     }
 
     #[napi]
@@ -459,6 +614,34 @@ impl Server {
     #[napi]
     pub fn tick_paused(&self) -> napi::Result<bool> {
         Ok(self.api.get().map_err(js)?.api().tick_paused())
+    }
+
+    /// Record the order this server's processes start their messages (EXEC-CONC-2): the kernel follows a one-slot
+    /// picking schedule that runs free, the canonical schedule every host reports (host twins, G-CROSS-993).
+    #[napi]
+    pub fn record_schedule(&self) -> napi::Result<()> {
+        let schedule = Schedule::new();
+        schedule.pick_runnables();
+        schedule.run_free();
+        self.api
+            .get()
+            .map_err(js)?
+            .api()
+            .embedded()
+            .kernel()
+            .follow_schedule(schedule.clone(), "program");
+        *self.schedule.lock().map_err(js)? = Some(schedule);
+        Ok(())
+    }
+
+    /// The messages the processes started since `record_schedule`, in order, as `RecordedEntry` JSON.
+    #[napi]
+    pub fn recorded_schedule(&self) -> napi::Result<String> {
+        let held = self.schedule.lock().map_err(js)?;
+        let schedule = held
+            .as_ref()
+            .ok_or_else(|| js("recordSchedule was not called on this server"))?;
+        serde_json::to_string(&schedule.recorded()).map_err(js)
     }
 
     #[napi]
@@ -563,17 +746,23 @@ impl OsHost {
         Ok(Self { handles })
     }
 
-    /// One `os/` ask in place, under the grants of `orbital` in `server`: a `Settled<value, OsError>` as JSON.
-    #[napi]
+    /// One `os/` ask, under the grants of `orbital` in `server`, answered on the libuv thread pool so a blocking op
+    /// (`os/wait`, `os/recv`) never stalls the event loop: a promise of a `Settled<value, OsError>` as JSON.
+    #[napi(ts_return_type = "Promise<string>")]
     pub fn answer(
         &self,
         server: &Server,
         op: String,
         args_json: String,
         orbital: Option<String>,
-    ) -> napi::Result<String> {
+    ) -> napi::Result<napi::bindgen_prelude::AsyncTask<AnswerTask>> {
         let request = os_request(&op, &args_json, None, None, orbital.clone())?;
-        self.ask(server, &request, orbital.as_deref())
+        let grants = self.grants(server, orbital.as_deref())?;
+        Ok(napi::bindgen_prelude::AsyncTask::new(AnswerTask {
+            handles: std::sync::Arc::clone(&self.handles),
+            grants,
+            request,
+        }))
     }
 
     /// A keyed ask from the call site `site_json` (a `CallSiteWire`): `{"deferred":true}` when it runs in the background
@@ -610,31 +799,57 @@ impl OsHost {
         self.handles.close_all();
     }
 
+    fn grants(&self, server: &Server, orbital: Option<&str>) -> napi::Result<OsGrants> {
+        Ok(server
+            .api
+            .get()
+            .map_err(js)?
+            .api()
+            .embedded()
+            .os_grants_for(orbital))
+    }
+
     fn ask(
         &self,
         server: &Server,
         request: &IoRequest,
         orbital: Option<&str>,
     ) -> napi::Result<String> {
-        let grants = server
-            .api
-            .get()
-            .map_err(js)?
-            .api()
-            .embedded()
-            .os_grants_for(orbital);
-        let on_event = |_: Option<&CallSite>, _: Value| {};
-        let host = KernelOsHost {
-            grants: &grants,
-            handles: &*self.handles,
-            on_event: &on_event,
-            secrets: None,
-        };
-        match answer_os(Some(&host), request) {
-            IoAnswer::Os(answer) => Ok(settled_json(answer.map(|secret| secret.into_inner()))),
-            IoAnswer::ServiceDeferred => Ok(r#"{"deferred":true}"#.to_string()),
-            other => Err(js(format!("an os ask answered as {other:?}"))),
-        }
+        let grants = self.grants(server, orbital)?;
+        answered_json(&self.handles, &grants, request)
+    }
+}
+
+fn answered_json(handles: &OsHandles, grants: &OsGrants, request: &IoRequest) -> napi::Result<String> {
+    let host = KernelOsHost {
+        grants,
+        handles,
+        secrets: None,
+    };
+    match answer_os(Some(&host), request) {
+        IoAnswer::Os(answer) => Ok(settled_json(answer.map(|secret| secret.into_inner()))),
+        IoAnswer::ServiceDeferred => Ok(r#"{"deferred":true}"#.to_string()),
+        other => Err(js(format!("an os ask answered as {other:?}"))),
+    }
+}
+
+/// One unkeyed `os/` ask run off the event loop: it holds what it answers from, never the `Server`.
+pub struct AnswerTask {
+    handles: std::sync::Arc<OsHandles>,
+    grants: OsGrants,
+    request: IoRequest,
+}
+
+impl napi::Task for AnswerTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> napi::Result<String> {
+        answered_json(&self.handles, &self.grants, &self.request)
+    }
+
+    fn resolve(&mut self, _env: Env, output: String) -> napi::Result<String> {
+        Ok(output)
     }
 }
 
@@ -760,20 +975,6 @@ pub fn os_stream_ops() -> napi::Result<String> {
 }
 
 #[napi]
-pub fn os_completion_event(
-    site_json: String,
-    key: String,
-    outcome_json: String,
-) -> napi::Result<String> {
-    api::os_completion_event(&site_json, &key, &outcome_json).map_err(js)
-}
-
-#[napi]
-pub fn call_completion_event(site_json: String, key: Option<String>, outcome_json: String) -> napi::Result<String> {
-    api::call_completion_event(&site_json, key, &outcome_json).map_err(js)
-}
-
-#[napi]
 pub fn expand_fx_layer(
     layer_json: String,
     epoch_now_ms: f64,
@@ -796,6 +997,12 @@ pub fn fx_lifecycle(view_json: String, epoch_now_ms: f64, tick_ms: f64) -> napi:
 #[napi]
 pub fn fx_hash01(seed: String, salt: u32) -> f64 {
     api::fx_hash01(&seed, salt)
+}
+
+/// A host's refused answer as the kernel reads it (`RefusalWire` as JSON): whether it ends the session, and why.
+#[napi]
+pub fn refusal_of_answer(status: u32, body: String) -> napi::Result<String> {
+    api::refusal_of_answer(u16::try_from(status).map_err(js)?, &body).map_err(js)
 }
 
 #[napi]
@@ -870,14 +1077,18 @@ pub fn resolve_row_binding(term: String, bindings_json: String) -> napi::Result<
 }
 
 #[napi]
-pub fn substrate_completion_event(
-    site_json: String,
-    key: String,
-    op: String,
-    args_json: String,
-    outcome_json: String,
-) -> napi::Result<String> {
-    api::substrate_completion_event(&site_json, &key, &op, &args_json, &outcome_json).map_err(js)
+pub fn row_actions_shown(actions_json: String, row_json: String, bindings_json: String) -> napi::Result<String> {
+    api::row_actions_shown(&actions_json, &row_json, &bindings_json).map_err(js)
+}
+
+#[napi]
+pub fn row_action_payload(action_json: String, row_json: String, bindings_json: String) -> napi::Result<String> {
+    api::row_action_payload(&action_json, &row_json, &bindings_json).map_err(js)
+}
+
+#[napi]
+pub fn row_action_route(destination_json: String, row_json: String, bindings_json: String) -> napi::Result<String> {
+    api::row_action_route(&destination_json, &row_json, &bindings_json).map_err(js)
 }
 
 use orbital_wasm::MemoryStoreApi;

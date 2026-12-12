@@ -18,7 +18,7 @@
  * @packageDocumentation
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
@@ -67,7 +67,7 @@ export interface PresenceResult {
   /** True during the exit animation. */
   exiting: boolean;
   /** Class to merge onto the animated element: `animate-<name>-in` or `-out` (empty if disabled). */
-  className: string;
+  className: ClassString;
   /** Attach to the animated element's `onAnimationEnd`. */
   onAnimationEnd: (e: React.AnimationEvent) => void;
 }
@@ -105,6 +105,7 @@ export function usePresence(show: boolean, opts: UsePresenceOptions): PresenceRe
   useLayoutEffect(() => {
     const moving = animate && isMotionEnabled();
     if (show && !prev.current) {
+      clearSafe();
       setExiting(false);
       setMounted(true);
     } else if (!show && prev.current) {
@@ -150,7 +151,7 @@ export function usePresence(show: boolean, opts: UsePresenceOptions): PresenceRe
 export interface PresenceProps extends UsePresenceOptions, A11yProps {
   /** When false, the exit animation runs, then children unmount. */
   show: boolean;
-  className?: string;
+  className?: ClassString;
   children: React.ReactNode;
 }
 

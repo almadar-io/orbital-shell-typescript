@@ -17,6 +17,7 @@ import { useEventBus } from '../../../core';
 import { useEntitySchemaOptional } from '../../../providers/EntitySchemaContext';
 import { RenderSlotProvider } from '../../../providers/RenderSlotContext';
 import type { UiError } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 export interface ModalSlotProps {
   /** Content to display in the modal */
@@ -26,7 +27,7 @@ export interface ModalSlotProps {
   /** Modal size */
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */

@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/mac-classic.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/mac-classic.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="mac-classic-light"] {
@@ -119,6 +119,9 @@
     --font-family-display: "Silkscreen", "VT323", monospace;
     --font-family-body: var(--font-family);
     --font-family-mono: "VT323", ui-monospace, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/silkscreen/Silkscreen-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf;
     --heading-weight: 400;
     --heading-transform: none;
     --heading-tracking: 0.02em;
@@ -345,6 +348,9 @@
     --font-family-display: "Silkscreen", "VT323", monospace;
     --font-family-body: var(--font-family);
     --font-family-mono: "VT323", ui-monospace, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/silkscreen/Silkscreen-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf;
     --heading-weight: 400;
     --heading-transform: none;
     --heading-tracking: 0.02em;

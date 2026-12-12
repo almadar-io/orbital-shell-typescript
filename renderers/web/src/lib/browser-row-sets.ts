@@ -6,7 +6,7 @@
  */
 import type { OrbitalSchema, PersistenceAdapter, RowQueryPage, RowSetRef } from '@almadar/core';
 import { localStorePersistence, nativeMemoryPersistence, openLocalKernel, resolveLocalRows } from '../runtime';
-import type { KernelEngine } from '../kernel/engine.js';
+import { KernelEngine } from '../kernel/engine.js';
 import { type KernelEngineValue } from '../providers/KernelEngineContext';
 
 export interface BrowserRowSets {
@@ -23,7 +23,7 @@ export function browserRowSets(
   let disposed = false;
   const open = (): Promise<KernelEngine> => {
     opened ??= engine.loadModule().then((kernel) => {
-      const kernelEngine = openLocalKernel({ kernel, schema, persistence: localStorePersistence(schema, store, nativeMemoryPersistence(kernel)) });
+      const kernelEngine = openLocalKernel({ kernel, schema, persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)) });
       if (disposed) kernelEngine.dispose();
       return kernelEngine;
     });

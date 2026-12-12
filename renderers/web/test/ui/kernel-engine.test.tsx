@@ -5,12 +5,14 @@ import React from 'react';
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { OrbitalSchema } from '@almadar/core';
-import type { EventTransport, EventTransportRegisterResult } from '../../src';
+import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type LegReply } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
 import { useCircuitKernel } from '../../src/hooks/circuit/useCircuitKernel';
+import { usePortNavigation } from '../../src/hooks/usePortNavigation';
 import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
+import { usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import { useEntityBindingSource } from '../../src/hooks/circuit/useEntityBindingSource';
-import type { FrameScheduler } from '../../src/lib/kernel-frames';
+import type { KernelClock } from '../../src/lib/kernel-frames';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import { KernelEngineProvider, KernelLoaderMissingError, useKernelEngine } from '../../src/providers/KernelEngineContext';
 import { resolveRenderBindingMarkers } from '../../src/lib/resolve-render-bindings';
@@ -24,7 +26,7 @@ import { circuitReady } from '../../src/test-support/circuit';
 
 const describeKernel = KERNEL_AVAILABLE ? describe : describe.skip;
 
-type Dispatch = 'client' | 'optimistic' | 'server';
+type Dispatch = 'client' | 'server';
 
 const driverTrait = (name: string, bump: unknown[], dispatch: Dispatch | undefined): OrbitalSchema['orbitals'][number]['traits'][number] => ({
   name,
@@ -52,12 +54,13 @@ const orbitals = (persistence: 'runtime' | 'persistent', bump: unknown[], traits
 class Server implements EventTransport {
   readonly sent: EventRequest[] = [];
   constructor(private readonly answer: EventResponse | Error) {}
-  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, carriesCircuitState: false }); }
+  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, answer: registeredInProcess(false) }); }
   unregister(): Promise<void> { return Promise.resolve(); }
   send(_orbital: string, request: EventRequest): Promise<EventResponse> {
     this.sent.push(request);
     return this.answer instanceof Error ? Promise.reject(this.answer) : Promise.resolve(this.answer);
   }
+  post(orbital: string, request: EventRequest): Promise<LegReply> { return replyOf(this.send(orbital, request)); }
 }
 
 const persistBump = [['set', '@entity.score', 5], ['persist', 'create', 'Board', { score: 5 }]];
@@ -78,25 +81,59 @@ describe('KernelEngineProvider', () => {
     const loader = vi.fn(() => KERNEL_ENGINE.loadModule());
     const wrapper = ({ children }: { children: React.ReactNode }) => <KernelEngineProvider loader={loader}>{children}</KernelEngineProvider>;
     const { result } = renderHook(() => useKernelEngine(), { wrapper });
+    await waitFor(() => expect(result.current).not.toBeNull());
     await result.current?.loadModule();
     await result.current?.loadModule();
     expect(loader).toHaveBeenCalledTimes(1);
   });
+
+  it('renders its children only once the kernel it loads is installed, since render reads the evaluator', async () => {
+    let resolve: (module: KernelModule) => void = () => undefined;
+    const loader = vi.fn(() => new Promise<KernelModule>((done) => { resolve = done; }));
+    const render = vi.fn(() => kernelEvaluator());
+    const wrapper = ({ children }: { children: React.ReactNode }) => <KernelEngineProvider loader={loader} opening="opening">{children}</KernelEngineProvider>;
+    const { result } = renderHook(() => render(), { wrapper });
+    expect(render).not.toHaveBeenCalled();
+    expect(loader).toHaveBeenCalledTimes(1);
+    const module = await KERNEL_ENGINE.loadModule();
+    await act(async () => { resolve(module); });
+    await waitFor(() => expect(result.current).toBe(kernelEvaluator()));
+  });
+
+  it('control: a loader that fails is thrown to the nearest error boundary, never rendered past', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failure = new Error('no kernel module');
+    const loader = vi.fn(() => Promise.reject(failure));
+    const caught = vi.fn();
+    class Boundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+      state = { failed: false };
+      static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+      componentDidCatch(error: Error): void { caught(error); }
+      render(): React.ReactNode { return this.state.failed ? null : this.props.children; }
+    }
+    const child = vi.fn(() => null);
+    const wrapper = ({ children }: { children: React.ReactNode }) => <Boundary><KernelEngineProvider loader={loader}>{children}</KernelEngineProvider></Boundary>;
+    renderHook(() => child(), { wrapper });
+    await waitFor(() => expect(caught).toHaveBeenCalledWith(failure));
+    expect(child).not.toHaveBeenCalled();
+    quiet.mockRestore();
+  });
 });
 
 describeKernel('an isolated kernel engine (a guest\'s own instance, G-ORBITAL-WASM-009)', () => {
-  const provided = () => {
+  const provided = async () => {
     const loader = vi.fn(() => KERNEL_ENGINE.loadModule());
     const gpu = vi.fn((module: KernelModule) => new module.GpuHost());
     const wrapper = ({ children }: { children: React.ReactNode }) => <KernelEngineProvider loader={loader} gpu={gpu}>{children}</KernelEngineProvider>;
     const { result } = renderHook(() => useKernelEngine(), { wrapper });
+    await waitFor(() => expect(result.current).not.toBeNull());
     const engine = result.current;
     if (engine === null) throw new Error('the provider supplies an engine');
     return { engine, loader, gpu };
   };
 
   it('loads a new instance of the module, its own memory, and loads the parent once', async () => {
-    const { engine, loader } = provided();
+    const { engine, loader } = await provided();
     const parent = await engine.loadModule();
     const isolated = engine.isolated();
     const own = await isolated.loadModule();
@@ -108,7 +145,7 @@ describeKernel('an isolated kernel engine (a guest\'s own instance, G-ORBITAL-WA
   });
 
   it('leaves the evaluator every render reads on the parent\'s instance', async () => {
-    const { engine } = provided();
+    const { engine } = await provided();
     await engine.loadModule();
     const evaluator = kernelEvaluator();
     await engine.isolated().loadModule();
@@ -116,7 +153,7 @@ describeKernel('an isolated kernel engine (a guest\'s own instance, G-ORBITAL-WA
   });
 
   it('makes its GPU answerer from its own module, as its kernels install only their own', async () => {
-    const { engine, gpu } = provided();
+    const { engine, gpu } = await provided();
     const isolated = engine.isolated();
     const own = await isolated.loadModule();
     isolated.gpu?.();
@@ -127,7 +164,7 @@ describeKernel('an isolated kernel engine (a guest\'s own instance, G-ORBITAL-WA
   });
 
   it('runs a circuit on the isolated instance', async () => {
-    const { engine } = provided();
+    const { engine } = await provided();
     const isolated = engine.isolated();
     const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', [['set', '@entity.score', 1]]), engine: isolated }));
     await circuitReady(result);
@@ -227,12 +264,13 @@ describeKernel('useCircuitKernel on the kernel engine', () => {
     expect(server.sent[0]?.traits).toBeUndefined();
   });
 
-  it('control: a stateless host is posted nothing for a dispatch that delegated nothing', async () => {
+  it('a host that keeps no browser copy is still posted the event of a server trait (P-071: the browser steps no server trait)', async () => {
     const server = new Server({ success: true, transitioned: true, states: {}, emittedEvents: [] });
-    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('persistent', []), transport: server, carriesCircuitState: true, engine: KERNEL_ENGINE }));
+    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('persistent', []), transport: server, registered: registeredInProcess(true), engine: KERNEL_ENGINE }));
     await circuitReady(result);
     await act(async () => { await result.current.kernel.dispatch({ event: 'INIT', targetTrait: 'Driver' }); });
-    expect(server.sent).toHaveLength(0);
+    expect(server.sent).toHaveLength(1);
+    expect(server.sent[0]?.traits).toBeUndefined();
   });
 
   it('a mount posts one leg for all the seeds of an orbital', async () => {
@@ -255,8 +293,8 @@ describeKernel('useCircuitKernel on the kernel engine', () => {
   });
 
   it('hands the observer every executed hop of a dispatch', async () => {
-    const hops: Array<{ traitName: string; from: string; to: string; event: string }> = [];
-    const observer = { onTransition: (trace: { traitName: string; from: string; to: string; event: string }) => { hops.push({ traitName: trace.traitName, from: trace.from, to: trace.to, event: trace.event }); } };
+    const hops: Array<{ traitName: string; from: string; to: string; event?: string }> = [];
+    const observer = { onTransition: (trace: { traitName: string; from: string; to: string; event?: string }) => { hops.push({ traitName: trace.traitName, from: trace.from, to: trace.to, event: trace.event }); } };
     const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', [['set', '@entity.score', 5]]), observer, engine: KERNEL_ENGINE }));
     await circuitReady(result);
     await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }); });
@@ -264,34 +302,13 @@ describeKernel('useCircuitKernel on the kernel engine', () => {
   });
 
   it('control: a rejected dispatch leaves the observer silent', async () => {
-    const hops: string[] = [];
-    const observer = { onTransition: (trace: { event: string }) => { hops.push(trace.event); } };
+    const hops: Array<string | undefined> = [];
+    const observer = { onTransition: (trace: { event?: string }) => { hops.push(trace.event); } };
     const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', []), observer, engine: KERNEL_ENGINE }));
     await circuitReady(result);
     await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }).catch(() => undefined); });
     await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }).catch(() => undefined); });
     expect(hops.filter((e) => e === 'BUMP')).toHaveLength(1);
-  });
-
-  it('rolls an optimistic dispatch back when the server rejects it', async () => {
-    const server = new Server({ success: false, transitioned: false, states: {}, emittedEvents: [], error: 'no' });
-    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', persistBump, ['Driver'], 'optimistic'), transport: server, engine: KERNEL_ENGINE }));
-    await circuitReady(result);
-    await act(async () => { await result.current.kernel.dispatch({ event: 'INIT', targetTrait: 'Driver' }); });
-    const outcome = await act(async () => result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }));
-    expect(outcome.mode).toBe('runtimeOptimistic');
-    expect(outcome.response.success).toBe(false);
-    expect(result.current.store.states.getState('Driver')?.currentState).toBe('idle');
-    expect(result.current.engine?.traitState('Driver')).toBe('idle');
-  });
-
-  it('rolls back and rejects when the transport fails', async () => {
-    const server = new Server(new Error('offline'));
-    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', persistBump, ['Driver'], 'optimistic'), transport: server, carriesCircuitState: true, engine: KERNEL_ENGINE }));
-    await circuitReady(result);
-    await act(async () => { await result.current.kernel.dispatch({ event: 'INIT', targetTrait: 'Driver' }); });
-    await expect(result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' })).rejects.toThrow('offline');
-    expect(result.current.store.states.getState('Driver')?.currentState).toBe('idle');
   });
 
   it('reports a dispatch to a trait the program does not declare', async () => {
@@ -312,20 +329,36 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
     };
   }
 
-  function clock(): { schedule: FrameScheduler; step: (nowMs: number) => Promise<void>; pending: () => number } {
-    let callback: ((nowMs: number) => void) | undefined;
+  /** The page clock as a test drives it: `step` moves now and fires the wake the kernel asked for once it is due. */
+  function clock(): { clock: KernelClock; step: (nowMs: number) => Promise<void>; pending: () => number } {
+    let now = 0;
+    let wake: { at: number; fire: () => void } | undefined;
     return {
-      schedule: (cb) => { callback = cb; return () => { callback = undefined; }; },
-      step: async (nowMs) => { const cb = callback; callback = undefined; await act(async () => { cb?.(nowMs); }); },
-      pending: () => (callback === undefined ? 0 : 1),
+      clock: {
+        now: () => now,
+        wakeAfter: (inMs, fire) => {
+          const held = { at: now + inMs, fire };
+          wake = held;
+          return () => { if (wake === held) wake = undefined; };
+        },
+      },
+      step: async (nowMs) => {
+        now = nowMs;
+        const due = wake;
+        if (due === undefined || due.at > nowMs) return;
+        wake = undefined;
+        await act(async () => { due.fire(); });
+      },
+      pending: () => (wake === undefined ? 0 : 1),
     };
   }
 
   const mountWith = (frames: ReturnType<typeof clock>) => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()} scheduleFrame={frames.schedule}>{children}</KernelEngineProvider>
+      <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()} clock={frames.clock}>{children}</KernelEngineProvider>
     );
-    return renderHook(() => useTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbitals('runtime', []), routePath: '/' }), { wrapper });
+    const orbs = orbitals('runtime', []);
+    return renderHook(() => usePortedTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbs }, { path: '/' }), { wrapper });
   };
 
   it('runs a declared tick from the kernel frame and shows its row to the binding source', async () => {
@@ -396,15 +429,37 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
 
   const mountPage = (frames: ReturnType<typeof clock>, route: '/' | '/both', withInit = true) => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()} scheduleFrame={frames.schedule}>{children}</KernelEngineProvider>
+      <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()} clock={frames.clock}>{children}</KernelEngineProvider>
     );
     const orbs = rivalOrbitals(withInit);
-    return renderHook(() => useTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbs, routePath: route }), { wrapper });
+    return renderHook(() => usePortedTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbs }, { path: route }), { wrapper });
   };
 
   const settle = async (frames: ReturnType<typeof clock>): Promise<void> => {
     for (let i = 0; i < 500 && frames.pending() === 0; i++) await act(async () => { await Promise.resolve(); });
   };
+
+  it('opens the page the address names when the browser goes back, posting a location', async () => {
+    const frames = clock();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()} clock={frames.clock}>{children}</KernelEngineProvider>
+    );
+    const orbs = rivalOrbitals();
+    let address = '/';
+    const { result } = renderHook(() => {
+      const nav = usePortNavigation({ program: orbs, path: '/', credential: 'absent', readAddress: () => address });
+      const machine = useTraitStateMachine(stubSlots(), {
+        stamp: TEST_STAMP, orbitals: orbs, onClient: nav.onClient,
+        ...(nav.shown !== null ? { page: nav.shown.page.page, routePath: nav.shown.page.path, initPayload: nav.shown.page.params, opened: nav.shown.opened } : { routePath: '/' }),
+      });
+      return { nav, machine };
+    }, { wrapper });
+    await waitFor(() => expect(result.current.nav.shown?.page.path).toBe('/'));
+    address = '/both';
+    await act(async () => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    await waitFor(() => expect(result.current.nav.shown?.page.path).toBe('/both'));
+    expect(result.current.nav.shown?.page.history).toBe('keep');
+  });
 
   it('a frame before any mount seed ticks no unmounted trait', async () => {
     const frames = clock();
@@ -427,17 +482,24 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
   });
 
   it('an unmounted trait stops ticking', async () => {
-    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: rivalOrbitals(), route: '/both', engine: KERNEL_ENGINE }));
+    const frames = clock();
+    const engine = { ...KERNEL_ENGINE, clock: frames.clock };
+    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: rivalOrbitals(), route: '/both', engine }));
     await circuitReady(result);
     const client = result.current.engine!;
     await client.enter(undefined, 'page', ['Driver', 'Rival']);
     await result.current.kernel.dispatch({ event: 'INIT', targetTrait: 'Driver' });
-    await client.frame(0);
-    await client.frame(1000);
+    const stop = client.startFrames(() => undefined);
+    await settle(frames);
+    await frames.step(0);
+    await settle(frames);
+    await frames.step(1000);
     expect(result.current.store.frames.get('Driver')?.score).toBe(101);
     await client.enter(undefined, 'page', ['Driver']);
-    await client.frame(2000);
+    await settle(frames);
+    await frames.step(2000);
     expect(result.current.store.frames.get('Driver')?.score).toBe(102);
+    stop();
   });
 
   it('reads @state from the kernel', async () => {
@@ -477,7 +539,7 @@ describeKernel('kernel engine parity', () => {
         name: 'O', pages: [{ name: 'Home', path: '/', traits: [{ ref: 'T' }] }],
         entity: { name: 'E', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
         traits: [{
-          name: 'T', linkedEntity: 'E',
+          name: 'T', linkedEntity: 'E', dispatch: 'client',
           config: { hint: { type: 'string' } },
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }], events: [],
@@ -532,11 +594,11 @@ describeKernel('kernel engine parity', () => {
         entity: { name: 'S', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
         traits: [
           {
-            name: 'Play', linkedEntity: 'S',
+            name: 'Play', linkedEntity: 'S', dispatch: 'client',
             stateMachine: { states: [{ name: 'on', isInitial: true }], events: [], transitions: [{ from: 'on', to: 'on', event: 'UP', effects: [['emit', 'TURN', { dir: 'up' }]] }] },
           },
           {
-            name: 'Mechanic', linkedEntity: 'S',
+            name: 'Mechanic', linkedEntity: 'S', dispatch: 'client',
             listens: [{ event: 'Play.TURN', triggers: 'STEER' }],
             stateMachine: { states: [{ name: 'on', isInitial: true }], events: [], transitions: [{ from: 'on', to: 'on', event: 'STEER', effects: [['set', '@entity.dir', '@payload.dir']] }] },
           },

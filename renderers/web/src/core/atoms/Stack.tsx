@@ -6,7 +6,7 @@
  * Includes convenience exports VStack and HStack for common use cases.
  */
 import React from "react";
-import type { A11yProps, EventKey, EventPayload } from "@almadar/core";
+import type { A11yProps, EventKey, EventPayload, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { useEventBus } from "../hooks/useEventBus";
 import { domPassthrough } from "../lib/domPassthrough";
@@ -41,7 +41,7 @@ export interface StackProps extends Omit<React.AriaAttributes, keyof A11yProps>,
   /** Fill available space (flex: 1) */
   flex?: boolean;
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Inline styles */
   style?: React.CSSProperties;
   /** Children elements */

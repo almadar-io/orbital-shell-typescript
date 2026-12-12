@@ -27,7 +27,7 @@ function app(path: string): OrbitalSchema {
       entity: { name: 'ConnectState', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
         name: 'Callback',
-        linkedEntity: 'ConnectState',
+        linkedEntity: 'ConnectState', dispatch: 'client',
         stateMachine: {
           states: [{ name: 'idle', isInitial: true }],
           events: [],

@@ -1,4 +1,4 @@
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { Icon } from "./Icon";
 import { cn } from "../lib/cn";
@@ -14,10 +14,10 @@ export type TrendIndicatorSize = "sm" | "md" | "lg";
  */
 export interface TrendIndicatorProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Numeric value to display (e.g., 12.5 for +12.5%) */
   value?: number;
-  /** Override automatic direction detection (positive=up, negative=down, zero=flat) */
+  /** The direction the program states; without it nothing renders */
   direction?: TrendDirection;
   /** Show the formatted value text next to the arrow */
   showValue?: boolean;
@@ -34,12 +34,6 @@ const sizeStyles: Record<TrendIndicatorSize, { icon: string; text: string }> = {
   md: { icon: "w-4 h-4", text: "text-sm" },
   lg: { icon: "w-5 h-5", text: "text-base" },
 };
-
-function resolveDirection(value: number | undefined, direction: TrendDirection | undefined): TrendDirection {
-  if (direction) return direction;
-  if (value === undefined || value === 0) return "flat";
-  return value > 0 ? "up" : "down";
-}
 
 function resolveColor(dir: TrendDirection, invert: boolean): string {
   if (dir === "flat") return "text-muted-foreground";
@@ -70,13 +64,12 @@ export const TrendIndicator = React.forwardRef<HTMLSpanElement, TrendIndicatorPr
   ) => {
     const { t } = useTranslate();
     const formatLocale = useFormatLocale();
-    // No trend data and no explicit direction — render nothing rather than
-    // a fabricated flat "→" (same contract as Badge's empty render). Unset
-    // bindings can arrive as null or "" depending on the path, so only a
-    // finite number counts as data.
+    // No stated direction — render nothing rather than a fabricated flat "→"
+    // (same contract as Badge's empty render). Unset bindings can arrive as
+    // null or "" depending on the path, so only a finite number counts as a value.
     const hasValue = typeof value === "number" && Number.isFinite(value);
-    if (!hasValue && !direction) return null;
-    const dir = resolveDirection(hasValue ? value : undefined, direction);
+    if (!direction) return null;
+    const dir = direction;
     const colorClass = resolveColor(dir, invert);
     const iconName = iconNameMap[dir];
     const styles = sizeStyles[size];

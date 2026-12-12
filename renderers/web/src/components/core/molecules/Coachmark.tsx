@@ -8,7 +8,7 @@
  * menu, a canvas node — resolved from a ref, a CSS selector, or a DOMRect.
  * Portals into the shared portal root so it escapes the canvas/preview transform contexts.
  */
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, ClassString } from "@almadar/core";
 import React, { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
@@ -50,7 +50,7 @@ export interface CoachmarkProps extends A11yProps {
    * user behind a dimmed backdrop. Default false: a missing anchor hides the card.
    */
   fallbackCentered?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 const GAP = 10;

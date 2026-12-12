@@ -17,7 +17,7 @@
  */
 
 import React, { lazy, Suspense } from 'react';
-import type { EventEmit, A11yProps } from '@almadar/core';
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { Box } from '../../../core';
 import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
@@ -88,7 +88,7 @@ export interface MapViewProps extends A11yProps {
   /** Whether to show a pin at the clicked location */
   showClickedPin?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Show attribution (default true) */
   showAttribution?: boolean;
 }

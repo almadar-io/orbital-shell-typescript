@@ -389,3 +389,26 @@ orbital O {
         (bracket_tag key: (identifier) value: (identifier))
         (bracket_tag key: (identifier) value: (identifier))
         (bracket_tag key: (identifier) value: (sexpr (identifier) (string)))))))
+
+==================
+Uses declaration
+==================
+
+orbital O {
+  uses Lib from "std/lib"
+  entity E { id : string! }
+}
+
+---
+
+(source_file
+  (orbital
+    name: (identifier)
+    (use_decl
+      alias: (identifier)
+      path: (string))
+    (entity
+      name: (identifier)
+      (entity_field
+        name: (identifier)
+        type: (type_expr (type_atom (identifier)))))))

@@ -146,6 +146,8 @@ export function toPatternEntry(
       ...(prop.requiredFields && prop.requiredFields.length > 0 ? { requiredFields: prop.requiredFields } : {}),
       ...(prop.emitPayloadSchema ? { emitPayloadSchema: prop.emitPayloadSchema } : {}),
       ...(prop.listenPayloadSchema ? { listenPayloadSchema: prop.listenPayloadSchema } : {}),
+      ...(prop.emitPayloadOpen ? { emitPayloadOpen: true } : {}),
+      ...(prop.listenPayloadOpen ? { listenPayloadOpen: true } : {}),
       ...(prop.callbackArgs ? { callbackArgs: prop.callbackArgs } : {}),
       ...(prop.renderCallback ? { renderCallback: true } : {}),
       ...(prop.nonEmittable ? { nonEmittable: true } : {}),
@@ -388,6 +390,7 @@ export function syncToRegistry(
   components: ParsedComponent[],
   dryRun: boolean = false,
   pruneOrphans: boolean = false,
+  drift: string[] | null = null,
 ): SyncReport {
   const registryPath = path.join(PATTERNS_DIR, "patterns-registry.json");
   const mappingPath = path.join(PATTERNS_DIR, "component-mapping.json");
@@ -582,6 +585,16 @@ export function syncToRegistry(
         contracts.contracts[alias] = { ...contracts.contracts[source] };
       }
     }
+  }
+
+  if (drift) {
+    const stamp = (file: { exportedAt: string }): string => JSON.stringify({ ...file, exportedAt: "" }, null, 2);
+    const committed: Array<[string, string, string]> = [
+      [registryPath, stamp(registry), stamp(readJSON<RegistryFile>(registryPath, registry))],
+      [mappingPath, stamp(mapping), stamp(readJSON<MappingFile>(mappingPath, mapping))],
+      [contractsPath, stamp(contracts), stamp(readJSON<ContractFile>(contractsPath, contracts))],
+    ];
+    for (const [file, fresh, onDisk] of committed) if (fresh !== onDisk) drift.push(file);
   }
 
   // Write files (unless dry run)

@@ -7,7 +7,7 @@
  * Composes DayCell and TimeSlotCell atoms into a 7-day grid.
  */
 import React, { useMemo, useCallback, useEffect, useRef, useState } from "react";
-import type { EventEmit, EventPayload, EntityRow, EntityWith, A11yProps } from "@almadar/core";
+import type { EventEmit, EventPayload, EntityRow, EntityWith, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
 import type { SurfaceMode } from '@almadar/core';
@@ -56,7 +56,7 @@ export interface CalendarGridProps extends A11yProps {
    *  @entityRow event */
   onEventClick?: (event: EntityRow) => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Content surface: `auto` paints the theme's surface behind this block unless it already sits on one (a card, dialog or another block); `none` opts out. */
   surface?: SurfaceMode;
   /** Event emitted on long-press of a time slot: UI:{longPressEvent} with { date, time, ...longPressPayload } */

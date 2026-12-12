@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { EntityRow, EventPayload, SExpr } from '@almadar/core';
-import { rowActionPayload, type RowConditionalAction } from '../../src/lib/row-action-when';
+import { rowActionPayload, RowActionPayloadError, type RowConditionalAction } from '../../src/lib/row-action-when';
 
 type Act = RowConditionalAction & { readonly event: string };
 const act = (a: Act): Act => a;
@@ -39,9 +39,9 @@ describe('rowActionPayload', () => {
     expect(rowActionPayload(act({ event: 'PROMOTE', payload }), row, viewer)).toEqual({ id: 't-7', row, entryId: 't-7' });
   });
 
-  it('control: a malformed payload falls back to { id, row } (never drops the row)', () => {
+  it('a malformed payload is refused with the kernel\'s reason, never sent as an undeclared { id, row }', () => {
     const payload: SExpr = ['not-a-lambda'];
-    expect(rowActionPayload(act({ event: 'X', payload }), row, viewer)).toEqual({ id: 't-7', row });
+    expect(() => rowActionPayload(act({ event: 'X', payload }), row, viewer)).toThrow(RowActionPayloadError);
   });
 
   it('a declared key wins over the defaults (explicit beats implicit)', () => {

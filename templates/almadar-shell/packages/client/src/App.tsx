@@ -12,8 +12,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { OrbitalSchema } from '@almadar/core';
-import { createHttpTransport, deriveCarriesCircuitState, FetchSchemaLoader } from '@almadar/shell-runtime';
+import { createHttpTransport, FetchSchemaLoader, registeredInProcess } from '@almadar/shell-runtime';
 import { KernelEngineProvider, type KernelEngineHost } from '@almadar/shell-web/providers';
+import { kernelRefusalOf } from '@almadar/shell-web';
 import { OrbPreview } from '@almadar/shell-web/runtime';
 import type { ClientManifest } from '@almadar/core';
 import { hostSignIn } from '@almadar/shell-web/auth/react';
@@ -24,6 +25,7 @@ import Login from './features/auth/components/Login';
 import { loadKernel } from './kernel-host';
 import { Canvas3D, SceneCanvas } from '@almadar/kernel/client';
 import { APP_ROOT } from './app-root';
+import { INITIAL_VIEWER_EPOCH, nextViewerEpoch } from './viewer-epoch';
 import { LocaleRoot } from './locale';
 import { ThemeProvider } from '@almadar/shell-web/core';
 
@@ -46,22 +48,26 @@ function KernelApp({ programPath }: { programPath: string }): React.ReactElement
   const signInAsk = useMemo(() => (auth === null ? undefined : hostSignIn(auth)), [auth]);
   const location = useLocation();
   const navigate = useNavigate();
-  const accessToken = useCallback(async (): Promise<string | undefined> => (auth ? auth.idToken() : undefined), [auth]);
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  // Read through a ref so the transport stays one object while the saved session is restored beside the booting program.
+  const accessToken = useCallback(async (): Promise<string | undefined> => (authRef.current ? authRef.current.idToken() : undefined), []);
+  const viewer = useRef(INITIAL_VIEWER_EPOCH);
+  viewer.current = nextViewerEpoch(viewer.current, authority, user?.uid);
   const apiBase = program === undefined ? undefined : serverBase(program);
   useEffect(() => (apiBase === undefined ? undefined : registerHostPushSubscribe(webPushSubscribe(apiBase))), [apiBase]);
-  const http = useMemo(() => createHttpTransport({ serverUrl: `${apiBase ?? ''}/api/orbitals`, getAccessToken: accessToken }), [apiBase, accessToken]);
+  const http = useMemo(() => createHttpTransport({ serverUrl: `${apiBase ?? ''}/api/orbitals`, refusalOf: kernelRefusalOf, getAccessToken: accessToken }), [apiBase, accessToken]);
   // The server booted with this program and serves no `/register`: a route that replaced the app's program would be a hole, so the client reports it registered.
   const transport = useMemo(
-    () => ({ ...http, register: async () => ({ success: true, carriesCircuitState: deriveCarriesCircuitState('stateless') }), unregister: async () => undefined }),
+    () => ({ ...http, register: async () => ({ success: true, answer: registeredInProcess(true) }), unregister: async () => undefined }),
     [http],
   );
   if (failure) throw failure;
   if (!program) return null;
-  // Until the saved session is restored the viewer is unknown: a page mounted then would ask the server as anonymous.
-  if (!SERVERLESS && authority === 'pending') return null;
+  // The program mounts while the saved session is restored: the kernel holds every page that is not public until the credential is told (EXEC-ENDPOINT-3).
   return (
     <OrbPreview
-      key={user?.uid ?? 'anonymous'}
+      key={viewer.current.epoch}
       schema={program}
       {...(SERVERLESS ? {} : { transport })}
       lazyLoader={lazyLoader}

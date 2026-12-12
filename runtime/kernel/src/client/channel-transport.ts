@@ -5,13 +5,22 @@
  * channel is two functions, so any postMessage-style port fits behind it.
  */
 import type { EmittedEvent, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
-import type { EventTransport, HostDispatchListener, PushTarget } from './EventTransport.js';
+import { SESSION_ENDED } from '@almadar/core/kernel-wire';
+import { SessionEndedError, TransportStatusError } from './EventTransport.js';
+import type { EventTransport, LegReply, PushTarget, RefusalReader } from './EventTransport.js';
+
+/** A refusal the host's transport threw, carried across the channel with its status and code. */
+export interface ChannelRefusal {
+  status: number;
+  code?: string;
+  error: string;
+}
 
 export type ChannelMessage =
   | { almadarChannel: 'register'; id: number; schemaName: string }
   | { almadarChannel: 'registered'; id: number; held: boolean }
   | { almadarChannel: 'send'; id: number; orbitalName: string; request: EventRequest }
-  | { almadarChannel: 'reply'; id: number; response: EventResponse }
+  | { almadarChannel: 'reply'; id: number; response: EventResponse; refusal?: ChannelRefusal }
   | { almadarChannel: 'push'; emitted: EmittedEvent; target: PushTarget }
   | { almadarChannel: 'dispatched'; orbitalName: string; request: EventRequest; response: EventResponse };
 
@@ -25,12 +34,14 @@ export interface TransportChannel {
 const CLOSED = 'The host closed the channel before answering';
 
 export interface ChannelTransportOptions {
+  /** The kernel's reading of a refusal the host's transport threw; the view only raises what it reads. */
+  refusalOf: RefusalReader;
   /** The host on the other end keeps the program's browser-stored entities (see `EventTransport.hostsBrowserStore`). */
   hostsBrowserStore?: boolean;
 }
 
 /** The view half: an EventTransport whose program lives on the other end of the channel. */
-export function createChannelTransport(channel: TransportChannel, options: ChannelTransportOptions = {}): EventTransport {
+export function createChannelTransport(channel: TransportChannel, options: ChannelTransportOptions): EventTransport {
   let next = 1;
   const pending = new Map<number, (message: ChannelMessage) => void>();
   channel.onMessage((message) => {
@@ -69,7 +80,8 @@ export function createChannelTransport(channel: TransportChannel, options: Chann
     async register(schema: OrbitalSchema) {
       const reply = await request((id) => ({ almadarChannel: 'register', id, schemaName: schema.name }));
       const held = reply.almadarChannel === 'registered' && reply.held;
-      return { success: held, carriesCircuitState: false };
+      // The worker holds the program's circuit state, so it declares the stateful topology.
+      return { success: held, answer: { kind: 'answered', status: 200, body: JSON.stringify({ success: held, topology: 'stateful' }) } };
     },
     async unregister() {
       pending.clear();
@@ -79,19 +91,47 @@ export function createChannelTransport(channel: TransportChannel, options: Chann
       if (reply.almadarChannel !== 'reply') {
         return { success: false, transitioned: false, states: {}, emittedEvents: [], error: 'The host answered out of protocol' };
       }
+      if (reply.refusal !== undefined) throw rebuildRefusal(reply.refusal, options.refusalOf);
       return reply.response;
     },
-    subscribe(onPush) {
-      return channel.onMessage((message) => {
-        if (message.almadarChannel === 'push') onPush(message.emitted, message.target);
-      });
+    async post(orbitalName, req): Promise<LegReply> {
+      const reply = await request((id) => ({ almadarChannel: 'send', id, orbitalName, request: req }));
+      if (reply.almadarChannel !== 'reply') {
+        return { kind: 'answered', status: 200, body: JSON.stringify({ success: false, transitioned: false, states: {}, emittedEvents: [], error: 'The host answered out of protocol' }) };
+      }
+      if (reply.refusal !== undefined) return { kind: 'answered', status: reply.refusal.status, body: refusalBody(reply.refusal) };
+      return { kind: 'answered', status: 200, body: JSON.stringify(reply.response) };
     },
-    subscribeHostDispatches(onDispatch: HostDispatchListener) {
-      return channel.onMessage((message) => {
-        if (message.almadarChannel === 'dispatched') onDispatch(message.orbitalName, message.request, message.response);
+    openFeed(_since, _params, sink) {
+      const stop = channel.onMessage((message) => {
+        if (message.almadarChannel === 'push') {
+          sink.frame(undefined, JSON.stringify({ type: 'bus', event: message.emitted.event, payload: message.emitted.payload, source: message.emitted.source, target: message.target }));
+        } else if (message.almadarChannel === 'dispatched') {
+          sink.frame(undefined, JSON.stringify({ type: 'dispatch', orbitalName: message.orbitalName, request: message.request, response: message.response }));
+        }
       });
+      sink.opened();
+      return stop;
     },
   };
+}
+
+function refusalBody(refusal: ChannelRefusal): string {
+  return JSON.stringify({ error: refusal.error, ...(refusal.code !== undefined ? { code: refusal.code } : {}) });
+}
+
+function rebuildRefusal(refusal: ChannelRefusal, refusalOf: RefusalReader): Error {
+  const read = refusalOf(refusal.status, refusalBody(refusal));
+  if (read.ended !== undefined) return new SessionEndedError(read.ended);
+  return new TransportStatusError(refusal.status, refusalBody(refusal));
+}
+
+function refusalOf(err: Error): ChannelRefusal | undefined {
+  if (err instanceof SessionEndedError) return { status: SESSION_ENDED.status, code: SESSION_ENDED.code, error: err.message };
+  if (err instanceof TransportStatusError) {
+    return { status: err.status, ...(err.refusal?.code !== undefined ? { code: err.refusal.code } : {}), error: err.refusal?.error ?? err.bodyText };
+  }
+  return undefined;
 }
 
 export interface ServedChannel {
@@ -112,12 +152,15 @@ export function serveChannel(channel: TransportChannel, transport: EventTranspor
     if (message.almadarChannel !== 'send') return;
     transport.send(message.orbitalName, message.request).then(
       (response) => channel.post({ almadarChannel: 'reply', id: message.id, response }),
-      (err: Error) =>
+      (err: Error) => {
+        const refusal = refusalOf(err);
         channel.post({
           almadarChannel: 'reply',
           id: message.id,
           response: { success: false, transitioned: false, states: {}, emittedEvents: [], error: err.message },
-        }),
+          ...(refusal !== undefined ? { refusal } : {}),
+        });
+      },
     );
   });
   return {

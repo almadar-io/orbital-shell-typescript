@@ -1,0 +1,42 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/core"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/runtime/kernel"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/hosts/node"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/tooling/eslint"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/tooling/syntax"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/renderers/web"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/templates/almadar-shell"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/templates/almadar-shell/packages/server"
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: "/templates/almadar-shell/packages/shared"
+    schedule:
+      interval: weekly

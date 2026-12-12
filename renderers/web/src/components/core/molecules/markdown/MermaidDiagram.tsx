@@ -31,6 +31,7 @@ import { CodeBlock } from './CodeBlock';
 import { mermaidRepairCandidates } from './mermaidSource';
 import { useScopedMode } from '../../../../core';
 import { useCanvasTheme } from '../../../../hooks/useCanvasTheme';
+import { useScrollRegionStop } from '../../../../hooks/useScrollRegionStop';
 import { mermaidThemeVariables } from '../../../../lib/mermaidTheme';
 import { useTranslate } from '../../../../core';
 import { cn } from '../../../../core';
@@ -38,6 +39,7 @@ import { Button } from '../../../../core';
 import { HStack } from '../../../../core';
 import { Modal } from '../Modal';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import type { ClassString } from '@almadar/core';
 
 const log = createLogger('almadar:ui:mermaid-diagram');
 
@@ -45,7 +47,7 @@ export interface MermaidDiagramProps {
   /** Mermaid diagram source (the fenced ```mermaid block body) */
   code: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 type MermaidApi = typeof import('mermaid').default;
@@ -75,6 +77,7 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
     const [zoom, setZoom] = useState(1);
     const reactId = useId();
     const { theme: canvasTheme, version: themeVersion } = useCanvasTheme(containerRef);
+    const containerStop = useScrollRegionStop(containerRef);
 
     useEffect(() => {
       if (canvasTheme === null) return;
@@ -141,7 +144,7 @@ export const MermaidDiagram = React.memo<MermaidDiagramProps>(
           onClick={drawn !== null ? () => { setZoom(1); setFull(true); } : undefined}
           className={cn('overflow-x-auto', drawn !== null && 'cursor-zoom-in')}
           role="group"
-          tabIndex={0}
+          tabIndex={containerStop}
           aria-label={t('aria.diagram')}
           style={unrenderable ? { display: 'none' } : undefined}
         />

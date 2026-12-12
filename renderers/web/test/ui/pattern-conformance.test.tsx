@@ -102,7 +102,7 @@ const SAMPLES: Record<string, () => React.ReactElement> = {
   spinner: () => <Spinner />,
   avatar: () => <Avatar src="https://example.test/ada.png" alt="Ada Lovelace" />,
   'status-dot': () => <StatusDot status="online" label="Online" />,
-  'trend-indicator': () => <TrendIndicator value={12} />,
+  'trend-indicator': () => <TrendIndicator value={12} direction="up" />,
   skeleton: () => <Skeleton variant="text" />,
   image: () => <Image src="https://example.test/a.png" alt="A chart" />,
   'star-rating': () => <StarRating value={3} readOnly label="Rating" />,

@@ -1,15 +1,24 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { installTestKernel } from './kernel-glue.js';
 import { getVocabulary, installedLanguages, registerVocabulary } from '../src/i18n/index.js';
-import { LanguageDataError, readLanguageBundle, readVocabularyPacks } from '../src/language-data.js';
+import { installedVocabularyPacks, LanguageDataError, readLanguageBundle } from '../src/language-data.js';
+
+const CORE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const STD_ROOT = resolve(CORE_ROOT, '../../../../packages/almadar-std');
 
 function write(path: string, body: string): void {
   mkdirSync(join(path, '..'), { recursive: true });
   writeFileSync(path, body);
+}
+
+function link(target: string, at: string): void {
+  mkdirSync(join(at, '..'), { recursive: true });
+  if (!existsSync(at)) symlinkSync(target, at);
 }
 
 function vocabularyPack(root: string, name: string, code: string, opts: { file?: boolean; orbital?: string } = {}): void {
@@ -25,87 +34,50 @@ function vocabularyPack(root: string, name: string, code: string, opts: { file?:
   }
 }
 
-function project(opts: { std?: boolean; coreBlock?: Record<string, string> | null; themes?: string[] } = {}): string {
+/** A project with the real installed core and std linked in, and an empty user store. */
+function project(): string {
   const root = mkdtempSync(join(tmpdir(), 'lang-bundle-'));
-  const core = join(root, 'node_modules/@almadar/core');
-  const block = opts.coreBlock === undefined
-    ? { version: '1.0.0', patterns: 'p/patterns.json', componentMapping: 'p/cm.json', eventContracts: 'p/ec.json', services: 'p/s.json', bindingRules: 'p/br.json', programTypes: 'p/pt.json', protocols: 'p/protocols.json', themes: 'themes' }
-    : opts.coreBlock;
-  write(join(core, 'package.json'), JSON.stringify({ name: '@almadar/core', version: '10.1.0', ...(block ? { orbLanguage: block } : {}) }));
-  write(join(core, 'p/patterns.json'), '{"patterns":{"button":{}}}');
-  write(join(core, 'p/cm.json'), '{"mappings":{}}');
-  write(join(core, 'p/ec.json'), '{"contracts":{}}');
-  write(join(core, 'p/s.json'), '{"services":{}}');
-  write(join(core, 'p/br.json'), '{"guard":{"allowed":["entity"]}}');
-  write(join(core, 'p/protocols.json'), '[{"name":"route","address":null,"viewer":true,"grant":null,"side":"client"}]');
-  write(join(core, 'p/pt.json'), '{"OrbitalValue":{"type":"object","properties":{"behavior":{"type":"string","required":true}}}}');
-  for (const name of opts.themes ?? ['zeta', 'alpha']) write(join(core, `themes/${name}.json`), JSON.stringify({ name, tokens: {} }));
-  if (opts.std !== false) {
-    const std = join(root, 'node_modules/@almadar/std');
-    write(join(std, 'package.json'), JSON.stringify({ name: '@almadar/std', version: '8.2.0', orbLanguage: { language: '^1', operators: 'ops.json' } }));
-    write(join(std, 'ops.json'), '{"categories":{},"operators":{}}');
-  }
+  link(CORE_ROOT, join(root, 'node_modules/@almadar/core'));
+  link(STD_ROOT, join(root, 'node_modules/@almadar/std'));
+  mkdirSync(join(root, 'home'), { recursive: true });
   return root;
 }
 
+const envOf = (root: string): NodeJS.ProcessEnv => ({ ...process.env, HOME: join(root, 'home') });
+
 describe('readLanguageBundle', () => {
-  it('reads every file the installed core and std declare under orbLanguage', () => {
+  it('asks orb for what the installed core and std declare under orbLanguage', () => {
     const root = project();
-    const bundle = readLanguageBundle(root, join(root, 'store'));
-    expect(bundle.core.version).toBe('10.1.0');
-    expect(bundle.core.language).toBe('1.0.0');
-    expect(bundle.core.patterns).toEqual({ patterns: { button: {} } });
-    expect(bundle.core.bindingRules).toEqual({ guard: { allowed: ['entity'] } });
-    expect(bundle.core.programTypes).toEqual({ OrbitalValue: { type: 'object', properties: { behavior: { type: 'string', required: true } } } });
-    expect(bundle.core.protocols).toEqual([{ name: 'route', address: null, viewer: true, grant: null, side: 'client' }]);
-    expect(bundle.core.themes.map((t) => t.name)).toEqual(['alpha', 'zeta']);
-    expect(bundle.std).toEqual({ version: '8.2.0', language: '^1', operators: { categories: {}, operators: {} } });
+    const bundle = readLanguageBundle(root, envOf(root));
+    expect(bundle.core.version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(bundle.core.themes.length).toBeGreaterThan(0);
+    expect(bundle.std.language).toMatch(/^=/);
+    expect(bundle.vocabularies).toEqual([]);
   });
 
-  it('a missing std fails naming the package', () => {
-    expect(() => readLanguageBundle(project({ std: false }))).toThrow(/@almadar\/std is not installed/);
-  });
-
-  it('a core without an orbLanguage block fails loudly', () => {
-    expect(() => readLanguageBundle(project({ coreBlock: null }))).toThrow(LanguageDataError);
-  });
-
-  it('a core that declares no binding rules fails naming the key', () => {
-    const block = { version: '1.0.0', patterns: 'p/patterns.json', componentMapping: 'p/cm.json', eventContracts: 'p/ec.json', services: 'p/s.json', themes: 'themes' };
-    expect(() => readLanguageBundle(project({ coreBlock: block }))).toThrow(/orbLanguage\.bindingRules/);
-  });
-
-  it('a core that declares no program types fails naming the key', () => {
-    const block = { version: '1.0.0', patterns: 'p/patterns.json', componentMapping: 'p/cm.json', eventContracts: 'p/ec.json', services: 'p/s.json', bindingRules: 'p/br.json', themes: 'themes' };
-    expect(() => readLanguageBundle(project({ coreBlock: block }))).toThrow(/orbLanguage\.programTypes/);
-  });
-
-  it('a core that declares no protocol table fails naming the key', () => {
-    const block = { version: '1.0.0', patterns: 'p/patterns.json', componentMapping: 'p/cm.json', eventContracts: 'p/ec.json', services: 'p/s.json', bindingRules: 'p/br.json', programTypes: 'p/pt.json', themes: 'themes' };
-    expect(() => readLanguageBundle(project({ coreBlock: block }))).toThrow(/orbLanguage\.protocols/);
-  });
-
-  it('edge: an empty theme directory is refused, not an empty bundle', () => {
-    expect(() => readLanguageBundle(project({ themes: [] }))).toThrow(/no theme presets/);
+  it('a project with no installed core fails naming the cause', () => {
+    const root = mkdtempSync(join(tmpdir(), 'lang-bundle-'));
+    mkdirSync(join(root, 'home'));
+    expect(() => readLanguageBundle(root, envOf(root))).toThrow(LanguageDataError);
   });
 });
 
 describe('language packs', () => {
-  it('every installed package declaring orbVocabulary is a pack, nearest first', () => {
+  it('every installed package declaring orbVocabulary is a pack, sorted by package name', () => {
     const root = project();
     vocabularyPack(root, '@someone/lolo-qa', 'qa');
     vocabularyPack(root, 'lolo-qb', 'qb');
-    const packs = readVocabularyPacks(root, join(root, 'store'));
+    const packs = installedVocabularyPacks(root, envOf(root));
     expect(packs.map((p) => [p.package, p.version, p.language, p.vocabulary.meta.code])).toEqual([
       ['@someone/lolo-qa', '1.2.0', '^1', 'qa'],
       ['lolo-qb', '1.2.0', '^1', 'qb'],
     ]);
-    expect(readLanguageBundle(root, join(root, 'store')).vocabularies.map((p) => p.vocabulary.meta.code)).toEqual(['qa', 'qb']);
+    expect(readLanguageBundle(root, envOf(root)).vocabularies.map((p) => p.vocabulary.meta.code)).toEqual(['qa', 'qb']);
   });
 
   it('control: no packs installed is an English-only bundle, not an error', () => {
     const root = project();
-    expect(readLanguageBundle(root, join(root, 'store')).vocabularies).toEqual([]);
+    expect(installedVocabularyPacks(root, envOf(root))).toEqual([]);
   });
 
   it('a project copy of a pack shadows the same package in an outer node_modules', () => {
@@ -113,7 +85,7 @@ describe('language packs', () => {
     vocabularyPack(outer, 'lolo-qc', 'qc', { orbital: 'outer-orbital' });
     const inner = join(outer, 'app');
     vocabularyPack(inner, 'lolo-qc', 'qc', { orbital: 'inner-orbital' });
-    const packs = readVocabularyPacks(inner, join(inner, 'store'));
+    const packs = installedVocabularyPacks(inner, envOf(outer));
     expect(packs).toHaveLength(1);
     expect(packs[0].vocabulary.keywords.orbital).toBe('inner-orbital');
   });
@@ -122,20 +94,20 @@ describe('language packs', () => {
     const root = project();
     vocabularyPack(root, 'lolo-qd-one', 'qd');
     vocabularyPack(root, 'lolo-qd-two', 'qd');
-    expect(() => readVocabularyPacks(root, join(root, 'store'))).toThrow(/qd.*lolo-qd-one.*lolo-qd-two/);
+    expect(() => installedVocabularyPacks(root, envOf(root))).toThrow(/lolo-qd-one[\s\S]*lolo-qd-two|lolo-qd-two[\s\S]*lolo-qd-one/);
   });
 
   it('edge: a pack whose declared file is missing fails naming the package', () => {
     const root = project();
     vocabularyPack(root, 'lolo-qe', 'qe', { file: false });
-    expect(() => readVocabularyPacks(root, join(root, 'store'))).toThrow(/lolo-qe/);
+    expect(() => installedVocabularyPacks(root, envOf(root))).toThrow(/lolo-qe/);
   });
 
   it('a read pack registers as a language for this process', async () => {
     await installTestKernel();
     const root = project();
     vocabularyPack(root, 'lolo-qf', 'qf');
-    for (const pack of readVocabularyPacks(root, join(root, 'store'))) registerVocabulary(pack.vocabulary);
+    for (const pack of installedVocabularyPacks(root, envOf(root))) registerVocabulary(pack.vocabulary);
     expect(installedLanguages()).toContain('qf');
     expect(getVocabulary('qf').keywords.orbital).toBe('qf-orbital');
   });

@@ -13,12 +13,12 @@ import type { EventPayload, OrbitalId, OrbitalSchema, Trait } from '@almadar/cor
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
 const host: Trait = {
-  name: 'Host', linkedEntity: 'Item',
+  name: 'Host', linkedEntity: 'Item', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'PING', effects: [['render-ui', 'main', { type: 'stack', children: ['@trait.Feed'] }]] }] },
 };
 const feed: Trait = {
-  name: 'Feed', linkedEntity: 'Item',
+  name: 'Feed', linkedEntity: 'Item', dispatch: 'client',
   stateMachine: { states: [{ name: 'browsing', isInitial: true }], events: [],
     transitions: [
       { from: 'browsing', to: 'browsing', event: 'INIT', effects: [['set', '@entity.id', 'reload'], ['render-ui', 'main', { type: 'spinner' }]] },
@@ -26,7 +26,7 @@ const feed: Trait = {
     ] },
 };
 const leaf: Trait = {
-  name: 'Leaf', linkedEntity: 'Item',
+  name: 'Leaf', linkedEntity: 'Item', dispatch: 'client',
   config: { content: { type: 'string', default: '@callsitePayload.label' } },
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'button', label: '@config.content' }]] }] },

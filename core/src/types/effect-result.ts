@@ -29,7 +29,7 @@ export type ServerBatchSummary = {
 };
 
 /** Zod twin of `ServerBatchSummary`. */
-export const ServerEffectCodeSchema = z.enum(["not-found", "no-row-key", "duplicate-id", "denied", "derived-failed"]);
+export const ServerEffectCodeSchema = z.enum(["not-found", "no-row-key", "duplicate-id", "denied", "derived-failed", "undeclared-entity"]);
 
 export const ServerBatchSummarySchema: z.ZodType<ServerBatchSummary> = z.object({
   operations: z.array(EntityRowSchema),

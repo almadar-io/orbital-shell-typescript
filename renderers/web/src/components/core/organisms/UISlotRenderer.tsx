@@ -21,7 +21,7 @@ import { resolveRenderBindingMarkers, isEvaluatorResolvedData } from "../../../l
 import { useRowSetResolver } from "../../../providers/RowSetResolverContext";
 import { TraitScopeProvider, useTraitScope } from '../../../core';
 import { RenderSlotProvider } from "../../../providers/RenderSlotContext";
-import type { EntityRow, EventPayload, EventPayloadValue, RenderItemLambda } from "@almadar/core";
+import type { EntityRow, EventPayload, EventPayloadValue, RenderItemLambda, ClassString } from "@almadar/core";
 import { isRenderBindingMarker, PATTERN_PROP_TYPE_ERROR_TESTID } from "@almadar/core";
 import type { AnyPatternConfig } from "@almadar/core/patterns";
 import { SELF_OVERLAY_PATTERN_TYPES } from "@almadar/core/patterns";
@@ -195,16 +195,6 @@ function getComponentForPattern(
 // stack (the wrapper's + the component's). Render the self-overlaying content
 // bare so exactly one backdrop paints. Single owner: @almadar/core/patterns.
 
-// Named node-slot props that carry pattern-descriptor arrays (same set as
-// lolo-ui.ts CONTENT_NODE_SLOTS). These must be converted to React elements
-// via renderPatternChildren — the same path children uses — so they never
-// reach the component as raw {type,content} objects regardless of whether
-// isPatternConfig can resolve the type.
-const CONTENT_NODE_SLOTS = new Set([
-  'logo', 'master', 'detail', 'trigger', 'content', 'addons', 'hud', 'fallback',
-  'controls', 'overlay',
-]);
-
 // Patterns that support nested children
 const PATTERNS_WITH_CHILDREN = new Set([
   "stack",
@@ -257,7 +247,7 @@ export interface UISlotComponentProps {
     | "top-left"
     | "bottom-right"
     | "bottom-left";
-  className?: string;
+  className?: ClassString;
   draggable?: boolean;
   isLoading?: boolean;
   error?: UiError | null;
@@ -965,7 +955,7 @@ function DockSlotFrame({ open, onExited, onDismiss, contained = false, children 
 
 interface CompiledPortalProps {
   slot: UISlot;
-  className?: string;
+  className?: ClassString;
   pattern?: string;
   sourceTrait?: string;
   children: React.ReactNode;
@@ -1121,7 +1111,7 @@ interface SlotPortalProps {
   /** False while a cleared modal/drawer plays its exit animation. */
   open: boolean;
   onExited: () => void;
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
   entity?: string;
@@ -1333,7 +1323,7 @@ interface SlotContentRendererProps {
    * ConfirmDialog) receives it as `isOpen`/`onExited` so it plays its own exit.
    */
   presence?: { open: boolean; onExited: () => void };
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
   entity?: string;
@@ -1971,16 +1961,15 @@ function SlotContentRenderer({
       ? { ...restPropsNoChildren, children: incomingChildren }
       : restPropsNoChildren;
 
-    // Node-slot props (hud, logo, master, detail, trigger, content, addons,
-    // fallback) carry pattern-descriptor arrays authored by lolo-ui as
-    // `[{ content: "X", type: typography }]`. Route them through
-    // renderPatternChildren — the same path `children` uses — so they become
-    // React elements before reaching the component. This path is unconditional
-    // and does NOT depend on isPatternConfig resolving the type, closing the
-    // crash where isKnownPattern returned false and the raw objects propagated
-    // through substituteTraitRefsDeep unchanged into the component's JSX.
+    // Every prop the registry types `node` (besides `children`) is a render node: its pattern descriptors, or a
+    // typeless `{ children: [...] }` body, go through renderPatternChildren like `children`, whatever the prop's name.
+    const patternDef = getPatternRuntimeDefinition(content.pattern);
+    const propsSchema = patternDef?.propsSchema;
+    const nodeSlotKeys = Object.entries(propsSchema ?? {})
+      .filter(([key, def]) => key !== 'children' && def.types?.includes('node') === true)
+      .map(([key]) => key);
     const nodeSlotOverrides: SlotProps = {};
-    for (const slotKey of CONTENT_NODE_SLOTS) {
+    for (const slotKey of nodeSlotKeys) {
       const slotVal = restProps[slotKey];
       if (slotVal === undefined || slotVal === null) continue;
       if (React.isValidElement(slotVal) || typeof slotVal === 'string' || typeof slotVal === 'number' || typeof slotVal === 'boolean') continue;
@@ -2008,8 +1997,6 @@ function SlotContentRenderer({
     }
 
     // Recursively render any named props that are pattern configs
-    const patternDef = getPatternRuntimeDefinition(content.pattern);
-    const propsSchema = patternDef?.propsSchema;
     const renderedProps = renderPatternProps(restProps, onDismiss, propsSchema);
 
     // C2 runtime path: any callback-kind prop whose schema value is still a
@@ -2085,24 +2072,6 @@ function SlotContentRenderer({
     if (isDrawHost && !drawHostUsesReactChildren && Array.isArray(childrenConfig) && childrenConfig.length > 0) {
       finalProps.drawables = toDrawableNodes(childrenConfig);
     }
-    const entityVal = finalProps.entity;
-    const resolvedItems: ReadonlyArray<SlotPropValue> | null =
-      Array.isArray(entityVal) && entityVal[0] !== 'fn'
-        ? (entityVal as ReadonlyArray<SlotPropValue>)
-        : null;
-    if (
-      resolvedItems &&
-      resolvedItems.length > 0 &&
-      !finalProps.fields &&
-      !finalProps.columns
-    ) {
-      const sample = resolvedItems[0];
-      if (sample && typeof sample === 'object' && !Array.isArray(sample) && !React.isValidElement(sample) && !(sample instanceof Date)) {
-        const keys = Object.keys(sample).filter((k) => k !== 'id' && k !== '_id');
-        finalProps.fields = keys.map((k, i) => ({ name: k, variant: i === 0 ? 'h4' : 'body' }));
-      }
-    }
-
     // A prop whose value shape no declared type accepts (an unresolved binding
     // string reaching an array prop) is reported on this element, not thrown.
     // Children rendered here arrive through the JSX channel, so they count as present.
@@ -2226,7 +2195,7 @@ export interface UISlotRendererProps {
   /** Include floating slot */
   includeFloating?: boolean;
   /** Additional class name for the container */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */

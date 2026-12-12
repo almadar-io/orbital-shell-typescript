@@ -13,7 +13,7 @@ import { Button } from '../../../core';
 import { Badge } from '../../../core';
 import { Box } from '../../../core';
 import type { IconInput } from '../../../core';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import type { UiError } from '../../../core';
@@ -80,7 +80,7 @@ export interface NavigationProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /** Loading state indicator */
   isLoading?: boolean;

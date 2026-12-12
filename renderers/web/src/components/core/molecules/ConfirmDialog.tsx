@@ -7,7 +7,7 @@
  *
  * Uses wireframe theme styling (high contrast, sharp edges).
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { AlertTriangle, Trash2, Check } from "lucide-react";
 import { Modal, type ModalSize } from "./Modal";
@@ -58,7 +58,7 @@ export interface ConfirmDialogProps extends A11yProps {
   /** Error state */
   error?: UiError | null;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 const variantConfig = {

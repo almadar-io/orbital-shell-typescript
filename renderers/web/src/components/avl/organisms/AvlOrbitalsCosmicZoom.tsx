@@ -10,7 +10,7 @@
  */
 
 import React, { useMemo, useState, useCallback, useEffect, useReducer } from 'react';
-import type { EventEmit, OrbitalSchema } from '@almadar/core';
+import type { EventEmit, OrbitalSchema, ClassString } from '@almadar/core';
 import { parseTraitLevel } from '../../../lib/avl-schema-parser';
 import { pressableProps } from '../../../core';
 import { transitionPlayback, type AvlPlayStep, type AvlStepRequest } from '../../../lib/avl-play';
@@ -31,7 +31,7 @@ export interface AvlOrbitalsCosmicZoomProps {
   /** The orbital schema (parsed object or JSON string) */
   schema: OrbitalSchema | string;
   /** CSS class for the outer container */
-  className?: string;
+  className?: ClassString;
   /** Accent for the breadcrumb */
   color?: string;
   /** Container width */
@@ -338,13 +338,13 @@ export const AvlOrbitalsCosmicZoom: React.FC<AvlOrbitalsCosmicZoomProps> = ({
           <HStack gap="sm" align="center">
             {playTarget && playEvent && state.level === 'transition' ? (
               playing && pauseEvent ? (
-                <Button variant="secondary" size="sm" action={pauseEvent} actionPayload={playTarget} leftIcon="pause" title={t('avl.play.pause')} data-testid="avl-scene-pause" />
+                <Button variant="secondary" size="sm" action={pauseEvent} actionPayload={playTarget} icon="pause" title={t('avl.play.pause')} data-testid="avl-scene-pause" />
               ) : (
-                <Button variant="primary" size="sm" action={playEvent} actionPayload={playTarget} leftIcon="play" title={t('avl.play.play')} data-testid="avl-scene-play" />
+                <Button variant="primary" size="sm" action={playEvent} actionPayload={playTarget} icon="play" title={t('avl.play.play')} data-testid="avl-scene-play" />
               )
             ) : null}
             {playTarget && stopEvent && steps.length > 0 ? (
-              <Button variant="ghost" size="sm" action={stopEvent} actionPayload={playTarget} leftIcon="stop" title={t('avl.play.stop')} data-testid="avl-scene-stop" />
+              <Button variant="ghost" size="sm" action={stopEvent} actionPayload={playTarget} icon="stop" title={t('avl.play.stop')} data-testid="avl-scene-stop" />
             ) : null}
             {steps.length > 0 ? (
               <>

@@ -23,8 +23,14 @@ describe('CodeBlock loads its highlighter on demand', () => {
     expect(container.textContent).toContain('"orbital"');
   });
 
-  it('control: a block mounted after the highlighter is in paints highlighted at once', () => {
+  it('paints the plain code first and tokenizes only once the browser is idle', async () => {
     const { container } = render(<Wrapper><CodeBlock code={CODE} language="json" /></Wrapper>);
-    expect(container.querySelectorAll('span.token').length).toBeGreaterThan(1);
+    expect(container.querySelectorAll('span.token')).toHaveLength(0);
+    await waitFor(() => expect(container.querySelectorAll('span.token').length).toBeGreaterThan(1));
+  });
+
+  it('control: a block mounted after the highlighter is in paints highlighted once the browser is idle', async () => {
+    const { container } = render(<Wrapper><CodeBlock code={CODE} language="json" /></Wrapper>);
+    await waitFor(() => expect(container.querySelectorAll('span.token').length).toBeGreaterThan(1));
   });
 });

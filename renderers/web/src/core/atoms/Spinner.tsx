@@ -1,5 +1,5 @@
 import { LOADING_STATE_MARKER } from "@almadar/core";
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { cn } from "../lib/cn";
 import { Icon } from "./Icon";
@@ -14,7 +14,7 @@ export type SpinnerSize = "xs" | "sm" | "md" | "lg";
  */
 export interface SpinnerProps extends Omit<React.HTMLAttributes<HTMLDivElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   size?: SpinnerSize;
   /** Renders a centered overlay backdrop instead of inline. */
   overlay?: boolean;

@@ -20,11 +20,24 @@ import type {
   GuardOutcomeWire,
   MutationOpWire,
   MutationVerdictWire,
+  RefusalWire,
   RowBindingWire,
 } from './generated/kernel-wire';
+import { decodeRefusalWire } from './generated/kernel-wire';
 import type { VocabularyPack } from './i18n/index';
 import { setOwn } from './types/own-key';
-import type { EntityRow, EventPayload, JsonObject, JsonValue, OrbitalSchema, SExpr } from './types/index';
+import type { EntityRow, EventPayload, HostAskCompletion, JsonObject, JsonValue, OrbitalSchema, SExpr } from './types/index';
+
+/** A client host's raw answer to a kernel ask: the success payload, the error and its kind, or the op the host has no action for. */
+export type HostAskOutcomeWire = { ok: JsonObject } | { error: string; kind: string } | { unprovided: string };
+
+/** The event a host's answer fires: to `trait` (on `entityId` when the frame is a row), carrying `payload`. */
+export interface HostAskRouteWire {
+  trait: string;
+  entityId?: string;
+  event: string;
+  payload: JsonObject;
+}
 
 /** One delivery the program makes between two different traits: `emitterTrait` emits `event` and `listenerTrait` listens to it. */
 export interface EventWire {
@@ -41,13 +54,26 @@ export interface KernelEvaluatorExports {
   resolveValues(contextJson: string, valuesJson: string): string;
   evaluateGuards(contextJson: string, guardsJson: string): string;
   evaluateTraced(contextJson: string, expressionJson: string): string;
-  traceEffects(contextJson: string, effectsJson: string): string;
   mapListenPayload(mappingJson: string, payloadJson: string): string;
+  bestPathMatch(route: string, patternsJson: string): string | undefined;
+  routeParams(pattern: string, route: string): string;
+  hostAskRoute(completionJson: string, outcomeJson: string): string | undefined;
+  localeOfPath(path: string, localesJson: string, viewer?: string): string | undefined;
+  kvCheckRequest(op: string, argsJson: string): string;
+  lexLolo(source: string): string;
+  localizeLolo(source: string, lang: string): string;
+  localizeMap(lang: string): string;
+  localizeOrb(valueJson: string, lang: string): string;
+  kvOrderScan(entriesJson: string, prefix: string, limit?: number): string;
   scopeRows(bindingsJson: string, rowsJson: string, policyJson: string, filterJson: string, entityType: string): string;
   checkMutationAccess(operation: string, bindingsJson: string, rowJson: string, policyJson: string, entityType: string): string;
   resolveRowBinding(term: string, bindingsJson: string): string;
+  rowActionsShown(actionsJson: string, rowJson: string, bindingsJson: string): string;
+  rowActionPayload(actionJson: string, rowJson: string, bindingsJson: string): string;
+  rowActionRoute(destinationJson: string, rowJson: string, bindingsJson: string): string;
   eventWires(schemaJson: string): string;
   validatePacks(packsJson: string): void;
+  refusalOfAnswer(status: number, body: string): string;
   expandFxLayer(layerJson: string, epochNowMs: number, dimension: string, tileWidth: number): string;
   resolveFxView(itemJson: string, presetsJson?: string): string;
   fxLifecycle(viewJson: string, epochNowMs: number, tickMs: number): string;
@@ -77,6 +103,39 @@ export class KernelEvaluatorNotInstalledError extends Error {
   }
 }
 
+export type LoloTokenKind = 'comment' | 'string' | 'number' | 'identifier' | 'literal' | 'sigil' | 'payload-sigil' | 'punct';
+
+/** One `.lolo` token: `start`/`end`/`textStart` are byte offsets into the source. */
+export interface LoloToken {
+  kind: LoloTokenKind;
+  start: number;
+  end: number;
+  text: string;
+  textStart: number;
+}
+
+/** One kv row on the wire. */
+export interface KvEntryWire {
+  key: string;
+  value: JsonValue;
+}
+
+/** A `kv/` ask after the kernel checked it (`invalid` when its arguments are wrong). */
+export type KvCheckWire =
+  | {
+      ok: {
+        store: string;
+        mode: 'read' | 'write';
+        action:
+          | { kind: 'get'; key: string }
+          | { kind: 'put'; key: string; value: JsonValue }
+          | { kind: 'delete'; key: string }
+          | { kind: 'scan'; prefix: string; limit: number | null }
+          | { kind: 'batch'; ops: Array<{ kind: 'put'; key: string; value: JsonValue } | { kind: 'delete'; key: string }> };
+      };
+    }
+  | { error: { kind: string; message: string } };
+
 export interface KernelEvaluator {
   /** Every expression of one render against one context, in one crossing; a failing expression is its own outcome. */
   evaluateMany(context: EvalContextWire, expressions: readonly SExpr[]): EvalOutcomeWire[];
@@ -91,16 +150,44 @@ export interface KernelEvaluator {
   evaluateTraced(context: EvalContextWire, expression: SExpr): EvalTracedWire;
   /** A listen route's `with { field: <expr> }` mapping applied to the source payload, in one crossing. */
   mapListenPayload(mapping: Readonly<Record<string, SExpr>>, payload: EventPayload): EventPayload;
+  /** The pattern `route` resolves to among `patterns` (EXEC-ENDPOINT-3): the most specific match, the first declared on a tie; `null` when none matches. A query or fragment is ignored. */
+  bestPathMatch(route: string, patterns: readonly string[]): string | null;
+  /** The `:param` values `route` gives `pattern`, raw and never decoded; `null` when it does not match. */
+  routeParams(pattern: string, route: string): Record<string, string> | null;
+  /** The route event a client host's raw answer fires on the ask's completion, worded by the kernel (`unprovided` included); `null` when the ask declared no route for that outcome. */
+  hostAskRoute(completion: HostAskCompletion, outcome: HostAskOutcomeWire): HostAskRouteWire | null;
+  /** The declared locale `path` renders under: the one its first segment names, else the viewer's when declared, else the first declared; `null` with no locales. */
+  localeOfPath(path: string, locales: readonly string[], viewer?: string): string | null;
+  /** The tokens of a `.lolo` source (never fails); byte offsets into the source. */
+  lexLolo(source: string): LoloToken[];
+  /** An English `.lolo` source rendered in `lang`, formatting preserved. The language pack must be installed in the kernel. */
+  localizeLolo(source: string, lang: string): string;
+  /** The English to native word map of `lang`. */
+  localizeMap(lang: string): ReadonlyMap<string, string>;
+  /** An English `.orb` document rendered in `lang`. */
+  localizeOrb(value: JsonValue, lang: string): JsonValue;
+  /** A `kv/` ask checked by the kernel's own rules: what store, grant mode and action it names, or why it is `invalid`. */
+  kvCheckRequest(op: string, args: readonly JsonValue[]): KvCheckWire;
+  /** The entries a kv scan returns: under `prefix`, in UTF-8 byte order of the key, cut to `limit`. */
+  kvOrderScan(entries: readonly KvEntryWire[], prefix: string, limit: number | null): KvEntryWire[];
   /** The rows that pass the declared `@read` policy and the call-site filter, under the bindings' viewer. */
   scopeRows<T extends EntityRow>(bindings: EvalContextWire, rows: readonly T[], policy: SExpr | undefined, filter: SExpr | undefined, entityType: string): T[];
   /** Whether `row` may undergo `operation` under the declared directive (no directive allows). */
   checkMutation(operation: MutationOpWire, bindings: EvalContextWire, row: EntityRow, policy: SExpr | undefined, entityType: string): MutationVerdictWire;
   /** What a `@user`/`@payload`/`@config`/`@now` term folds to for a row predicate. */
   resolveRowBinding(term: string, bindings: EvalContextWire): RowBindingWire;
+  /** Whether each row action is drawn for `row` (its `when`), in order; a failing or non-boolean `when` hides it. */
+  rowActionsShown(actions: readonly JsonValue[], row: JsonValue, bindings: RowActionBindingsWire): boolean[];
+  /** The event payload `action` sends for `row`: `{ id, row }` plus its declared `payload`, or why it cannot be built. */
+  rowActionPayload(action: JsonValue, row: JsonValue, bindings: RowActionBindingsWire): RowActionOutcomeWire<EventPayload>;
+  /** The route a declared destination resolves to for `row`, or why it does not. */
+  rowActionRoute(destination: JsonValue, row: JsonValue, bindings: RowActionBindingsWire): RowActionOutcomeWire<string>;
   /** Every emitter-to-listener delivery between two different traits of the program, in schema order, by the source rule the kernel delivers by. */
   eventWires(schema: OrbitalSchema): EventWire[];
   /** The kernel's verdict on a set of language packs: returns when every pack loads, else throws the refusal naming each pack, section and word. */
   validatePacks(packs: readonly LanguagePackWire[]): void;
+  /** A host's refused answer as the kernel reads it (EXEC-DIST-9): whether it ends the session, and the host's text. */
+  refusalOfAnswer(status: number, body: string): RefusalWire;
   /** Pure world FX paint descriptors at the host's epoch paint clock. */
   expandFxLayer(layerJson: string, epochNowMs: number, dimension: '2d' | '3d', tileWidth: number): string;
   resolveFxView(itemJson: string, presetsJson?: string): string;
@@ -114,6 +201,16 @@ export interface KernelEvaluator {
   skinTriangleAffine(srcJson: string, dstJson: string): string;
   skinVertexBounds(pointsJson: string): string;
 }
+
+/** What a row action's lambda may read besides its row; an absent `user` is the anonymous viewer. */
+export interface RowActionBindingsWire {
+  user?: JsonValue;
+  entity?: JsonValue;
+  config?: JsonValue;
+}
+
+/** The kernel's answer for one row action: its value, or the evaluator's message. */
+export type RowActionOutcomeWire<T> = { kind: 'value'; value: T } | { kind: 'error'; message: string };
 
 /** One language pack as the kernel's pack check reads it: a label for the refusal and the pack's vocabulary. */
 export interface LanguagePackWire {
@@ -153,6 +250,39 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     mapListenPayload(mapping, payload) {
       return JSON.parse(kernel.mapListenPayload(JSON.stringify(mapping), JSON.stringify(payload))) as EventPayload;
     },
+    bestPathMatch(route, patterns) {
+      return kernel.bestPathMatch(route, JSON.stringify(patterns)) ?? null;
+    },
+    routeParams(pattern, route) {
+      return JSON.parse(kernel.routeParams(pattern, route)) as Record<string, string> | null;
+    },
+    hostAskRoute(completion, outcome) {
+      const route = kernel.hostAskRoute(JSON.stringify(completion), JSON.stringify(outcome));
+      return route === undefined ? null : (JSON.parse(route) as HostAskRouteWire);
+    },
+    localeOfPath(path, locales, viewer) {
+      return kernel.localeOfPath(path, JSON.stringify(locales), viewer) ?? null;
+    },
+    lexLolo(source) {
+      return JSON.parse(kernel.lexLolo(source)) as LoloToken[];
+    },
+    localizeLolo(source, lang) {
+      return kernel.localizeLolo(source, lang);
+    },
+    localizeMap(lang) {
+      return new Map(Object.entries(JSON.parse(kernel.localizeMap(lang)) as Record<string, string>));
+    },
+    localizeOrb(value, lang) {
+      return JSON.parse(kernel.localizeOrb(JSON.stringify(value), lang)) as JsonValue;
+    },
+    kvCheckRequest(op, args) {
+      const unencodable = unencodablePath(args, '');
+      if (unencodable !== null) return { error: { kind: 'invalid', message: `kv value at ${unencodable} is not JSON` } };
+      return JSON.parse(kernel.kvCheckRequest(op, JSON.stringify(args))) as KvCheckWire;
+    },
+    kvOrderScan(entries, prefix, limit) {
+      return JSON.parse(kernel.kvOrderScan(JSON.stringify(entries), prefix, limit ?? undefined)) as KvEntryWire[];
+    },
     scopeRows<T extends EntityRow>(bindings: EvalContextWire, rows: readonly T[], policy: SExpr | undefined, filter: SExpr | undefined, entityType: string): T[] {
       if (policy === undefined && filter === undefined) return [...rows];
       return JSON.parse(
@@ -167,11 +297,23 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     resolveRowBinding(term, bindings) {
       return JSON.parse(kernel.resolveRowBinding(term, JSON.stringify(bindings))) as RowBindingWire;
     },
+    rowActionsShown(actions, row, bindings) {
+      return JSON.parse(kernel.rowActionsShown(JSON.stringify(actions), JSON.stringify(row), JSON.stringify(bindings))) as boolean[];
+    },
+    rowActionPayload(action, row, bindings) {
+      return JSON.parse(kernel.rowActionPayload(JSON.stringify(action), JSON.stringify(row), JSON.stringify(bindings))) as RowActionOutcomeWire<EventPayload>;
+    },
+    rowActionRoute(destination, row, bindings) {
+      return JSON.parse(kernel.rowActionRoute(JSON.stringify(destination), JSON.stringify(row), JSON.stringify(bindings))) as RowActionOutcomeWire<string>;
+    },
     eventWires(schema) {
       return JSON.parse(kernel.eventWires(JSON.stringify(schema))) as EventWire[];
     },
     validatePacks(packs) {
       kernel.validatePacks(JSON.stringify(packs));
+    },
+    refusalOfAnswer(status, body) {
+      return decodeRefusalWire(JSON.parse(kernel.refusalOfAnswer(status, body)));
     },
     expandFxLayer(layerJson, epochNowMs, dimension, tileWidth) {
       return kernel.expandFxLayer(layerJson, epochNowMs, dimension, tileWidth);
@@ -265,14 +407,27 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     resolveValues: (context, values) => kernel().resolveValues(context, values),
     evaluateGuards: (context, guards) => kernel().evaluateGuards(context, guards),
     evaluateTraced: (context, expression) => kernel().evaluateTraced(context, expression),
-    traceEffects: (context, effects) => kernel().traceEffects(context, effects),
     mapListenPayload: (mapping, payload) => kernel().mapListenPayload(mapping, payload),
+    bestPathMatch: (route, patterns) => kernel().bestPathMatch(route, patterns),
+    routeParams: (pattern, route) => kernel().routeParams(pattern, route),
+    hostAskRoute: (completion, outcome) => kernel().hostAskRoute(completion, outcome),
+    localeOfPath: (path, locales, viewer) => kernel().localeOfPath(path, locales, viewer),
+    lexLolo: (source) => kernel().lexLolo(source),
+    localizeLolo: (source, lang) => kernel().localizeLolo(source, lang),
+    localizeMap: (lang) => kernel().localizeMap(lang),
+    localizeOrb: (value, lang) => kernel().localizeOrb(value, lang),
+    kvCheckRequest: (op, args) => kernel().kvCheckRequest(op, args),
+    kvOrderScan: (entries, prefix, limit) => kernel().kvOrderScan(entries, prefix, limit),
     scopeRows: (bindings, rows, policy, filter, entityType) => kernel().scopeRows(bindings, rows, policy, filter, entityType),
     checkMutationAccess: (operation, bindings, row, policy, entityType) =>
       kernel().checkMutationAccess(operation, bindings, row, policy, entityType),
     resolveRowBinding: (term, bindings) => kernel().resolveRowBinding(term, bindings),
+    rowActionsShown: (actions, row, bindings) => kernel().rowActionsShown(actions, row, bindings),
+    rowActionPayload: (action, row, bindings) => kernel().rowActionPayload(action, row, bindings),
+    rowActionRoute: (destination, row, bindings) => kernel().rowActionRoute(destination, row, bindings),
     eventWires: (schemaJson) => kernel().eventWires(schemaJson),
     validatePacks: (packsJson) => kernel().validatePacks(packsJson),
+    refusalOfAnswer: (status, body) => kernel().refusalOfAnswer(status, body),
     expandFxLayer: (layer, epoch, dimension, tileWidth) => kernel().expandFxLayer(layer, epoch, dimension, tileWidth),
     resolveFxView: (item, presets) => kernel().resolveFxView(item, presets),
     fxLifecycle: (view, epoch, tickMs) => kernel().fxLifecycle(view, epoch, tickMs),
@@ -285,4 +440,23 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     skinTriangleAffine: (src, dst) => kernel().skinTriangleAffine(src, dst),
     skinVertexBounds: (points) => kernel().skinVertexBounds(points),
   };
+}
+
+// A value JSON cannot carry (a non-finite number, undefined) would be rewritten by JSON.stringify; it is refused instead.
+function unencodablePath(value: unknown, path: string): string | null {
+  if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) return path === '' ? 'value' : path;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      const found = unencodablePath(value[i], `${path}[${i}]`);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const [key, field] of Object.entries(value)) {
+      const found = unencodablePath(field, path === '' ? key : `${path}.${key}`);
+      if (found !== null) return found;
+    }
+  }
+  return null;
 }

@@ -8,7 +8,7 @@
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from "react";
-import type { A11yProps, EventPayloadValue, EventEmit } from "@almadar/core";
+import type { A11yProps, EventPayloadValue, EventEmit, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -78,7 +78,7 @@ export interface VersionDiffProps extends A11yProps {
     /** Language label (informational). */
     language?: string;
     /** Additional CSS classes. */
-    className?: string;
+    className?: ClassString;
 }
 
 function isDiffRevision(value: DiffRevision | EventPayloadValue): value is DiffRevision {

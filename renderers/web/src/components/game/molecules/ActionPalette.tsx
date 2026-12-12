@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import React from 'react';
 import { HStack, Typography, VStack } from '../../../core';
@@ -30,7 +30,7 @@ export interface ActionPaletteProps extends Omit<React.AriaAttributes, keyof A11
     /** Label above the palette */
     label?: string;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 export function ActionPalette({

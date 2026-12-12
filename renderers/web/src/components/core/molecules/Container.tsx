@@ -4,7 +4,7 @@
  * Container constrains page width and centers; use it at the layout level,
  * not as a generic div replacement.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 
@@ -25,7 +25,7 @@ export interface ContainerProps extends A11yProps {
   /** Center horizontally */
   center?: boolean;
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Children elements */
   children?: React.ReactNode;
   /** HTML element to render as */

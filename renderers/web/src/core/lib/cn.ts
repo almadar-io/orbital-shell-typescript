@@ -20,6 +20,8 @@ const twMerge = extendTailwindMerge({
       w: [{ w: scale(THEME_SCALE_KEYS.width) }],
       'font-size': [{ text: scale(THEME_SCALE_KEYS.fontSize) }],
       shadow: [{ shadow: scale(THEME_SCALE_KEYS.boxShadow) }],
+      'translate-x': [{ 'translate-x': scale(THEME_SCALE_KEYS.translate) }],
+      z: [{ z: scale(THEME_SCALE_KEYS.zIndex) }],
     },
   },
 });

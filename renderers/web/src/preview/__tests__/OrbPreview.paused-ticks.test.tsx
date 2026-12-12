@@ -22,7 +22,7 @@ function ticking(): OrbitalSchema {
       name: 'Lab',
       entity: { name: 'Counter', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }, { name: 'n', type: 'number', default: 0 }] },
       traits: [{
-        name: 'Clock', linkedEntity: 'Counter',
+        name: 'Clock', linkedEntity: 'Counter', dispatch: 'client',
         stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'INIT', name: 'INIT' }], transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [show] }] },
         ticks: [{ name: 'count', interval: 30, effects: [['set', '@entity.n', ['+', '@entity.n', 1]], show] }],
       }],

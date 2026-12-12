@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/*.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/*.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 @import "./almadar.css";
@@ -39,6 +39,7 @@
 @import "./memphis.css";
 @import "./mid-century.css";
 @import "./minimalist.css";
+@import "./mockup.css";
 @import "./mudcloth.css";
 @import "./nata.css";
 @import "./neon.css";
@@ -48,6 +49,7 @@
 @import "./orb.css";
 @import "./pixel.css";
 @import "./prism.css";
+@import "./rasan.css";
 @import "./rawi.css";
 @import "./retro.css";
 @import "./risograph.css";

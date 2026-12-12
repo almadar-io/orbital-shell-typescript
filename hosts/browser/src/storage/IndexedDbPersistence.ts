@@ -3,14 +3,14 @@
  *
  * Implements the shared `PersistenceAdapter` contract, so the effect stage runs
  * `fetch`/`persist` against it exactly as a server runs them against its
- * Postgres store. Sync-ready: minted ids are UUIDs, every write stamps `updatedAt`
- * and appends to an ordered change log (`__changes`) a later sync can replay.
+ * Postgres store. It stores the rows the kernel decided as they are (the kernel mints ids and owns every field) and
+ * appends each write to an ordered change log (`__changes`) a later sync can replay.
  * It answers plain reads; the kernel filters, orders and windows rows itself. Writes arrive as one
  * compare-and-commit of rows the kernel decided (EXEC-STORE-5), so the store holds no query or write semantics.
  *
  * @packageDocumentation
  */
-import { FULL_WRITE_CAPABILITIES, mintUlid, type EntityRow, type FieldValue, type PersistenceAdapter, type RowCommit, type WriteCapabilities } from "@almadar/core";
+import { FULL_WRITE_CAPABILITIES, type EntityRow, type FieldValue, type PersistenceAdapter, type RowCommit, type WriteCapabilities } from "@almadar/core";
 
 /** Object store holding the append-only write log. */
 export const CHANGE_LOG = "__changes";
@@ -30,7 +30,7 @@ export interface IndexedDbPersistenceOptions {
   entityTypes: readonly string[];
   /** IndexedDB implementation; defaults to the browser's `indexedDB`. */
   factory?: IDBFactory;
-  /** Clock for `updatedAt` / change stamps; defaults to `new Date().toISOString()`. */
+  /** Clock for change-log stamps; defaults to `new Date().toISOString()`. */
   now?: () => string;
 }
 
@@ -131,16 +131,21 @@ export class IndexedDbPersistence implements PersistenceAdapter {
     await done(tx);
   }
 
+  /** Keeps a row the kernel decided; a row with no id is refused, since only the kernel mints ids. */
   async create(entityType: string, data: EntityRow): Promise<{ id: string }> {
-    const id = typeof data.id === "string" && data.id.length > 0 ? data.id : mintUlid();
-    await this.write(entityType, "create", id, { ...data, id, updatedAt: this.now() });
+    const id = data.id;
+    if (typeof id !== "string" || id.length === 0) {
+      throw new Error(`IndexedDbPersistence: a ${entityType} row arrived with no id; the kernel mints ids, the store never does`);
+    }
+    await this.write(entityType, "create", id, data);
     return { id };
   }
 
+  /** Merges into a stored row; an update of a row the store does not hold is refused, never a silent no-op. */
   async update(entityType: string, id: string, data: EntityRow): Promise<void> {
     const existing = await this.getById(entityType, id);
-    if (!existing) return;
-    await this.write(entityType, "update", id, { ...existing, ...data, id, updatedAt: this.now() });
+    if (!existing) throw new Error(`IndexedDbPersistence: no ${entityType} row ${id} to update`);
+    await this.write(entityType, "update", id, { ...existing, ...data, id });
   }
 
   async delete(entityType: string, id: string): Promise<void> {
@@ -154,10 +159,10 @@ export class IndexedDbPersistence implements PersistenceAdapter {
     return row ?? null;
   }
 
-  async list(entityType: string): Promise<EntityRow[]> {
+  async list(entityType: string, limit?: number): Promise<EntityRow[]> {
     const db = await this.live();
     const tx = db.transaction(this.store(entityType), "readonly");
-    return request<EntityRow[]>(tx.objectStore(entityType).getAll());
+    return request<EntityRow[]>(tx.objectStore(entityType).getAll(undefined, limit));
   }
 
   writeCapabilities(_entityType: string): WriteCapabilities {
@@ -182,7 +187,7 @@ export class IndexedDbPersistence implements PersistenceAdapter {
     for (const row of rows) {
       const objectStore = tx.objectStore(row.entityType);
       if (row.write.kind === "put") {
-        const stored: EntityRow = { ...row.write.row, updatedAt: this.now() };
+        const stored: EntityRow = row.write.row;
         objectStore.put(stored);
         log.add({ op: row.expected === null ? "create" : "update", entityType: row.entityType, id: row.id, row: stored, at: this.now() } satisfies ChangeRecord);
       } else if (row.write.kind === "delete") {

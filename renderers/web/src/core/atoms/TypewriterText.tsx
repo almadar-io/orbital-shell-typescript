@@ -5,7 +5,7 @@
  * Reveals text character-by-character with a blinking cursor
  * that disappears after the full text has been typed out.
  */
-import type { A11yProps, EventKey } from '@almadar/core';
+import type { A11yProps, EventKey, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React, { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
@@ -21,7 +21,7 @@ export interface TypewriterTextProps extends A11yProps {
   /** Delay before typing starts (ms) */
   startDelay?: number;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
   /**
    * Event emitted (as UI:{onComplete}) when the entire text has been revealed; empty = none
    * @notification

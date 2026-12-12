@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeAll } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { CodeBlock, HIGHLIGHT_CAPACITY_BYTES, PLAIN_CODE_CHUNK_LINES, preloadCodeHighlighter } from '../CodeBlock';
 
 // Blocks paint highlighted only once the on-demand highlighter is in (G-UI-105).
@@ -52,9 +52,9 @@ describe('CodeBlock — over-capacity plain text is laid out in chunks the brows
     expect(chunksOf(container).map((c) => c.textContent).join('\n')).toBe(code);
   });
 
-  it('control: code under capacity is highlighted, not chunked', () => {
+  it('control: code under capacity is highlighted, not chunked', async () => {
     const { container } = render(<CodeBlock code={'{\n  "a": 1\n}'} language="json" />, { wrapper: Wrapper });
+    await waitFor(() => expect(container.querySelectorAll('[data-line]').length).toBeGreaterThan(0));
     expect(chunksOf(container)).toHaveLength(0);
-    expect(container.querySelectorAll('[data-line]').length).toBeGreaterThan(0);
   });
 });

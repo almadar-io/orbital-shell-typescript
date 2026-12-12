@@ -40,10 +40,12 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { EntityRow, EventKey } from '@almadar/core';
-import { isAriaRole } from '@almadar/core';
-import { useEventBus } from '../../../core';
+import { useEventBus, useTranslate } from '../../../core';
 import { useAlmadarDndSensors, almadarDndCollisionDetection } from '../../../hooks/useAlmadarDndCollision';
-import { Box } from '../../../core';
+import { Box, Button } from '../../../core';
+
+type SortableHandle = Pick<ReturnType<typeof useSortable>, 'attributes' | 'listeners' | 'setActivatorNodeRef'>;
+const DragHandleCtx = React.createContext<SortableHandle | null>(null);
 
 export interface DataDndProps {
   /**
@@ -143,6 +145,8 @@ interface UseDataDndResult {
   isZone: boolean;
   wrapContainer: (children: React.ReactNode) => React.ReactNode;
   SortableItem: React.FC<{ id: UniqueIdentifier; children: React.ReactNode }>;
+  /** The item's drag handle. Renders inside a SortableItem; carries the drag listeners and keyboard attributes. */
+  DragHandle: React.FC;
   orderedItems: readonly EntityRow[];
 }
 
@@ -423,36 +427,57 @@ export function useDataDnd(
         attributes,
         listeners,
         setNodeRef,
+        setActivatorNodeRef,
         transform,
         transition,
         isDragging,
       } = useSortable({ id, data: sortableData });
-      const { role: dndRole, ...dndAttributes } = attributes;
       const style: React.CSSProperties = {
         transform: CSS.Transform.toString(transform),
         transition,
         opacity: isDragging ? 0.4 : 1,
-        cursor: enabled ? 'grab' : undefined,
         // Lift the dragged element above siblings so its visual movement
         // isn't hidden behind other cards / column boundaries.
         zIndex: isDragging ? 50 : undefined,
         position: isDragging ? 'relative' : undefined,
       };
+      const handle = React.useMemo(
+        () => ({ attributes, listeners, setActivatorNodeRef }),
+        [attributes, listeners, setActivatorNodeRef],
+      );
       return (
-        <Box
-          className="touch-none"
-          ref={setNodeRef as React.Ref<HTMLDivElement>}
-          style={style}
-          role={isAriaRole(dndRole) ? dndRole : undefined}
-          {...dndAttributes}
-          {...listeners}
-        >
-          {children}
+        <Box ref={setNodeRef as React.Ref<HTMLDivElement>} style={style}>
+          <DragHandleCtx.Provider value={handle}>{children}</DragHandleCtx.Provider>
         </Box>
       );
     },
-    [sortableData, enabled],
+    [sortableData],
   );
+
+  // The drag listeners and keyboard attributes live on this one control, never on the item wrapper, so the
+  // buttons and links inside an item are not nested in an interactive, draggable element.
+  const DragHandle: React.FC = React.useCallback(() => {
+    const { t } = useTranslate();
+    const handle = React.useContext(DragHandleCtx);
+    if (!handle) return null;
+    const { attributes } = handle;
+    return (
+      <Button
+        ref={handle.setActivatorNodeRef}
+        variant="ghost"
+        size="sm"
+        icon="grip-vertical"
+        className="touch-none cursor-grab shrink-0"
+        aria-label={t('common.dragHandle')}
+        data-testid="dnd-drag-handle"
+        tabIndex={attributes.tabIndex}
+        aria-disabled={attributes['aria-disabled']}
+        aria-roledescription={attributes['aria-roledescription']}
+        aria-describedby={attributes['aria-describedby']}
+        {...handle.listeners}
+      />
+    );
+  }, []);
 
   // Memoized like SortableItem: a component type made fresh each render remounts the zone, whose droppable then
   // re-registers and re-renders the zone again, until React stops it (#185) mid-drag.
@@ -688,6 +713,7 @@ export function useDataDnd(
     isZone,
     wrapContainer,
     SortableItem,
+    DragHandle,
     orderedItems,
   };
 }

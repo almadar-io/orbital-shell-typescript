@@ -11,6 +11,9 @@ import { EventBusProvider, useEventBus } from '../../../../core';
 const previewHeard: Array<{ orbitalName: string; request: EventRequest; response: EventResponse }> = [];
 const previewPushed: Array<{ emitted: EmittedEvent; target: string }> = [];
 let previewSubscribed = 0;
+type FeedFrame =
+  | { type: 'dispatch'; orbitalName: string; request: EventRequest; response: EventResponse }
+  | { type: 'bus'; event: string; payload?: EmittedEvent['payload']; source?: EmittedEvent['source']; target: string };
 let previewLoader: SchemaLoader | undefined;
 
 vi.mock('../../../../preview/OrbPreview', async () => {
@@ -19,10 +22,21 @@ vi.mock('../../../../preview/OrbPreview', async () => {
     OrbPreview: ({ transport, lazyLoader }: { transport?: EventTransport; lazyLoader?: SchemaLoader }) => {
       previewLoader = lazyLoader;
       react.useEffect(() => {
-        const stop = transport?.subscribeHostDispatches?.((orbitalName, request, response) => { previewHeard.push({ orbitalName, request, response }); });
-        const stopPush = transport?.subscribe?.((emitted, target) => { previewPushed.push({ emitted, target }); });
+        const stop = transport?.openFeed?.(undefined, {}, {
+          opened: () => undefined,
+          closed: () => undefined,
+          frame: (_id, data) => {
+            const frame: FeedFrame = JSON.parse(data);
+            if (frame.type === 'dispatch') {
+              previewHeard.push({ orbitalName: frame.orbitalName, request: frame.request, response: frame.response });
+              return;
+            }
+            const emitted: EmittedEvent = { event: frame.event, ...(frame.payload !== undefined ? { payload: frame.payload } : {}), ...(frame.source !== undefined ? { source: frame.source } : {}) };
+            previewPushed.push({ emitted, target: frame.target });
+          },
+        });
         previewSubscribed += 1;
-        return () => { stop?.(); stopPush?.(); };
+        return () => { stop?.(); };
       }, [transport]);
       return null;
     },

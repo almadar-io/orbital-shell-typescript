@@ -5,7 +5,7 @@
  * Use DateRangePicker when the user needs to enter an arbitrary from/to range.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { Button, HStack } from '../../../core';
@@ -31,7 +31,7 @@ export interface DateRangeSelectorProps extends A11yProps {
   /** Callback when a range is selected */
   onSelect?: (value: string) => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const DateRangeSelector: React.FC<DateRangeSelectorProps> = ({

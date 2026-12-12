@@ -16,6 +16,7 @@ import React, { createContext, useContext, useEffect } from 'react';
 import { shellAudio } from '../lib/audio-out';
 import { useGameAudio, type GameAudioControls } from '../hooks/useGameAudio';
 import type { UiError } from '../core';
+import type { ClassString } from '@almadar/core';
 
 // =============================================================================
 // Context
@@ -60,7 +61,7 @@ export interface GameAudioProviderProps {
     /** Initial muted state */
     initialMuted?: boolean;
     /** Closed-circuit props (unused, accepted for runtime compatibility) */
-    className?: string;
+    className?: ClassString;
     isLoading?: boolean;
     error?: UiError | null;
 }

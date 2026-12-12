@@ -5,8 +5,7 @@
  * A simplified, schema-driven list for iterating over entity data.
  * Extracted from the List organism with all complexity removed:
  * no built-in search, filter, selection, bulk actions, or custom renderers.
- * Ordering is available via `sortBy`/`sortDirection`, but it orders only the
- * rows handed in — a set larger than its `limit` must be ordered upstream.
+ * Rows paint in the order they arrive: the program orders them (`array/sort`).
  *
  * Accepts `fields` config for per-field rendering control (icon, variant, format)
  * and `itemActions` for per-item event bus wiring.
@@ -15,7 +14,7 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, AssetUrl } from "@almadar/core";
+import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, AssetUrl, ClassString } from "@almadar/core";
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
@@ -24,14 +23,14 @@ import type { SurfaceMode } from '@almadar/core';
 import { entityRows } from '../../../lib/entityRows';
 import { rowOpenControlProps, STRETCHED_CONTROL, STRETCHED_ABOVE } from '../../../core';
 import { domPassthrough } from '../../../core';
-import { formatDate, formatTime, formatValue as libFormatValue, type FormatContext, sortRows } from '../../../core';
+import { formatDate, formatTime, formatValue as libFormatValue, type FormatContext } from '../../../core';
 import { resolveRelationCellDisplay } from '../../../lib/relationLabel';
 import type { RelationOption } from './RelationSelect';
 import { createLogger } from '@almadar/logger';
 
 const dataListLog = createLogger('almadar:ui:data-list');
+import { orderGroups, pageGroups, type RowGroup } from '../../../lib/pageGroups';
 import { getNestedValue } from '../../../lib/getNestedValue';
-import { groupRows } from '../../../lib/groupRows';
 import { useEventBus, useNavStack } from '../../../core';
 import { enterClassName } from '../../../lib/enter';
 import { useItemMoves } from '../../../lib/item-move';
@@ -134,10 +133,8 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   gap?: 'none' | 'sm' | 'md' | 'lg';
   /** Visual variant */
   variant?: 'default' | 'card' | 'compact' | 'message' | 'feed';
-  /** Group items by a field value (renders section headers between groups) */
-  groupBy?: string;
-  /** How a `groupBy` value is bucketed and labelled (`date` = one section per day) */
-  groupFormat?: DisplayFieldFormat;
+  /** Sections the program built: `[{ label, items }]` in first-seen order; each label heads its rows */
+  groups?: readonly RowGroup[];
   /** Field name identifying the sender (used with variant: "message") */
   senderField?: string;
   /**
@@ -166,7 +163,7 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
    */
   emptyMessage?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
@@ -209,18 +206,6 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   renderItem?: (item: EntityRow, index: number) => React.ReactNode;
   /** Items shown before one "Show all (N)" button that reveals the rest. Defaults to 5. Set to 0 to show all. */
   pageSize?: number;
-  /**
-   * Field name to order rows by. Values are compared by their own type —
-   * numbers numerically, date-like strings chronologically, everything else
-   * alphabetically — never by what the field is called. Empty cells sort last.
-   * Unset leaves the incoming order untouched.
-   *
-   * Orders only the rows already fetched: a collection larger than its `limit`
-   * still needs ordering at the data layer.
-   */
-  sortBy?: string;
-  /** Direction for `sortBy`. Defaults to ascending. */
-  sortDirection?: "asc" | "desc";
   /**
    * Layer 2 visual treatment — mirrors the `entity-table` look enum so
    * data-grid / data-list / entity-table share one knob name from authors.
@@ -291,8 +276,7 @@ export function DataList({
   scrollToSelected = false,
   gap = 'none',
   variant = 'default',
-  groupBy,
-  groupFormat,
+  groups: groupsProp,
   senderField,
   senderLabelField,
   currentUser,
@@ -325,8 +309,6 @@ export function DataList({
   hasMore,
   children,
   pageSize = 5,
-  sortBy,
-  sortDirection,
   renderItem: schemaRenderItem,
   dragGroup,
   accepts,
@@ -376,15 +358,11 @@ export function DataList({
     dndItemIdField,
     dndRoot,
   });
-  // Sort before paginating — slicing an unordered set makes "first N" arbitrary.
-  // A drag-reordered list is a different mode, so `sortBy` wins only when set.
-  const orderedData = dnd.orderedItems as readonly EntityRow[];
-  const allData = React.useMemo(
-    () => sortRows(orderedData, sortBy, sortDirection),
-    [orderedData, sortBy, sortDirection],
-  );
+  const allData = dnd.orderedItems as readonly EntityRow[];
   const data = pageSize > 0 ? allData.slice(0, visibleCount) : allData;
   const hasMoreLocal = pageSize > 0 && visibleCount < allData.length;
+  // `groups: []` is the program building no sections (the std knob default): the rows paint ungrouped.
+  const sections = groupsProp !== undefined && groupsProp.length > 0 ? groupsProp : undefined;
   // The compiled (orbital-rust) codegen path passes the per-item renderer
   // as the `renderItem` PROP (a real function); the interpreted/runtime
   // path passes it as `children` (a function-as-children render-prop).
@@ -576,7 +554,7 @@ export function DataList({
   // ── Feed variant: every row left-aligned under its author, as a team chat reads ──
   if (variant === 'feed') {
     const items = [...data];
-    const groups = groupBy ? groupRows(items, groupBy, groupFormat, fmt) : [{ label: '', items }];
+    const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     const timestampField = fieldDefs.find((f) => f.format === 'date' || f.format === 'datetime' || f.format === 'time');
     const metaFields = fieldDefs.filter(
@@ -676,7 +654,7 @@ export function DataList({
                           if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) return null;
                           const href = f.hrefField !== undefined ? getNestedValue(itemData, f.hrefField) : undefined;
                           const badge = (
-                            <Badge variant={badgeVariantFor(String(v), f.colorMap)}>
+                            <Badge variant={badgeVariantFor(String(v), f.colorMap)} icon={f.iconMap?.[String(v)]}>
                               {valueLabelFor(formatValue(v as FieldValue, f.format, fmt, relationsData?.[f.name]), f.labels)}
                             </Badge>
                           );
@@ -790,7 +768,7 @@ export function DataList({
   // ── Message variant ──────────────────────────────────────────────
   if (isMessage) {
     const items = [...data];
-    const groups = groupBy ? groupRows(items, groupBy, groupFormat, fmt) : [{ label: '', items }];
+    const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     // The bubble label. Falls back to the raw sender cell so existing callers
     // are unchanged; with `senderLabelField` an id-keyed thread shows the name.
@@ -867,7 +845,7 @@ export function DataList({
                           return f.variant === 'badge' ? (
                             // `format` applies here too — a boolean field badged
                             // without it renders the raw "false" instead of "No".
-                            <Badge key={f.name} variant={badgeVariantFor(String(v), f.colorMap)}>
+                            <Badge key={f.name} variant={badgeVariantFor(String(v), f.colorMap)} icon={f.iconMap?.[String(v)]}>
                               {valueLabelFor(formatValue(v as FieldValue, f.format, fmt, relationsData?.[f.name]), f.labels)}
                             </Badge>
                           ) : (
@@ -917,13 +895,20 @@ export function DataList({
 
   // ── Grouped rendering (non-message variants) ─────────────────────
   const items = [...data];
-  const groups = groupBy ? groupRows(items, groupBy, groupFormat, fmt) : [{ label: '', items }];
+  const groups = sections ? pageGroups(orderGroups(sections, allData, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
 
   const idFieldName = dndItemIdField ?? 'id';
   const renderItem = (itemData: EntityRow, index: number, isLast: boolean) => {
     const dndId = (itemData[idFieldName] as string | number | undefined) ?? `__idx_${index}`;
     const wrapDnd = (node: React.ReactNode): React.ReactNode =>
-      dnd.isZone ? <dnd.SortableItem key={dndId} id={dndId}>{node}</dnd.SortableItem> : node;
+      dnd.isZone ? (
+        <dnd.SortableItem key={dndId} id={dndId}>
+          <Box className="flex items-start gap-1">
+            <dnd.DragHandle />
+            <Box className="min-w-0 flex-1">{node}</Box>
+          </Box>
+        </dnd.SortableItem>
+      ) : node;
     const rowId = String(itemData.id ?? '');
     const pending = isRowPending(rowId) || undefined;
     const onOpen = itemClickEvent ? handleRowClick(itemData) : undefined;
@@ -1070,7 +1055,7 @@ export function DataList({
                 return (
                   <HStack key={field.name} gap="xs" className="items-center flex-shrink-0">
                     {field.icon && renderIconInput(field.icon, { size: 'xs' })}
-                    <Badge variant={badgeVariantFor(String(val), field.colorMap)}>
+                    <Badge variant={badgeVariantFor(String(val), field.colorMap)} icon={field.iconMap?.[String(val)]}>
                       {valueLabelFor(formatValue(val as FieldValue, field.format, fmt, relationsData?.[field.name]), field.labels)}
                     </Badge>
                   </HStack>

@@ -1,8 +1,12 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/game-rpg.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/game-rpg.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
+
+[data-theme="game-rpg-light"] {
+
+}
 
 [data-theme="game-rpg-dark"] {
     --color-primary: #d99a4e;

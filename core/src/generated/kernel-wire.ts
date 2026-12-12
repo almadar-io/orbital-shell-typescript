@@ -48,7 +48,15 @@ serverLegs: Array<RoutedLeg>,
  * Set when the response's frame delta started past the version this client holds: ask the host for
  * `frames_since(since)` and fold the snapshot (EXEC-DIST-7).
  */
-resync?: FramesResync | null, };
+resync?: FramesResync | null, 
+/**
+ * The fold's rejections the dispatch's caller hears ([`TransitionRejectionCode::is_failure`]).
+ *
+ * [`TransitionRejectionCode::is_failure`]: crate::effects::response::TransitionRejectionCode::is_failure
+ */
+surfaced: Array<TransitionRejection>, };
+
+export type AskerWire = { clientId?: string, locale?: string, };
 
 export type AssertionSpec = { signingKey: string, subject?: string | null, audience: string, ttlSeconds: number, };
 
@@ -76,7 +84,11 @@ export type CallSiteWire = { orbital?: string, trait: string, followOn: boolean,
 /**
  * The frame the call was made on; absent for the singleton (an id-less dispatch).
  */
-entityId?: string, emit: CallRoutesWire, };
+entityId?: string, emit: CallRoutesWire, 
+/**
+ * Who the asking dispatch served, stamped by the kernel on the ask: a deferred outcome's request is theirs.
+ */
+asker?: AskerWire, };
 
 export type CallerWire = { principal: string, role?: string, };
 
@@ -113,6 +125,40 @@ callsitePayload?: EventPayload,
  */
 repaint?: RepaintReason, };
 
+export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, 
+/**
+ * The trails kept from [`ClientOut::KeepTrails`]: taken only while no page has opened.
+ */
+trails?: { [key in string]: Array<TrailEntry> }, 
+/**
+ * Why the host could not read its kept store, raw. The kernel starts with nothing kept from it and answers
+ * the input failed, naming the reason, so an unreadable store is never read as an empty one.
+ */
+unread?: string, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "navigate", path: string, params?: EventPayload, crumb?: string, 
+/**
+ * Rewrite the address in place (EXEC-ENDPOINT-7): on the open page it keeps the page mounted. A `path` starting
+ * with `?` is the open page's own path with that query.
+ */
+replace?: boolean, } | { "kind": "start" } | { "kind": "openOrbital", orbital: string, } | { "kind": "viewerChanged" } | { "kind": "credential", credential: HostCredential, } | { "kind": "back" } | { "kind": "navigateBack" } | { "kind": "navLabel", label: string, } | { "kind": "navItems", items: Array<NavItem>, } | { "kind": "location", path: string, } | { "kind": "lazyRead", ask: number, answer: LazyAnswer, } | { "kind": "hostAsked", op: string, succeeded: boolean, } | { "kind": "prefetch", path: string, } | { "kind": "emit", event: string, payload?: EventPayload, source?: BusEventSource, };
+
+export type ClientOut = { "kind": "register" } | { "kind": "readLazy", ask: number, file: string, } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, } | { "kind": "awaiting", input: number, awaiting: Array<AwaitingTrait>, } | { "kind": "entered", input: number, seeds: Array<MountSeed>, left: Array<string>, } | { "kind": "page", input: number, path: string, page?: string, label?: string, params: EventPayload, notFound: boolean, 
+/**
+ * The host's own sign-in screen (`HOST_SIGN_IN_ROUTE`): no program page, nothing mounts.
+ */
+hostSignIn: boolean, access: PageAccessVerdict, ancestors: Array<PageAncestor>, history: HistoryStep, 
+/**
+ * The traits of the page left behind that no longer run: the host clears what they painted.
+ */
+left: Array<string>, 
+/**
+ * The open page's orbital trail, root first, the open page last; empty for a page no orbital owns.
+ */
+trail: Array<Crumb>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
+/**
+ * Why a post failed, when one did: the host refused it, or no answer came.
+ */
+cause?: FailedCause, item?: FeedFolded, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" } | { "kind": "keepIdentity", identity?: FrameIdentity, } | { "kind": "keepTrails", trails: { [key in string]: Array<TrailEntry> }, } | { "kind": "trail", input: number, trail: Array<Crumb>, } | { "kind": "keepLocale", locale?: string, };
+
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
 export type ConnectFailureKind = "unavailable" | "unsigned" | "denied" | "invalid_grant" | "invalid_client" | "transport" | "malformed" | "refused";
@@ -123,11 +169,18 @@ export type CredentialKind = "admin";
 
 export type CredentialStanding = { connected: boolean, label?: string | null, };
 
+export type Crumb = { href: string, label: string, };
+
 export type DeliverRefusal = { kind: DeliverRefusalKind, id: string, };
 
 export type DeliverRefusalKind = "mailbox-full" | "hop-cap" | "unknown-instance" | "denied" | "down" | "payload-invalid" | "key-invalid";
 
-export type DeliveryRecord = { event: string, payload?: EventPayload, source: BusEventSource, };
+export type DeliveryRecord = { event: string, payload?: EventPayload, source: BusEventSource, 
+/**
+ * The payload of this delivery is the payload of the request that carries it: the wire states it once, as the
+ * request's, and the receiver reads it back from there ([`Self::resolved`]).
+ */
+payloadFromRequest: boolean, };
 
 export type DesktopKind = "notify" | "speak" | "brightness" | "volume" | "power";
 
@@ -137,22 +190,18 @@ export type DevKind = "read" | "write" | "wait" | "ack";
 
 export type DispatchLog = { prevEvents: Array<DeliveryRecord>, prevStates: Array<string>, };
 
-export type DispatchMode = "persistedAwaited" | "hybridClientOnly" | "runtimeOptimistic"
+export type DispatchMode = "persistedAwaited" | "hybridClientOnly"
 
 export type DispatchWire = { orbital: string, 
 /**
  * The flight this dispatch holds while it owes the host a leg: its answers fold in flight order
- * (`foldInOrder`) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
+ * (the client port orders them) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
  */
-flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, snapshot: TraitSnapshot | null, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
+flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
 /**
  * The plain leg a stateful host is posted when the dispatch delegated no effect.
  */
-statefulLeg: StatefulLegWire | null, 
-/**
- * The traits whose pre-dispatch frame is the base a posted answer is folded against (`foldBase`).
- */
-foldSeeded: Array<string>, };
+statefulLeg: StatefulLegWire | null, };
 
 export type EffectStatusWire = "executed" | "failed" | "skipped";
 
@@ -191,6 +240,10 @@ export type EnvTails = { "kind": "held", tails: Array<EnvTail>, } | { "kind": "u
 
 export type Envelope = { id: string, from: InstanceRef, to: InstanceRef, event: string, payload: JsonValue, causalId: string, hop: number, 
 /**
+ * The sequence of the sender's dispatch that emitted it: monotone per sender, so a receiver dedupes inside a bounded window.
+ */
+seq: number, 
+/**
  * The emit the receiving listener heard, when that listener has a `when` guard: the receiver judges its own guard
  * against it before it dispatches (EXEC-QUEUE-9, owner 2026-11-12, G-ORB-325).
  */
@@ -210,7 +263,19 @@ messages?: { [key in string]: string },
 /**
  * Local bindings (`@name`), as a `let` would bind them.
  */
-locals?: JsonObject, };
+locals?: JsonObject, 
+/**
+ * No identity is bound for the step: `@user` is the anonymous viewer the kernel binds, whatever `user` says.
+ */
+unbound?: boolean, 
+/**
+ * The write rule of the entity a mutation check is asked for (EXEC-FIELD-4); absent, no anonymous-viewer rule.
+ */
+writeRule?: WriteRuleWire, 
+/**
+ * The read rule of the entity a row scoping is asked for (EXEC-FIELD-3); absent, the entity's `@read` is the policy given.
+ */
+readRule?: ReadRuleWire, };
 
 export type EvalOutcomeWire = { "kind": "value", value: JsonValue, } | { "kind": "error", message: string, };
 
@@ -269,10 +334,22 @@ residence?: LegResidence,
  */
 framesSince?: number, 
 /**
+ * The frame protocol the client folds (EXEC-DIST-7): `2` declares it reads a delta's `epoch` and takes a
+ * `framesSince` answer merged from the record's log; 0 (absent) or 1 is protocol 1, sent exactly what it was
+ * before epochs.
+ */
+framesProtocol?: number, 
+/**
  * The payload is one the server holds under this ticket: a deferred `gpu/` completion whose bytes never left the
  * kernel's memory (`answerGpu`). The server puts it in place of `payload` when the request starts.
  */
-heldPayload?: number, };
+heldPayload?: number, 
+/**
+ * The parked dispatch (its flight) whose host asks the host was answering when it made this request: a service that
+ * dispatch called, dispatching back. The server refuses it when that dispatch holds the process it would run in,
+ * since the dispatch waits on this request's answer (EXEC-CONC-2).
+ */
+askedUnder?: number, };
 
 export type EventResponse = { success: boolean, transitioned: boolean, 
 /**
@@ -305,15 +382,22 @@ cascadeTruncated?: Array<string>,
  */
 transitions?: Array<TransitionHop>, error?: string, };
 
+export type FailedCause = { "kind": "refused", status: number, body: string, } | { "kind": "unreachable", message: string, };
+
+export type FailureKind = "unavailable" | "io" | "crashed" | "failed" | "denied" | "cancelled" | "invalid" | "not-found" | "timeout" | "ended";
+
+export type FeedFolded = { "kind": "dispatch", orbital: string, trait?: string, event: string, payload?: EventPayload, } | { "kind": "peer", event: string, target: LiveTarget, trait?: string, };
+
 export type FfiGrant = { library: string, symbol: string, signature: string, };
 
 export type FiredTick = { trait: string, tick: string, };
 
-export type FoldProgressWire = { "status": "applied", fold: AppliedWire, } | { "status": "queued", ticket: number, };
-
-export type FoldedNextWire = { "outcome": "applied", ticket: number, fold: AppliedWire, } | { "outcome": "failed", ticket: number, error: string, };
-
-export type FrameDelta = { session?: string, from: number, to: number, ops: Array<FrameOp>, 
+export type FrameDelta = { session?: string, 
+/**
+ * The incarnation of `session`'s record the versions count in; `None` with no `session`. A client that holds
+ * another epoch's versions takes only a snapshot from this one.
+ */
+epoch?: FrameEpoch, from: number, to: number, ops: Array<FrameOp>, 
 /**
  * The session's bound identity (EXEC-IDENTITY-4), present when it changed since the last delta of this record (a
  * snapshot always carries it); absent leaves the client's mirror as it is.
@@ -333,23 +417,21 @@ locale?: FrameLocale, };
 export type FrameDispatch = { trait: string, orbital: string, 
 /**
  * The flight this dispatch holds while it owes the host a leg: its answers fold in flight order
- * (`foldInOrder`) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
+ * (the client port orders them) and the host ends it when the last is folded (`endFlight`). Absent when nothing is owed.
  */
-flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, snapshot: TraitSnapshot | null, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
+flight?: number | null, seed: SeedWire, response: EventResponse, serverLegs: Array<RoutedLeg>, mode: DispatchMode, alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
 /**
  * The plain leg a stateful host is posted when the dispatch delegated no effect.
  */
-statefulLeg: StatefulLegWire | null, 
-/**
- * The traits whose pre-dispatch frame is the base a posted answer is folded against (`foldBase`).
- */
-foldSeeded: Array<string>, };
+statefulLeg: StatefulLegWire | null, };
+
+export type FrameEpoch = { boot: number, life: number, };
 
 export type FrameIdentity = { user?: JsonValue, };
 
 export type FrameLocale = { code?: string, };
 
-export type FrameOp = ["put", string, EntityRow] | ["set", { [key in string]: EntityRow }] | ["del", string] | ["clear"]
+export type FrameOp = ["put", string, EntityRow] | ["set", { [key in string]: EntityRow }] | ["del", string] | ["clear"] | ["state", string, string]
 
 export type FrameTheme = { key?: string, };
 
@@ -385,23 +467,34 @@ export type GuestReply = { events: Array<string>, field: string, value: JsonValu
 
 export type HeldGpuCompletion = { orbital?: string, traitName: string, entityId?: string, event: string, heldPayload: number, };
 
+export type HistoryStep = "push" | "replace" | "back" | "keep";
+
 export type HopEffect = { type: string, args: Array<JsonValue>, status: HopEffectStatus, error?: string, };
 
 export type HopEffectStatus = "executed" | "failed" | "skipped";
 
 export type HopObservation = { payload: JsonValue, entityBefore: JsonValue, entityAfter: JsonValue, };
 
-export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, onMessage?: string, };
+export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, onMessage?: string, 
+/**
+ * A generic `host/ask`'s declared reply shape (the `HOST_REPLY` fields, as JSON text), which the kernel checks the
+ * host's `{ ok }` against before the route fires (EXEC-DIST-13b).
+ */
+reply?: string, };
+
+export type HostCredential = "restoring" | "held" | "absent";
+
+export type HostDispatch = { orbitalName: string, request: EventRequest, response: EventResponse, };
 
 export type IndexRealization = "runtime" | "deploy" | "none";
 
 export type InstanceRef = { instance: string, orbital: string, trait?: string, };
 
-export type IoAnswerWire = { "kind": "row", result: Settled<EntityRow | null, string>, } | { "kind": "rows", result: Settled<Array<EntityRow>, string>, } | { "kind": "page", result: Settled<RowPage, string>, } | { "kind": "idPage", result: Settled<RowIdPage, string>, } | { "kind": "queryUnsupported", reason: string, } | { "kind": "wrote", result: Settled<Array<RowWriteOutcome>, string>, } | { "kind": "writeUnsupported", reason: string, } | { "kind": "committed", result: Settled<boolean, string>, } | { "kind": "deleted", result: Settled<null, string>, } | { "kind": "service", result: Settled<JsonValue, string>, } | { "kind": "serviceCancelled" } | { "kind": "serviceDeferred" } | { "kind": "cancelled", result: Settled<null, string>, } | { "kind": "substrate", result: Settled<JsonValue, SubstrateFailureWire>, } | { "kind": "pageFacts", result: Settled<PageFactsWire, string>, } | { "kind": "prompt", result: Settled<string, ModelFailureWire>, } | { "kind": "embed", result: Settled<Array<Array<number>>, ModelFailureWire>, } | { "kind": "tab", result: Settled<JsonValue, TabFailure>, } | { "kind": "secret", result: Settled<string | null, string>, } | { "kind": "secretSet", result: Settled<null, string>, } | { "kind": "secretRotate", result: Settled<null, string>, } | { "kind": "random", result: Settled<string, string>, } | { "kind": "clock", result: Settled<number, string>, } | { "kind": "sealed", result: Settled<JsonValue, string>, } | { "kind": "os", result: Settled<JsonValue, OsError>, } | { "kind": "gpuHeld", ticket: number, } | { "kind": "credentialStatus", result: Settled<CredentialStanding, string>, } | { "kind": "credentialForget", result: Settled<null, string>, } | { "kind": "credentialConnect", result: Settled<CredentialStanding, ConnectFailure>, } | { "kind": "credentialStoreList", result: Settled<StoreListing | null, string>, } | { "kind": "credentialEnvTails", result: Settled<EnvTails, string>, } | { "kind": "credentialStoreRead", result: Settled<string | null, string>, } | { "kind": "credentialStoreWrite", result: Settled<null, string>, } | { "kind": "credentialStoreRemove", result: Settled<boolean, string>, } | { "kind": "credentialStoreRotate", result: Settled<RotateCounts, string>, } | { "kind": "credentialModeRead", result: Settled<string | null, string>, } | { "kind": "credentialModeWrite", result: Settled<string, string>, } | { "kind": "deliver", result: Settled<Accepted, DeliverRefusal>, };
+export type IoAnswerWire = { "kind": "row", result: Settled<EntityRow | null, string>, } | { "kind": "rows", result: Settled<Array<EntityRow>, string>, } | { "kind": "page", result: Settled<RowPage, string>, } | { "kind": "idPage", result: Settled<RowIdPage, string>, } | { "kind": "queryUnsupported", reason: string, } | { "kind": "wrote", result: Settled<Array<RowWriteOutcome>, string>, } | { "kind": "writeUnsupported", reason: string, } | { "kind": "committed", result: Settled<boolean, string>, } | { "kind": "deleted", result: Settled<null, string>, } | { "kind": "service", result: Settled<JsonValue, string>, } | { "kind": "serviceCancelled" } | { "kind": "serviceDeferred" } | { "kind": "unprovided" } | { "kind": "cancelled", result: Settled<null, string>, } | { "kind": "substrate", result: Settled<JsonValue, SubstrateFailureWire>, } | { "kind": "pageFacts", result: Settled<PageFactsWire, string>, } | { "kind": "prompt", result: Settled<string, ModelFailureWire>, } | { "kind": "embed", result: Settled<Array<Array<number>>, ModelFailureWire>, } | { "kind": "tab", result: Settled<JsonValue, TabFailure>, } | { "kind": "secret", result: Settled<string | null, string>, } | { "kind": "secretSet", result: Settled<null, string>, } | { "kind": "secretRotate", result: Settled<null, string>, } | { "kind": "random", result: Settled<string, string>, } | { "kind": "clock", result: Settled<number, string>, } | { "kind": "sealed", result: Settled<JsonValue, string>, } | { "kind": "os", result: Settled<JsonValue, OsError>, } | { "kind": "gpuHeld", ticket: number, } | { "kind": "credentialStatus", result: Settled<CredentialStanding, string>, } | { "kind": "credentialForget", result: Settled<null, string>, } | { "kind": "credentialConnect", result: Settled<CredentialStanding, ConnectFailure>, } | { "kind": "credentialStoreList", result: Settled<StoreListing | null, string>, } | { "kind": "credentialEnvTails", result: Settled<EnvTails, string>, } | { "kind": "credentialStoreRead", result: Settled<string | null, string>, } | { "kind": "credentialStoreWrite", result: Settled<null, string>, } | { "kind": "credentialStoreRemove", result: Settled<boolean, string>, } | { "kind": "credentialStoreRotate", result: Settled<RotateCounts, string>, } | { "kind": "credentialModeRead", result: Settled<string | null, string>, } | { "kind": "credentialModeWrite", result: Settled<string, string>, } | { "kind": "deliver", result: Settled<Accepted, DeliverRefusal>, };
 
 export type IoReplyWire = { id: number, answer: IoAnswerWire, };
 
-export type IoRequestWire = { "kind": "readRow", entityType: string, id: string, } | { "kind": "listRows", entityType: string, } | { "kind": "queryRows", entityType: string, query: RowQuery, project: RowProjection, } | { "kind": "writeRows", batch: RowWriteBatch, } | { "kind": "commitRows", rows: Array<RowCommit>, } | { "kind": "createRow", entityType: string, data: JsonValue, } | { "kind": "writeRow", entityType: string, id: string, data: JsonValue, } | { "kind": "deleteRow", entityType: string, id: string, } | { "kind": "callService", service: string, method: string, args: JsonValue, key?: string, caller?: CallerWire, site?: CallSiteWire, } | { "kind": "cancelCall", key: string, } | { "kind": "substrate", op: string, args: Array<JsonValue>, key?: string, site?: CallSiteWire, } | { "kind": "pageFacts", fields: Array<PageFactFieldWire>, } | { "kind": "prompt", text: string, schema: string, key?: string, } | { "kind": "embed", texts: Array<string>, key?: string, } | { "kind": "tab", ask: TabAsk, key?: string, } | { "kind": "secret", name: string, principal?: string, } | { "kind": "secretSet", name: string, value: string, ttlMs: number, principal?: string, } | { "kind": "secretRotate", name: string, value: string, principal?: string, } | { "kind": "deliver", envelope: Envelope, key?: string, site: CallSiteWire, } | { "kind": "guest", guest: string, targets: Array<string>, event: string, payload: JsonValue, row?: string, grants: OsGrants, leg?: JsonValue, key?: string, site?: CallSiteWire, reply?: GuestReply, } | { "kind": "random", bytes: number, } | { "kind": "clock" } | { "kind": "sealed", op: string, args: Array<JsonValue>, } | { "kind": "gpu", ticket: number, op: OsOp, key?: string, } | { "kind": "os", op: OsOp, args: Array<JsonValue>, key?: string, site?: CallSiteWire, principal?: string, orbital?: string, } | { "kind": "credentialStatus", name: string, principal?: string, } | { "kind": "credentialForget", name: string, principal?: string, } | { "kind": "credentialConnect", grant: CredentialGrantWire, } | { "kind": "credentialStoreList" } | { "kind": "credentialEnvTails", names: Array<string>, } | { "kind": "credentialStoreRead", name: string, } | { "kind": "credentialStoreWrite", service: string, name: string, value: string, } | { "kind": "credentialStoreRemove", name: string, } | { "kind": "credentialStoreRotate" } | { "kind": "credentialModeRead" } | { "kind": "credentialModeWrite", mode: string, };
+export type IoRequestWire = { "kind": "readRow", entityType: string, collection: string, id: string, } | { "kind": "listRows", entityType: string, collection: string, } | { "kind": "queryRows", entityType: string, collection: string, query: RowQuery, project: RowProjection, } | { "kind": "writeRows", batch: RowWriteBatch, collections: { [key in string]: string }, } | { "kind": "commitRows", rows: Array<RowCommit>, collections: { [key in string]: string }, } | { "kind": "createRow", entityType: string, collection: string, data: JsonValue, } | { "kind": "writeRow", entityType: string, collection: string, id: string, data: JsonValue, } | { "kind": "deleteRow", entityType: string, collection: string, id: string, } | { "kind": "callService", service: string, method: string, args: JsonValue, key?: string, caller?: CallerWire, site?: CallSiteWire, } | { "kind": "cancelCall", key: string, } | { "kind": "substrate", op: string, args: Array<JsonValue>, key?: string, site?: CallSiteWire, } | { "kind": "pageFacts", fields: Array<PageFactFieldWire>, } | { "kind": "prompt", text: string, schema: string, key?: string, } | { "kind": "embed", texts: Array<string>, key?: string, } | { "kind": "tab", ask: TabAsk, key?: string, } | { "kind": "secret", name: string, principal?: string, } | { "kind": "secretSet", name: string, value: string, ttlMs: number, principal?: string, } | { "kind": "secretRotate", name: string, value: string, principal?: string, } | { "kind": "deliver", envelope: Envelope, key?: string, site: CallSiteWire, } | { "kind": "guest", guest: string, targets: Array<string>, event: string, payload: JsonValue, row?: string, grants: OsGrants, leg?: JsonValue, key?: string, site?: CallSiteWire, reply?: GuestReply, } | { "kind": "random", bytes: number, } | { "kind": "clock" } | { "kind": "sealed", op: string, args: Array<JsonValue>, } | { "kind": "gpu", ticket: number, op: OsOp, key?: string, } | { "kind": "os", op: OsOp, args: Array<JsonValue>, key?: string, site?: CallSiteWire, principal?: string, orbital?: string, } | { "kind": "credentialStatus", name: string, principal?: string, } | { "kind": "credentialForget", name: string, principal?: string, } | { "kind": "credentialConnect", grant: CredentialGrantWire, } | { "kind": "credentialStoreList" } | { "kind": "credentialEnvTails", names: Array<string>, } | { "kind": "credentialStoreRead", name: string, } | { "kind": "credentialStoreWrite", service: string, name: string, value: string, } | { "kind": "credentialStoreRemove", name: string, } | { "kind": "credentialStoreRotate" } | { "kind": "credentialModeRead" } | { "kind": "credentialModeWrite", mode: string, };
 
 export type JsonTokenSpec = { clientIdField: string, clientSecretField: string, accessField: string, refreshField?: string | null, expiresInField?: string | null, refreshEndpoint?: string | null, refreshBodyField?: string | null, };
 
@@ -411,11 +504,29 @@ export type KernelKind = "call" | "reorder" | "read" | "spawn" | "declared" | "p
 
 export type KvMode = "read" | "write";
 
+export type LazyAnswer = { "kind": "read", text: string, } | { "kind": "unreadable", message: string, };
+
 export type Left = { orbital: string, traits: Array<string>, leg: EventRequest, };
+
+export type LegAnswer = { "kind": "answered", status: number, body: string, } | { "kind": "unreachable", message: string, } | { "kind": "noHost" };
 
 export type LegResidence = "browser" | "server";
 
 export type LifecycleEvent = "INIT" | "LOAD" | "$MOUNT";
+
+export type LiveBroadcastItem = { event: string, payload?: EventPayload, source: BusEventSource, 
+/**
+ * `clientId` of the request that produced this emit; excluded from delivery by the
+ * transport (never re-delivered to its own origin).
+ */
+originClientId?: string, target?: LiveTarget, 
+/**
+ * Set when the item is a dispatch the host ran on its own (the JS `HostDispatchItem`): the client folds its
+ * response and never runs it again.
+ */
+dispatch?: HostDispatch, };
+
+export type LiveTarget = "peers" | "origin";
 
 export type MachineRow = { orbital: string, trait: string, from: string, event: string, to: string, 
 /**
@@ -437,11 +548,7 @@ export type MountLegWire = { orbital: string, seeds: Array<SeedWire>, leg: Event
 /**
  * The union of the seeds' already-realized `(trait, event)` pairs.
  */
-alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, 
-/**
- * The seeds whose pre-dispatch frame is the fold base (`foldBase`).
- */
-foldSeeded: Array<string>, };
+alreadyDelivered: Array<[string, string]>, awaiting: Array<AwaitingTrait>, };
 
 export type MountSeed = { trait: string, event: LifecycleEvent, };
 
@@ -470,9 +577,13 @@ hops: Array<RoutedLeg>,
  */
 failed: MountFailure | null, };
 
+export type MountedSeed = { trait: string, event: string, mode: DispatchMode, response: EventResponse, };
+
 export type MutationOpWire = "create" | "update" | "delete";
 
 export type MutationVerdictWire = { allowed: boolean, message?: string, };
+
+export type NavItem = { href: string, label: string, };
 
 export type NavigateOptions = { crumb?: string, replace?: boolean, };
 
@@ -482,7 +593,7 @@ export type NetKind = "tcp" | "udp" | "listen";
 
 export type NetPart = { "literal": string } | { "anchor": GrantAnchor };
 
-export type NextWire = { "outcome": "started", ticket: number, progress: ServerProgressWire, } | { "outcome": "failed", ticket: number, error: string, };
+export type NextWire = { "outcome": "started", ticket: number, progress: ServerProgressWire, } | { "outcome": "failed", ticket: number, error: string, code: string, status: number, };
 
 export type OperatorValueKinds = { operator: RowOperator, valueKinds: Array<RowValueKind>, };
 
@@ -490,7 +601,7 @@ export type OsError = { kind: OsErrorKind, message: string, };
 
 export type OsErrorKind = "denied" | "not-found" | "exists" | "invalid" | "io" | "timeout" | "unsupported" | "closed" | "tls" | "borrowed" | "crashed";
 
-export type OsGrantFinding = { code: OsGrantFindingCode, orbital?: string, call?: string, entry?: string, site: string, grant?: string, app?: boolean, argument?: number, via?: OsGrantVia, };
+export type OsGrantFinding = { code: OsGrantFindingCode, orbital?: string, call?: string, entry?: string, site: string, grant?: string, app?: boolean, argument?: number, via?: OsGrantVia, bounded?: boolean, };
 
 export type OsGrantFindingCode = "missing" | "unused" | "entry-invalid" | "target-not-static" | "shader-invalid" | "binding-mismatch";
 
@@ -520,9 +631,17 @@ label?: string, };
 
 export type PageCircuit = { route?: string, page?: string, 
 /**
+ * The resolved page's declared path, whose `:params` the route fills; absent when no page resolved.
+ */
+pattern?: string, 
+/**
  * The resolved page's declared nav `@label`; absent when it declares none.
  */
-label?: string, notFound: boolean, mounts: Array<MountSeed>, embedded: Array<string>, embeddedBy: Array<string>, orbitalByTrait: { [key in string]: string }, linkedEntityByTrait: { [key in string]: string }, 
+label?: string, 
+/**
+ * The orbital that declares the resolved page; absent when no page resolved.
+ */
+orbital?: string, notFound: boolean, mounts: Array<MountSeed>, embedded: Array<string>, embeddedBy: Array<string>, orbitalByTrait: { [key in string]: string }, linkedEntityByTrait: { [key in string]: string }, 
 /**
  * The traits the page binds: its own, then the ones it embeds.
  */
@@ -560,6 +679,18 @@ entity?: string, };
 export type PendingAsk = { trait: string, operator: string, args: Array<JsonValue>, key: string, };
 
 export type PendingRequestWire = { id: number, request: IoRequestWire, };
+
+export type PlannedDispatch = { legs: Array<PlannedLeg>, awaiting: Array<AwaitingTrait>, 
+/**
+ * The kernel flight the dispatch's predictions are layered under until its answer folds (EXEC-DIST-7a).
+ */
+layer?: number, };
+
+export type PlannedLeg = { orbital: string, leg: EventRequest, 
+/**
+ * Posted as planned; otherwise shaped for a host that holds the circuit state (`EmbeddedKernel::stateful_leg`).
+ */
+keepsState: boolean, alreadyDelivered: Array<[string, string]>, };
 
 export type PlayedEffect = { type: string, args: Array<JsonValue>, status: PlayedEffectStatus, error?: string, 
 /**
@@ -631,17 +762,17 @@ pendingAsks: Array<PendingAsk>,
  */
 outcomes: Array<PlayedOutcome>, 
 /**
- * Deliveries the request's dispatch skipped as exact repeats (EXEC-QUEUE-4), from every trait its event moved.
- */
-collapsed?: Array<StepCollapsed>, 
-/**
  * Its cost when the ask named `cost: true` (EXEC-COST-1).
  */
-cost?: StepCost, };
+cost?: StepCost, 
+/**
+ * What the kernel refused while it played the request, by refusal table (I8); absent when it refused nothing.
+ */
+refused?: { [key in string]: number }, };
 
 export type PlayedState = { before: string | null, after: string | null, };
 
-export type PlayedStep = { orbital: string, trait: string, from: string, event: string, payload: EventPayload, result: PlayedResult, entity?: { [key in string]: JsonValue }, config?: { [key in string]: JsonValue }, now?: number, settleMs?: number, viewer?: { [key in string]: JsonValue } | null, credentials?: { [key in string]: string }, };
+export type PlayedStep = { orbital: string, trait: string, from: string, event: string, payload: EventPayload, result: PlayedResult, entity?: { [key in string]: JsonValue }, config?: { [key in string]: JsonValue }, now?: number, settleMs?: number, identity?: { [key in string]: JsonValue } | null, credentials?: { [key in string]: string }, };
 
 export type ProgramSurface = { traits: Array<TraitSurface>, browserEntities: Array<string>, };
 
@@ -693,6 +824,16 @@ memberLimit?: number,
  */
 disjunctionLimit?: number, };
 
+export type ReadRuleWire = { server: string | null, programStep: boolean, clientStep: boolean, };
+
+export type Refusal = { code: string, status: number, };
+
+export type RefusalWire = { 
+/**
+ * The host's text for the session end; absent when the answer ends no session.
+ */
+ended?: string, };
+
 export type RenderedNode = { 
 /**
  * The node's `type`; empty for a node without one.
@@ -740,6 +881,14 @@ props?: JsonValue,
 fault?: SlotFault, };
 
 export type RepaintReason = "rows-changed";
+
+export type ReseedLeg = { orbital: string, leg: EventRequest, 
+/**
+ * Its answer is folded only when it succeeded (an empty mount of the opened route); otherwise always.
+ */
+foldOnlyOnSuccess: boolean, };
+
+export type ReseedPlan = { legs: Array<ReseedLeg>, retries: number, };
 
 export type ResolveProgressWire = { "status": "done", rows: Array<EntityRow>, total: number, } | { "status": "await", flight: number, requests: Array<PendingRequestWire>, };
 
@@ -835,6 +984,12 @@ routed?: string, };
 
 export type ServerProgressWire = { "status": "done", response: EventResponse, } | { "status": "await", flight: number, requests: Array<PendingRequestWire>, } | { "status": "queued", ticket: number, };
 
+export type SessionHeld = { 
+/**
+ * The orbital the refused leg was posted to.
+ */
+orbital: string, entityId?: string, locale?: string, };
+
 export type Settled<T, E> = { "ok": T } | { "error": E };
 
 export type SlotFault = { code: TransitionRejectionCode, error: string, };
@@ -844,8 +999,6 @@ export type SnapshotWire = { states: JsonObject, ambiguousTraits: Array<Ambiguou
 export type StatefulLegWire = { orbital: string, leg: EventRequest, awaiting: Array<AwaitingTrait>, };
 
 export type StdioKind = "in" | "out" | "err";
-
-export type StepCollapsed = { trait: string, event: string, payload: EventPayload | null, };
 
 export type StepCost = { startNs: number, ns: number, allocs: number, allocBytes: number, 
 /**
@@ -857,7 +1010,7 @@ export type StepEmit = { event: string, payload: EventPayload | null, };
 
 export type StepGuard = { arm: number, guard: JsonValue, passed: boolean, error?: string, };
 
-export type StepOutcome = { trait: string, executed: boolean, previousState: string, newState: string, emits: Array<StepEmit>, firedArm: number | null, guards: Array<StepGuard>, effects: Array<PlayedEffect>, failure: string | null, orbital: string, event: string, ensures: Array<PlayedEnsures>, collapsed?: Array<StepCollapsed>, 
+export type StepOutcome = { trait: string, executed: boolean, previousState: string, newState: string, emits: Array<StepEmit>, firedArm: number | null, guards: Array<StepGuard>, effects: Array<PlayedEffect>, failure: string | null, orbital: string, event: string, ensures: Array<PlayedEnsures>, 
 /**
  * The step's cost when the ask named `cost: true` (EXEC-COST-1).
  */
@@ -871,7 +1024,11 @@ export type StepResult = { outcomes: Array<StepOutcome>, states: { [key in strin
 /**
  * The keyed asks this step recorded that are still open after it; an earlier step's open ask is that step's.
  */
-pendingAsks: Array<PendingAsk>, };
+pendingAsks: Array<PendingAsk>, 
+/**
+ * What the kernel refused while it played the step, by refusal table (I8).
+ */
+refused?: { [key in string]: number }, };
 
 export type StoreListing = { enabled: boolean, entries: Array<StoredName>, };
 
@@ -915,6 +1072,16 @@ export type TokenParam = { name: string, value: string, };
 
 export type TraceEffectsWire = { effects: Array<EffectTraceWire>, emitted: Array<EmittedEffectWire>, writes: Array<EntityWriteWire>, entity: JsonValue, };
 
+export type TrailEntry = { href: string, page: string, 
+/**
+ * The entry's own label: the crumb of the navigate that opened it, or the title its page gave it.
+ */
+label?: string, 
+/**
+ * The page's declared nav `@label`.
+ */
+pageLabel?: string, };
+
 export type TraitFrom = { trait: string, from: string, event?: string, };
 
 export type TraitRef = { name: string, 
@@ -927,8 +1094,6 @@ resolved: boolean,
  */
 overlayOnly: boolean, };
 
-export type TraitSnapshot = { state: string, entity: JsonValue }
-
 export type TraitSurface = { name: string, orbital: string, orbitalId?: string, traitId?: string, entity?: string, shared: boolean, browser: boolean, frameKey: string, ticks: Array<SurfaceTick>, states: Array<string>, initial?: string, events: Array<string>, emits: Array<SurfaceEmit>, listens: Array<SurfaceListen>, transitions: Array<SurfaceTransition>, 
 /**
  * The trait paints a `guest-view` (G-CROSS-400): a host hands it every event raised in its scope, and the kernel
@@ -936,7 +1101,19 @@ export type TraitSurface = { name: string, orbital: string, orbitalId?: string, 
  */
 paintsGuestViews: boolean, };
 
-export type TransitionHop = { trait: string, from: string, to: string, event: string, 
+export type TransitionHop = { trait: string, from: string, to: string, 
+/**
+ * The event the step ran on; absent for a tick's step, which has none.
+ */
+event?: string, 
+/**
+ * The owner class the step ran on (`session`, `shared`, `row`), as `RuntimeKernel::outcome_owners` decides it.
+ */
+owner: string, 
+/**
+ * Whether the step ran on another owner than its dispatch's first step (EXEC-CONC-10).
+ */
+crossing: boolean, 
 /**
  * The arm that fired, by its position among the state's arms for the event (declaration order).
  */
@@ -988,7 +1165,12 @@ role?: string, permissions?: Array<string>,
  * Whether the program keeps an `[identity]` roster; the kernel sets it, so a substrate rule can stay open in a
  * program that signs no one in and scope rows where it does.
  */
-roster?: boolean, claims: Array<Claim>, };
+roster?: boolean, 
+/**
+ * Whether the step acts as the program (its `stepOwner` is `program`, EXEC-OWNER-1); the kernel stamps it in a
+ * program step's own context, so an `@update` predicate can name the program as one of its arms.
+ */
+program?: boolean, claims: Array<Claim>, };
 
 export type WriteCapabilities = { guards: GuardCapabilities, conditional: boolean, returnsRow: boolean, stopRuns: boolean, atomicBatch: boolean, rekey?: boolean, 
 /**
@@ -996,6 +1178,26 @@ export type WriteCapabilities = { guards: GuardCapabilities, conditional: boolea
  * holds no write semantics and the kernel runs every write form itself.
  */
 commitRows?: boolean, };
+
+export type WriteRuleWire = { openToAnyone: boolean, roster: boolean, };
+
+export const OS_ERROR_FAILURE: Record<OsErrorKind, FailureKind> = {
+  "denied": "denied",
+  "not-found": "not-found",
+  "exists": "invalid",
+  "invalid": "invalid",
+  "io": "io",
+  "timeout": "timeout",
+  "unsupported": "unavailable",
+  "closed": "ended",
+  "tls": "io",
+  "borrowed": "failed",
+  "crashed": "crashed",
+};
+
+export const EVENT_PROCESSING_ERROR: Refusal = { code: "EVENT_PROCESSING_ERROR", status: 500 };
+
+export const SESSION_ENDED: Refusal = { code: "SESSION_ENDED", status: 409 };
 
 const isRecord = (v: JsonValue | undefined): v is JsonObject => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -1154,7 +1356,11 @@ function checkAnchoredNetGrant(v: JsonValue | undefined): boolean {
 }
 
 function checkAppliedWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (Array.isArray(v["applied"]) && v["applied"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && checkEventResponse(v["response"]) && (Array.isArray(v["hostPaints"]) && v["hostPaints"].every((e) => checkClientEffectByTrait(e))) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && (v["resync"] === undefined || (checkFramesResync(v["resync"]) || v["resync"] === null)));
+  return (isRecord(v) && (Array.isArray(v["applied"]) && v["applied"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && checkEventResponse(v["response"]) && (Array.isArray(v["hostPaints"]) && v["hostPaints"].every((e) => checkClientEffectByTrait(e))) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && (v["resync"] === undefined || (checkFramesResync(v["resync"]) || v["resync"] === null)) && (Array.isArray(v["surfaced"]) && v["surfaced"].every((e) => checkTransitionRejection(e))));
+}
+
+function checkAskerWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string'));
 }
 
 function checkAssertionSpec(v: JsonValue | undefined): boolean {
@@ -1174,7 +1380,7 @@ function checkCallRoutesWire(v: JsonValue | undefined): boolean {
 }
 
 function checkCallSiteWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["trait"] === 'string' && typeof v["followOn"] === 'boolean' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && checkCallRoutesWire(v["emit"]));
+  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["trait"] === 'string' && typeof v["followOn"] === 'boolean' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && checkCallRoutesWire(v["emit"]) && (v["asker"] === undefined || checkAskerWire(v["asker"])));
 }
 
 function checkCallerWire(v: JsonValue | undefined): boolean {
@@ -1230,7 +1436,7 @@ function checkDeliverRefusalKind(v: JsonValue | undefined): boolean {
 }
 
 function checkDeliveryRecord(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]));
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && typeof v["payloadFromRequest"] === 'boolean');
 }
 
 function checkDesktopKind(v: JsonValue | undefined): boolean {
@@ -1250,11 +1456,11 @@ function checkDispatchLog(v: JsonValue | undefined): boolean {
 }
 
 function checkDispatchMode(v: JsonValue | undefined): boolean {
-  return (v === "persistedAwaited" || v === "hybridClientOnly" || v === "runtimeOptimistic");
+  return (v === "persistedAwaited" || v === "hybridClientOnly");
 }
 
 function checkDispatchWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (checkTraitSnapshot(v["snapshot"]) || v["snapshot"] === null) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null) && (Array.isArray(v["foldSeeded"]) && v["foldSeeded"].every((e) => typeof e === 'string')));
+  return (isRecord(v) && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null));
 }
 
 function checkEmittedEvent(v: JsonValue | undefined): boolean {
@@ -1286,7 +1492,7 @@ function checkEnvTails(v: JsonValue | undefined): boolean {
 }
 
 function checkEnvelope(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["id"] === 'string' && checkInstanceRef(v["from"]) && checkInstanceRef(v["to"]) && typeof v["event"] === 'string' && accepts((x, q) => any(x, q), v["payload"]) && typeof v["causalId"] === 'string' && typeof v["hop"] === 'number' && (v["listen"] === undefined || checkEnvelopeListen(v["listen"])));
+  return (isRecord(v) && typeof v["id"] === 'string' && checkInstanceRef(v["from"]) && checkInstanceRef(v["to"]) && typeof v["event"] === 'string' && accepts((x, q) => any(x, q), v["payload"]) && typeof v["causalId"] === 'string' && typeof v["hop"] === 'number' && typeof v["seq"] === 'number' && (v["listen"] === undefined || checkEnvelopeListen(v["listen"])));
 }
 
 function checkEnvelopeListen(v: JsonValue | undefined): boolean {
@@ -1302,7 +1508,7 @@ function checkEvalStepWire(v: JsonValue | undefined): boolean {
 }
 
 function checkEventRequest(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["targetTrait"] === undefined || typeof v["targetTrait"] === 'string') && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["sourceTrait"] === undefined || typeof v["sourceTrait"] === 'string') && (v["runTick"] === undefined || checkRunTick(v["runTick"])) && (v["traits"] === undefined || (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitFrom(e)))) && (v["entityByTrait"] === undefined || (isRecord(v["entityByTrait"]) && Object.values(v["entityByTrait"]).every((e) => accepts((x, q) => entityRow(x, q), e)))) && (v["behavior"] === undefined || typeof v["behavior"] === 'string') && (v["delivery"] === undefined || checkDeliveryRecord(v["delivery"])) && (v["dispatchLog"] === undefined || checkDispatchLog(v["dispatchLog"])) && (v["mount"] === undefined || (Array.isArray(v["mount"]) && v["mount"].every((e) => checkMountSeed(e)))) && (v["unmount"] === undefined || (Array.isArray(v["unmount"]) && v["unmount"].every((e) => typeof e === 'string'))) && (v["route"] === undefined || typeof v["route"] === 'string') && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["residence"] === undefined || checkLegResidence(v["residence"])) && (v["framesSince"] === undefined || typeof v["framesSince"] === 'number') && (v["heldPayload"] === undefined || typeof v["heldPayload"] === 'number'));
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["targetTrait"] === undefined || typeof v["targetTrait"] === 'string') && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["sourceTrait"] === undefined || typeof v["sourceTrait"] === 'string') && (v["runTick"] === undefined || checkRunTick(v["runTick"])) && (v["traits"] === undefined || (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitFrom(e)))) && (v["entityByTrait"] === undefined || (isRecord(v["entityByTrait"]) && Object.values(v["entityByTrait"]).every((e) => accepts((x, q) => entityRow(x, q), e)))) && (v["behavior"] === undefined || typeof v["behavior"] === 'string') && (v["delivery"] === undefined || checkDeliveryRecord(v["delivery"])) && (v["dispatchLog"] === undefined || checkDispatchLog(v["dispatchLog"])) && (v["mount"] === undefined || (Array.isArray(v["mount"]) && v["mount"].every((e) => checkMountSeed(e)))) && (v["unmount"] === undefined || (Array.isArray(v["unmount"]) && v["unmount"].every((e) => typeof e === 'string'))) && (v["route"] === undefined || typeof v["route"] === 'string') && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["residence"] === undefined || checkLegResidence(v["residence"])) && (v["framesSince"] === undefined || typeof v["framesSince"] === 'number') && (v["framesProtocol"] === undefined || typeof v["framesProtocol"] === 'number') && (v["heldPayload"] === undefined || typeof v["heldPayload"] === 'number') && (v["askedUnder"] === undefined || typeof v["askedUnder"] === 'number'));
 }
 
 function checkEventResponse(v: JsonValue | undefined): boolean {
@@ -1317,20 +1523,16 @@ function checkFiredTick(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["tick"] === 'string');
 }
 
-function checkFoldProgressWire(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["status"] === "applied" && checkAppliedWire(v["fold"])) || (isRecord(v) && v["status"] === "queued" && typeof v["ticket"] === 'number'));
-}
-
-function checkFoldedNextWire(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["outcome"] === "applied" && typeof v["ticket"] === 'number' && checkAppliedWire(v["fold"])) || (isRecord(v) && v["outcome"] === "failed" && typeof v["ticket"] === 'number' && typeof v["error"] === 'string'));
-}
-
 function checkFrameDelta(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["session"] === undefined || typeof v["session"] === 'string') && typeof v["from"] === 'number' && typeof v["to"] === 'number' && (Array.isArray(v["ops"]) && v["ops"].every((e) => checkFrameOp(e))) && (v["identity"] === undefined || checkFrameIdentity(v["identity"])) && (v["theme"] === undefined || checkFrameTheme(v["theme"])) && (v["locale"] === undefined || checkFrameLocale(v["locale"])));
+  return (isRecord(v) && (v["session"] === undefined || typeof v["session"] === 'string') && (v["epoch"] === undefined || checkFrameEpoch(v["epoch"])) && typeof v["from"] === 'number' && typeof v["to"] === 'number' && (Array.isArray(v["ops"]) && v["ops"].every((e) => checkFrameOp(e))) && (v["identity"] === undefined || checkFrameIdentity(v["identity"])) && (v["theme"] === undefined || checkFrameTheme(v["theme"])) && (v["locale"] === undefined || checkFrameLocale(v["locale"])));
 }
 
 function checkFrameDispatch(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (checkTraitSnapshot(v["snapshot"]) || v["snapshot"] === null) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null) && (Array.isArray(v["foldSeeded"]) && v["foldSeeded"].every((e) => typeof e === 'string')));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["orbital"] === 'string' && (v["flight"] === undefined || (typeof v["flight"] === 'number' || v["flight"] === null)) && checkSeedWire(v["seed"]) && checkEventResponse(v["response"]) && (Array.isArray(v["serverLegs"]) && v["serverLegs"].every((e) => checkRoutedLeg(e))) && checkDispatchMode(v["mode"]) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (checkStatefulLegWire(v["statefulLeg"]) || v["statefulLeg"] === null));
+}
+
+function checkFrameEpoch(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["boot"] === 'number' && typeof v["life"] === 'number');
 }
 
 function checkFrameIdentity(v: JsonValue | undefined): boolean {
@@ -1342,7 +1544,7 @@ function checkFrameLocale(v: JsonValue | undefined): boolean {
 }
 
 function checkFrameOp(v: JsonValue | undefined): boolean {
-  return ((Array.isArray(v) && v.length === 3 && v[0] === "put" && typeof v[1] === 'string' && accepts((x, q) => entityRow(x, q), v[2])) || (Array.isArray(v) && v.length === 2 && v[0] === "set" && (isRecord(v[1]) && Object.values(v[1]).every((e) => accepts((x, q) => entityRow(x, q), e)))) || (Array.isArray(v) && v.length === 2 && v[0] === "del" && typeof v[1] === 'string') || (Array.isArray(v) && v.length === 1 && v[0] === "clear"));
+  return ((Array.isArray(v) && v.length === 3 && v[0] === "put" && typeof v[1] === 'string' && accepts((x, q) => entityRow(x, q), v[2])) || (Array.isArray(v) && v.length === 2 && v[0] === "set" && (isRecord(v[1]) && Object.values(v[1]).every((e) => accepts((x, q) => entityRow(x, q), e)))) || (Array.isArray(v) && v.length === 2 && v[0] === "del" && typeof v[1] === 'string') || (Array.isArray(v) && v.length === 1 && v[0] === "clear") || (Array.isArray(v) && v.length === 3 && v[0] === "state" && typeof v[1] === 'string' && typeof v[2] === 'string'));
 }
 
 function checkFrameTheme(v: JsonValue | undefined): boolean {
@@ -1402,7 +1604,11 @@ function checkHopObservation(v: JsonValue | undefined): boolean {
 }
 
 function checkHostAskCompletion(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["key"] === undefined || typeof v["key"] === 'string') && (v["success"] === undefined || typeof v["success"] === 'string') && (v["failure"] === undefined || typeof v["failure"] === 'string') && (v["onMessage"] === undefined || typeof v["onMessage"] === 'string'));
+  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["key"] === undefined || typeof v["key"] === 'string') && (v["success"] === undefined || typeof v["success"] === 'string') && (v["failure"] === undefined || typeof v["failure"] === 'string') && (v["onMessage"] === undefined || typeof v["onMessage"] === 'string') && (v["reply"] === undefined || typeof v["reply"] === 'string'));
+}
+
+function checkHostDispatch(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["orbitalName"] === 'string' && checkEventRequest(v["request"]) && checkEventResponse(v["response"]));
 }
 
 function checkInstanceRef(v: JsonValue | undefined): boolean {
@@ -1410,7 +1616,7 @@ function checkInstanceRef(v: JsonValue | undefined): boolean {
 }
 
 function checkIoAnswerWire(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["kind"] === "row" && ((isRecord(v["result"]) && (accepts((x, q) => entityRow(x, q), v["result"]["ok"]) || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "rows" && ((isRecord(v["result"]) && (Array.isArray(v["result"]["ok"]) && v["result"]["ok"].every((e) => accepts((x, q) => entityRow(x, q), e)))) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "page" && ((isRecord(v["result"]) && checkRowPage(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "idPage" && ((isRecord(v["result"]) && checkRowIdPage(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "queryUnsupported" && typeof v["reason"] === 'string') || (isRecord(v) && v["kind"] === "wrote" && ((isRecord(v["result"]) && (Array.isArray(v["result"]["ok"]) && v["result"]["ok"].every((e) => checkRowWriteOutcome(e)))) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "writeUnsupported" && typeof v["reason"] === 'string') || (isRecord(v) && v["kind"] === "committed" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'boolean') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "deleted" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "service" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "serviceCancelled") || (isRecord(v) && v["kind"] === "serviceDeferred") || (isRecord(v) && v["kind"] === "cancelled" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "substrate" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && checkSubstrateFailureWire(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "pageFacts" && ((isRecord(v["result"]) && checkPageFactsWire(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "prompt" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'string') || (isRecord(v["result"]) && checkModelFailureWire(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "embed" && ((isRecord(v["result"]) && (Array.isArray(v["result"]["ok"]) && v["result"]["ok"].every((e) => (Array.isArray(e) && e.every((e) => typeof e === 'number'))))) || (isRecord(v["result"]) && checkModelFailureWire(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "tab" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && checkTabFailure(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "secret" && ((isRecord(v["result"]) && (typeof v["result"]["ok"] === 'string' || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "secretSet" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "secretRotate" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "random" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'string') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "clock" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'number') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "sealed" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "os" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && checkOsError(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "gpuHeld" && typeof v["ticket"] === 'number') || (isRecord(v) && v["kind"] === "credentialStatus" && ((isRecord(v["result"]) && checkCredentialStanding(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialForget" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialConnect" && ((isRecord(v["result"]) && checkCredentialStanding(v["result"]["ok"])) || (isRecord(v["result"]) && checkConnectFailure(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "credentialStoreList" && ((isRecord(v["result"]) && (checkStoreListing(v["result"]["ok"]) || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialEnvTails" && ((isRecord(v["result"]) && checkEnvTails(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreRead" && ((isRecord(v["result"]) && (typeof v["result"]["ok"] === 'string' || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreWrite" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreRemove" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'boolean') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreRotate" && ((isRecord(v["result"]) && checkRotateCounts(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialModeRead" && ((isRecord(v["result"]) && (typeof v["result"]["ok"] === 'string' || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialModeWrite" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'string') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "deliver" && ((isRecord(v["result"]) && checkAccepted(v["result"]["ok"])) || (isRecord(v["result"]) && checkDeliverRefusal(v["result"]["error"])))));
+  return ((isRecord(v) && v["kind"] === "row" && ((isRecord(v["result"]) && (accepts((x, q) => entityRow(x, q), v["result"]["ok"]) || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "rows" && ((isRecord(v["result"]) && (Array.isArray(v["result"]["ok"]) && v["result"]["ok"].every((e) => accepts((x, q) => entityRow(x, q), e)))) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "page" && ((isRecord(v["result"]) && checkRowPage(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "idPage" && ((isRecord(v["result"]) && checkRowIdPage(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "queryUnsupported" && typeof v["reason"] === 'string') || (isRecord(v) && v["kind"] === "wrote" && ((isRecord(v["result"]) && (Array.isArray(v["result"]["ok"]) && v["result"]["ok"].every((e) => checkRowWriteOutcome(e)))) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "writeUnsupported" && typeof v["reason"] === 'string') || (isRecord(v) && v["kind"] === "committed" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'boolean') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "deleted" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "service" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "serviceCancelled") || (isRecord(v) && v["kind"] === "serviceDeferred") || (isRecord(v) && v["kind"] === "unprovided") || (isRecord(v) && v["kind"] === "cancelled" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "substrate" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && checkSubstrateFailureWire(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "pageFacts" && ((isRecord(v["result"]) && checkPageFactsWire(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "prompt" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'string') || (isRecord(v["result"]) && checkModelFailureWire(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "embed" && ((isRecord(v["result"]) && (Array.isArray(v["result"]["ok"]) && v["result"]["ok"].every((e) => (Array.isArray(e) && e.every((e) => typeof e === 'number'))))) || (isRecord(v["result"]) && checkModelFailureWire(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "tab" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && checkTabFailure(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "secret" && ((isRecord(v["result"]) && (typeof v["result"]["ok"] === 'string' || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "secretSet" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "secretRotate" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "random" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'string') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "clock" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'number') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "sealed" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "os" && ((isRecord(v["result"]) && accepts((x, q) => any(x, q), v["result"]["ok"])) || (isRecord(v["result"]) && checkOsError(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "gpuHeld" && typeof v["ticket"] === 'number') || (isRecord(v) && v["kind"] === "credentialStatus" && ((isRecord(v["result"]) && checkCredentialStanding(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialForget" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialConnect" && ((isRecord(v["result"]) && checkCredentialStanding(v["result"]["ok"])) || (isRecord(v["result"]) && checkConnectFailure(v["result"]["error"])))) || (isRecord(v) && v["kind"] === "credentialStoreList" && ((isRecord(v["result"]) && (checkStoreListing(v["result"]["ok"]) || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialEnvTails" && ((isRecord(v["result"]) && checkEnvTails(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreRead" && ((isRecord(v["result"]) && (typeof v["result"]["ok"] === 'string' || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreWrite" && ((isRecord(v["result"]) && v["result"]["ok"] === null) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreRemove" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'boolean') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreRotate" && ((isRecord(v["result"]) && checkRotateCounts(v["result"]["ok"])) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialModeRead" && ((isRecord(v["result"]) && (typeof v["result"]["ok"] === 'string' || v["result"]["ok"] === null)) || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "credentialModeWrite" && ((isRecord(v["result"]) && typeof v["result"]["ok"] === 'string') || (isRecord(v["result"]) && typeof v["result"]["error"] === 'string'))) || (isRecord(v) && v["kind"] === "deliver" && ((isRecord(v["result"]) && checkAccepted(v["result"]["ok"])) || (isRecord(v["result"]) && checkDeliverRefusal(v["result"]["error"])))));
 }
 
 function checkIoReplyWire(v: JsonValue | undefined): boolean {
@@ -1418,7 +1624,7 @@ function checkIoReplyWire(v: JsonValue | undefined): boolean {
 }
 
 function checkIoRequestWire(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["kind"] === "readRow" && typeof v["entityType"] === 'string' && typeof v["id"] === 'string') || (isRecord(v) && v["kind"] === "listRows" && typeof v["entityType"] === 'string') || (isRecord(v) && v["kind"] === "queryRows" && typeof v["entityType"] === 'string' && checkRowQuery(v["query"]) && checkRowProjection(v["project"])) || (isRecord(v) && v["kind"] === "writeRows" && checkRowWriteBatch(v["batch"])) || (isRecord(v) && v["kind"] === "commitRows" && (Array.isArray(v["rows"]) && v["rows"].every((e) => checkRowCommit(e)))) || (isRecord(v) && v["kind"] === "createRow" && typeof v["entityType"] === 'string' && accepts((x, q) => any(x, q), v["data"])) || (isRecord(v) && v["kind"] === "writeRow" && typeof v["entityType"] === 'string' && typeof v["id"] === 'string' && accepts((x, q) => any(x, q), v["data"])) || (isRecord(v) && v["kind"] === "deleteRow" && typeof v["entityType"] === 'string' && typeof v["id"] === 'string') || (isRecord(v) && v["kind"] === "callService" && typeof v["service"] === 'string' && typeof v["method"] === 'string' && accepts((x, q) => any(x, q), v["args"]) && (v["key"] === undefined || typeof v["key"] === 'string') && (v["caller"] === undefined || checkCallerWire(v["caller"])) && (v["site"] === undefined || checkCallSiteWire(v["site"]))) || (isRecord(v) && v["kind"] === "cancelCall" && typeof v["key"] === 'string') || (isRecord(v) && v["kind"] === "substrate" && typeof v["op"] === 'string' && (Array.isArray(v["args"]) && v["args"].every((e) => accepts((x, q) => any(x, q), e))) && (v["key"] === undefined || typeof v["key"] === 'string') && (v["site"] === undefined || checkCallSiteWire(v["site"]))) || (isRecord(v) && v["kind"] === "pageFacts" && (Array.isArray(v["fields"]) && v["fields"].every((e) => checkPageFactFieldWire(e)))) || (isRecord(v) && v["kind"] === "prompt" && typeof v["text"] === 'string' && typeof v["schema"] === 'string' && (v["key"] === undefined || typeof v["key"] === 'string')) || (isRecord(v) && v["kind"] === "embed" && (Array.isArray(v["texts"]) && v["texts"].every((e) => typeof e === 'string')) && (v["key"] === undefined || typeof v["key"] === 'string')) || (isRecord(v) && v["kind"] === "tab" && checkTabAsk(v["ask"]) && (v["key"] === undefined || typeof v["key"] === 'string')) || (isRecord(v) && v["kind"] === "secret" && typeof v["name"] === 'string' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "secretSet" && typeof v["name"] === 'string' && typeof v["value"] === 'string' && typeof v["ttlMs"] === 'number' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "secretRotate" && typeof v["name"] === 'string' && typeof v["value"] === 'string' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "deliver" && checkEnvelope(v["envelope"]) && (v["key"] === undefined || typeof v["key"] === 'string') && checkCallSiteWire(v["site"])) || (isRecord(v) && v["kind"] === "guest" && typeof v["guest"] === 'string' && (Array.isArray(v["targets"]) && v["targets"].every((e) => typeof e === 'string')) && typeof v["event"] === 'string' && accepts((x, q) => any(x, q), v["payload"]) && (v["row"] === undefined || typeof v["row"] === 'string') && checkOsGrants(v["grants"]) && (v["leg"] === undefined || accepts((x, q) => any(x, q), v["leg"])) && (v["key"] === undefined || typeof v["key"] === 'string') && (v["site"] === undefined || checkCallSiteWire(v["site"])) && (v["reply"] === undefined || checkGuestReply(v["reply"]))) || (isRecord(v) && v["kind"] === "random" && typeof v["bytes"] === 'number') || (isRecord(v) && v["kind"] === "clock") || (isRecord(v) && v["kind"] === "sealed" && typeof v["op"] === 'string' && (Array.isArray(v["args"]) && v["args"].every((e) => accepts((x, q) => any(x, q), e)))) || (isRecord(v) && v["kind"] === "gpu" && typeof v["ticket"] === 'number' && checkOsOp(v["op"]) && (v["key"] === undefined || typeof v["key"] === 'string')) || (isRecord(v) && v["kind"] === "os" && checkOsOp(v["op"]) && (Array.isArray(v["args"]) && v["args"].every((e) => accepts((x, q) => any(x, q), e))) && (v["key"] === undefined || typeof v["key"] === 'string') && (v["site"] === undefined || checkCallSiteWire(v["site"])) && (v["principal"] === undefined || typeof v["principal"] === 'string') && (v["orbital"] === undefined || typeof v["orbital"] === 'string')) || (isRecord(v) && v["kind"] === "credentialStatus" && typeof v["name"] === 'string' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "credentialForget" && typeof v["name"] === 'string' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "credentialConnect" && checkCredentialGrantWire(v["grant"])) || (isRecord(v) && v["kind"] === "credentialStoreList") || (isRecord(v) && v["kind"] === "credentialEnvTails" && (Array.isArray(v["names"]) && v["names"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreRead" && typeof v["name"] === 'string') || (isRecord(v) && v["kind"] === "credentialStoreWrite" && typeof v["service"] === 'string' && typeof v["name"] === 'string' && typeof v["value"] === 'string') || (isRecord(v) && v["kind"] === "credentialStoreRemove" && typeof v["name"] === 'string') || (isRecord(v) && v["kind"] === "credentialStoreRotate") || (isRecord(v) && v["kind"] === "credentialModeRead") || (isRecord(v) && v["kind"] === "credentialModeWrite" && typeof v["mode"] === 'string'));
+  return ((isRecord(v) && v["kind"] === "readRow" && typeof v["entityType"] === 'string' && typeof v["collection"] === 'string' && typeof v["id"] === 'string') || (isRecord(v) && v["kind"] === "listRows" && typeof v["entityType"] === 'string' && typeof v["collection"] === 'string') || (isRecord(v) && v["kind"] === "queryRows" && typeof v["entityType"] === 'string' && typeof v["collection"] === 'string' && checkRowQuery(v["query"]) && checkRowProjection(v["project"])) || (isRecord(v) && v["kind"] === "writeRows" && checkRowWriteBatch(v["batch"]) && (isRecord(v["collections"]) && Object.values(v["collections"]).every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "commitRows" && (Array.isArray(v["rows"]) && v["rows"].every((e) => checkRowCommit(e))) && (isRecord(v["collections"]) && Object.values(v["collections"]).every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "createRow" && typeof v["entityType"] === 'string' && typeof v["collection"] === 'string' && accepts((x, q) => any(x, q), v["data"])) || (isRecord(v) && v["kind"] === "writeRow" && typeof v["entityType"] === 'string' && typeof v["collection"] === 'string' && typeof v["id"] === 'string' && accepts((x, q) => any(x, q), v["data"])) || (isRecord(v) && v["kind"] === "deleteRow" && typeof v["entityType"] === 'string' && typeof v["collection"] === 'string' && typeof v["id"] === 'string') || (isRecord(v) && v["kind"] === "callService" && typeof v["service"] === 'string' && typeof v["method"] === 'string' && accepts((x, q) => any(x, q), v["args"]) && (v["key"] === undefined || typeof v["key"] === 'string') && (v["caller"] === undefined || checkCallerWire(v["caller"])) && (v["site"] === undefined || checkCallSiteWire(v["site"]))) || (isRecord(v) && v["kind"] === "cancelCall" && typeof v["key"] === 'string') || (isRecord(v) && v["kind"] === "substrate" && typeof v["op"] === 'string' && (Array.isArray(v["args"]) && v["args"].every((e) => accepts((x, q) => any(x, q), e))) && (v["key"] === undefined || typeof v["key"] === 'string') && (v["site"] === undefined || checkCallSiteWire(v["site"]))) || (isRecord(v) && v["kind"] === "pageFacts" && (Array.isArray(v["fields"]) && v["fields"].every((e) => checkPageFactFieldWire(e)))) || (isRecord(v) && v["kind"] === "prompt" && typeof v["text"] === 'string' && typeof v["schema"] === 'string' && (v["key"] === undefined || typeof v["key"] === 'string')) || (isRecord(v) && v["kind"] === "embed" && (Array.isArray(v["texts"]) && v["texts"].every((e) => typeof e === 'string')) && (v["key"] === undefined || typeof v["key"] === 'string')) || (isRecord(v) && v["kind"] === "tab" && checkTabAsk(v["ask"]) && (v["key"] === undefined || typeof v["key"] === 'string')) || (isRecord(v) && v["kind"] === "secret" && typeof v["name"] === 'string' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "secretSet" && typeof v["name"] === 'string' && typeof v["value"] === 'string' && typeof v["ttlMs"] === 'number' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "secretRotate" && typeof v["name"] === 'string' && typeof v["value"] === 'string' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "deliver" && checkEnvelope(v["envelope"]) && (v["key"] === undefined || typeof v["key"] === 'string') && checkCallSiteWire(v["site"])) || (isRecord(v) && v["kind"] === "guest" && typeof v["guest"] === 'string' && (Array.isArray(v["targets"]) && v["targets"].every((e) => typeof e === 'string')) && typeof v["event"] === 'string' && accepts((x, q) => any(x, q), v["payload"]) && (v["row"] === undefined || typeof v["row"] === 'string') && checkOsGrants(v["grants"]) && (v["leg"] === undefined || accepts((x, q) => any(x, q), v["leg"])) && (v["key"] === undefined || typeof v["key"] === 'string') && (v["site"] === undefined || checkCallSiteWire(v["site"])) && (v["reply"] === undefined || checkGuestReply(v["reply"]))) || (isRecord(v) && v["kind"] === "random" && typeof v["bytes"] === 'number') || (isRecord(v) && v["kind"] === "clock") || (isRecord(v) && v["kind"] === "sealed" && typeof v["op"] === 'string' && (Array.isArray(v["args"]) && v["args"].every((e) => accepts((x, q) => any(x, q), e)))) || (isRecord(v) && v["kind"] === "gpu" && typeof v["ticket"] === 'number' && checkOsOp(v["op"]) && (v["key"] === undefined || typeof v["key"] === 'string')) || (isRecord(v) && v["kind"] === "os" && checkOsOp(v["op"]) && (Array.isArray(v["args"]) && v["args"].every((e) => accepts((x, q) => any(x, q), e))) && (v["key"] === undefined || typeof v["key"] === 'string') && (v["site"] === undefined || checkCallSiteWire(v["site"])) && (v["principal"] === undefined || typeof v["principal"] === 'string') && (v["orbital"] === undefined || typeof v["orbital"] === 'string')) || (isRecord(v) && v["kind"] === "credentialStatus" && typeof v["name"] === 'string' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "credentialForget" && typeof v["name"] === 'string' && (v["principal"] === undefined || typeof v["principal"] === 'string')) || (isRecord(v) && v["kind"] === "credentialConnect" && checkCredentialGrantWire(v["grant"])) || (isRecord(v) && v["kind"] === "credentialStoreList") || (isRecord(v) && v["kind"] === "credentialEnvTails" && (Array.isArray(v["names"]) && v["names"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "credentialStoreRead" && typeof v["name"] === 'string') || (isRecord(v) && v["kind"] === "credentialStoreWrite" && typeof v["service"] === 'string' && typeof v["name"] === 'string' && typeof v["value"] === 'string') || (isRecord(v) && v["kind"] === "credentialStoreRemove" && typeof v["name"] === 'string') || (isRecord(v) && v["kind"] === "credentialStoreRotate") || (isRecord(v) && v["kind"] === "credentialModeRead") || (isRecord(v) && v["kind"] === "credentialModeWrite" && typeof v["mode"] === 'string'));
 }
 
 function checkJsonTokenSpec(v: JsonValue | undefined): boolean {
@@ -1449,6 +1655,14 @@ function checkLifecycleEvent(v: JsonValue | undefined): boolean {
   return (v === "INIT" || v === "LOAD" || v === "$MOUNT");
 }
 
+function checkLiveBroadcastItem(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && (v["originClientId"] === undefined || typeof v["originClientId"] === 'string') && (v["target"] === undefined || checkLiveTarget(v["target"])) && (v["dispatch"] === undefined || checkHostDispatch(v["dispatch"])));
+}
+
+function checkLiveTarget(v: JsonValue | undefined): boolean {
+  return (v === "peers" || v === "origin");
+}
+
 function checkMemGrant(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["target"] === 'string' && (Array.isArray(v["kinds"]) && v["kinds"].every((e) => checkMemKind(e))));
 }
@@ -1470,7 +1684,7 @@ function checkMountFailure(v: JsonValue | undefined): boolean {
 }
 
 function checkMountLegWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["orbital"] === 'string' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkSeedWire(e))) && checkEventRequest(v["leg"]) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (Array.isArray(v["foldSeeded"]) && v["foldSeeded"].every((e) => typeof e === 'string')));
+  return (isRecord(v) && typeof v["orbital"] === 'string' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkSeedWire(e))) && checkEventRequest(v["leg"]) && (Array.isArray(v["alreadyDelivered"]) && v["alreadyDelivered"].every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && typeof e[1] === 'string'))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))));
 }
 
 function checkMountSeed(v: JsonValue | undefined): boolean {
@@ -1498,7 +1712,7 @@ function checkNetPart(v: JsonValue | undefined): boolean {
 }
 
 function checkNextWire(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["outcome"] === "started" && typeof v["ticket"] === 'number' && checkServerProgressWire(v["progress"])) || (isRecord(v) && v["outcome"] === "failed" && typeof v["ticket"] === 'number' && typeof v["error"] === 'string'));
+  return ((isRecord(v) && v["outcome"] === "started" && typeof v["ticket"] === 'number' && checkServerProgressWire(v["progress"])) || (isRecord(v) && v["outcome"] === "failed" && typeof v["ticket"] === 'number' && typeof v["error"] === 'string' && typeof v["code"] === 'string' && typeof v["status"] === 'number'));
 }
 
 function checkOsError(v: JsonValue | undefined): boolean {
@@ -1510,7 +1724,7 @@ function checkOsErrorKind(v: JsonValue | undefined): boolean {
 }
 
 function checkOsGrantFinding(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && checkOsGrantFindingCode(v["code"]) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["call"] === undefined || typeof v["call"] === 'string') && (v["entry"] === undefined || typeof v["entry"] === 'string') && typeof v["site"] === 'string' && (v["grant"] === undefined || typeof v["grant"] === 'string') && (v["app"] === undefined || typeof v["app"] === 'boolean') && (v["argument"] === undefined || typeof v["argument"] === 'number') && (v["via"] === undefined || checkOsGrantVia(v["via"])));
+  return (isRecord(v) && checkOsGrantFindingCode(v["code"]) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["call"] === undefined || typeof v["call"] === 'string') && (v["entry"] === undefined || typeof v["entry"] === 'string') && typeof v["site"] === 'string' && (v["grant"] === undefined || typeof v["grant"] === 'string') && (v["app"] === undefined || typeof v["app"] === 'boolean') && (v["argument"] === undefined || typeof v["argument"] === 'number') && (v["via"] === undefined || checkOsGrantVia(v["via"])) && (v["bounded"] === undefined || typeof v["bounded"] === 'boolean'));
 }
 
 function checkOsGrantFindingCode(v: JsonValue | undefined): boolean {
@@ -1578,7 +1792,7 @@ function checkPlayedOutcome(v: JsonValue | undefined): boolean {
 }
 
 function checkPlayedResult(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["transitionFired"] === 'boolean' && checkGuardVerdict(v["guard"]) && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && checkPlayedState(v["state"]) && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkPlayedEffect(e))) && (Array.isArray(v["emitted"]) && v["emitted"].every((e) => checkPlayedEmit(e))) && (Array.isArray(v["guards"]) && v["guards"].every((e) => checkPlayedGuard(e))) && (Array.isArray(v["ensures"]) && v["ensures"].every((e) => checkPlayedEnsures(e))) && (v["rendered"] === undefined || (Array.isArray(v["rendered"]) && v["rendered"].every((e) => checkRenderedSlot(e)))) && (v["failure"] === undefined || typeof v["failure"] === 'string') && (accepts((x, q) => rec(x, q), v["entityAfter"]) || v["entityAfter"] === null) && (Array.isArray(v["pendingAsks"]) && v["pendingAsks"].every((e) => checkPendingAsk(e))) && (Array.isArray(v["outcomes"]) && v["outcomes"].every((e) => checkPlayedOutcome(e))) && (v["collapsed"] === undefined || (Array.isArray(v["collapsed"]) && v["collapsed"].every((e) => checkStepCollapsed(e)))) && (v["cost"] === undefined || checkStepCost(v["cost"])));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["transitionFired"] === 'boolean' && checkGuardVerdict(v["guard"]) && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && checkPlayedState(v["state"]) && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkPlayedEffect(e))) && (Array.isArray(v["emitted"]) && v["emitted"].every((e) => checkPlayedEmit(e))) && (Array.isArray(v["guards"]) && v["guards"].every((e) => checkPlayedGuard(e))) && (Array.isArray(v["ensures"]) && v["ensures"].every((e) => checkPlayedEnsures(e))) && (v["rendered"] === undefined || (Array.isArray(v["rendered"]) && v["rendered"].every((e) => checkRenderedSlot(e)))) && (v["failure"] === undefined || typeof v["failure"] === 'string') && (accepts((x, q) => rec(x, q), v["entityAfter"]) || v["entityAfter"] === null) && (Array.isArray(v["pendingAsks"]) && v["pendingAsks"].every((e) => checkPendingAsk(e))) && (Array.isArray(v["outcomes"]) && v["outcomes"].every((e) => checkPlayedOutcome(e))) && (v["cost"] === undefined || checkStepCost(v["cost"])) && (v["refused"] === undefined || (isRecord(v["refused"]) && Object.values(v["refused"]).every((e) => typeof e === 'number'))));
 }
 
 function checkPlayedState(v: JsonValue | undefined): boolean {
@@ -1586,7 +1800,7 @@ function checkPlayedState(v: JsonValue | undefined): boolean {
 }
 
 function checkPlayedStep(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["orbital"] === 'string' && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["event"] === 'string' && accepts((x, q) => rec(x, q), v["payload"]) && checkPlayedResult(v["result"]) && (v["entity"] === undefined || (isRecord(v["entity"]) && Object.values(v["entity"]).every((e) => accepts((x, q) => any(x, q), e)))) && (v["config"] === undefined || (isRecord(v["config"]) && Object.values(v["config"]).every((e) => accepts((x, q) => any(x, q), e)))) && (v["now"] === undefined || typeof v["now"] === 'number') && (v["settleMs"] === undefined || typeof v["settleMs"] === 'number') && (v["viewer"] === undefined || ((isRecord(v["viewer"]) && Object.values(v["viewer"]).every((e) => accepts((x, q) => any(x, q), e))) || v["viewer"] === null)) && (v["credentials"] === undefined || (isRecord(v["credentials"]) && Object.values(v["credentials"]).every((e) => typeof e === 'string'))));
+  return (isRecord(v) && typeof v["orbital"] === 'string' && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["event"] === 'string' && accepts((x, q) => rec(x, q), v["payload"]) && checkPlayedResult(v["result"]) && (v["entity"] === undefined || (isRecord(v["entity"]) && Object.values(v["entity"]).every((e) => accepts((x, q) => any(x, q), e)))) && (v["config"] === undefined || (isRecord(v["config"]) && Object.values(v["config"]).every((e) => accepts((x, q) => any(x, q), e)))) && (v["now"] === undefined || typeof v["now"] === 'number') && (v["settleMs"] === undefined || typeof v["settleMs"] === 'number') && (v["identity"] === undefined || ((isRecord(v["identity"]) && Object.values(v["identity"]).every((e) => accepts((x, q) => any(x, q), e))) || v["identity"] === null)) && (v["credentials"] === undefined || (isRecord(v["credentials"]) && Object.values(v["credentials"]).every((e) => typeof e === 'string'))));
 }
 
 function checkPropositionBindings(v: JsonValue | undefined): boolean {
@@ -1607,6 +1821,10 @@ function checkProveVerdict(v: JsonValue | undefined): boolean {
 
 function checkProvedProposition(v: JsonValue | undefined): boolean {
   return ((isRecord(v) && v["kind"] === "row" && typeof v["entity"] === 'string' && accepts((x, q) => any(x, q), v["expr"])) || (isRecord(v) && v["kind"] === "state" && typeof v["trait"] === 'string' && typeof v["state"] === 'string' && accepts((x, q) => any(x, q), v["expr"])) || (isRecord(v) && v["kind"] === "transition" && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["event"] === 'string' && typeof v["to"] === 'string' && accepts((x, q) => any(x, q), v["expr"])));
+}
+
+function checkRefusalWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && (v["ended"] === undefined || typeof v["ended"] === 'string'));
 }
 
 function checkRenderedNode(v: JsonValue | undefined): boolean {
@@ -1749,10 +1967,6 @@ function checkStdioKind(v: JsonValue | undefined): boolean {
   return (v === "in" || v === "out" || v === "err");
 }
 
-function checkStepCollapsed(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && (accepts((x, q) => rec(x, q), v["payload"]) || v["payload"] === null));
-}
-
 function checkStepCost(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["startNs"] === 'number' && typeof v["ns"] === 'number' && typeof v["allocs"] === 'number' && typeof v["allocBytes"] === 'number' && (v["peakBytes"] === undefined || typeof v["peakBytes"] === 'number'));
 }
@@ -1766,7 +1980,7 @@ function checkStepGuard(v: JsonValue | undefined): boolean {
 }
 
 function checkStepOutcome(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["executed"] === 'boolean' && typeof v["previousState"] === 'string' && typeof v["newState"] === 'string' && (Array.isArray(v["emits"]) && v["emits"].every((e) => checkStepEmit(e))) && (typeof v["firedArm"] === 'number' || v["firedArm"] === null) && (Array.isArray(v["guards"]) && v["guards"].every((e) => checkStepGuard(e))) && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkPlayedEffect(e))) && (typeof v["failure"] === 'string' || v["failure"] === null) && typeof v["orbital"] === 'string' && typeof v["event"] === 'string' && (Array.isArray(v["ensures"]) && v["ensures"].every((e) => checkPlayedEnsures(e))) && (v["collapsed"] === undefined || (Array.isArray(v["collapsed"]) && v["collapsed"].every((e) => checkStepCollapsed(e)))) && (v["cost"] === undefined || checkStepCost(v["cost"])));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["executed"] === 'boolean' && typeof v["previousState"] === 'string' && typeof v["newState"] === 'string' && (Array.isArray(v["emits"]) && v["emits"].every((e) => checkStepEmit(e))) && (typeof v["firedArm"] === 'number' || v["firedArm"] === null) && (Array.isArray(v["guards"]) && v["guards"].every((e) => checkStepGuard(e))) && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkPlayedEffect(e))) && (typeof v["failure"] === 'string' || v["failure"] === null) && typeof v["orbital"] === 'string' && typeof v["event"] === 'string' && (Array.isArray(v["ensures"]) && v["ensures"].every((e) => checkPlayedEnsures(e))) && (v["cost"] === undefined || checkStepCost(v["cost"])));
 }
 
 function checkStepRefusal(v: JsonValue | undefined): boolean {
@@ -1778,7 +1992,7 @@ function checkStepReport(v: JsonValue | undefined): boolean {
 }
 
 function checkStepResult(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (Array.isArray(v["outcomes"]) && v["outcomes"].every((e) => checkStepOutcome(e))) && (isRecord(v["states"]) && Object.values(v["states"]).every((e) => typeof e === 'string')) && (isRecord(v["entities"]) && Object.values(v["entities"]).every((e) => accepts((x, q) => any(x, q), e))) && (accepts((x, q) => rec(x, q), v["entityAfter"]) || v["entityAfter"] === null) && (Array.isArray(v["pendingAsks"]) && v["pendingAsks"].every((e) => checkPendingAsk(e))));
+  return (isRecord(v) && (Array.isArray(v["outcomes"]) && v["outcomes"].every((e) => checkStepOutcome(e))) && (isRecord(v["states"]) && Object.values(v["states"]).every((e) => typeof e === 'string')) && (isRecord(v["entities"]) && Object.values(v["entities"]).every((e) => accepts((x, q) => any(x, q), e))) && (accepts((x, q) => rec(x, q), v["entityAfter"]) || v["entityAfter"] === null) && (Array.isArray(v["pendingAsks"]) && v["pendingAsks"].every((e) => checkPendingAsk(e))) && (v["refused"] === undefined || (isRecord(v["refused"]) && Object.values(v["refused"]).every((e) => typeof e === 'number'))));
 }
 
 function checkStoreListing(v: JsonValue | undefined): boolean {
@@ -1849,12 +2063,8 @@ function checkTraitRef(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["name"] === 'string' && typeof v["resolved"] === 'boolean' && typeof v["overlayOnly"] === 'boolean');
 }
 
-function checkTraitSnapshot(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["state"] === 'string' && accepts((x, q) => any(x, q), v["entity"]));
-}
-
 function checkTransitionHop(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["to"] === 'string' && typeof v["event"] === 'string' && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && (v["guardResult"] === undefined || typeof v["guardResult"] === 'boolean') && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkHopEffect(e))) && (v["observed"] === undefined || checkHopObservation(v["observed"])));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["to"] === 'string' && (v["event"] === undefined || typeof v["event"] === 'string') && typeof v["owner"] === 'string' && typeof v["crossing"] === 'boolean' && (v["firedArm"] === undefined || typeof v["firedArm"] === 'number') && (v["guardResult"] === undefined || typeof v["guardResult"] === 'boolean') && (Array.isArray(v["effects"]) && v["effects"].every((e) => checkHopEffect(e))) && (v["observed"] === undefined || checkHopObservation(v["observed"])));
 }
 
 function checkTransitionRejection(v: JsonValue | undefined): boolean {
@@ -1906,7 +2116,11 @@ function buildAnchoredNetGrant(v: JsonValue | undefined, p: string): AnchoredNet
 }
 
 function buildAppliedWire(v: JsonValue | undefined, p: string): AppliedWire {
-  return obj(v, p, null, (r0) => ({ "applied": list(r0["applied"], p + '.applied', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "response": buildEventResponse(r0["response"], p + '.response'), "hostPaints": list(r0["hostPaints"], p + '.hostPaints', (e1, q1) => buildClientEffectByTrait(e1, q1)), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), ...(r0["resync"] === undefined || r0["resync"] === null ? {} : { "resync": (r0["resync"] === null ? null : buildFramesResync(r0["resync"], p + '.resync')) }) }));
+  return obj(v, p, null, (r0) => ({ "applied": list(r0["applied"], p + '.applied', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "response": buildEventResponse(r0["response"], p + '.response'), "hostPaints": list(r0["hostPaints"], p + '.hostPaints', (e1, q1) => buildClientEffectByTrait(e1, q1)), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), ...(r0["resync"] === undefined || r0["resync"] === null ? {} : { "resync": (r0["resync"] === null ? null : buildFramesResync(r0["resync"], p + '.resync')) }), "surfaced": list(r0["surfaced"], p + '.surfaced', (e1, q1) => buildTransitionRejection(e1, q1)) }));
+}
+
+function buildAskerWire(v: JsonValue | undefined, p: string): AskerWire {
+  return obj(v, p, null, (r0) => ({ ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }) }));
 }
 
 function buildAssertionSpec(v: JsonValue | undefined, p: string): AssertionSpec {
@@ -1926,7 +2140,7 @@ function buildCallRoutesWire(v: JsonValue | undefined, p: string): CallRoutesWir
 }
 
 function buildCallSiteWire(v: JsonValue | undefined, p: string): CallSiteWire {
-  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "trait": str(r0["trait"], p + '.trait'), "followOn": bool(r0["followOn"], p + '.followOn'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "emit": buildCallRoutesWire(r0["emit"], p + '.emit') }));
+  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "trait": str(r0["trait"], p + '.trait'), "followOn": bool(r0["followOn"], p + '.followOn'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "emit": buildCallRoutesWire(r0["emit"], p + '.emit'), ...(r0["asker"] === undefined || r0["asker"] === null ? {} : { "asker": buildAskerWire(r0["asker"], p + '.asker') }) }));
 }
 
 function buildCallerWire(v: JsonValue | undefined, p: string): CallerWire {
@@ -1982,7 +2196,7 @@ function buildDeliverRefusalKind(v: JsonValue | undefined, p: string): DeliverRe
 }
 
 function buildDeliveryRecord(v: JsonValue | undefined, p: string): DeliveryRecord {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": r0["source"] === undefined ? {  } : buildBusEventSource(r0["source"], p + '.source') }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": r0["source"] === undefined ? {  } : buildBusEventSource(r0["source"], p + '.source'), "payloadFromRequest": r0["payloadFromRequest"] === undefined ? false : bool(r0["payloadFromRequest"], p + '.payloadFromRequest') }));
 }
 
 function buildDesktopKind(v: JsonValue | undefined, p: string): DesktopKind {
@@ -2002,11 +2216,11 @@ function buildDispatchLog(v: JsonValue | undefined, p: string): DispatchLog {
 }
 
 function buildDispatchMode(v: JsonValue | undefined, p: string): DispatchMode {
-  return oneOf(v, p, ["persistedAwaited", "hybridClientOnly", "runtimeOptimistic"]);
+  return oneOf(v, p, ["persistedAwaited", "hybridClientOnly"]);
 }
 
 function buildDispatchWire(v: JsonValue | undefined, p: string): DispatchWire {
-  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : int(r0["flight"], p + '.flight', 0, Number.MAX_SAFE_INTEGER, "u64")) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "snapshot": r0["snapshot"] === undefined ? null : (r0["snapshot"] === null ? null : buildTraitSnapshot(r0["snapshot"], p + '.snapshot')), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": r0["statefulLeg"] === undefined ? null : (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')), "foldSeeded": list(r0["foldSeeded"], p + '.foldSeeded', (e1, q1) => str(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : int(r0["flight"], p + '.flight', 0, Number.MAX_SAFE_INTEGER, "u64")) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": r0["statefulLeg"] === undefined ? null : (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')) }));
 }
 
 function buildEmittedEvent(v: JsonValue | undefined, p: string): EmittedEvent {
@@ -2038,7 +2252,7 @@ function buildEnvTails(v: JsonValue | undefined, p: string): EnvTails {
 }
 
 function buildEnvelope(v: JsonValue | undefined, p: string): Envelope {
-  return obj(v, p, null, (r0) => ({ "id": str(r0["id"], p + '.id'), "from": buildInstanceRef(r0["from"], p + '.from'), "to": buildInstanceRef(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), "payload": any(r0["payload"], p + '.payload'), "causalId": str(r0["causalId"], p + '.causalId'), "hop": int(r0["hop"], p + '.hop', 0, 4294967295, "u32"), ...(r0["listen"] === undefined || r0["listen"] === null ? {} : { "listen": buildEnvelopeListen(r0["listen"], p + '.listen') }) }));
+  return obj(v, p, null, (r0) => ({ "id": str(r0["id"], p + '.id'), "from": buildInstanceRef(r0["from"], p + '.from'), "to": buildInstanceRef(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), "payload": any(r0["payload"], p + '.payload'), "causalId": str(r0["causalId"], p + '.causalId'), "hop": int(r0["hop"], p + '.hop', 0, 4294967295, "u32"), "seq": r0["seq"] === undefined ? 0 : int(r0["seq"], p + '.seq', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["listen"] === undefined || r0["listen"] === null ? {} : { "listen": buildEnvelopeListen(r0["listen"], p + '.listen') }) }));
 }
 
 function buildEnvelopeListen(v: JsonValue | undefined, p: string): EnvelopeListen {
@@ -2054,7 +2268,7 @@ function buildEvalStepWire(v: JsonValue | undefined, p: string): EvalStepWire {
 }
 
 function buildEventRequest(v: JsonValue | undefined, p: string): EventRequest {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["targetTrait"] === undefined || r0["targetTrait"] === null ? {} : { "targetTrait": str(r0["targetTrait"], p + '.targetTrait') }), ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["sourceTrait"] === undefined || r0["sourceTrait"] === null ? {} : { "sourceTrait": str(r0["sourceTrait"], p + '.sourceTrait') }), ...(r0["runTick"] === undefined || r0["runTick"] === null ? {} : { "runTick": buildRunTick(r0["runTick"], p + '.runTick') }), ...(r0["traits"] === undefined || r0["traits"] === null ? {} : { "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitFrom(e1, q1)) }), ...(r0["entityByTrait"] === undefined || r0["entityByTrait"] === null ? {} : { "entityByTrait": dict(r0["entityByTrait"], p + '.entityByTrait', (e1, q1) => entityRow(e1, q1)) }), ...(r0["behavior"] === undefined || r0["behavior"] === null ? {} : { "behavior": str(r0["behavior"], p + '.behavior') }), ...(r0["delivery"] === undefined || r0["delivery"] === null ? {} : { "delivery": buildDeliveryRecord(r0["delivery"], p + '.delivery') }), ...(r0["dispatchLog"] === undefined || r0["dispatchLog"] === null ? {} : { "dispatchLog": buildDispatchLog(r0["dispatchLog"], p + '.dispatchLog') }), ...(r0["mount"] === undefined || r0["mount"] === null ? {} : { "mount": list(r0["mount"], p + '.mount', (e1, q1) => buildMountSeed(e1, q1)) }), ...(r0["unmount"] === undefined || r0["unmount"] === null ? {} : { "unmount": list(r0["unmount"], p + '.unmount', (e1, q1) => str(e1, q1)) }), ...(r0["route"] === undefined || r0["route"] === null ? {} : { "route": str(r0["route"], p + '.route') }), ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["residence"] === undefined || r0["residence"] === null ? {} : { "residence": buildLegResidence(r0["residence"], p + '.residence') }), ...(r0["framesSince"] === undefined || r0["framesSince"] === null ? {} : { "framesSince": int(r0["framesSince"], p + '.framesSince', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["heldPayload"] === undefined || r0["heldPayload"] === null ? {} : { "heldPayload": int(r0["heldPayload"], p + '.heldPayload', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["targetTrait"] === undefined || r0["targetTrait"] === null ? {} : { "targetTrait": str(r0["targetTrait"], p + '.targetTrait') }), ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["sourceTrait"] === undefined || r0["sourceTrait"] === null ? {} : { "sourceTrait": str(r0["sourceTrait"], p + '.sourceTrait') }), ...(r0["runTick"] === undefined || r0["runTick"] === null ? {} : { "runTick": buildRunTick(r0["runTick"], p + '.runTick') }), ...(r0["traits"] === undefined || r0["traits"] === null ? {} : { "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitFrom(e1, q1)) }), ...(r0["entityByTrait"] === undefined || r0["entityByTrait"] === null ? {} : { "entityByTrait": dict(r0["entityByTrait"], p + '.entityByTrait', (e1, q1) => entityRow(e1, q1)) }), ...(r0["behavior"] === undefined || r0["behavior"] === null ? {} : { "behavior": str(r0["behavior"], p + '.behavior') }), ...(r0["delivery"] === undefined || r0["delivery"] === null ? {} : { "delivery": buildDeliveryRecord(r0["delivery"], p + '.delivery') }), ...(r0["dispatchLog"] === undefined || r0["dispatchLog"] === null ? {} : { "dispatchLog": buildDispatchLog(r0["dispatchLog"], p + '.dispatchLog') }), ...(r0["mount"] === undefined || r0["mount"] === null ? {} : { "mount": list(r0["mount"], p + '.mount', (e1, q1) => buildMountSeed(e1, q1)) }), ...(r0["unmount"] === undefined || r0["unmount"] === null ? {} : { "unmount": list(r0["unmount"], p + '.unmount', (e1, q1) => str(e1, q1)) }), ...(r0["route"] === undefined || r0["route"] === null ? {} : { "route": str(r0["route"], p + '.route') }), ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["residence"] === undefined || r0["residence"] === null ? {} : { "residence": buildLegResidence(r0["residence"], p + '.residence') }), ...(r0["framesSince"] === undefined || r0["framesSince"] === null ? {} : { "framesSince": int(r0["framesSince"], p + '.framesSince', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["framesProtocol"] === undefined || r0["framesProtocol"] === null ? {} : { "framesProtocol": int(r0["framesProtocol"], p + '.framesProtocol', 0, 255, "u8") }), ...(r0["heldPayload"] === undefined || r0["heldPayload"] === null ? {} : { "heldPayload": int(r0["heldPayload"], p + '.heldPayload', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["askedUnder"] === undefined || r0["askedUnder"] === null ? {} : { "askedUnder": int(r0["askedUnder"], p + '.askedUnder', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
 }
 
 function buildEventResponse(v: JsonValue | undefined, p: string): EventResponse {
@@ -2069,20 +2283,16 @@ function buildFiredTick(v: JsonValue | undefined, p: string): FiredTick {
   return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "tick": str(r0["tick"], p + '.tick') }));
 }
 
-function buildFoldProgressWire(v: JsonValue | undefined, p: string): FoldProgressWire {
-  return (rec(v, p)["status"] === "applied" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "applied"), "fold": buildAppliedWire(r0["fold"], p + '.fold') })) : rec(v, p)["status"] === "queued" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "queued"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64") })) : fail(unknownTag(p, "status", rec(v, p)["status"])));
-}
-
-function buildFoldedNextWire(v: JsonValue | undefined, p: string): FoldedNextWire {
-  return (rec(v, p)["outcome"] === "applied" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "applied"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "fold": buildAppliedWire(r0["fold"], p + '.fold') })) : rec(v, p)["outcome"] === "failed" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "failed"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "error": str(r0["error"], p + '.error') })) : fail(unknownTag(p, "outcome", rec(v, p)["outcome"])));
-}
-
 function buildFrameDelta(v: JsonValue | undefined, p: string): FrameDelta {
-  return obj(v, p, null, (r0) => ({ ...(r0["session"] === undefined || r0["session"] === null ? {} : { "session": str(r0["session"], p + '.session') }), "from": int(r0["from"], p + '.from', 0, Number.MAX_SAFE_INTEGER, "u64"), "to": int(r0["to"], p + '.to', 0, Number.MAX_SAFE_INTEGER, "u64"), "ops": list(r0["ops"], p + '.ops', (e1, q1) => buildFrameOp(e1, q1)), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }), ...(r0["theme"] === undefined || r0["theme"] === null ? {} : { "theme": buildFrameTheme(r0["theme"], p + '.theme') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": buildFrameLocale(r0["locale"], p + '.locale') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["session"] === undefined || r0["session"] === null ? {} : { "session": str(r0["session"], p + '.session') }), ...(r0["epoch"] === undefined || r0["epoch"] === null ? {} : { "epoch": buildFrameEpoch(r0["epoch"], p + '.epoch') }), "from": int(r0["from"], p + '.from', 0, Number.MAX_SAFE_INTEGER, "u64"), "to": int(r0["to"], p + '.to', 0, Number.MAX_SAFE_INTEGER, "u64"), "ops": list(r0["ops"], p + '.ops', (e1, q1) => buildFrameOp(e1, q1)), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }), ...(r0["theme"] === undefined || r0["theme"] === null ? {} : { "theme": buildFrameTheme(r0["theme"], p + '.theme') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": buildFrameLocale(r0["locale"], p + '.locale') }) }));
 }
 
 function buildFrameDispatch(v: JsonValue | undefined, p: string): FrameDispatch {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : num(r0["flight"], p + '.flight')) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "snapshot": (r0["snapshot"] === null ? null : buildTraitSnapshot(r0["snapshot"], p + '.snapshot')), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')), "foldSeeded": list(r0["foldSeeded"], p + '.foldSeeded', (e1, q1) => str(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["flight"] === undefined || r0["flight"] === null ? {} : { "flight": (r0["flight"] === null ? null : num(r0["flight"], p + '.flight')) }), "seed": buildSeedWire(r0["seed"], p + '.seed'), "response": buildEventResponse(r0["response"], p + '.response'), "serverLegs": list(r0["serverLegs"], p + '.serverLegs', (e1, q1) => buildRoutedLeg(e1, q1)), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "statefulLeg": (r0["statefulLeg"] === null ? null : buildStatefulLegWire(r0["statefulLeg"], p + '.statefulLeg')) }));
+}
+
+function buildFrameEpoch(v: JsonValue | undefined, p: string): FrameEpoch {
+  return obj(v, p, null, (r0) => ({ "boot": int(r0["boot"], p + '.boot', 0, Number.MAX_SAFE_INTEGER, "u64"), "life": int(r0["life"], p + '.life', 0, 4294967295, "u32") }));
 }
 
 function buildFrameIdentity(v: JsonValue | undefined, p: string): FrameIdentity {
@@ -2094,7 +2304,7 @@ function buildFrameLocale(v: JsonValue | undefined, p: string): FrameLocale {
 }
 
 function buildFrameOp(v: JsonValue | undefined, p: string): FrameOp {
-  return ((Array.isArray(v) && v.length === 3 && v[0] === "put" && typeof v[1] === 'string' && accepts((x, q) => entityRow(x, q), v[2])) ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "put"), str(t0[1], p + '[1]'), entityRow(t0[2], p + '[2]')]) : (Array.isArray(v) && v.length === 2 && v[0] === "set" && (isRecord(v[1]) && Object.values(v[1]).every((e) => accepts((x, q) => entityRow(x, q), e)))) ? tuple(v, p, 2, (t0) => [lit(t0[0], p + '[0]', "set"), dict(t0[1], p + '[1]', (e1, q1) => entityRow(e1, q1))]) : (Array.isArray(v) && v.length === 2 && v[0] === "del" && typeof v[1] === 'string') ? tuple(v, p, 2, (t0) => [lit(t0[0], p + '[0]', "del"), str(t0[1], p + '[1]')]) : (Array.isArray(v) && v.length === 1 && v[0] === "clear") ? tuple(v, p, 1, (t0) => [lit(t0[0], p + '[0]', "clear")]) : fail(miss(p, "a list of 3 | a list of 2 | a list of 2 | a list of 1")));
+  return ((Array.isArray(v) && v.length === 3 && v[0] === "put" && typeof v[1] === 'string' && accepts((x, q) => entityRow(x, q), v[2])) ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "put"), str(t0[1], p + '[1]'), entityRow(t0[2], p + '[2]')]) : (Array.isArray(v) && v.length === 2 && v[0] === "set" && (isRecord(v[1]) && Object.values(v[1]).every((e) => accepts((x, q) => entityRow(x, q), e)))) ? tuple(v, p, 2, (t0) => [lit(t0[0], p + '[0]', "set"), dict(t0[1], p + '[1]', (e1, q1) => entityRow(e1, q1))]) : (Array.isArray(v) && v.length === 2 && v[0] === "del" && typeof v[1] === 'string') ? tuple(v, p, 2, (t0) => [lit(t0[0], p + '[0]', "del"), str(t0[1], p + '[1]')]) : (Array.isArray(v) && v.length === 1 && v[0] === "clear") ? tuple(v, p, 1, (t0) => [lit(t0[0], p + '[0]', "clear")]) : (Array.isArray(v) && v.length === 3 && v[0] === "state" && typeof v[1] === 'string' && typeof v[2] === 'string') ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "state"), str(t0[1], p + '[1]'), str(t0[2], p + '[2]')]) : fail(miss(p, "a list of 3 | a list of 2 | a list of 2 | a list of 1 | a list of 3")));
 }
 
 function buildFrameTheme(v: JsonValue | undefined, p: string): FrameTheme {
@@ -2154,7 +2364,11 @@ function buildHopObservation(v: JsonValue | undefined, p: string): HopObservatio
 }
 
 function buildHostAskCompletion(v: JsonValue | undefined, p: string): HostAskCompletion {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }), ...(r0["reply"] === undefined || r0["reply"] === null ? {} : { "reply": str(r0["reply"], p + '.reply') }) }));
+}
+
+function buildHostDispatch(v: JsonValue | undefined, p: string): HostDispatch {
+  return obj(v, p, null, (r0) => ({ "orbitalName": str(r0["orbitalName"], p + '.orbitalName'), "request": buildEventRequest(r0["request"], p + '.request'), "response": buildEventResponse(r0["response"], p + '.response') }));
 }
 
 function buildInstanceRef(v: JsonValue | undefined, p: string): InstanceRef {
@@ -2162,7 +2376,7 @@ function buildInstanceRef(v: JsonValue | undefined, p: string): InstanceRef {
 }
 
 function buildIoAnswerWire(v: JsonValue | undefined, p: string): IoAnswerWire {
-  return (rec(v, p)["kind"] === "row" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "row"), "result": ((isRecord(r0["result"]) && (accepts((x, q) => entityRow(x, q), r0["result"]["ok"]) || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : entityRow(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "rows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "rows"), "result": ((isRecord(r0["result"]) && (Array.isArray(r0["result"]["ok"]) && r0["result"]["ok"].every((e) => accepts((x, q) => entityRow(x, q), e)))) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": list(r1["ok"], p + '.result' + '.ok', (e2, q2) => entityRow(e2, q2)) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "page" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "page"), "result": ((isRecord(r0["result"]) && checkRowPage(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildRowPage(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "idPage" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "idPage"), "result": ((isRecord(r0["result"]) && checkRowIdPage(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildRowIdPage(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "queryUnsupported" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "queryUnsupported"), "reason": str(r0["reason"], p + '.reason') })) : rec(v, p)["kind"] === "wrote" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "wrote"), "result": ((isRecord(r0["result"]) && (Array.isArray(r0["result"]["ok"]) && r0["result"]["ok"].every((e) => checkRowWriteOutcome(e)))) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": list(r1["ok"], p + '.result' + '.ok', (e2, q2) => buildRowWriteOutcome(e2, q2)) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "writeUnsupported" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "writeUnsupported"), "reason": str(r0["reason"], p + '.reason') })) : rec(v, p)["kind"] === "committed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "committed"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'boolean') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": bool(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "deleted" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deleted"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "service" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "service"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "serviceCancelled" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "serviceCancelled") })) : rec(v, p)["kind"] === "serviceDeferred" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "serviceDeferred") })) : rec(v, p)["kind"] === "cancelled" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "cancelled"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "substrate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "substrate"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkSubstrateFailureWire(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildSubstrateFailureWire(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "pageFacts" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "pageFacts"), "result": ((isRecord(r0["result"]) && checkPageFactsWire(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildPageFactsWire(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "prompt" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "prompt"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": str(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkModelFailureWire(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildModelFailureWire(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "embed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "embed"), "result": ((isRecord(r0["result"]) && (Array.isArray(r0["result"]["ok"]) && r0["result"]["ok"].every((e) => (Array.isArray(e) && e.every((e) => typeof e === 'number'))))) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": list(r1["ok"], p + '.result' + '.ok', (e2, q2) => list(e2, q2, (e3, q3) => num(e3, q3))) })) : (isRecord(r0["result"]) && checkModelFailureWire(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildModelFailureWire(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "tab" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "tab"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkTabFailure(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildTabFailure(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "secret" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secret"), "result": ((isRecord(r0["result"]) && (typeof r0["result"]["ok"] === 'string' || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : str(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "secretSet" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secretSet"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "secretRotate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secretRotate"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "random" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "random"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": str(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "clock" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "clock"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'number') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": num(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "sealed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "sealed"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "os" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "os"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkOsError(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildOsError(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "gpuHeld" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "gpuHeld"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64") })) : rec(v, p)["kind"] === "credentialStatus" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStatus"), "result": ((isRecord(r0["result"]) && checkCredentialStanding(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildCredentialStanding(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialForget" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialForget"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialConnect" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialConnect"), "result": ((isRecord(r0["result"]) && checkCredentialStanding(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildCredentialStanding(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkConnectFailure(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildConnectFailure(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreList" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreList"), "result": ((isRecord(r0["result"]) && (checkStoreListing(r0["result"]["ok"]) || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : buildStoreListing(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialEnvTails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialEnvTails"), "result": ((isRecord(r0["result"]) && checkEnvTails(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildEnvTails(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreRead" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRead"), "result": ((isRecord(r0["result"]) && (typeof r0["result"]["ok"] === 'string' || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : str(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreWrite" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreWrite"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreRemove" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRemove"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'boolean') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": bool(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreRotate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRotate"), "result": ((isRecord(r0["result"]) && checkRotateCounts(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildRotateCounts(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialModeRead" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialModeRead"), "result": ((isRecord(r0["result"]) && (typeof r0["result"]["ok"] === 'string' || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : str(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialModeWrite" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialModeWrite"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": str(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "deliver" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deliver"), "result": ((isRecord(r0["result"]) && checkAccepted(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildAccepted(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkDeliverRefusal(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildDeliverRefusal(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+  return (rec(v, p)["kind"] === "row" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "row"), "result": ((isRecord(r0["result"]) && (accepts((x, q) => entityRow(x, q), r0["result"]["ok"]) || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : entityRow(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "rows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "rows"), "result": ((isRecord(r0["result"]) && (Array.isArray(r0["result"]["ok"]) && r0["result"]["ok"].every((e) => accepts((x, q) => entityRow(x, q), e)))) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": list(r1["ok"], p + '.result' + '.ok', (e2, q2) => entityRow(e2, q2)) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "page" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "page"), "result": ((isRecord(r0["result"]) && checkRowPage(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildRowPage(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "idPage" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "idPage"), "result": ((isRecord(r0["result"]) && checkRowIdPage(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildRowIdPage(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "queryUnsupported" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "queryUnsupported"), "reason": str(r0["reason"], p + '.reason') })) : rec(v, p)["kind"] === "wrote" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "wrote"), "result": ((isRecord(r0["result"]) && (Array.isArray(r0["result"]["ok"]) && r0["result"]["ok"].every((e) => checkRowWriteOutcome(e)))) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": list(r1["ok"], p + '.result' + '.ok', (e2, q2) => buildRowWriteOutcome(e2, q2)) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "writeUnsupported" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "writeUnsupported"), "reason": str(r0["reason"], p + '.reason') })) : rec(v, p)["kind"] === "committed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "committed"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'boolean') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": bool(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "deleted" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deleted"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "service" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "service"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "serviceCancelled" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "serviceCancelled") })) : rec(v, p)["kind"] === "serviceDeferred" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "serviceDeferred") })) : rec(v, p)["kind"] === "unprovided" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "unprovided") })) : rec(v, p)["kind"] === "cancelled" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "cancelled"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "substrate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "substrate"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkSubstrateFailureWire(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildSubstrateFailureWire(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "pageFacts" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "pageFacts"), "result": ((isRecord(r0["result"]) && checkPageFactsWire(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildPageFactsWire(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "prompt" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "prompt"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": str(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkModelFailureWire(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildModelFailureWire(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "embed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "embed"), "result": ((isRecord(r0["result"]) && (Array.isArray(r0["result"]["ok"]) && r0["result"]["ok"].every((e) => (Array.isArray(e) && e.every((e) => typeof e === 'number'))))) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": list(r1["ok"], p + '.result' + '.ok', (e2, q2) => list(e2, q2, (e3, q3) => num(e3, q3))) })) : (isRecord(r0["result"]) && checkModelFailureWire(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildModelFailureWire(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "tab" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "tab"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkTabFailure(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildTabFailure(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "secret" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secret"), "result": ((isRecord(r0["result"]) && (typeof r0["result"]["ok"] === 'string' || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : str(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "secretSet" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secretSet"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "secretRotate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secretRotate"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "random" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "random"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": str(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "clock" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "clock"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'number') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": num(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "sealed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "sealed"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "os" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "os"), "result": ((isRecord(r0["result"]) && accepts((x, q) => any(x, q), r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": any(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkOsError(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildOsError(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "gpuHeld" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "gpuHeld"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64") })) : rec(v, p)["kind"] === "credentialStatus" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStatus"), "result": ((isRecord(r0["result"]) && checkCredentialStanding(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildCredentialStanding(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialForget" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialForget"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialConnect" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialConnect"), "result": ((isRecord(r0["result"]) && checkCredentialStanding(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildCredentialStanding(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkConnectFailure(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildConnectFailure(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreList" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreList"), "result": ((isRecord(r0["result"]) && (checkStoreListing(r0["result"]["ok"]) || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : buildStoreListing(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialEnvTails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialEnvTails"), "result": ((isRecord(r0["result"]) && checkEnvTails(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildEnvTails(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreRead" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRead"), "result": ((isRecord(r0["result"]) && (typeof r0["result"]["ok"] === 'string' || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : str(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreWrite" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreWrite"), "result": ((isRecord(r0["result"]) && r0["result"]["ok"] === null) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": nul(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreRemove" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRemove"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'boolean') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": bool(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialStoreRotate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRotate"), "result": ((isRecord(r0["result"]) && checkRotateCounts(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildRotateCounts(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialModeRead" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialModeRead"), "result": ((isRecord(r0["result"]) && (typeof r0["result"]["ok"] === 'string' || r0["result"]["ok"] === null)) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": (r1["ok"] === null ? null : str(r1["ok"], p + '.result' + '.ok')) })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "credentialModeWrite" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialModeWrite"), "result": ((isRecord(r0["result"]) && typeof r0["result"]["ok"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": str(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && typeof r0["result"]["error"] === 'string') ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": str(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : rec(v, p)["kind"] === "deliver" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deliver"), "result": ((isRecord(r0["result"]) && checkAccepted(r0["result"]["ok"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "ok": buildAccepted(r1["ok"], p + '.result' + '.ok') })) : (isRecord(r0["result"]) && checkDeliverRefusal(r0["result"]["error"])) ? obj(r0["result"], p + '.result', null, (r1) => ({ "error": buildDeliverRefusal(r1["error"], p + '.result' + '.error') })) : fail(miss(p + '.result', "an object | an object"))) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
 }
 
 function buildIoReplyWire(v: JsonValue | undefined, p: string): IoReplyWire {
@@ -2170,7 +2384,7 @@ function buildIoReplyWire(v: JsonValue | undefined, p: string): IoReplyWire {
 }
 
 function buildIoRequestWire(v: JsonValue | undefined, p: string): IoRequestWire {
-  return (rec(v, p)["kind"] === "readRow" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "readRow"), "entityType": str(r0["entityType"], p + '.entityType'), "id": str(r0["id"], p + '.id') })) : rec(v, p)["kind"] === "listRows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "listRows"), "entityType": str(r0["entityType"], p + '.entityType') })) : rec(v, p)["kind"] === "queryRows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "queryRows"), "entityType": str(r0["entityType"], p + '.entityType'), "query": buildRowQuery(r0["query"], p + '.query'), "project": buildRowProjection(r0["project"], p + '.project') })) : rec(v, p)["kind"] === "writeRows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "writeRows"), "batch": buildRowWriteBatch(r0["batch"], p + '.batch') })) : rec(v, p)["kind"] === "commitRows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "commitRows"), "rows": list(r0["rows"], p + '.rows', (e1, q1) => buildRowCommit(e1, q1)) })) : rec(v, p)["kind"] === "createRow" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "createRow"), "entityType": str(r0["entityType"], p + '.entityType'), "data": any(r0["data"], p + '.data') })) : rec(v, p)["kind"] === "writeRow" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "writeRow"), "entityType": str(r0["entityType"], p + '.entityType'), "id": str(r0["id"], p + '.id'), "data": any(r0["data"], p + '.data') })) : rec(v, p)["kind"] === "deleteRow" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deleteRow"), "entityType": str(r0["entityType"], p + '.entityType'), "id": str(r0["id"], p + '.id') })) : rec(v, p)["kind"] === "callService" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "callService"), "service": str(r0["service"], p + '.service'), "method": str(r0["method"], p + '.method'), "args": any(r0["args"], p + '.args'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["caller"] === undefined || r0["caller"] === null ? {} : { "caller": buildCallerWire(r0["caller"], p + '.caller') }), ...(r0["site"] === undefined || r0["site"] === null ? {} : { "site": buildCallSiteWire(r0["site"], p + '.site') }) })) : rec(v, p)["kind"] === "cancelCall" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "cancelCall"), "key": str(r0["key"], p + '.key') })) : rec(v, p)["kind"] === "substrate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "substrate"), "op": str(r0["op"], p + '.op'), "args": list(r0["args"], p + '.args', (e1, q1) => any(e1, q1)), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["site"] === undefined || r0["site"] === null ? {} : { "site": buildCallSiteWire(r0["site"], p + '.site') }) })) : rec(v, p)["kind"] === "pageFacts" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "pageFacts"), "fields": list(r0["fields"], p + '.fields', (e1, q1) => buildPageFactFieldWire(e1, q1)) })) : rec(v, p)["kind"] === "prompt" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "prompt"), "text": str(r0["text"], p + '.text'), "schema": str(r0["schema"], p + '.schema'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }) })) : rec(v, p)["kind"] === "embed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "embed"), "texts": list(r0["texts"], p + '.texts', (e1, q1) => str(e1, q1)), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }) })) : rec(v, p)["kind"] === "tab" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "tab"), "ask": buildTabAsk(r0["ask"], p + '.ask'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }) })) : rec(v, p)["kind"] === "secret" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secret"), "name": str(r0["name"], p + '.name'), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "secretSet" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secretSet"), "name": str(r0["name"], p + '.name'), "value": str(r0["value"], p + '.value'), "ttlMs": int(r0["ttlMs"], p + '.ttlMs', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "secretRotate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secretRotate"), "name": str(r0["name"], p + '.name'), "value": str(r0["value"], p + '.value'), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "deliver" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deliver"), "envelope": buildEnvelope(r0["envelope"], p + '.envelope'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), "site": buildCallSiteWire(r0["site"], p + '.site') })) : rec(v, p)["kind"] === "guest" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "guest"), "guest": str(r0["guest"], p + '.guest'), "targets": list(r0["targets"], p + '.targets', (e1, q1) => str(e1, q1)), "event": str(r0["event"], p + '.event'), "payload": any(r0["payload"], p + '.payload'), ...(r0["row"] === undefined || r0["row"] === null ? {} : { "row": str(r0["row"], p + '.row') }), "grants": buildOsGrants(r0["grants"], p + '.grants'), ...(r0["leg"] === undefined || r0["leg"] === null ? {} : { "leg": any(r0["leg"], p + '.leg') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["site"] === undefined || r0["site"] === null ? {} : { "site": buildCallSiteWire(r0["site"], p + '.site') }), ...(r0["reply"] === undefined || r0["reply"] === null ? {} : { "reply": buildGuestReply(r0["reply"], p + '.reply') }) })) : rec(v, p)["kind"] === "random" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "random"), "bytes": int(r0["bytes"], p + '.bytes', 0, 4294967295, "u32") })) : rec(v, p)["kind"] === "clock" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "clock") })) : rec(v, p)["kind"] === "sealed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "sealed"), "op": str(r0["op"], p + '.op'), "args": list(r0["args"], p + '.args', (e1, q1) => any(e1, q1)) })) : rec(v, p)["kind"] === "gpu" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "gpu"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "op": buildOsOp(r0["op"], p + '.op'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }) })) : rec(v, p)["kind"] === "os" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "os"), "op": buildOsOp(r0["op"], p + '.op'), "args": list(r0["args"], p + '.args', (e1, q1) => any(e1, q1)), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["site"] === undefined || r0["site"] === null ? {} : { "site": buildCallSiteWire(r0["site"], p + '.site') }), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }) })) : rec(v, p)["kind"] === "credentialStatus" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStatus"), "name": str(r0["name"], p + '.name'), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "credentialForget" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialForget"), "name": str(r0["name"], p + '.name'), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "credentialConnect" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialConnect"), "grant": buildCredentialGrantWire(r0["grant"], p + '.grant') })) : rec(v, p)["kind"] === "credentialStoreList" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreList") })) : rec(v, p)["kind"] === "credentialEnvTails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialEnvTails"), "names": list(r0["names"], p + '.names', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "credentialStoreRead" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRead"), "name": str(r0["name"], p + '.name') })) : rec(v, p)["kind"] === "credentialStoreWrite" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreWrite"), "service": str(r0["service"], p + '.service'), "name": str(r0["name"], p + '.name'), "value": str(r0["value"], p + '.value') })) : rec(v, p)["kind"] === "credentialStoreRemove" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRemove"), "name": str(r0["name"], p + '.name') })) : rec(v, p)["kind"] === "credentialStoreRotate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRotate") })) : rec(v, p)["kind"] === "credentialModeRead" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialModeRead") })) : rec(v, p)["kind"] === "credentialModeWrite" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialModeWrite"), "mode": str(r0["mode"], p + '.mode') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+  return (rec(v, p)["kind"] === "readRow" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "readRow"), "entityType": str(r0["entityType"], p + '.entityType'), "collection": str(r0["collection"], p + '.collection'), "id": str(r0["id"], p + '.id') })) : rec(v, p)["kind"] === "listRows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "listRows"), "entityType": str(r0["entityType"], p + '.entityType'), "collection": str(r0["collection"], p + '.collection') })) : rec(v, p)["kind"] === "queryRows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "queryRows"), "entityType": str(r0["entityType"], p + '.entityType'), "collection": str(r0["collection"], p + '.collection'), "query": buildRowQuery(r0["query"], p + '.query'), "project": buildRowProjection(r0["project"], p + '.project') })) : rec(v, p)["kind"] === "writeRows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "writeRows"), "batch": buildRowWriteBatch(r0["batch"], p + '.batch'), "collections": dict(r0["collections"], p + '.collections', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "commitRows" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "commitRows"), "rows": list(r0["rows"], p + '.rows', (e1, q1) => buildRowCommit(e1, q1)), "collections": dict(r0["collections"], p + '.collections', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "createRow" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "createRow"), "entityType": str(r0["entityType"], p + '.entityType'), "collection": str(r0["collection"], p + '.collection'), "data": any(r0["data"], p + '.data') })) : rec(v, p)["kind"] === "writeRow" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "writeRow"), "entityType": str(r0["entityType"], p + '.entityType'), "collection": str(r0["collection"], p + '.collection'), "id": str(r0["id"], p + '.id'), "data": any(r0["data"], p + '.data') })) : rec(v, p)["kind"] === "deleteRow" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deleteRow"), "entityType": str(r0["entityType"], p + '.entityType'), "collection": str(r0["collection"], p + '.collection'), "id": str(r0["id"], p + '.id') })) : rec(v, p)["kind"] === "callService" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "callService"), "service": str(r0["service"], p + '.service'), "method": str(r0["method"], p + '.method'), "args": any(r0["args"], p + '.args'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["caller"] === undefined || r0["caller"] === null ? {} : { "caller": buildCallerWire(r0["caller"], p + '.caller') }), ...(r0["site"] === undefined || r0["site"] === null ? {} : { "site": buildCallSiteWire(r0["site"], p + '.site') }) })) : rec(v, p)["kind"] === "cancelCall" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "cancelCall"), "key": str(r0["key"], p + '.key') })) : rec(v, p)["kind"] === "substrate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "substrate"), "op": str(r0["op"], p + '.op'), "args": list(r0["args"], p + '.args', (e1, q1) => any(e1, q1)), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["site"] === undefined || r0["site"] === null ? {} : { "site": buildCallSiteWire(r0["site"], p + '.site') }) })) : rec(v, p)["kind"] === "pageFacts" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "pageFacts"), "fields": list(r0["fields"], p + '.fields', (e1, q1) => buildPageFactFieldWire(e1, q1)) })) : rec(v, p)["kind"] === "prompt" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "prompt"), "text": str(r0["text"], p + '.text'), "schema": str(r0["schema"], p + '.schema'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }) })) : rec(v, p)["kind"] === "embed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "embed"), "texts": list(r0["texts"], p + '.texts', (e1, q1) => str(e1, q1)), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }) })) : rec(v, p)["kind"] === "tab" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "tab"), "ask": buildTabAsk(r0["ask"], p + '.ask'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }) })) : rec(v, p)["kind"] === "secret" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secret"), "name": str(r0["name"], p + '.name'), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "secretSet" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secretSet"), "name": str(r0["name"], p + '.name'), "value": str(r0["value"], p + '.value'), "ttlMs": int(r0["ttlMs"], p + '.ttlMs', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "secretRotate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "secretRotate"), "name": str(r0["name"], p + '.name'), "value": str(r0["value"], p + '.value'), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "deliver" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deliver"), "envelope": buildEnvelope(r0["envelope"], p + '.envelope'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), "site": buildCallSiteWire(r0["site"], p + '.site') })) : rec(v, p)["kind"] === "guest" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "guest"), "guest": str(r0["guest"], p + '.guest'), "targets": list(r0["targets"], p + '.targets', (e1, q1) => str(e1, q1)), "event": str(r0["event"], p + '.event'), "payload": any(r0["payload"], p + '.payload'), ...(r0["row"] === undefined || r0["row"] === null ? {} : { "row": str(r0["row"], p + '.row') }), "grants": buildOsGrants(r0["grants"], p + '.grants'), ...(r0["leg"] === undefined || r0["leg"] === null ? {} : { "leg": any(r0["leg"], p + '.leg') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["site"] === undefined || r0["site"] === null ? {} : { "site": buildCallSiteWire(r0["site"], p + '.site') }), ...(r0["reply"] === undefined || r0["reply"] === null ? {} : { "reply": buildGuestReply(r0["reply"], p + '.reply') }) })) : rec(v, p)["kind"] === "random" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "random"), "bytes": int(r0["bytes"], p + '.bytes', 0, 4294967295, "u32") })) : rec(v, p)["kind"] === "clock" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "clock") })) : rec(v, p)["kind"] === "sealed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "sealed"), "op": str(r0["op"], p + '.op'), "args": list(r0["args"], p + '.args', (e1, q1) => any(e1, q1)) })) : rec(v, p)["kind"] === "gpu" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "gpu"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "op": buildOsOp(r0["op"], p + '.op'), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }) })) : rec(v, p)["kind"] === "os" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "os"), "op": buildOsOp(r0["op"], p + '.op'), "args": list(r0["args"], p + '.args', (e1, q1) => any(e1, q1)), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["site"] === undefined || r0["site"] === null ? {} : { "site": buildCallSiteWire(r0["site"], p + '.site') }), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }) })) : rec(v, p)["kind"] === "credentialStatus" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStatus"), "name": str(r0["name"], p + '.name'), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "credentialForget" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialForget"), "name": str(r0["name"], p + '.name'), ...(r0["principal"] === undefined || r0["principal"] === null ? {} : { "principal": str(r0["principal"], p + '.principal') }) })) : rec(v, p)["kind"] === "credentialConnect" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialConnect"), "grant": buildCredentialGrantWire(r0["grant"], p + '.grant') })) : rec(v, p)["kind"] === "credentialStoreList" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreList") })) : rec(v, p)["kind"] === "credentialEnvTails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialEnvTails"), "names": list(r0["names"], p + '.names', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "credentialStoreRead" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRead"), "name": str(r0["name"], p + '.name') })) : rec(v, p)["kind"] === "credentialStoreWrite" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreWrite"), "service": str(r0["service"], p + '.service'), "name": str(r0["name"], p + '.name'), "value": str(r0["value"], p + '.value') })) : rec(v, p)["kind"] === "credentialStoreRemove" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRemove"), "name": str(r0["name"], p + '.name') })) : rec(v, p)["kind"] === "credentialStoreRotate" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialStoreRotate") })) : rec(v, p)["kind"] === "credentialModeRead" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialModeRead") })) : rec(v, p)["kind"] === "credentialModeWrite" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "credentialModeWrite"), "mode": str(r0["mode"], p + '.mode') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
 }
 
 function buildJsonTokenSpec(v: JsonValue | undefined, p: string): JsonTokenSpec {
@@ -2201,6 +2415,14 @@ function buildLifecycleEvent(v: JsonValue | undefined, p: string): LifecycleEven
   return oneOf(v, p, ["INIT", "LOAD", "$MOUNT"]);
 }
 
+function buildLiveBroadcastItem(v: JsonValue | undefined, p: string): LiveBroadcastItem {
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": buildBusEventSource(r0["source"], p + '.source'), ...(r0["originClientId"] === undefined || r0["originClientId"] === null ? {} : { "originClientId": str(r0["originClientId"], p + '.originClientId') }), ...(r0["target"] === undefined || r0["target"] === null ? {} : { "target": buildLiveTarget(r0["target"], p + '.target') }), ...(r0["dispatch"] === undefined || r0["dispatch"] === null ? {} : { "dispatch": buildHostDispatch(r0["dispatch"], p + '.dispatch') }) }));
+}
+
+function buildLiveTarget(v: JsonValue | undefined, p: string): LiveTarget {
+  return oneOf(v, p, ["peers", "origin"]);
+}
+
 function buildMemGrant(v: JsonValue | undefined, p: string): MemGrant {
   return obj(v, p, ["target", "kinds"], (r0) => ({ "target": str(r0["target"], p + '.target'), "kinds": list(r0["kinds"], p + '.kinds', (e1, q1) => buildMemKind(e1, q1)) }));
 }
@@ -2222,7 +2444,7 @@ function buildMountFailure(v: JsonValue | undefined, p: string): MountFailure {
 }
 
 function buildMountLegWire(v: JsonValue | undefined, p: string): MountLegWire {
-  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildSeedWire(e1, q1)), "leg": buildEventRequest(r0["leg"], p + '.leg'), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "foldSeeded": list(r0["foldSeeded"], p + '.foldSeeded', (e1, q1) => str(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildSeedWire(e1, q1)), "leg": buildEventRequest(r0["leg"], p + '.leg'), "alreadyDelivered": list(r0["alreadyDelivered"], p + '.alreadyDelivered', (e1, q1) => tuple(e1, q1, 2, (t2) => [str(t2[0], q1 + '[0]'), str(t2[1], q1 + '[1]')])), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) }));
 }
 
 function buildMountSeed(v: JsonValue | undefined, p: string): MountSeed {
@@ -2250,7 +2472,7 @@ function buildNetPart(v: JsonValue | undefined, p: string): NetPart {
 }
 
 function buildNextWire(v: JsonValue | undefined, p: string): NextWire {
-  return (rec(v, p)["outcome"] === "started" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "started"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "progress": buildServerProgressWire(r0["progress"], p + '.progress') })) : rec(v, p)["outcome"] === "failed" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "failed"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "error": str(r0["error"], p + '.error') })) : fail(unknownTag(p, "outcome", rec(v, p)["outcome"])));
+  return (rec(v, p)["outcome"] === "started" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "started"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "progress": buildServerProgressWire(r0["progress"], p + '.progress') })) : rec(v, p)["outcome"] === "failed" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "failed"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "error": str(r0["error"], p + '.error'), "code": str(r0["code"], p + '.code'), "status": int(r0["status"], p + '.status', 0, 65535, "u16") })) : fail(unknownTag(p, "outcome", rec(v, p)["outcome"])));
 }
 
 function buildOsError(v: JsonValue | undefined, p: string): OsError {
@@ -2262,7 +2484,7 @@ function buildOsErrorKind(v: JsonValue | undefined, p: string): OsErrorKind {
 }
 
 function buildOsGrantFinding(v: JsonValue | undefined, p: string): OsGrantFinding {
-  return obj(v, p, null, (r0) => ({ "code": buildOsGrantFindingCode(r0["code"], p + '.code'), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["call"] === undefined || r0["call"] === null ? {} : { "call": str(r0["call"], p + '.call') }), ...(r0["entry"] === undefined || r0["entry"] === null ? {} : { "entry": str(r0["entry"], p + '.entry') }), "site": str(r0["site"], p + '.site'), ...(r0["grant"] === undefined || r0["grant"] === null ? {} : { "grant": str(r0["grant"], p + '.grant') }), ...(r0["app"] === undefined || r0["app"] === null ? {} : { "app": bool(r0["app"], p + '.app') }), ...(r0["argument"] === undefined || r0["argument"] === null ? {} : { "argument": int(r0["argument"], p + '.argument', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["via"] === undefined || r0["via"] === null ? {} : { "via": buildOsGrantVia(r0["via"], p + '.via') }) }));
+  return obj(v, p, null, (r0) => ({ "code": buildOsGrantFindingCode(r0["code"], p + '.code'), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["call"] === undefined || r0["call"] === null ? {} : { "call": str(r0["call"], p + '.call') }), ...(r0["entry"] === undefined || r0["entry"] === null ? {} : { "entry": str(r0["entry"], p + '.entry') }), "site": str(r0["site"], p + '.site'), ...(r0["grant"] === undefined || r0["grant"] === null ? {} : { "grant": str(r0["grant"], p + '.grant') }), ...(r0["app"] === undefined || r0["app"] === null ? {} : { "app": bool(r0["app"], p + '.app') }), ...(r0["argument"] === undefined || r0["argument"] === null ? {} : { "argument": int(r0["argument"], p + '.argument', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["via"] === undefined || r0["via"] === null ? {} : { "via": buildOsGrantVia(r0["via"], p + '.via') }), ...(r0["bounded"] === undefined || r0["bounded"] === null ? {} : { "bounded": bool(r0["bounded"], p + '.bounded') }) }));
 }
 
 function buildOsGrantFindingCode(v: JsonValue | undefined, p: string): OsGrantFindingCode {
@@ -2330,7 +2552,7 @@ function buildPlayedOutcome(v: JsonValue | undefined, p: string): PlayedOutcome 
 }
 
 function buildPlayedResult(v: JsonValue | undefined, p: string): PlayedResult {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "transitionFired": bool(r0["transitionFired"], p + '.transitionFired'), "guard": buildGuardVerdict(r0["guard"], p + '.guard'), ...(r0["firedArm"] === undefined || r0["firedArm"] === null ? {} : { "firedArm": int(r0["firedArm"], p + '.firedArm', 0, 4294967295, "u32") }), "state": buildPlayedState(r0["state"], p + '.state'), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildPlayedEffect(e1, q1)), "emitted": list(r0["emitted"], p + '.emitted', (e1, q1) => buildPlayedEmit(e1, q1)), "guards": list(r0["guards"], p + '.guards', (e1, q1) => buildPlayedGuard(e1, q1)), "ensures": list(r0["ensures"], p + '.ensures', (e1, q1) => buildPlayedEnsures(e1, q1)), ...(r0["rendered"] === undefined || r0["rendered"] === null ? {} : { "rendered": list(r0["rendered"], p + '.rendered', (e1, q1) => buildRenderedSlot(e1, q1)) }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), "entityAfter": (r0["entityAfter"] === null ? null : rec(r0["entityAfter"], p + '.entityAfter')), "pendingAsks": list(r0["pendingAsks"], p + '.pendingAsks', (e1, q1) => buildPendingAsk(e1, q1)), "outcomes": list(r0["outcomes"], p + '.outcomes', (e1, q1) => buildPlayedOutcome(e1, q1)), ...(r0["collapsed"] === undefined || r0["collapsed"] === null ? {} : { "collapsed": list(r0["collapsed"], p + '.collapsed', (e1, q1) => buildStepCollapsed(e1, q1)) }), ...(r0["cost"] === undefined || r0["cost"] === null ? {} : { "cost": buildStepCost(r0["cost"], p + '.cost') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "transitionFired": bool(r0["transitionFired"], p + '.transitionFired'), "guard": buildGuardVerdict(r0["guard"], p + '.guard'), ...(r0["firedArm"] === undefined || r0["firedArm"] === null ? {} : { "firedArm": int(r0["firedArm"], p + '.firedArm', 0, 4294967295, "u32") }), "state": buildPlayedState(r0["state"], p + '.state'), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildPlayedEffect(e1, q1)), "emitted": list(r0["emitted"], p + '.emitted', (e1, q1) => buildPlayedEmit(e1, q1)), "guards": list(r0["guards"], p + '.guards', (e1, q1) => buildPlayedGuard(e1, q1)), "ensures": list(r0["ensures"], p + '.ensures', (e1, q1) => buildPlayedEnsures(e1, q1)), ...(r0["rendered"] === undefined || r0["rendered"] === null ? {} : { "rendered": list(r0["rendered"], p + '.rendered', (e1, q1) => buildRenderedSlot(e1, q1)) }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), "entityAfter": (r0["entityAfter"] === null ? null : rec(r0["entityAfter"], p + '.entityAfter')), "pendingAsks": list(r0["pendingAsks"], p + '.pendingAsks', (e1, q1) => buildPendingAsk(e1, q1)), "outcomes": list(r0["outcomes"], p + '.outcomes', (e1, q1) => buildPlayedOutcome(e1, q1)), ...(r0["cost"] === undefined || r0["cost"] === null ? {} : { "cost": buildStepCost(r0["cost"], p + '.cost') }), ...(r0["refused"] === undefined || r0["refused"] === null ? {} : { "refused": dict(r0["refused"], p + '.refused', (e1, q1) => int(e1, q1, 0, 4294967295, "u32")) }) }));
 }
 
 function buildPlayedState(v: JsonValue | undefined, p: string): PlayedState {
@@ -2338,7 +2560,7 @@ function buildPlayedState(v: JsonValue | undefined, p: string): PlayedState {
 }
 
 function buildPlayedStep(v: JsonValue | undefined, p: string): PlayedStep {
-  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "event": str(r0["event"], p + '.event'), "payload": rec(r0["payload"], p + '.payload'), "result": buildPlayedResult(r0["result"], p + '.result'), ...(r0["entity"] === undefined || r0["entity"] === null ? {} : { "entity": dict(r0["entity"], p + '.entity', (e1, q1) => any(e1, q1)) }), ...(r0["config"] === undefined || r0["config"] === null ? {} : { "config": dict(r0["config"], p + '.config', (e1, q1) => any(e1, q1)) }), ...(r0["now"] === undefined || r0["now"] === null ? {} : { "now": num(r0["now"], p + '.now') }), ...(r0["settleMs"] === undefined || r0["settleMs"] === null ? {} : { "settleMs": num(r0["settleMs"], p + '.settleMs') }), ...(r0["viewer"] === undefined || r0["viewer"] === null ? {} : { "viewer": (r0["viewer"] === null ? null : dict(r0["viewer"], p + '.viewer', (e1, q1) => any(e1, q1))) }), ...(r0["credentials"] === undefined || r0["credentials"] === null ? {} : { "credentials": dict(r0["credentials"], p + '.credentials', (e1, q1) => str(e1, q1)) }) }));
+  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "event": str(r0["event"], p + '.event'), "payload": rec(r0["payload"], p + '.payload'), "result": buildPlayedResult(r0["result"], p + '.result'), ...(r0["entity"] === undefined || r0["entity"] === null ? {} : { "entity": dict(r0["entity"], p + '.entity', (e1, q1) => any(e1, q1)) }), ...(r0["config"] === undefined || r0["config"] === null ? {} : { "config": dict(r0["config"], p + '.config', (e1, q1) => any(e1, q1)) }), ...(r0["now"] === undefined || r0["now"] === null ? {} : { "now": num(r0["now"], p + '.now') }), ...(r0["settleMs"] === undefined || r0["settleMs"] === null ? {} : { "settleMs": num(r0["settleMs"], p + '.settleMs') }), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": (r0["identity"] === null ? null : dict(r0["identity"], p + '.identity', (e1, q1) => any(e1, q1))) }), ...(r0["credentials"] === undefined || r0["credentials"] === null ? {} : { "credentials": dict(r0["credentials"], p + '.credentials', (e1, q1) => str(e1, q1)) }) }));
 }
 
 function buildPropositionBindings(v: JsonValue | undefined, p: string): PropositionBindings {
@@ -2359,6 +2581,10 @@ function buildProveVerdict(v: JsonValue | undefined, p: string): ProveVerdict {
 
 function buildProvedProposition(v: JsonValue | undefined, p: string): ProvedProposition {
   return (rec(v, p)["kind"] === "row" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "row"), "entity": str(r0["entity"], p + '.entity'), "expr": any(r0["expr"], p + '.expr') })) : rec(v, p)["kind"] === "state" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "state"), "trait": str(r0["trait"], p + '.trait'), "state": str(r0["state"], p + '.state'), "expr": any(r0["expr"], p + '.expr') })) : rec(v, p)["kind"] === "transition" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "transition"), "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "event": str(r0["event"], p + '.event'), "to": str(r0["to"], p + '.to'), "expr": any(r0["expr"], p + '.expr') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
+function buildRefusalWire(v: JsonValue | undefined, p: string): RefusalWire {
+  return obj(v, p, null, (r0) => ({ ...(r0["ended"] === undefined || r0["ended"] === null ? {} : { "ended": str(r0["ended"], p + '.ended') }) }));
 }
 
 function buildRenderedNode(v: JsonValue | undefined, p: string): RenderedNode {
@@ -2501,10 +2727,6 @@ function buildStdioKind(v: JsonValue | undefined, p: string): StdioKind {
   return oneOf(v, p, ["in", "out", "err"]);
 }
 
-function buildStepCollapsed(v: JsonValue | undefined, p: string): StepCollapsed {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "payload": (r0["payload"] === null ? null : rec(r0["payload"], p + '.payload')) }));
-}
-
 function buildStepCost(v: JsonValue | undefined, p: string): StepCost {
   return obj(v, p, null, (r0) => ({ "startNs": int(r0["startNs"], p + '.startNs', 0, Number.MAX_SAFE_INTEGER, "u64"), "ns": int(r0["ns"], p + '.ns', 0, Number.MAX_SAFE_INTEGER, "u64"), "allocs": int(r0["allocs"], p + '.allocs', 0, Number.MAX_SAFE_INTEGER, "u64"), "allocBytes": int(r0["allocBytes"], p + '.allocBytes', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["peakBytes"] === undefined || r0["peakBytes"] === null ? {} : { "peakBytes": int(r0["peakBytes"], p + '.peakBytes', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
 }
@@ -2518,7 +2740,7 @@ function buildStepGuard(v: JsonValue | undefined, p: string): StepGuard {
 }
 
 function buildStepOutcome(v: JsonValue | undefined, p: string): StepOutcome {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "executed": bool(r0["executed"], p + '.executed'), "previousState": str(r0["previousState"], p + '.previousState'), "newState": str(r0["newState"], p + '.newState'), "emits": list(r0["emits"], p + '.emits', (e1, q1) => buildStepEmit(e1, q1)), "firedArm": r0["firedArm"] === undefined ? null : (r0["firedArm"] === null ? null : int(r0["firedArm"], p + '.firedArm', 0, Number.MAX_SAFE_INTEGER, "usize")), "guards": list(r0["guards"], p + '.guards', (e1, q1) => buildStepGuard(e1, q1)), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildPlayedEffect(e1, q1)), "failure": r0["failure"] === undefined ? null : (r0["failure"] === null ? null : str(r0["failure"], p + '.failure')), "orbital": str(r0["orbital"], p + '.orbital'), "event": str(r0["event"], p + '.event'), "ensures": list(r0["ensures"], p + '.ensures', (e1, q1) => buildPlayedEnsures(e1, q1)), ...(r0["collapsed"] === undefined || r0["collapsed"] === null ? {} : { "collapsed": list(r0["collapsed"], p + '.collapsed', (e1, q1) => buildStepCollapsed(e1, q1)) }), ...(r0["cost"] === undefined || r0["cost"] === null ? {} : { "cost": buildStepCost(r0["cost"], p + '.cost') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "executed": bool(r0["executed"], p + '.executed'), "previousState": str(r0["previousState"], p + '.previousState'), "newState": str(r0["newState"], p + '.newState'), "emits": list(r0["emits"], p + '.emits', (e1, q1) => buildStepEmit(e1, q1)), "firedArm": r0["firedArm"] === undefined ? null : (r0["firedArm"] === null ? null : int(r0["firedArm"], p + '.firedArm', 0, Number.MAX_SAFE_INTEGER, "usize")), "guards": list(r0["guards"], p + '.guards', (e1, q1) => buildStepGuard(e1, q1)), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildPlayedEffect(e1, q1)), "failure": r0["failure"] === undefined ? null : (r0["failure"] === null ? null : str(r0["failure"], p + '.failure')), "orbital": str(r0["orbital"], p + '.orbital'), "event": str(r0["event"], p + '.event'), "ensures": list(r0["ensures"], p + '.ensures', (e1, q1) => buildPlayedEnsures(e1, q1)), ...(r0["cost"] === undefined || r0["cost"] === null ? {} : { "cost": buildStepCost(r0["cost"], p + '.cost') }) }));
 }
 
 function buildStepRefusal(v: JsonValue | undefined, p: string): StepRefusal {
@@ -2530,7 +2752,7 @@ function buildStepReport(v: JsonValue | undefined, p: string): StepReport {
 }
 
 function buildStepResult(v: JsonValue | undefined, p: string): StepResult {
-  return obj(v, p, null, (r0) => ({ "outcomes": list(r0["outcomes"], p + '.outcomes', (e1, q1) => buildStepOutcome(e1, q1)), "states": dict(r0["states"], p + '.states', (e1, q1) => str(e1, q1)), "entities": dict(r0["entities"], p + '.entities', (e1, q1) => any(e1, q1)), "entityAfter": (r0["entityAfter"] === null ? null : rec(r0["entityAfter"], p + '.entityAfter')), "pendingAsks": list(r0["pendingAsks"], p + '.pendingAsks', (e1, q1) => buildPendingAsk(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "outcomes": list(r0["outcomes"], p + '.outcomes', (e1, q1) => buildStepOutcome(e1, q1)), "states": dict(r0["states"], p + '.states', (e1, q1) => str(e1, q1)), "entities": dict(r0["entities"], p + '.entities', (e1, q1) => any(e1, q1)), "entityAfter": (r0["entityAfter"] === null ? null : rec(r0["entityAfter"], p + '.entityAfter')), "pendingAsks": list(r0["pendingAsks"], p + '.pendingAsks', (e1, q1) => buildPendingAsk(e1, q1)), ...(r0["refused"] === undefined || r0["refused"] === null ? {} : { "refused": dict(r0["refused"], p + '.refused', (e1, q1) => int(e1, q1, 0, 4294967295, "u32")) }) }));
 }
 
 function buildStoreListing(v: JsonValue | undefined, p: string): StoreListing {
@@ -2601,12 +2823,8 @@ function buildTraitRef(v: JsonValue | undefined, p: string): TraitRef {
   return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "resolved": bool(r0["resolved"], p + '.resolved'), "overlayOnly": bool(r0["overlayOnly"], p + '.overlayOnly') }));
 }
 
-function buildTraitSnapshot(v: JsonValue | undefined, p: string): TraitSnapshot {
-  return obj(v, p, null, (r0) => ({ "state": str(r0["state"], p + '.state'), "entity": any(r0["entity"], p + '.entity') }));
-}
-
 function buildTransitionHop(v: JsonValue | undefined, p: string): TransitionHop {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "to": str(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), ...(r0["firedArm"] === undefined || r0["firedArm"] === null ? {} : { "firedArm": int(r0["firedArm"], p + '.firedArm', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["guardResult"] === undefined || r0["guardResult"] === null ? {} : { "guardResult": bool(r0["guardResult"], p + '.guardResult') }), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildHopEffect(e1, q1)), ...(r0["observed"] === undefined || r0["observed"] === null ? {} : { "observed": buildHopObservation(r0["observed"], p + '.observed') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "to": str(r0["to"], p + '.to'), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }), "owner": str(r0["owner"], p + '.owner'), "crossing": bool(r0["crossing"], p + '.crossing'), ...(r0["firedArm"] === undefined || r0["firedArm"] === null ? {} : { "firedArm": int(r0["firedArm"], p + '.firedArm', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["guardResult"] === undefined || r0["guardResult"] === null ? {} : { "guardResult": bool(r0["guardResult"], p + '.guardResult') }), "effects": list(r0["effects"], p + '.effects', (e1, q1) => buildHopEffect(e1, q1)), ...(r0["observed"] === undefined || r0["observed"] === null ? {} : { "observed": buildHopObservation(r0["observed"], p + '.observed') }) }));
 }
 
 function buildTransitionRejection(v: JsonValue | undefined, p: string): TransitionRejection {
@@ -2693,26 +2911,6 @@ export function decodeFiredTick(value: JsonValue): FiredTick {
   return buildFiredTick(value, 'FiredTick');
 }
 
-/** The check of a kernel `FoldProgressWire` at the host boundary: every field, and every wire type nested in it. */
-export function isFoldProgressWire(value: JsonValue): value is JsonValue & FoldProgressWire {
-  return checkFoldProgressWire(value);
-}
-
-/** The `FoldProgressWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
-export function decodeFoldProgressWire(value: JsonValue): FoldProgressWire {
-  return buildFoldProgressWire(value, 'FoldProgressWire');
-}
-
-/** The check of a kernel `FoldedNextWire` at the host boundary: every field, and every wire type nested in it. */
-export function isFoldedNextWire(value: JsonValue): value is JsonValue & FoldedNextWire {
-  return checkFoldedNextWire(value);
-}
-
-/** The `FoldedNextWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
-export function decodeFoldedNextWire(value: JsonValue): FoldedNextWire {
-  return buildFoldedNextWire(value, 'FoldedNextWire');
-}
-
 /** The check of a kernel `FrameWire` at the host boundary: every field, and every wire type nested in it. */
 export function isFrameWire(value: JsonValue): value is JsonValue & FrameWire {
   return checkFrameWire(value);
@@ -2763,6 +2961,16 @@ export function decodeIoRequestWire(value: JsonValue): IoRequestWire {
   return buildIoRequestWire(value, 'IoRequestWire');
 }
 
+/** The check of a kernel `LiveBroadcastItem` at the host boundary: every field, and every wire type nested in it. */
+export function isLiveBroadcastItem(value: JsonValue): value is JsonValue & LiveBroadcastItem {
+  return checkLiveBroadcastItem(value);
+}
+
+/** The `LiveBroadcastItem` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeLiveBroadcastItem(value: JsonValue): LiveBroadcastItem {
+  return buildLiveBroadcastItem(value, 'LiveBroadcastItem');
+}
+
 /** The check of a kernel `MountWire` at the host boundary: every field, and every wire type nested in it. */
 export function isMountWire(value: JsonValue): value is JsonValue & MountWire {
   return checkMountWire(value);
@@ -2811,6 +3019,16 @@ export function isProveReport(value: JsonValue): value is JsonValue & ProveRepor
 /** The `ProveReport` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeProveReport(value: JsonValue): ProveReport {
   return buildProveReport(value, 'ProveReport');
+}
+
+/** The check of a kernel `RefusalWire` at the host boundary: every field, and every wire type nested in it. */
+export function isRefusalWire(value: JsonValue): value is JsonValue & RefusalWire {
+  return checkRefusalWire(value);
+}
+
+/** The `RefusalWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeRefusalWire(value: JsonValue): RefusalWire {
+  return buildRefusalWire(value, 'RefusalWire');
 }
 
 /** The check of a kernel `ResolveProgressWire` at the host boundary: every field, and every wire type nested in it. */

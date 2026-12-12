@@ -9,7 +9,7 @@
  * - entityAware: false
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useState, useMemo } from 'react';
 import { CheckCircle } from 'lucide-react';
 import { MarkdownContent } from './markdown/MarkdownContent';
@@ -43,7 +43,7 @@ export interface BloomQuizBlockProps extends A11yProps {
   /** Event name emitted on first reveal (as `UI:<answerEvent>`). Defaults to 'ANSWER_BLOOM'. */
   answerEvent?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const BloomQuizBlock: React.FC<BloomQuizBlockProps> = ({

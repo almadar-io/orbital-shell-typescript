@@ -5,7 +5,7 @@ import { Button } from '../../../core';
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
 import { GameIcon } from '../../../core';
-import type { A11yProps, Asset, EventKey } from '@almadar/core';
+import type { A11yProps, Asset, EventKey, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { useTranslate } from '../../../core';
 
@@ -29,7 +29,7 @@ export interface ChoiceButtonProps extends A11yProps {
   /** Semantic payload emitted with the action (e.g. `{ nextId, choiceIndex }` for a branching choice). */
   payload?: Record<string, string | number | boolean>;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export function ChoiceButton({

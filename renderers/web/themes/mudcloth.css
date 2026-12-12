@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/mudcloth.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/mudcloth.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="mudcloth-light"] {
@@ -23,7 +23,7 @@
     --color-surface: #e9dec4;
     --color-border: #1f1710;
     --color-input: #1f1710;
-    --color-ring: #b7791f;
+    --color-ring: #8a5a14;
     --color-table-header: #e3d7bd;
     --color-table-border: #1f1710;
     --color-table-row-hover: #ece2c9;
@@ -119,6 +119,8 @@
     --font-family-display: "Archivo Black", "Rubik", sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/worksans/WorkSans%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.05em;
@@ -347,6 +349,8 @@
     --font-family-display: "Archivo Black", "Rubik", sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/worksans/WorkSans%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.05em;

@@ -11,7 +11,7 @@
 
 import * as React from 'react';
 import { useMemo } from 'react';
-import type { A11yProps, Camera, EventKey, PatternConfig } from '@almadar/core';
+import type { A11yProps, Camera, EventKey, PatternConfig, ClassString } from '@almadar/core';
 import { domPassthrough, useTranslate } from '../../../core';
 import { Box, Card, Typography } from '../../../core';
 import { VStack } from '../../../core';
@@ -174,7 +174,7 @@ export type BiologyHelix3D = {
 };
 
 export interface BiologyCanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>, A11yProps {
-  className?: string;
+  className?: ClassString;
   width?: number;
   height?: number;
   title?: string;

@@ -6,7 +6,7 @@
  * Shows law name, article number, and relevant clause text.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
 import { Box } from "./Box";
@@ -41,7 +41,7 @@ export interface LawReferenceTooltipProps extends A11yProps {
   /** Tooltip position */
   position?: "top" | "bottom" | "left" | "right";
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -134,7 +134,7 @@ export const LawReferenceTooltip: React.FC<LawReferenceTooltipProps> = ({
           rounded="lg"
           position="absolute"
           className={cn(
-            "z-50 w-64 bg-foreground text-background shadow-elevation-popover",
+            "z-popover w-64 bg-foreground text-background shadow-elevation-popover",
             positionStyles[position],
           )}
           role="tooltip"

@@ -6,7 +6,7 @@
  * Composes Card, VStack, Icon, Typography, and Button atoms.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -39,7 +39,7 @@ export interface FeatureCardProps extends A11yProps {
   /** Card size affecting icon and spacing */
   size?: 'sm' | 'md' | 'lg';
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 const iconSizeMap: Record<string, 'sm' | 'md' | 'lg' | 'xl'> = {

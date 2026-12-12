@@ -69,6 +69,14 @@ export type RowFieldName<P extends string> = string;
 export type VisibleText = string;
 
 /**
+ * A CSS class string (or an `if` form of class strings) a component applies to
+ * an element. A marker alias over `string`, found by type identity; the
+ * pattern-sync tool writes `kind: "class-string"` into the patterns registry,
+ * and `orb tailwind-content` reads every prop carrying it.
+ */
+export type ClassString = string;
+
+/**
  * Phantom-typed brand for declarative bus-emit props on UI components.
  *
  * Used by component authors to BOTH mark a prop as a bus-event reference
@@ -167,6 +175,7 @@ export const DeliveryRecordSchema: z.ZodType<DeliveryRecord, object> = z.object(
   event: z.string(),
   payload: EventPayloadSchema.optional(),
   source: BusEventSourceSchema,
+  payloadFromRequest: z.boolean().optional(),
 });
 
 /** Zod twin of `DispatchLog`. */
@@ -329,6 +338,10 @@ export type ExternalInputRequest = {
   payload?: EventPayload;
   user?: RawUserClaims;
   entityId?: string;
+  /** Set by the host on a service's dispatch back into the program: the parked dispatch whose asks it answers (`EventRequest.askedUnder`). */
+  askedUnder?: number;
+  /** Set by the host on a service's dispatch back into the program: the client whose session the input runs in, so its screen repaints (EXEC-AGENT-1). */
+  clientId?: string;
 };
 
 export type EventStreamItem =
@@ -421,28 +434,5 @@ export const OrbitalRegisterResponseSchema: z.ZodType<OrbitalRegisterResponse, o
 // Live broadcast wire (server → other connected clients)
 // ============================================================================
 
-/**
- * One persist-envelope success emit, handed to the live-broadcast sink
- * (`OrbitalServerRuntime.setLiveBroadcastSink`) and relayed to every OTHER
- * connected client. Fired only from the `persist` effect's `emit:{success}`
- * envelope (batch and single-op) — never from the generic emit funnel — so
- * transport layers can fan it out without matching on event names. Promoted
- * from `@almadar/runtime`'s own `LiveBroadcastItem` (canonical per Program
- * A's "converge on the TS runtime" ruling) so `orbital-server`'s `GET
- * /api/events` broadcast mirrors the same shape.
- */
-export interface LiveBroadcastItem {
-  event: string;
-  payload?: EventPayload;
-  source: BusEventSource;
-  /** `clientId` of the request that produced this emit; excluded from delivery by the transport. */
-  originClientId?: string;
-}
-
-/** Zod twin of `LiveBroadcastItem`. Third type param `object`, see `BusEventSourceSchema`. */
-export const LiveBroadcastItemSchema: z.ZodType<LiveBroadcastItem, object> = z.object({
-  event: z.string(),
-  payload: EventPayloadSchema.optional(),
-  source: BusEventSourceSchema,
-  originClientId: z.string().optional(),
-});
+/** One live item (the kernel's `LiveBroadcastItem`), read with the generated `decodeLiveBroadcastItem`. */
+export type { LiveBroadcastItem, HostDispatch as LiveHostDispatch } from "../generated/kernel-wire.js";

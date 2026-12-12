@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import type { LucideIcon } from "lucide-react";
 import { Input, InputProps } from '../../../core';
 import { Icon } from '../../../core';
@@ -32,7 +32,7 @@ export interface InputGroupProps extends Omit<
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /**
    * Suggestions to offer while the viewer types, such as the people an @ in a message box can name; the program

@@ -7,6 +7,7 @@ import { AvlEvent } from '../atoms/AvlEvent';
 import { AvlGuard } from '../atoms/AvlGuard';
 import { AvlEffect } from '../atoms/AvlEffect';
 import { ringPositions } from '../../../lib/avl-layout';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlClosedCircuitState {
   name: string;
@@ -23,7 +24,7 @@ export interface AvlClosedCircuitTransition {
 export interface AvlClosedCircuitProps {
   states: AvlClosedCircuitState[];
   transitions: AvlClosedCircuitTransition[];
-  className?: string;
+  className?: ClassString;
   color?: string;
   animated?: boolean;
 }

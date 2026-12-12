@@ -8,7 +8,7 @@
  * Composed from: Box, HStack, VStack, Input, Button, Spinner, Typography atoms
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, {
   useState,
   useId,
@@ -91,7 +91,7 @@ export interface RelationSelectProps extends A11yProps {
   /** Name attribute for forms */
   name?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Search placeholder */
   searchPlaceholder?: string;
   /** Empty state message */

@@ -10,7 +10,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import type { EventEmit, A11yProps } from '@almadar/core';
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import type { EmojiPickPayload } from '@almadar/core/patterns';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -58,7 +58,7 @@ export interface EmojiPickerProps extends A11yProps {
   /**
    * Additional CSS classes applied to the trigger button
    */
-  className?: string;
+  className?: ClassString;
 
   /**
    * Show the emoji grid in place, with no trigger button or popover — for a picker that is already inside its own panel (a react dialog).
