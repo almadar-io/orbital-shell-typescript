@@ -122,6 +122,12 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     pointerLeaveEvent?: EventEmit<{ target: string; x: number; y: number }>;
     /** The pointer moved over a hit drawable, or anywhere while that drawable holds capture (orbital painter). */
     pointerMoveEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    /** A touch held past the long-press time on a hit drawable (orbital painter). */
+    pointerHoldEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    /** A secondary (right) press on a hit drawable (orbital painter). */
+    pointerContextEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    /** A double click or double tap on a hit drawable (orbital painter). */
+    pointerDoubleEvent?: EventEmit<{ target: string; x: number; y: number }>;
     /** Which moves `pointerMoveEvent` sends: `all` (hover and drag) or `captured` (only while a press holds capture). Orbital painter. */
     pointerMoves?: 'all' | 'captured';
     /** The program says the scene is laid out; the orbital painter marks its container `data-orb-ready` once it has drawn it. */
@@ -229,6 +235,9 @@ export function Canvas({
     pointerEnterEvent,
     pointerLeaveEvent,
     pointerMoveEvent,
+    pointerHoldEvent,
+    pointerContextEvent,
+    pointerDoubleEvent,
     pointerMoves,
     ready,
     wheelEvent,
@@ -344,6 +353,9 @@ export function Canvas({
             pointerEnterEvent,
             pointerLeaveEvent,
             pointerMoveEvent,
+            pointerHoldEvent,
+            pointerContextEvent,
+            pointerDoubleEvent,
             pointerMoves,
             wheelEvent,
             scroll,
@@ -366,7 +378,7 @@ export function Canvas({
             selectEvent,
             moveEvent,
         }),
-        [drawables, camera, projection, unitScale, fit, tileWidth, backgroundImage, backgroundColor, worldWidth, worldHeight, tileClickEvent, unitClickEvent, tileHoverEvent, tileLeaveEvent, pointerDownEvent, pointerUpEvent, pointerEnterEvent, pointerLeaveEvent, pointerMoveEvent, pointerMoves, wheelEvent, scroll, direction, directionEvent, motionEvent, themeLayer, measureEvent, origins, originsEvent, resizeEvent, textInputEvent, keyEvent, accessEvent, keyMap, keyUpMap, gestureMap, editable, selectedId, selectEvent, moveEvent],
+        [drawables, camera, projection, unitScale, fit, tileWidth, backgroundImage, backgroundColor, worldWidth, worldHeight, tileClickEvent, unitClickEvent, tileHoverEvent, tileLeaveEvent, pointerDownEvent, pointerUpEvent, pointerEnterEvent, pointerLeaveEvent, pointerMoveEvent, pointerHoldEvent, pointerContextEvent, pointerDoubleEvent, pointerMoves, wheelEvent, scroll, direction, directionEvent, motionEvent, themeLayer, measureEvent, origins, originsEvent, resizeEvent, textInputEvent, keyEvent, accessEvent, keyMap, keyUpMap, gestureMap, editable, selectedId, selectEvent, moveEvent],
     );
     const allDrawables = useMemo(() => [...(drawables ?? []), ...childDrawables], [drawables, childDrawables]);
 

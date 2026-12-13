@@ -2160,6 +2160,11 @@
     "description": "A parse inside a lambda re-parses the same value for every element and should be bound once outside"
   },
   {
+    "code": "ORB_W_MOCK_UNDECLARED",
+    "category": "entity",
+    "description": "A field of a persistent entity declares no mock and no default, so the mock seeder invents a placeholder value for it"
+  },
+  {
     "code": "ORB_X_BARE_LISTEN_UNROUTED",
     "category": "cross",
     "description": "A trait declares a bare listens contract for an event another orbital emits to the embedder, and no route joins them"
