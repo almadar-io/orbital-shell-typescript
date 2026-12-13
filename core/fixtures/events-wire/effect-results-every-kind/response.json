@@ -21,11 +21,6 @@
       "success": true
     },
     {
-      "effect": "fetch-stream",
-      "entityType": "Note",
-      "success": true
-    },
-    {
       "effect": "emit",
       "entityType": "Note",
       "success": true
