@@ -343,7 +343,7 @@ mod client_program_tests {
     fn the_unread_keys_are_dropped_everywhere_they_occur() {
         let out = client_program(&program());
         let metadata: Vec<&String> = out["_metadata"].as_object().map(|m| m.keys().collect()).unwrap_or_default();
-        assert_eq!(metadata, ["dispatchFacts", "protocols"], "the authored _metadata is dropped; only what a client kernel reads is written");
+        assert_eq!(metadata, ["dispatchFacts", "protocols", "projection"], "the authored _metadata is dropped; only what a client kernel reads is written, and the projection mark");
         assert!(out.get("ledger").is_none());
         let t = &out["orbitals"][0]["traits"][0];
         assert!(t.get("effectRow").is_none() && t.get("sourceEntityDefinition").is_none());

@@ -476,7 +476,7 @@ fn the_client_asset_omits_what_the_client_never_reads_while_the_server_copy_keep
 /// A client program's `_metadata` is only what a browser kernel registers it with, never the server copy's provenance.
 fn assert_client_metadata_only(client: &serde_json::Value) {
     let keys: Vec<&str> = client["_metadata"].as_object().map(|m| m.keys().map(String::as_str).collect()).unwrap_or_default();
-    assert!(keys.iter().all(|k| ["operatorSites", "dispatchFacts", "protocols"].contains(k)), "{keys:?}");
+    assert!(keys.iter().all(|k| ["operatorSites", "dispatchFacts", "protocols", "projection"].contains(k)), "{keys:?}");
     assert!(client["_metadata"].get("version").is_none(), "the provenance stays on the server copy");
 }
 

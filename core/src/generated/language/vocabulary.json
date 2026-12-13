@@ -498,6 +498,7 @@
     "primaryKey": "primaryKey",
     "priority": "priority",
     "projectedFrom": "projectedFrom",
+    "projection": "projection",
     "prop": "prop",
     "properties": "properties",
     "props": "props",
