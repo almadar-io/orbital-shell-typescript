@@ -623,7 +623,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 <Box
                   data-dashboard-header-slot
                   className={cn(
-                    "flex-1 min-w-0 flex items-center gap-2",
+                    "flex-1 min-w-0 overflow-hidden flex items-center gap-2",
                     isMobile
                       ? "justify-end"
                       : "[&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>:first-child]:max-w-xl [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0 [&>.slot-content:first-child>*]:max-w-xl",
@@ -634,7 +634,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               )}
 
               {/* Right side */}
-              <HStack align="center" gap="xs">
+              <HStack data-dashboard-controls align="center" gap="xs" className="shrink-0">
                 {searchEnabled && headerActions}
 
                 {/* Theme Toggle — opt-out via showThemeToggle={false}. */}
