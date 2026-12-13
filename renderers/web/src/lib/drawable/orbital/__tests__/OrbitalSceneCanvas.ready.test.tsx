@@ -27,6 +27,7 @@ interface FakeView extends KernelSceneCanvas {
     inputPointerKind: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number, touch: boolean) => void>>;
     semanticRevision: ReturnType<typeof vi.fn<() => number>>;
     failedAssets: ReturnType<typeof vi.fn<() => string>>;
+    setModifiers: ReturnType<typeof vi.fn<(shift: boolean, alt: boolean, ctrl: boolean, meta: boolean) => void>>;
     wheel: ReturnType<typeof vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>>;
     zoom: ReturnType<typeof vi.fn<(factor: number, x: number, y: number) => boolean>>;
     doubleTap: ReturnType<typeof vi.fn<(x: number, y: number) => void>>;
@@ -54,6 +55,7 @@ function fakeView(): FakeView {
         inputPointerKind: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number, touch: boolean) => void>(),
         semanticRevision: vi.fn<() => number>(() => ++revision),
         failedAssets: vi.fn<() => string>(() => '[]'),
+        setModifiers: vi.fn<(shift: boolean, alt: boolean, ctrl: boolean, meta: boolean) => void>(),
         wheel: vi.fn<(x: number, y: number, dx: number, dy: number) => boolean>(() => false),
         zoom: vi.fn<(factor: number, x: number, y: number) => boolean>(() => false),
         doubleTap: vi.fn<(x: number, y: number) => void>(),

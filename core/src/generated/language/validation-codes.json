@@ -745,6 +745,11 @@
     "description": "An @config key is not declared by any config schema reachable from the trait chain"
   },
   {
+    "code": "ORB_CONFIG_ENV_UNGRANTED",
+    "category": "os",
+    "description": "A config value read from an env variable the program holds no env grant for"
+  },
+  {
     "code": "ORB_CONTROL_NO_CONSEQUENCE",
     "category": "emit",
     "description": "A rendered control fires an event whose handlers change nothing the app or the viewer can observe."
@@ -1368,21 +1373,6 @@
     "code": "ORB_NAV_TARGET_UNDECLARED",
     "category": "page",
     "description": "A navigation target stated as a literal path (a navigate effect, a navItems or link href, a navigatesTo) names no page the finished program declares"
-  },
-  {
-    "code": "ORB_OAUTH_CLIENT_INVALID",
-    "category": "oauth",
-    "description": "An OAuth client block uses a key that is not a valid OAuth client key"
-  },
-  {
-    "code": "ORB_OAUTH_OPTION_UNKNOWN",
-    "category": "oauth",
-    "description": "An oauth-authorize call passes an option that is not recognized"
-  },
-  {
-    "code": "ORB_OAUTH_PROVIDER_UNKNOWN",
-    "category": "oauth",
-    "description": "The OAuth clients map is keyed by something other than a known provider tag"
   },
   {
     "code": "ORB_ON_DEVICE_EFFECT_ON_SERVER",
