@@ -311,6 +311,8 @@ export interface KernelHostPorts {
   completionRequest?: (completion: KernelCompletion) => DeferredCallOutcome | null;
   /** A keyed ask whose outcome takes no declared route ends in the kernel (EXEC-QUEUE-10); absent, the kernel keeps its record. */
   endKeyedAsk?: (site: CallSiteWire, key: string) => void;
+  /** A completion was kept for a later wake (EXEC-AGENT-1): the next wake may be earlier than the host was told. */
+  clockMoved?: () => void;
   /** The host clock in epoch milliseconds, answering the kernel's `clock` ask; absent, the system clock. */
   now?: () => number;
   /** The browser's GPU answerer, installed into the kernel: every `gpu/` ask is then held and answered there. */

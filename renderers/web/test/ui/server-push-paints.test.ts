@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { machineReady } from '../../src/test-support/circuit';
 import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
+import { useEventBus } from '../../src/core';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type FeedSink, type LegReply, type PushTarget } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
@@ -420,5 +421,70 @@ describe('a server trait painted by a pushed frame', () => {
     await settle();
     expect(slots.render.mock.calls.map(([arg]) => (arg as { props?: { content?: string } }).props?.content)).toEqual(['reading Task']);
     expect(server.sent).toEqual([]);
+  });
+});
+
+// G-CROSS-905: the answer to a leg that wrote the shown row replaces a sibling trait's render; the view paints it, past the
+// skeleton the same answer carries.
+const taskEntity = { name: 'Task', persistence: 'persistent' as const, collection: 'tasks', fields: [{ name: 'id', type: 'string' as const }, { name: 'title', type: 'string' as const }] };
+
+const handoff: Trait = {
+  name: 'Handoff',
+  linkedEntity: 'Task',
+  stateMachine: {
+    states: [{ name: 'idle', isInitial: true }],
+    events: [{ key: 'SAVE', name: 'Save' }],
+    transitions: [{ from: 'idle', to: 'idle', event: 'SAVE', effects: [['persist', 'update', 'Task', { id: 't1', title: 'After' }]] }],
+  },
+};
+
+const detail: Trait = {
+  name: 'Detail',
+  linkedEntity: 'Task',
+  stateMachine: {
+    states: [{ name: 'shown', isInitial: true }],
+    events: [{ key: 'RELOAD', name: 'Reload' }],
+    transitions: [{ from: 'shown', to: 'shown', event: 'RELOAD', effects: [['fetch', 'Task'], ['render-ui', 'main', { type: 'typography', content: 'Before' }]] }],
+  },
+};
+
+const taskOrbitals: OrbitalSchema['orbitals'] = [{
+  name: 'TaskOrbital',
+  id: 'orb_task' as OrbitalId,
+  pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Detail' }, { ref: 'Handoff' }] }],
+  entity: taskEntity,
+  traits: [detail, handoff],
+}];
+
+class SavingServer extends RecordingServer {
+  send(orbital: string, request: EventRequest): Promise<EventResponse> {
+    this.sent.push(request);
+    const repaint = (effect: ClientEffectTuple) => ({ traitName: 'Detail', effect, event: 'RELOAD', fromState: 'shown' });
+    return Promise.resolve({
+      success: true, transitioned: true, states: { Handoff: 'idle', Detail: 'shown' }, emittedEvents: [],
+      clientEffectsByTrait: request.event === 'SAVE'
+        ? [repaint(['render-ui', 'main', { type: 'skeleton' }]), repaint(['render-ui', 'main', { type: 'typography', content: 'After' }])]
+        : [],
+    });
+  }
+}
+
+describe('a sibling trait re-rendered by the answer of a persist update', () => {
+  it('paints the new content after the skeleton', async () => {
+    const slots = stubSlots();
+    const server = new SavingServer();
+    const { result: bus } = renderHook(() => useEventBus());
+    const { result } = renderHook(() => useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals: taskOrbitals, transport: server, routePath: '/' }));
+    await machineReady(result);
+    slots.render.mockClear();
+    server.sent = [];
+    act(() => { bus.current.emit('UI:TaskOrbital.Handoff.SAVE', {}); });
+    for (let i = 0; i < 10; i += 1) await settle();
+    expect(server.sent.map((request) => request.event)).toEqual(['SAVE']);
+    const painted = slots.render.mock.calls
+      .map(([arg]) => arg as { sourceTrait?: string; pattern?: string; props?: { content?: string } })
+      .filter((config) => config.sourceTrait === 'Detail')
+      .map((config) => config.props?.content ?? config.pattern);
+    expect(painted).toEqual(['skeleton', 'After']);
   });
 });

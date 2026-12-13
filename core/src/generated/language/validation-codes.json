@@ -722,7 +722,7 @@
   {
     "code": "ORB_COMPOSED_SHARED_ANSWER",
     "category": "wiring",
-    "description": "A composed helper answers two or more requesters and the answer is listened to by more than one of them with no guard matching a payload field to a requester value, so an answer reaches a requester that did not ask"
+    "description": "A composed helper answers two or more requesters and the answer is listened to by more than one of them with no guard matching a payload field to a requester value, so an answer reaches a requester that did not ask; an event the helper declares with a payload and no CallKey field is a state broadcast and is not an answer"
   },
   {
     "code": "ORB_COMPOSED_STATE_UNREACHABLE",
@@ -1323,6 +1323,11 @@
     "code": "ORB_LOAD_HEAD_UNKNOWN",
     "category": "load",
     "description": "A call head no installed operator answers: a namespaced head, bare concat, or an effect position nothing else could run"
+  },
+  {
+    "code": "ORB_LOAD_ID_MALFORMED",
+    "category": "load",
+    "description": "An orbital, trait or emit id without its kind's prefix (orb_, trt_, evt_)"
   },
   {
     "code": "ORB_LOAD_OPTION_SHAPE",
@@ -2220,6 +2225,11 @@
     "description": "A state machine declares no states and so has no initial state"
   },
   {
+    "code": "ORB_T_PRIMARY_ENTITY_NOT_BOUND",
+    "category": "trait",
+    "description": "An orbital's primary entity is bound by no trait while a trait binds a later entity"
+  },
+  {
     "code": "ORB_T_PROGRAM_STEP_WRITE_DENIED",
     "category": "trait",
     "description": "A persist in a step of the program session writes a field that is not @update server of an entity whose @update reads a viewer fact in every arm, so it is denied on every run"
@@ -2308,6 +2318,11 @@
     "code": "ORB_W_LOOP_INVARIANT_PARSE",
     "category": "lint",
     "description": "A parse inside a lambda re-parses the same value for every element and should be bound once outside"
+  },
+  {
+    "code": "ORB_W_MOCK_LENGTH_MISMATCH",
+    "category": "entity",
+    "description": "The multi-value mock lists of one entity differ in length, so the mock seeder repeats the shorter lists on the extra rows"
   },
   {
     "code": "ORB_W_MOCK_UNDECLARED",

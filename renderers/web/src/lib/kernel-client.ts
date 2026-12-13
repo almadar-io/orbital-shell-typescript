@@ -283,6 +283,8 @@ interface KernelShared {
   trailListeners: Set<(trail: Crumb[]) => void>;
   /** The newest client's store: a route change gives the page a new store over the same kernel. */
   store: CircuitStore;
+  /** Move to a successor client's store, seeded with what the kernel holds now, so a trait that stays mounted keeps its state and rows. */
+  adopt(store: CircuitStore, traits: Iterable<string>): void;
   paint(response: EventResponse): void;
   hidden: boolean;
   ticking: boolean;
@@ -376,7 +378,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const known = sharedByKernel.get(k);
     if (known !== undefined) {
       known.driver.host = host();
-      known.store = opts.store;
+      known.adopt(opts.store, traitIndex.byName.keys());
       return known;
     }
     const presence: PushPresence | undefined = typeof document === 'undefined' ? undefined : pagePresence(document);
@@ -389,6 +391,16 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       openedListeners: new Set(),
       trailListeners: new Set(),
       store: opts.store,
+      adopt: (store, traits) => {
+        if (shared.store === store) return;
+        shared.store = store;
+        for (const trait of traits) {
+          const state = k.getState(trait);
+          if (state !== '' && store.states.getState(trait)?.currentState !== state) store.states.seedState(trait, state);
+        }
+        store.applyFrames(framesSince(0));
+        store.notify();
+      },
       paint: (response) => {
         traceResponse(opts.observer, response);
         paintResponse(shared.store, framesSince, response);
@@ -563,7 +575,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const known = sharedByInstance.get(opts.instance);
     if (known !== undefined) {
       known.driver.host = host();
-      known.store = opts.store;
+      known.adopt(opts.store, traitIndex.byName.keys());
       join(known);
       return;
     }

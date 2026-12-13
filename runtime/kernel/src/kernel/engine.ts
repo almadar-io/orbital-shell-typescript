@@ -6,7 +6,7 @@
 import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, orbitalInlineEntities, storesRowsInBrowser, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
 import { decodeEventRequest, decodeEventResponse, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
 
-import { decodeAnswer, decodeWake, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, type KernelWake, type PendingBackgroundTick } from './decode.js';
+import { decodeAnswer, decodeWake, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ResolveProgressWire, ServerProgressWire } from './wire.js';
 
@@ -152,13 +152,6 @@ export interface BootRequest {
   request: EventRequest;
 }
 
-function decodeOrbitalRequest(item: JsonValue, what: string): BootRequest {
-  const request = isJsonObject(item) ? item['request'] : undefined;
-  const orbital = isJsonObject(item) ? item['orbital'] : undefined;
-  if (typeof orbital !== 'string' || request === undefined) throw new Error(`${what}: not { orbital, request }: ${JSON.stringify(item)}`);
-  return { orbital, request: decodeEventRequest(request) };
-}
-
 function decodeBootRequests(text: string): BootRequest[] {
   const value: JsonValue = JSON.parse(text);
   if (!Array.isArray(value)) throw new Error(`bootRequests: not an array: ${text}`);
@@ -190,7 +183,11 @@ export class KernelEngine {
     installKernelEvaluator(kernel);
     this.ports = {
       ...ports,
-      completionRequest: (completion) => decodeCompletionRequest(this.handle.completionRequest(JSON.stringify(completion))),
+      completionRequest: (completion) => {
+        const made = decodeCompletionRequest(this.handle.completionRequest(JSON.stringify(completion)));
+        if (made === null) ports.clockMoved?.();
+        return made;
+      },
       endKeyedAsk: (site, key) => { this.handle.endKeyedAsk(JSON.stringify(site), key); },
       ...(ports.gpu !== undefined ? {
         heldGpu: {
@@ -337,9 +334,15 @@ export class KernelEngine {
     this.handle.setTickRelayInterval(intervalMs);
   }
 
-  /** One wake of the kernel's clock at monotonic `nowMs`: the ticks due, keyed by the orbital each `runTick` request is addressed to (`[background]` ticks, and those of a mounted trait), the relayed items whose window closed, and when to wake next. */
+  /** One wake of the kernel's clock at monotonic `nowMs`: the ticks due, keyed by the orbital each `runTick` request is addressed to (`[background]` ticks, and those of a mounted trait), the relayed items whose window closed, and when to wake next. The released completions it names are run here, through the deferred-outcome sink. */
   wake(nowMs: number): KernelWake {
-    return decodeWake(this.handle.wake(nowMs));
+    const woke = decodeWake(this.handle.wake(nowMs));
+    for (const made of woke.completions) {
+      const sink = this.ports.deferCallOutcome();
+      if (sink === undefined) throw new Error(`wake: no sink runs the released completion of ${made.orbital} ${made.request.event}`);
+      sink(made);
+    }
+    return woke;
   }
 
   /** How long after monotonic `nowMs` the host wakes the clock next; `undefined` while nothing is ever due. */

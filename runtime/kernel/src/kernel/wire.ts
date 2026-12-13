@@ -196,7 +196,7 @@ export interface KernelServerHandle {
   pendingBackgroundTicks(): string;
   /** Whether the program declares any tick. */
   declaresTicks(): boolean;
-  /** One wake of the kernel's clock at monotonic `nowMs`, as `Wake` JSON: the ticks due by orbital, the relayed items whose window closed, and the next wake. */
+  /** One wake of the kernel's clock at monotonic `nowMs`, as `Wake` JSON: the ticks due by orbital, the relayed items whose window closed, the deferred calls a reply or a timeout released, and the next wake. */
   wake(nowMs: number): string;
   /** How long after monotonic `nowMs` the host wakes the clock next; absent while nothing is ever due. */
   nextWakeInMs(nowMs: number): number | null | undefined;

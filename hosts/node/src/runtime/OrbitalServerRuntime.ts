@@ -574,6 +574,7 @@ export class OrbitalServerRuntime {
       servicePorts: (caller, user, message) => this.servicePorts(caller, user, message),
       deliverLive: (site, payload, originClientId) => this.deliverLiveMessage(site, payload, originClientId),
       deferCallOutcome: () => this.hostDispatchSink === null ? undefined : (call) => this.runDeferredOutcome(call.orbital, call.request),
+      clockMoved: () => this.armWake(),
     };
   }
 
