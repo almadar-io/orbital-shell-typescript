@@ -39,6 +39,7 @@ import { useRowActions, useRowActionPayload, useRowActionFire, useRowActionRoute
 import type { RowActionCondition, RowActionPayload, RowActionRoute } from '../../../lib/row-action-when';
 import { useTranslate, useFormatContext } from '../../../core';
 import { Box } from '../../../core';
+import { ErrorState } from './ErrorState';
 import { useDragScrollX } from '../../../core/hooks/useDragScrollX';
 import { useFillToViewportBottom } from '../../../core/hooks/useFillToViewportBottom';
 import { VStack, HStack } from '../../../core';
@@ -271,10 +272,17 @@ export function DataGrid({
   const [visibleCount, setVisibleCount] = useState(pageSize || Infinity);
 
   // Honor the pattern-types alias: compiler emits `columns`, the React API
-  // accepts `fields`. Either resolves to the same shape. Both `fields` and
-  // `itemActions` coerce to an array first: a transient render can hand this
-  // pure component an unresolved `@config.X` forward string, and rendering an
-  // empty grid beats a TypeError on `.find`/`.filter` that trips the boundary.
+  // accepts `fields`. A present but non-list value is an unresolved binding:
+  // it is reported below, never rendered as an empty grid.
+  const notLists = [
+    ['fields', fields],
+    ['columns', columns],
+    ['itemActions', itemActions],
+  ].filter(([, v]) => v !== undefined && v !== null && !Array.isArray(v)).map(([k]) => String(k));
+  const notListsKey = notLists.join(',');
+  useEffect(() => {
+    if (notListsKey) dataGridLog.error('prop-not-a-list', { props: notListsKey });
+  }, [notListsKey]);
   const fieldDefs: readonly DataGridField[] = (Array.isArray(fields) ? fields : undefined) ?? (Array.isArray(columns) ? columns : undefined) ?? [];
   const actionDefs: readonly DataGridItemAction[] = Array.isArray(itemActions) ? itemActions : [];
 
@@ -422,6 +430,10 @@ export function DataGrid({
     dragStrip(node);
     fillStrip(node);
   }, [dragStrip, fillStrip]);
+
+  if (notLists.length > 0) {
+    return <ErrorState title={t('error.generic')} message={`DataGrid: ${notLists.join(', ')} is not a list`} />;
+  }
 
   // Loading state
   if (isLoading) {

@@ -313,18 +313,8 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
     }).finally(() => arm());
   };
 
-  const runnable = new Map<string, { orbitalName: string; traitName: string; tickName: string }>();
-  for (const trait of kernelEngine.programSurface().traits) {
-    for (const tick of trait.ticks) {
-      runnable.set(`${trait.name}::${tick.name}`, { orbitalName: trait.orbital, traitName: trait.name, tickName: tick.name });
-    }
-  }
-  // The kernel's one tick clock decides what is due; a firing waits its turn, and while one is queued or running the
-  // next is skipped, not piled up.
-  const firing = new Set<string>();
-  const fire = (key: string, tick: { orbitalName: string; traitName: string; tickName: string }): void => {
-    if (firing.has(key)) return;
-    firing.add(key);
+  // The kernel's one tick clock decides what is due; the host hands each due tick to the kernel as a `runTick` request.
+  const fire = (tick: { orbitalName: string; traitName: string; tickName: string }): void => {
     // Fired as a `runTick` request, so the tick runs where every transition runs: the gate, its
     // effects, and its emits through the dispatch's own fan-out.
     const request: EventRequest = {
@@ -338,7 +328,6 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
     }).catch((error: Error) => {
       tickLog.error('tick:failed', { orbital: tick.orbitalName, trait: tick.traitName, tick: tick.tickName, error: error.message });
     }).finally(() => {
-      firing.delete(key);
       arm();
     });
   };
@@ -348,16 +337,14 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   const arm = (): void => {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
-    if (closed || runnable.size === 0) return;
+    if (closed || !kernelEngine.declaresTicks()) return;
     const inMs = kernelEngine.nextWakeInMs(performance.now());
     if (inMs !== undefined) timer = setTimeout(wake, inMs);
   };
   const wake = (): void => {
     timer = undefined;
-    for (const due of Object.values(kernelEngine.wake(performance.now()).ticks).flat()) {
-      const key = `${due.trait}::${due.tick}`;
-      const tick = runnable.get(key);
-      if (tick !== undefined) fire(key, tick);
+    for (const [orbitalName, ticks] of Object.entries(kernelEngine.wake(performance.now()).ticks)) {
+      for (const due of ticks) fire({ orbitalName, traitName: due.trait, tickName: due.tick });
     }
     arm();
   };

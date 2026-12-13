@@ -359,7 +359,7 @@ export function DataList({
     dndRoot,
   });
   const allData = dnd.orderedItems as readonly EntityRow[];
-  const dragOrder = dnd.orderedItems === allDataRaw ? [] : allData;
+  const dragOrder: readonly EntityRow[] = [];
   const data = pageSize > 0 ? allData.slice(0, visibleCount) : allData;
   const hasMoreLocal = pageSize > 0 && visibleCount < allData.length;
   // `groups: []` is the program building no sections (the std knob default): the rows paint ungrouped.

@@ -85,7 +85,7 @@ interface ZoneMeta {
   itemIds: UniqueIdentifier[];
   /** Raw items as provided by the consumer's `items` prop. The root reads this
    *  during cross-zone splice to find the dragged item's data when moving it
-   *  out of its source zone and into the target zone's optimistic order. */
+   *  out of its source zone. */
   rawItems: readonly EntityRow[];
   /** Field name to use for item id lookups (same as dndItemIdField on the consumer). */
   idField: string;
@@ -123,13 +123,6 @@ interface RootContext {
   activeDrag: ActiveDrag | null;
   /** Group of the zone currently being hovered, derived from over.data.dndGroup in onDragOver. Used by DropZoneShell because @dnd-kit's `isOver` returns false on the zone shell when the pointer is over an inner SortableItem (the item is its own droppable). */
   overZoneGroup: string | null;
-  /** Per-zone optimistic items, keyed by group. Each zone's hook reads its
-   *  own group's entry as the rendered order. Root mutates on onDragOver
-   *  (same-zone arrayMove or cross-zone splice). */
-  optimisticOrders: ReadonlyMap<string, readonly EntityRow[]>;
-  /** Inner zones call this when their `items` prop signature changes so the
-   *  optimistic order is cleared (server refetched fresh data). */
-  clearOptimisticOrder: (group: string) => void;
 }
 
 const RootCtx = React.createContext<RootContext | null>(null);
@@ -176,48 +169,8 @@ export function useDataDnd(
   const zoneId = React.useId();
   const ownGroup = dragGroup ?? accepts ?? zoneId;
 
-  // Root-owned optimistic order state, keyed by zone group. Each zone reads
-  // its own group's entry as the rendered order. The root mutates on
-  // onDragOver (arrayMove for same-zone reorder; cross-zone splice for moves).
-  // A ref tracks the latest map so onDragOver/onDragEnd callbacks read fresh
-  // state without stale closures.
-  const [optimisticOrders, setOptimisticOrders] = React.useState<Map<string, readonly EntityRow[]>>(() => new Map());
-  const optimisticOrdersRef = React.useRef(optimisticOrders);
-  optimisticOrdersRef.current = optimisticOrders;
-  const clearOptimisticOrder = React.useCallback((group: string) => {
-    setOptimisticOrders((prev) => {
-      if (!prev.has(group)) return prev;
-      const next = new Map(prev);
-      next.delete(group);
-      return next;
-    });
-  }, []);
+  const orderedItems = items;
 
-  // The orderedItems shown by this hook's consumer come from the SHARED root
-  // map (local if this hook is root, parentRoot's otherwise). Fall back to the
-  // raw `items` prop when nothing optimistic is stored.
-  const sharedOptimistic: ReadonlyMap<string, readonly EntityRow[]> = isRoot
-    ? optimisticOrders
-    : parentRoot?.optimisticOrders ?? new Map();
-  const optimisticEntry = sharedOptimistic.get(ownGroup);
-  const orderedItems = optimisticEntry ?? items;
-  // Per-render log so we can correlate splice timing with what each zone
-  // actually renders. Only logs when we're in a zone (skip the root-only mode).
-  if (isZone && enabled) {
-    dndLog.debug('hook:render', {
-      group: ownGroup,
-      isRoot,
-      itemsLen: (items as readonly EntityRow[]).length,
-      optimisticEntryLen: optimisticEntry ? optimisticEntry.length : null,
-      orderedLen: orderedItems.length,
-      sharedKeys: Array.from(sharedOptimistic.keys()),
-    });
-  }
-
-  // Memoize itemIds by content signature so the array reference is stable
-  // across renders when IDs don't change. dnd-kit's SortableContext keeps
-  // measuring the rect of each item on every items-prop change — a fresh
-  // array each render means infinite measure loops on multi-list pages.
   const itemIdsSignature = orderedItems
     .map((it, idx) => {
       const raw = it[dndItemIdField];
@@ -232,26 +185,6 @@ export function useDataDnd(
       }),
     [itemIdsSignature],
   );
-
-  // When the consumer's `items` prop changes content (server refetched fresh
-  // data), drop this zone's optimistic order so we fall back to the new items.
-  // Watch the underlying items' signature, NOT the items reference (which
-  // changes every render in DataList/DataGrid).
-  const itemsContentSig = items
-    .map((it, idx) => {
-      const raw = it[dndItemIdField];
-      return raw != null ? String(raw) : `__${idx}`;
-    })
-    .join('|');
-  React.useEffect(() => {
-    const root = isRoot ? null : parentRoot;
-    if (root) {
-      root.clearOptimisticOrder(ownGroup);
-    } else {
-      // We ARE the root — clear our own entry for this group.
-      clearOptimisticOrder(ownGroup);
-    }
-  }, [itemsContentSig, ownGroup]);
 
   // Root maintains a registry of zones so onDragEnd can resolve source/target
   // groups + event names. Inner zones populate it via the registerZone callback.
@@ -327,11 +260,9 @@ export function useDataDnd(
         overData: over?.data?.current,
       });
 
-      // The optimistic state already reflects the final positions because
-      // onDragOver mutated it on every move. Read it to compute oldIndex/
-      // newIndex/sourceGroup/targetGroup.
-      // Source = the zone that ORIGINALLY contained the item (find in rawItems).
-      // Target = the zone that CURRENTLY contains the item in optimistic state.
+      // Order is the kernel's: derive the post-drop indices from the raw rows and the drop target.
+      const overData = over?.data?.current as { dndGroup?: string } | undefined;
+      const overGroup = overData?.dndGroup;
       let sourceMeta: ZoneMeta | undefined;
       let oldIndex = -1;
       let targetMeta: ZoneMeta | undefined;
@@ -342,11 +273,31 @@ export function useDataDnd(
           sourceMeta = m;
           oldIndex = rawIdx;
         }
-        const currentItems = optimisticOrdersRef.current.get(m.group) ?? m.rawItems;
-        const curIdx = currentItems.findIndex((it) => String(it[m.idField]) === activeIdStr);
-        if (curIdx >= 0) {
-          targetMeta = m;
-          newIndex = curIdx;
+      }
+      if (sourceMeta && over) {
+        const overIdStr = String(over.id);
+        for (const m of zonesRef.current.values()) {
+          if (m.group === (overGroup ?? sourceMeta.group)) targetMeta = m;
+        }
+        if (targetMeta) {
+          const overIdx = targetMeta.rawItems.findIndex((it) => String(it[targetMeta!.idField]) === overIdStr);
+          newIndex = targetMeta === sourceMeta
+            ? (overIdx >= 0 ? overIdx : oldIndex)
+            : (overIdx >= 0 ? overIdx : targetMeta.rawItems.length);
+        }
+      }
+      const resultOrders = new Map<string, readonly EntityRow[]>();
+      if (sourceMeta && targetMeta) {
+        const src = sourceMeta;
+        const tgt = targetMeta;
+        if (src === tgt) {
+          resultOrders.set(src.group, arrayMove([...src.rawItems] as EntityRow[], oldIndex, newIndex));
+        } else {
+          const moved = src.rawItems[oldIndex] as EntityRow;
+          resultOrders.set(src.group, src.rawItems.filter((_, i) => i !== oldIndex));
+          const withMoved = [...tgt.rawItems] as EntityRow[];
+          withMoved.splice(newIndex, 0, moved);
+          resultOrders.set(tgt.group, withMoved);
         }
       }
       if (!sourceMeta || !targetMeta) {
@@ -354,7 +305,7 @@ export function useDataDnd(
         return;
       }
 
-      // Helper: emit positionEvent for each item in a zone's optimistic order
+      // Helper: emit positionEvent for each item in a zone's resulting order
       // so the trait can persist a fully-renumbered position for the WHOLE
       // zone. Without this, setting only the dragged item's position causes
       // ties with the unchanged ones and sort-by-position becomes unstable.
@@ -364,7 +315,7 @@ export function useDataDnd(
           return;
         }
         const evt = `UI:${zoneMeta.positionEvent}`;
-        const order = optimisticOrdersRef.current.get(zoneMeta.group) ?? zoneMeta.rawItems;
+        const order = resultOrders.get(zoneMeta.group) ?? zoneMeta.rawItems;
         order.forEach((it, idx) => {
           const id = String(it[zoneMeta.idField]);
           const position = idx * 1000;
@@ -532,8 +483,8 @@ export function useDataDnd(
   }, [zoneId, ownGroup, sortableData]);
 
   const rootContextValue: RootContext = React.useMemo(
-    () => ({ registerZone, unregisterZone, activeDrag, overZoneGroup, optimisticOrders, clearOptimisticOrder }),
-    [registerZone, unregisterZone, activeDrag, overZoneGroup, optimisticOrders, clearOptimisticOrder],
+    () => ({ registerZone, unregisterZone, activeDrag, overZoneGroup }),
+    [registerZone, unregisterZone, activeDrag, overZoneGroup],
   );
 
   const handleDragStart = React.useCallback((event: DragStartEvent) => {
@@ -560,85 +511,8 @@ export function useDataDnd(
   }, [findZoneByItem, isRoot, zoneId]);
 
   const handleDragOver = React.useCallback((event: DragOverEvent) => {
-    const { active, over } = event;
-    const overData = over?.data?.current as { dndGroup?: string } | undefined;
-    const overGroup = overData?.dndGroup ?? null;
-    setOverZoneGroup(overGroup);
-
-    if (!over || !overGroup) return;
-    // Find the source zone by searching the optimistic + raw items for active.id.
-    // We must walk via zonesRef because optimisticOrders may not yet contain
-    // every zone (only zones that have been mutated have entries).
-    const activeIdStr = String(active.id);
-    let sourceMeta: ZoneMeta | undefined;
-    let sourceGroup: string | undefined;
-    for (const m of zonesRef.current.values()) {
-      const currentItems = optimisticOrdersRef.current.get(m.group) ?? m.rawItems;
-      const found = currentItems.find((it) => String(it[m.idField]) === activeIdStr);
-      if (found) {
-        sourceMeta = m;
-        sourceGroup = m.group;
-        break;
-      }
-    }
-    if (!sourceMeta || !sourceGroup) {
-      dndLog.debug('dragOver:no-source-zone', { activeId: active.id });
-      return;
-    }
-    // Find the target zone meta by group
-    let targetMeta: ZoneMeta | undefined;
-    for (const m of zonesRef.current.values()) {
-      if (m.group === overGroup) {
-        targetMeta = m;
-        break;
-      }
-    }
-    if (!targetMeta) {
-      dndLog.debug('dragOver:no-target-zone', { overGroup });
-      return;
-    }
-
-    if (sourceGroup === overGroup) {
-      // Same-zone reorder: arrayMove items at indices [activeIdx, overIdx].
-      setOptimisticOrders((prev) => {
-        const currentItems = prev.get(sourceGroup!) ?? sourceMeta!.rawItems;
-        const oldIndex = currentItems.findIndex((it) => String(it[sourceMeta!.idField]) === activeIdStr);
-        const newIndex = currentItems.findIndex((it) => String(it[sourceMeta!.idField]) === String(over.id));
-        if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return prev;
-        const reordered = arrayMove([...currentItems] as EntityRow[], oldIndex, newIndex);
-        const next = new Map(prev);
-        next.set(sourceGroup!, reordered);
-        return next;
-      });
-      return;
-    }
-
-    // Cross-zone splice: remove active from source, insert into target at the
-    // over-id's index (or at the end when over is the zone shell itself).
-    setOptimisticOrders((prev) => {
-      const currentSource = prev.get(sourceGroup!) ?? sourceMeta!.rawItems;
-      const currentTarget = prev.get(overGroup) ?? targetMeta!.rawItems;
-      const activeItem = currentSource.find((it) => String(it[sourceMeta!.idField]) === activeIdStr);
-      if (!activeItem) return prev;
-      // Already in target? (multi-fire onDragOver) — skip if active already in target.
-      if (currentTarget.some((it) => String(it[targetMeta!.idField]) === activeIdStr)) {
-        return prev;
-      }
-      const newSource = currentSource.filter((it) => String(it[sourceMeta!.idField]) !== activeIdStr);
-      const overIdStr = String(over.id);
-      const overIndex = currentTarget.findIndex((it) => String(it[targetMeta!.idField]) === overIdStr);
-      const insertAt = overIndex >= 0 ? overIndex : currentTarget.length;
-      const newTarget: EntityRow[] = [
-        ...(currentTarget.slice(0, insertAt) as EntityRow[]),
-        activeItem as EntityRow,
-        ...(currentTarget.slice(insertAt) as EntityRow[]),
-      ];
-      const next = new Map(prev);
-      next.set(sourceGroup!, newSource);
-      next.set(overGroup, newTarget);
-      dndLog.debug('dragOver:cross-zone:splice', { sourceGroup, overGroup, sourceLen: newSource.length, targetLen: newTarget.length, insertAt });
-      return next;
-    });
+    const overData = event.over?.data?.current as { dndGroup?: string } | undefined;
+    setOverZoneGroup(overData?.dndGroup ?? null);
   }, []);
 
   const handleDragCancel = React.useCallback((event: DragCancelEvent) => {

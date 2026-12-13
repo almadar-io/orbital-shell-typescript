@@ -1,6 +1,5 @@
 /**
- * Inside a grouped DataList the user's drag order (gesture state) still applies: each group paints
- * its items in the order `dnd.orderedItems` holds, without the shell regrouping or sorting by data.
+ * A grouped DataList paints each group in the order it was given; a drop does not reorder it locally.
  */
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
@@ -81,12 +80,12 @@ describe('DataList groups with drag reorder', () => {
     cleanup();
   });
 
-  it('repaints a group in the dragged order', () => {
+  it('keeps the given order after a drop until the kernel answers', () => {
     const c = mount();
     const base = { active: active('c'), over: over('a'), collisions: null, delta: { x: 0, y: -80 }, activatorEvent: new MouseEvent('pointerdown') };
     act(() => onDragOver?.(base));
     act(() => onDragEnd?.(base));
-    expect(titles(c)).toEqual(['C', 'A', 'B', 'D']);
+    expect(titles(c)).toEqual(['A', 'B', 'C', 'D']);
   });
 
   it('control: no drag keeps the given group order', () => {

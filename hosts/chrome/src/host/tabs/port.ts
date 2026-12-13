@@ -22,9 +22,9 @@ export function chromeTabPort(tabs: ChromeTabsApi, runtime: ChromeRuntimeApi, ma
   const readyWaiters = new Map<number, Array<() => void>>();
 
   async function send(tab: number, command: TabCommand): Promise<JsonValue> {
-    // Chrome rejects a message to a tab whose page script is not running (not loaded yet, or a page outside the
-    // extension's access); an undefined reply means the same.
-    const reply = await tabs.sendMessage(tab, { almadarPage: 'command', command }).catch(() => undefined);
+    const reply = await tabs.sendMessage(tab, { almadarPage: 'command', command }).catch((error: Error) => {
+      throw new TabHostFailure('not-ready', `Tab ${tab} did not take the command: ${error.message}`);
+    });
     if (reply === undefined) throw new TabHostFailure('not-ready', `Tab ${tab} has no page script`);
     if ('error' in reply) throw new TabHostFailure(reply.error.kind, reply.error.message);
     return reply.result;

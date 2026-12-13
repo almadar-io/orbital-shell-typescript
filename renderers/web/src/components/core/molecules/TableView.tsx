@@ -34,6 +34,7 @@ import { useRowActions, useRowActionFire } from '../../../hooks/useRowActions';
 import type { RowActionCondition, RowActionPayload } from '../../../lib/row-action-when';
 import { useTranslate, useFormatContext } from '../../../core';
 import { Box } from '../../../core';
+import { ErrorState } from './ErrorState';
 import { VStack, HStack } from '../../../core';
 import { Typography } from '../../../core';
 import { Badge } from '../../../core';
@@ -406,6 +407,15 @@ export function TableView({
   // truthiness check then throws on `.map`. Mirrors DataGrid.tsx, but keeps
   // TableView's `columns`-first precedence (DataGrid is `fields`-first);
   // do not "harmonize" the two.
+  const notLists = [
+    ['columns', columns],
+    ['fields', fields],
+    ['itemActions', itemActions],
+  ].filter(([, v]) => v !== undefined && v !== null && !Array.isArray(v)).map(([k]) => String(k));
+  const notListsKey = notLists.join(',');
+  React.useEffect(() => {
+    if (notListsKey) tableViewLog.error('prop-not-a-list', { props: notListsKey });
+  }, [notListsKey]);
   const colDefs: readonly TableViewColumn[] =
     (Array.isArray(columns) ? columns : undefined) ?? (Array.isArray(fields) ? fields : undefined) ?? [];
   const actionDefs: readonly TableViewItemAction[] = Array.isArray(itemActions) ? itemActions : [];
@@ -537,6 +547,9 @@ export function TableView({
   ) : null;
 
   const contentSurface = useContentSurface(surface);
+  if (notLists.length > 0) {
+    return <ErrorState title={t('error.generic')} message={`TableView: ${notLists.join(', ')} is not a list`} />;
+  }
   const lk = LOOKS[look];
   const openColKey = (colDefs.find((c) => c.variant === 'h3' || c.variant === 'h4') ?? colDefs[0])?.key;
 
