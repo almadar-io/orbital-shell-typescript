@@ -113,21 +113,21 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     /** Feature-click event (3D only). */
     featureClickEvent?: EventEmit<{ featureId: string; x: number; z: number; type?: string; elevation?: number }>;
     /** A primary press began on a hit drawable (orbital painter). */
-    pointerDownEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    pointerDownEvent?: EventEmit<{ target: string; x: number; y: number; groundX?: number; groundY?: number }>;
     /** The press ended; sent to the drawable that took the down, wherever the pointer is (orbital painter). */
-    pointerUpEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    pointerUpEvent?: EventEmit<{ target: string; x: number; y: number; groundX?: number; groundY?: number }>;
     /** The pointer entered a hit drawable, topmost only (orbital painter). */
-    pointerEnterEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    pointerEnterEvent?: EventEmit<{ target: string; x: number; y: number; groundX?: number; groundY?: number }>;
     /** The pointer left a hit drawable or the canvas (orbital painter). */
-    pointerLeaveEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    pointerLeaveEvent?: EventEmit<{ target: string; x: number; y: number; groundX?: number; groundY?: number }>;
     /** The pointer moved over a hit drawable, or anywhere while that drawable holds capture (orbital painter). */
-    pointerMoveEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    pointerMoveEvent?: EventEmit<{ target: string; x: number; y: number; groundX?: number; groundY?: number }>;
     /** A touch held past the long-press time on a hit drawable (orbital painter). */
-    pointerHoldEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    pointerHoldEvent?: EventEmit<{ target: string; x: number; y: number; groundX?: number; groundY?: number }>;
     /** A secondary (right) press on a hit drawable (orbital painter). */
-    pointerContextEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    pointerContextEvent?: EventEmit<{ target: string; x: number; y: number; groundX?: number; groundY?: number }>;
     /** A double click or double tap on a hit drawable (orbital painter). */
-    pointerDoubleEvent?: EventEmit<{ target: string; x: number; y: number }>;
+    pointerDoubleEvent?: EventEmit<{ target: string; x: number; y: number; groundX?: number; groundY?: number }>;
     /** Which moves `pointerMoveEvent` sends: `all` (hover and drag) or `captured` (only while a press holds capture). Orbital painter. */
     pointerMoves?: 'all' | 'captured';
     /** The program says the scene is laid out; the orbital painter marks its container `data-orb-ready` once it has drawn it. */

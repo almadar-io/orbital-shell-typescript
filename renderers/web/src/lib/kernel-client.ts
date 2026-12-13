@@ -510,8 +510,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       syncStates(k, [...Object.keys(posted.states), ...applied.applied.map(([trait]) => trait)]);
       store.notify();
       const fold = applied.response;
-      const delivered = new Set(planned.alreadyDelivered.map(([trait, event]) => `${trait}\u0000${event}`));
-      const serverEmits = posted.emittedEvents.filter((e) => !delivered.has(`${e.source?.trait ?? ''}\u0000${e.event}`));
+      // A delivered pair is the host's first copy of it, its echo; a later copy came from a step the browser never ran.
+      const echoes = new Set(planned.alreadyDelivered.map(([trait, event]) => `${trait}\u0000${event}`));
+      const serverEmits = posted.emittedEvents.filter((e) => !echoes.delete(`${e.source?.trait ?? ''}\u0000${e.event}`));
       const byTrait = [
         ...applied.hostPaints,
         ...(fold.clientEffectsByTrait ?? []),
