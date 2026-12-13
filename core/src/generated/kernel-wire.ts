@@ -966,7 +966,7 @@ export type SeedWire = { trait: string, event: string, };
 
 export type ServerEffectCode = "not-found" | "no-row-key" | "duplicate-id" | "denied" | "derived-failed" | "undeclared-entity";
 
-export type ServerEffectKind = "set" | "persist" | "call-service" | "fetch" | "fetch-stream" | "emit" | "substrate";
+export type ServerEffectKind = "set" | "persist" | "call-service" | "fetch" | "emit" | "substrate";
 
 export type ServerEffectResult = { effect: ServerEffectKind, action?: string, entityType?: string, 
 /**
@@ -1949,7 +1949,7 @@ function checkServerEffectCode(v: JsonValue | undefined): boolean {
 }
 
 function checkServerEffectKind(v: JsonValue | undefined): boolean {
-  return (v === "set" || v === "persist" || v === "call-service" || v === "fetch" || v === "fetch-stream" || v === "emit" || v === "substrate");
+  return (v === "set" || v === "persist" || v === "call-service" || v === "fetch" || v === "emit" || v === "substrate");
 }
 
 function checkServerEffectResult(v: JsonValue | undefined): boolean {
@@ -2709,7 +2709,7 @@ function buildServerEffectCode(v: JsonValue | undefined, p: string): ServerEffec
 }
 
 function buildServerEffectKind(v: JsonValue | undefined, p: string): ServerEffectKind {
-  return oneOf(v, p, ["set", "persist", "call-service", "fetch", "fetch-stream", "emit", "substrate"]);
+  return oneOf(v, p, ["set", "persist", "call-service", "fetch", "emit", "substrate"]);
 }
 
 function buildServerEffectResult(v: JsonValue | undefined, p: string): ServerEffectResult {

@@ -236,12 +236,10 @@ export type EmitEffect = ['emit', string] | ['emit', string, EventPayload | stri
  * | `persist`        | `success`, `failure`      |
  * | `call-service`   | `success`, `failure`, `cancelled` |
  * | `set`            | `success`                 |
- * | `fetch-stream`   | `on_message`, `success`, `failure` |
  *
  * Payload convention:
  * - `success`             → the effect's result (fetched entity, new value)
  * - `failure`               → `{ error: string, code?: string }`
- * - `on_message`            → the incoming chunk (`fetch-stream`)
  *
  * See `docs/Almadar_Std_Gaps.md` §3.1 for the close-the-circuit design.
  */
@@ -252,8 +250,6 @@ export interface EmitConfig {
     failure?: string;
     /** `call-service` only: fires when `cancel-call` aborts the call; payload is `{ key }`. */
     cancelled?: string;
-    /** Per-chunk fire for `fetch-stream`. */
-    on_message?: string;
 }
 
 /**
@@ -397,41 +393,6 @@ export type CancelCallEffect = ['cancel-call', SExpr];
 export type HostCallEmitConfig = {
     emit?: { success?: string; failure?: string };
 };
-
-/** The OAuth client an `oauth-authorize` names: tag, mode, issuer XOR endpoints, secret-knob client credentials, clientAuth. */
-export type OAuthClient = { [field: string]: SExpr };
-
-/** Authorization request of `oauth-authorize`. */
-export interface OAuthAuthorizeRequest {
-    redirectUri: SExpr;
-    scope?: SExpr;
-    subject?: SExpr;
-    params?: SExpr;
-}
-
-/**
- * OAuth-authorize effect - starts an authorization for a client; success carries `{ authUrl, state, code }`. Server-only.
- * @example ['oauth-authorize', { tag: 'google', mode: 'real' }, { redirectUri: 'https://app.example.com/cb', scope: ['openid'] }, { emit: { success: 'AUTH_URL' } }]
- */
-export type OAuthAuthorizeEffect =
-    | ['oauth-authorize', OAuthClient, OAuthAuthorizeRequest]
-    | ['oauth-authorize', OAuthClient, OAuthAuthorizeRequest, HostCallEmitConfig & { key?: SExpr }];
-
-/**
- * OAuth-connection-status effect - the signed-in viewer's connection to a provider (google, github or auth0).
- * @example ['oauth-connection-status', 'google', { emit: { success: 'CONNECTION' } }]
- */
-export type OAuthConnectionStatusEffect =
-    | ['oauth-connection-status', SExpr]
-    | ['oauth-connection-status', SExpr, HostCallEmitConfig];
-
-/**
- * OAuth-connection-forget effect - drops the signed-in viewer's connection to a provider.
- * @example ['oauth-connection-forget', 'google', { emit: { success: 'DISCONNECTED' } }]
- */
-export type OAuthConnectionForgetEffect =
-    | ['oauth-connection-forget', SExpr]
-    | ['oauth-connection-forget', SExpr, HostCallEmitConfig];
 
 /**
  * Random-bytes effect - `n` bytes (an integer from 1 to 1024) of the host CSPRNG, journaled on the kernel path.
@@ -827,23 +788,6 @@ export type FetchOptions = {
  */
 export type FetchEffect = ['fetch', string] | ['fetch', string, FetchOptions];
 
-/** Options for `fetch-stream` — mirror of the compiler's `OirEffect::FetchStream`
- *  (`orbital-core/src/ir/effects.rs`) and the runtime's `fetchStream` handler. */
-export type FetchStreamOptions = {
-    id?: string | SExpr;
-    filter?: SExpr;
-    /** `on_message` fires per chunk; `success` on completion. */
-    emit?: { on_message?: string; success?: string; failure?: string };
-};
-
-/**
- * Fetch-stream effect - streams entity rows (server-side), one `on_message`
- * emit per chunk. The compiled path (`OirEffect::FetchStream`) and the
- * runtime (`EffectExecutor` `'fetch-stream'`) both execute it.
- * @example ['fetch-stream', 'Message', { filter: ['=', '@entity.roomId', '@payload.roomId'], emit: { on_message: 'CHUNK' } }]
- */
-export type FetchStreamEffect = ['fetch-stream', string] | ['fetch-stream', string, FetchStreamOptions];
-
 /**
  * Result returned by a fetch handler.
  *
@@ -1001,7 +945,6 @@ export type LocaleEffect = [`locale/${string}`, ...SExpr[]];
 
 /** Effect operators the std registry declares that had no typed tuple (arity from the registry). */
 export type NotifyEffect = ['notify', SExpr] | ['notify', SExpr, SExpr];
-export type SendServerEffect = ['send-server', SExpr] | ['send-server', SExpr, SExpr];
 export type ProbSeedEffect = ['prob/seed', SExpr];
 export type ProbConditionEffect = ['prob/condition', SExpr];
 export type WorkspaceWriteOrbitalEffect = ['workspace/write-orbital', SExpr, SExpr];
@@ -1036,7 +979,6 @@ export type TypedEffect =
     | DespawnEffect
     | DoEffect
     | FetchEffect
-    | FetchStreamEffect
     | IfEffect
     | WhenEffect
     | LetEffect
@@ -1064,7 +1006,6 @@ export type TypedEffect =
     | ThemeEffect
     | LocaleEffect
     | NotifyEffect
-    | SendServerEffect
     | ProbSeedEffect
     | ProbConditionEffect
     | WorkspaceWriteOrbitalEffect
@@ -1106,9 +1047,9 @@ export type Effect = TypedEffect;
 
 /** Every literal effect operator the {@link Effect} union declares, as runtime data. */
 export const EFFECT_OPERATORS = [
-  'render-ui', 'navigate', 'navigate-back', 'emit', 'set', 'persist', 'call-service', 'cancel-call', 'oauth-authorize', 'oauth-connection-status', 'oauth-connection-forget', 'random-bytes', 'credential-status', 'credential-forget', 'credential-connect', 'credential-list', 'credential-set', 'credential-remove', 'credential-test', 'credential-mode', 'credential-rotate', 'access-check', 'spawn',
-  'despawn', 'do', 'fetch', 'fetch-stream', 'if', 'when', 'let', 'log', 'wait',
-  'notify', 'send-server',
+  'render-ui', 'navigate', 'navigate-back', 'emit', 'set', 'persist', 'call-service', 'cancel-call', 'random-bytes', 'credential-status', 'credential-forget', 'credential-connect', 'credential-list', 'credential-set', 'credential-remove', 'credential-test', 'credential-mode', 'credential-rotate', 'access-check', 'spawn',
+  'despawn', 'do', 'fetch', 'if', 'when', 'let', 'log', 'wait',
+  'notify',
   'prob/seed', 'prob/condition', 'workspace/write-orbital', 'workspace/write-file',
   'workspace/write-schema', 'workspace/write-plan', 'workspace/archive-orbital', 'behavior/catalog',
   'behavior/describe', 'behavior/source', 'behavior/resolve', 'behavior/dependencies', 'behavior/packages', 'program/read', 'program/print', 'program/eval', 'program/validate', 'program/prove', 'program/os-grants', 'program/compose', 'program/step',
@@ -1151,7 +1092,6 @@ export const SERVER_REPORTED_EFFECTS = [
     'persist',
     'call-service',
     'fetch',
-    'fetch-stream',
     'emit',
 ] as const satisfies readonly Effect[0][];
 
