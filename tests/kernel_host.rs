@@ -79,7 +79,7 @@ fn digest(backend: &TypeScriptBackend) -> u64 {
 /// default preset a program without themes paints (24afce0). Re-recorded 2026-11-25 when `program.client.orb` began writing
 /// each repeated part once (`$def`). Re-recorded 2026-11-28 when the client program and the language moved to content-named
 /// files under `public/assets/`, named by `client.json` (`program`, `language`), so a host caches them as immutable.
-const KERNEL_OUTPUT_DIGEST: u64 = 2_670_588_852_165_042_436;
+const KERNEL_OUTPUT_DIGEST: u64 = 9_744_524_101_120_582_897;
 
 #[test]
 fn control_the_default_output_is_the_recorded_kernel_output() {
@@ -210,7 +210,7 @@ fn two_programs_compile_to_the_same_client_source_and_differ_only_in_their_runti
     object.remove("language");
     assert_eq!(
         manifest,
-        serde_json::json!({ "locale": "ar", "direction": "rtl", "themes": [{ "name": "clay", "displayName": "Clay", "hasLightMode": true, "hasDarkMode": true }], "defaultTheme": "clay", "defaultMode": "dark", "signUp": false })
+        serde_json::json!({ "locale": "ar", "direction": "rtl", "themes": [{ "name": "clay", "displayName": "Clay", "hasLightMode": true, "hasDarkMode": true }], "defaultTheme": "clay", "defaultMode": "dark", "signUp": false, "server": true })
     );
     let css = file(&other, "packages/client/public/themes.css");
     assert!(css.contains("[data-theme=\"clay-light\"]") && css.contains("[data-theme=\"clay-dark\"]"), "{css}");

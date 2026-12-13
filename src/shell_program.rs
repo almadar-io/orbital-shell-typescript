@@ -62,10 +62,10 @@ pub fn component_mappings(patterns: &Value) -> Option<HashMap<String, ExtraCompo
 /// The `backendUrl` value that declares the client has no server: the program runs wholly in the browser.
 pub const NO_SERVER: &str = "none";
 
-/// Set `VITE_API_URL` in `{output}/.env`, keeping every other line; [`NO_SERVER`] sets `VITE_SERVER=none` instead.
+/// Set `VITE_API_URL` in `{output}/.env`, keeping every other line; [`NO_SERVER`] writes nothing: `client.json` declares it.
 pub fn write_backend_url(output: &Path, url: &str) -> std::io::Result<()> {
     if url == NO_SERVER {
-        write_env_line(output, "VITE_SERVER", NO_SERVER, "No server: the program runs in the browser (auto-generated)")
+        Ok(())
     } else {
         write_env_line(output, "VITE_API_URL", url, "Backend API URL (auto-generated)")
     }
@@ -104,7 +104,7 @@ impl ShellProgram for TypeScriptProgram {
                 option(SCHEMA_LANGUAGE, "Language the program is written in", None, Some("en")),
                 option(TYPE_PROJECTION, "Declared type projection", Some(&["wire", "hostInput"]), Some("wire")),
                 option(DEV_LOGS, "Emit development logging", Some(&["true", "false"]), Some("false")),
-                option(BACKEND_URL, "Backend URL written to .env as VITE_API_URL; `none`: no server, the client runs the program in the browser", None, None),
+                option(BACKEND_URL, "Backend URL written to .env as VITE_API_URL; `none`: no server (client.json server: false), the client runs the program in the browser", None, None),
                 option(PROJECT_PATTERNS, "The project's patterns.json (component mappings)", None, None),
                 option(
                     HOST,
@@ -204,6 +204,7 @@ fn backend(request: &GenerateRequest) -> Result<TypeScriptBackend, ShellFailure>
         browser_schema: request.resolved.clone(),
         served_schema: request.served.clone(),
         browser_lazy: request.lazy.clone(),
+        server: string_option(request, BACKEND_URL)? != Some(NO_SERVER),
         ..TypeScriptBackend::default()
     })
 }
@@ -237,25 +238,23 @@ mod tests {
     }
 
     #[test]
-    fn a_none_backend_declares_no_server_and_leaves_the_api_url_alone() {
+    fn a_none_backend_leaves_the_env_alone() {
         let dir = std::env::temp_dir().join(format!("orb-ts-env-none-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(".env"), "A=1").unwrap();
         write_backend_url(&dir, NO_SERVER).unwrap();
         let env = std::fs::read_to_string(dir.join(".env")).unwrap();
-        assert!(env.lines().any(|l| l == "VITE_SERVER=none"), "{env}");
-        assert!(!env.contains("VITE_API_URL"), "{env}");
+        assert_eq!(env, "A=1");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
-    fn control_a_url_backend_writes_no_server_line() {
+    fn control_a_url_backend_writes_the_api_url() {
         let dir = std::env::temp_dir().join(format!("orb-ts-env-url-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         write_backend_url(&dir, "https://api.example").unwrap();
         let env = std::fs::read_to_string(dir.join(".env")).unwrap();
         assert!(env.lines().any(|l| l == "VITE_API_URL=https://api.example"), "{env}");
-        assert!(!env.contains("VITE_SERVER"), "{env}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -270,6 +269,17 @@ mod tests {
             write: Default::default(),
             options: options.iter().map(|(k, v)| (k.to_string(), Value::String(v.to_string()))).collect(),
         }
+    }
+
+    #[test]
+    fn a_none_backend_url_is_a_client_with_no_server() {
+        assert!(!backend(&request_with(&[(BACKEND_URL, NO_SERVER)])).expect("backend").server);
+    }
+
+    #[test]
+    fn control_a_url_or_no_backend_url_has_a_server() {
+        assert!(backend(&request_with(&[(BACKEND_URL, "https://api.example")])).expect("backend").server);
+        assert!(backend(&request_with(&[])).expect("backend").server);
     }
 
     #[test]

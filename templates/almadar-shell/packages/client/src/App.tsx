@@ -31,12 +31,11 @@ import { ThemeProvider } from '@almadar/shell-web/core';
 const makeGpu: NonNullable<KernelEngineHost['gpu']> = (module) => new module.GpuHost();
 const makeCanvas3D = (canvas: HTMLCanvasElement): Promise<Canvas3D> => Canvas3D.create(canvas);
 const makeSceneCanvas = (canvas: HTMLCanvasElement): Promise<SceneCanvas> => SceneCanvas.create(canvas);
-// `orb compile --mode client --no-server` writes VITE_SERVER=none: a static site whose program runs wholly in the browser.
-const SERVERLESS = import.meta.env.VITE_SERVER === 'none';
 // The lazy pages' programs sit under the app root, at each page's orbRef.
 const lazyLoader = new FetchSchemaLoader(APP_ROOT);
 
-function KernelApp({ programPath }: { programPath: string }): React.ReactElement | null {
+// `server: false` in client.json (`orb compile --backend-url none`): a static site whose program runs wholly in the browser.
+function KernelApp({ programPath, server }: { programPath: string; server: boolean }): React.ReactElement | null {
   const [program, setProgram] = useState<OrbitalSchema | undefined>(undefined);
   const [failure, setFailure] = useState<Error | undefined>(undefined);
   useEffect(() => {
@@ -58,12 +57,12 @@ function KernelApp({ programPath }: { programPath: string }): React.ReactElement
   if (failure) throw failure;
   if (!program) return null;
   // Until the saved session is restored the viewer is unknown: a page mounted then would ask the server as anonymous.
-  if (!SERVERLESS && authority === 'pending') return null;
+  if (server && authority === 'pending') return null;
   return (
     <OrbPreview
       key={user?.uid ?? 'anonymous'}
       schema={program}
-      {...(SERVERLESS ? {} : { transport })}
+      {...(server ? { transport } : {})}
       lazyLoader={lazyLoader}
       schemaPath={APP_ROOT}
       height="100dvh"
@@ -96,7 +95,7 @@ export function App({ manifest }: AppProps): React.ReactElement {
             <LocaleRoot manifest={manifest}>
               <Routes>
                 <Route path="/login" element={<Login signUp={manifest.signUp} />} />
-                <Route path="*" element={<KernelApp programPath={manifest.program} />} />
+                <Route path="*" element={<KernelApp programPath={manifest.program} server={manifest.server} />} />
               </Routes>
             </LocaleRoot>
           </BrowserRouter>

@@ -1,12 +1,11 @@
 import { instancesForLocale, type EntityRow, type OrbitalEntity, type PersistenceAdapter, RowWriteBatch, RowWriteOp, RowWriteOutcome } from '@almadar/core';
-import type { ChangeRecord } from '@almadar/shell-browser/storage';
 import type { KernelModule } from '../../lib/kernel-wire.js';
 import { nativeMemoryPersistence } from './native-memory.js';
 
 /** Where a browser keeps rows between visits: it stores and returns whole rows, and answers no query. */
 export interface BrowserDatabase extends Pick<PersistenceAdapter, 'create' | 'delete' | 'list'> {
-  /** The write log: empty only for a database no visit has written to. */
-  changes(): Promise<readonly ChangeRecord[]>;
+  /** Whether any visit wrote a row of this entity: its declared `instances` are written only on its first visit. */
+  written(entityType: string): Promise<boolean>;
 }
 
 /**
@@ -15,9 +14,10 @@ export interface BrowserDatabase extends Pick<PersistenceAdapter, 'create' | 'de
  */
 export async function persistedMemory(kernel: KernelModule, database: BrowserDatabase, entities: readonly OrbitalEntity[], locale?: string): Promise<PersistenceAdapter> {
   const memory = nativeMemoryPersistence(kernel);
-  const firstVisit = (await database.changes()).length === 0;
+  const fresh = new Set<string>();
+  for (const entity of entities) if (!(await database.written(entity.name))) fresh.add(entity.name);
   for (const entity of entities) {
-    if (firstVisit) {
+    if (fresh.has(entity.name)) {
       for (const row of instancesForLocale(entity, locale)) await database.create(entity.name, row);
     }
     for (const row of await database.list(entity.name)) {

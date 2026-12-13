@@ -151,7 +151,7 @@ export async function openBrowserStore(
     create: (entityType, data) => database.create(table(entityType), data),
     delete: (entityType, id) => database.delete(table(entityType), id),
     list: (entityType) => database.list(table(entityType)),
-    changes: () => database.changes(),
+    written: (entityType) => database.written(table(entityType)),
     close: () => database.close(),
   };
 }

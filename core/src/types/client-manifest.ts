@@ -24,6 +24,7 @@ export const ClientManifestSchema = z
     defaultTheme: z.string().min(1).nullable(),
     defaultMode: z.enum(['light', 'dark']),
     signUp: z.boolean(),
+    server: z.boolean(),
     program: z.string().min(1),
     language: z.string().min(1),
   })
