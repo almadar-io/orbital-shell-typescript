@@ -35,7 +35,25 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-212** [mechanical] — The in-browser store transport that runs a browser seed leg may also deliver that seed's emit to a host-owned trait on the browser's local kernel. `runtime/kernel/src/runtime/evaluation/local-store-transport.ts`, the browser-stored side of a residence-routed host (`residence-transport.ts`), runs the leg on a local kernel that holds the program, so a listener the host owns can be stepped in the browser as well. The planner is right; the defect is in the transport. Read in source 2026-12-01 (P-058) in the orb-erlang worktree; the file is the same on main; not reproduced by a test. orbital-shell-typescript (runtime/kernel). Reproduce: a browser-stored seed whose emit a server-run trait listens to, served to a residence-routed web client; check whether the listener steps in the browser. Prevention rung: (3) the verifiers (a transport test that a browser leg steps only browser-run traits). Severity: medium. Root cause: one-off.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-222`
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-226`
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-223** [mechanical] — The browser's `[runtime]` entity row leaves out fields' declared defaults: kflow-path's PathView had no `selectedIds`/`values`/`expandSteps` in the browser, so `array/includes` got null and the page crashed, while goldens (which fill defaults) passed. Workaround in .lolo: INIT sets the lists. Host drift from the kernel. Seen 2026-12-12 (P-078). Prevention: verifier twin (a [runtime] entity's first frame holds every declared default).
+  Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-224** [mechanical] — A checkbox inside a clickable data-list row (`renderItem`) bubbles its click to the row's onClick (DataList.tsx outer Box), so ticking a concept also opens it. Workaround in KFlow: a select mode where the row click picks. Seen 2026-12-12 (P-078).
+  Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-225** [mechanical] — The toast slot (UISlotRenderer SlotToasts) passes only variant/title/message to Toast and drops actionLabel/actionEvent/dismissEvent/duration, so an undo toast had no Undo button and closed after 5 s. Workaround: std-undo-toast renders in `floating` with a fixed bottom wrapper. Seen 2026-12-12 (P-078). Prevention: render probe of a notification with actionEvent in the toast slot.
+  Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-222** [mechanical] — The site prerender (templates/almadar-shell/packages/client/scripts/prerender.mjs) fails on every canvas route, on both the vite build and a prebuilt client (`orb compile --web-client`): its local server has no `.wasm` entry in `types`, so the kernel wasm is served as application/octet-stream and Chromium 160 (playwright 1.61) refuses `WebAssembly.compile` ("Incorrect response MIME type"), and no canvas page reports data-orb-ready; with `.wasm` added the vite build prerenders clean, but on a prebuilt client the written pages still carry `<link rel="modulepreload" href="http://127.0.0.1:<port>/assets/kernel-client-*.js">` (the prebuilt bundle preloads with absolute URLs), which `leaksLocalOrigin` rejects. Seen 2026-12-13 building orb.almadar.io with `build-site.mjs --web-client` (507 routes threw). Reproduce: that build. Workaround: run a copy of prerender.mjs with `.wasm` mapped to application/wasm (site-posters.mjs already maps it), then the remaining build-site steps. Prevention rung: (3) a twin test of the prerender on a prebuilt client. Owning package: the shell template (almadar-shell client scripts) and the prebuilt web-client build. Severity: medium. Root cause: one-off. Evidence: observed. Validate-preventable: no.
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-221** [mechanical] — The browser store writes an entity's declared `instances` only on the database's first visit (`persistedMemory` in renderers/web/src/runtime/evaluation/persisted-memory.ts: `firstVisit` is one flag for the whole database), so a browser-stored entity added in a later version of the program never gets its seed rows for a returning visitor. Symptom: the orb-demo-web-apps static build first shipped one app (Tasks seeded), then five more; on a returning browser the five new lists showed "No items" until the IndexedDB database was deleted. Reproduction: compile a `--backend-url none` client with one browser entity with instances, visit, add a second browser entity with instances, rebuild, revisit. The seed decision should be per collection (no row and no write-log entry for that collection), not per database. Prevention rung: none at validate (runtime store behaviour); a twin test in renderers/web (first visit, then a program that adds a collection). Owning package: @almadar/shell-web. Severity: medium. Root cause: one-off. Evidence: observed. Validate-preventable: no.
 
