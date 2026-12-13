@@ -19,7 +19,7 @@
  * `@almadar/ui`-local relay code in the path at all.
  */
 import { describe, it, expect } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import type { OrbitalId, OrbitalSchema } from '@almadar/core';
 import { useCircuitKernel } from '../../src/hooks/circuit/useCircuitKernel';
 import { ENGINES, TEST_TYPE_CONTRACT_VERSION, TEST_STAMP } from '../../src/test-support/kernel-engine';
@@ -30,7 +30,7 @@ function fixtureOrbitals(): OrbitalSchema['orbitals'] {
     {
       name: 'FanoutOrbital',
       id: 'orb_fanout' as OrbitalId,
-      pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Writer' }, { ref: 'Chart' }] }],
+      pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Writer' }, { ref: 'Chart' }] }, { name: 'Solo', path: '/solo', traits: [{ ref: 'Writer' }] }],
       entity: {
         name: 'Board',
         persistence: 'runtime',
@@ -95,5 +95,24 @@ describe.each(ENGINES)('useCircuitKernel [%s engine] — cross-trait dispatch th
     // concern — see the plan's residual-gap note for the pure-local case);
     // Writer's own frame carries the write.
     expect(result.current.store.frames.get('Writer')?.points).toBe('[1,2,3]');
+  });
+
+  it('a kept trait keeps its state and frames when the active trait set changes and the store is rebuilt', async () => {
+    const orbitals = fixtureOrbitals();
+    const { result, rerender } = renderHook(
+      (props: { page: string }) => useCircuitKernel({ stamp: TEST_STAMP, orbitals, engine, page: props.page }),
+      { initialProps: { page: 'Home' } },
+    );
+    await circuitReady(result);
+    await act(async () => {
+      await result.current.kernel.dispatch({ event: 'COMPUTE', payload: { points: '[1,2,3]' }, targetTrait: 'Writer' });
+    });
+    const before = result.current.store;
+
+    rerender({ page: 'Solo' });
+    await waitFor(() => expect(result.current.store).not.toBe(before));
+
+    expect(result.current.store.frames.get('Writer')?.points).toBe('[1,2,3]');
+    expect(result.current.store.states.getState('Writer')?.currentState).toBe('idle');
   });
 });
