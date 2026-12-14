@@ -10,6 +10,7 @@ const manifest = {
   defaultTheme: 'terminal',
   defaultMode: 'dark',
   signUp: false,
+  server: true,
   program: 'assets/program.0123456789abcdef.orb',
   language: 'assets/language.fedcba9876543210.json',
 };
@@ -36,6 +37,13 @@ describe('ClientManifest', () => {
     const { signUp: _signUp, ...noSignUp } = manifest;
     expect(() => parseClientManifest(noSignUp)).toThrow();
     expect(ClientManifestSchema.safeParse({ ...manifest, signUp: 'yes' }).success).toBe(false);
+  });
+
+  it('carries whether the client has a server and refuses a manifest without it', () => {
+    expect(parseClientManifest({ ...manifest, server: false })).toMatchObject({ server: false });
+    const { server: _server, ...noServer } = manifest;
+    expect(() => parseClientManifest(noServer)).toThrow();
+    expect(ClientManifestSchema.safeParse({ ...manifest, server: 'none' }).success).toBe(false);
   });
 
   it('names where the client program and the language data are, and refuses a manifest that does not', () => {

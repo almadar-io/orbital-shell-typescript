@@ -15,7 +15,7 @@ function manualChunk(id: string): string | undefined {
 }
 
 export default defineConfig(({ mode }) => {
-  // `orb compile` writes the project's .env at its root (VITE_API_URL, or VITE_SERVER=none).
+  // `orb compile` writes the project's .env at its root (VITE_API_URL; a client with no server has none).
   const envDir = path.resolve(__dirname, '../..');
   const env = loadEnv(mode, envDir, '');
   const backendUrl = env.VITE_API_URL || 'http://localhost:3030';

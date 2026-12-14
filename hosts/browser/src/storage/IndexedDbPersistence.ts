@@ -206,6 +206,11 @@ export class IndexedDbPersistence implements PersistenceAdapter {
   }
 
   /** The write log, oldest first — the seam a later `sync` replays. */
+  /** Whether any write reached this store: the change log names it. */
+  async written(entityType: string): Promise<boolean> {
+    return (await this.changes()).some((change) => change.entityType === entityType);
+  }
+
   async changes(): Promise<ChangeRecord[]> {
     const db = await this.live();
     const tx = db.transaction(CHANGE_LOG, "readonly");

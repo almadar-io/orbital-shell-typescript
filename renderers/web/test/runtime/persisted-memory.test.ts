@@ -66,4 +66,32 @@ describe('persistedMemory', () => {
     expect(await again.list('invoices')).toEqual([]);
     second.close();
   });
+
+  it('an entity first opened on a database another entity already wrote is still seeded', async () => {
+    const kernel = await loadTestKernel();
+    const name = `pm-${Math.random()}`;
+    const ticket: OrbitalEntity = { name: 'Ticket', persistence: 'persistent', collection: 'tickets', browser: true, fields: [{ name: 'id', type: 'string', required: true }], instances: [{ id: 't-1' }] };
+    const both = () => IndexedDbPersistence.open({ databaseName: name, entityTypes: ['Invoice', 'Ticket'] });
+    const first = await both();
+    const store = await persistedMemory(kernel, first, [{ ...invoice, instances: [{ id: 'i-1' }] }]);
+    expect((await store.list('Invoice')).map((row) => row.id)).toEqual(['i-1']);
+    first.close();
+
+    const second = await both();
+    const later = await persistedMemory(kernel, second, [ticket]);
+    expect((await later.list('Ticket')).map((row) => row.id)).toEqual(['t-1']);
+    second.close();
+  });
+
+  it('control: an entity whose rows a visit wrote and deleted is not seeded again', async () => {
+    const kernel = await loadTestKernel();
+    const name = `pm-${Math.random()}`;
+    const seeded: OrbitalEntity = { ...invoice, instances: [{ id: 'i-1' }] };
+    const first = await open(name);
+    await first.create('Invoice', { id: 'own' });
+    await first.delete('Invoice', 'own');
+    const store = await persistedMemory(kernel, first, [seeded]);
+    expect(await store.list('Invoice')).toEqual([]);
+    first.close();
+  });
 });

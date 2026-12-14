@@ -58,6 +58,8 @@ pub struct TypeScriptBackend {
     pub browser_lazy: Vec<orbital_core_base::shell_protocol::LazyProgram>,
     /// The program's compiled themes sheet (`std-theme-boot`'s THEME_SHEET), which the client's `themes.css` and theme list are written from; a client-writing generate without one is refused.
     pub theme_sheet: Option<orbital_core_base::theme::ThemeSheet>,
+    /// False when the program was compiled with no server (`backendUrl: none`): written into `client.json`.
+    pub server: bool,
 }
 
 impl Default for TypeScriptBackend {
@@ -74,6 +76,7 @@ impl Default for TypeScriptBackend {
             served_schema: None,
             browser_lazy: Vec::new(),
             theme_sheet: None,
+            server: true,
         }
     }
 }
@@ -207,6 +210,7 @@ impl Backend for TypeScriptBackend {
             served_schema: self.served_schema.clone(),
             browser_lazy: self.browser_lazy.clone(),
             theme_sheet: self.theme_sheet.clone(),
+            server: self.server,
         };
 
         // Use the mode-aware backend to generate

@@ -237,7 +237,7 @@ fn two_programs_compile_to_the_same_client_source_and_differ_only_in_their_runti
     object.remove("language");
     assert_eq!(
         manifest,
-        serde_json::json!({ "locale": "ar", "direction": "rtl", "themes": [{ "name": "clay", "displayName": "Clay", "hasLightMode": true, "hasDarkMode": true }], "defaultTheme": "clay", "defaultMode": "dark", "signUp": false })
+        serde_json::json!({ "locale": "ar", "direction": "rtl", "themes": [{ "name": "clay", "displayName": "Clay", "hasLightMode": true, "hasDarkMode": true }], "defaultTheme": "clay", "defaultMode": "dark", "signUp": false, "server": true })
     );
     let css = file(&other, "packages/client/public/themes.css");
     assert!(css.contains("[data-theme=\"clay-light\"]") && css.contains("[data-theme=\"clay-dark\"]"), "{css}");
