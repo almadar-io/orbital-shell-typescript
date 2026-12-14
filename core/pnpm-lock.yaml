@@ -22,11 +22,11 @@ importers:
         specifier: ^19.4.0
         version: 19.4.0
       '@almadar/lolo-ar':
-        specifier: ^2.7.0
-        version: 2.7.0
+        specifier: ^2.8.0
+        version: 2.8.0
       '@almadar/lolo-sl':
-        specifier: ^2.7.0
-        version: 2.7.0
+        specifier: ^2.8.0
+        version: 2.8.0
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.5
@@ -67,12 +67,12 @@ packages:
     resolution: {integrity: sha512-Ykjtn4020lGcTR6K2PMEsTmxMlJ3C2XiY/BUc0C4TSeLtl1sR3CJwmsSbkATWhpPTw/6Sb8o5stvgg8wkbHhHg==}
     engines: {node: '>=22'}
 
-  '@almadar/lolo-ar@2.7.0':
-    resolution: {integrity: sha512-145I0cfR8KWw+JZEoGjZPX3JFqGD/l9uccNTixxLFRcSBUpGN3cRTrW/vv3yrJTwuGAEFKZHFcu0l1KT/7TjRw==}
+  '@almadar/lolo-ar@2.8.0':
+    resolution: {integrity: sha512-uxRy4ViAUYU/W4rWZax5BP8y2/iDhbrqa0D44tHNryKzp1y3ee9LaTuCR7lGlxNL65O39eelfpOVY/abHauA4g==}
     engines: {node: '>=22'}
 
-  '@almadar/lolo-sl@2.7.0':
-    resolution: {integrity: sha512-p2ZBpB5DIOBPPxpb5lfraa2bL//gUSOcyDGSk+iUDQPRWbTDj+TVuh/J9aARjZ6pzQRBCBcnVFtGZkc06sEMqw==}
+  '@almadar/lolo-sl@2.8.0':
+    resolution: {integrity: sha512-ksU82Rv13S7Qx6pn/hlPl9JVDfUsMD9AYoDan+csHxVfHH6QOY5PjQNLVI+ztfrSukcYs7WshTEITeLIAkYMFQ==}
     engines: {node: '>=22'}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -1456,9 +1456,9 @@ snapshots:
 
   '@almadar/kernel@19.4.0': {}
 
-  '@almadar/lolo-ar@2.7.0': {}
+  '@almadar/lolo-ar@2.8.0': {}
 
-  '@almadar/lolo-sl@2.7.0': {}
+  '@almadar/lolo-sl@2.8.0': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
