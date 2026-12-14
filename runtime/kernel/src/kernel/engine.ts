@@ -6,7 +6,7 @@
 import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, orbitalInlineEntities, storesRowsInBrowser, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
 import { decodeEventRequest, decodeEventResponse, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
 
-import { decodeAnswer, decodeWake, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type PendingBackgroundTick } from './decode.js';
+import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ResolveProgressWire, ServerProgressWire } from './wire.js';
 
@@ -343,6 +343,27 @@ export class KernelEngine {
       sink(made);
     }
     return woke;
+  }
+
+  /** One drive of the kernel's clock at monotonic `nowMs`: the `runTick` requests the kernel built for what is due, by orbital, the relayed items, and when to wake next. The host evaluates the requests and decides nothing about what is due; the released completions it names are run here, through the deferred-outcome sink. */
+  driveDue(nowMs: number): KernelDrive {
+    const drive = decodeDriveDue(this.handle.driveDue(nowMs));
+    for (const made of drive.completions) {
+      const sink = this.ports.deferCallOutcome();
+      if (sink === undefined) throw new Error(`driveDue: no sink runs the released completion of ${made.orbital} ${made.request.event}`);
+      sink(made);
+    }
+    return drive;
+  }
+
+  /** Where an inbound delivery stands once the host evaluated what the kernel handed it: the kernel's answer, or how long to wait before driving the clock again. */
+  inboundStep(route: InboundRoute, emitted: readonly { event: string; payload?: EventPayload }[], error: string | undefined, nowMs: number): { answer: InboundAnswer } | { wakeInMs: number } {
+    const step: JsonValue = JSON.parse(this.handle.inboundStep(JSON.stringify({ route, emitted, ...(error !== undefined ? { error } : {}) }), nowMs));
+    if (step !== null && typeof step === 'object' && !Array.isArray(step)) {
+      if (typeof step['wakeInMs'] === 'number') return { wakeInMs: step['wakeInMs'] };
+      if (step['answer'] !== undefined) return { answer: InboundAnswerSchema.parse(step['answer']) };
+    }
+    throw new Error(`inboundStep: the kernel answered neither answer nor wakeInMs: ${JSON.stringify(step)}`);
   }
 
   /** How long after monotonic `nowMs` the host wakes the clock next; `undefined` while nothing is ever due. */

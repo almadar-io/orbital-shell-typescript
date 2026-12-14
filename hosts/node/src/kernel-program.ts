@@ -5,11 +5,10 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import type { KernelMemoryStoreExports, EmittedEvent, EntityRow, EventPayload, InboundAnswer, InboundDelivery, OrbitalSchema, TransitionRejection, UserContext } from '@almadar/core';
+import type { KernelMemoryStoreExports, EmittedEvent, EventRequest, EntityRow, EventPayload, InboundAnswer, InboundDelivery, OrbitalSchema, TransitionRejection, UserContext } from '@almadar/core';
 import { KernelEngine, NativeMemoryPersistenceAdapter, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort } from '@almadar/shell-runtime';
 import { resolveOrbBinary } from '@almadar/core/behavior-package';
 import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
-import { tickEventKey } from '@almadar/core';
 import { installNodeHostPorts } from './host-ports.js';
 import { nativeOsHost } from './os-native.js';
 import { createNodeTokenPost } from './token-post.js';
@@ -135,9 +134,9 @@ export class KernelProgram {
     };
   }
 
-  /** Fire `trait`'s tick `name` once, as a host timer would; the kernel evaluates the tick's guard and effects. */
-  async tick(orbital: string, trait: string, name: string): Promise<ProgramRun> {
-    const response = await this.engine.evaluate(orbital, { event: tickEventKey(name), runTick: { trait, tick: name }, targetTrait: trait }, { orbital });
+  /** Evaluate a `runTick` request the kernel built for a due tick; the kernel evaluates the tick's guard and effects. */
+  private async runDue(orbital: string, request: EventRequest): Promise<ProgramRun> {
+    const response = await this.engine.evaluate(orbital, request, { orbital });
     return {
       success: response.success,
       emits: response.emittedEvents,
@@ -161,16 +160,17 @@ export class KernelProgram {
         { orbital: route.orbital },
       );
       emitted.push(...first.emittedEvents);
-      // The kernel's clock decides when a tick is due and what it runs; this host only sleeps until the instant the kernel names and starts each tick it fires, while the hook's answer has not come and a `[background]` tick that names its trait's state is pending (EXEC-INBOUND, EXEC-TICK-1).
-      while (first.error === undefined && !emitted.some((emit) => emit.event === route.answer) && this.engine.pendingBackgroundTicks().length > 0) {
-        const inMs = this.engine.nextWakeInMs(performance.now());
-        if (inMs === undefined) break;
-        await new Promise<void>((done) => setTimeout(done, inMs));
-        for (const [orbital, ticks] of Object.entries(this.engine.wake(performance.now()).ticks)) {
-          for (const due of ticks) emitted.push(...(await this.tick(orbital, due.trait, due.tick)).emits);
+      // The kernel says whether the hook is answered or when its clock next has a tick due; this host only sleeps until that instant and evaluates the requests the kernel hands back (EXEC-INBOUND, EXEC-TICK-1).
+      let step = this.engine.inboundStep(route, emitted, first.error, performance.now());
+      while ('wakeInMs' in step) {
+        const waitMs = step.wakeInMs;
+        await new Promise<void>((done) => setTimeout(done, waitMs));
+        for (const [orbital, requests] of Object.entries(this.engine.driveDue(performance.now()).requests)) {
+          for (const request of requests) emitted.push(...(await this.runDue(orbital, request)).emits);
         }
+        step = this.engine.inboundStep(route, emitted, first.error, performance.now());
       }
-      return this.engine.inboundAnswer(route, emitted, first.error);
+      return step.answer;
     } catch (failure) {
       return this.engine.dispatchFailed(failure instanceof Error ? failure.message : String(failure));
     }

@@ -16,7 +16,6 @@ import { nativeMemoryPersistence } from './native-memory.js';
 import { persistedMemory, type BrowserDatabase } from './persisted-memory.js';
 import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import { createLocalStoreTransport, localStorePersistence, openLocalKernel } from './local-store-transport.js';
-import { tickEventKey } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 
 /** One browser database per app and viewer locale, so a visitor's records stay in one language. */
@@ -313,20 +312,12 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
     }).finally(() => arm());
   };
 
-  // The kernel's one tick clock decides what is due; the host hands each due tick to the kernel as a `runTick` request.
-  const fire = (tick: { orbitalName: string; traitName: string; tickName: string }): void => {
-    // Fired as a `runTick` request, so the tick runs where every transition runs: the gate, its
-    // effects, and its emits through the dispatch's own fan-out.
-    const request: EventRequest = {
-      event: tickEventKey(tick.tickName),
-      runTick: { trait: tick.traitName, tick: tick.tickName },
-      targetTrait: tick.traitName,
-      tick: tick.tickName,
-    };
-    void local.send(tick.orbitalName, request).then((response) => {
-      if (response.transitioned) for (const listener of listeners) listener(tick.orbitalName, request, response);
+  // The kernel's one tick clock decides what is due and builds each `runTick` request; the host evaluates what it hands back.
+  const fire = (orbitalName: string, request: EventRequest): void => {
+    void local.send(orbitalName, request).then((response) => {
+      if (response.transitioned) for (const listener of listeners) listener(orbitalName, request, response);
     }).catch((error: Error) => {
-      tickLog.error('tick:failed', { orbital: tick.orbitalName, trait: tick.traitName, tick: tick.tickName, error: error.message });
+      tickLog.error('tick:failed', { orbital: orbitalName, trait: request.targetTrait, tick: request.tick, error: error.message });
     }).finally(() => {
       arm();
     });
@@ -343,8 +334,8 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   };
   const wake = (): void => {
     timer = undefined;
-    for (const [orbitalName, ticks] of Object.entries(kernelEngine.wake(performance.now()).ticks)) {
-      for (const due of ticks) fire({ orbitalName, traitName: due.trait, tickName: due.tick });
+    for (const [orbitalName, requests] of Object.entries(kernelEngine.driveDue(performance.now()).requests)) {
+      for (const request of requests) fire(orbitalName, request);
     }
     arm();
   };

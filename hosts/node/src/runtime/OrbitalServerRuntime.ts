@@ -13,7 +13,7 @@ import type { AsyncLocalStorage as BracketAsyncLocalStorage } from "node:async_h
 import { EventBus } from "@almadar/shell-runtime";
 import { eventRouteKey } from "@almadar/shell-runtime";
 import { evaluateOnKernel, kernelRequest } from "@almadar/shell-runtime";
-import { tickEventKey, toPayloadValue } from "@almadar/core";
+import { toPayloadValue } from "@almadar/core";
 import { createLogger } from '@almadar/logger';
 import type { createProgramHandlers as CreateProgramHandlersFn } from "../program/createProgramHandlers.js";
 import { refusalOf } from "./kernelRefusal.js";
@@ -652,9 +652,9 @@ export class OrbitalServerRuntime {
     this.wakeTimer = null;
     const engine = this.kernelEngine;
     if (engine === null) return;
-    const woke = engine.wake(performance.now());
-    for (const [orbital, ticks] of Object.entries(woke.ticks)) {
-      for (const due of ticks) void this.executeTick(orbital, due.trait, due.tick);
+    const woke = engine.driveDue(performance.now());
+    for (const [orbital, requests] of Object.entries(woke.requests)) {
+      for (const request of requests) void this.executeTick(orbital, request);
     }
     for (const item of woke.relayed) this.publishLiveItem({ ...item, target: 'peers' });
     this.armWake();
@@ -671,14 +671,10 @@ export class OrbitalServerRuntime {
   }
 
   /** A tick: the host owns the timer, the kernel decides whether and over which rows it fires. */
-  private async executeTick(orbitalName: string, traitName: string, tickName: string): Promise<void> {
-    const response = await this.processOrbitalEvent(orbitalName, {
-      event: tickEventKey(tickName),
-      runTick: { trait: traitName, tick: tickName },
-      targetTrait: traitName,
-    });
+  private async executeTick(orbitalName: string, request: EventRequest): Promise<void> {
+    const response = await this.processOrbitalEvent(orbitalName, request);
     if (!response.success) {
-      effectLog.error('tick:execute-error', { tick: tickName, error: response.error ?? 'the kernel refused the tick' });
+      effectLog.error('tick:execute-error', { tick: request.tick, error: response.error ?? 'the kernel refused the tick' });
     }
   }
 

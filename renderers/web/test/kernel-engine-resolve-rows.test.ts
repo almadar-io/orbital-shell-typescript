@@ -131,6 +131,8 @@ function scripted(log: string[], service = false): KernelModule {
     pendingBackgroundTicks(): string { return '[]'; }
     declaresTicks(): boolean { return false; }
     wake(): string { return '{"ticks":{},"relayed":[],"nextWakeInMs":null}'; }
+    driveDue(): string { return '{"requests":{},"relayed":[],"completions":[],"nextWakeInMs":null}'; }
+    inboundStep(): string { throw new Error('not used by this test'); }
     nextWakeInMs(): undefined { return undefined; }
     tickPause(): void {}
     tickResume(): void {}

@@ -200,6 +200,10 @@ export interface KernelServerHandle {
   declaresTicks(): boolean;
   /** One wake of the kernel's clock at monotonic `nowMs`, as `Wake` JSON: the ticks due by orbital, the relayed items whose window closed, the deferred calls a reply or a timeout released, and the next wake. */
   wake(nowMs: number): string;
+  /** One drive of the kernel's clock at monotonic `nowMs`, as `DriveDue` JSON: the `runTick` requests due by orbital, the relayed items, the released completions and the next wake. */
+  driveDue(nowMs: number): string;
+  /** Where an inbound delivery stands: `{ route, emitted, error? }` in, `{ answer }` or `{ wakeInMs }` out. */
+  inboundStep(stepJson: string, nowMs: number): string;
   /** How long after monotonic `nowMs` the host wakes the clock next; absent while nothing is ever due. */
   nextWakeInMs(nowMs: number): number | null | undefined;
   tickPause(): void;

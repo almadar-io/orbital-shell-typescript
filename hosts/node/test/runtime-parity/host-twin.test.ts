@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { isJsonObject, tickEventKey, type EventRequest, type EventResponse, type JsonObject, type JsonValue } from '@almadar/core';
+import { isJsonObject, type EventRequest, type EventResponse, type JsonObject, type JsonValue } from '@almadar/core';
 import { InFlightCalls, KernelEngine, NativeMemoryPersistenceAdapter, type KernelHostPorts } from '@almadar/shell-runtime';
 import { loadNativeKernelModule } from '../../src/kernel-loader.js';
 import { resolveProgramFile } from '../../src/kernel-program.js';
@@ -137,9 +137,9 @@ class Played {
         }
         case 'wake': {
           this.now = step.at ?? failStep(step, 'a wake names its instant');
-          const woke = this.engine.wake(this.now);
-          for (const [orbital, ticks] of Object.entries(woke.ticks)) {
-            for (const due of ticks) responses.push(await this.run(orbital, { event: tickEventKey(due.tick), runTick: { trait: due.trait, tick: due.tick }, targetTrait: due.trait }));
+          const woke = this.engine.driveDue(this.now);
+          for (const [orbital, requests] of Object.entries(woke.requests)) {
+            for (const request of requests) responses.push(await this.run(orbital, request));
           }
           break;
         }

@@ -579,6 +579,16 @@ impl Server {
     }
 
     #[napi]
+    pub fn drive_due(&self, now_ms: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().drive_due(now_ms.max(0.0) as u64).map_err(js)
+    }
+
+    #[napi]
+    pub fn inbound_step(&self, step_json: String, now_ms: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().inbound_step(&step_json, now_ms.max(0.0) as u64).map_err(js)
+    }
+
+    #[napi]
     pub fn next_wake_in_ms(&self, now_ms: f64) -> napi::Result<Option<f64>> {
         Ok(self.api.get().map_err(js)?.api().next_wake_in_ms(now_ms.max(0.0) as u64).map(|ms| ms as f64))
     }

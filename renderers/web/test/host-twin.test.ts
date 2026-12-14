@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { installKernelEvaluator, isJsonObject, tickEventKey, type EventRequest, type EventResponse, type JsonObject, type JsonValue, type KernelMemoryStoreExports, type OrbitalSchema } from '@almadar/core';
+import { installKernelEvaluator, isJsonObject, type EventRequest, type EventResponse, type JsonObject, type JsonValue, type KernelMemoryStoreExports, type OrbitalSchema } from '@almadar/core';
 import { readLanguageBundle } from '@almadar/core/language-data';
 import { KernelEngine } from '../src/kernel/engine.js';
 import { InFlightCalls } from '../node_modules/@almadar/shell-runtime/dist/effects/in-flight-calls.js';
@@ -196,9 +196,9 @@ class Played {
         }
         case 'wake': {
           this.now = step.at ?? failStep(step, 'a wake names its instant');
-          const woke = this.engine.wake(this.now);
-          for (const [orbital, ticks] of Object.entries(woke.ticks)) {
-            for (const due of ticks) responses.push(await this.run(orbital, { event: tickEventKey(due.tick), runTick: { trait: due.trait, tick: due.tick }, targetTrait: due.trait }));
+          const woke = this.engine.driveDue(this.now);
+          for (const [orbital, requests] of Object.entries(woke.requests)) {
+            for (const request of requests) responses.push(await this.run(orbital, request));
           }
           break;
         }

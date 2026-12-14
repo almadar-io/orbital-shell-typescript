@@ -46,7 +46,7 @@ import { createLogger } from '@almadar/logger';
 import { recordingTransport, verifierAttached } from '../../lib/verificationRegistry';
 import { createLazyKernelClient } from '../../lib/kernel-client-lazy';
 import type { KernelClient } from '../../lib/kernel-client';
-import type { KernelInstance } from '../../lib/kernel-wire';
+import type { KernelInstance, KernelModule } from '../../lib/kernel-wire';
 import { kernelOrbitals } from '../../lib/kernel-schema';
 import { KernelLoaderMissingError, type KernelEngineValue } from '../../providers/KernelEngineContext';
 import { KernelEngine } from '../../kernel/engine.js';
@@ -146,6 +146,26 @@ export function getTabClientId(): string {
 
 const log = createLogger('almadar:ui:circuit-kernel');
 
+/** The last program text each kernel module opened whole, with its hash once known: the next open of that text names it by the hash. */
+const openedPrograms = new WeakMap<object, { text: string; digest: string | undefined }>();
+
+function openKernel(mod: KernelModule, text: string, clientId: string): KernelInstance {
+  const known = openedPrograms.get(mod);
+  if (known !== undefined && known.text === text && known.digest !== undefined && mod.Kernel.holdsProgram(known.digest)) {
+    try {
+      return mod.Kernel.fromHeld(known.digest, clientId);
+    } catch (err) {
+      if (!String(err).includes('program-not-held')) throw err;
+    }
+  }
+  const bytes = new TextEncoder().encode(text);
+  const kernel = new mod.Kernel(bytes, clientId);
+  const record = { text, digest: undefined as string | undefined };
+  openedPrograms.set(mod, record);
+  setTimeout(() => { record.digest = mod.Kernel.programDigest(bytes); }, 0);
+  return kernel;
+}
+
 const NO_TRAIT_NAMES: ReadonlySet<string> = new Set();
 
 /** The previous orbital set while a new array carries the same content: a host that rebuilds the array each render must not rebuild the circuit. */
@@ -180,9 +200,9 @@ export function useCircuitKernel(
   }, []);
 
   const kernelInstance = useMemo<Promise<KernelInstance>>(() => {
-    const program = (): Uint8Array => new TextEncoder().encode(writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) }));
+    const program = (): string => writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) });
     const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
-      const kernel = new mod.Kernel(program(), getTabClientId());
+      const kernel = openKernel(mod, program(), getTabClientId());
       // A verifier judges each hop's `@ensures` on the entity before and after it; the kernel records them only then.
       if (verifierAttached()) {
         kernel.setRecordEntityAfter(true);

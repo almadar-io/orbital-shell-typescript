@@ -11,7 +11,7 @@ import {
   decodeResolveProgressWire,
   decodeServerProgressWire,
 } from '@almadar/core/kernel-wire';
-import type { EventResponse, JsonValue } from '@almadar/core';
+import type { EventRequest, EventResponse, JsonValue } from '@almadar/core';
 import type { DeferredCallOutcome } from './host.js';
 import type { FiredByOrbital, IoAnswerWire, NextWire, ResolveProgressWire, ServerProgressWire } from './wire.js';
 import type { HeldGpuCompletion, LiveBroadcastItem } from '@almadar/core/kernel-wire';
@@ -79,6 +79,33 @@ export function decodeWake(json: string): KernelWake {
   const next = value['nextWakeInMs'];
   if (next !== null && typeof next !== 'number') throw new Error('wake.nextWakeInMs: the kernel answered a non-number');
   return { ticks: byOrbital, relayed: relayed.map(decodeLiveBroadcastItem), completions: completions.map((item) => decodeOrbitalRequest(item, 'wake.completions')), nextWakeInMs: next ?? undefined };
+}
+
+/** One drive of the kernel's clock (`EmbeddedServer::drive_due`): what the host evaluates, and when to wake next. */
+export interface KernelDrive {
+  requests: Record<string, EventRequest[]>;
+  relayed: LiveBroadcastItem[];
+  completions: DeferredCallOutcome[];
+  nextWakeInMs: number | undefined;
+}
+
+export function decodeDriveDue(json: string): KernelDrive {
+  const value: JsonValue = JSON.parse(json);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('driveDue: the kernel answered a non-object');
+  const requests = value['requests'];
+  if (requests === null || requests === undefined || typeof requests !== 'object' || Array.isArray(requests)) throw new Error('driveDue.requests: the kernel answered a non-object');
+  const byOrbital: Record<string, EventRequest[]> = {};
+  for (const [orbital, list] of Object.entries(requests)) {
+    if (!Array.isArray(list)) throw new Error(`driveDue.requests: the kernel answered a non-list for orbital ${orbital}`);
+    byOrbital[orbital] = list.map((item) => decodeEventRequest(item));
+  }
+  const relayed = value['relayed'];
+  if (!Array.isArray(relayed)) throw new Error('driveDue.relayed: the kernel answered a non-list');
+  const completions = value['completions'];
+  if (!Array.isArray(completions)) throw new Error('driveDue.completions: the kernel answered a non-list');
+  const next = value['nextWakeInMs'];
+  if (next !== null && typeof next !== 'number') throw new Error('driveDue.nextWakeInMs: the kernel answered a non-number');
+  return { requests: byOrbital, relayed: relayed.map(decodeLiveBroadcastItem), completions: completions.map((item) => decodeOrbitalRequest(item, 'driveDue.completions')), nextWakeInMs: next ?? undefined };
 }
 
 /** One `[background]` tick waiting on the state its trait is in. */
