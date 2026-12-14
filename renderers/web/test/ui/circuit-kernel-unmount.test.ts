@@ -9,6 +9,7 @@ import { circuitReady } from '../../src/test-support/circuit';
 import { useCircuitKernel } from '../../src/hooks/circuit/useCircuitKernel';
 import { ENGINES, TEST_TYPE_CONTRACT_VERSION, TEST_STAMP } from '../../src/test-support/kernel-engine';
 import type { KernelEngineValue } from '../../src/providers/KernelEngineContext';
+import { registeredInProcess, replyOf, type LegReply } from '@almadar/shell-runtime/client/EventTransport';
 
 function trait(name: string): OrbitalSchema['orbitals'][number]['traits'][number] {
   return {
@@ -27,10 +28,11 @@ const orbitals: OrbitalSchema['orbitals'] = [
 ];
 
 class RecordingTransport implements EventTransport {
+  post(orbital: string, request: EventRequest): Promise<LegReply> { return replyOf(this.send(orbital, request)); }
   readonly sent: Array<{ orbital: string; request: EventRequest }> = [];
   constructor(private readonly fail = false) {}
   register(): Promise<EventTransportRegisterResult> {
-    return Promise.resolve({ success: true, carriesCircuitState: false });
+    return Promise.resolve({ success: true, answer: registeredInProcess(false) });
   }
   unregister(): Promise<void> {
     return Promise.resolve();

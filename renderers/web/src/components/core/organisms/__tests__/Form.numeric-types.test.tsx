@@ -31,6 +31,28 @@ describe('Form numeric field types', () => {
     expect(input('i32').min).toBe('');
   });
 
+  it('a text field with a max over 200 renders a single-line input, not a textarea', () => {
+    const fields: SchemaField[] = [{ name: 'n', label: 'N', type: 'text', max: 500 }];
+    const { container } = render(
+      <EventBusProvider debug={false}>
+        <Form fields={fields} submitEvent="SAVE" />
+      </EventBusProvider>,
+    );
+    expect(container.querySelector('input[name="n"]')).not.toBeNull();
+    expect(container.querySelector('textarea[name="n"]')).toBeNull();
+  });
+
+  it('control: a textarea field renders a textarea whatever its max', () => {
+    const fields: SchemaField[] = [{ name: 'n', label: 'N', type: 'textarea' }];
+    const { container } = render(
+      <EventBusProvider debug={false}>
+        <Form fields={fields} submitEvent="SAVE" />
+      </EventBusProvider>,
+    );
+    expect(container.querySelector('textarea[name="n"]')).not.toBeNull();
+    expect(container.querySelector('input[name="n"]')).toBeNull();
+  });
+
   it('an integer type steps by whole numbers; control: a float does not', () => {
     expect(input('u32').step).toBe('1');
     expect(input('f64').step).toBe('');

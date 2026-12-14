@@ -54,9 +54,9 @@ describe('isActionShownForRow', () => {
     expect(isActionShownForRow(action, row, { user: bob })).toBe(false);
   });
 
-  it('accepts the grouped-parameter lambda form', () => {
+  it('a grouped-parameter lambda is not the row-lambda contract (`parse_row_lambda`), so it hides', () => {
     const action = act({ event: 'EDIT', when: ['fn', ['row'], ['=', ['object/get', '@row', 'ownerId'], '@user.id']] });
-    expect(isActionShownForRow(action, { ownerId: 'u-alice' }, { user: alice })).toBe(true);
+    expect(isActionShownForRow(action, { ownerId: 'u-alice' }, { user: alice })).toBe(false);
     expect(isActionShownForRow(action, { ownerId: 'u-bob' }, { user: alice })).toBe(false);
   });
 

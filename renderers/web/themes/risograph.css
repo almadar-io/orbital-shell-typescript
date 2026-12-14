@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/risograph.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/risograph.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="risograph-light"] {
@@ -23,7 +23,7 @@
     --color-surface: #f1ecd9;
     --color-border: #2F5BEA;
     --color-input: #2F5BEA;
-    --color-ring: #ff48b0;
+    --color-ring: #c2007a;
     --color-table-header: #f1ecd9;
     --color-table-border: #2F5BEA;
     --color-table-row-hover: #f2ecd8;
@@ -119,6 +119,9 @@
     --font-family-display: "Rubik Mono One", "Space Mono", monospace;
     --font-family-body: var(--font-family);
     --font-family-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/rubikmonoone/RubikMonoOne-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Regular.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Regular.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.02em;
@@ -349,6 +352,9 @@
     --font-family-display: "Rubik Mono One", "Space Mono", monospace;
     --font-family-body: var(--font-family);
     --font-family-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/rubikmonoone/RubikMonoOne-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Regular.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Regular.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.02em;
@@ -447,7 +453,7 @@
     --diagram-fill-opacity: 0.3;
     --diagram-roughness: 0.5;
     --diagram-glow: 0;
-    --diagram-shadow: 2px 2px 0 #0078bf;
+    --diagram-shadow: 2px 2px 0 #2F5BEA;
     --diagram-marker: line;
     --diagram-label-font: mono;
     --diagram-label-size: xs;

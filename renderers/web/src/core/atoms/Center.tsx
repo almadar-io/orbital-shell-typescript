@@ -4,7 +4,7 @@
  * A layout utility that centers its children horizontally and/or vertically.
  */
 import { domPassthrough } from '../lib/domPassthrough';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../lib/cn';
 
@@ -25,7 +25,7 @@ export interface CenterProps extends A11yProps {
   /** Fill available width */
   fullWidth?: boolean;
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
   /** Inline styles */
   style?: React.CSSProperties;
   /** Children elements */

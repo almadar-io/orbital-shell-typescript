@@ -1,7 +1,7 @@
 'use client';
 import { actionTestId } from '@almadar/core';
 import React from "react";
-import type { EventKey, EventEmit, A11yProps, SkeletonSpec, AssetUrl } from "@almadar/core";
+import type { EventKey, EventEmit, A11yProps, SkeletonSpec, AssetUrl, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Button } from '../../../core';
 import { Box } from '../../../core';
@@ -83,7 +83,7 @@ export interface PageHeaderProps extends A11yProps {
   onTabChange?: (value: string) => void;
   /** Custom content in the header */
   children?: React.ReactNode;
-  className?: string;
+  className?: ClassString;
 }
 
 /** Almadar_UX.md §2.1: no more than 2 primary actions visible. */
@@ -218,7 +218,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 data-event={action.event}
                 data-testid={action.event ? actionTestId(action.event) : undefined}
                 variant={action.variant || (idx === 0 ? "primary" : "secondary")}
-                leftIcon={action.icon || undefined}
+                icon={action.icon || undefined}
                 onClick={createActionHandler(action)}
                 isLoading={action.loading || isLoading}
                 disabled={action.disabled}

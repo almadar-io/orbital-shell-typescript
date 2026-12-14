@@ -3,11 +3,9 @@
  *
  * The browser client's circuit state: each trait's state and entity frame as the kernel last reported them.
  *
- * `snapshot`/`restore` are the JS twin of orbital-core's
- * `RuntimeKernel::snapshot_trait`/`restore_trait` (`runtime/kernel.rs`) — the
- * `runtimeOptimistic` rollback point. `subscribe`/`getVersion` let a later
- * React adapter drive `useSyncExternalStore` off this store without the
- * store knowing anything about React.
+ * `subscribe`/`getVersion` let a later React adapter drive
+ * `useSyncExternalStore` off this store without the store knowing anything
+ * about React.
  *
  * @packageDocumentation
  */
@@ -16,18 +14,7 @@ import { StateBook } from './state-book.js';
 import type { EntityRow } from '@almadar/core';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { TraitDefinition } from '@almadar/core';
-import type { RollbackCause, TransitionObserver } from './trait-types.js';
-
-/**
- * A trait instance's state + entity frame at a point in time — the twin of
- * orbital-core's `TraitSnapshot { state, entity }`. `frame` is `undefined`
- * when the trait had no frame row yet (mirrors Rust's `Value::Null` case:
- * restoring must leave the row absent, not invent one).
- */
-export interface TraitSnapshot {
-  state: string;
-  frame: EntityRow | undefined;
-}
+import type { TransitionObserver } from './trait-types.js';
 
 /**
  * What a frame delta did to the store: `applied`; `stale` (its version is behind the one painted: dropped, so an
@@ -51,21 +38,6 @@ export interface CircuitStore {
   applyFrames(delta: FrameDelta): FrameOutcome;
   /** Traits awaiting a server round trip (per-trait subscriptions; see `AwaitingRegistry`). */
   readonly awaiting: AwaitingRegistry;
-  /**
-   * Capture `trait`'s current state + its frame row, for a
-   * `runtimeOptimistic` dispatch's pre-commit rollback point. `frameKey`
-   * defaults to `trait` (the non-`[shared]`-entity case); a caller holding
-   * the trait's `IndexedTrait.frameKey` (the `[shared]` case) passes it
-   * explicitly so the snapshot reads the SAME row the dispatch will write.
-   */
-  snapshot(trait: string, entityId?: string, frameKey?: string): TraitSnapshot;
-  /**
-   * Roll `trait` back to a prior snapshot: state via a reconcile write (no
-   * guard evaluation — `rollbackState`, which reports the hop to the observer), frame via REPLACE (never merge — an
-   * optimistic commit may have added fields since the snapshot that a merge
-   * would keep, the same reasoning as `RuntimeKernel::restore_trait`).
-   */
-  restore(trait: string, entityId: string | undefined, snapshot: TraitSnapshot, frameKey: string | undefined, cause: RollbackCause): void;
   /**
    * Notify subscribers that circuit state changed. Callers (the client
    * role, `client-role.ts`) call this ONCE after a dispatch/fold finishes
@@ -131,25 +103,6 @@ export function createMemoryCircuitStore(
       return 'applied';
     },
     awaiting: new AwaitingRegistry(),
-    snapshot(trait, entityId, frameKey) {
-      const key = frameKey ?? trait;
-      const frame = frames.get(key);
-      return {
-        state: states.getState(trait, entityId)?.currentState ?? '',
-        frame: frame !== undefined ? { ...frame } : undefined,
-      };
-    },
-    restore(trait, entityId, snap, frameKey, cause) {
-      const key = frameKey ?? trait;
-      if (snap.state !== '') {
-        states.rollbackState(trait, snap.state, entityId, cause);
-      }
-      if (snap.frame === undefined) {
-        frames.delete(key);
-      } else {
-        frames.set(key, { ...snap.frame });
-      }
-    },
     notify() {
       version += 1;
       for (const listener of listeners) listener();

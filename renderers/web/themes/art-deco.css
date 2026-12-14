@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/art-deco.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/art-deco.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="art-deco-light"] {
@@ -119,6 +119,8 @@
     --font-family-display: "Limelight", "Poiret One", "Josefin Sans", serif;
     --font-family-body: "Josefin Sans", "Futura", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/limelight/Limelight-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/josefinsans/JosefinSans%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.16em;
@@ -346,6 +348,8 @@
     --font-family-display: "Limelight", "Poiret One", "Josefin Sans", serif;
     --font-family-body: "Josefin Sans", "Futura", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/limelight/Limelight-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/josefinsans/JosefinSans%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.16em;

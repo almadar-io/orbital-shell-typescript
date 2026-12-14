@@ -13,7 +13,7 @@
  */
 
 import React, { useCallback } from "react";
-import type { EventPayload, JsonValue, A11yProps } from "@almadar/core";
+import type { EventPayload, JsonValue, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Box } from '../../../core';
 import { VStack, HStack } from '../../../core';
@@ -66,7 +66,7 @@ export interface RepeatableFormSectionProps extends A11yProps {
   /** Read-only mode */
   readOnly?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Add handler */
   onAdd?: () => void;
   /** Remove handler */

@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/ukiyo-e.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/ukiyo-e.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="ukiyo-e-light"] {
@@ -119,6 +119,7 @@
     --font-family-display: "Zen Antique", "Kaisei Tokumin", serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/zenantique/ZenAntique-Regular.ttf;
     --heading-weight: 400;
     --heading-transform: none;
     --heading-tracking: 0.04em;
@@ -347,6 +348,7 @@
     --font-family-display: "Zen Antique", "Kaisei Tokumin", serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/zenantique/ZenAntique-Regular.ttf;
     --heading-weight: 400;
     --heading-transform: none;
     --heading-tracking: 0.04em;

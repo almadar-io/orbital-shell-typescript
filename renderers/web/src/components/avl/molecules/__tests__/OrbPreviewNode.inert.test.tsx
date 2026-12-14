@@ -32,6 +32,7 @@ function schema(): OrbitalSchema {
         traits: [
           {
             name: 'Clicker',
+            dispatch: 'client',
             linkedEntity: 'Item',
             stateMachine: {
               states: [{ name: 'idle', isInitial: true }, { name: 'done' }],

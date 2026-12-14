@@ -16,7 +16,7 @@ import { ErrorState } from "./ErrorState";
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import type { UiError } from '../../../core';
-import type { A11yProps, EventKey } from "@almadar/core";
+import type { A11yProps, EventKey, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 
 export type MeterVariant = "linear" | "radial" | "segmented";
@@ -62,7 +62,7 @@ export interface MeterProps extends A11yProps {
     /** Error state */
     error?: UiError | null;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 /** Default thresholds using CSS variables */

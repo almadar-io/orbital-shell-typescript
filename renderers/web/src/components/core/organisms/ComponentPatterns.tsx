@@ -12,7 +12,7 @@
 
 import { actionTestId } from '@almadar/core';
 import React from 'react';
-import type { EventKey, EventPayload } from '@almadar/core';
+import type { EventKey, EventPayload, ClassString } from '@almadar/core';
 import type { UiError } from '../../../core';
 import { useEventBus } from '../../../core';
 
@@ -20,7 +20,7 @@ import { useEventBus } from '../../../core';
 import { Button, type ButtonProps } from '../../../core';
 import { Label } from '../../../core';
 import { Typography } from '../../../core';
-import { Alert, type AlertVariant } from '../molecules/Alert';
+import { Alert, type AlertProps, type AlertVariant } from '../molecules/Alert';
 import { FloatingActionButton } from '../molecules/FloatingActionButton';
 import { IconButton } from '../molecules/IconButton';
 
@@ -28,7 +28,7 @@ import { IconButton } from '../molecules/IconButton';
  * Base closed circuit props required by all organism components.
  */
 interface ClosedCircuitProps {
-  className?: string;
+  className?: ClassString;
   isLoading?: boolean;
   error?: UiError | null;
   entity?: string;
@@ -136,7 +136,7 @@ export interface LinkPatternProps extends ClosedCircuitProps {
    *  @payloadFor action
    */
   actionPayload?: EventPayload;
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -193,7 +193,7 @@ export interface TextPatternProps extends ClosedCircuitProps {
   weight?: 'normal' | 'medium' | 'semibold' | 'bold';
   color?: string;
   align?: 'left' | 'center' | 'right';
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -232,7 +232,7 @@ export interface LabelPatternProps extends ClosedCircuitProps {
   text: string;
   htmlFor?: string;
   required?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -257,13 +257,13 @@ LabelPattern.displayName = 'LabelPattern';
 // Feedback Components
 // ============================================================================
 
-export interface AlertPatternProps extends ClosedCircuitProps {
+export interface AlertPatternProps extends ClosedCircuitProps, Pick<AlertProps, 'children' | 'actions' | 'icon' | 'dismissEvent'> {
   message: string;
   title?: string;
   variant?: AlertVariant;
   dismissible?: boolean;
   onDismiss?: string;
-  className?: string;
+  className?: ClassString;
 }
 
 /**
@@ -276,6 +276,10 @@ export function AlertPattern({
   dismissible = false,
   onDismiss,
   className,
+  children,
+  actions,
+  icon,
+  dismissEvent,
 }: AlertPatternProps): React.ReactElement {
   const { emit } = useEventBus();
 
@@ -293,7 +297,12 @@ export function AlertPattern({
       dismissible={dismissible}
       onDismiss={dismissible ? handleDismiss : undefined}
       className={className}
-    />
+      actions={actions}
+      icon={icon}
+      dismissEvent={dismissEvent}
+    >
+      {children}
+    </Alert>
   );
 }
 
@@ -315,7 +324,7 @@ export interface FloatButtonPatternProps extends ClosedCircuitProps {
   onClick?: string;
   position?: 'bottom-right' | 'bottom-left' | 'bottom-center';
   variant?: 'primary' | 'secondary';
-  className?: string;
+  className?: ClassString;
 }
 
 /**

@@ -3,7 +3,7 @@ import { Box } from '../../../core';
 import { Icon, type IconInput } from '../../../core';
 import { cn } from '../../../core';
 import { GameIcon } from '../../../core';
-import type { Asset } from '@almadar/core';
+import type { Asset, ClassString } from '@almadar/core';
 
 export interface StateStyle {
     icon: IconInput;
@@ -44,7 +44,7 @@ export interface StateIndicatorProps {
     /** Custom state styles to extend/override defaults */
     stateStyles?: Record<string, StateStyle>;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 const DEFAULT_STATE_STYLES: Record<StateIndicatorState, StateStyle> = {

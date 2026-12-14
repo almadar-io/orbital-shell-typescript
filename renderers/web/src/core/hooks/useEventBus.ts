@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useContext } from 'react';
 import { EventBusContext } from '../providers/EventBusProvider';
 import { useTraitScopeChain } from '../providers/TraitScopeProvider';
+import { markGuestEmit } from '../lib/guestEmit';
 import type {
   BusEvent,
   BusEventSource,
@@ -268,7 +269,9 @@ export function useEventBus(): EventBusContextType {
           }
           // One physical emit: every key carries the same `source` object, the
           // identity ingress uses to deliver it to a host trait at most once.
-          const physical = keys.size > 1 ? (source ?? {}) : source;
+          const painter = chain[0].guest === true ? chain[0].trait : undefined;
+          const physical = keys.size > 1 || painter !== undefined ? (source ?? {}) : source;
+          if (painter !== undefined && physical !== undefined) markGuestEmit(physical, painter);
           for (const key of keys) baseBus.emit(key, payload, physical);
           return;
         }

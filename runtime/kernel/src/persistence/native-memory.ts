@@ -34,8 +34,9 @@ export class NativeMemoryPersistenceAdapter implements PersistenceAdapter {
     return EntityRowSchema.nullable().parse(JSON.parse(this.store.getById(entityType, id)));
   }
 
-  async list(entityType: string): Promise<EntityRow[]> {
-    return EntityRowSchema.array().parse(JSON.parse(this.store.list(entityType)));
+  async list(entityType: string, limit?: number): Promise<EntityRow[]> {
+    const rows = EntityRowSchema.array().parse(JSON.parse(this.store.list(entityType)));
+    return limit === undefined ? rows : rows.slice(0, limit);
   }
 
   // The kernel's plain create merges a supplied existing id; writeWhere exposes strict create and replacement upsert.

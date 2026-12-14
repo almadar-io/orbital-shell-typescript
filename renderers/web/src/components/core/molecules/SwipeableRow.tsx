@@ -8,7 +8,7 @@
  * Uses useSwipeGesture for gesture detection and useEventBus for event emission.
  */
 import React, { useCallback, useRef, useState } from 'react';
-import type { EntityRow, EventKey, EventPayload, A11yProps } from "@almadar/core";
+import type { EntityRow, EventKey, EventPayload, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useRowActions } from '../../../hooks/useRowActions';
@@ -39,7 +39,7 @@ export interface SwipeableRowProps extends A11yProps {
   threshold?: number;
   children: React.ReactNode;
   itemData?: EntityRow;
-  className?: string;
+  className?: ClassString;
 }
 
 type RevealState = 'closed' | 'left' | 'right';

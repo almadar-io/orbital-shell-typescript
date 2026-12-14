@@ -1,6 +1,6 @@
 'use client';
 import * as React from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { domPassthrough } from "../lib/domPassthrough";
 import { useEventBus } from "../hooks/useEventBus";
@@ -47,7 +47,7 @@ export interface VideoEmbedProps extends A11yProps {
   /** Event fired when the YouTube player cannot load or play the video; the payload carries the message and the player's error code. A plain URL never fires it: a browser reports no load failure for a page frame */
   errorEvent?: EventEmit<VideoErrorPayload>;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 interface YouTubePlayer {

@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { useEventBus } from "../hooks/useEventBus";
 import { domPassthrough } from "../lib/domPassthrough";
@@ -21,7 +21,7 @@ export interface RadioProps extends Omit<
   "type" | "size" | keyof A11yProps
 >, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Radio options (string array or SelectOption array) */
   options?: string[];
   /** Current selected value */

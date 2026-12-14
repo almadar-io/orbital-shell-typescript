@@ -20,7 +20,7 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import type { A11yProps, Asset, EventEmit } from '@almadar/core';
+import type { A11yProps, Asset, EventEmit, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
@@ -77,7 +77,7 @@ export interface TraitSlotProps extends Omit<React.AriaAttributes, keyof A11yPro
     /** Optional tooltip frame image asset */
     tooltipFrameUrl?: Asset;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
     /** Loading state */
     isLoading?: boolean;
     /** Error state */

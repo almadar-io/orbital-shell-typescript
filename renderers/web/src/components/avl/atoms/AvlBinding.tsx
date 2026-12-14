@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlBindingProps {
   x1: number;
@@ -10,7 +11,7 @@ export interface AvlBindingProps {
   label?: string;
   color?: string;
   opacity?: number;
-  className?: string;
+  className?: ClassString;
 }
 
 export const AvlBinding: React.FC<AvlBindingProps> = ({

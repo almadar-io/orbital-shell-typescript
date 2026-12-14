@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { SExpr } from '@almadar/core';
 import type { JsonObject } from '@almadar/core';
 import { traced } from '../../../../../test/ui/helpers/traced';
 import { AvlCircuit } from '../AvlCircuit';
+
+// jsdom measures no layout; a scroller is a tab stop only while its content overflows (useScrollRegionStop), so these tests state an overflowing box.
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: () => 300 });
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 100 });
+});
+afterAll(() => {
+  delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+  delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+});
 
 const GUARD: SExpr = ['and', ['>', '@entity.qty', 0], ['=', '@entity.role', 'admin']];
 const run = (expr: SExpr, entity: JsonObject = {}) => traced(expr, { entity }).trace;

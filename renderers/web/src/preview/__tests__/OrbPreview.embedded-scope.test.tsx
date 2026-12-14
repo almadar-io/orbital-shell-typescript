@@ -32,8 +32,8 @@ const schema: OrbitalSchema = {
     name: 'Lab',
     entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
     traits: [
-      { name: 'Host', linkedEntity: 'Item', stateMachine: { states: idle, events: [], transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [embedChild] }] } },
-      { name: 'Child', linkedEntity: 'Item', stateMachine: { states: idle, events: [], transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [childButton] }, { from: 'idle', to: 'idle', event: 'GO', effects: [childHeard] }] } },
+      { name: 'Host', linkedEntity: 'Item', dispatch: 'client', stateMachine: { states: idle, events: [], transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [embedChild] }] } },
+      { name: 'Child', linkedEntity: 'Item', dispatch: 'client', stateMachine: { states: idle, events: [], transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [childButton] }, { from: 'idle', to: 'idle', event: 'GO', effects: [childHeard] }] } },
     ],
     pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Host' }, { ref: 'Child' }] }],
   }],

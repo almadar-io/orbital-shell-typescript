@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useTranslate } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlSlotMapSlot {
   name: string;
@@ -16,7 +17,7 @@ export interface AvlSlotMapProps {
   slots: AvlSlotMapSlot[];
   pageWidth?: number;
   pageHeight?: number;
-  className?: string;
+  className?: ClassString;
   color?: string;
   animated?: boolean;
 }

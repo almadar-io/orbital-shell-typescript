@@ -16,6 +16,7 @@ function fakeAuth(calls: string[]): BrowserAuth {
     signInWithGoogle: refuse,
     googleCredential: refuse,
     googleDeviceCredential: refuse,
+    offersGoogle: false,
     sendSignInLinkToEmail: refuse,
     isSignInWithEmailLink: () => false,
     signInWithEmailLink: refuse,

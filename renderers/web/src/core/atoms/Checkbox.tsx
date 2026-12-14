@@ -1,5 +1,5 @@
 import React from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { useEventBus } from "../hooks/useEventBus";
 import { Typography } from "./Typography";
@@ -16,7 +16,7 @@ export interface CheckboxProps extends Omit<
   "type" | "onChange" | keyof A11yProps
 >, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Whether the checkbox is checked */
   checked?: boolean;
   /** Default checked state (uncontrolled) */

@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/memphis.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/memphis.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="memphis-light"] {
@@ -119,6 +119,8 @@
     --font-family-display: "Bungee", "Lilita One", "Rubik", sans-serif;
     --font-family-body: "Rubik", "Helvetica Neue", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/bungee/Bungee-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/rubik/Rubik%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.03em;
@@ -344,6 +346,8 @@
     --font-family-display: "Bungee", "Lilita One", "Rubik", sans-serif;
     --font-family-body: "Rubik", "Helvetica Neue", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/bungee/Bungee-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/rubik/Rubik%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.03em;

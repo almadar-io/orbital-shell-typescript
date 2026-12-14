@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useRef, useState } from "react";
-import type { A11yProps, EventEmit, EntityRow, EntityWith } from "@almadar/core";
+import type { A11yProps, EventEmit, EntityRow, EntityWith, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
@@ -40,7 +40,7 @@ export interface PositionedCanvasProps extends A11yProps {
     onMove?: (id: string, x: number, y: number) => void;
     selectEvent?: EventEmit<{ id: string | null }>;
     moveEvent?: EventEmit<{ id: string; x: number; y: number }>;
-    className?: string;
+    className?: ClassString;
 }
 
 interface DragState {

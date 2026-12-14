@@ -14,7 +14,7 @@ import { cn } from '../../../core';
 import { Box } from '../../../core';
 import { useTranslate } from '../../../core';
 import { useContentSurface } from '../../../core';
-import type { SurfaceMode } from '@almadar/core';
+import type { SurfaceMode, ClassString } from '@almadar/core';
 import type { A11yProps } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { pressableProps } from '../../../core';
@@ -55,7 +55,7 @@ export interface GraphViewProps extends Omit<React.AriaAttributes, keyof A11yPro
   /** Content surface: `auto` paints the theme's surface behind this block unless it already sits on one (a card, dialog or another block); `none` opts out. */
   surface?: SurfaceMode;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Show node labels (default true) */
   showLabels?: boolean;
   /** Auto zoom-to-fit after layout settles (default true) */

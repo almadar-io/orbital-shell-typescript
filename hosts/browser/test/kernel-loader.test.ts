@@ -10,7 +10,7 @@ const compiled = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0
 function stubWasm(log: string[], language = '{"bundle":1}') {
   vi.stubGlobal('fetch', async (url: string) => {
     log.push(`fetch ${url}`);
-    return new Response(url.endsWith('.wasm') ? 'wasm-bytes' : language);
+    return new Response(url.endsWith('.wasm') ? 'wasm-bytes' : language, url.endsWith('.wasm') ? { headers: { 'content-type': 'application/wasm' } } : undefined);
   });
   vi.spyOn(WebAssembly, 'compileStreaming').mockImplementation(async (source) => {
     const response = await source;

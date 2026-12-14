@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Box } from '../../../core';
 import { cn } from '../../../core';
-import type { A11yProps, EventEmit } from '@almadar/core';
+import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { AvlStateMachine } from '../../avl/molecules/AvlStateMachine';
 import type { TraitLevelData } from '../../../lib/avl-schema-parser';
@@ -43,7 +43,7 @@ export interface StateGraphProps extends Omit<React.AriaAttributes, keyof A11yPr
     height?: number;
     /** Emits UI:{nodeClickEvent} with { stateId } when a node is clicked. */
     nodeClickEvent?: EventEmit<{ stateId: string }>;
-    className?: string;
+    className?: ClassString;
 }
 
 export function StateGraph({

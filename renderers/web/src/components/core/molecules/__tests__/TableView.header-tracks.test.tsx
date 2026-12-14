@@ -40,4 +40,12 @@ describe('TableView header/body track parity', () => {
     expect(headers.map((h) => h.textContent)).toEqual(['Task', 'Owner', 'Days']);
     for (const h of headers) expect(h.querySelector('.text-xs')).not.toBeNull();
   });
+
+  it('the sticky header paints an opaque surface under its tint', () => {
+    renderWithProvider(<TableView itemClickEvent="ROW_OPENED" entity={rows} columns={columns} />);
+    const headerRow = screen.getAllByRole('columnheader')[0].parentElement as HTMLElement;
+    expect(headerRow.className).toContain('sticky');
+    expect(headerRow.className).toContain('bg-[color:var(--color-card)]');
+    expect(headerRow.className).not.toMatch(/(^|\s)bg-\[var\(--color-surface-subtle\)\]/);
+  });
 });

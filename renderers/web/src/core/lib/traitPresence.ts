@@ -42,15 +42,20 @@ export function createTraitPresence(): TraitPresence {
   const intersecting = new Map<Element, boolean>();
   const outputs = new Map<string, Set<Element>>();
   let observer: IntersectionObserver | null = null;
+  const notify = (): void => { listeners.forEach((l) => l()); };
 
   const io = (): IntersectionObserver | null => {
     if (observer !== null || typeof IntersectionObserver === 'undefined') return observer;
     observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) intersecting.set(entry.target, entry.isIntersecting);
+      let moved = false;
+      for (const entry of entries) {
+        if (intersecting.get(entry.target) !== entry.isIntersecting) moved = true;
+        intersecting.set(entry.target, entry.isIntersecting);
+      }
+      if (moved) notify();
     }, { rootMargin: NEAR_VIEWPORT });
     return observer;
   };
-  const notify = (): void => { listeners.forEach((l) => l()); };
 
   return {
     watch(traits) {
@@ -76,14 +81,18 @@ export function createTraitPresence(): TraitPresence {
       outputs.set(trait, all);
       const sync = (): void => {
         const next = new Set(boxesOf(wrapper));
+        let changed = false;
         for (const el of own) {
           if (next.has(el)) continue;
+          changed = true;
           own.delete(el); all.delete(el); intersecting.delete(el); io()?.unobserve(el);
         }
         for (const el of next) {
           if (own.has(el)) continue;
+          changed = true;
           own.add(el); all.add(el); io()?.observe(el);
         }
+        if (changed) notify();
       };
       sync();
       const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(sync);
@@ -93,6 +102,7 @@ export function createTraitPresence(): TraitPresence {
         for (const el of own) { all.delete(el); intersecting.delete(el); io()?.unobserve(el); }
         own.clear();
         if (all.size === 0) outputs.delete(trait);
+        notify();
       };
     },
     state(traits) {

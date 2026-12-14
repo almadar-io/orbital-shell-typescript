@@ -14,8 +14,9 @@
  * DocumentViewer and `<svg>` in JazariStateMachine/StateMachineView.
  */
 
-import type { A11yProps, EventEmit } from '@almadar/core';
+import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useScrollRegionStop } from '../../../../hooks/useScrollRegionStop';
 import ReactMarkdown, { defaultUrlTransform, type Components, type UrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -109,6 +110,7 @@ function edgeMask(left: boolean, right: boolean): string | undefined {
 function EdgeTable({ children, ...props }: React.ComponentPropsWithoutRef<'table'>) {
   const { t } = useTranslate();
   const boxRef = React.useRef<HTMLDivElement | null>(null);
+  const boxStop = useScrollRegionStop(boxRef);
   const [more, setMore] = React.useState({ start: false, end: false });
   const measure = React.useCallback(() => {
     const box = boxRef.current;
@@ -133,7 +135,7 @@ function EdgeTable({ children, ...props }: React.ComponentPropsWithoutRef<'table
       ref={boxRef}
       className="overflow-x-auto my-4"
       role="group"
-      tabIndex={0}
+      tabIndex={boxStop}
       aria-label={t('aria.table')}
       onScroll={measure}
       data-more-start={more.start ? 'true' : undefined}
@@ -228,7 +230,7 @@ export interface MarkdownContentProps extends A11yProps {
   /** Event emitted when a highlighted passage is clicked (as `UI:<annotationEvent>`) */
   annotationEvent?: EventEmit<{ annotationId?: string }>;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const MarkdownContent = React.memo<MarkdownContentProps>(

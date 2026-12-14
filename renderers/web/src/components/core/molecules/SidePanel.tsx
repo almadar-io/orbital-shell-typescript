@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 import { Aside } from '../../../core';
 import { Box } from '../../../core';
 import { Button } from '../../../core';
@@ -66,7 +66,7 @@ export interface SidePanelProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /** Declarative close event — emits UI:{closeEvent} via eventBus when panel should close */
   closeEvent?: EventEmit<Record<string, never>>;

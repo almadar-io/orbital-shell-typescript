@@ -4,12 +4,13 @@ import React from 'react';
 import { AvlOrbital } from '../atoms/AvlOrbital';
 import { AvlEntity } from '../atoms/AvlEntity';
 import { AvlEffect } from '../atoms/AvlEffect';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlEmitListenProps {
   emitter: { name: string; fields?: number };
   listener: { name: string; fields?: number };
   eventName?: string;
-  className?: string;
+  className?: ClassString;
   color?: string;
   animated?: boolean;
 }

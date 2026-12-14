@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import type { EventKey, EventEmit, A11yProps } from "@almadar/core";
+import type { EventKey, EventEmit, A11yProps, ClassString } from "@almadar/core";
 import { Icon } from '../../../core';
 import type { IconInput } from '../../../core';
 import { Typography } from '../../../core';
@@ -90,7 +90,7 @@ export interface BreadcrumbProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 }
 
 export const Breadcrumb: React.FC<BreadcrumbProps> = ({

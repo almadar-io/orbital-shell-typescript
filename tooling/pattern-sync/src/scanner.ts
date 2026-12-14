@@ -316,7 +316,7 @@ export function scanTypeSourceFiles(): ScannedFile[] {
     // `EventEmit<ItemActionPayload>` is the correct, non-duplicating way to
     // declare a bus payload, but the alias lived outside every scan root, so
     // `serializePayloadSchema` could not resolve it and fell through to the
-    // opaque `_payload` — i.e. doing the right thing produced a worse schema
+    // open payload — i.e. doing the right thing produced a worse schema
     // than inlining the shape. One FILE, not the directory: `patterns/` also
     // holds the generated `pattern-types.ts` and the registry types, none of
     // which should reach the interface registry.

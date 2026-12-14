@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EventPayload } from '@almadar/core';
 import { answerHostAsk, registerHostSignOut, webHostActions } from '../host-actions';
 import { answerAudioAsk } from '../audio-out';
@@ -22,6 +22,41 @@ describe('web host actions', () => {
     expect(webHostActions.signOut).toBe(second);
     offSecond();
   });
+
+  it('answers OpenExternalUrl by whether a window opened, with the opener cut', async () => {
+    const child: Window = Object.create(window);
+    Object.defineProperty(child, 'opener', { value: window, writable: true });
+    const open = vi.spyOn(window, 'open').mockReturnValueOnce(child).mockReturnValueOnce(null);
+    const ask = webHostActions.contracts?.['OpenExternalUrl'];
+    expect(await ask?.({ url: 'https://x.test' })).toEqual({ opened: true });
+    expect(child.opener).toBeNull();
+    expect(await ask?.({ url: 'https://x.test' })).toEqual({ opened: false });
+    open.mockRestore();
+  });
+});
+
+describe('a finished host ask is reported to the client kernel, which alone decides what it means', () => {
+  it('reports a completed auth/sign-out as succeeded, after the installed sign-out ran', async () => {
+    const order: string[] = [];
+    const off = registerHostSignOut(() => { order.push('signed-out'); });
+    await answerHostAsk('auth/sign-out', [], undefined, undefined, undefined, (op, succeeded) => { order.push(`${op}:${succeeded}`); });
+    off();
+    expect(order).toEqual(['signed-out', 'auth/sign-out:true']);
+  });
+
+  it('control: a sign-out that throws is reported as not succeeded', async () => {
+    const reports: Array<[string, boolean]> = [];
+    const off = registerHostSignOut(() => { throw new Error('provider down'); });
+    await answerHostAsk('auth/sign-out', [], undefined, undefined, undefined, (op, succeeded) => { reports.push([op, succeeded]); });
+    off();
+    expect(reports).toEqual([['auth/sign-out', false]]);
+  });
+
+  it('control: a host with no sign-out installed reports not succeeded', async () => {
+    const reports: Array<[string, boolean]> = [];
+    await answerHostAsk('auth/sign-out', [], undefined, undefined, undefined, (op, succeeded) => { reports.push([op, succeeded]); });
+    expect(reports).toEqual([['auth/sign-out', false]]);
+  });
 });
 
 describe('os/audio-in on the web host: a microphone stream keyed by its call, answered on its success or failure route', () => {
@@ -32,6 +67,14 @@ describe('os/audio-in on the web host: a microphone stream keyed by its call, an
     const dispatch = async (_trait: string, event: string, payload: EventPayload): Promise<void> => { seen.push({ event, payload }); };
     await answerHostAsk('os/audio-in', [], { trait: 'Mic', success: 'MIC_OPEN', failure: 'MIC_FAILED' }, dispatch);
     expect(seen).toEqual([{ event: 'MIC_FAILED', payload: { error: 'os/audio-in streams only with a key, an onMessage route and a dispatch', kind: 'invalid' } }]);
+  });
+
+  it('answers invalid when the ask omits sampleRate and channels, and opens nothing', async () => {
+    const seen: { event: string; payload: EventPayload }[] = [];
+    const dispatch = async (_trait: string, event: string, payload: EventPayload): Promise<void> => { seen.push({ event, payload }); };
+    await answerHostAsk('os/audio-in', [{}], { trait: 'Mic', key: 'mic-bare', success: 'MIC_OPEN', failure: 'MIC_FAILED', onMessage: 'MIC_FRAME' }, dispatch);
+    await settle();
+    expect(seen).toEqual([{ event: 'MIC_FAILED', payload: { error: 'os/audio-in needs numeric sampleRate and channels', kind: 'invalid', key: 'mic-bare' } }]);
   });
 
   it('answers unavailable, under its key, where the host has no microphone input', async () => {

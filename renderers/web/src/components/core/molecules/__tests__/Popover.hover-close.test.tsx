@@ -19,10 +19,24 @@ function Harness() {
   );
 }
 
+// jsdom has no PointerEvent, so a pointerdown carries no pointerType and reads as a touch tap.
+if (typeof PointerEvent === 'undefined') {
+  class PointerEventStub extends MouseEvent {
+    readonly pointerId: number;
+    readonly pointerType: string;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+      this.pointerType = init.pointerType ?? '';
+    }
+  }
+  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, value: PointerEventStub });
+}
+
 it('a controlled hover popover closed on pointerdown unmounts', async () => {
   render(<Harness />);
   fireEvent.mouseEnter(screen.getByTestId('body'));
   expect(await screen.findByTestId('live-preview')).toBeTruthy();
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Use' }));
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Use' }), { pointerType: 'mouse' });
   await waitFor(() => expect(screen.queryByTestId('live-preview')).toBeNull(), { timeout: 2000 });
 });

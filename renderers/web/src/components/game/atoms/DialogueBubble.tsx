@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -33,7 +33,7 @@ export interface DialogueBubbleProps extends Omit<React.AriaAttributes, keyof A1
    */
   revealedChars?: number;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export function DialogueBubble({

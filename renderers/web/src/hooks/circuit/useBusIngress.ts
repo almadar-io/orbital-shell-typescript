@@ -20,7 +20,7 @@ import type { BusEventSource, EmittedEvent, EventPayload } from '@almadar/core';
 import type { CircuitSurface } from '../../lib/circuit-surface';
 import { createLogger } from '@almadar/logger';
 import type { EventBusContextType } from '../../core';
-import { beginPending, endPending } from '../../core';
+import { beginPending, endPending, guestPainterOf } from '../../core';
 import type { TraitSurface } from '@almadar/core/kernel-wire';
 
 const log = createLogger('almadar:ui:circuit:bus-ingress');
@@ -49,7 +49,6 @@ export function useBusIngress(
     const unsubscribes: Array<() => void> = [];
     const subscribedQualified = new Set<string>();
     const subscribedBare = new Set<string>();
-    const painters = new WeakMap<BusEventSource, string>();
 
     // A republished echo from any trait of THIS app — on this page or off it — was already delivered by the kernel
     // that ran it; only a foreign host's echo may still arrive by name.
@@ -58,7 +57,7 @@ export function useBusIngress(
       source.trait !== undefined &&
       (traitIndex.byName.has(source.trait) || appTraitNames.has(source.trait));
 
-    const raisedByGuest = (source: BusEventSource | undefined): boolean => source !== undefined && painters.has(source);
+    const raisedByGuest = (source: BusEventSource | undefined): boolean => guestPainterOf(source) !== undefined;
 
     const withPending = (source: BusEventSource | undefined, run: () => Promise<void>, failed: Record<string, string>): void => {
       // The firing control's busy state spans this dispatch (lib/pendingDispatch).
@@ -123,7 +122,7 @@ export function useBusIngress(
       }
     }
 
-    // A trait that paints a guest-view hears every event raised in its scope. A guest paint is scoped to the guest trait
+    // A trait that paints a guest-view hears every event raised in its scope. A guest paint is scoped (`guest` on its TraitScope) to the guest trait
     // that drew it, so one click fans out innermost-first: the painter's key, then the opener's. The opener is
     // dispatched `<Painter>.<EVENT>` and the kernel delivers it to the guest that painted it (G-CROSS-400). An emit a guest raised reaches no host trait by its own event name.
     const guestScopes = new Map<string, string>();
@@ -135,16 +134,11 @@ export function useBusIngress(
         if (deliveredHere(event.source)) return;
         for (const [scope, traitName] of guestScopes) {
           if (!event.type.startsWith(scope)) continue;
-          const painter = event.source === undefined ? undefined : painters.get(event.source);
+          const painter = guestPainterOf(event.source);
           if (painter === undefined) return;
           log.debug('guest-scope:fire', { key: event.type, painter });
           dispatch(traitName, `${painter}.${event.type.slice(scope.length)}`, event.payload, event.source);
           return;
-        }
-        if (subscribedQualified.has(event.type)) return;
-        const [orbital, trait, key] = event.type.startsWith('UI:') ? event.type.slice(3).split('.') : [];
-        if (event.source !== undefined && orbital !== undefined && trait !== undefined && key !== undefined && !appTraitNames.has(trait) && !painters.has(event.source)) {
-          painters.set(event.source, trait);
         }
       }));
     }

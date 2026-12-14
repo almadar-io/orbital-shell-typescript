@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { getVocabulary } from '@almadar/core/i18n';
+import { readLanguageBundle } from '@almadar/core/language-data';
 import { installKernelEvaluator, type KernelEvaluatorExports } from '@almadar/core';
 import { installNativeLanguages, translateLolo, translateOrb, multilingualWords, multilingualOrbKeys, stdOperatorTables } from '../i18n.js';
 import { classifyLoloToken, registerLoloLanguage } from '../lolo/prism-lolo.js';
@@ -21,12 +22,14 @@ import { classifyOrbToken, registerOrbLanguage } from '../prism-orb.js';
 
 interface WasmGlue extends KernelEvaluatorExports {
   initSync(input: { module: Buffer }): void;
+  installLanguage(bundleJson: string): void;
 }
 
 beforeAll(async () => {
   const resolveInstalled = createRequire(import.meta.url).resolve;
   const glue: WasmGlue = await import(/* @vite-ignore */ pathToFileURL(resolveInstalled('@almadar/kernel')).href);
   glue.initSync({ module: readFileSync(resolveInstalled('@almadar/kernel/kernel.wasm')) });
+  glue.installLanguage(JSON.stringify(readLanguageBundle(process.cwd())));
   installKernelEvaluator(glue);
   installNativeLanguages();
 });

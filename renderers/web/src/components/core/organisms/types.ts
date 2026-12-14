@@ -8,7 +8,7 @@
  * This is the ONE allowed exception — documented here.
  */
 
-import type { EntityRow, FieldValue } from '@almadar/core';
+import type { EntityRow, FieldValue, ClassString } from '@almadar/core';
 import type { UiError } from '../../../core';
 
 export type { UiError };
@@ -63,7 +63,7 @@ export interface SelectPayload {
  */
 export interface DisplayStateProps {
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */

@@ -13,7 +13,7 @@
  */
 
 import React, { useState, useCallback } from "react";
-import type { A11yProps, EventKey, AssetUrl } from "@almadar/core";
+import type { A11yProps, EventKey, AssetUrl, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Typography, Button, Badge, Icon, Box } from '../../../core';
 import { VStack, HStack } from '../../../core';
@@ -86,7 +86,7 @@ export interface DocumentViewerProps extends A11yProps {
     /** Error state */
     error?: UiError | null;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 export const DocumentViewer: React.FC<DocumentViewerProps> = ({

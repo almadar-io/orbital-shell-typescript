@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseClientManifest, parseOrbitalSchema, type OrbitalSchema } from '@almadar/core';
+import { parseClientManifest, parseOrbitalSchema, type EntityRow, type OrbitalSchema } from '@almadar/core';
 import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 
 const lowered = new Map<string, OrbitalSchema>();
@@ -72,4 +72,20 @@ export function clientProgram(source: string, files: Readonly<Record<string, str
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** The rows a browser-stored entity starts with, written into the lowered program: the browser store seeds an empty database from them on a first visit, as it does for a program that declares `instances`. `byLocale` fills the locale blocks. */
+export function withInstances(schema: OrbitalSchema, entityName: string, rows: EntityRow[], byLocale: Readonly<Record<string, EntityRow[]>> = {}): OrbitalSchema {
+  let found = false;
+  for (const orbital of schema.orbitals) {
+    if (typeof orbital === 'string') continue;
+    for (const entity of [orbital.entity, ...(orbital.auxiliaryEntities ?? [])]) {
+      if (entity === undefined || typeof entity === 'string' || 'extends' in entity || entity.name !== entityName) continue;
+      entity.instances = rows;
+      if (Object.keys(byLocale).length > 0) entity.localeInstances = { ...byLocale };
+      found = true;
+    }
+  }
+  if (!found) throw new Error(`withInstances: the program has no entity ${entityName}`);
+  return schema;
 }

@@ -1,80 +1,49 @@
 'use client';
 /**
- * NavStackProvider — the orbital-scoped client-session navigation stack.
- *
- * One provider instance per app host. Both execution paths mount it:
- * - Runtime path: OrbPreview supplies `currentPath` + `navigate` explicitly.
- * - Compiled path: the emitted App.tsx mounts `NavStackRouterBridge`, which
- *   reads react-router's location/navigate and renders this provider.
- *
- * Pure stack semantics live in lib/navStack.ts (one owner for both paths).
- * State persists to sessionStorage (per-tab) so a compiled app's full page
- * reload keeps the trail; every storage access is guarded with an in-memory
- * fallback.
+ * NavStackProvider: a view of the trail the kernel keeps (EXEC-NAV-1). The host hands it the open page's trail, root
+ * first, and the doors back into the kernel: a navigation, the `navigate-back` step, the open page's label and the app
+ * shell's navigation items. It derives nothing.
  */
 
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { createContext, useContext, useMemo, useRef } from 'react';
 import type { NavStackEntry } from '@almadar/core';
-import {
-  entriesFor,
-  navLabelsFromItems,
-  previousEntry,
-  relabelCurrent,
-  resolveEntryLabels,
-  syncNavStack,
-  type NavItemDecl,
-  type NavPageDecl,
-  type NavStackState,
-  type PendingCrumb,
-} from '../lib/navStack';
+
+/** A navigation item the app shell declares; nested items label their pages like their parents. */
+export interface NavItemDecl {
+  href: string;
+  label: string;
+  children?: readonly NavItemDecl[];
+}
 
 export interface NavStackApi {
-  /** Stack of the current page's orbital, root-first (empty when no declared page matches). */
+  /** The open page's trail, root first, the open page last (empty when no orbital owns the page). */
   entries: readonly NavStackEntry[];
-  /** True when a previous entry exists for the current page's orbital. */
+  /** True when the trail has an entry before the open page. */
   canGoBack: boolean;
-  /** Stage the crumb label for the entry the target page will record, then call navigate yourself. */
-  beginNavigate: (href: string, crumb?: string) => void;
-  /** Pop the current orbital's stack: navigate to the previous entry (no-op without one). */
+  /** The `navigate-back` step: the kernel opens the entry before the open page. */
   back: () => void;
-  /** Navigate to an arbitrary stack entry (breadcrumb click). */
+  /** Open an entry of the trail, or any other path (a breadcrumb or row click). */
   goTo: (href: string) => void;
-  /** Relabel the current page's stack entry with the loaded record's title
-   *  (idempotent; no-op when the label already matches). DetailPanel calls
-   *  this from the routed main slot so cold-loaded crumbs read like pushes. */
+  /** Name the open page's entry with the loaded record's title. */
   setCurrentLabel: (label: string) => void;
-  /** The app shell's declared navItems: a page reached by one shows that item's label in the trail. */
+  /** The app shell's declared navigation items: a page reached by one shows that item's label in the trail. */
   registerNavItems: (items: readonly NavItemDecl[]) => void;
 }
 
-/**
- * Inert default: patterns render safely outside a provider (verification
- * harnesses, isolated component tests) — empty trail, no-op back.
- */
-const INERT_API: NavStackApi = {
+/** Inert default: patterns render safely outside a provider (verification harness, isolated stories). */
+const INERT: NavStackApi = {
   entries: [],
   canGoBack: false,
-  beginNavigate: () => undefined,
   back: () => undefined,
   goTo: () => undefined,
   setCurrentLabel: () => undefined,
   registerNavItems: () => undefined,
 };
 
-const NavStackContext = createContext<NavStackApi>(INERT_API);
+const NavStackContext = createContext<NavStackApi>(INERT);
 
-/** True when no NavStackProvider is mounted above (plain React / SSR hosts). */
 export function isInertNavStack(api: NavStackApi): boolean {
-  return api === INERT_API;
+  return api === INERT;
 }
 
 export function useNavStack(): NavStackApi {
@@ -82,164 +51,54 @@ export function useNavStack(): NavStackApi {
 }
 
 export interface NavStackProviderProps {
-  pages: readonly NavPageDecl[];
-  /** Concrete current path (route params substituted), e.g. /contracts/42. */
-  currentPath: string;
-  /** Host navigation function (SPA route change). */
+  /** The open page's trail as the kernel answered it. */
+  trail: readonly NavStackEntry[];
+  /** Open `path` (the host posts it to the kernel). */
   navigate: (path: string) => void;
-  /** sessionStorage key; omit to keep the stack in memory only. */
-  storageKey?: string;
+  /** Post the `navigate-back` step. */
+  back: () => void;
+  /** Post the open page's label. */
+  navLabel: (label: string) => void;
+  /** Post the app shell's navigation items, nested ones beside their parents. */
+  navItems: (items: readonly NavStackEntry[]) => void;
   children: React.ReactNode;
 }
 
-function loadStored(storageKey: string | undefined): NavStackState {
-  if (!storageKey) return {};
-  try {
-    const raw = window.sessionStorage.getItem(storageKey);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as NavStackState;
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed;
-    }
-    return {};
-  } catch {
-    return {};
-  }
+function flattened(items: readonly NavItemDecl[]): NavStackEntry[] {
+  return items.flatMap((item) => [{ href: item.href, label: item.label }, ...flattened(item.children ?? [])]);
 }
 
-function persistStored(storageKey: string | undefined, state: NavStackState): void {
-  if (!storageKey) return;
-  try {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(state));
-  } catch {
-    // Storage unavailable (private mode, quota) — in-memory state still works.
-  }
+function sameEntries(a: readonly NavStackEntry[], b: readonly NavStackEntry[]): boolean {
+  return a.length === b.length && a.every((entry, i) => entry.href === b[i].href && entry.label === b[i].label);
 }
 
-function sameNavItems(a: readonly NavItemDecl[], b: readonly NavItemDecl[]): boolean {
-  if (a === b) return true;
-  if (a.length !== b.length) return false;
-  return a.every((item, i) => {
-    const other = b[i];
-    return item.href === other.href && item.label === other.label && sameNavItems(item.children ?? [], other.children ?? []);
-  });
-}
-
-export const NavStackProvider: React.FC<NavStackProviderProps> = ({
-  pages,
-  currentPath,
-  navigate,
-  storageKey,
-  children,
-}) => {
-  const [state, setState] = useState<NavStackState>(() => loadStored(storageKey));
-  const [navItems, setNavItems] = useState<readonly NavItemDecl[]>([]);
-  const pendingCrumbRef = useRef<PendingCrumb | null>(null);
-  const stateRef = useRef(state);
-  stateRef.current = state;
-
-  useEffect(() => {
-    const pending = pendingCrumbRef.current;
-    pendingCrumbRef.current = null;
-    setState((prev) => {
-      const next = syncNavStack(prev, pages, currentPath, pending);
-      if (next.state !== prev) persistStored(storageKey, next.state);
-      return next.state;
-    });
-  }, [currentPath, pages, storageKey]);
-
-  const beginNavigate = useCallback((href: string, crumb?: string) => {
-    pendingCrumbRef.current = crumb !== undefined && crumb !== '' ? { href, crumb } : null;
-  }, []);
-
-  const back = useCallback(() => {
-    const prev = previousEntry(stateRef.current, pages, currentPath);
-    if (prev) navigate(prev.href);
-  }, [pages, currentPath, navigate]);
-
-  const goTo = useCallback(
-    (href: string) => {
-      navigate(href);
-    },
-    [navigate],
-  );
-
-  const setCurrentLabel = useCallback(
-    (label: string) => {
-      setState((prev) => {
-        const next = relabelCurrent(prev, pages, currentPath, label);
-        if (next !== prev) persistStored(storageKey, next);
-        return next;
-      });
-    },
-    [pages, currentPath, storageKey],
-  );
-
-  const registerNavItems = useCallback((items: readonly NavItemDecl[]) => {
-    setNavItems((prev) => (sameNavItems(prev, items) ? prev : items));
-  }, []);
-
-  const navLabels = useMemo(() => navLabelsFromItems(pages, navItems), [pages, navItems]);
-
-  const entries = useMemo(
-    () => resolveEntryLabels(entriesFor(state, pages, currentPath), pages, navLabels),
-    [state, pages, currentPath, navLabels],
-  );
-
-  const api = useMemo<NavStackApi>(
+export const NavStackProvider: React.FC<NavStackProviderProps> = ({ trail, navigate, back, navLabel, navItems, children }) => {
+  // The doors stay the same functions while the trail changes, so a pattern that posts from an effect posts once.
+  const doors = useRef({ navigate, back, navLabel, navItems });
+  doors.current = { navigate, back, navLabel, navItems };
+  const posted = useRef<{ open?: string; label?: string; items?: readonly NavStackEntry[] }>({});
+  const open = trail[trail.length - 1]?.href;
+  if (posted.current.open !== open) posted.current = { ...posted.current, open, label: undefined };
+  const stable = useMemo(
     () => ({
-      entries,
-      canGoBack: previousEntry(state, pages, currentPath) !== null,
-      beginNavigate,
-      back,
-      goTo,
-      setCurrentLabel,
-      registerNavItems,
+      back: () => doors.current.back(),
+      goTo: (href: string) => doors.current.navigate(href),
+      setCurrentLabel: (label: string) => {
+        if (posted.current.label === label) return;
+        posted.current.label = label;
+        doors.current.navLabel(label);
+      },
+      registerNavItems: (items: readonly NavItemDecl[]) => {
+        const flat = flattened(items);
+        if (posted.current.items !== undefined && sameEntries(posted.current.items, flat)) return;
+        posted.current.items = flat;
+        doors.current.navItems(flat);
+      },
     }),
-    [entries, state, pages, currentPath, beginNavigate, back, goTo, setCurrentLabel, registerNavItems],
+    [],
   );
-
+  const api = useMemo<NavStackApi>(() => ({ entries: trail, canGoBack: trail.length > 1, ...stable }), [trail, stable]);
   return <NavStackContext.Provider value={api}>{children}</NavStackContext.Provider>;
 };
 
 NavStackProvider.displayName = 'NavStackProvider';
-
-export interface NavStackRouterBridgeProps {
-  pages: readonly NavPageDecl[];
-  storageKey?: string;
-  children: React.ReactNode;
-}
-
-/**
- * Compiled-path host: binds NavStackProvider to react-router. Must render
- * inside a Router (the emitted App.tsx mounts it directly under
- * BrowserRouter).
- */
-export const NavStackRouterBridge: React.FC<NavStackRouterBridgeProps> = ({
-  pages,
-  storageKey = 'almadar:navstack',
-  children,
-}) => {
-  const location = useLocation();
-  const routerNavigate = useNavigate();
-  const navigate = useCallback(
-    (path: string) => {
-      routerNavigate(path);
-    },
-    [routerNavigate],
-  );
-  return (
-    <NavStackProvider
-      pages={pages}
-      currentPath={location.pathname}
-      navigate={navigate}
-      storageKey={storageKey}
-    >
-      {children}
-    </NavStackProvider>
-  );
-};
-
-NavStackRouterBridge.displayName = 'NavStackRouterBridge';
-
-export type { NavPageDecl } from '../lib/navStack';

@@ -32,6 +32,7 @@ const ALLOWED: Record<string, string> = {
 // exact literals that are control chrome, not a content block
 const ALLOWED_LITERALS: Record<string, string> = {
   '"flex items-center gap-1 rounded-container border border-border bg-card p-0.5"': 'BranchingLogicBuilder segmented view-toggle control',
+  '"mb-2 w-fit rounded-container border-[length:var(--border-width)] border-border bg-card p-0.5"': 'MermaidDiagram fullscreen zoom toolbar control',
 };
 
 function walk(dir: string): string[] {

@@ -10,7 +10,7 @@ import type { OrbitalSchema } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
 import { I18nProvider, createTranslate } from '../../core';
 import { KernelLoaderMissingError } from '../../providers/KernelEngineContext';
-import { clientProgram } from '../../test-support/lolo-program';
+import { clientProgram, withInstances } from '../../test-support/lolo-program';
 import { KERNEL_AVAILABLE, loadFreshClientKernel, loadTestKernel } from '../../test-support/kernel-engine';
 
 // The provider's own contract: the shared setup's test kernel is not used here.
@@ -25,7 +25,7 @@ orbital Books {
     id : string!
   }
 
-  trait Greeter -> Invoice {
+  trait Greeter -> Invoice [client] {
     initial: idle
 
     state idle {
@@ -38,7 +38,12 @@ orbital Books {
 }
 `;
 
-const schema = (name: string): OrbitalSchema => ({ ...clientProgram(greeterProgram), name });
+// Compiled at collection: the compile lock is shared across test processes, so a wait on it inside a test spends its timeout.
+const greeter = KERNEL_AVAILABLE ? clientProgram(greeterProgram) : undefined;
+const schema = (name: string): OrbitalSchema => {
+  if (greeter === undefined) throw new Error('no kernel: the greeter program was not compiled');
+  return { ...structuredClone(greeter), name };
+};
 
 const describeKernel = KERNEL_AVAILABLE ? describe : describe.skip;
 
@@ -68,9 +73,6 @@ orbital Board {
     id : string!
     title : string = ""
     owner : Person
-    instances [
-      { id: "t-1", title: "Write the brief", owner: "p-1" }
-    ]
   }
 
   entity Person [persistent: people, browser] {
@@ -78,15 +80,13 @@ orbital Board {
     @read none "A test board: it signs no one in, so every visitor reads every person."
     id : string!
     name : string = ""
-    instances [
-      { id: "p-1", name: "Maja" }
-    ]
   }
 
-  trait TaskGrid -> Task {
+  trait TaskGrid -> Task [client] {
     initial: idle
 
     state idle {
+      OPEN -> idle
       INIT -> idle
         (fetch Task { limit: 50, emit: { success: LOADED, failure: LOAD_FAILED } })
       LOAD_FAILED -> idle
@@ -94,11 +94,15 @@ orbital Board {
       LOADED -> idle
         (render-ui main { type: "stack", children: [
           { type: "typography", content: "board ready" },
-          { type: "data-grid", entity: @payload.data, fields: [{ name: "title" }, { name: "owner" }] }
+          { type: "data-grid", entity: @payload.data, itemClickEvent: "OPEN", fields: [{ name: "title" }, { name: "owner" }] }
         ] })
     }
 
     emits {
+      OPEN -> internal {
+        row : @entity
+        id : string
+      }
       LOADED -> internal {
         data : [Task]
       }
@@ -112,7 +116,10 @@ orbital Board {
 }
 `;
 
-const board = (name: string): OrbitalSchema => ({ ...clientProgram(boardProgram), name });
+const board = (name: string): OrbitalSchema => ({
+  ...withInstances(withInstances(clientProgram(boardProgram), 'Task', [{ id: 't-1', title: 'Write the brief', owner: 'p-1' }]), 'Person', [{ id: 'p-1', name: 'Maja' }]),
+  name,
+});
 
 describeKernel('OrbPreview — a kernel the loader installed the language into', () => {
   it('opens the kernel over browser-stored rows without installing the language again', async () => {
@@ -133,7 +140,7 @@ orbital Site {
     id : string!
   }
 
-  trait Hero -> SiteView {
+  trait Hero -> SiteView [client] {
     initial: idle
 
     state idle {

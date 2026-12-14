@@ -46,7 +46,7 @@ describe('Menu', () => {
     const navigate = vi.fn();
     render(
       <MemoryRouter>
-        <NavStackProvider pages={[]} currentPath="/" navigate={navigate}>
+        <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={navigate}>
           <TestWrapper>
             <Menu trigger="EN" items={[{ id: 'sl', label: 'Slovenščina', href: '/sl/vision' }]} />
           </TestWrapper>
@@ -62,7 +62,7 @@ describe('Menu', () => {
     const navigate = vi.fn();
     render(
       <MemoryRouter>
-        <NavStackProvider pages={[]} currentPath="/" navigate={navigate}>
+        <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={navigate}>
           <TestWrapper>
             <Menu trigger="Actions" items={[{ id: 'x', label: 'Archive', event: 'ARCHIVE' }]} />
           </TestWrapper>

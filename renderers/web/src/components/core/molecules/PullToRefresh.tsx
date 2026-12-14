@@ -8,7 +8,7 @@
  */
 
 import React, { useCallback, useEffect, useRef } from 'react';
-import type { EventKey, EventPayload, A11yProps } from "@almadar/core";
+import type { EventKey, EventPayload, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { usePullToRefresh } from '../../../hooks/usePullToRefresh';
@@ -40,7 +40,7 @@ export interface PullToRefreshProps extends A11yProps {
   /** Content to wrap */
   children: React.ReactNode;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 const SAFETY_TIMEOUT_MS = 5000;

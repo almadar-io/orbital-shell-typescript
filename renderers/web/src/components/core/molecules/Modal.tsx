@@ -9,7 +9,7 @@
 import { actionTestId } from '@almadar/core';
 import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import { SlotContainedContext } from "../../../lib/slotContained";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 import { Box } from '../../../core';
 import { Button } from '../../../core';
 import { Dialog } from '../../../core';
@@ -55,7 +55,7 @@ export interface ModalProps extends A11yProps {
   showCloseButton?: boolean;
   closeOnOverlayClick?: boolean;
   closeOnEscape?: boolean;
-  className?: string;
+  className?: ClassString;
   /** Declarative close event — emits UI:{closeEvent} via eventBus when modal should close */
   closeEvent?: EventEmit<Record<string, never>>;
   /** Enable swipe-down-to-close on mobile bottom sheet (default: true) */

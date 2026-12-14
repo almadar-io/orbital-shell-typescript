@@ -1,25 +1,17 @@
 /**
- * The browser keeps the last identity frame its kernel folded (EXEC-IDENTITY-4) and seeds the next visit's kernel with
- * it, so a page's first render reads the viewer before the server's first frame lands. It is a display value only: the
- * kernel takes it only while no server frame has set one, the first server frame replaces it, and a signed-out frame
- * deletes it. A kv failure is a miss and never blocks the boot. The session's bound locale is kept the same way, so a
- * page's first paint is in the viewer's language instead of the program's first (G-CROSS-941).
+ * The browser's kv side of what the kernel keeps between visits (EXEC-IDENTITY-4, G-CROSS-941): the last identity frame
+ * and the session's bound locale. The kernel decides what to keep and when (`ClientOut.keepIdentity` / `keepLocale`) and
+ * takes the kept values at start (`ClientIn.kept`); this module only reads and writes them. A kv failure is a miss and
+ * never blocks the boot.
  */
+import { isJsonObject } from '@almadar/core';
+import type { FrameIdentity } from '@almadar/core/kernel-wire';
 import type { KvHostPort } from '@almadar/shell-browser/kv';
 import { normalizeUserContext, RawUserClaimsSchema, type JsonValue, type UserContext } from '@almadar/core';
 
-export interface IdentityKernel {
-  seedIdentity(identityJson: string): boolean;
-  sessionIdentity(): string | undefined;
-}
-
 const STORE = 'identity';
 const KEY = 'last';
-
-function signedIn(identityJson: string): boolean {
-  const parsed: { user?: object | null } = JSON.parse(identityJson);
-  return parsed.user !== undefined && parsed.user !== null;
-}
+const LOCALE_KEY = 'locale';
 
 async function keptText(port: KvHostPort, key: string): Promise<string | undefined> {
   const read = await port.answer('kv/get', [STORE, key]);
@@ -29,50 +21,31 @@ async function keptText(port: KvHostPort, key: string): Promise<string | undefin
   return kept.value;
 }
 
-export async function seedCachedIdentity(kernel: IdentityKernel, port: KvHostPort): Promise<void> {
-  const kept = await keptText(port, KEY);
-  if (kept !== undefined) kernel.seedIdentity(kept);
+function identityOf(text: string): FrameIdentity {
+  const parsed = JSON.parse(text);
+  if (!isJsonObject(parsed)) throw new Error('kv: the kept identity is not an object');
+  return parsed['user'] === undefined ? {} : { user: parsed['user'] };
 }
 
-export interface LocaleKernel {
-  seedLocale(code: string): boolean;
-  sessionLocale(): string | undefined;
-}
-
-const LOCALE_KEY = 'locale';
-
-export async function seedCachedLocale(kernel: LocaleKernel, port: KvHostPort): Promise<void> {
-  const kept = await keptText(port, LOCALE_KEY);
-  if (kept !== undefined) kernel.seedLocale(kept);
-}
-
-/** Call after each fold: keeps the session's bound locale when it changed, and forgets it once none is bound. */
-export function localeKeeper(kernel: LocaleKernel, port: KvHostPort): () => Promise<boolean> {
-  let kept: string | undefined;
-  let known = false;
-  return async () => {
-    const now = kernel.sessionLocale();
-    if (known && now === kept) return false;
-    if (!known && now === undefined) return false;
-    known = true;
-    kept = now;
-    if (now !== undefined) await port.answer('kv/put', [STORE, LOCALE_KEY, now]);
-    else await port.answer('kv/delete', [STORE, LOCALE_KEY]);
-    return true;
+/** What the browser kept: the identity from the page's store, the locale from the app's session store. */
+export async function readKept(identityPort: KvHostPort, sessionPort: KvHostPort): Promise<{ identity?: FrameIdentity; locale?: string }> {
+  const [identity, locale] = await Promise.all([keptText(identityPort, KEY), keptText(sessionPort, LOCALE_KEY)]);
+  return {
+    ...(identity !== undefined ? { identity: identityOf(identity) } : {}),
+    ...(locale !== undefined ? { locale } : {}),
   };
 }
 
-/** Call after each fold: keeps the kernel's identity when it changed; resolves whether it wrote. */
-export function identityKeeper(kernel: IdentityKernel, port: KvHostPort): () => Promise<boolean> {
-  let kept: string | undefined;
-  return async () => {
-    const now = kernel.sessionIdentity();
-    if (now === undefined || now === kept) return false;
-    kept = now;
-    if (signedIn(now)) await port.answer('kv/put', [STORE, KEY, now]);
-    else await port.answer('kv/delete', [STORE, KEY]);
-    return true;
-  };
+/** Keep `identity`, or forget the kept one when it is absent. */
+export function keepIdentity(port: KvHostPort, identity: FrameIdentity | undefined): Promise<void> {
+  const written = identity !== undefined ? port.answer('kv/put', [STORE, KEY, JSON.stringify(identity)]) : port.answer('kv/delete', [STORE, KEY]);
+  return written.then(() => undefined);
+}
+
+/** Keep `locale`, or forget the kept one when it is absent. */
+export function keepLocale(port: KvHostPort, locale: string | undefined): Promise<void> {
+  const written = locale !== undefined ? port.answer('kv/put', [STORE, LOCALE_KEY, locale]) : port.answer('kv/delete', [STORE, LOCALE_KEY]);
+  return written.then(() => undefined);
 }
 
 /** The `@user` a signed-in identity frame (`FrameIdentity` JSON) holds; `undefined` when signed out, absent or id-less. */

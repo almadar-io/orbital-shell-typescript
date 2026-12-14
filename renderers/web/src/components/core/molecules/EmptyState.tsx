@@ -1,6 +1,6 @@
 'use client';
 import React from "react";
-import type { EventEmit, EventKey, A11yProps, VisibleText } from "@almadar/core";
+import type { EventEmit, EventKey, A11yProps, VisibleText, ClassString } from "@almadar/core";
 import { EMPTY_STATE_MARKER } from "@almadar/core";
 import type { LucideIcon } from "lucide-react";
 import { cn } from '../../../core';
@@ -67,7 +67,7 @@ export interface EmptyStateProps extends A11yProps {
   description?: VisibleText;
   actionLabel?: string;
   onAction?: () => void;
-  className?: string;
+  className?: ClassString;
   /** Destructive styling for confirmation dialogs */
   destructive?: boolean;
   /** Variant for color styling */

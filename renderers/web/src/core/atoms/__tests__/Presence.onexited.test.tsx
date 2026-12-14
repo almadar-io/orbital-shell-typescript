@@ -4,7 +4,7 @@
  * element unmounts immediately (the slot presence releases on it).
  */
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, fireEvent } from '@testing-library/react';
 import { usePresence } from '../../index';
 
@@ -30,5 +30,20 @@ describe('usePresence onExited', () => {
     act(() => { fireEvent.animationEnd(getByTestId('el')); });
     expect(queryByTestId('el')).toBeNull();
     expect(onExited).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('usePresence reopen during exit', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('a reopen within the exit window stays mounted past the close safety timer and never fires onExited', () => {
+    const onExited = vi.fn();
+    const { rerender, queryByTestId } = render(<Probe show animate onExited={onExited} />);
+    rerender(<Probe show={false} animate onExited={onExited} />);
+    rerender(<Probe show animate onExited={onExited} />);
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(queryByTestId('el')).not.toBeNull();
+    expect(onExited).not.toHaveBeenCalled();
   });
 });

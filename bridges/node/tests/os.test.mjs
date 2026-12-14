@@ -46,10 +46,10 @@ after(() => hosts.forEach((host) => host.close()));
 async function run(server, host) {
   let progress = JSON.parse(server.start('Main', JSON.stringify({ event: 'GO', targetTrait: 'Host' })));
   while (progress.status === 'await') {
-    const replies = progress.requests.map(({ id, request }) => {
+    const replies = await Promise.all(progress.requests.map(async ({ id, request }) => {
       assert.equal(request.kind, 'os', `unexpected ask ${request.kind}`);
-      return { id, answer: { kind: 'os', result: JSON.parse(host.answer(server, request.op, JSON.stringify(request.args), request.orbital)) } };
-    });
+      return { id, answer: { kind: 'os', result: JSON.parse(await host.answer(server, request.op, JSON.stringify(request.args), request.orbital)) } };
+    }));
     progress = JSON.parse(server.resume(progress.flight, JSON.stringify(replies)));
   }
   assert.equal(progress.status, 'done');
@@ -93,6 +93,14 @@ test('control: a keyed ask outside the grants completes its key as denied, as th
   for (let waited = 0; completions.length === 0 && waited < 200; waited += 1) await new Promise((wake) => setTimeout(wake, 10));
   assert.equal(completions.length, 1);
   assert.deepEqual([completions[0].key, completions[0].kind, completions[0].outcome.error.kind], ['k2', 'complete', 'denied']);
+});
+
+test('an unkeyed ask answers off the event loop: a promise', async () => {
+  const server = new Server(schema([]));
+  const pending = osHost().answer(server, 'os/exists', JSON.stringify([join(granted, 'a.txt')]));
+  assert.ok(pending instanceof Promise, 'the add-on answers on the thread pool, never in place');
+  const settled = JSON.parse(await pending);
+  assert.ok('ok' in settled, 'the answer is the same Settled JSON the in-place answer was');
 });
 
 test('a name that is no os operation throws', () => {

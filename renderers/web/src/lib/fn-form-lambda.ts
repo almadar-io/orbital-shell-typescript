@@ -387,6 +387,11 @@ function convertObjectProps(props: SlotProps, inherited?: PropSchemaMap): SlotPr
   return convertedAny ? out : props;
 }
 
+/** Compile the fn-form lambdas inside one evaluated value (a marker's resolved output) the way the dispatch-site pass compiles authored props. */
+export function convertFnFormLambdasInValue(value: SlotPropValue, callerKey: string): SlotPropValue {
+  return convertNode(value, callerKey);
+}
+
 /**
  * Walk a pattern's props (and recursively their nested children),
  * converting every fn-form lambda value into a React render-prop

@@ -9,13 +9,13 @@
  * for non-modal use cases.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { cn } from "../lib/cn";
 
 export interface DialogProps extends Omit<React.DialogHTMLAttributes<HTMLDialogElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Dialog contents */
   children?: React.ReactNode;
 }

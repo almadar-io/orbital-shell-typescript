@@ -135,7 +135,7 @@ describe('chromeTabPort answers the raw tab asks', () => {
   it('command: a tab Chrome cannot message (no page script yet) is not-ready', async () => {
     const t = port();
     t.c.state.failSend = true;
-    await expect(t.port.perform({ kind: 'command', tab: 3, command: { kind: 'unwatch', watchId: 'w-1' } }, t.context)).rejects.toMatchObject({ kind: 'not-ready' });
+    await expect(t.port.perform({ kind: 'command', tab: 3, command: { kind: 'unwatch', watchId: 'w-1' } }, t.context)).rejects.toMatchObject({ kind: 'not-ready', message: expect.stringContaining('Receiving end does not exist') });
   });
 
   it('command: an empty reply is not-ready too', async () => {

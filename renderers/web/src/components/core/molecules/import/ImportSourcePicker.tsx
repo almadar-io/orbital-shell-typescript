@@ -7,7 +7,7 @@
  * events out. Follows atomic design: composes Box, Icon, Typography atoms.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useRef } from 'react';
 import { Box } from '../../../../core';
 import { Icon } from '../../../../core';
@@ -67,7 +67,7 @@ export interface ImportSourcePickerProps extends A11yProps {
   /** Generic slot for additional sources rendered below the options */
   moreSources?: React.ReactNode;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const ImportSourcePicker: React.FC<ImportSourcePickerProps> = ({

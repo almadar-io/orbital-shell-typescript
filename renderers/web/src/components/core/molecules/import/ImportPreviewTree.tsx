@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import type { FieldValue, A11yProps } from '@almadar/core';
+import type { FieldValue, A11yProps, ClassString } from '@almadar/core';
 import { Box } from '../../../../core';
 import { Badge } from '../../../../core';
 import { Button } from '../../../../core';
@@ -64,7 +64,7 @@ export interface ImportPreviewTreeProps extends A11yProps {
   /** Indent per tree depth in px (default: 16) */
   indent?: number;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 function formatFieldValue(value: FieldValue): string {

@@ -12,16 +12,23 @@ export interface BrowserDatabase extends Pick<PersistenceAdapter, 'create' | 'de
  * Browser-stored rows held in the kernel's native memory store, persisted to the browser database: the kernel answers every
  * read and query by its own row predicates and decides every write; the database only receives the rows the kernel kept.
  */
-export async function persistedMemory(kernel: KernelModule, database: BrowserDatabase, entities: readonly OrbitalEntity[], locale?: string): Promise<PersistenceAdapter> {
+export async function persistedMemory(kernel: KernelModule, database: BrowserDatabase, entities: readonly OrbitalEntity[], stores: Readonly<Record<string, string>>, locale?: string): Promise<PersistenceAdapter> {
   const memory = nativeMemoryPersistence(kernel);
   const fresh = new Set<string>();
   for (const entity of entities) if (!(await database.written(entity.name))) fresh.add(entity.name);
   for (const entity of entities) {
+    const store = stores[entity.name];
+    if (store === undefined) throw new Error(`persistedMemory: the kernel names no browser store for ${entity.name}`);
     if (fresh.has(entity.name)) {
-      for (const row of instancesForLocale(entity, locale)) await database.create(entity.name, row);
+      for (const row of instancesForLocale(entity, locale)) {
+        const { id } = await memory.create(store, row);
+        const kept = await memory.getById(store, id);
+        if (kept === null) throw new Error(`persistedMemory: the kernel kept no ${store} row ${id} it created`);
+        await database.create(store, kept);
+      }
     }
-    for (const row of await database.list(entity.name)) {
-      await memory.writeWhere({ kind: 'upsert', entityType: entity.name, data: row });
+    for (const row of await database.list(store)) {
+      await memory.writeWhere({ kind: 'upsert', entityType: store, data: row });
     }
   }
 

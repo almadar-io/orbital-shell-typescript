@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/pixel.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/pixel.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="pixel-light"] {
@@ -119,6 +119,9 @@
     --font-family-display: "Press Start 2P", "Silkscreen", monospace;
     --font-family-body: var(--font-family);
     --font-family-mono: "Pixelify Sans", "Silkscreen", monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/pressstart2p/PressStart2P-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.02em;
@@ -342,6 +345,9 @@
     --font-family-display: "Press Start 2P", "Silkscreen", monospace;
     --font-family-body: var(--font-family);
     --font-family-mono: "Pixelify Sans", "Silkscreen", monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/pressstart2p/PressStart2P-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf;
     --heading-weight: 400;
     --heading-transform: uppercase;
     --heading-tracking: 0.02em;

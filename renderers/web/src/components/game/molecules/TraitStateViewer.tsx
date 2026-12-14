@@ -12,7 +12,7 @@
  */
 
 import React from 'react';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
 import { domPassthrough, type DomPassthrough } from '../../../core';
@@ -56,7 +56,7 @@ export interface TraitStateViewerProps extends A11yProps {
     /** Custom state styles passed to StateIndicator */
     stateStyles?: Record<string, StateStyle>;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
     /** Loading state */
     isLoading?: boolean;
     /** Error state */

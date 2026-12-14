@@ -5,7 +5,7 @@
  * Calendar time slot atom. Renders a clickable container for a single
  * time slot that can hold event content via children.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React, { useCallback } from "react";
 import { cn } from "../lib/cn";
@@ -18,7 +18,7 @@ export interface TimeSlotCellProps extends A11yProps {
   /** Called when the slot is clicked */
   onClick?: (time: string) => void;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Event content placed inside the slot */
   children?: React.ReactNode;
   /** Whether this slot contains an event */

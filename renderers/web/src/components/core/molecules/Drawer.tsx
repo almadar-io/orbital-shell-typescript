@@ -19,7 +19,7 @@
 import { actionTestId } from '@almadar/core';
 import React, { useContext, useEffect, useId, useRef } from "react";
 import { SlotContainedContext } from "../../../lib/slotContained";
-import type { EventKey, A11yProps } from "@almadar/core";
+import type { EventKey, A11yProps, ClassString } from "@almadar/core";
 import { Box } from '../../../core';
 import { Button } from '../../../core';
 import { Typography } from '../../../core';
@@ -75,7 +75,7 @@ export interface DrawerProps extends A11yProps {
   /** Close on escape key */
   closeOnEscape?: boolean;
   /** Additional class name */
-  className?: string;
+  className?: ClassString;
   /** Declarative close event — emits UI:{closeEvent} via eventBus when drawer should close */
   closeEvent?: EventKey;
   /** Block the page behind it: an overlay, no page scroll, focus kept inside. `false` leaves the page usable beside the drawer (no overlay, no focus trap); Escape and the close button still close it.

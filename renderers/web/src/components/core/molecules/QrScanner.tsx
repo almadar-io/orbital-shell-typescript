@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import type { EventEmit, EventPayload, A11yProps } from "@almadar/core";
+import type { EventEmit, EventPayload, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Box, Typography, Button } from '../../../core';
 import { Icon } from '../../../core';
@@ -45,7 +45,7 @@ export interface QrScannerProps extends A11yProps {
   showOverlay?: boolean;
   showCameraControls?: boolean;
   fallback?: React.ReactNode;
-  className?: string;
+  className?: ClassString;
 }
 
 export const QrScanner: React.FC<QrScannerProps> = ({

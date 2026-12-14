@@ -13,7 +13,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import type { A11yProps, Asset, EventEmit } from '@almadar/core';
+import type { A11yProps, Asset, EventEmit, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { Button } from '../../../core';
 import { cn } from '../../../core';
@@ -31,7 +31,7 @@ export interface GameAudioToggleProps extends Omit<React.AriaAttributes, keyof A
     /** Button size */
     size?: 'sm' | 'md' | 'lg';
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
     /** Authored mute state. When supplied, the caller owns updates. */
     muted?: boolean;
     /** Accessible labels supplied by the translated parent view. */

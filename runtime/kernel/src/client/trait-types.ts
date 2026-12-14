@@ -36,7 +36,8 @@ export interface TransitionObserver {
         traitName: string;
         from: string;
         to: string;
-        event: string;
+        /** Absent for a tick's step, which runs on no event. */
+        event?: string;
         /** The arm that fired, by its position among the state's arms for the event. */
         firedArm?: number;
         guardResult?: boolean;
@@ -50,12 +51,4 @@ export interface TransitionObserver {
         /** Recorded for a verifier only (`setRecordEntityAfter`): the payload and `@entity` before and after. */
         observed?: HopObservation;
     }): void;
-    /**
-     * Called when an optimistic dispatch is undone: the state moved back from
-     * `from` to `to` because the server rejected the leg or never answered.
-     */
-    onRollback?(trace: { traitName: string; from: string; to: string; cause: RollbackCause }): void;
 }
-
-/** Why an optimistic dispatch was rolled back. */
-export type RollbackCause = 'transport-error' | 'server-rejected';

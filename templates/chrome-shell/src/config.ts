@@ -14,7 +14,7 @@ export const knowledgeConfig: KnowledgeConfig | null =
 /**
  * What the extension host supplies to a program that names credentials: the OAuth client id the build provisions (the
  * program names it as a `secret` knob, the kernel resolves it here), and the host's own Google sign-in for a real
- * `oauth-authorize`: Chrome's web-auth window with Google's secret-less implicit flow, exchanged at the issuer for a
+ * OAuth sign-in: Chrome's web-auth window with Google's secret-less implicit flow, exchanged at the issuer for a
  * session whose refresh token is kept as the credential `KNOWLEDGE_REFRESH_TOKEN` with the account's email as its label.
  * The program receives neither. No client secret exists anywhere in this extension.
  */

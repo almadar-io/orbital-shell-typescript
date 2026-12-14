@@ -1,5 +1,7 @@
 "use strict";
 
+const fs = require("node:fs");
+const path = require("node:path");
 const { isStoryFile, isTemplateFile, isOrganism } = require("../utils/helpers");
 
 /**
@@ -26,8 +28,22 @@ module.exports = {
     messages: {
       missingUseTranslate:
         "Component '{{name}}' should import useTranslate for i18n. Add: const { t } = useTranslate();",
+      untranslatedLiteral:
+        "User-facing text '{{text}}' is not routed through t().",
+      missingLocaleKey:
+        "Translation key '{{key}}' is missing from locale table '{{locale}}'.",
     },
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: {
+          checkLiterals: { type: "boolean" },
+          localeFiles: { type: "array", items: { type: "string" } },
+          literalAttributes: { type: "array", items: { type: "string" } },
+        },
+        additionalProperties: false,
+      },
+    ],
   },
 
   create(context) {
@@ -48,7 +64,60 @@ module.exports = {
     let hasUseTranslateImport = false;
     const exportedComponents = [];
 
+    const options = context.options[0] || {};
+    const literalAttributes = new Set(
+      options.literalAttributes || ["label", "placeholder", "aria-label", "title"],
+    );
+    const locales = (options.localeFiles || []).map((file) => {
+      const resolved = path.resolve(context.cwd, file);
+      return { file, keys: new Set(Object.keys(JSON.parse(fs.readFileSync(resolved, "utf8")))) };
+    });
+
+    function hasLetters(text) {
+      return /\p{L}/u.test(text);
+    }
+
     return {
+      JSXText(node) {
+        if (!options.checkLiterals) return;
+        const text = node.value.trim();
+        if (text === "" || !hasLetters(text)) return;
+        context.report({ node, messageId: "untranslatedLiteral", data: { text } });
+      },
+
+      JSXAttribute(node) {
+        if (!options.checkLiterals) return;
+        if (node.name.type !== "JSXIdentifier" || !literalAttributes.has(node.name.name)) return;
+        const value = node.value;
+        if (!value) return;
+        const text =
+          value.type === "Literal" && typeof value.value === "string"
+            ? value.value
+            : value.type === "JSXExpressionContainer" &&
+                value.expression.type === "Literal" &&
+                typeof value.expression.value === "string"
+              ? value.expression.value
+              : null;
+        if (text === null || text.trim() === "" || !hasLetters(text)) return;
+        context.report({ node, messageId: "untranslatedLiteral", data: { text } });
+      },
+
+      CallExpression(node) {
+        if (locales.length === 0) return;
+        if (node.callee.type !== "Identifier" || node.callee.name !== "t") return;
+        const arg = node.arguments[0];
+        if (!arg || arg.type !== "Literal" || typeof arg.value !== "string") return;
+        for (const locale of locales) {
+          if (!locale.keys.has(arg.value)) {
+            context.report({
+              node: arg,
+              messageId: "missingLocaleKey",
+              data: { key: arg.value, locale: locale.file },
+            });
+          }
+        }
+      },
+
       // Check for import of useTranslate from @almadar/shell-web/core or the relative core barrel
       ImportDeclaration(node) {
         const source = node.source.value;

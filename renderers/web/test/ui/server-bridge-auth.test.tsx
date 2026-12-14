@@ -18,8 +18,18 @@ import { ServerBridgeProvider, useServerBridge } from '../../src/providers/Serve
 import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import type { OrbitalSchema } from '@almadar/core';
+import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
-const schema: OrbitalSchema = { name: 'Probe', orbitals: [] };
+// The stream is the kernel's (EXEC-DIST-9): a program with a trait to run, so a kernel loads and opens it.
+const schema: OrbitalSchema = {
+  name: 'Probe',
+  orbitals: [{
+    name: 'ProbeOrbital',
+    entity: { name: 'Probe', persistence: 'persistent', collection: 'probes', fields: [{ name: 'id', type: 'string' }] },
+    traits: [{ name: 'Watch', linkedEntity: 'Probe', stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [], transitions: [] } }],
+    pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Watch' }] }],
+  }],
+};
 
 class FakeEventSource {
   static urls: string[] = [];
@@ -71,7 +81,7 @@ const SLOTS: UISlotManager = {
  *  across renders, as `OrbPreview`'s memoized caller does. */
 function KernelConsumer(): null {
   const bridge = useServerBridge();
-  useTraitStateMachine(SLOTS, { orbitals: schema.orbitals, ...(bridge.transport !== undefined ? { transport: bridge.transport } : {}), carriesCircuitState: bridge.carriesCircuitState });
+  useTraitStateMachine(SLOTS, { stamp: TEST_STAMP, orbitals: schema.orbitals, ...(bridge.transport !== undefined ? { transport: bridge.transport } : {}), ...(bridge.registered !== undefined ? { registered: bridge.registered } : {}) });
   return null;
 }
 

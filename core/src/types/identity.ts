@@ -112,27 +112,6 @@ export const asThemeId = themeKind.as;
 export const isPaletteEntryId = paletteKind.is;
 export const asPaletteEntryId = paletteKind.as;
 
-/**
- * The id-prefix for a node kind (`'entity' → 'ent_'`). The JS mirror of the
- * Rust `IdKind::prefix`. Single source of truth is {@link ID_PREFIXES}.
- */
-export function idPrefix(kind: IdKind): string {
-  return ID_PREFIXES[kind];
-}
-
-/**
- * The node kind an id's prefix denotes, or `null` for an unrecognized /
- * bare-prefix string. The JS mirror of the Rust `id_kind_of`. Prefixes are
- * mutually non-overlapping, so match order is irrelevant.
- */
-export function idKindOf(id: string): IdKind | null {
-  for (const kind of Object.keys(ID_PREFIXES) as IdKind[]) {
-    const prefix = ID_PREFIXES[kind];
-    if (id.startsWith(prefix) && id.length > prefix.length) return kind;
-  }
-  return null;
-}
-
 // ============================================================================
 // Minting — prefix + ULID
 // ============================================================================

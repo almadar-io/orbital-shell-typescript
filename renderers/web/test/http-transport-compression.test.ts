@@ -6,6 +6,7 @@
  */
 import { gunzipSync } from 'node:zlib';
 import { describe, it, expect } from 'vitest';
+import { noSessionEnd } from '../src/test-support/refusal.js';
 import type { OrbitalSchema } from '@almadar/core';
 import { createHttpTransport } from '@almadar/shell-runtime/client/EventTransport';
 
@@ -41,7 +42,7 @@ const decoded = (s: Sent): string => new TextDecoder().decode(s.headers['content
 describe('createHttpTransport — compressed request bodies', () => {
   it('gzips a large register body to a fraction of its size, and it decodes to the same JSON', async () => {
     const sent: Sent[] = [];
-    const transport = createHttpTransport({ serverUrl: 'http://x/api/orbitals', fetch: recordingFetch(sent), compressRequests: true });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'http://x/api/orbitals', fetch: recordingFetch(sent), compressRequests: true });
     await transport.register(largeSchema);
     const raw = JSON.stringify({ schema: largeSchema });
     expect(sent[0].headers['content-encoding']).toBe('gzip');
@@ -52,7 +53,7 @@ describe('createHttpTransport — compressed request bodies', () => {
 
   it('a large event body is compressed the same way', async () => {
     const sent: Sent[] = [];
-    const transport = createHttpTransport({ serverUrl: 'http://x/api/orbitals', fetch: recordingFetch(sent), compressRequests: true });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'http://x/api/orbitals', fetch: recordingFetch(sent), compressRequests: true });
     await transport.send('BigOrbital', { event: 'SAVE', payload: { text: largeSchema.description ?? '' } });
     expect(sent[0].headers['content-encoding']).toBe('gzip');
     expect(JSON.parse(decoded(sent[0])).payload.text).toBe(largeSchema.description);
@@ -60,7 +61,7 @@ describe('createHttpTransport — compressed request bodies', () => {
 
   it('control: without compressRequests the body is plain JSON with no encoding', async () => {
     const sent: Sent[] = [];
-    const transport = createHttpTransport({ serverUrl: 'http://x/api/orbitals', fetch: recordingFetch(sent) });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'http://x/api/orbitals', fetch: recordingFetch(sent) });
     await transport.register(largeSchema);
     expect(sent[0].headers['content-encoding']).toBeUndefined();
     expect(decoded(sent[0])).toBe(JSON.stringify({ schema: largeSchema }));
@@ -68,7 +69,7 @@ describe('createHttpTransport — compressed request bodies', () => {
 
   it('edge: a small body stays uncompressed even with compressRequests', async () => {
     const sent: Sent[] = [];
-    const transport = createHttpTransport({ serverUrl: 'http://x/api/orbitals', fetch: recordingFetch(sent), compressRequests: true });
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'http://x/api/orbitals', fetch: recordingFetch(sent), compressRequests: true });
     await transport.register(smallSchema);
     expect(sent[0].headers['content-encoding']).toBeUndefined();
     expect(decoded(sent[0])).toBe(JSON.stringify({ schema: smallSchema }));

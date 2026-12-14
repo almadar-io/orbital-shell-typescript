@@ -13,7 +13,7 @@
  */
 
 import React from "react";
-import type { EventKey, EventPayload, A11yProps } from "@almadar/core";
+import type { EventKey, EventPayload, A11yProps, ClassString } from "@almadar/core";
 import { Button } from '../../../core';
 import { Box } from '../../../core';
 import { Divider } from '../../../core';
@@ -73,7 +73,7 @@ export interface FloatingToolbarProps extends A11yProps {
   /** Custom cells appended after the items, separated by a divider */
   children?: React.ReactNode;
   /** Additional CSS classes on the positioned root */
-  className?: string;
+  className?: ClassString;
 }
 
 const positionClasses: Record<FloatingToolbarPosition, string> = {

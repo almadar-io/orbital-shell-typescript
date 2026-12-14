@@ -1,8 +1,12 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/game-ui-pack.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/game-ui-pack.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
+
+[data-theme="game-ui-pack-light"] {
+
+}
 
 [data-theme="game-ui-pack-dark"] {
     --color-primary: #2ea7e1;

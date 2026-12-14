@@ -32,3 +32,31 @@ describe('createTranslate locale fallback', () => {
     if (key !== undefined) expect(t(key, { count: 7 })).toContain('7');
   });
 });
+
+describe('createTranslate plural forms', () => {
+  const messages = {
+    'n.states': '{{count}} states',
+    'n.states_one': '{{count}} state',
+    'n.states_few': '{{count}} stanja',
+    'n.states_two': '{{count}} stanji',
+  };
+
+  it('English picks the one form for 1 and the plain key otherwise', () => {
+    const t = createTranslate(messages, 'en');
+    expect(t('n.states', { count: 1 })).toBe('1 state');
+    expect(t('n.states', { count: 5 })).toBe('5 states');
+  });
+
+  it('Slovenian picks one, two and few by its own categories', () => {
+    const t = createTranslate(messages, 'sl');
+    expect(t('n.states', { count: 2 })).toBe('2 stanji');
+    expect(t('n.states', { count: 3 })).toBe('3 stanja');
+    expect(t('n.states', { count: 5 })).toBe('5 states');
+  });
+
+  it('control: a non-numeric count or a key without forms reads the plain key', () => {
+    const t = createTranslate({ 'k': '{{count}} items' }, 'sl');
+    expect(t('k', { count: 3 })).toBe('3 items');
+    expect(createTranslate(messages, 'en')('n.states', { count: '1' })).toBe('1 states');
+  });
+});

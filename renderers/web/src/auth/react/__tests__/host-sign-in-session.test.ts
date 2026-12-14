@@ -13,6 +13,7 @@ function fakeAuth(current: SignedInUser | null, token: string | undefined): Brow
     signInWithGoogle: refuse,
     googleCredential: refuse,
     googleDeviceCredential: refuse,
+    offersGoogle: false,
     sendSignInLinkToEmail: refuse,
     isSignInWithEmailLink: () => false,
     signInWithEmailLink: refuse,

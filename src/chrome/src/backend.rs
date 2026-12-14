@@ -4,8 +4,8 @@
 
 use orbital_core_base::generate::{Backend, GeneratedFile, GeneratedOutput};
 use orbital_core_base::ir::OirModule;
-use orbital_core_base::schema::{OrbitalSchema, ThemeDefinition};
-use orbital_shell_typescript::{generate_theme_css, theme_font_imports};
+use orbital_core_base::schema::OrbitalSchema;
+use orbital_core_base::theme::ThemeSheet;
 use serde_json::{json, Value};
 
 use crate::program::ChromeProgram;
@@ -13,13 +13,15 @@ use crate::program::ChromeProgram;
 pub struct ChromeBackend {
     resolved_schema: Option<OrbitalSchema>,
     program: ChromeProgram,
+    themes: ThemeSheet,
 }
 
 impl ChromeBackend {
-    pub fn new(resolved_schema: OrbitalSchema, program: ChromeProgram) -> Self {
+    pub fn new(resolved_schema: OrbitalSchema, program: ChromeProgram, themes: ThemeSheet) -> Self {
         Self {
             resolved_schema: Some(resolved_schema),
             program,
+            themes,
         }
     }
 }
@@ -53,23 +55,10 @@ fn permissions(program: &ChromeProgram) -> Vec<&'static str> {
     out
 }
 
-/// The program's own themes as stylesheets, plus `themes.css` importing them, which the panel's
-/// stylesheet imports. Built-in themes ship with `@almadar/ui`.
-pub fn theme_files(themes: &[ThemeDefinition]) -> Vec<GeneratedFile> {
-    let mut index = String::new();
-    for url in theme_font_imports(themes) {
-        index.push_str(&format!("@import url(\"{url}\");\n"));
-    }
-    let mut files = Vec::new();
-    for theme in themes {
-        index.push_str(&format!("@import './themes/{}.css';\n", theme.name));
-        files.push(GeneratedFile::new(
-            format!("themes/{}.css", theme.name),
-            generate_theme_css(theme),
-        ));
-    }
-    files.push(GeneratedFile::new("themes.css", index));
-    files
+/// `themes.css`, which the panel's stylesheet imports: the program's compiled themes sheet (font imports, then each
+/// painted theme). Built-in themes ship with `@almadar/ui`.
+pub fn theme_files(themes: &ThemeSheet) -> Vec<GeneratedFile> {
+    vec![GeneratedFile::new("themes.css", themes.css.clone())]
 }
 
 const MODEL_HOSTS: [&str; 2] = ["https://huggingface.co/*", "https://*.hf.co/*"];
@@ -205,7 +194,7 @@ impl Backend for ChromeBackend {
                 .warnings
                 .push("no resolved program to bundle".to_string()),
         }
-        output.files.extend(theme_files(&module.themes));
+        output.files.extend(theme_files(&self.themes));
         let manifest = manifest(
             &module.name,
             &module.version,
@@ -493,7 +482,7 @@ mod tests {
     #[test]
     fn the_worker_answers_gpu_asks_with_the_kernels_webgpu_answerer() {
         assert!(
-            WORKER.contains("gpu: new kernel.GpuHost()") && WORKER.contains("os: createFetchOsHost(fetch),"),
+            WORKER.contains("gpu: { host: new kernel.GpuHost(), Server: kernel.Server }") && WORKER.contains("os: createFetchOsHost(fetch),"),
             "EXEC-GPU-1: the browser host installs the wasm kernel's GpuHost in the kernel, which answers gpu/* over WebGPU itself"
         );
     }
@@ -523,29 +512,35 @@ mod tests {
             "name": "app", "version": "1.0.0", "entities": [], "traits": [], "pages": [], "metadata": {}
         }))
         .expect("module");
-        let out = ChromeBackend::new(schema, embedding_program(&[])).generate(&module);
+        let out = ChromeBackend::new(schema, embedding_program(&[]), sheet(&[])).generate(&module);
         let paths: Vec<&str> = out.files.iter().map(|f| f.path.as_str()).collect();
         assert!(paths.contains(&"embedder.ts") && paths.contains(&"assets.json"));
     }
 
-    fn theme(name: &str) -> ThemeDefinition {
-        serde_json::from_value(json!({ "name": name, "tokens": {} })).expect("theme fixture")
+    fn sheet(themes: &[&str]) -> ThemeSheet {
+        ThemeSheet {
+            css: themes.iter().map(|name| format!("[data-theme=\"{name}-light\"] {{}}\n")).collect(),
+            files: Vec::new(),
+            blocks: Vec::new(),
+            themes: themes.iter().map(|name| name.to_string()).collect(),
+            definitions: Vec::new(),
+        }
     }
 
     #[test]
-    fn a_programs_own_themes_become_stylesheets_the_panel_imports() {
-        let files = theme_files(&[theme("sunset")]);
+    fn a_programs_compiled_themes_sheet_is_the_stylesheet_the_panel_imports() {
+        let files = theme_files(&sheet(&["sunset"]));
         let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
-        assert_eq!(paths, vec!["themes/sunset.css", "themes.css"]);
-        assert!(files[1].content.contains("@import './themes/sunset.css';"));
+        assert_eq!(paths, vec!["themes.css"]);
+        assert!(files[0].content.contains("[data-theme=\"sunset-light\"]"));
     }
 
     #[test]
-    fn control_a_program_without_themes_still_gets_the_index_the_panel_imports() {
-        let files = theme_files(&[]);
+    fn control_an_empty_sheet_still_gets_the_index_the_panel_imports() {
+        let files = theme_files(&sheet(&[]));
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].path, "themes.css");
-        assert!(!files[0].content.contains("@import"));
+        assert!(files[0].content.is_empty());
     }
 
     #[test]

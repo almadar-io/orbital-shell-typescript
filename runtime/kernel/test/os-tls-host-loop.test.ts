@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { JsonValue } from '@almadar/core';
+import type { EventPayload, JsonValue } from '@almadar/core';
 import type { IoAnswerWire, OsError, OsOp, Settled } from '@almadar/core/kernel-wire';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
 import { answerRequest, finishTls, type DeferredCallOutcome, type KernelHostPorts } from '../src/kernel/host.js';
@@ -109,11 +109,10 @@ describe('a keyed routed os/recv the host defers', () => {
       deliverLive: () => undefined,
       deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
       os,
-      osCompletions: {
-        defers: (op) => op === 'os/recv',
-        streams: () => false,
-        event: (_site, key, outcome) => ('ok' in outcome ? { event: 'GOT', payload: { ...(outcome.ok as object), key } as JsonValue } : null),
-      },
+      osCompletions: { defers: (op) => op === 'os/recv', streams: () => false },
+      completionRequest: (completion) => (completion.kind === 'os' && 'ok' in completion.outcome
+        ? { orbital: 'Main', request: { event: 'GOT', payload: { ...(completion.outcome.ok as object), key: completion.key } as EventPayload } }
+        : null),
       osTls: tlsPort([{ done: decrypted }], []),
     };
     const request = decodeRequest({
@@ -124,8 +123,40 @@ describe('a keyed routed os/recv the host defers', () => {
     deliverRaw?.(raw);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(delivered).toHaveLength(1);
-    expect(delivered[0]?.event).toBe('GOT');
-    expect(delivered[0]?.payload).toEqual({ data: 'cG9uZw==', eof: false, key: 'r1' });
+    expect(delivered[0]?.request.event).toBe('GOT');
+    expect(delivered[0]?.request.payload).toEqual({ data: 'cG9uZw==', eof: false, key: 'r1' });
+  });
+
+  it('ends the keyed ask in the kernel when the outcome takes no declared route', async () => {
+    const delivered: DeferredCallOutcome[] = [];
+    const ended: Array<{ trait: string; key: string }> = [];
+    let deliverRaw: ((outcome: Outcome) => void) | undefined;
+    const os: OsHostPort = {
+      answer: async () => ({ error: { kind: 'unsupported', message: 'unused' } }),
+      defer: (_op, _args, _key, _site, deliver) => { deliverRaw = deliver; return { ok: null }; },
+      close: () => undefined,
+    };
+    const host: KernelHostPorts = {
+      persistence, inFlightCalls: new InFlightCalls(),
+      callService: async () => null,
+      programEffect: () => undefined,
+      servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
+      deliverLive: () => undefined,
+      deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+      os,
+      osCompletions: { defers: (op) => op === 'os/recv', streams: () => false },
+      completionRequest: () => null,
+      endKeyedAsk: (site, key) => { ended.push({ trait: site.trait, key }); },
+    };
+    const request = decodeRequest({
+      kind: 'os', op: 'os/recv', args: [5, 4096], key: 'r2',
+      site: { orbital: 'Main', trait: 'Host', followOn: true, emit: { failure: 'BAD' } },
+    });
+    expect(await answerRequest(host, request, { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
+    deliverRaw?.(raw);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(delivered).toHaveLength(0);
+    expect(ended).toEqual([{ trait: 'Host', key: 'r2' }]);
   });
 
   function deferringHost(osTls: OsTlsPort | undefined, parked: { deliver?: (outcome: Outcome) => void }, calls: InFlightCalls, delivered: DeferredCallOutcome[]): KernelHostPorts {
@@ -142,7 +173,8 @@ describe('a keyed routed os/recv the host defers', () => {
         cancel: () => true,
         close: () => undefined,
       },
-      osCompletions: { defers: () => true, streams: () => false, event: () => ({ event: 'GOT', payload: {} }) },
+      osCompletions: { defers: () => true, streams: () => false },
+      completionRequest: () => ({ orbital: 'Main', request: { event: 'GOT', payload: {} } }),
       ...(osTls !== undefined ? { osTls } : {}),
     };
   }
@@ -205,7 +237,8 @@ describe('a keyed os/send with a credential segment', () => {
         cancel: () => true,
         close: () => undefined,
       },
-      osCompletions: { defers: () => true, streams: () => false, event: () => ({ event: 'GOT', payload: {} }) },
+      osCompletions: { defers: () => true, streams: () => false },
+      completionRequest: () => ({ orbital: 'Main', request: { event: 'GOT', payload: {} } }),
     };
   }
   const sendRequest = decodeRequest({ kind: 'os', op: 'os/send', args: [5, [{ bytes: '', credential: 'tok' }]], key: 'k1', site: { orbital: 'Main', trait: 'Host', followOn: true, emit: { success: 'GOT' } } });

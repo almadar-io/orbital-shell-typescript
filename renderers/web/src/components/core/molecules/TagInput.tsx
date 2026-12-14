@@ -23,7 +23,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import type { EventEmit, A11yProps } from '@almadar/core';
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -51,7 +51,7 @@ export interface TagInputProps extends A11yProps {
   /** Helper text rendered under the input. */
   helperText?: string;
   /** Additional CSS classes applied to the outer container. */
-  className?: string;
+  className?: ClassString;
   /** Event emitted when a tag is added: `UI:{addEvent}` with payload
    *  `{ tag: string, value: string[] }`. */
   addEvent?: EventEmit<{ tag: string; value: string[] }>;

@@ -33,6 +33,7 @@ import { UISlotRenderer } from '../organisms/UISlotRenderer';
 import { HostHrefBaseProbe, useInAppLinkInterceptor } from '../../../lib/inAppLinks';
 import { CurrentPagePathProvider } from '../../../providers/CurrentPagePathContext';
 import { OrbitalThemeProvider } from '../../../providers/OrbitalThemeProvider';
+import { kernelRefusalOf } from '../../../lib/kernel-refusal';
 import { KernelEngineContext, useKernelEngine } from '../../../providers/KernelEngineContext';
 import type { SlotProps } from '../../../providers/UISlotContext';
 import { convertFnFormLambdasInProps } from '../../../lib/fn-form-lambda';
@@ -195,7 +196,7 @@ function programOf(program: OrbitalSchema | BlobMarker): OrbitalSchema {
 }
 
 /** A split guest: its client program runs here, its server legs travel to the opener as `leg` events. */
-type GuestMove = { trait: string; event: string; from: string; to: string; fired: boolean };
+type GuestMove = { trait: string; event?: string; from: string; to: string; fired: boolean };
 
 function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, lazyTaken, lazyAnswers, hostDispatches, dispatchesTaken, moved, signIn, signedIn, route, themeOverride }: {
   guest: string;
@@ -249,7 +250,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
         listeners.current.add(listener);
         return () => listeners.current.delete(listener);
       },
-    });
+    }, { refusalOf: kernelRefusalOf });
   }, [guest, epoch, leg]);
   useEffect(() => {
     for (const answer of legAnswers) {
@@ -295,7 +296,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
   const onViewerInput = useCallback(() => { acted.current = true; }, []);
   const onTransition = useCallback((trace: TransitionTrace) => {
     if (moved === undefined) return;
-    pendingMoves.current.push({ trait: trace.traitName, event: trace.event, from: trace.from, to: trace.to, fired: trace.firedArm !== undefined });
+    pendingMoves.current.push({ trait: trace.traitName, ...(trace.event !== undefined ? { event: trace.event } : {}), from: trace.from, to: trace.to, fired: trace.firedArm !== undefined });
     if (pendingMoves.current.length > 1) return;
     queueMicrotask(() => {
       const moves = pendingMoves.current;
@@ -336,6 +337,7 @@ export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navi
     () => new Map((paints ?? []).flatMap((paint) => (typeof paint.orbital === 'string' ? [[paint.trait, paint.orbital] as const] : []))),
     [paints],
   );
+  log.debug('render', { guest, split: program !== undefined && leg !== undefined, paints: (paints ?? []).length });
   if (program !== undefined && leg !== undefined) {
     return (
       <Box data-guest-frame="" fullWidth fullHeight className="relative" style={{ contain: 'layout' }}>
@@ -353,7 +355,7 @@ export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navi
         const orbital = orbitalsByTrait.get(trait);
         return orbital === undefined
           ? <React.Fragment key={`${index}:${trait}`}>{child}</React.Fragment>
-          : <TraitScopeProvider key={`${index}:${trait}`} orbital={orbital} trait={trait}>{child}</TraitScopeProvider>;
+          : <TraitScopeProvider key={`${index}:${trait}`} orbital={orbital} trait={trait} guest>{child}</TraitScopeProvider>;
       })
     : children;
   return (

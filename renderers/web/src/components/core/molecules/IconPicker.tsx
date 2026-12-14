@@ -13,6 +13,7 @@ import * as LucideIcons from 'lucide-react';
 import { Icon } from '../../../core';
 import { GridPicker, type PickerItem } from './GridPicker';
 import { useTranslate } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 /** Convert PascalCase lucide export name to canonical kebab-case: 'ShoppingCart' -> 'shopping-cart'. */
 function pascalToKebab(name: string): string {
@@ -61,7 +62,7 @@ export interface IconPickerProps {
   /** Fired with the chosen icon's kebab-case name. */
   onChange: (name: string) => void;
   /** Additional CSS classes applied to the root. */
-  className?: string;
+  className?: ClassString;
 }
 
 export const IconPicker: React.FC<IconPickerProps> = ({ value, onChange, className }) => {

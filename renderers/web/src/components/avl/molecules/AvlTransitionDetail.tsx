@@ -27,6 +27,7 @@ import { EmptyState } from '../../core/molecules/EmptyState';
 import type { AvlAnnotations, AvlNote } from '../../../lib/avl-annotations';
 import { AvlEffectChip } from './AvlEffectChip';
 import { AvlExplain } from './AvlExplain';
+import type { ClassString } from '@almadar/core';
 
 /**
  * One transition explained: from-state, event and to-state, the guard that
@@ -59,7 +60,7 @@ export interface AvlTransitionDetailProps {
   playback?: AvlTransitionPlayback;
   /** Emits UI:{stepEvent} with an {@link AvlStepRequest} when Step is pressed. */
   stepEvent?: EventEmit<AvlStepRequest>;
-  className?: string;
+  className?: ClassString;
 }
 
 const EffectHeader: React.FC<{ type: string; failed: boolean; failedLabel: string; note?: AvlNote }> = ({ type, failed, failedLabel, note }) => (
@@ -155,7 +156,7 @@ const TransitionDetailBody: React.FC<ResolvedDetailProps> = ({ orbital, trait, t
                     setPayload(json.success && isJsonObject(json.data) ? json.data : {});
                   }} />
                 </Box>
-                <Button variant="primary" size="sm" action={stepEvent} actionPayload={request} leftIcon="skip-forward">
+                <Button variant="primary" size="sm" action={stepEvent} actionPayload={request} icon="skip-forward">
                   {t('avl.play.step')}
                 </Button>
               </HStack>

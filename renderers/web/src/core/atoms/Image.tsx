@@ -1,6 +1,6 @@
 import { domPassthrough } from '../lib/domPassthrough';
 import React from 'react';
-import type { A11yProps, AssetUrl } from '@almadar/core';
+import type { A11yProps, AssetUrl, ClassString } from '@almadar/core';
 import { cn } from '../lib/cn';
 
 export type ImageFit = 'cover' | 'contain' | 'fill' | 'none';
@@ -38,7 +38,7 @@ export interface ImageProps extends A11yProps {
   /** The page's main image: load it first */
   priority?: boolean;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 const fitClass: Record<ImageFit, string> = {

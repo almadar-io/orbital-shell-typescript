@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/material.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/material.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="material-light"] {
@@ -119,6 +119,9 @@
     --font-family-display: "Roboto Flex", "Roboto", system-ui, sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: "Roboto Mono", ui-monospace, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/robotoflex/RobotoFlex%5BGRAD%2CXOPQ%2CXTRA%2CYOPQ%2CYTAS%2CYTDE%2CYTFI%2CYTLC%2CYTUC%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf;
     --heading-weight: 500;
     --heading-transform: none;
     --heading-tracking: 0em;
@@ -349,6 +352,9 @@
     --font-family-display: "Roboto Flex", "Roboto", system-ui, sans-serif;
     --font-family-body: var(--font-family);
     --font-family-mono: "Roboto Mono", ui-monospace, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/robotoflex/RobotoFlex%5BGRAD%2CXOPQ%2CXTRA%2CYOPQ%2CYTAS%2CYTDE%2CYTFI%2CYTLC%2CYTUC%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf;
     --heading-weight: 500;
     --heading-transform: none;
     --heading-tracking: 0em;

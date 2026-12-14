@@ -4,7 +4,7 @@
  * saturated color is reserved for meaning (the focused/active element).
  */
 
-import type { EffectOperator, EffectOperatorFamily } from '@almadar/core';
+import type { EffectOperator, EffectOperatorFamily, ClassString } from '@almadar/core';
 import type { OperatorCategory } from '@almadar/std';
 import { THEME_SERIES } from './theme-color';
 
@@ -58,7 +58,7 @@ export interface AvlBaseProps {
   y?: number;
   color?: string;
   opacity?: number;
-  className?: string;
+  className?: ClassString;
 }
 
 // ─── States ───────────────────────────────────────────────────
@@ -110,8 +110,8 @@ export const EFFECT_CATEGORY_COLORS: Record<EffectCategory, { color: string; bg:
 const EFFECT_OPERATOR_CATEGORY: Record<EffectOperator, EffectCategory> = {
   'access-check': 'system',
   'render-ui': 'ui', 'navigate': 'ui', 'navigate-back': 'ui',
-  'set': 'data', 'persist': 'data', 'fetch': 'data', 'fetch-stream': 'data',
-  'emit': 'communication', 'notify': 'communication', 'send-server': 'communication', 'call-service': 'communication', 'cancel-call': 'communication',
+  'set': 'data', 'persist': 'data', 'fetch': 'data',
+  'emit': 'communication', 'notify': 'communication', 'call-service': 'communication', 'cancel-call': 'communication',
   'spawn': 'lifecycle', 'despawn': 'lifecycle',
   'do': 'control', 'if': 'control', 'when': 'control', 'let': 'control', 'log': 'control',
   'wait': 'async',
@@ -120,9 +120,8 @@ const EFFECT_OPERATOR_CATEGORY: Record<EffectOperator, EffectCategory> = {
   'workspace/write-plan': 'system', 'workspace/archive-orbital': 'system',
   'behavior/catalog': 'system', 'behavior/describe': 'system', 'behavior/packages': 'system', 'behavior/source': 'system', 'behavior/resolve': 'system', 'behavior/dependencies': 'system',
   'program/read': 'system', 'program/print': 'system', 'program/eval': 'system', 'program/validate': 'system', 'program/prove': 'system', 'program/os-grants': 'system', 'program/compose': 'system', 'program/step': 'system', 'program/navigate': 'system',
-  'program/resolve-rows': 'system', 'program/self': 'system', 'program/tick': 'system', 'program/inputs': 'system', 'program/dispatch': 'system', 'program/live': 'system', 'program/open': 'system', 'program/lazy': 'system', 'program/close': 'system', 'program/host-ask': 'system', 'persist/read-named': 'system',
+  'program/resolve-rows': 'system', 'program/self': 'system', 'program/tick': 'system', 'program/inputs': 'system', 'program/dispatch': 'system', 'program/live': 'system', 'program/open': 'system', 'program/lazy': 'system', 'program/close': 'system', 'program/host-ask': 'system', 'persist/read-named': 'system', 'store/sample': 'data', 'host/ask': 'communication',
   'credential-status': 'system', 'credential-forget': 'system', 'random-bytes': 'compute',
-  'oauth-authorize': 'system', 'oauth-connection-status': 'system', 'oauth-connection-forget': 'system',
   'credential-list': 'system', 'credential-set': 'system', 'credential-remove': 'system', 'credential-test': 'system', 'credential-mode': 'system', 'credential-rotate': 'system', 'credential-connect': 'system',  'mem/arena-new': 'system', 'mem/arena-drop': 'system', 'mem/alloc': 'system', 'mem/free': 'system', 'mem/borrow': 'system', 'mem/release': 'system', 'mem/write': 'system', 'mem/freeze': 'system', 'mem/atomic-load': 'system', 'mem/atomic-store': 'system', 'mem/atomic-add': 'system', 'mem/atomic-cas': 'system',
   'kernel/queue-front': 'communication', 'kernel/queue-back': 'communication', 'kernel/commit': 'system', 'ffi/call': 'system',
   'gpu/device-open': 'system', 'gpu/device-close': 'system', 'gpu/buffer-create': 'system', 'gpu/texture-create': 'system', 'gpu/sampler-create': 'system', 'gpu/query-create': 'system', 'gpu/shader-create': 'system', 'gpu/pipeline-create': 'system', 'gpu/bind-group-create': 'system', 'gpu/submit': 'system', 'gpu/release': 'system',
@@ -131,7 +130,7 @@ const EFFECT_OPERATOR_CATEGORY: Record<EffectOperator, EffectCategory> = {
 const EFFECT_FAMILY_CATEGORY: Record<EffectOperatorFamily, EffectCategory> = {
   agent: 'system', os: 'system', browser: 'system', llm: 'system',
   session: 'system', trace: 'control', memory: 'data', kv: 'data', application: 'system', audio: 'ui', auth: 'system',
-  identity: 'system', theme: 'ui',
+  identity: 'system', theme: 'ui', locale: 'ui',
 };
 
 /** Where in the world an effect lands — drawn as the actuator's target. */
@@ -141,8 +140,8 @@ const EFFECT_OPERATOR_ZONE: Record<EffectOperator, EffectZone> = {
   'access-check': 'system',
   'render-ui': 'screen', 'navigate': 'route', 'navigate-back': 'route',
   'set': 'entity',
-  'persist': 'store', 'fetch': 'store', 'fetch-stream': 'store',
-  'emit': 'bus', 'send-server': 'bus', 'notify': 'toast', 'call-service': 'remote', 'cancel-call': 'remote',
+  'persist': 'store', 'fetch': 'store',
+  'emit': 'bus', 'notify': 'toast', 'call-service': 'remote', 'cancel-call': 'remote',
   'spawn': 'instances', 'despawn': 'instances',
   'do': 'flow', 'if': 'flow', 'when': 'flow', 'let': 'flow', 'log': 'flow',
   'wait': 'timer',
@@ -151,9 +150,8 @@ const EFFECT_OPERATOR_ZONE: Record<EffectOperator, EffectZone> = {
   'workspace/write-plan': 'system', 'workspace/archive-orbital': 'system',
   'behavior/catalog': 'system', 'behavior/describe': 'system', 'behavior/packages': 'system', 'behavior/source': 'system', 'behavior/resolve': 'system', 'behavior/dependencies': 'system',
   'program/read': 'system', 'program/print': 'system', 'program/eval': 'system', 'program/validate': 'system', 'program/prove': 'system', 'program/os-grants': 'system', 'program/compose': 'system', 'program/step': 'system', 'program/navigate': 'system',
-  'program/resolve-rows': 'system', 'program/self': 'system', 'program/tick': 'system', 'program/inputs': 'system', 'program/dispatch': 'system', 'program/live': 'system', 'program/open': 'system', 'program/lazy': 'system', 'program/close': 'system', 'program/host-ask': 'system', 'persist/read-named': 'system',
+  'program/resolve-rows': 'system', 'program/self': 'system', 'program/tick': 'system', 'program/inputs': 'system', 'program/dispatch': 'system', 'program/live': 'system', 'program/open': 'system', 'program/lazy': 'system', 'program/close': 'system', 'program/host-ask': 'system', 'persist/read-named': 'system', 'store/sample': 'store', 'host/ask': 'remote',
   'credential-status': 'system', 'credential-forget': 'system', 'random-bytes': 'system',
-  'oauth-authorize': 'remote', 'oauth-connection-status': 'remote', 'oauth-connection-forget': 'remote',
   'credential-list': 'system', 'credential-set': 'system', 'credential-remove': 'system', 'credential-test': 'system', 'credential-mode': 'system', 'credential-rotate': 'system', 'credential-connect': 'system',  'mem/arena-new': 'system', 'mem/arena-drop': 'system', 'mem/alloc': 'system', 'mem/free': 'system', 'mem/borrow': 'system', 'mem/release': 'system', 'mem/write': 'system', 'mem/freeze': 'system', 'mem/atomic-load': 'system', 'mem/atomic-store': 'system', 'mem/atomic-add': 'system', 'mem/atomic-cas': 'system',
   'kernel/queue-front': 'bus', 'kernel/queue-back': 'bus', 'kernel/commit': 'system', 'ffi/call': 'system',
   'gpu/device-open': 'system', 'gpu/device-close': 'system', 'gpu/buffer-create': 'system', 'gpu/texture-create': 'system', 'gpu/sampler-create': 'system', 'gpu/query-create': 'system', 'gpu/shader-create': 'system', 'gpu/pipeline-create': 'system', 'gpu/bind-group-create': 'system', 'gpu/submit': 'system', 'gpu/release': 'system',
@@ -162,7 +160,7 @@ const EFFECT_OPERATOR_ZONE: Record<EffectOperator, EffectZone> = {
 const EFFECT_FAMILY_ZONE: Record<EffectOperatorFamily, EffectZone> = {
   agent: 'system', os: 'system', browser: 'system', llm: 'remote',
   session: 'system', trace: 'flow', memory: 'store', kv: 'store', application: 'system', audio: 'system', auth: 'remote',
-  identity: 'remote', theme: 'system',
+  identity: 'remote', theme: 'system', locale: 'system',
 };
 
 function isEffectOperator(head: string): head is EffectOperator {
@@ -211,6 +209,7 @@ export const OPERATOR_CATEGORY_COLORS: Record<OperatorCategory, string> = {
   'std-behavior': avlBlend('var(--color-accent)', 60, 'var(--color-success)'),
   'std-mem': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-error)'), 'std-mem-read': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-info)'),
   'std-kernel': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-accent)'), 'std-kernel-read': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-success)'),
+  'std-entity': avlBlend('var(--color-info)', 60, 'var(--color-primary)'),
   'std-ffi': avlBlend('var(--color-muted-foreground)', 70, 'var(--color-warning)'), 'std-gpu': avlBlend('var(--color-muted-foreground)', 60, 'var(--color-accent)'),
 };
 

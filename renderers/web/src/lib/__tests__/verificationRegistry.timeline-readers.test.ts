@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { EventResponse } from '@almadar/core';
 import type { EventTransport } from '../../index';
 import { attachTimelineReader, clearVerification, getAllChecks, getTransitions, recordingTransport } from '../verificationRegistry';
+import { registeredInProcess, replyOf } from '@almadar/shell-runtime/client/EventTransport';
 
 type VerifyFlag = Window & { __ALMADAR_VERIFY__?: boolean };
 
@@ -11,9 +12,10 @@ const answer = (over: Partial<EventResponse> = {}): EventResponse => ({
   success: true, transitioned: true, states: {}, emittedEvents: [{ event: 'GUEST_CLIENT', payload: { guest: 'g', program } }], ...over,
 });
 const transportAnswering = (response: EventResponse): EventTransport => ({
-  register: async () => ({ success: true, carriesCircuitState: false }),
+  register: async () => ({ success: true, answer: registeredInProcess(false) }),
   unregister: async () => undefined,
   send: async () => response,
+  post: async () => replyOf(Promise.resolve(response)),
 });
 
 afterEach(() => {
@@ -55,5 +57,25 @@ describe('the verification timeline keeps answers only while someone reads it', 
     await recordingTransport(transportAnswering(answer({ success: false, error: 'boom' }))).send('Launchpad', { event: 'BAD' });
     expect(getTransitions()).toEqual([]);
     expect(getAllChecks().some((c) => c.status === 'fail' && c.details === 'boom')).toBe(true);
+  });
+});
+
+describe('a recorded post hands its reply on as it came', () => {
+  const refusing = (body: string): EventTransport => ({
+    ...transportAnswering(answer()),
+    post: async () => ({ kind: 'answered', status: 503, body }),
+  });
+
+  it('edge: a refusal with an empty body reaches the kernel as that refusal, and nothing is recorded', async () => {
+    const detach = attachTimelineReader();
+    const reply = await recordingTransport(refusing('')).post('Launchpad', { event: 'LOAD' });
+    detach();
+    expect(reply).toEqual({ kind: 'answered', status: 503, body: '' });
+    expect(getTransitions()).toEqual([]);
+  });
+
+  it('control: a refusal with a JSON body is handed on the same way', async () => {
+    const reply = await recordingTransport(refusing('{"error":"busy"}')).post('Launchpad', { event: 'LOAD' });
+    expect(reply).toEqual({ kind: 'answered', status: 503, body: '{"error":"busy"}' });
   });
 });

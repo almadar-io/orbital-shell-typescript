@@ -14,7 +14,7 @@ import { useEventBus } from '../../index';
 function mount(ui: React.ReactElement, navigate = vi.fn()) {
   render(
     <EventBusProvider debug={false}>
-      <NavStackProvider pages={[]} currentPath="/" navigate={navigate}>
+      <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={navigate}>
         {ui}
       </NavStackProvider>
     </EventBusProvider>,

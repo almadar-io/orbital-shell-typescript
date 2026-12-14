@@ -26,7 +26,7 @@ import { SelectionAnnotator } from '../molecules/markdown/SelectionAnnotator';
 import type { ContentAnnotation } from '../../../lib/content-annotations';
 import { CodeRunnerPanel, type CodeSimulationOutput } from './CodeRunnerPanel';
 import { cn } from '../../../core';
-import type { A11yProps, EventEmit } from '@almadar/core';
+import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 
 export type { CodeSimulationOutput };
@@ -87,9 +87,9 @@ export interface SegmentRendererProps extends Omit<React.AriaAttributes, keyof A
   /** Event emitted when a highlighted passage is clicked (as `UI:<annotationEvent>`) */
   annotationEvent?: EventEmit<{ annotationId?: string }>;
   /** Additional CSS classes for the root container */
-  className?: string;
+  className?: ClassString;
   /** CSS classes for the outer wrapping div */
-  containerClassName?: string;
+  containerClassName?: ClassString;
   /** User progress for restoring activation/reflection state */
   userProgress?: LessonUserProgress;
   /**

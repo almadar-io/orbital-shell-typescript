@@ -57,7 +57,7 @@ class HostSession implements ScenarioSession {
  * B1-host: the native `orb serve` server as its own process, driven over a loopback HTTP socket by this Node process. The only
  * Node in the loop is the driver, so the row prices the server and the socket, not an interpreter. `ORB_BIN` names the binary;
  * `ALMADAR_HOST_CWD` is where it resolves the language packages (a monorepo checkout). The store is the in-memory one with no
- * sample rows and no emulators start.
+ * sample rows.
  */
 export class B1HostHarness implements ScenarioHarness {
   readonly id = 'B1-host';
@@ -80,7 +80,7 @@ export class B1HostHarness implements ScenarioHarness {
     const program = join(dir, 'app.orb');
     await writeFile(program, JSON.stringify(fixture.schema));
     const port = await freePort();
-    const child = spawn(this.orbBin, ['serve', program, '--port', String(port), '--no-mock', '--no-emulators'], {
+    const child = spawn(this.orbBin, ['serve', program, '--port', String(port), '--no-mock'], {
       cwd: this.cwd,
       env: { ...process.env, ORB_NO_AUTO_SETUP: '1', NODE_ENV: 'development' },
       stdio: 'ignore',

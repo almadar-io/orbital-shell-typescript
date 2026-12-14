@@ -4,41 +4,40 @@ import { render, screen } from '@testing-library/react';
 import { StatCard } from '../StatCard';
 import { EventBusProvider } from '../../../../core';
 
-const rows = [
-  { id: '1', status: 'active', amount: 10 },
-  { id: '2', status: 'active', amount: 5 },
-  { id: '3', status: 'closed', amount: 7 },
-];
 const wrap = (ui: React.ReactElement) => render(<EventBusProvider debug={false}>{ui}</EventBusProvider>);
 
-describe('StatCard declared metrics', () => {
-  it('aggregate count counts the rows', () => {
-    wrap(<StatCard entity={rows} metrics={[{ label: 'Tickets', aggregate: 'count' }]} />);
+describe('StatCard paints what the program computed', () => {
+  it('a metric paints its declared value', () => {
+    wrap(<StatCard metrics={[{ label: 'Tickets', value: 3 }]} />);
     expect(screen.getByText('3')).toBeTruthy();
   });
 
-  it('a filter narrows the rows before aggregating', () => {
-    wrap(<StatCard entity={rows} metrics={[{ label: 'Active', aggregate: 'count', filter: { field: 'status', equals: 'active' } }]} />);
+  it('a metric with no value paints 0 and counts nothing', () => {
+    wrap(<StatCard metrics={[{ label: 'Tickets' }]} />);
+    expect(screen.getByText('0')).toBeTruthy();
+  });
+
+  it('several metrics each paint their own value', () => {
+    wrap(<StatCard metrics={[{ label: 'Pending', value: 2 }, { label: 'Shipped', value: 5 }]} />);
+    expect(screen.getByText('Pending')).toBeTruthy();
     expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.getByText('Shipped')).toBeTruthy();
+    expect(screen.getByText('5')).toBeTruthy();
   });
 
-  it('aggregate sum totals a numeric field', () => {
-    wrap(<StatCard entity={rows} metrics={[{ label: 'Total', field: 'amount', aggregate: 'sum', filter: { field: 'status', equals: 'active' } }]} />);
-    expect(screen.getByText('15')).toBeTruthy();
+  it('a trend with no stated direction paints neutral', () => {
+    const { container } = wrap(<StatCard label="Sales" value={10} trend={12} />);
+    expect(container.querySelector('.text-muted-foreground')).not.toBeNull();
+    expect(container.querySelector('.text-success')).toBeNull();
   });
 
-  it('control: the old magic field "count" means nothing special', () => {
-    wrap(<StatCard entity={rows} metrics={[{ label: 'Tickets', field: 'count' }]} />);
-    expect(screen.queryByText('3')).toBeNull();
+  it('a stated direction paints its tone', () => {
+    const { container } = wrap(<StatCard label="Sales" value={10} trend={12} trendDirection="up" />);
+    expect(container.querySelector('.text-success')).not.toBeNull();
   });
 
-  it('control: a status value used as a field name is not counted', () => {
-    wrap(<StatCard entity={rows} metrics={[{ label: 'Active', field: 'active' }]} />);
-    expect(screen.queryByText('2')).toBeNull();
-  });
-
-  it('control: the "field:value" string syntax is not parsed', () => {
-    wrap(<StatCard entity={rows} metrics={[{ label: 'Active', field: 'status:active' }]} />);
-    expect(screen.queryByText('2')).toBeNull();
+  it('a loading card paints a skeleton', () => {
+    const { container } = wrap(<StatCard label="Loading" isLoading />);
+    expect(container.querySelector('.animate-pulse')).not.toBeNull();
   });
 });

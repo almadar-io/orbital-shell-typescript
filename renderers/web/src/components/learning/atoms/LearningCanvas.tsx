@@ -14,7 +14,7 @@
 
 import * as React from 'react';
 import { useId, useMemo } from 'react';
-import type { A11yProps, EventKey, GpuBuffer, PatternConfig } from '@almadar/core';
+import type { A11yProps, EventKey, GpuBuffer, PatternConfig, ClassString } from '@almadar/core';
 import { Box } from '../../../core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
@@ -160,7 +160,7 @@ export interface LearningTracePanel {
 
 export interface LearningCanvasProps extends A11yProps {
   /** Additional CSS classes. */
-  className?: string;
+  className?: ClassString;
   /** Canvas width in CSS pixels. */
   width?: number;
   /** Canvas height in CSS pixels. */
@@ -239,7 +239,7 @@ export function shapeClickCallbacks(onShapeClick: ((payload: ShapeClickPayload) 
 }
 
 export interface LearningCanvasStateProps {
-  className?: string;
+  className?: ClassString;
   width: number;
   height: number;
   isLoading?: boolean;

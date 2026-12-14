@@ -6,7 +6,7 @@
  * Pure UI molecule with no entity binding.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { Box, HStack, VStack, Typography } from '../../../core';
@@ -21,7 +21,7 @@ export interface ChartLegendProps extends A11yProps {
   /** Legend items with label and color */
   items: ChartLegendItem[];
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Layout direction */
   direction?: 'horizontal' | 'vertical';
 }

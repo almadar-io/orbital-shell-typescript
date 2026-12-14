@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import type { Asset } from '@almadar/core';
+import type { Asset, ClassString } from '@almadar/core';
 import { Box } from '../core';
 import { VStack, HStack } from '../core';
 import { Typography } from '../core';
@@ -68,7 +68,7 @@ export interface CollapsibleSectionProps {
     children: React.ReactNode;
     /** Optional per-semantic-key asset overrides for icons (expand/collapse). */
     assetManifest?: { ui?: Record<string, Asset> };
-    className?: string;
+    className?: ClassString;
 }
 
 export function CollapsibleSection({ title, expanded, onToggle, children, assetManifest, className }: CollapsibleSectionProps) {
@@ -111,7 +111,7 @@ export interface EditorSliderProps {
     max: number;
     step?: number;
     onChange: (value: number) => void;
-    className?: string;
+    className?: ClassString;
 }
 
 export function EditorSlider({ label, value, min, max, step = 0.1, onChange, className }: EditorSliderProps) {
@@ -149,7 +149,7 @@ export interface EditorSelectProps {
     value: string;
     options: Array<{ value: string; label: string }>;
     onChange: (value: string) => void;
-    className?: string;
+    className?: ClassString;
 }
 
 export function EditorSelect({ label, value, options, onChange, className }: EditorSelectProps) {
@@ -180,7 +180,7 @@ export interface EditorCheckboxProps {
     label: string;
     checked: boolean;
     onChange: (checked: boolean) => void;
-    className?: string;
+    className?: ClassString;
 }
 
 export function EditorCheckbox({ label, checked, onChange, className }: EditorCheckboxProps) {
@@ -209,7 +209,7 @@ export interface EditorTextInputProps {
     value: string;
     onChange: (value: string) => void;
     placeholder?: string;
-    className?: string;
+    className?: ClassString;
 }
 
 export function EditorTextInput({ label, value, onChange, placeholder, className }: EditorTextInputProps) {
@@ -240,7 +240,7 @@ export interface StatusBarProps {
     gridSize?: { width: number; height: number };
     unitCount?: number;
     featureCount?: number;
-    className?: string;
+    className?: ClassString;
 }
 
 export function StatusBar({ hoveredTile, mode, gridSize, unitCount, featureCount, className }: StatusBarProps) {
@@ -279,7 +279,7 @@ export interface TerrainPaletteProps {
     terrains: string[];
     selectedTerrain: string;
     onSelect: (terrain: string) => void;
-    className?: string;
+    className?: ClassString;
 }
 
 export function TerrainPalette({ terrains, selectedTerrain, onSelect, className }: TerrainPaletteProps) {
@@ -311,7 +311,7 @@ TerrainPalette.displayName = 'TerrainPalette';
 export interface EditorToolbarProps {
     mode: EditorMode;
     onModeChange: (mode: EditorMode) => void;
-    className?: string;
+    className?: ClassString;
 }
 
 export function EditorToolbar({ mode, onModeChange, className }: EditorToolbarProps) {

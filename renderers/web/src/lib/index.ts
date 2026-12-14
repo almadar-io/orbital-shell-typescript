@@ -74,4 +74,5 @@ export { enterClassName, asEnterAnimation, ENTER_SLOT_CLASS, MAX_ENTER_DELAY } f
 
 // Web Push for `browser/push-subscribe`: the shell installs it with its server's address.
 export { webPushSubscribe, PUSH_WORKER_URL } from './push-subscribe';
+export { captureCamera, scanCamera } from './camera';
 export { registerHostPushSubscribe } from './host-actions';

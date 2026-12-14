@@ -6,7 +6,7 @@
  * Pure UI molecule with no entity binding.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useMemo, useId } from 'react';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -46,7 +46,7 @@ export interface LineChartProps extends A11yProps {
   /** Area fill color (used for gradient) */
   areaColor?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 interface NormalizedPoint {

@@ -7,7 +7,7 @@
  */
 
 import React, { useState } from 'react';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { domPassthrough } from '../../../core';
 import { Box } from '../../../core';
@@ -40,7 +40,7 @@ export interface DocSidebarProps extends Omit<React.AriaAttributes, keyof A11yPr
   /** Sidebar navigation items */
   items: DocSidebarItem[];
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 interface DocSidebarCategoryProps {

@@ -31,7 +31,8 @@ impl ShellProgram for ChromeProgram {
         let program = crate::check_program(&program_json, &runtimes).map_err(|errors| {
             ShellFailure::new(CODE_GENERATE_FAILED, errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n"))
         })?;
-        let backend = crate::ChromeBackend::new(resolved, program);
+        let themes = orbital_core_base::theme::ThemeSheet::from_options(&request.options).map_err(|e| ShellFailure::new(CODE_BAD_REQUEST, e))?;
+        let backend = crate::ChromeBackend::new(resolved, program, themes);
         let generated = write_project(&request.module, output, &crate::ChromeShell::new(), &backend, &request.write)?;
         Ok(GenerateResponse {
             files: written_files(&generated, orbital_core_base::shell::Shell::generated_dir(&crate::ChromeShell::new())),

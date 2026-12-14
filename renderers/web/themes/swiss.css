@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/swiss.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/swiss.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="swiss-light"] {
@@ -119,6 +119,8 @@
     --font-family-display: "Inter Tight", "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-family-body: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/intertight/InterTight%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/Archivo%5Bwdth%2Cwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: -0.04em;
@@ -345,6 +347,8 @@
     --font-family-display: "Inter Tight", "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-family-body: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/intertight/InterTight%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/Archivo%5Bwdth%2Cwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: -0.04em;

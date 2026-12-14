@@ -7,7 +7,7 @@
  */
 
 import React, { useState } from "react";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 // Icons resolved by string name via Button's resolveIconProp
 import { Button } from '../../../core';
 import { Typography } from '../../../core';
@@ -83,7 +83,7 @@ export interface PaginationProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /** Declarative page change event — emits UI:{pageChangeEvent} with { page } */
   pageChangeEvent?: EventEmit<{ page: number }>;

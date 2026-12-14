@@ -60,6 +60,18 @@ describe('AnnotatedMedia (image)', () => {
     expect(seen).toEqual([{ name: 'UI:PICK', payload: { id: 'b' } }]);
   });
 
+  it('while placing, existing pins and their checkboxes let the click through so a new pin lands on a pinned spot', () => {
+    mount(<AnnotatedMedia src="/design.png" placeEvent="PLACE" selectable pins={[{ id: 'a', x: 10, y: 20 }]} />, []);
+    expect(screen.getByRole('button', { name: '1' }).className).toContain('pointer-events-none');
+    expect(screen.getByRole('checkbox').className).toContain('pointer-events-none');
+  });
+
+  it('control: with placing off the pins take clicks', () => {
+    mount(<AnnotatedMedia src="/design.png" placing={false} placeEvent="PLACE" selectable pins={[{ id: 'a', x: 10, y: 20 }]} />, []);
+    expect(screen.getByRole('button', { name: '1' }).className).not.toContain('pointer-events-none');
+    expect(screen.getByRole('checkbox').className).not.toContain('pointer-events-none');
+  });
+
   it('control: a pin with no position is not drawn on the media', () => {
     mount(<AnnotatedMedia src="/design.png" pins={[{ id: 'a', time: 3 }]} />, []);
     expect(screen.queryByRole('button')).toBeNull();

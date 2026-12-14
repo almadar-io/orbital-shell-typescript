@@ -12,7 +12,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { render, fireEvent, act } from '@testing-library/react';
+import { render, fireEvent, act, waitFor } from '@testing-library/react';
 import { CodeBlock, EDITOR_MOTIONS, EDITOR_OPERATORS, preloadCodeHighlighter } from '../CodeBlock';
 import { EventBusProvider } from '../../../../../core';
 import { EditorFocusProvider, useEditorFocus, type EditorFocus } from '../../../../../providers/EditorFocusContext';
@@ -43,18 +43,17 @@ const LOLO_CODE = [
 ].join('\n');
 
 describe('CodeBlock', () => {
-  it('standard mode: tokenizes JSON via SyntaxHighlighter', () => {
+  it('standard mode: tokenizes JSON via SyntaxHighlighter', async () => {
     const { container } = render(
       <Wrapper>
         <CodeBlock code={JSON_CODE} language="json" />
       </Wrapper>,
     );
-    const tokens = container.querySelectorAll('span.token');
-    expect(tokens.length).toBeGreaterThan(1);
+    await waitFor(() => expect(container.querySelectorAll('span.token').length).toBeGreaterThan(1));
     expect(container.textContent).toContain('"orbital"');
   });
 
-  it('viewer mode (title): tokenizes JSON via SyntaxHighlighter (GAP-84)', () => {
+  it('viewer mode (title): tokenizes JSON via SyntaxHighlighter (GAP-84)', async () => {
     // This is the exact call shape of the live GAP-84 callers
     // (OrbPreviewBlock passes title="schema.orb"), which used to route into
     // the unhighlighted `activeCode.split('\n')` → `<Typography>` branch.
@@ -63,19 +62,17 @@ describe('CodeBlock', () => {
         <CodeBlock code={JSON_CODE} language="json" title="schema.orb" />
       </Wrapper>,
     );
-    const tokens = container.querySelectorAll('span.token');
-    expect(tokens.length).toBeGreaterThan(1);
+    await waitFor(() => expect(container.querySelectorAll('span.token').length).toBeGreaterThan(1));
     expect(container.textContent).toContain('"orbital"');
   });
 
-  it('viewer mode (showLineNumbers): tokenizes AND renders line numbers', () => {
+  it('viewer mode (showLineNumbers): tokenizes AND renders line numbers', async () => {
     const { container } = render(
       <Wrapper>
         <CodeBlock code={JSON_CODE} language="json" title="schema.orb" showLineNumbers />
       </Wrapper>,
     );
-    const tokens = container.querySelectorAll('span.token');
-    expect(tokens.length).toBeGreaterThan(1);
+    await waitFor(() => expect(container.querySelectorAll('span.token').length).toBeGreaterThan(1));
 
     const lineNumbers = container.querySelectorAll('.react-syntax-highlighter-line-number');
     expect(lineNumbers.length).toBeGreaterThan(0);
@@ -172,7 +169,7 @@ describe('CodeBlock', () => {
       ]);
     });
 
-    it('accepts the editor capability props without runtime error', () => {
+    it('accepts the editor capability props without runtime error', async () => {
       const { container } = render(
         <Wrapper>
           <CodeBlock
@@ -190,8 +187,7 @@ describe('CodeBlock', () => {
           />
         </Wrapper>,
       );
-      const tokens = container.querySelectorAll('span.token');
-      expect(tokens.length).toBeGreaterThan(1);
+      await waitFor(() => expect(container.querySelectorAll('span.token').length).toBeGreaterThan(1));
     });
   });
 

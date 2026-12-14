@@ -30,7 +30,7 @@ const site: OrbitalSchema = {
       entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
           name: "HomeScreen",
-          linkedEntity: 'Item',
+          linkedEntity: 'Item', dispatch: 'client',
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }],
             events: [],
@@ -53,7 +53,7 @@ const docs: OrbitalSchema = {
       entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
           name: "DocsScreen",
-          linkedEntity: 'Item',
+          linkedEntity: 'Item', dispatch: 'client',
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }],
             events: [],
@@ -120,7 +120,7 @@ function linkSite(href: string): OrbitalSchema {
         traits: [
           {
             name: 'HomeScreen',
-            linkedEntity: 'Item',
+            linkedEntity: 'Item', dispatch: 'client',
             stateMachine: {
               states: [{ name: 'idle', isInitial: true }],
               events: [],
@@ -129,7 +129,7 @@ function linkSite(href: string): OrbitalSchema {
           },
           {
             name: 'AboutScreen',
-            linkedEntity: 'Item',
+            linkedEntity: 'Item', dispatch: 'client',
             stateMachine: {
               states: [{ name: 'idle', isInitial: true }],
               events: [],
@@ -162,6 +162,9 @@ describe('OrbPreview lazy page prefetch', () => {
     fireEvent.pointerOver(link);
     fireEvent.pointerDown(link);
     fireEvent.pointerOver(link);
+    // The kernel asks for the file: it lands a moment later, and only once.
+    await waitFor(() => expect(asked).toEqual(['lazy/Docs.orb']));
+    await new Promise((r) => setTimeout(r, 50));
     expect(asked).toEqual(['lazy/Docs.orb']);
   });
 
@@ -171,6 +174,7 @@ describe('OrbPreview lazy page prefetch', () => {
     const link = await screen.findByText('Read on');
     fireEvent.pointerOver(link);
     fireEvent.pointerDown(link);
+    await new Promise((r) => setTimeout(r, 50));
     expect(asked).toEqual([]);
   });
 });

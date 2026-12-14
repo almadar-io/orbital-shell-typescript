@@ -26,6 +26,9 @@
 import { useEffect, useRef } from 'react';
 import { useEventBus } from '../core';
 import { useEditorFocus } from '../providers/EditorFocusContext';
+import { createLogger } from '@almadar/logger';
+
+const log = createLogger('almadar:ui:keyboard-router');
 
 export interface KeyCaptureEntry {
   mode: string;
@@ -103,6 +106,7 @@ export function useKeyboardRouter(options: UseKeyboardRouterOptions): void {
   const captureTableRef = useRef(captureTable);
   captureTableRef.current = captureTable;
   const editorFocus = useEditorFocus();
+  const reportedUndeclared = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!enabled) return;
@@ -112,6 +116,10 @@ export function useKeyboardRouter(options: UseKeyboardRouterOptions): void {
 
       const target = editorFocus.focused() ?? 'shell';
       const entry = captureTableRef.current[target];
+      if (entry === undefined && target !== 'shell' && !reportedUndeclared.current.has(target)) {
+        reportedUndeclared.current.add(target);
+        log.warn('focused-editor-undeclared', { editorId: target });
+      }
       const captured = entry !== undefined && (entry.keys.has(event.key) || entry.keys.has(keyChord(event)));
 
       if (captured) {

@@ -34,6 +34,13 @@ describe('kv-web', () => {
     expect(await ok(port, 'kv/get', ['rows', 'null'])).toEqual({ found: true, value: null });
   });
 
+  it('scan orders by UTF-8 bytes, as the kernel does for the native store', async () => {
+    const port = open();
+    for (const key of ['\u{10000}', '\uFFFF', 'b']) await ok(port, 'kv/put', ['rows', key, 1]);
+    const keys = ((await ok(port, 'kv/scan', ['rows', ''])) as { entries: Array<{ key: string }> }).entries.map((e) => e.key);
+    expect(keys).toEqual(['b', '\uFFFF', '\u{10000}']);
+  });
+
   it('delete reports existed', async () => {
     const port = open();
     await ok(port, 'kv/put', ['rows', 'a', 1]);
@@ -197,5 +204,41 @@ describe('kv-web', () => {
       if (step.expectError !== undefined) expect('error' in settled && settled.error.kind, JSON.stringify(step)).toBe(step.expectError);
       else expect(settled, JSON.stringify(step)).toEqual({ ok: step.expect });
     }
+  });
+});
+
+describe('device store key (G-CROSS-890)', () => {
+  it('the same program name and partition is one database whatever locale the page shows', async () => {
+    await ok(open('device', 'LandingEN'), 'kv/put', ['paths', 'a', 'kept']);
+    expect(await ok(open('device', 'LandingEN'), 'kv/get', ['paths', 'a'])).toEqual({ found: true, value: 'kept' });
+  });
+
+  it('control: another program name opens an empty store', async () => {
+    await ok(open('device', 'LandingEN'), 'kv/put', ['paths', 'a', 'kept']);
+    expect(await ok(open('device', 'Other'), 'kv/get', ['paths', 'a'])).toEqual({ found: false });
+  });
+});
+
+describe('legacy per-locale databases (G-CROSS-890)', () => {
+  const names = async (): Promise<string[]> => (await factory.databases()).map((d) => d.name ?? '').sort();
+
+  it('opening the device database deletes the app\'s old per-locale ones and keeps the session one', async () => {
+    await ok(open('en', 'LandingEN'), 'kv/put', ['paths', 'a', 1]);
+    await ok(open('sl', 'LandingEN'), 'kv/put', ['paths', 'a', 1]);
+    await ok(open('session', 'LandingEN'), 'kv/put', ['s', 'locale', 'sl']);
+    await ok(open('device', 'LandingEN'), 'kv/put', ['paths', 'a', 2]);
+    expect(await names()).toEqual(['kv:LandingEN:device', 'kv:LandingEN:session']);
+  });
+
+  it('control: another app\'s databases are left alone', async () => {
+    await ok(open('en', 'Other'), 'kv/put', ['paths', 'a', 1]);
+    await ok(open('device', 'LandingEN'), 'kv/put', ['paths', 'a', 2]);
+    expect(await names()).toEqual(['kv:LandingEN:device', 'kv:Other:en']);
+  });
+
+  it('edge: a host with no databases() lists nothing and still answers', async () => {
+    const bare = { open: factory.open.bind(factory), deleteDatabase: factory.deleteDatabase.bind(factory) } as unknown as IDBFactory;
+    const port = createKvWebPort({ app: 'LandingEN', locale: 'device', factory: bare });
+    expect(await ok(port, 'kv/put', ['paths', 'a', 1])).toEqual({ storedKey: 'a' });
   });
 });

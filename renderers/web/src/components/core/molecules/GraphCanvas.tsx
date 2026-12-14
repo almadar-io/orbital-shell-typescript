@@ -13,7 +13,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback, useMemo } from "react";
-import type { A11yProps, AssetUrl, EventKey, EventEmit, EventPayload } from "@almadar/core";
+import type { A11yProps, AssetUrl, EventKey, EventEmit, EventPayload, ClassString } from "@almadar/core";
 import { Image } from "../../../core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
@@ -150,7 +150,7 @@ export interface GraphCanvasProps extends A11yProps {
     /** Error state */
     error?: UiError | null;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 /** Group colors — the shared semantic series every chart/diagram draws from. */

@@ -19,6 +19,12 @@ describe('Split stacks by its own width', () => {
     expect(html).not.toContain('@3xl:');
   });
 
+  it('without children it renders two empty panels without throwing', () => {
+    const { container } = render(<Split />);
+    expect(container.innerHTML).toContain('@container');
+    expect(container.textContent).toBe('');
+  });
+
   it('control: without stacking the columns stay side by side at any width', () => {
     const html = render(<Split ratio="1:1" stackOnMobile={false}><span>a</span><span>b</span></Split>).container.innerHTML;
     expect(html).toContain('flex-row');

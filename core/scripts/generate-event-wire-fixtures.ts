@@ -33,9 +33,8 @@ import {
   type LiveBroadcastItem,
   ClientEffectTupleSchema,
   EmittedEventSchema,
-  LiveBroadcastItemSchema,
 } from '../src/types/bus.js';
-import { decodeEventRequest, decodeEventResponse, type EventRequest, type EventResponse } from '../src/generated/kernel-wire.js';
+import { decodeEventRequest, decodeEventResponse, decodeLiveBroadcastItem, type EventRequest, type EventResponse } from '../src/generated/kernel-wire.js';
 import { type ServerEffectResult, ServerEffectResultSchema } from '../src/types/effect-result.js';
 import { SERVER_REPORTED_EFFECTS } from '../src/types/effect.js';
 import { type SSEStreamItem, type EventWireFixture, EVENT_WIRE_FIXTURE_CASES, SSEStreamItemSchema } from '../src/fixtures.js';
@@ -413,7 +412,7 @@ function main(): void {
       writeJson(join(caseDir, 'stream.json'), validated);
     }
     if (fixture.livePush) {
-      const validated = LiveBroadcastItemSchema.parse(fixture.livePush);
+      const validated = decodeLiveBroadcastItem(fixture.livePush);
       writeJson(join(caseDir, 'live-push.json'), validated);
     }
   }

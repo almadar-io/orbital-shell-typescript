@@ -9,11 +9,11 @@ import { render, screen } from '@testing-library/react';
 import { TRAIT_MOUNT_ERROR_TESTID, type OrbitalSchema, type Trait } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
 import type { ServerBridgeTransport } from '../../providers/ServerBridge';
-import { TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
+import { TransportStatusError, registeredInProcess } from '@almadar/shell-runtime/client/EventTransport';
 import { TEST_TYPE_CONTRACT_VERSION } from '../../test-support/kernel-engine';
 
 const footer: Trait = {
-  name: 'Footer', linkedEntity: 'Item',
+  name: 'Footer', linkedEntity: 'Item', dispatch: 'client',
   stateMachine: {
     states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'typography', content: 'footer' }]] }],
@@ -30,7 +30,7 @@ function schemaWith(items: string | string[]): OrbitalSchema {
       entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
         name: 'Layout',
-        linkedEntity: 'Item',
+        linkedEntity: 'Item', dispatch: 'client',
         stateMachine: {
           states: [{ name: 'idle', isInitial: true }],
           events: [],
@@ -47,7 +47,7 @@ function schemaWith(items: string | string[]): OrbitalSchema {
 
 function schemaWithServerRows(): OrbitalSchema {
   const trait = (name: string): Trait => ({
-    name, linkedEntity: 'Row',
+    name, linkedEntity: 'Row', dispatch: 'client',
     stateMachine: {
       states: [{ name: 'idle', isInitial: true }], events: [],
       transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['fetch', 'Row'], ['render-ui', 'main', { type: 'typography', content: name }]] }],
@@ -68,10 +68,10 @@ function schemaWithServerRows(): OrbitalSchema {
 
 function refusing(status: number, body: string): ServerBridgeTransport {
   return {
-    register: async () => ({ success: true, carriesCircuitState: true }),
+    register: async () => ({ success: true, answer: registeredInProcess(true) }),
     unregister: async () => undefined,
     send: async () => { throw new TransportStatusError(status, body); },
-    subscribe: () => () => undefined,
+    post: async () => ({ kind: 'answered', status, body }),
   };
 }
 

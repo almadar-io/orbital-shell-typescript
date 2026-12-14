@@ -11,7 +11,7 @@
  * - entityAware: false
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useState } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { useEventBus } from '../../../core';
@@ -27,7 +27,7 @@ export interface ActivationBlockProps extends A11yProps {
   /** Event name emitted on save/skip (as `UI:<saveEvent>`). Defaults to 'SAVE_ACTIVATION'. */
   saveEvent?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const ActivationBlock: React.FC<ActivationBlockProps> = ({

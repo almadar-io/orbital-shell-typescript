@@ -9,7 +9,7 @@
  * - Emits: UI:{onChange} { id }
  */
 import React from 'react';
-import type { EventEmit } from '@almadar/core';
+import type { EventEmit, ClassString } from '@almadar/core';
 import { Box } from '../../../core';
 import { Button } from '../../../core';
 import { Icon, type IconInput } from '../../../core';
@@ -42,7 +42,7 @@ export interface ActivityRailProps {
   footer?: React.ReactNode;
   testId?: string;
   itemTestId?: (id: string) => string;
-  className?: string;
+  className?: ClassString;
 }
 
 export function ActivityRail({ items, active, onChange, onSelect, footer, testId, itemTestId, className }: ActivityRailProps): React.ReactElement {

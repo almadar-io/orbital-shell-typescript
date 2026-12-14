@@ -7,7 +7,7 @@
  * when item ordering is user-controlled.
  */
 import React, { useCallback } from 'react';
-import type { A11yProps, EntityRow, EventEmit, EventPayload } from "@almadar/core";
+import type { A11yProps, EntityRow, EventEmit, EventPayload, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useDragReorder } from '../../../hooks/useDragReorder';
@@ -33,7 +33,7 @@ export interface SortableListProps extends A11yProps {
   /** @payloadFor reorderEvent */
   reorderPayload?: EventPayload;
   dragHandlePosition?: 'left' | 'right';
-  className?: string;
+  className?: ClassString;
 }
 
 function useSafeEventBus() {

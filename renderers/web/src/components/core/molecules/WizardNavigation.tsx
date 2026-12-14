@@ -9,7 +9,7 @@
  * Uses wireframe theme styling (high contrast, sharp edges).
  */
 import React from "react";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 import { Button } from '../../../core';
 import { Typography } from '../../../core';
 import { Box } from '../../../core';
@@ -67,7 +67,7 @@ export interface WizardNavigationProps extends A11yProps {
   /** Compact mode (smaller padding) */
   compact?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 /**

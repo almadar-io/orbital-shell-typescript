@@ -13,7 +13,7 @@ const orbitals: OrbitalSchema['orbitals'] = [{
   entity: { name: 'Board', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
   traits: [{
     name: 'Panel',
-    linkedEntity: 'Board',
+    linkedEntity: 'Board', dispatch: 'client',
     config: { panelSlot: { type: 'string', default: 'modal' } },
     stateMachine: {
       states: [{ name: 'closed', isInitial: true }, { name: 'open' }],

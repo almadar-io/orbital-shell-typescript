@@ -8,7 +8,7 @@
  */
 import { domPassthrough } from '../lib/domPassthrough';
 import React, { useCallback } from "react";
-import type { A11yProps, EventKey, EventPayload } from "@almadar/core";
+import type { A11yProps, EventKey, EventPayload, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
 import { useEventBus } from "../hooks/useEventBus";
@@ -29,7 +29,7 @@ export interface InfiniteScrollSentinelProps extends A11yProps {
   /** IntersectionObserver rootMargin for early trigger */
   threshold?: string;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 export const InfiniteScrollSentinel: React.FC<InfiniteScrollSentinelProps> = ({

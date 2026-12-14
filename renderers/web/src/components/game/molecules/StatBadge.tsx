@@ -6,7 +6,7 @@ import { Typography } from '../../../core';
 import { GameIcon } from '../../../core';
 import { HealthBar } from '../atoms/HealthBar';
 import { ScoreDisplay } from '../atoms/ScoreDisplay';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 
 /**
@@ -41,7 +41,7 @@ export interface StatBadgeProps extends Omit<React.AriaAttributes, keyof A11yPro
   /** Visual variant */
   variant?: 'default' | 'primary' | 'success' | 'warning' | 'danger' | string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 const sizeMap = {

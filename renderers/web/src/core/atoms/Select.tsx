@@ -1,5 +1,5 @@
 import React, { useState, useRef, useId } from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { Icon } from "./Icon";
 import { Button } from "./Button";
@@ -34,7 +34,7 @@ export interface SelectProps extends Omit<
   "children" | "onChange" | "multiple" | keyof A11yProps
 >, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Visible label naming the control. */
   label?: string;
   /** Select options (flat list) */

@@ -12,7 +12,7 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import type { EventEmit, A11yProps } from '@almadar/core';
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { toDateInputValue } from '../../../core';
 import { Button } from '../../../core';
@@ -66,7 +66,7 @@ export interface DateRangePickerProps extends A11yProps {
   /** To-input label. */
   toLabel?: string;
   /** Additional CSS classes. */
-  className?: string;
+  className?: ClassString;
 }
 
 function startOfMonth(d: Date): Date {

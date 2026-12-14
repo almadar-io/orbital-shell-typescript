@@ -1,6 +1,6 @@
 'use client';
 
-import type { A11yProps, EventKey } from '@almadar/core';
+import type { A11yProps, EventKey, ClassString } from '@almadar/core';
 import React, { useEffect, useRef, useState, useCallback, useId } from 'react';
 import { cn } from '../lib/cn';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
@@ -22,7 +22,7 @@ export type RevealAnimation =
 
 export interface AnimatedRevealProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** What triggers the animation */
   trigger?: RevealTrigger;
   /** Built-in animation preset */

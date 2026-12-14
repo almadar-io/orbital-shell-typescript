@@ -1,0 +1,45 @@
+app tick-unscoped [
+  version: "1.0.0",
+  inbound: ["tick-echo"],
+  description: "A hook whose handler is answered by a [background] tick that names no state, so the hook is never answered."
+]
+
+orbital UnscopedOrbital {
+  entity TickRun [runtime] {
+    id : string!
+  }
+
+  trait Ticker -> TickRun {
+    initial: ready
+
+    state ready {
+      INIT -> ready
+      ECHO_ASKED -> waiting
+    }
+
+    state waiting {
+      INIT -> waiting
+      ECHO_TICKED -> ready
+        (emit ECHO_ANSWERED { status: 200, body: "{\"ticked\":true}" })
+    }
+
+    listens {
+      ECHO_ASKED -> inbound "tick-echo" answers ECHO_ANSWERED {
+        headers : Map string string
+        rawBody : string
+      }
+    }
+
+    emits {
+      ECHO_ANSWERED -> internal { status : number! body : string! }
+      ECHO_TICKED -> internal { }
+    }
+
+    ticks {
+      beat every 50ms [background]
+        (emit ECHO_TICKED {})
+    }
+  }
+
+  page "/tick" -> Ticker
+}

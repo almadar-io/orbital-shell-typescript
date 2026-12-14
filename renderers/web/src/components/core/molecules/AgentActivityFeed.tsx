@@ -19,6 +19,7 @@ import { Typography } from '../../../core';
 import { Button } from '../../../core';
 import { Icon, type IconAnimation } from '../../../core';
 import { useTranslate, type TranslateFunction } from '../../../core';
+import type { ClassString } from '@almadar/core';
 
 /** Where an activity's "jump to" affordance should take a canvas. */
 export interface AgentActivityJumpTarget {
@@ -420,7 +421,7 @@ export interface AgentActivityFeedProps {
   emptyDescription?: string;
   /** Scroll the latest row into view as rows arrive. Off for a list of feeds (a run history). @default true */
   followLatest?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 export function AgentActivityFeed({ activities, working = false, onJump, emptyTitle, emptyDescription, followLatest = true, className }: AgentActivityFeedProps): React.ReactElement {

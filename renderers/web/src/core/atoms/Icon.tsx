@@ -13,7 +13,7 @@
  */
 
 'use client';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
@@ -79,7 +79,7 @@ export interface IconProps extends A11yProps {
   /** Animation type */
   animation?: IconAnimation;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Icon stroke width - uses theme default if not specified */
   strokeWidth?: number;
   /** Inline style */

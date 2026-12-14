@@ -1,5 +1,5 @@
 import React from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { useEventBus } from "../hooks/useEventBus";
 import { useFieldDraft } from "../hooks/useFieldDraft";
@@ -15,7 +15,7 @@ import { Typography } from "./Typography";
  */
 export interface TextareaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Visible label naming the field. */
   label?: string;
   /** Placeholder text */

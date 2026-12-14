@@ -16,7 +16,7 @@ export function routeByEntity(storedEntities: ReadonlySet<string>, stored: Persi
     update: (entityType, id, data) => of(entityType).update(entityType, id, data),
     delete: (entityType, id) => of(entityType).delete(entityType, id),
     getById: (entityType, id) => of(entityType).getById(entityType, id),
-    list: (entityType) => of(entityType).list(entityType),
+    list: (entityType, limit) => of(entityType).list(entityType, limit),
     bindCollection: (entityType, collection) => of(entityType).bindCollection?.(entityType, collection),
     queryPage: (entityType: string, query: RowQuery): Promise<RowQueryPage> =>
       pushedDown(of(entityType).queryPage, 'queryPage', entityType).call(of(entityType), entityType, query),

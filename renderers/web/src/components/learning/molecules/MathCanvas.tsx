@@ -11,7 +11,7 @@
 
 import * as React from 'react';
 import { useMemo } from 'react';
-import type { A11yProps, EventKey, PatternConfig } from '@almadar/core';
+import type { A11yProps, EventKey, PatternConfig, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { Card, Typography } from '../../../core';
 import { VStack } from '../../../core';
@@ -132,7 +132,7 @@ export interface MathHop {
 }
 
 export interface MathCanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>, A11yProps {
-  className?: string;
+  className?: ClassString;
   width?: number;
   height?: number;
   title?: string;

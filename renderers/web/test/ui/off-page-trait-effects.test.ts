@@ -21,7 +21,10 @@
  * unit-test as a standalone function.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import React from 'react';
+import { renderHook, render } from '@testing-library/react';
+import { OrbPreview } from '../../src/preview/OrbPreview';
+import { TEST_TYPE_CONTRACT_VERSION } from '../../src/test-support/kernel-engine';
 import { useSlotFlush, type SlotFlushHandle } from '../../src/hooks/circuit/useSlotFlush';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import type { SlotPatternEntry } from '../../src/types/slot-types';
@@ -153,3 +156,16 @@ describe('useSlotFlush.flushSlot — grouped path (useClientTicks / useCallsiteC
   });
 });
 
+describe('OrbPreview — a schema whose pages cannot be listed', () => {
+  const body = { typeContractVersion: TEST_TYPE_CONTRACT_VERSION, name: 'app', version: '1.0.0' };
+
+  it('refuses with the preview error state instead of reading as zero pages', () => {
+    const view = render(React.createElement(OrbPreview, { schema: JSON.stringify({ ...body, orbitals: 5 }), isolated: true }));
+    expect(view.container.textContent).toContain('Parse error:');
+  });
+
+  it('control: a schema with no orbitals lists no pages and is not refused', () => {
+    const view = render(React.createElement(OrbPreview, { schema: JSON.stringify({ ...body, orbitals: [] }), isolated: true }));
+    expect(view.container.textContent).not.toContain('Parse error:');
+  });
+});

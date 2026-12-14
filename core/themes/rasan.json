@@ -136,7 +136,7 @@
       },
       "easings": {
         "linear": "linear",
-        "standard": "cubic-bezier(0.2, 0, 0, 1)",
+        "standard": "cubic-bezier(0.16, 1, 0.3, 1)",
         "emphasized": "cubic-bezier(0.16, 1, 0.3, 1)",
         "spring": "cubic-bezier(0.34, 1.56, 0.64, 1)"
       },
@@ -254,20 +254,7 @@
       "font-weight-bold": "700",
       "letter-spacing": "-0.006em",
       "line-height": "1.55",
-      "intent-numeric-family": "var(--font-family-mono)",
-      "icon-color": "currentColor",
-      "transition-fast": "140ms",
-      "transition-normal": "200ms",
-      "transition-slow": "400ms",
-      "transition-timing": "cubic-bezier(0.16, 1, 0.3, 1)",
-      "hover-scale": "1",
-      "hover-translate-y": "-1px",
-      "hover-translate-x": "0",
-      "active-scale": "0.98",
-      "active-translate-y": "0",
-      "focus-ring-width": "2px",
-      "focus-ring-offset": "3px",
-      "focus-ring-color": "#FFA51F"
+      "intent-numeric-family": "var(--font-family-mono)"
     },
     "diagram": {
       "strokeThin": "1px",
@@ -308,6 +295,17 @@
       "pageImage": "radial-gradient(60% 40% at 50% -10%, rgba(23,147,196,0.10), transparent 70%)",
       "pageImageSize": "100% 100%",
       "cardImage": "linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0) 40%)"
+    },
+    "interaction": {
+      "hoverScale": "1",
+      "hoverTranslateX": "0",
+      "hoverTranslateY": "-1px",
+      "activeScale": "0.98",
+      "activeTranslateY": "0",
+      "focusRingWidth": "2px",
+      "focusRingOffset": "3px",
+      "focusRingColor": "#FFA51F",
+      "iconColor": "currentColor"
     }
   },
   "variants": {
@@ -373,20 +371,7 @@
         "font-weight-bold": "700",
         "letter-spacing": "-0.006em",
         "line-height": "1.55",
-        "intent-numeric-family": "var(--font-family-mono)",
-        "icon-color": "currentColor",
-        "transition-fast": "140ms",
-        "transition-normal": "200ms",
-        "transition-slow": "400ms",
-        "transition-timing": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "hover-scale": "1",
-        "hover-translate-y": "-1px",
-        "hover-translate-x": "0",
-        "active-scale": "0.98",
-        "active-translate-y": "0",
-        "focus-ring-width": "2px",
-        "focus-ring-offset": "3px",
-        "focus-ring-color": "#25A9D9"
+        "intent-numeric-family": "var(--font-family-mono)"
       },
       "surface": {
         "pageImage": "radial-gradient(70% 45% at 50% -8%, rgba(37,169,217,0.16), transparent 70%), radial-gradient(45% 35% at 88% 4%, rgba(255,165,31,0.10), transparent 70%), radial-gradient(60% 40% at 50% 104%, rgba(255, 165, 31, 0.10), transparent 70%), url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'><path d='M0 790 C220 742 420 760 640 786 C880 814 1080 748 1300 760 C1370 764 1410 772 1440 778 V900 H0 Z' fill='%23111640'/><path d='M0 838 C260 806 520 824 760 846 C1000 868 1220 822 1440 834 V900 H0 Z' fill='%230C1030'/></svg>\"), url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><g fill='%23F3E6C8'><circle cx='14' cy='22' r='0.9' opacity='0.55'/><circle cx='88' cy='9' r='0.6' opacity='0.4'/><circle cx='151' cy='47' r='1.1' opacity='0.6'/><circle cx='222' cy='18' r='0.7' opacity='0.45'/><circle cx='47' cy='96' r='0.6' opacity='0.35'/><circle cx='121' cy='132' r='0.8' opacity='0.5'/><circle cx='203' cy='111' r='0.6' opacity='0.4'/><circle cx='28' cy='181' r='1' opacity='0.5'/><circle cx='97' cy='214' r='0.6' opacity='0.35'/><circle cx='176' cy='196' r='0.9' opacity='0.5'/><circle cx='246' cy='238' r='0.6' opacity='0.4'/></g><circle cx='151' cy='47' r='3' fill='%23FFA51F' opacity='0.08'/></svg>\")",
@@ -401,6 +386,17 @@
         "toastElevation": "var(--shadow-lg)",
         "interactiveElevation": "var(--shadow-sm)",
         "pressedElevation": "var(--shadow-active)"
+      },
+      "interaction": {
+        "hoverScale": "1",
+        "hoverTranslateX": "0",
+        "hoverTranslateY": "-1px",
+        "activeScale": "0.98",
+        "activeTranslateY": "0",
+        "focusRingWidth": "2px",
+        "focusRingOffset": "3px",
+        "focusRingColor": "#25A9D9",
+        "iconColor": "currentColor"
       }
     }
   }

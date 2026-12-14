@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { OrbitalSchema } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
 import { TEST_TYPE_CONTRACT_VERSION } from '../../test-support/kernel-engine';
@@ -18,7 +18,7 @@ const schema: OrbitalSchema = {
     entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
     traits: [{
       name: 'Panel',
-      linkedEntity: 'Item',
+      linkedEntity: 'Item', dispatch: 'client',
       stateMachine: {
         states: [{ name: 'idle', isInitial: true }],
         events: [],
@@ -50,9 +50,10 @@ describe('OrbPreview — frame', () => {
     stubDesktop();
     render(<OrbPreview schema={schema} isolated height="auto" frame="page" />);
     const dock = await screen.findByRole('complementary');
-    expect(screen.getByText('docked body')).toBeInTheDocument();
-    expect(dock.className).toMatch(/\bfixed\b/);
-    expect(inset()).toBe('384px');
+    expect(await screen.findByText('docked body')).toBeInTheDocument();
+    await waitFor(() => expect(dock.className).toMatch(/\bfixed\b/), { timeout: 5000 });
+    // The dock sets the inset in a layout effect after it paints.
+    await waitFor(() => expect(inset()).toBe('384px'), { timeout: 5000 });
   });
 
   it('control: by default the dock stays inside the preview box and leaves the page alone', async () => {

@@ -100,6 +100,41 @@ describe('applyParamsToOrb — expects preservation', () => {
   });
 });
 
+// G-ORB-119 — a rename of the host entity keeps its collection: composed traits
+// that stay bound to the atom's record address the same table as the renamed
+// host. Only an explicit `collection` param moves it.
+describe('applyParamsToOrb — entity rename keeps the collection', () => {
+  const orb = {
+    name: 'fixture',
+    orbitals: [
+      {
+        name: 'ProductOrbital',
+        entity: {
+          name: 'Product',
+          persistence: 'persistent' as const,
+          collection: 'products',
+          fields: [{ name: 'id', type: 'string' as const, required: true }],
+        },
+        traits: [],
+        pages: [],
+      },
+    ],
+  };
+  const manifest = { organism: 'fixture', orbitalName: 'ProductOrbital', paramFields: [], traitNames: [], inlineTraitNames: [] };
+
+  it('a renamed host keeps the atom’s collection', async () => {
+    const { applyParamsToOrb } = await import('../src/factory-runtime/apply-params-to-orb.js');
+    const built = applyParamsToOrb(orb, 'ProductOrbital', manifest, { entityName: 'Merchandise' });
+    expect(built.entity).toMatchObject({ collection: 'products' });
+  });
+
+  it('control: an explicit collection param still moves it', async () => {
+    const { applyParamsToOrb } = await import('../src/factory-runtime/apply-params-to-orb.js');
+    const built = applyParamsToOrb(orb, 'ProductOrbital', manifest, { entityName: 'Merchandise', collection: 'merchandise' });
+    expect(built.entity).toMatchObject({ collection: 'merchandise' });
+  });
+});
+
 // G-L3-ENTITY-ID-COLLISION (factory-path half) — a corrective re-instantiate
 // at the baked entity name applies no rename (from === to), so a stale
 // ledger row adopted from the prior `.orb` must be healed to the declaration

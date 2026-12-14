@@ -341,7 +341,8 @@ export interface PersistenceAdapter {
   update(entityType: string, id: string, data: EntityRow): Promise<void>;
   delete(entityType: string, id: string): Promise<void>;
   getById(entityType: string, id: string): Promise<EntityRow | null>;
-  list(entityType: string): Promise<EntityRow[]>;
+  /** Every row of `entityType`, or at most `limit` of them in the store's own order when the kernel asks for a bounded raw read. */
+  list(entityType: string, limit?: number): Promise<EntityRow[]>;
   /** Number of rows of `entityType`, without reading them; needed by a row quota. */
   countRows?(entityType: string): Promise<number>;
   /** Rows matching every filter, pushed down to the store where it can; absent = filter over `list`. */

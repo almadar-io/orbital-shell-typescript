@@ -9,7 +9,7 @@
  */
 
 import React, { useState, useCallback, useEffect, useId } from 'react';
-import type { A11yProps, EventEmit } from '@almadar/core';
+import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import { Search } from 'lucide-react';
 import { Input } from '../../../core';
 import { Spinner } from '../../../core';
@@ -67,7 +67,7 @@ export interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /** Declarative search event — emits UI:{event} via eventBus on query submit (alongside canonical UI:SEARCH) */
   event?: EventEmit<{ searchTerm: string; entity?: string }>;

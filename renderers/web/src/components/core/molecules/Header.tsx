@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import type { AssetUrl, A11yProps } from "@almadar/core";
+import type { AssetUrl, A11yProps, ClassString } from "@almadar/core";
 import { Menu, X } from "lucide-react";
 import { SearchInput } from "./SearchInput";
 import { Avatar } from '../../../core';
@@ -160,7 +160,7 @@ export interface HeaderProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /**
    * Loading state indicator (closed circuit)

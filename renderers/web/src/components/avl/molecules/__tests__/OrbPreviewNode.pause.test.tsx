@@ -47,6 +47,7 @@ function schema(): OrbitalSchema {
         traits: [
           {
             name: 'Clicker',
+            dispatch: 'client',
             linkedEntity: 'Item',
             stateMachine: {
               states: [{ name: 'idle', isInitial: true }, { name: 'done' }],
@@ -778,7 +779,7 @@ function embeddedSchema(): OrbitalSchema {
   const base = schema();
   const orbital = base.orbitals[0];
   const button = (name: string, label: string): Trait => ({
-    name, linkedEntity: 'Item',
+    name, linkedEntity: 'Item', dispatch: 'client',
     stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [], transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'button', label, action: 'GO' }]] }] },
   });
   const card = orbital.traits[0];

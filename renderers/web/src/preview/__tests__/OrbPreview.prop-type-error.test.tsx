@@ -21,7 +21,7 @@ function schemaWith(items: string | Array<{ title: string; content: string }>): 
       entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       traits: [{
         name: 'Layout',
-        linkedEntity: 'Item',
+        linkedEntity: 'Item', dispatch: 'client',
         stateMachine: {
           states: [{ name: 'idle', isInitial: true }],
           events: [],

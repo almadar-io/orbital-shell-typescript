@@ -64,6 +64,22 @@ describe('DashboardLayout on a phone-width container', () => {
     expect(slot?.className).not.toContain('[&>.slot-content:first-child>*]:flex-1');
   });
 
+  it('on a phone wide header actions are clipped inside their slot and never shrink the right-hand controls under them', () => {
+    const { container } = renderLayout(375, { headerActions: <div className="slot-content contents"><button type="button" style={{ width: 120 }}>Start timer</button></div> });
+    const slot = container.querySelector('[data-dashboard-header-slot]');
+    expect(slot?.className).toMatch(/(^|\s)min-w-0(\s|$)/);
+    expect(slot?.className).toMatch(/(^|\s)overflow-hidden(\s|$)/);
+    expect(container.querySelector('[data-dashboard-controls]')?.className).toMatch(/(^|\s)shrink-0(\s|$)/);
+  });
+
+  it('control: with the built-in search the header actions ride in the right-hand controls, which still do not shrink', () => {
+    const { container } = renderLayout(375, { onSearchSubmit: vi.fn(), headerActions: <button type="button">Start timer</button> });
+    expect(container.querySelector('[data-dashboard-header-slot]')).toBeNull();
+    const controls = container.querySelector('[data-dashboard-controls]');
+    expect(controls?.textContent).toContain('Start timer');
+    expect(controls?.className).toMatch(/(^|\s)shrink-0(\s|$)/);
+  });
+
   it('control: on a wide container the header slot stretches its first item', () => {
     const { container } = renderLayout(1280, { headerActions: <div className="slot-content contents"><input aria-label="find" /></div> });
     expect(container.querySelector('[data-dashboard-header-slot]')?.className).toContain('[&>.slot-content:first-child>*]:flex-1');

@@ -1,6 +1,6 @@
 'use client';
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../lib/domPassthrough';
 import { svgMotionClass } from '../../lib/svgMotion';
 import React from 'react';
@@ -12,7 +12,7 @@ export interface SvgNodeProps extends A11yProps {
   variant?: 'filled' | 'stroked' | 'pulse';
   color?: string;
   opacity?: number;
-  className?: string;
+  className?: ClassString;
   label?: string;
   /** When true (default), wraps in a standalone <svg> so the shape is visible without a parent SVG context. */
   asRoot?: boolean;

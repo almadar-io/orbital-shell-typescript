@@ -6,13 +6,12 @@
  * include a trend visualization without compositing the whole card.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
 import { cn } from "../lib/cn";
 
 export type SparklineColor =
-  | "auto"
   | "primary"
   | "success"
   | "warning"
@@ -23,11 +22,7 @@ export type SparklineColor =
 export interface SparklineProps extends A11yProps {
   /** Numeric series to plot. Length < 2 renders nothing. */
   data: readonly number[];
-  /**
-   * Stroke color.
-   * `auto` (default): success when the series trends up (last ≥ first),
-   * error when it trends down.
-   */
+  /** Stroke color, as the program states it. Default primary. */
   color?: SparklineColor;
   /** SVG width in px. Default 80. */
   width?: number;
@@ -38,10 +33,10 @@ export interface SparklineProps extends A11yProps {
   /** Fill the area under the line with the stroke color at low opacity. */
   fill?: boolean;
   /** Additional CSS classes. */
-  className?: string;
+  className?: ClassString;
 }
 
-const COLOR_VAR: Record<Exclude<SparklineColor, "auto">, string> = {
+const COLOR_VAR: Record<SparklineColor, string> = {
   primary: "var(--color-primary)",
   success: "var(--color-success)",
   warning: "var(--color-warning)",
@@ -52,7 +47,7 @@ const COLOR_VAR: Record<Exclude<SparklineColor, "auto">, string> = {
 
 export const Sparkline: React.FC<SparklineProps> = ({
   data,
-  color = "auto",
+  color = "primary",
   width = 80,
   height = 32,
   strokeWidth = 2,
@@ -75,12 +70,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
     })
     .join(" ");
 
-  const resolvedColor =
-    color === "auto"
-      ? data[data.length - 1] >= data[0]
-        ? COLOR_VAR.success
-        : COLOR_VAR.error
-      : COLOR_VAR[color];
+  const resolvedColor = COLOR_VAR[color];
 
   const areaPath = fill
     ? `M ${pad},${height - pad} L ${points.split(" ").join(" L ")} L ${width - pad},${height - pad} Z`

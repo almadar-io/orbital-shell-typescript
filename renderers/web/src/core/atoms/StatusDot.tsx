@@ -1,4 +1,4 @@
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from "react";
 import { cn } from "../lib/cn";
 import { useTranslate } from "../hooks/useTranslate";
@@ -13,7 +13,7 @@ export type StatusDotSize = "sm" | "md" | "lg";
  */
 export interface StatusDotProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Status determines the dot color */
   status?: StatusDotStatus;
   /** Enable pulse animation for active/critical states */
@@ -24,7 +24,7 @@ export interface StatusDotProps extends Omit<React.HTMLAttributes<HTMLSpanElemen
   label?: string;
 }
 
-const statusColors: Record<StatusDotStatus, string> = {
+export const statusColors: Record<StatusDotStatus, string> = {
   online: "bg-success",
   offline: "bg-muted-foreground",
   away: "bg-warning",

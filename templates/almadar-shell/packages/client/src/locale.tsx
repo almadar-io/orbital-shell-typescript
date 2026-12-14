@@ -1,6 +1,6 @@
 /**
  * The locale a page renders under: the declared locale its path names (`/ar/...`), else the program's
- * first declared locale (`localeOfPath`, the twin of the compiler's per-route locale), else the
+ * first declared locale (the kernel's `localeOfPath`, which the compiler's per-route locale also uses), else the
  * manifest's. Its messages are the program's own (`messages`), and its direction is set on the
  * document, so a route change to another language switches the messages the renderer and the kernel use.
  *
@@ -9,7 +9,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { localeDirection, localeOfPath, type ClientManifest, type OrbitalSchema } from '@almadar/core';
+import { kernelEvaluator, localeDirection, type ClientManifest, type OrbitalSchema } from '@almadar/core';
 import { I18nProvider, createTranslate, type I18nContextValue } from '@almadar/shell-web/core';
 import { loadProgram } from './client-program';
 
@@ -33,7 +33,7 @@ export function LocaleRoot({ manifest, children }: { manifest: ClientManifest; c
   useEffect(() => {
     loadProgram(manifest.program).then(setProgram, setFailure);
   }, [manifest.program]);
-  const locale = program === undefined ? undefined : (localeOfPath(pathname, program.locales ?? []) ?? manifest.locale);
+  const locale = program === undefined ? undefined : (kernelEvaluator().localeOfPath(pathname, program.locales ?? []) ?? manifest.locale);
   const value = useMemo(() => (program === undefined || locale === undefined ? undefined : localeValue(program, locale)), [program, locale]);
   if (failure) throw failure;
   if (value === undefined) return null;

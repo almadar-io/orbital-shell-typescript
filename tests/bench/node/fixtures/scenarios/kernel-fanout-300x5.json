@@ -521,7 +521,7 @@
         ],
         "traits": [
           {
-            "dispatch": "optimistic",
+            "dispatch": "server",
             "effectRow": [
               {
                 "kind": "emit",
@@ -732,7 +732,7 @@
             }
           },
           {
-            "dispatch": "optimistic",
+            "dispatch": "server",
             "effectRow": [
               {
                 "kind": "emit",
@@ -869,7 +869,7 @@
             }
           },
           {
-            "dispatch": "optimistic",
+            "dispatch": "server",
             "effectRow": [
               {
                 "kind": "emit",
@@ -1006,7 +1006,7 @@
             }
           },
           {
-            "dispatch": "optimistic",
+            "dispatch": "server",
             "effectRow": [
               {
                 "kind": "emit",
@@ -1143,7 +1143,7 @@
             }
           },
           {
-            "dispatch": "optimistic",
+            "dispatch": "server",
             "effectRow": [
               {
                 "kind": "emit",
@@ -1280,7 +1280,7 @@
             }
           },
           {
-            "dispatch": "optimistic",
+            "dispatch": "server",
             "effectRow": [
               {
                 "kind": "emit",
@@ -1417,7 +1417,7 @@
             }
           },
           {
-            "dispatch": "optimistic",
+            "dispatch": "server",
             "effectRow": [
               {
                 "kind": "set",

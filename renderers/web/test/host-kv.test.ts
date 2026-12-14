@@ -27,8 +27,8 @@ describe('a client kernel kv host ask', () => {
     }
   });
 
-  it('control: with no store registered the ask is unavailable', async () => {
+  it('control: with no store registered the ask is unprovided', async () => {
     const outcome = await performHostAnswer(webHostActions, 'kv/get', ['answers', 'k1']);
-    expect('error' in outcome && outcome.kind).toBe('unavailable');
+    expect(outcome).toEqual({ unprovided: 'kv/get' });
   });
 });

@@ -5,14 +5,14 @@
 // timeline frame carried the rows, the client's INIT-payload repaint erased them.
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
-import { machineReady } from '../../src/test-support/circuit';
+import { mountsSettled, usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import { useEventBus } from '../../src/core';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import type { EventTransport, EventTransportRegisterResult } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
 import type { EntityRow, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
+import { registeredInProcess, replyOf, type LegReply } from '@almadar/shell-runtime/client/EventTransport';
 
 const rows: EntityRow[] = [{ id: 't1', title: 'Pour' }, { id: 't2', title: 'Frame' }];
 
@@ -26,6 +26,19 @@ const feed: Trait = {
       { from: 'loading', to: 'loading', event: 'INIT', effects: [['fetch', 'Entry', { emit: { success: 'LOADED' } }]] },
       { from: 'loading', to: 'browsing', event: 'LOADED', effects: [['render-ui', 'main', { type: 'stack', children: ['@trait.Body'] }]] },
       { from: 'browsing', to: 'browsing', event: 'PING', effects: [['render-ui', 'main', { type: 'stack', children: ['@trait.Body'] }]] },
+    ],
+  },
+};
+
+const clientFeed: Trait = {
+  name: 'ClientFeed',
+  linkedEntity: 'Entry',
+  dispatch: 'client',
+  stateMachine: {
+    states: [{ name: 'idle', isInitial: true }],
+    events: [],
+    transitions: [
+      { from: 'idle', to: 'idle', event: 'PING', effects: [['render-ui', 'main', { type: 'stack', children: ['@trait.Body'] }]] },
     ],
   },
 };
@@ -44,9 +57,9 @@ const body: Trait = {
 const orbitals: OrbitalSchema['orbitals'] = [{
   name: 'DiaryOrbital',
   id: 'orb_diary' as OrbitalId,
-  pages: [{ name: 'Diary', path: '/diary', traits: [{ ref: 'Feed' }, { ref: 'Body' }] }],
+  pages: [{ name: 'Diary', path: '/diary', traits: [{ ref: 'Feed' }, { ref: 'ClientFeed' }, { ref: 'Body' }] }],
   entity: { name: 'Entry', persistence: 'persistent', collection: 'entries', fields: [{ name: 'id', type: 'string' }, { name: 'title', type: 'string' }] },
-  traits: [feed, body],
+  traits: [feed, clientFeed, body],
 }];
 
 const loaded: EventResponse = {
@@ -61,7 +74,8 @@ const loaded: EventResponse = {
 };
 
 class Server implements EventTransport {
-  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, carriesCircuitState: false }); }
+  post(orbital: string, request: EventRequest): Promise<LegReply> { return replyOf(this.send(orbital, request)); }
+  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, answer: registeredInProcess(false) }); }
   unregister(): Promise<void> { return Promise.resolve(); }
   send(_orbital: string, request: EventRequest): Promise<EventResponse> {
     const mountsFeed = request.mount?.some((m) => m.trait === 'Feed' && m.event === 'INIT') ?? false;
@@ -96,20 +110,19 @@ async function mounted() {
   const slots = stubSlots();
   let bus!: ReturnType<typeof useEventBus>;
   const transport = new Server();
-  const hook = renderHook(() => { bus = useEventBus(); return useTraitStateMachine(slots, {
+  const hook = renderHook(() => { bus = useEventBus(); return usePortedTraitStateMachine(slots, {
     stamp: TEST_STAMP,
     orbitals,
-    routePath: '/diary',
     transport,
-  }); });
-  await machineReady(hook.result);
+  }, { path: '/diary' }); });
+  await mountsSettled(hook.result, 1);
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const lastBody = () => {
     const calls = slots.render.mock.calls.filter(([arg]) => (arg as { sourceTrait?: string }).sourceTrait === 'Body');
     return calls.length > 0 ? (calls[calls.length - 1][0] as { props?: { entity?: EntityRow[] } }) : undefined;
   };
-  const send = async (event: string, payload?: Record<string, EntityRow[]>) => {
-    bus.emit(`UI:DiaryOrbital.Feed.${event}`, payload);
+  const send = async (trait: string, event: string, payload?: Record<string, EntityRow[]>) => {
+    bus.emit(`UI:DiaryOrbital.${trait}.${event}`, payload);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   };
   return { hook, lastBody, send };
@@ -125,7 +138,7 @@ describe('callsite capture after a server-settled dispatch', () => {
   it('control: a client-only transition still repaints the child under its own payload', async () => {
     const m = await mounted();
     const fresh: EntityRow[] = [{ id: 't3', title: 'Roof' }];
-    await m.send('PING', { data: fresh });
+    await m.send('ClientFeed', 'PING', { data: fresh });
     expect(m.lastBody()?.props?.entity).toEqual(fresh);
   });
 });

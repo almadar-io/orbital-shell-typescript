@@ -6,7 +6,7 @@
  * later value changes. Optional label below the number.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -29,7 +29,7 @@ export interface AnimatedCounterProps extends A11yProps {
   /** "number" (locale grouping), "currency" (locale currency), "percent" (rounded %). Unset keeps the value's own decimals. */
   format?: string;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 interface ParsedValue {

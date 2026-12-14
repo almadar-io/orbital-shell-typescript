@@ -53,11 +53,8 @@ describe('tab asks on the kernel host', () => {
         expect(answer).toEqual({ kind: 'tab', result: { ok: [{ tab: 1, url: 'https://example.com/a', title: 'A', active: true }] } });
     });
 
-    it('a host with no browser tabs answers unavailable', async () => {
-        expect(await answerRequest(ports(undefined), { kind: 'tab', ask: LIST }, scope)).toEqual({
-            kind: 'tab',
-            result: { error: { kind: 'unavailable', message: 'browser/tab: no host answers browser tabs' } },
-        });
+    it('a host with no browser tabs leaves the refusal to the kernel', async () => {
+        expect(await answerRequest(ports(undefined), { kind: 'tab', ask: LIST }, scope)).toEqual({ kind: 'unprovided' });
     });
 
     it('a port failure keeps its kind, and any other error is a failure', async () => {

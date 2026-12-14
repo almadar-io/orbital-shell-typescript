@@ -6,7 +6,7 @@
  * Uses theme-aware CSS variables for styling.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useState, useRef, useEffect, useLayoutEffect, useId } from 'react';
 import { Typography } from '../../../core';
 import { cn } from '../../../core';
@@ -30,7 +30,7 @@ export interface TooltipProps extends A11yProps {
   /** Show arrow */
   showArrow?: boolean;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 const TRIGGER_GAP = 8;

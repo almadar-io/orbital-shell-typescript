@@ -12,6 +12,8 @@ export interface SignedInUser {
 
 /** One sign-in surface on our issuer: who is signed in, the ways to sign in, and the ID token every request carries. */
 export interface BrowserAuth {
+  /** Whether the declaration names a Google client: the sign-in screen offers Google only then. */
+  readonly offersGoogle: boolean;
   /** Who is signed in, read once a saved session is restored; null when nobody is. */
   currentUser(): Promise<SignedInUser | null>;
   signInWithEmail(email: string, password: string): Promise<SignedInUser>;

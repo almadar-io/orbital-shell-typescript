@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback } from "react";
-import type { EventEmit, A11yProps } from '@almadar/core';
+import React, { useCallback, useRef } from "react";
+import { useScrollRegionStop } from "../../../hooks/useScrollRegionStop";
+import type { EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { Typography } from '../../../core';
 import { Box } from '../../../core';
@@ -38,7 +39,7 @@ export interface MatrixQuestionProps extends A11yProps {
   /** Visual size */
   size?: 'sm' | 'md';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const DEFAULT_MATRIX_COLUMN_KEYS: ReadonlyArray<{ value: number | string; labelKey: string }> = [
@@ -79,6 +80,8 @@ export const MatrixQuestion: React.FC<MatrixQuestionProps> = ({
   const safeValues = values ?? {};
   const eventBus = useEventBus();
   const { t } = useTranslate();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollStop = useScrollRegionStop(scrollRef);
   const columns: MatrixColumn[] =
     columnsProp ?? DEFAULT_MATRIX_COLUMN_KEYS.map((c) => ({ value: c.value, label: t(c.labelKey) }));
 
@@ -100,7 +103,7 @@ export const MatrixQuestion: React.FC<MatrixQuestionProps> = ({
           {title}
         </Typography>
       )}
-      <Box overflow="auto" className="overflow-x-auto" role="group" tabIndex={0} aria-label={t('aria.table')}>
+      <Box ref={scrollRef} overflow="auto" className="overflow-x-auto" role="group" tabIndex={scrollStop} aria-label={t('aria.table')}>
         <Box as="table" className="w-full border-collapse">
           <Box as="thead">
             <Box as="tr" className="border-b border-border">

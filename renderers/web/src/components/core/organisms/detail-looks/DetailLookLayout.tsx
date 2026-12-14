@@ -169,7 +169,7 @@ export const DetailLookLayout: React.FC<DetailLookLayoutProps> = ({ look, record
     <VStack gap="sm" data-testid="detail-line-items">
       <Typography variant="h5" as="h3" color="secondary">{t('detailPanel.section.lineItems')}</Typography>
       {regions.lineItemsContent ?? (regions.lineItems && regions.lineItemColumns && (
-        <TableView entity={regions.lineItems} columns={regions.lineItemColumns} />
+        <TableView entity={regions.lineItems} columns={regions.lineItemColumns} itemClickEvent={null} />
       ))}
     </VStack>
   ) : null;

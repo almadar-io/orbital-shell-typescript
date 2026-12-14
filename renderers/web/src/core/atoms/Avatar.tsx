@@ -7,9 +7,10 @@
 
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
-import type { A11yProps, AssetUrl, EventKey, EventPayload } from "@almadar/core";
+import type { A11yProps, AssetUrl, EventKey, EventPayload, ClassString } from "@almadar/core";
 import { Icon, resolveIcon, type IconInput } from "./Icon";
 import { cn } from "../lib/cn";
+import { statusColors } from "./StatusDot";
 import { useEventBus } from "../hooks/useEventBus";
 import { pressableProps } from "../lib/pressable";
 import { useTranslate } from "../hooks/useTranslate";
@@ -72,7 +73,7 @@ export interface AvatarProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /**
    * Click handler
@@ -110,13 +111,6 @@ const statusSizeClasses: Record<AvatarSize, string> = {
   md: "w-2.5 h-2.5",
   lg: "w-3 h-3",
   xl: "w-4 h-4",
-};
-
-const statusClasses: Record<AvatarStatus, string> = {
-  online: "bg-success",
-  offline: "bg-muted-foreground",
-  away: "bg-warning",
-  busy: "bg-error",
 };
 
 const badgeSizeClasses: Record<AvatarSize, string> = {
@@ -242,7 +236,7 @@ export const Avatar: React.FC<AvatarProps> = ({
         <div
           className={cn(
             "absolute bottom-0 right-0 border-heavy border-card",
-            statusClasses[status],
+            statusColors[status],
             statusSizeClasses[size],
           )}
           role="img"

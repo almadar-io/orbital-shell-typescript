@@ -620,7 +620,7 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
         events: [{ key: 'RUN', name: 'Run' }, { key: 'SPAWNED', name: 'Spawned' }, { key: 'WAITED', name: 'Waited' }, { key: 'FAILED', name: 'Failed' }],
         transitions: [
           { from: 'idle', to: 'running', event: 'RUN', effects: [['os/spawn', 'sleep', [seconds], { cwd: null, env: null, stdin: 'null', stdout: 'null', stderr: 'null', detached: false }, { key: 'spawn', emit: { success: 'SPAWNED', failure: 'FAILED' } }]] },
-          { from: 'running', to: 'running', event: 'SPAWNED', effects: [['os/wait', '@payload.pid', { key: 'wait', emit: { success: 'WAITED', failure: 'FAILED' } }]] },
+          { from: 'running', to: 'running', event: 'SPAWNED', effects: [['os/wait', '@payload.value.pid', { key: 'wait', emit: { success: 'WAITED', failure: 'FAILED' } }]] },
           { from: 'running', to: 'done', event: 'WAITED', effects: [['set', '@entity.done', true]] },
           { from: 'running', to: 'idle', event: 'FAILED' },
         ] } }] }] });

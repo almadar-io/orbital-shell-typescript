@@ -13,7 +13,7 @@ import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'node:module';
 import { behaviorRegistryDir, discoverBehaviorPackages } from '@almadar/core/behavior-package';
-import { readVocabularyPacks } from '@almadar/core/language-data';
+import { installedVocabularyPacks } from '@almadar/core/language-data';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -141,7 +141,7 @@ const loloTraitCategories = [
 
 // The language packs installed for this package (its devDependencies), snapshotted
 // so the browser build carries them — a runtime node_modules walk is Node-only.
-const vocabularyPacks = readVocabularyPacks(resolve(__dirname, '..'), resolve(__dirname, '../.no-user-store')).map(
+const vocabularyPacks = installedVocabularyPacks(resolve(__dirname, '..'), { ...process.env, HOME: resolve(__dirname, '../.no-user-store') }).map(
   (pack) => pack.vocabulary,
 );
 

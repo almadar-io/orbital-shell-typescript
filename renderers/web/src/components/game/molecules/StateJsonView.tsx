@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import React, { useState } from 'react';
 import { VStack, HStack, Box, Typography, Button } from '../../../core';
@@ -40,7 +40,7 @@ export interface StateJsonViewProps extends Omit<React.AriaAttributes, keyof A11
     /** Whether the code block is expanded by default */
     defaultExpanded?: boolean;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
 }
 
 export function StateJsonView({

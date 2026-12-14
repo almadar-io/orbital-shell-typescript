@@ -72,6 +72,11 @@
       "import": "./dist/avl/index.js",
       "default": "./dist/avl/index.js"
     },
+    "./boot-loader": {
+      "types": "./dist/boot-loader/index.d.ts",
+      "import": "./dist/boot-loader/index.js",
+      "default": "./dist/boot-loader/index.js"
+    },
     "./ssr": {
       "types": "./dist/ssr/index.d.ts",
       "import": "./dist/ssr/index.js",

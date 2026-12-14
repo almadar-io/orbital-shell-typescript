@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/bauhaus.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/bauhaus.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="bauhaus-light"] {
@@ -119,6 +119,8 @@
     --font-family-display: "Jost", "Futura", "Century Gothic", sans-serif;
     --font-family-body: "Jost", "Futura", "Century Gothic", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/jost/Jost%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/jost/Jost%5Bwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: lowercase;
     --heading-tracking: -0.01em;
@@ -348,6 +350,8 @@
     --font-family-display: "Jost", "Futura", "Century Gothic", sans-serif;
     --font-family-body: "Jost", "Futura", "Century Gothic", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/jost/Jost%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/jost/Jost%5Bwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: lowercase;
     --heading-tracking: -0.01em;

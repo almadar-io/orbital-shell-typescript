@@ -13,7 +13,7 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React, { useCallback, useEffect, useState } from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName, AssetUrl } from '@almadar/core';
+import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName, AssetUrl, ClassString } from '@almadar/core';
 import { Image } from '../../../core';
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
@@ -39,6 +39,7 @@ import { useRowActions, useRowActionPayload, useRowActionFire, useRowActionRoute
 import type { RowActionCondition, RowActionPayload, RowActionRoute } from '../../../lib/row-action-when';
 import { useTranslate, useFormatContext } from '../../../core';
 import { Box } from '../../../core';
+import { ErrorState } from './ErrorState';
 import { useDragScrollX } from '../../../core/hooks/useDragScrollX';
 import { useFillToViewportBottom } from '../../../core/hooks/useFillToViewportBottom';
 import { VStack, HStack } from '../../../core';
@@ -126,7 +127,7 @@ export interface DataGridProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   /** Minimum card width in pixels (used when cols is not set, default 280) */
   minCardWidth?: number;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
   /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
@@ -271,10 +272,17 @@ export function DataGrid({
   const [visibleCount, setVisibleCount] = useState(pageSize || Infinity);
 
   // Honor the pattern-types alias: compiler emits `columns`, the React API
-  // accepts `fields`. Either resolves to the same shape. Both `fields` and
-  // `itemActions` coerce to an array first: a transient render can hand this
-  // pure component an unresolved `@config.X` forward string, and rendering an
-  // empty grid beats a TypeError on `.find`/`.filter` that trips the boundary.
+  // accepts `fields`. A present but non-list value is an unresolved binding:
+  // it is reported below, never rendered as an empty grid.
+  const notLists = [
+    ['fields', fields],
+    ['columns', columns],
+    ['itemActions', itemActions],
+  ].filter(([, v]) => v !== undefined && v !== null && !Array.isArray(v)).map(([k]) => String(k));
+  const notListsKey = notLists.join(',');
+  useEffect(() => {
+    if (notListsKey) dataGridLog.error('prop-not-a-list', { props: notListsKey });
+  }, [notListsKey]);
   const fieldDefs: readonly DataGridField[] = (Array.isArray(fields) ? fields : undefined) ?? (Array.isArray(columns) ? columns : undefined) ?? [];
   const actionDefs: readonly DataGridItemAction[] = Array.isArray(itemActions) ? itemActions : [];
 
@@ -423,6 +431,10 @@ export function DataGrid({
     fillStrip(node);
   }, [dragStrip, fillStrip]);
 
+  if (notLists.length > 0) {
+    return <ErrorState title={t('error.generic')} message={`DataGrid: ${notLists.join(', ')} is not a list`} />;
+  }
+
   // Loading state
   if (isLoading) {
     return <Skeleton spec={skeleton} className={className} />;
@@ -508,7 +520,14 @@ export function DataGrid({
           const stopCardClick = handleCardClick ? (e: React.MouseEvent) => e.stopPropagation() : undefined;
           const dndId = (itemData[idFieldName] as string | number | undefined) ?? `__idx_${index}`;
           const wrapDnd = (node: React.ReactNode): React.ReactNode =>
-            dnd.isZone ? <dnd.SortableItem key={dndId} id={dndId}>{node}</dnd.SortableItem> : node;
+            dnd.isZone ? (
+              <dnd.SortableItem key={dndId} id={dndId}>
+                <Box className="flex items-start gap-1">
+                  <dnd.DragHandle />
+                  <Box className="min-w-0 flex-1">{node}</Box>
+                </Box>
+              </dnd.SortableItem>
+            ) : node;
 
           // Custom render-prop path: delegate card content to children;
           // itemActions still render as a footer so row-scoped events keep
@@ -761,7 +780,7 @@ export function DataGrid({
                         return (
                           <HStack key={field.name} gap="xs" className="items-center">
                             {field.icon && renderIconInput(field.icon, { size: 'xs' })}
-                            <Badge variant={badgeVariantFor(String(val), field.colorMap)}>
+                            <Badge variant={badgeVariantFor(String(val), field.colorMap)} icon={field.iconMap?.[String(val)]}>
                               {resolveRelationCellDisplay(val as FieldValue, relationsData?.[field.name]) ?? valueLabelFor(formatValue(val, field.format, fmt), field.labels)}
                             </Badge>
                           </HStack>
@@ -810,7 +829,6 @@ export function DataGrid({
                         items={rowAct.menu.map((action) => ({
                           label: action.label,
                           icon: action.icon,
-                          image: action.image,
                           image: action.image,
                           variant: action.variant === 'danger' ? ('danger' as const) : ('default' as const),
                           onClick: () => fireAction(action, itemData),

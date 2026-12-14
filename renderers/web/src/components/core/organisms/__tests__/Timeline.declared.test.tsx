@@ -27,10 +27,11 @@ describe('Timeline declared slots', () => {
     expect(container.querySelector('.text-success')).toBeTruthy();
   });
 
-  it('does not treat the first field as the title when none is declared', () => {
-    render(<Timeline entity={rows} fields={['headline', 'summary']} />);
-    expect(screen.queryByText('Deploy shipped')).toBeNull();
-    expect(screen.queryByText('All regions')).toBeNull();
+  it('does not treat the first field as the title when none is declared: a listed field with no slot is a tag', () => {
+    const { container } = render(<Timeline entity={rows} fields={['headline', 'summary']} />);
+    const badges = [...container.querySelectorAll('.rounded-pill')].map((el) => el.textContent);
+    expect(badges).toEqual(expect.arrayContaining(['Deploy shipped', 'All regions']));
+    expect(container.querySelector('.font-semibold')?.textContent ?? '').toBe('');
   });
 
   it('does not pick a date or status column by its name', () => {
@@ -38,7 +39,7 @@ describe('Timeline declared slots', () => {
     const { container } = render(
       <Timeline entity={named} fields={['title', 'date', 'status']} titleField="title" />,
     );
-    expect(screen.queryByText(/2026/)).toBeNull();
+    expect(screen.getByText('2026-01-02').closest('.rounded-pill')).toBeTruthy();
     expect(container.querySelector('.text-success')).toBeNull();
   });
 });

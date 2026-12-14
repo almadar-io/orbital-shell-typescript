@@ -18,7 +18,7 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React, { useState } from 'react';
-import type { EventKey, EventEmit, A11yProps } from '@almadar/core';
+import type { EventKey, EventEmit, A11yProps, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
 import { useEventBus } from '../../../core';
@@ -86,7 +86,7 @@ export interface DocumentPanelProps extends A11yProps {
   autosaveHint?: string;
   /** Placeholder for an empty body */
   placeholder?: string;
-  className?: string;
+  className?: ClassString;
 }
 
 function renderIconInput(icon: IconInput, props: React.ComponentProps<typeof Icon>): React.ReactElement {

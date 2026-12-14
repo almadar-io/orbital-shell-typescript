@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import type { A11yProps, AssetUrl } from '@almadar/core';
+import type { A11yProps, AssetUrl, ClassString } from '@almadar/core';
 import { cn } from '../lib/cn';
 
 export type GraphicAnimation = 'draw' | 'fill' | 'pulse' | 'morph';
@@ -9,7 +9,7 @@ export type GraphicAnimation = 'draw' | 'fill' | 'pulse' | 'morph';
 /** @accessibleName alt */
 export interface AnimatedGraphicProps extends Omit<React.HTMLAttributes<HTMLDivElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** URL to an SVG file. Fetched and inlined to enable stroke/fill animations. */
   src?: AssetUrl;
   /** Inline SVG string. Takes precedence over src if both provided. */

@@ -12,7 +12,7 @@ import { cn } from '../../../core';
 import { Button } from '../../../core';
 import { createLogger } from '@almadar/logger';
 import type { FilterDefinition } from './FilterGroup';
-import type { EventKey, A11yProps } from "@almadar/core";
+import type { EventKey, A11yProps, ClassString } from "@almadar/core";
 
 import { domPassthrough } from '../../../core';
 const log = createLogger('almadar:ui:button-group');
@@ -74,7 +74,7 @@ export interface ButtonGroupProps extends A11yProps {
   /**
    * Additional CSS classes
    */
-  className?: string;
+  className?: ClassString;
 
   /**
    * Entity type for filter-group pattern (schema metadata)

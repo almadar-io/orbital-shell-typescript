@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react';
 import type { TraitSurface } from '@almadar/core/kernel-wire';
 import { useBusIngress, type BusDispatch, type BusEmitDelivery } from '../../src/hooks/circuit/useBusIngress';
 import type { CircuitSurface } from '../../src/lib/circuit-surface';
-import { useEventBus } from '../../src/core';
+import { useEventBus, markGuestEmit } from '../../src/core';
 
 const pickerSurface: TraitSurface = {
   name: 'Picker',
@@ -136,6 +136,7 @@ describe('useBusIngress', () => {
     renderHook(() => useBusIngress(guestHost, circuit(guestHost), settle, deliver, bus.current, new Set(['Picker'])));
 
     const click = {};
+    markGuestEmit(click, 'BudgetHeader');
     bus.current.emit('UI:Budgets.BudgetHeader.SELECT_DAY', { day: 3 }, click);
     bus.current.emit('UI:Budgets.BudgetCatalog.SELECT_DAY', { day: 3 }, click);
     bus.current.emit('UI:IngressOrbital.Picker.SELECT_DAY', { day: 3 }, click);

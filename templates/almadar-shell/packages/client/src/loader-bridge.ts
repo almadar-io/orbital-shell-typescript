@@ -10,6 +10,7 @@
 const LOADER = '[data-orb-loader]';
 const BRIDGE = 'data-orb-loader-bridge';
 const SETTLED = '[data-orb-settled]';
+const STATIC = '[data-orb-boot-static]';
 
 function loadersIn(nodes: NodeList): Element[] {
   const found: Element[] = [];
@@ -27,7 +28,9 @@ function settledIn(nodes: NodeList): boolean {
 
 /** Watch `scope` for the page loader leaving and arriving; returns the stop. */
 export function bridgeBootLoader(scope: HTMLElement): () => void {
-  let bridge: Element | null = null;
+  // A page the box served carries the declared loader as static HTML (`data-orb-boot-static`): it stays, like a bridged copy, until the live loader or a settled page arrives.
+  let bridge: Element | null = scope.querySelector(STATIC);
+  bridge?.querySelectorAll(LOADER).forEach((el) => el.setAttribute(BRIDGE, ''));
   const drop = (): void => {
     bridge?.remove();
     bridge = null;

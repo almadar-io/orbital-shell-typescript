@@ -10,12 +10,14 @@ import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { EntityRow, EventPayload, JsonValue, OrbitalSchema, PersistenceAdapter, ServiceHostPorts } from '@almadar/core';
 import { OrbitalServerRuntime, type LiveBroadcastItem } from '../../src/runtime/OrbitalServerRuntime.js';
 import { InFlightCalls, type NativeMemoryPersistenceAdapter } from '@almadar/shell-runtime';
-import { answerRequest, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from '@almadar/shell-runtime';
+import { answerRequest, decodeCompletionRequest, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from '@almadar/shell-runtime';
 import type { KernelModule } from '@almadar/shell-runtime';
 import { KERNEL_DIR } from './helpers/kernel-module.js';
 import { MEMORY_KERNEL_PATH, memoryKernel, nativeMemory } from './helpers/native-memory.js';
 
 const emit = { emit: { success: 'SAVED', failure: 'SAVE_FAILED' } };
+
+const mount = (runtime: OrbitalServerRuntime, orbital: string, clientId: string) => runtime.processOrbitalEvent(orbital, { event: 'INIT', clientId, mount: [] });
 
 function notes(): OrbitalSchema {
   return {
@@ -25,7 +27,7 @@ function notes(): OrbitalSchema {
     orbitals: [{
       name: 'Main',
       pages: [],
-      entity: { name: 'Note', persistence: 'persistent', collection: 'notes', fields: [{ name: 'id', type: 'string', primaryKey: true }, { name: 'title', type: 'string' }] },
+      entity: { name: 'Note', persistence: 'persistent', collection: 'notes', read_policy: true, create_policy: true, fields: [{ name: 'id', type: 'string', primaryKey: true }, { name: 'title', type: 'string' }] },
       traits: [{
         name: 'Draft',
         linkedEntity: 'Note',
@@ -187,6 +189,8 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
 
     it('another client\'s dispatch does not overwrite a client\'s frame', async () => {
       const runtime = await open(drafts());
+      await mount(runtime, 'Main', 'tab-a');
+      await mount(runtime, 'Main', 'tab-b');
       await runtime.processOrbitalEvent('Main', { event: 'SET', targetTrait: 'Editor', clientId: 'tab-a', payload: { name: 'app' } });
       await runtime.processOrbitalEvent('Main', { event: 'SET', targetTrait: 'Editor', clientId: 'tab-b', payload: { name: 'cli' } });
       expect(seen(await runtime.processOrbitalEvent('Main', { event: 'LOOK', targetTrait: 'Editor', clientId: 'tab-a' }))).toBe('app');
@@ -203,6 +207,72 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(await persistence.getById('Note', 'd1')).toMatchObject({ id: 'd1', title: 'draft' });
     expect(runtime.getState('Main', 'Draft')).toMatchObject({ currentState: 'saved' });
     expect(runtime.getState('Main')).toEqual({ Draft: expect.objectContaining({ currentState: 'saved' }) });
+  });
+
+  it('a persist success is a live item the kernel makes for every connection but the request\'s own', async () => {
+    const persistence = await nativeMemory();
+    const runtime = await open(notes(), { persistence });
+    const items: LiveBroadcastItem[] = [];
+    runtime.setLiveBroadcastSink((item) => { items.push(item); });
+    await mount(runtime, 'Main', 'tab-1');
+    await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
+    expect(items).toEqual([expect.objectContaining({ event: 'SAVED', originClientId: 'tab-1', target: 'peers', source: expect.objectContaining({ trait: 'Draft' }) })]);
+    expect(items[0]?.dispatch).toBeUndefined();
+  });
+
+  it('program/live frames are numbered by the kernel: a stream of another client hears the item as its frame, the origin does not', async () => {
+    const persistence = await nativeMemory();
+    const runtime = await open(notes(), { persistence });
+    await mount(runtime, 'Main', 'tab-1');
+    await mount(runtime, 'Main', 'tab-2');
+    const heard: Record<string, unknown[]> = { 'tab-1': [], 'tab-2': [] };
+    const streamOf = (clientId: string) => runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId }]);
+    const origin = streamOf('tab-1');
+    const peer = streamOf('tab-2');
+    origin?.subscribe((frame) => heard['tab-1']?.push(frame));
+    peer?.subscribe((frame) => heard['tab-2']?.push(frame));
+    await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
+    expect(heard['tab-1']).toEqual([]);
+    expect(heard['tab-2']).toEqual([expect.objectContaining({ event: 'SAVED' })]);
+  });
+
+  // G-ORBITAL-SHELL-RUST-052: the kernel orders a session's pushes by frame version; a direct answer to the tab moves the order on, so a push after it is not held.
+  it('a push after a direct answer is not held, and a push ahead of an unpublished version is released when that version is', async () => {
+    const persistence = await nativeMemory();
+    const runtime = await open(notes(), { persistence });
+    await mount(runtime, 'Main', 'tab-1');
+    const heard: Array<{ from: number; to: number }> = [];
+    const sunk: Array<{ from: number; to: number }> = [];
+    runtime.setLiveBroadcastSink((item) => {
+      const frames = item.dispatch?.response.frames;
+      if (frames !== undefined) sunk.push({ from: frames.from, to: frames.to });
+    });
+    const stream = runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId: 'tab-1' }]);
+    stream?.subscribe((frame) => {
+      const delta = (frame as { response?: { frames?: FrameDelta } }).response?.frames;
+      if (delta !== undefined) heard.push({ from: delta.from, to: delta.to });
+    });
+    const direct = (from: number, to: number): void => runtime['noteDirectAnswer']({ success: true, emittedEvents: [], frames: delta(from, to) });
+    const epoch = { boot: 1, life: 1 };
+    const delta = (from: number, to: number): FrameDelta => ({ session: 'tab-1', epoch, from, to, ops: [] });
+    const push = (from: number, to: number) => ({
+      event: 'DONE',
+      source: {},
+      originClientId: 'tab-1',
+      target: 'origin' as const,
+      dispatch: { orbitalName: 'Main', request: { event: 'DONE' }, response: { success: true, frames: delta(from, to) } },
+    });
+    direct(0, 1);
+    runtime['publishLiveItem'](push(2, 3));
+    expect(heard, 'the push whose earlier version is not out yet waits').toEqual([]);
+    expect(sunk, 'and the broadcast sink does not see it ahead of its turn').toEqual([]);
+    runtime['publishLiveItem'](push(1, 2));
+    expect(heard).toEqual([{ from: 1, to: 2 }, { from: 2, to: 3 }]);
+    expect(sunk, 'the broadcast sink sees seal order').toEqual([{ from: 1, to: 2 }, { from: 2, to: 3 }]);
+    direct(3, 4);
+    runtime['publishLiveItem'](push(4, 5));
+    expect(heard.at(-1), 'a push after a direct answer is not held').toEqual({ from: 4, to: 5 });
+    expect(sunk.at(-1)).toEqual({ from: 4, to: 5 });
   });
 
   it('boots exactly the kernel\'s server mounts: a boot-endpoint trait is mounted and a route trait is not', async () => {
@@ -370,6 +440,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       const runtime = await open(pulsing(), { tickRelayIntervalMs: 20 });
       const relayed: LiveBroadcastItem[] = [];
       runtime.setLiveBroadcastSink((item) => { relayed.push(item); });
+      await mount(runtime, 'Board', 'tab-1');
       const stamped = (x: number) => ({ event: 'GO', targetTrait: 'Scoped', clientId: 'tab-1', sourceTrait: 'Scoped', tick: 'beat', payload: { x } });
       await runtime.processOrbitalEvent('Board', stamped(1));
       await runtime.processOrbitalEvent('Board', stamped(2));
@@ -470,7 +541,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('no input channel'); }, read: async () => [] }),
       deliverLive: () => undefined,
       deferCallOutcome: () => undefined,
-      callCompletion: (site, key, outcome) => JSON.parse(kernel.callCompletionEvent(JSON.stringify(site), key, JSON.stringify(outcome))),
+      completionRequest: (completion) => decodeCompletionRequest(new kernel.Server(JSON.stringify(notes())).completionRequest(JSON.stringify(completion))),
       ...over,
     });
     const scope = (over: Partial<KernelAnswerScope> = {}): KernelAnswerScope => ({ orbital: 'Main', ...over });
@@ -478,16 +549,16 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     it('a write upserts and merges into the existing row', async () => {
       const persistence = await nativeMemory();
       const p = ports({ persistence });
-      const first = await answerRequest(p, { kind: 'writeRow', entityType: 'N', id: 'a', data: { title: 'x', n: 1 } }, scope());
+      const first = await answerRequest(p, { kind: 'writeRow', entityType: 'N', collection: 'N', id: 'a', data: { title: 'x', n: 1 } }, scope());
       expect(first).toEqual({ kind: 'row', result: { ok: { title: 'x', n: 1, id: 'a' } } });
-      const second = await answerRequest(p, { kind: 'writeRow', entityType: 'N', id: 'a', data: { n: 2 } }, scope());
+      const second = await answerRequest(p, { kind: 'writeRow', entityType: 'N', collection: 'N', id: 'a', data: { n: 2 } }, scope());
       expect(second).toEqual({ kind: 'row', result: { ok: { title: 'x', n: 2, id: 'a' } } });
       const stored: EntityRow | null = await persistence.getById('N', 'a');
       expect(stored).toEqual({ title: 'x', n: 2, id: 'a' });
     });
 
     it('reading a missing row answers null, which the kernel reads as absent', async () => {
-      const answer = await answerRequest(ports(), { kind: 'readRow', entityType: 'N', id: 'zz' }, scope());
+      const answer = await answerRequest(ports(), { kind: 'readRow', entityType: 'N', collection: 'N', id: 'zz' }, scope());
       expect(answer).toEqual({ kind: 'row', result: { ok: null } });
     });
 
@@ -496,7 +567,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       failing.persistence.getById = async () => {
         throw new Error('backend down');
       };
-      const answer = await answerRequest(failing, { kind: 'readRow', entityType: 'N', id: 'a' }, scope());
+      const answer = await answerRequest(failing, { kind: 'readRow', entityType: 'N', collection: 'N', id: 'a' }, scope());
       expect(answer).toEqual({ kind: 'row', result: { error: 'backend down' } });
     });
 
@@ -547,7 +618,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       const answer = await answerRequest(p, { kind: 'callService', service: 's', method: 'm', args: {}, site }, scope({ originClientId: 'tab-1', entityId: 'e1' }));
       expect(answer).toEqual({ kind: 'serviceDeferred' });
       await new Promise((r) => setTimeout(r, 5));
-      expect(outcomes).toEqual([{ orbital: 'Main', traitName: 'Helper', event: 'ANSWERED', payload: { answer: 42 }, entityId: 'e1', originClientId: 'tab-1', user: undefined, locale: undefined }]);
+      expect(outcomes).toEqual([{ orbital: 'Main', request: { event: 'ANSWERED', payload: { value: { answer: 42 } }, targetTrait: 'Helper' } }]);
     });
 
     it('control: a follow-on call with no sink to deliver to holds the request', async () => {
@@ -566,12 +637,12 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       await answerRequest(keyed, { kind: 'callService', service: 's', method: 'm', args: {}, key: 'job', site }, scope());
       inFlightCalls.cancel('job');
       await new Promise((r) => setTimeout(r, 5));
-      expect(outcomes.map((o) => [o.event, o.payload])).toEqual([['FAILED', { error: 'model down' }], ['STOPPED', { key: 'job' }]]);
+      expect(outcomes.map((o) => [o.request.event, o.request.payload])).toEqual([['FAILED', { error: 'model down' }], ['STOPPED', { key: 'job' }]]);
     });
 
     it('a substrate operator is refused without a program host, and carries issues when it fails', async () => {
       const none = await answerRequest(ports(), { kind: 'substrate', op: 'program/eval', args: [] }, scope());
-      expect(none).toEqual({ kind: 'substrate', result: { error: { message: 'no program host configured for program/eval', errors: [{ kind: 'unavailable', message: 'no program host configured for program/eval' }] } } });
+      expect(none).toEqual({ kind: 'unprovided' });
       const p = ports({
         programEffect: () => async (op, args, context) => ({ ok: false, error: `${op} refused`, errors: [{ code: 'ORB_X', message: 'bad', path: 'a.b' }], ...(context ? {} : {}), ...(args.length > 0 ? {} : {}) }),
       });

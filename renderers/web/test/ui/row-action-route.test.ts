@@ -35,13 +35,13 @@ describe('rowActionRoute', () => {
     const route: SExpr = ['fn', 'row'];
     const error = catchRouteError(route);
     expect(error.route).toEqual(route);
-    expect(error.reason).toBe('not a (fn row <route>) lambda');
+    expect(error.reason).toMatch(/takes exactly one parameter and one body/);
     expect(error.name).toBe('RowActionRouteError');
   });
 
   it('throws when the lambda does not evaluate to a string, while a string result passes (control)', () => {
     const error = catchRouteError(['fn', 'row', ['object/get', '@row', 'count']]);
-    expect(error.reason).toBe('the expression did not evaluate to a string');
+    expect(error.reason).toBe('row action navigatesTo must evaluate to a string');
     expect(rowActionRoute(['fn', 'row', ['object/get', '@row', 'slug']], row, bindings)).toBe('alpha');
   });
 

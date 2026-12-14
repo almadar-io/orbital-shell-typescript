@@ -11,7 +11,7 @@
 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import type { A11yProps, DependencyGraph, OrbitalSchema } from '@almadar/core';
+import type { A11yProps, DependencyGraph, OrbitalSchema, ClassString } from '@almadar/core';
 import { cn } from '../../../../core';
 import { pressableProps } from '../../../../core';
 import { domPassthrough, type DomPassthrough } from '../../../../core';
@@ -50,7 +50,7 @@ function VerifyModePanel({
     behavior,
     dependencies,
 }: {
-    className?: string;
+    className?: ClassString;
     a11y: DomPassthrough;
     failedChecks: number;
     transitions: TransitionTrace[];
@@ -144,7 +144,7 @@ export interface RuntimeDebuggerProps extends Omit<React.AriaAttributes, keyof A
     /** Initial collapsed state */
     defaultCollapsed?: boolean;
     /** Additional CSS classes */
-    className?: string;
+    className?: ClassString;
     /** Display mode: floating (fixed overlay), inline (block element), or verify (always-visible compact overlay for verification runs) */
     mode?: 'floating' | 'inline' | 'verify';
     /** Default active tab id */

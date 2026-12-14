@@ -369,6 +369,9 @@ function rewriteTick(tick: TraitTick, oldName: string, newName: string): TraitTi
   if (next.guard !== undefined && next.guard !== null) {
     next.guard = rewriteEntityInSExpr(next.guard as SExpr, oldName, newName) as Expression;
   }
+  if (next.at !== undefined && next.at !== null) {
+    next.at = rewriteEntityInSExpr(next.at as SExpr, oldName, newName) as Expression;
+  }
   next.effects = next.effects.map(
     (e) => rewriteEntityInSExpr(e as SExpr, oldName, newName) as Effect,
   );
@@ -824,10 +827,7 @@ export function applyParamsToOrb(
   // effective value is baked at build time — only name + linkedEntity rename.
   const effectiveCollection =
     typeof canonicalEntity.collection === 'string'
-      ? (params.collection ??
-        (params.entityName
-          ? `${params.entityName.toLowerCase()}s`
-          : canonicalEntity.collection))
+      ? (params.collection ?? canonicalEntity.collection)
       : params.collection;
 
   const ctx: OverlayContext = { canonicalEntityName, canonicalEntity, dataBearing: orbitalTouchesOwnRecord(orbital) };

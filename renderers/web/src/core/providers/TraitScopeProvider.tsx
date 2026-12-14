@@ -39,6 +39,8 @@ export interface TraitScope {
   orbital: string;
   /** Trait name within the orbital (e.g. `"ContactBrowse"`). */
   trait: string;
+  /** True when a guest program's paint opened this scope; scopes nested inside a guest's scope inherit it. */
+  guest?: boolean;
 }
 
 /**
@@ -59,6 +61,8 @@ const TraitScopeContext = createContext<TraitScopeChain | null>(null);
 export interface TraitScopeProviderProps {
   orbital: string;
   trait: string;
+  /** Marks the scope as a guest paint's, so its emits are known as the guest's. */
+  guest?: boolean;
   // Optional: React.createElement passes children POSITIONALLY (third arg),
   // and a required children prop makes those call sites fail tsc (TS2769)
   // even though children are provided.
@@ -76,16 +80,18 @@ export interface TraitScopeProviderProps {
 export function TraitScopeProvider({
   orbital,
   trait,
+  guest,
   children,
 }: TraitScopeProviderProps): React.ReactElement {
   const parentChain = useContext(TraitScopeContext);
   const value = useMemo<TraitScopeChain>(() => {
-    const self: TraitScope = { orbital, trait };
+    const isGuest = guest ?? parentChain?.[0]?.guest ?? false;
+    const self: TraitScope = isGuest ? { orbital, trait, guest: true } : { orbital, trait };
     // parentChain is innermost-first; prepend self to keep that order.
     return parentChain && parentChain.length > 0
       ? [self, ...parentChain]
       : [self];
-  }, [orbital, trait, parentChain]);
+  }, [orbital, trait, guest, parentChain]);
   const watched = useSyncExternalStore(
     presence.subscribe,
     () => presence.isWatched(trait),

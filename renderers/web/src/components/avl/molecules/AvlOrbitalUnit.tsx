@@ -6,6 +6,7 @@ import { AvlTrait } from '../atoms/AvlTrait';
 import { AvlPage } from '../atoms/AvlPage';
 import { AvlOrbital } from '../atoms/AvlOrbital';
 import { type EntityPersistence } from '@almadar/core';
+import type { ClassString } from '@almadar/core';
 
 export interface AvlOrbitalUnitTrait {
   name: string;
@@ -22,7 +23,7 @@ export interface AvlOrbitalUnitProps {
   persistence?: EntityPersistence;
   traits: AvlOrbitalUnitTrait[];
   pages: AvlOrbitalUnitPage[];
-  className?: string;
+  className?: ClassString;
   color?: string;
   animated?: boolean;
 }

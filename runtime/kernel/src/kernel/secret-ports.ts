@@ -73,7 +73,7 @@ export function envTailsOf(env: Readonly<Record<string, string | undefined>>): E
 }
 
 /** The host's answer to a `credentialConnect` ask: the kernel's store builds the exchange and settles it, the host only sends it. */
-export type CredentialConnectPort = (grant: CredentialGrantWire) => Promise<{ ok: CredentialStanding } | { error: ConnectFailure }>;
+export type CredentialConnectPort = (grant: CredentialGrantWire) => Promise<{ ok: CredentialStanding } | { error: ConnectFailure } | { unprovided: true }>;
 
 export interface SecretPorts {
   /** The host CSPRNG `random-bytes` and the driver's `Random` ask draw from. */
@@ -187,7 +187,7 @@ export function createSecretStore(now: () => number = Date.now, host: SecretStor
 export function createCredentialConnectPort(post: TokenEndpointPost): CredentialConnectPort {
   return async (grant) => {
     const store = getEffectiveCredentialStore();
-    if (store === null || !store.enabled) return { error: { kind: 'unavailable', message: 'this host holds no credential store that can connect' } };
+    if (store === null || !store.enabled) return { unprovided: true };
     return store.connect(grant, post);
   };
 }

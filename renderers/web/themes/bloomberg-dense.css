@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/bloomberg-dense.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/bloomberg-dense.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="bloomberg-dense-light"] {
@@ -22,14 +22,14 @@
     --color-card-foreground: #0c1424;
     --color-surface: #eef2f8;
     --color-border: #d6deeb;
-    --color-input: #c2cee0;
+    --color-input: #7f8ea9;
     --color-ring: #1e3a6e;
     --color-table-header: #eef2f8;
     --color-table-border: #d6deeb;
     --color-table-row-hover: #eef2f8;
     --color-surface-hover: #e1e7f0;
     --color-border-hover: #aab8cd;
-    --color-placeholder: #6b7a96;
+    --color-placeholder: #5b6a86;
     --color-error: #b91c1c;
     --color-error-foreground: #ffffff;
     --color-success: #047857;
@@ -120,6 +120,9 @@
     --font-family-display: "IBM Plex Sans Condensed", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "IBM Plex Sans Condensed", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsanscondensed/IBMPlexSansCondensed-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsanscondensed/IBMPlexSansCondensed-Regular.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf;
     --heading-weight: 700;
     --heading-transform: uppercase;
     --heading-tracking: 0.05em;
@@ -252,14 +255,14 @@
     --color-card-foreground: #e6edf7;
     --color-surface: #131f36;
     --color-border: #20304e;
-    --color-input: #2d4163;
+    --color-input: #4e6a92;
     --color-ring: #f5a524;
     --color-table-header: #131f36;
     --color-table-border: #20304e;
     --color-table-row-hover: #16233d;
     --color-surface-hover: #1d2d4c;
     --color-border-hover: #36506f;
-    --color-placeholder: #5a6b88;
+    --color-placeholder: #8a9ab6;
     --color-error: #f87171;
     --color-error-foreground: #1a0a0a;
     --color-success: #34d399;
@@ -279,7 +282,7 @@
     --color-series-8: #4b9fe8;
     --color-diagram-ink: #e6edf7;
     --color-diagram-label: #b8c4d8;
-    --color-diagram-guide: #6a7a96;
+    --color-diagram-guide: #8e9db8;
     --color-diagram-axis: #8a9ab6;
     --color-diagram-grid: #1e2a42;
     --color-diagram-highlight: #f19721;
@@ -350,6 +353,9 @@
     --font-family-display: "IBM Plex Sans Condensed", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "IBM Plex Sans Condensed", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsanscondensed/IBMPlexSansCondensed-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsanscondensed/IBMPlexSansCondensed-Regular.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf;
     --heading-weight: 700;
     --heading-transform: uppercase;
     --heading-tracking: 0.05em;

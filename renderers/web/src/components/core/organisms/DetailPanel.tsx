@@ -39,7 +39,8 @@ import type { TranslateFunction } from '../../../core';
 import { getNestedValue } from "../../../lib/getNestedValue";
 import { relationDisplayLabels } from "../../../lib/relationLabel";
 import { useEventBus } from '../../../core';
-import { useRowActions, useRowActionPayload } from "../../../hooks/useRowActions";
+import { createLogger } from "@almadar/logger";
+import { useRowActions, useRowActionPayload, useRowActionRoute } from "../../../hooks/useRowActions";
 import type { RowActionCondition, RowActionPayload } from "../../../lib/row-action-when";
 import { useTranslate, useFormatContext, useFormatLocale } from '../../../core';
 import { usePendingAction } from '../../../core';
@@ -72,6 +73,8 @@ interface TypedFieldDef {
 /** Relation descriptor injected onto a display field — target entity +
  *  cardinality, mirroring the `.lolo` `{type:"relation", relation:{...}}`
  *  descriptor. */
+const detailLog = createLogger("almadar:ui:detail-panel");
+
 export interface DetailRelationMeta {
   entity: string;
   cardinality?: RelationFieldCardinality;
@@ -303,7 +306,7 @@ function renderRichFieldValue(
       // union) renders as a Badge — its value is a state, not prose.
       if (meta?.values && meta.values.length > 0 && meta.values.includes(str)) {
         return (
-          <Badge variant={badgeVariantFor(str, field.colorMap)}>
+          <Badge variant={badgeVariantFor(str, field.colorMap)} icon={field.iconMap?.[str]}>
             {valueLabelFor(str, field.labels)}
           </Badge>
         );
@@ -363,7 +366,7 @@ export interface DetailFieldSchema {
 export type FieldDef =
   | string
   | (DisplayField & DetailFieldSchema)
-  | (Pick<DisplayField, "variant" | "format" | "colorMap" | "labels"> & DetailFieldSchema & { key: string; header?: string });
+  | (Pick<DisplayField, "variant" | "format" | "colorMap" | "labels" | "iconMap"> & DetailFieldSchema & { key: string; header?: string });
 
 /** A field after normalization: its declared display shape plus injected schema metadata. */
 type ResolvedField = DisplayField & DetailFieldSchema;
@@ -379,7 +382,7 @@ function resolveFields(fields: readonly FieldDef[] | undefined): ResolvedField[]
   for (const f of fields ?? []) {
     const base = normalizeDisplayField(f);
     if (!base) continue;
-    out.push(typeof f === "string" ? base : { ...base, variant: f.variant, format: f.format, colorMap: f.colorMap, labels: f.labels, type: f.type, values: f.values, relation: f.relation });
+    out.push(typeof f === "string" ? base : { ...base, variant: f.variant, format: f.format, colorMap: f.colorMap, iconMap: f.iconMap, labels: f.labels, type: f.type, values: f.values, relation: f.relation });
   }
   return out;
 }
@@ -559,6 +562,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const navigateStack = useNavStack();
   const rowActions = useRowActions();
   const actionPayload = useRowActionPayload();
+  const actionRoute = useRowActionRoute();
   const { t } = useTranslate();
   const formatLocale = useFormatLocale();
   const fmt = useFormatContext();
@@ -605,11 +609,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const handleActionClick = useCallback(
     (action: DetailPanelAction, record?: EntityRow, pendingKey?: string) => {
       if (action.navigatesTo) {
-        // Replace template variables in URL
-        const url = action.navigatesTo.replace(/\{\{(\w+)\}\}/g, (_, key) =>
-          String(record?.[key] ?? ""),
-        );
-        navigateStack.goTo(url);
+        navigateStack.goTo(actionRoute(action.navigatesTo, record ?? {}));
         return;
       }
       if (action.event) {
@@ -619,7 +619,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         action.onClick();
       }
     },
-    [eventBus, navigateStack, actionPayload],
+    [eventBus, navigateStack, actionPayload, actionRoute],
   );
 
   // entity is now the data itself (single record or first element of array)
@@ -790,6 +790,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               <Badge
                 key={field.name}
                 variant={badgeVariantFor(String(value), field.colorMap)}
+                icon={field.iconMap?.[String(value)]}
               >
                 {valueLabelFor(String(value), field.labels)}
               </Badge>
@@ -898,6 +899,18 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     </SimpleGrid>
   );
 
+  // A payload the kernel refuses leaves the button inert: it never sends one the program did not declare.
+  const buttonFires = (action: DetailPanelAction): { action?: DetailPanelAction["event"]; actionPayload?: EventPayload } => {
+    if (action.navigatesTo || !action.event) return {};
+    if (!data) return { action: action.event };
+    try {
+      return { action: action.event, actionPayload: actionPayload(action, data) };
+    } catch (error) {
+      detailLog.warn('action-payload-refused', { event: action.event, message: error instanceof Error ? error.message : String(error) });
+      return {};
+    }
+  };
+
   const headerNode = (
     <>
         {/* One-row header: identity LEFT (back per OS convention, then
@@ -909,8 +922,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               <Button
                 variant={backAction.variant || "ghost"}
                 size="sm"
-                action={backAction.navigatesTo ? undefined : backAction.event}
-                actionPayload={data ? actionPayload(backAction, data) : undefined}
+                {...buttonFires(backAction)}
                 onClick={backAction.navigatesTo ? () => handleActionClick(backAction, data) : undefined}
                 icon={backAction.icon ?? ArrowLeft}
                 data-testid={backAction.event ? actionTestId(backAction.event) : actionTestId("back")}
@@ -938,8 +950,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                   key={idx}
                   variant={action.variant || "secondary"}
                   size="sm"
-                  action={action.navigatesTo ? undefined : action.event}
-                  actionPayload={data ? actionPayload(action, data) : undefined}
+                  {...buttonFires(action)}
                   onClick={action.navigatesTo ? () => handleActionClick(action, data) : undefined}
                   icon={action.icon}
                   data-testid={action.event ? actionTestId(action.event) : undefined}
@@ -971,8 +982,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                 <Button
                   variant="ghost"
                   size="sm"
-                  action={closeAction.event}
-                  actionPayload={data ? actionPayload(closeAction, data) : undefined}
+                  {...buttonFires(closeAction)}
                   onClick={closeAction.event ? undefined : () => handleActionClick(closeAction, data)}
                   icon={X}
                   aria-label={t("aria.closePanel")}

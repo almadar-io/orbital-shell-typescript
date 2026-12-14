@@ -1,7 +1,7 @@
 'use client';
 import { domPassthrough } from '../lib/domPassthrough';
 import * as React from 'react';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { cn } from '../lib/cn';
 import { type IconInput } from './Icon';
 import { resolveIconForFamily, useIconFamily } from '../lib/iconFamily';
@@ -24,7 +24,7 @@ export interface GameIconProps extends A11yProps {
   /** Alt text for the img (defaults to assetUrl.category). */
   alt?: string;
   /** Additional CSS classes. */
-  className?: string;
+  className?: ClassString;
 }
 
 export function GameIcon({ assetUrl, icon, size = 'md', alt, className, ...rest }: GameIconProps) {

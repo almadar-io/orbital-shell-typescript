@@ -15,7 +15,7 @@
 
 'use client';
 import React, { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import type { IconFamily as IconFamilyType } from '@almadar/core';
+import type { IconFamily as IconFamilyType, ClassString } from '@almadar/core';
 import { resolveLucideByName } from './lucideIcons';
 import type { LucideIcon } from 'lucide-react';
 
@@ -23,7 +23,7 @@ export type IconFamily = IconFamilyType;
 
 /** Adapter props that EVERY family-specific icon component accepts at this layer. */
 export interface RenderedIconProps {
-  className?: string;
+  className?: ClassString;
   strokeWidth?: number;
   size?: number;
   style?: React.CSSProperties;

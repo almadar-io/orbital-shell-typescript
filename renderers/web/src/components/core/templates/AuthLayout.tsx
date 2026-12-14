@@ -12,6 +12,8 @@ import { Typography } from '../../../core';
 export interface AuthLayoutProps extends Omit<React.AriaAttributes, keyof A11yProps>, A11yProps {
   /** App name */
   appName?: string;
+  /** Where the brand link goes */
+  homeHref?: string;
   /** Logo component or URL */
   logo?: React.ReactNode;
   /** Background image URL */
@@ -24,6 +26,7 @@ export interface AuthLayoutProps extends Omit<React.AriaAttributes, keyof A11yPr
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({
   appName: appNameProp,
+  homeHref = "/",
   logo,
   backgroundImage,
   showBranding = true,
@@ -57,7 +60,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
 
           {/* Content */}
           <Box className="relative z-10">
-            <Link to="/" className="flex items-center gap-3">
+            <Link to={homeHref} className="flex items-center gap-3">
               {logo || (
                 <Box className="w-10 h-10 bg-primary-foreground/20 rounded-container flex items-center justify-center backdrop-blur">
                   <Typography
@@ -113,7 +116,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
         <Box className="w-full max-w-md">
           {/* Mobile logo */}
           <Box className="lg:hidden mb-8 text-center">
-            <Link to="/" className="inline-flex items-center gap-3">
+            <Link to={homeHref} className="inline-flex items-center gap-3">
               {logo || (
                 <Box className="w-12 h-12 bg-primary rounded-container flex items-center justify-center">
                   <Typography

@@ -37,14 +37,14 @@ function schema(): OrbitalSchema {
           persistence: 'runtime',
           fields: [
             { name: 'id', type: 'string' },
-            { name: 'pending', type: 'array', default: [] },
+            { name: 'pending', type: 'array', items: { type: 'string' }, default: [] },
             { name: 'answered', type: 'number', default: 0 },
           ],
         },
         traits: [
           {
             name: 'Searcher',
-            linkedEntity: 'Query',
+            linkedEntity: 'Query', dispatch: 'client',
             emits: [{ event: 'REQUESTED', scope: 'external', payloadSchema: [{ name: 'moduleKey', type: 'string' }] }],
             listens: [{ event: 'RESULTS', source: { kind: 'any' }, triggers: 'RESULTS' }],
             stateMachine: {
@@ -88,7 +88,7 @@ function schema(): OrbitalSchema {
         traits: [
           {
             name: 'Responder',
-            linkedEntity: 'Item',
+            linkedEntity: 'Item', dispatch: 'client',
             emits: [{ event: 'RESULTS', scope: 'external', payloadSchema: [{ name: 'moduleKey', type: 'string' }] }],
             listens: [{ event: 'REQUESTED', source: { kind: 'any' }, triggers: 'REQUESTED' }],
             stateMachine: {

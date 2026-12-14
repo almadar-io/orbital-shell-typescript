@@ -8,8 +8,10 @@ import { decodeRequest } from '@almadar/shell-runtime/kernel/decode';
 
 const request = () => decodeRequest({ kind: 'substrate', op: 'program/read', args: [], key: 'job', site: { orbital: 'Main', trait: 'Worker', entityId: 'r1', followOn: true, emit: { success: 'DONE', failure: 'FAILED' } } });
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const canonical = (key: string): DeferredCallOutcome => ({ orbital: 'Main', request: { event: 'CANONICAL', payload: { key, result: 1 }, targetTrait: 'Worker', entityId: 'r1', clientId: 'tab' } });
+const osDone = (): DeferredCallOutcome => ({ orbital: 'Main', request: { event: 'OS_DONE', payload: {} } });
 
-it('defers keyed substrate answers, preserves context and suppresses cancelled completion', async () => {
+it('defers keyed substrate answers, delivers the request the kernel builds and suppresses cancelled completion', async () => {
   const delivered: DeferredCallOutcome[] = [];
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -21,12 +23,14 @@ it('defers keyed substrate answers, preserves context and suppresses cancelled c
     servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
     deliverLive: () => undefined,
     deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
-    substrateCompletion: (site, key, op, args, outcome) => {
-      expect(site.trait).toBe('Worker');
-      expect(op).toBe('program/read');
-      expect(args).toEqual([]);
-      expect(outcome).toEqual({ ok: 'value' });
-      return { event: 'CANONICAL', payload: { key, result: 1 } };
+    completionRequest: (completion) => {
+      if (completion.kind === 'message') return { orbital: 'Main', request: { event: 'MESSAGE', payload: { key: completion.key, chunk: completion.value } } };
+      if (completion.kind !== 'substrate') return null;
+      expect(completion.site.trait).toBe('Worker');
+      expect(completion.op).toBe('program/read');
+      expect(completion.args).toEqual([]);
+      expect(completion.outcome).toEqual({ ok: 'value' });
+      return canonical(completion.key);
     },
   };
   expect(await answerRequest(host, request(), { orbital: 'Main', originClientId: 'tab' })).toEqual({ kind: 'serviceDeferred' });
@@ -34,7 +38,7 @@ it('defers keyed substrate answers, preserves context and suppresses cancelled c
   expect(await answerRequest(host, request(), { orbital: 'Main' })).toMatchObject({ kind: 'substrate', result: { error: { message: 'key job already has a completion pending' } } });
   release();
   await flush();
-  expect(delivered).toEqual([{ orbital: 'Main', traitName: 'Worker', event: 'CANONICAL', payload: { key: 'job', result: 1 }, entityId: 'r1', originClientId: 'tab', locale: undefined }]);
+  expect(delivered).toEqual([canonical('job')]);
   expect(calls.inFlight('job')).toBe(false);
   delivered.length = 0;
   expect(await answerRequest(host, request(), { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
@@ -48,12 +52,11 @@ it('defers keyed substrate answers, preserves context and suppresses cancelled c
   const streaming: KernelHostPorts = {
     ...host,
     substrateStream: () => ({ subscribe: (message) => { emit = message; return () => { unsubscribed += 1; }; } }),
-    substrateMessage: (_site, key, value) => ({ event: 'MESSAGE', payload: { key, chunk: value } }),
   };
   const live = decodeRequest({ kind: 'substrate', op: 'program/live', args: [], key: 'feed', site: { orbital: 'Main', trait: 'Worker', followOn: true, emit: { onMessage: 'MESSAGE' } } });
   expect(await answerRequest(streaming, live, { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
   emit({ text: 'one' });
-  expect(delivered.map((call) => call.payload)).toEqual([{ key: 'feed', chunk: { text: 'one' } }]);
+  expect(delivered.map((call) => call.request.payload)).toEqual([{ key: 'feed', chunk: { text: 'one' } }]);
   await answerRequest(streaming, { kind: 'cancelCall', key: 'feed' }, { orbital: 'Main' });
   emit({ text: 'late' });
   await flush();
@@ -68,7 +71,8 @@ it('defers keyed substrate answers, preserves context and suppresses cancelled c
     ...host,
     programEffect: () => async () => { await crossGate; return { ok: true, result: 'value' }; },
     os: { answer: async () => ({ ok: null }), defer: (_op, _args, _key, _site, deliver) => { completeOs = deliver; return { ok: null }; }, cancel: () => { cancelledOs += 1; return true; }, close: () => undefined },
-    osCompletions: { defers: () => true, streams: () => false, event: () => ({ event: 'OS_DONE', payload: {} }) },
+    osCompletions: { defers: () => true, streams: () => false },
+    completionRequest: osDone,
   };
   const os = decodeRequest({ kind: 'os', op: 'os/wait', args: [1], key: 'shared', site: { trait: 'Worker', followOn: true, emit: { success: 'OS_DONE' } } });
   const sameKey = decodeRequest({ kind: 'substrate', op: 'program/read', args: [], key: 'shared', site: { trait: 'Worker', followOn: true, emit: { success: 'DONE' } } });
@@ -121,7 +125,8 @@ it('frees a deferred os key at its completion at once, and after the parked TLS 
       cancel: () => true,
       close: () => undefined,
     },
-    osCompletions: { defers: () => true, streams: () => false, event: () => ({ event: 'OS_DONE', payload: {} }) },
+    osCompletions: { defers: () => true, streams: () => false },
+    completionRequest: osDone,
   };
   const os = decodeRequest({ kind: 'os', op: 'os/wait', args: [1], key: 'tls', site: { trait: 'Worker', followOn: true, emit: { success: 'OS_DONE' } } });
   expect(await answerRequest(base, os, { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
@@ -150,11 +155,10 @@ const ports = (): KernelHostPorts => ({
   deferCallOutcome: () => () => undefined,
 });
 
-it('refuses a guest session dispatch, as the Rust resumable host does: this host starts no guest kernels', async () => {
+it('refuses a guest session dispatch, the kernel renders the wording', async () => {
   const host = ports();
   const guest = decodeRequest({ kind: 'guest', guest: 'g1', targets: ['T'], event: 'GO', payload: {}, grants: {}, key: 'k', site: { orbital: 'Main', trait: 'Worker', followOn: false, emit: { success: 'DONE', failure: 'FAILED' } } });
-  const message = 'program/dispatch: this host starts no guest kernels';
-  expect(await answerRequest(host, guest, { orbital: 'Main' })).toEqual({ kind: 'substrate', result: { error: { message, errors: [{ kind: 'unsupported', message }] } } });
+  expect(await answerRequest(host, guest, { orbital: 'Main' })).toEqual({ kind: 'unprovided' });
 });
 
 it('control: a substrate ask on the same host is still answered by the program effect port, not refused as a guest', async () => {

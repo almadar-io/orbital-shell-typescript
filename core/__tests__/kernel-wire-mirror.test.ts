@@ -117,7 +117,6 @@ const guards: Record<string, (value: JsonValue) => boolean> = {
   apply: Wire.isAppliedWire,
   snapshot: Wire.isSnapshotWire,
   tick: Wire.isEventResponse,
-  restore: Wire.isEventResponse,
   frame: Wire.isFrameWire,
 };
 
@@ -136,7 +135,7 @@ function recorded(): Array<{ name: string; op: string; output: JsonValue }> {
 }
 
 describe('kernel wire guards, over the outputs the kernel recorded', () => {
-  it('accepts every recorded dispatch, apply, snapshot, tick, restore and frame output', () => {
+  it('accepts every recorded dispatch, apply, snapshot, tick and frame output', () => {
     const outputs = recorded();
     expect(new Set(outputs.map((entry) => entry.op))).toEqual(new Set(Object.keys(guards)));
     for (const { name, op, output } of outputs) {
@@ -161,7 +160,7 @@ describe('kernel wire guards, over the outputs the kernel recorded', () => {
       .find((entry) => Array.isArray(entry['dispatches']) && entry['dispatches'].length > 0);
     expect(dispatch).toBeDefined();
     expect(frame).toBeDefined();
-    expect(Wire.isDispatchWire(without(dispatch, 'snapshot'))).toBe(false);
+    expect(Wire.isDispatchWire(without(dispatch, 'awaiting'))).toBe(false);
     expect(Wire.isDispatchWire(without(dispatch, 'statefulLeg'))).toBe(false);
     const first = Array.isArray(frame?.['dispatches']) ? frame['dispatches'][0] : undefined;
     expect(Wire.isFrameWire({ ...object(frame), dispatches: [without(first, 'statefulLeg')] })).toBe(false);

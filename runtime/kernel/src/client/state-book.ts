@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import type { TraitDefinition } from '@almadar/core';
-import type { RollbackCause, TraitState, TransitionObserver } from './trait-types.js';
+import type { TraitState, TransitionObserver } from './trait-types.js';
 
 
 /** The state a trait starts in: the one marked initial, else the first declared. */
@@ -60,12 +60,5 @@ export class StateBook {
     if (trait === undefined) return;
     const existing = this.states.get(key(traitName, entityId)) ?? createInitialTraitState(trait);
     this.states.set(key(traitName, entityId), { ...existing, currentState, previousState: existing.currentState });
-  }
-
-  /** Undo an optimistic commit, reporting the hop back to the observer. */
-  rollbackState(traitName: string, toState: string, entityId: string | undefined, cause: RollbackCause): void {
-    const from = this.getState(traitName, entityId)?.currentState;
-    this.seedState(traitName, toState, entityId);
-    if (from !== undefined && from !== toState) this.observer?.onRollback?.({ traitName, from, to: toState, cause });
   }
 }

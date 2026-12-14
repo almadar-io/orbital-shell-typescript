@@ -1,12 +1,12 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/terminal.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/terminal.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="terminal-light"] {
-    --color-primary: #1e66f5;
-    --color-primary-hover: #1650c4;
+    --color-primary: #1853d6;
+    --color-primary-hover: #1443ad;
     --color-primary-foreground: #ffffff;
     --color-primary-text: #1853d6;
     --color-secondary: #4c4f69;
@@ -22,8 +22,8 @@
     --color-card-foreground: #4c4f69;
     --color-surface: #e6e9ef;
     --color-border: #ccd0da;
-    --color-input: #bcc0cc;
-    --color-ring: #1e66f5;
+    --color-input: #7c7f93;
+    --color-ring: #1853d6;
     --color-table-header: #4c4f69;
     --color-table-border: #ccd0da;
     --color-table-row-hover: #e6e9ef;
@@ -119,6 +119,9 @@
     --font-family-display: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --font-family-body: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --font-family-mono: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.01em;
@@ -254,7 +257,7 @@
     --color-card-foreground: #c0caf5;
     --color-surface: #24283b;
     --color-border: #2f354f;
-    --color-input: #3b4261;
+    --color-input: #737aa2;
     --color-ring: #7aa2f7;
     --color-table-header: #c0caf5;
     --color-table-border: #2f354f;
@@ -351,6 +354,9 @@
     --font-family-display: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --font-family-body: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --font-family-mono: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: -0.01em;

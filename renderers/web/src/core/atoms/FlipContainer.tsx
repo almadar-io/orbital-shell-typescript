@@ -5,7 +5,7 @@
  * Use FlipCard when you need standard card chrome; use FlipContainer when you
  * need the flip mechanic around custom face content.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from 'react';
 import { cn } from '../lib/cn';
@@ -16,7 +16,7 @@ export interface FlipContainerProps extends A11yProps {
   /** Whether the container is flipped (rotateY 180deg) */
   flipped: boolean;
   /** Optional className for the outer wrapper */
-  className?: string;
+  className?: ClassString;
   /** The two face elements (front and back) */
   children: React.ReactNode;
   /** Click handler on the outer wrapper */
@@ -33,7 +33,7 @@ export const FlipContainer = ({
   return (
     <Box
       className={cn('relative w-full cursor-pointer', className)}
-      style={{ perspective: '1000px' }}
+      style={{ perspective: 'var(--perspective-flip, 1000px)' }}
       {...domPassthrough(rest)}
       {...pressableProps(onClick)}
     >

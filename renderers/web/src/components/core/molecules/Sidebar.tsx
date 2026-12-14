@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import type { A11yProps, AssetUrl, EventEmit } from '@almadar/core';
+import type { A11yProps, AssetUrl, EventEmit, ClassString } from '@almadar/core';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Badge } from '../../../core';
 import { Button } from '../../../core';
@@ -54,7 +54,7 @@ export interface SidebarItem {
 
 export interface SidebarProps extends A11yProps {
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */

@@ -1,6 +1,6 @@
 'use client';
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../lib/domPassthrough';
 import { svgMotionClass } from '../../lib/svgMotion';
 import React from 'react';
@@ -11,7 +11,7 @@ export interface SvgFlowProps extends A11yProps {
   strokeWidth?: number;
   animated?: boolean;
   opacity?: number;
-  className?: string;
+  className?: ClassString;
   /** When true (default), wraps in a standalone <svg> so the shape is visible without a parent SVG context. */
   asRoot?: boolean;
   width?: number;

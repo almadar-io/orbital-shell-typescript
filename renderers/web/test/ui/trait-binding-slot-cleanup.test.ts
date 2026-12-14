@@ -19,10 +19,9 @@
  */
 import { describe, it, expect, vi, type Mock } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
+import { mountsSettled, usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import { useUISlotManager, ALL_SLOTS, type UISlotManager } from '../../src/hooks/useUISlots';
 import type { OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
-import { machineReady } from '../../src/test-support/circuit';
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
 describe('clearBySource on a real UISlotManager — un-stacking a dropped trait', () => {
@@ -81,7 +80,7 @@ describe('clearBySource on a real UISlotManager — un-stacking a dropped trait'
 function wiringOrbitals(): OrbitalSchema['orbitals'] {
   const mkTrait = (name: string) => ({
     name,
-    linkedEntity: 'Item',
+    linkedEntity: 'Item', dispatch: 'client' as const,
     stateMachine: {
       states: [{ name: 'idle', isInitial: true }],
       events: [],
@@ -106,7 +105,7 @@ function wiringOrbitals(): OrbitalSchema['orbitals'] {
 function wiringOrbitalsWithInit(): OrbitalSchema['orbitals'] {
   const mkTrait = (name: string, transitions: NonNullable<Trait['stateMachine']>['transitions']) => ({
     name,
-    linkedEntity: 'Item',
+    linkedEntity: 'Item', dispatch: 'client' as const,
     stateMachine: {
       states: [{ name: 'idle', isInitial: true }],
       events: [],
@@ -152,10 +151,10 @@ describe('useTraitStateMachine — dropped-trait slot cleanup wiring', () => {
     const orbitals = wiringOrbitals();
     const { result, rerender } = renderHook(
       ({ route }: { route: string }) =>
-        useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals, mountKey: route, routePath: route }),
+        usePortedTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals }, { path: route }),
       { initialProps: { route: '/old' } },
     );
-    await machineReady(result);
+    await mountsSettled(result, 1);
     await act(async () => {
       rerender({ route: '/new' });
     });
@@ -182,10 +181,10 @@ describe('useTraitStateMachine — dropped-trait slot cleanup wiring', () => {
     const orbitals = wiringOrbitals();
     const { result, rerender } = renderHook(
       ({ route }: { route: string }) =>
-        useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals, mountKey: route, routePath: route }),
+        usePortedTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals }, { path: route }),
       { initialProps: { route: '/old' } },
     );
-    await machineReady(result);
+    await mountsSettled(result, 1);
     slots.clearBySource.mockClear();
     await act(async () => {
       rerender({ route: '/old' });
@@ -204,10 +203,10 @@ describe('useTraitStateMachine — dropped-trait slot cleanup wiring', () => {
     const orbitals = wiringOrbitalsWithInit();
     const { result, rerender } = renderHook(
       ({ route }: { route: string }) =>
-        useTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals, mountKey: route, routePath: route }),
+        usePortedTraitStateMachine(slots, { stamp: TEST_STAMP, orbitals }, { path: route }),
       { initialProps: { route: '/old' } },
     );
-    await machineReady(result);
+    await mountsSettled(result, 1);
 
     await act(async () => {
       rerender({ route: '/new' });

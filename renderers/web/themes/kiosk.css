@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/kiosk.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/kiosk.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="kiosk-light"] {
@@ -22,7 +22,7 @@
     --color-card-foreground: #1a1a1a;
     --color-surface: #f6f8fb;
     --color-border: #8a8a8a;
-    --color-input: #d4d4d4;
+    --color-input: #8a8a8a;
     --color-ring: #0b57d0;
     --color-error: #b91c1c;
     --color-error-foreground: #ffffff;
@@ -116,6 +116,9 @@
     --font-family-display: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: -0.02em;
@@ -245,7 +248,7 @@
     --color-card-foreground: #ffffff;
     --color-surface: #16243c;
     --color-border: rgba(255, 255, 255, 0.38);
-    --color-input: rgba(255, 255, 255, 0.16);
+    --color-input: rgba(255, 255, 255, 0.55);
     --color-ring: #6ea0ff;
     --color-error: #ff7a7a;
     --color-error-foreground: #1a0606;
@@ -339,6 +342,9 @@
     --font-family-display: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-body: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf;
     --heading-weight: 800;
     --heading-transform: none;
     --heading-tracking: -0.02em;

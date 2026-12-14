@@ -5,7 +5,7 @@
  * DocSearch drives a callback-based result list with keyboard navigation and
  * popover dropdown; designed for docs site navigation, not data-list filtering.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -30,7 +30,7 @@ export interface DocSearchProps extends A11yProps {
   /** Callback invoked with the search query, returns results */
   onSearch?: (query: string) => DocSearchResult[] | Promise<DocSearchResult[]>;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 export function DocSearch({

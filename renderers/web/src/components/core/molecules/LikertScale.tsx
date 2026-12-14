@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback } from "react";
-import type { A11yProps, EventEmit } from "@almadar/core";
+import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -45,7 +45,7 @@ export interface LikertScaleProps extends A11yProps {
   /** Visual variant: classic radios or pill segmented buttons */
   variant?: LikertScaleVariant;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const DEFAULT_LIKERT_OPTION_KEYS: ReadonlyArray<{ value: number | string; labelKey: string }> = [

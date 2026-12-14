@@ -13,7 +13,7 @@
  * - entityAware: false
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Box } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -22,7 +22,7 @@ import { cn } from '../../../core';
 import { domPassthrough } from '../../../core';
 export interface ScaledDiagramProps extends A11yProps {
   children: React.ReactNode;
-  className?: string;
+  className?: ClassString;
 }
 
 /** The nearest descendants that lay out a box: slot wrappers render `display: contents` and have no width. */

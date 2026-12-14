@@ -1,6 +1,6 @@
 'use client';
 import * as React from "react";
-import type { A11yProps, EventKey, EventPayload, Asset } from "@almadar/core";
+import type { A11yProps, EventKey, EventPayload, Asset, ClassString } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { useEventBus, useNavStack } from '../../../core';
@@ -44,7 +44,7 @@ export interface GameMenuProps extends Omit<React.AriaAttributes, keyof A11yProp
   /** Logo asset */
   logo?: Asset;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 /** True inside `GameShell`'s overlay layer: the menu is a banner over the arena, not a full screen. */

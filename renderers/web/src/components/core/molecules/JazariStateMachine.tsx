@@ -14,14 +14,14 @@ import { AvlStateMachine } from '../../avl/molecules/AvlStateMachine';
 import { traitLevelFromTrait } from '../../../lib/avl-schema-parser';
 import { useTranslate } from '../../../core';
 import { cn } from '../../../core';
-import type { OrbitalSchema, Trait, A11yProps } from '@almadar/core';
+import type { OrbitalSchema, Trait, A11yProps, ClassString } from '@almadar/core';
 import { isInlineTrait } from '@almadar/core';
 import type { UiError } from '../../../core';
 
 import { domPassthrough } from '../../../core';
 export interface JazariStateMachineProps extends A11yProps {
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Loading state indicator */
   isLoading?: boolean;
   /** Error state */

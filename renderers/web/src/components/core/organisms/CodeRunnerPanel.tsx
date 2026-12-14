@@ -24,7 +24,7 @@ import { CodeBlock } from '../molecules/markdown/CodeBlock';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import { cn } from '../../../core';
-import type { A11yProps, EventEmit } from '@almadar/core';
+import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 
 export interface CodeSimulationOutput {
@@ -59,7 +59,7 @@ export interface CodeRunnerPanelProps extends Omit<React.AriaAttributes, keyof A
   /** A run failure message from the program; replaces the output body. */
   error?: string | null;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const CodeRunnerPanel: React.FC<CodeRunnerPanelProps> = ({

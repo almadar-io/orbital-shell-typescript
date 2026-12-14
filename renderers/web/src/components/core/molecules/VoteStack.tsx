@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback } from "react";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Icon } from '../../../core';
 import { useEventBus } from '../../../core';
@@ -35,7 +35,7 @@ export interface VoteStackProps extends A11yProps {
   /** Layout orientation. `vertical` = forum/Q&A column; `horizontal` = compact row. */
   variant?: VoteStackVariant;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Accessible label for the group */
   label?: string;
 }

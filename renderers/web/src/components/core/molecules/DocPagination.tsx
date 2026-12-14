@@ -6,7 +6,7 @@
  * Composed from HStack, Box, VStack, Icon, and Typography atoms.
  */
 import React from 'react';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -36,7 +36,7 @@ export interface DocPaginationProps extends Omit<React.AriaAttributes, keyof A11
   /** Next page link */
   next?: DocPaginationLink;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 const linkCardStyles = [

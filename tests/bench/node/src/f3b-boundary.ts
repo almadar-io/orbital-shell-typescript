@@ -100,7 +100,7 @@ function dispatchWire(targetBytes: number): { [key: string]: WireValue } {
   const states: { [key: string]: WireValue } = {};
   const effects: WireValue[] = [];
   let n = 0;
-  const wire = (): { [key: string]: WireValue } => ({ response: { success: true, states, effects, data: {} }, mode: 'server', snapshot: null, delivered: [], awaiting: [], statefulLeg: null, foldSeeded: false });
+  const wire = (): { [key: string]: WireValue } => ({ response: { success: true, states, effects, data: {} }, mode: 'server', snapshot: null, delivered: [], awaiting: [], statefulLeg: null });
   while (encoder.encode(JSON.stringify(wire())).length < targetBytes) {
     states[`Trait${n}`] = 'idle';
     effects.push(['set', `@entity.field${n}`, `value ${n}`]);

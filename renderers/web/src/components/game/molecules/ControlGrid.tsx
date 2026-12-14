@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import type { A11yProps, EventEmit, EventKey, Asset } from '@almadar/core';
+import type { A11yProps, EventEmit, EventKey, Asset, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
@@ -52,7 +52,7 @@ export interface ControlGridProps extends Omit<React.AriaAttributes, keyof A11yP
   disabled?: boolean;
   /** "auto" (default) renders only on coarse-pointer (touch) devices; "always" renders everywhere. */
   visibility?: 'auto' | 'always';
-  className?: string;
+  className?: ClassString;
 }
 
 const sizeKey = { sm: 'sm' as const, md: 'md' as const, lg: 'lg' as const };

@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/arabesque.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/arabesque.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="arabesque-light"] {
@@ -21,11 +21,11 @@
     --color-card: #fffaf0;
     --color-card-foreground: #1b2a4a;
     --color-surface: #f1e7cf;
-    --color-border: #b8892b;
+    --color-border: #8a6414;
     --color-input: #8a6410;
     --color-ring: #1f3f8f;
     --color-table-header: #ebe0c6;
-    --color-table-border: #b8892b;
+    --color-table-border: #8a6414;
     --color-table-row-hover: #f4ead2;
     --color-surface-hover: #ede2c8;
     --color-border-hover: #1f3f8f;
@@ -119,6 +119,8 @@
     --font-family-display: "Reem Kufi", "Amiri", "Noto Naskh Arabic", serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/reemkufi/ReemKufi%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: 0.02em;
@@ -347,6 +349,8 @@
     --font-family-display: "Reem Kufi", "Amiri", "Noto Naskh Arabic", serif;
     --font-family-body: var(--font-family);
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/reemkufi/ReemKufi%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf;
     --heading-weight: 600;
     --heading-transform: none;
     --heading-tracking: 0.02em;

@@ -117,6 +117,10 @@ export const CanvasToolsContext = createContext<readonly CanvasTool[]>(CANVAS_TO
 /** True when the canvas shows each card's preview as a picture: inert, with no Play (`FlowCanvas` `inertPreviews`). */
 export const CardPreviewInertContext = createContext<boolean>(false);
 
+/** Below this zoom a card draws as a static card; 0 never trims by zoom. */
+export const DEFAULT_PREVIEW_MIN_ZOOM = 0.35;
+export const CanvasPreviewMinZoomContext = createContext<number>(0);
+
 /** The state dropdown each orbital card shows in its header (FlowCanvas provides it). */
 export interface CanvasStatePicker {
   optionsOf: (orbital: string) => CanvasStateOptions;
@@ -770,6 +774,20 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
   const reactFlow = useReactFlow();
   const previewInert = useContext(CardPreviewInertContext);
   const viewZoom = useStore((st) => st.transform[2]);
+  const previewMinZoom = useContext(CanvasPreviewMinZoomContext);
+  const nodeId = props.id;
+  // The live preview mounts only while the card is in view and zoomed in past the threshold; an unmeasured viewport counts as in view.
+  const previewLive = useStore((st) => {
+    if (st.width === 0 || st.height === 0) return true;
+    const [tx, ty, zoom] = st.transform;
+    if (zoom < previewMinZoom) return false;
+    const node = st.nodeLookup.get(nodeId);
+    if (!node) return true;
+    const { x, y } = node.internals.positionAbsolute;
+    const { width, height } = node.measured;
+    if (width === undefined || height === undefined) return true;
+    return x * zoom + tx + width * zoom > 0 && x * zoom + tx < st.width && y * zoom + ty + height * zoom > 0 && y * zoom + ty < st.height;
+  });
   const barStyle = useMemo(() => legibleBarStyle(viewZoom), [viewZoom]);
   const cameraMs = usePrefersReducedMotion() ? 0 : 200;
   const contentRef = useRef<HTMLDivElement>(null);
@@ -1956,6 +1974,11 @@ const OrbPreviewNodeInner: React.FC<NodeProps> = (props) => {
             {data.patterns.map((entry, i) => (
               <PatternTreeView key={`${entry.slot}-${i}`} id={`${data.orbitalName}-${entry.slot}-${i}`} pattern={entry.pattern as SlotPropValue} />
             ))}
+          </Box>
+        ) : !previewLive ? (
+          <Box className="flex flex-col items-center justify-center gap-2" style={{ minHeight: preset.minHeight }} data-testid={`orb-preview-static-${data.orbitalName}`}>
+            <Icon name="layers" size="lg" />
+            <Typography variant="h4">{data.orbitalName}</Typography>
           </Box>
         ) : orbitalSchema ? (
           // L1 and L2 both auto-grow with content. L2's `buildTransitionSchema`

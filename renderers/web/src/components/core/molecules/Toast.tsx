@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import type { EventEmit, A11yProps } from "@almadar/core";
+import type { EventEmit, A11yProps, ClassString } from "@almadar/core";
 import { Box } from '../../../core';
 import { Icon } from '../../../core';
 import { Typography } from '../../../core';
@@ -44,7 +44,7 @@ export interface ToastProps extends A11yProps {
   /** Badge count (optional) */
   badge?: string | number;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Declarative dismiss event — emits UI:{dismissEvent} via eventBus when toast is dismissed */
   dismissEvent?: EventEmit<Record<string, never>>;
   /** Declarative action event — emits UI:{actionEvent} via eventBus when action button is clicked */

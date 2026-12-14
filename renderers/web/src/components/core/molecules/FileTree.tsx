@@ -11,7 +11,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { pressableProps } from '../../../core';
 import { Box } from '../../../core';
@@ -107,7 +107,7 @@ export interface FileTreeProps extends Omit<React.AriaAttributes, keyof A11yProp
    *  @offByDefault */
   onNodeReorder?: (id: string, newParentId: string | null, index: number) => void;
   /** CSS class */
-  className?: string;
+  className?: ClassString;
   /** Indent size per level in px (default: 16) */
   indent?: number;
 }
@@ -209,7 +209,7 @@ function TreeRoot({
   children,
 }: {
   defaultKey: string | undefined;
-  className?: string;
+  className?: ClassString;
   rest: object;
   children: React.ReactNode;
 }) {
@@ -442,9 +442,14 @@ const FlatTreeNodeItem: React.FC<FlatTreeNodeItemProps> = ({
   const nav = look === 'nav';
   const rowRef = useRef<HTMLDivElement>(null);
   const treeNav = useContext(TreeNavContext);
-  // The selected row stays in view: a tree that remounts (docked, then reopened) or a selection made elsewhere scrolls to it.
+  // The selected row stays in view: a tree that remounts (docked, then reopened) or a selection made elsewhere scrolls the tree's own pane to it, never the page.
   React.useEffect(() => {
-    if (isSelected) rowRef.current?.scrollIntoView({ block: 'center' });
+    const row = rowRef.current;
+    const tree = row?.closest('[role="tree"]');
+    if (!isSelected || !row || !(tree instanceof HTMLElement)) return;
+    const rowBox = row.getBoundingClientRect();
+    const treeBox = tree.getBoundingClientRect();
+    tree.scrollTop += rowBox.top - treeBox.top - (tree.clientHeight - rowBox.height) / 2;
   }, [isSelected]);
 
   const handleClick = useCallback(() => {

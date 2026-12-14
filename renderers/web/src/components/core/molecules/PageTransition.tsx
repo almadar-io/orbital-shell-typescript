@@ -18,7 +18,7 @@
  * @packageDocumentation
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { cn } from '../../../core';
 import { Box } from '../../../core';
@@ -36,7 +36,7 @@ export interface PageTransitionProps extends A11yProps {
   /** Value that changes on navigation (a page path). */
   locationKey: string;
   children: React.ReactNode;
-  className?: string;
+  className?: ClassString;
 }
 
 export const PageTransition: React.FC<PageTransitionProps> = ({ locationKey, children, className, ...rest }) => {

@@ -4,7 +4,7 @@ import { Icon, type IconInput } from '../../../core';
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
 import { GameIcon } from '../../../core';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { useFormatLocale } from '../../../core';
 
@@ -13,8 +13,6 @@ export interface ScoreDisplayProps extends Omit<React.AriaAttributes, keyof A11y
   assetUrl?: Asset;
   /** Current score value */
   value: number;
-  /** Alias for value — common schema binding name */
-  score?: number;
   /** Label to display before score */
   label?: string;
   /** Icon component or emoji */
@@ -22,7 +20,7 @@ export interface ScoreDisplayProps extends Omit<React.AriaAttributes, keyof A11y
   /** Size variant */
   size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Number formatting locale */
   locale?: string;
   /** Formatted value supplied by the program's presentation expression. */
@@ -39,7 +37,6 @@ const sizeMap = {
 export function ScoreDisplay({
   assetUrl,
   value,
-  score,
   label,
   icon,
   size = 'md',
@@ -50,12 +47,7 @@ export function ScoreDisplay({
 }: ScoreDisplayProps) {
   const formatLocale = useFormatLocale();
   const locale = localeProp ?? formatLocale;
-  // Accept "score" as alias for "value" (common schema binding)
-  const resolvedValue = typeof value === 'number' && !Number.isNaN(value)
-    ? value
-    : typeof score === 'number' && !Number.isNaN(score)
-      ? score
-      : 0;
+  const resolvedValue = typeof value === 'number' && !Number.isNaN(value) ? value : 0;
 
   const formattedValue = displayValue ?? new Intl.NumberFormat(locale).format(resolvedValue);
 

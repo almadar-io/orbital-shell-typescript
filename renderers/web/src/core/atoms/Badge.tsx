@@ -5,7 +5,7 @@ import { cn } from "../lib/cn";
 import { Icon, type IconInput } from "./Icon";
 import { AtlasImage } from "./AtlasImage";
 import { useTranslate } from "../hooks/useTranslate";
-import type { A11yProps, Asset } from "@almadar/core";
+import type { A11yProps, Asset, ClassString } from "@almadar/core";
 
 export type BadgeVariant =
   | "default"
@@ -21,7 +21,7 @@ export type BadgeSize = "sm" | "md" | "lg";
 
 export interface BadgeProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, keyof A11yProps>, A11yProps {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   variant?: BadgeVariant;
   size?: BadgeSize;
   /** Numeric count or amount to display in badge */

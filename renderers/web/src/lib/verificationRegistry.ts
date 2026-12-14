@@ -32,6 +32,9 @@ import type {
   VerificationSummary,
 } from '@almadar/core';
 import type { EventTransport } from '../index';
+import type { LegReply } from '@almadar/shell-runtime/client/EventTransport';
+import { isEventResponse } from '@almadar/core/kernel-wire';
+import type { JsonValue } from '@almadar/core';
 
 const log = createLogger('almadar:bridge');
 
@@ -357,10 +360,23 @@ export function recordOrbitalResponse(orbitalName: string, request: EventRequest
   });
 }
 
+/** The response a leg's reply carries, read for the timeline only; the kernel reads the reply itself. */
+function replyResponse(reply: LegReply): EventResponse | undefined {
+  if (reply.kind === 'unreachable') return undefined;
+  const text = reply.kind === 'framed' ? new TextDecoder().decode(reply.head) : reply.body;
+  let parsed: JsonValue;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // A refusal's body need not be JSON; the kernel reads the reply as it came.
+    return undefined;
+  }
+  return isEventResponse(parsed) ? parsed : undefined;
+}
+
 /** `transport` with every answered post recorded on the verification timeline; the one place the circuit client's server responses are captured. */
 export function recordingTransport(transport: EventTransport): EventTransport {
-  const subscribe = transport.subscribe?.bind(transport);
-  const subscribeHostDispatches = transport.subscribeHostDispatches?.bind(transport);
+  const openFeed = transport.openFeed?.bind(transport);
   return {
     ...(transport.hostsBrowserStore !== undefined ? { hostsBrowserStore: transport.hostsBrowserStore } : {}),
     register: (schema) => transport.register(schema),
@@ -370,8 +386,13 @@ export function recordingTransport(transport: EventTransport): EventTransport {
       recordOrbitalResponse(orbitalName, request, response);
       return response;
     },
-    ...(subscribe !== undefined ? { subscribe } : {}),
-    ...(subscribeHostDispatches !== undefined ? { subscribeHostDispatches } : {}),
+    post: async (orbitalName, request) => {
+      const reply = await transport.post(orbitalName, request);
+      const response = replyResponse(reply);
+      if (response !== undefined) recordOrbitalResponse(orbitalName, request, response);
+      return reply;
+    },
+    ...(openFeed !== undefined ? { openFeed } : {}),
   };
 }
 

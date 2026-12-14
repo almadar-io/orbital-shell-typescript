@@ -5,7 +5,7 @@
  * **Atomic Design**: Composed using Label and Typography atoms.
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React from 'react';
 import { Label } from '../../../core';
 import { Typography } from '../../../core';
@@ -25,7 +25,7 @@ export interface FormFieldProps extends A11yProps {
   hint?: string;
   /** The label names the field for assistive technology only; the page's heading already asks the question. */
   hideLabel?: boolean;
-  className?: string;
+  className?: ClassString;
   children: React.ReactNode;
 }
 

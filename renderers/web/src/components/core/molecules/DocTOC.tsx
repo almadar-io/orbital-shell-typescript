@@ -8,7 +8,7 @@
 
 import React from 'react';
 import { cn } from '../../../core';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
 import { Box } from '../../../core';
 import { Button } from '../../../core';
@@ -38,7 +38,7 @@ export interface DocTOCProps extends Omit<React.AriaAttributes, keyof A11yProps>
   /** Currently active section id */
   activeId?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 export const DocTOC: React.FC<DocTOCProps> = ({

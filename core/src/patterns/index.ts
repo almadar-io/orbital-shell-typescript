@@ -7,19 +7,18 @@ export { servicesRegistry, componentMapping, eventContracts };
 export { patternsRegistry, registry, PATTERN_REGISTRY, getPatternDefinition } from './definitions.js';
 
 // Export pattern types for compile-time validation
-export {
+export type {
   PatternType,
   PatternPropsMap,
   PatternProps,
   PatternConfig,
   AnyPatternConfig,
-  PATTERN_TYPES,
-  isValidPatternType,
 } from './pattern-types.js';
+export { PATTERN_TYPES, isValidPatternType } from './pattern-types.js';
 
 // Content-grade vs chrome classification (single owner — lint/slot consumers)
+export type { RenderUiPayload } from './content-grade.js';
 export {
-  RenderUiPayload,
   isContentBodyPattern,
   isContentBodyPatternType,
   isMainSlotRenderUi,

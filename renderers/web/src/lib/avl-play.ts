@@ -82,6 +82,8 @@ export function stateMachinePlayback(
 
 /** The transition a recorded hop took: the arm the kernel reported, or the only `from --event-->` arm entering the hop's target. */
 export function tracedTransition(trait: TraitLevelData, trace: TransitionTrace): TraitTransitionInfo | undefined {
+  // A tick's step runs on no event, so no event arm is the one it took.
+  if (trace.event === undefined) return undefined;
   const arms = armsOf(trait, trace.from, trace.event);
   const arm = trace.firedArm;
   if (arm !== undefined) return arms[arm];

@@ -62,6 +62,17 @@ export default defineConfig([
       ensureUseClient('dist', ['ssr/index'], 'cjs');
     },
   },
+  // Server-only: the boot loader's static HTML (react-dom/server), kept out of the client entries.
+  {
+    entry: { 'boot-loader/index': 'src/boot-loader/index.ts' },
+    format: ['esm'],
+    dts: emitDts,
+    clean: false,
+    sourcemap: false,
+    splitting: false,
+    treeshake: true,
+    external: ['react', 'react-dom', 'react-dom/server', 'react/jsx-runtime'],
+  },
   // Design-class vocabulary: plain functions, loaded by the Tailwind preset's CJS require.
   {
     entry: { 'design-classes/index': 'src/lib/design-classes.ts' },

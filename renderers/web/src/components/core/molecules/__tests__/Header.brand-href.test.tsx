@@ -12,7 +12,7 @@ import { NavStackProvider } from '../../../../core';
 function mount(props: Partial<React.ComponentProps<typeof Header>>, navigate = vi.fn()) {
   render(
     <MemoryRouter>
-      <NavStackProvider pages={[]} currentPath="/docs" navigate={navigate}>
+      <NavStackProvider trail={[]} back={() => undefined} navLabel={() => undefined} navItems={() => undefined} navigate={navigate}>
         <Header variant="desktop" brandName="Orb" logoSrc="/img/orb.svg" {...props} />
       </NavStackProvider>
     </MemoryRouter>,

@@ -35,22 +35,21 @@ fn content_named(stem: &str, ext: &str, body: &str) -> String {
 }
 
 /// The program's files the program-independent web client reads at startup, by path under the
-/// client's public root: `client.json` (the `ClientManifest`), `themes.css` (the declared themes, or
-/// the runtime default preset when it declares none), and the client program and the installed language every
-/// browser kernel evaluates through, each named by its content under `assets/` and listed in `client.json`.
+/// client's public root: `client.json` (the `ClientManifest`), `themes.css` (the compiled themes sheet), and the client program and the installed language every
+/// browser kernel evaluates through, each named by its content under `assets/` and listed in `client.json`. The themes
+/// are the compiled `themes` sheet's (painted by `std-theme-boot` at compile time), never built here.
 /// `orb compile` writes them into `packages/client/public/`; `orb serve` serves them beside the prebuilt client.
-pub fn client_runtime_files(module: &OirModule, language: &str, program: Option<&str>, server: bool) -> Vec<(String, String)> {
+pub fn client_runtime_files(module: &OirModule, language: &str, program: Option<&str>, server: bool, themes: &orbital_core_base::theme::ThemeSheet) -> Vec<(String, String)> {
     let (locale, direction) = match language {
         "ar" => ("ar", "rtl"),
         "sl" => ("sl", "ltr"),
         _ => ("en", "ltr"),
     };
-    let painted = orbital_core_base::theme::program_themes(&module.themes);
-    let (themes, default_theme, default_mode) = crate::codegen::client_themes(&painted, module.default_theme.as_deref());
+    let (listed, default_theme, default_mode) = crate::codegen::client_themes(&themes.definitions, module.default_theme.as_deref());
     let mut manifest = serde_json::json!({
         "locale": locale,
         "direction": direction,
-        "themes": themes,
+        "themes": listed,
         "defaultTheme": default_theme,
         "defaultMode": default_mode,
         "signUp": module.sign_up,
@@ -67,10 +66,9 @@ pub fn client_runtime_files(module: &OirModule, language: &str, program: Option<
         manifest["language"] = serde_json::Value::String(path.clone());
         assets.push((path, bundle));
     }
-    let css = orbital_core_base::theme::program_themes_css(&module.themes);
     let mut files = vec![
         ("client.json".to_string(), serde_json::to_string_pretty(&manifest).unwrap_or_default()),
-        ("themes.css".to_string(), css),
+        ("themes.css".to_string(), themes.css.clone()),
     ];
     files.extend(assets);
     files
@@ -83,7 +81,7 @@ pub fn client_program_orb(schema: &orbital_core_base::schema::types::OrbitalSche
     let origin_env = program.get("orbitals").and_then(orbital_core_base::runs_on::declared_server_origin_env);
     let from_env = origin_env.and_then(|name| std::env::var(name).ok());
     let client = with_origin_from_env(orbital_core_base::runs_on::client_program(program), from_env);
-    Ok(orbital_core_base::json_value::value_json_string_with_defs(&client))
+    Ok(orbital_core_base::json_value::program_json_string_with_defs(&client))
 }
 
 /// The client program with the origin its `originFromEnv` named, read when the client was compiled, unless the program
@@ -151,9 +149,11 @@ impl TypeScriptBackend {
     pub(crate) fn generate_kernel_client(&self, module: &OirModule) -> Vec<InternalFile> {
         let program = self.browser_schema.as_ref().and_then(|schema| client_program_orb(schema).ok());
         let mut files: Vec<InternalFile> = Vec::new();
-        files.extend(client_runtime_files(module, &self.schema_language, program.as_deref(), self.server).into_iter().map(|(path, content)| {
-            InternalFile::new(format!("packages/client/public/{path}"), content, GeneratedFileType::Config)
-        }));
+        if let Some(themes) = &self.theme_sheet {
+            files.extend(client_runtime_files(module, &self.schema_language, program.as_deref(), self.server, themes).into_iter().map(|(path, content)| {
+                InternalFile::new(format!("packages/client/public/{path}"), content, GeneratedFileType::Config)
+            }));
+        }
         if program.is_some() {
             files.extend(self.generate_lazy_program_files());
         }
@@ -177,6 +177,9 @@ impl TypeScriptBackend {
         if self.browser_schema.is_none() {
             warnings.push("kernel host: no resolved schema was supplied, so the program is not embedded".to_string());
         }
+        if self.target != "server" && self.theme_sheet.is_none() {
+            warnings.push("kernel host: no themes sheet was supplied, so the client is not written".to_string());
+        }
         if self.target != "client" && self.served_schema.is_none() {
             warnings.push("kernel host: no served program was supplied, so the server has no program to run".to_string());
         }
@@ -193,6 +196,23 @@ impl TypeScriptBackend {
 mod client_theme_tests {
     use super::client_runtime_files;
     use crate::backend::OirModule;
+    use orbital_core_base::schema::ThemeDefinition;
+    use orbital_core_base::theme::{ThemeBlock, ThemeSheet};
+
+    /// The sheet Rust's own generator paints for `declared`: the oracle the compile-time `std-theme-boot` sheet equals.
+    pub(crate) fn oracle(declared: &[ThemeDefinition]) -> ThemeSheet {
+        let definitions = orbital_core_base::theme::program_themes(declared);
+        ThemeSheet {
+            css: orbital_core_base::theme::program_themes_css(declared),
+            files: orbital_core_base::theme::theme_font_files(&definitions),
+            blocks: definitions
+                .iter()
+                .map(|t| ThemeBlock { name: t.name.clone(), css: orbital_core_base::theme::generate_theme_css(t) })
+                .collect(),
+            themes: definitions.iter().map(|t| t.name.clone()).collect(),
+            definitions,
+        }
+    }
 
     fn file(files: &[(String, String)], name: &str) -> String {
         files.iter().find(|(path, _)| path == name).map(|(_, body)| body.clone()).expect(name)
@@ -200,7 +220,7 @@ mod client_theme_tests {
 
     #[test]
     fn client_json_names_the_program_and_language_under_content_hashed_asset_paths() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some("{\"name\":\"a\"}"), true);
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some("{\"name\":\"a\"}"), true, &oracle(&[]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         let program = manifest["program"].as_str().expect("a program path");
         let language = manifest["language"].as_str().expect("a language path");
@@ -228,7 +248,7 @@ mod client_theme_tests {
     #[test]
     fn control_the_program_name_follows_its_content() {
         let name = |text: &str| {
-            let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some(text), true);
+            let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some(text), true, &oracle(&[]));
             let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
             manifest["program"].as_str().expect("a program path").to_string()
         };
@@ -238,7 +258,7 @@ mod client_theme_tests {
 
     #[test]
     fn edge_with_no_program_client_json_names_none() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, true);
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, true, &oracle(&[]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert!(manifest.get("program").is_none());
         assert!(manifest["language"].as_str().is_some());
@@ -246,7 +266,7 @@ mod client_theme_tests {
 
     #[test]
     fn a_program_without_themes_names_the_preset_its_themes_css_defines() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, true);
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, true, &oracle(&[]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         let theme = manifest["defaultTheme"].as_str().expect("a default theme");
         assert_eq!(manifest["themes"][0]["name"], theme);
@@ -256,8 +276,9 @@ mod client_theme_tests {
     #[test]
     fn control_a_declared_theme_is_the_one_listed_and_painted() {
         let mut module = OirModule::new("app", "1.0.0");
-        module.themes = vec![orbital_core_base::theme::ThemePresets::installed().get("clay").cloned().expect("clay")];
-        let files = client_runtime_files(&module, "en", None, true);
+        let clay = orbital_core_base::theme::ThemePresets::installed().get("clay").cloned().expect("clay");
+        module.themes = vec![clay.clone()];
+        let files = client_runtime_files(&module, "en", None, true, &oracle(&[clay]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert_eq!(manifest["defaultTheme"], "clay");
         assert!(file(&files, "themes.css").contains("[data-theme=\"clay-light\"]"));
@@ -291,6 +312,7 @@ mod lazy_client_tests {
                 LazyProgram { orb_ref: "lazy/Doc.orb".to_string(), program: schema("Doc") },
                 LazyProgram { orb_ref: "lazy/lazy/Nested.orb".to_string(), program: schema("Nested") },
             ],
+            theme_sheet: Some(super::client_theme_tests::oracle(&[])),
             ..TypeScriptBackend::default()
         };
         let files = program_paths(&backend);
@@ -301,7 +323,7 @@ mod lazy_client_tests {
 
     #[test]
     fn control_a_program_with_no_lazy_behaviors_writes_the_client_program_alone() {
-        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), ..TypeScriptBackend::default() };
+        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), theme_sheet: Some(super::client_theme_tests::oracle(&[])), ..TypeScriptBackend::default() };
         let files = program_paths(&backend);
         assert_eq!(files.len(), 1, "{files:?}");
         assert!(files[0].starts_with("packages/client/public/assets/program."), "{files:?}");
@@ -336,7 +358,7 @@ mod client_program_tests {
     fn the_unread_keys_are_dropped_everywhere_they_occur() {
         let out = client_program(&program());
         let metadata: Vec<&String> = out["_metadata"].as_object().map(|m| m.keys().collect()).unwrap_or_default();
-        assert_eq!(metadata, ["dispatchFacts", "protocols"], "the authored _metadata is dropped; only what a client kernel reads is written");
+        assert_eq!(metadata, ["dispatchFacts", "protocols", "projection"], "the authored _metadata is dropped; only what a client kernel reads is written, and the projection mark");
         assert!(out.get("ledger").is_none());
         let t = &out["orbitals"][0]["traits"][0];
         assert!(t.get("effectRow").is_none() && t.get("sourceEntityDefinition").is_none());

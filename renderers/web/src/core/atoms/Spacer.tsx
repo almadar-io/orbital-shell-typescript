@@ -4,7 +4,7 @@
  * A flexible spacer that expands to fill available space in a flex container.
  * Useful for pushing elements apart or creating consistent spacing.
  */
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from 'react';
 import { cn } from '../lib/cn';
@@ -20,7 +20,7 @@ export interface SpacerProps extends A11yProps {
   /** Orientation (for fixed sizes) */
   axis?: 'horizontal' | 'vertical';
   /** Custom class name */
-  className?: string;
+  className?: ClassString;
 }
 
 const horizontalSizes: Record<Exclude<SpacerSize, 'auto'>, string> = {

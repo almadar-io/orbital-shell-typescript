@@ -40,11 +40,20 @@ export function createResidenceTransport(options: ResidenceTransportOptions): Ev
     async send(orbitalName, request) {
       return route(orbitalName, request).send(orbitalName, request);
     },
+    async post(orbitalName, request) {
+      let to: EventTransport;
+      try {
+        to = route(orbitalName, request);
+      } catch (err) {
+        return { kind: 'unreachable', message: err instanceof Error ? err.message : String(err) };
+      }
+      return to.post(orbitalName, request);
+    },
     async resolveRows(reference) {
       const owner = browserEntities.has(reference.entityType) ? local : remote;
       if (owner?.resolveRows === undefined) throw new Error(`residence: no transport resolves ${reference.entityType} row sets`);
       return owner.resolveRows(reference);
     },
-    ...(remote?.subscribe ? { subscribe: remote.subscribe.bind(remote) } : {}),
+    ...(remote?.openFeed ? { openFeed: remote.openFeed.bind(remote) } : {}),
   };
 }

@@ -24,6 +24,7 @@ import type { RowSetResolver } from './row-set-resolver';
 import { getComponentForPattern } from '@almadar/core/patterns';
 import type { SlotProps, SlotPropValue } from '../providers/UISlotContext';
 import type { RenderI18n } from '../core';
+import { convertFnFormLambdasInValue } from './fn-form-lambda';
 
 /** Resolve one marker on the kernel against the trait's live bindings. */
 function resolveMarkerExpression(
@@ -193,7 +194,7 @@ function walkValue(
     if (cached !== undefined && cached.entity === entity && cached.config === config && cached.state === state && cached.i18n === i18n) {
       return { resolved: cached.resolved, changed: true };
     }
-    const resolved = resolveMarkerExpression(value.expression, entity, config, state, i18n);
+    const resolved = convertFnFormLambdasInValue(resolveMarkerExpression(value.expression, entity, config, state, i18n), 'marker');
     markerResolutionCache.set(value, { entity, config, state, i18n, resolved });
     // Evaluator output is data: brand it so both the marker scan and the
     // trait-ref scan skip it (see the WeakSet notes above).

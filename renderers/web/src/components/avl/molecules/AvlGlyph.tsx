@@ -6,7 +6,7 @@
  * surface for every AVL atom (a symbol legend, a docs callout, a key).
  */
 
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
@@ -61,7 +61,7 @@ export interface AvlGlyphProps extends Omit<React.AriaAttributes, keyof A11yProp
   size?: 'xs' | 'sm' | 'md' | 'lg';
   /** Show the caption under the symbol. @default true */
   showCaption?: boolean;
-  className?: string;
+  className?: ClassString;
 }
 
 const HEIGHT = { xs: 16, sm: 32, md: 56, lg: 88 } as const;

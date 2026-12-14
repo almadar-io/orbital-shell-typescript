@@ -10,6 +10,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { parseClientManifest, type JsonValue } from '@almadar/core';
+import { enableLogPersistence } from '@almadar/logger';
 import { App } from './App';
 import { APP_ROOT } from './app-root';
 import { loadProgram } from './client-program';
@@ -25,6 +26,7 @@ async function fetchJson(file: string): Promise<JsonValue> {
 }
 
 async function boot(): Promise<void> {
+  enableLogPersistence();
   const themes = linkThemes();
   const manifest = parseClientManifest(await fetchJson('client.json'));
   // The program, the kernel and its language download together as soon as the manifest names them, not each after the component that asks for it mounts.

@@ -8,7 +8,7 @@
  * Raw LLM responses stay behind a switch inside the steps, remembered per host.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { TraceActivity } from '@almadar/core';
+import type { TraceActivity, ClassString } from '@almadar/core';
 import { Box } from '../../../core';
 import { Button } from '../../../core';
 import { Icon } from '../../../core';
@@ -31,7 +31,7 @@ export interface AgentChatFeedProps {
   working?: boolean;
   /** Declared labels of the tools a step can name: a step of a listed tool shows its label, not its address. */
   toolLabels?: readonly AgentToolLabel[];
-  className?: string;
+  className?: ClassString;
 }
 
 /** The label a tool's steps are shown under. */

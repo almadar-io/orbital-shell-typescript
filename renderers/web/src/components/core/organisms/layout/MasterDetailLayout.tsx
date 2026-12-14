@@ -7,7 +7,7 @@
  * Uses wireframe theme styling (high contrast, sharp edges).
  */
 import React from "react";
-import type { A11yProps } from "@almadar/core";
+import type { A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../../core';
 import { domPassthrough } from '../../../../core';
 import { Typography } from '../../../../core';
@@ -27,11 +27,11 @@ export interface MasterDetailLayoutProps extends Omit<React.AriaAttributes, keyo
   /** Width of master panel (e.g., '350px', '30%') */
   masterWidth?: string;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Class for master pane */
-  masterClassName?: string;
+  masterClassName?: ClassString;
   /** Class for detail pane */
-  detailClassName?: string;
+  detailClassName?: ClassString;
 }
 
 /**

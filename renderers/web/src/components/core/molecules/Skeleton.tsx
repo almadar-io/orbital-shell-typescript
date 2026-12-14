@@ -10,6 +10,7 @@ import { HStack } from '../../../core';
 import { SimpleGrid } from './SimpleGrid';
 
 import { domPassthrough } from '../../../core';
+import type { ClassString } from '@almadar/core';
 /**
  * Each variant mirrors the geometry of the component that replaces it, so the
  * swap from placeholder to content does not move the layout: `table` → TableView,
@@ -35,7 +36,7 @@ export interface SkeletonProps extends A11yProps {
   /** Number of fields for form variant */
   fields?: number;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
 }
 
 const pulseClass = 'almadar-shimmer animate-shimmer rounded-container';

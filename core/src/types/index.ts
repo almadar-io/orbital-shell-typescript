@@ -152,8 +152,6 @@ export {
   LedgerKindSchema,
   LedgerEntrySchema,
   IdentityLedgerSchema,
-  idPrefix,
-  idKindOf,
 } from "./identity.js";
 
 // Entity - data nucleus
@@ -294,7 +292,6 @@ export {
   type EvalTrace,
   sexpr,
   walkSExpr,
-  isStaticallyFalse,
   collectBindings,
   // Constants
   CORE_BINDINGS,
@@ -455,8 +452,6 @@ export {
   type PersistBatchOperation,
   isPersistBatchOperation,
   type FetchEffect,
-  type FetchStreamEffect,
-  type FetchStreamOptions,
   type CallServiceEffect,
   type CancelCallEffect,
   type RandomBytesEffect,
@@ -528,7 +523,6 @@ export {
   type MemoryEffect,
   type ApplicationEffect,
   type NotifyEffect,
-  type SendServerEffect,
   type ProbSeedEffect,
   type ProbConditionEffect,
   type WorkspaceWriteOrbitalEffect,
@@ -765,6 +759,7 @@ export {
   type MotionTokens,
   type IconFamily,
   type IconographyTokens,
+  type InteractionTokens,
   type ElevationTokens,
   type GeometryTokens,
   type ColorTokens,
@@ -849,6 +844,7 @@ export {
   MotionTokensSchema,
   IconFamilySchema,
   IconographyTokensSchema,
+  InteractionTokensSchema,
   ElevationTokensSchema,
   GeometryTokensSchema,
   ColorTokensSchema,
@@ -1163,7 +1159,6 @@ export {
 } from "../row-query.js";
 
 export {
-  parseFetchOrder,
   type RowBindingResult,
   type RowBindingScalar,
 } from "../row-predicate.js";
@@ -1177,6 +1172,7 @@ export {
   type EntityFieldName,
   type RowFieldName,
   type VisibleText,
+  type ClassString,
   type EventEmit,
   type EventListen,
   type BusEvent,
@@ -1225,7 +1221,6 @@ export {
   OrbitalRegisterResponseSchema,
   // Live broadcast wire (server → other connected clients)
   type LiveBroadcastItem,
-  LiveBroadcastItemSchema,
 } from "./bus.js";
 export type { EventRequest, EventResponse } from "../generated/kernel-wire.js";
 

@@ -1,5 +1,5 @@
 import React from "react";
-import type { A11yProps, EventKey, EventEmit, EventPayload } from "@almadar/core";
+import type { A11yProps, EventKey, EventEmit, EventPayload, ClassString } from "@almadar/core";
 import { cn } from "../lib/cn";
 import { Icon, resolveIcon, type IconInput } from "./Icon";
 import { Button } from "./Button";
@@ -24,7 +24,7 @@ export interface InputProps extends Omit<
   "onChange" | Exclude<keyof A11yProps, "role" | "dir">
 >, Omit<A11yProps, "role" | "dir"> {
   /** Additional CSS classes applied to the root element. */
-  className?: string;
+  className?: ClassString;
   /** Placeholder text */
   placeholder?: string;
   /** Current value

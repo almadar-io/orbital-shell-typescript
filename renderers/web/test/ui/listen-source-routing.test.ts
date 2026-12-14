@@ -45,7 +45,7 @@ function gatewayOrbitals(): OrbitalSchema['orbitals'] {
     traits: [
       {
         name: 'RouteCatalog',
-        linkedEntity: 'Route',
+        linkedEntity: 'Route', dispatch: 'client',
         stateMachine: {
           states: [{ name: 'browsing', isInitial: true }],
           events: [],
@@ -54,7 +54,7 @@ function gatewayOrbitals(): OrbitalSchema['orbitals'] {
       },
       {
         name: 'RouteCreate',
-        linkedEntity: 'Route',
+        linkedEntity: 'Route', dispatch: 'client',
         listens: [{ event: 'CREATE', source: { kind: 'trait', trait: 'RouteCatalog' }, triggers: 'CREATE' }],
         stateMachine: {
           states: [{ name: 'closed', isInitial: true }, { name: 'open' }],
@@ -128,12 +128,12 @@ describe('listen-source bus routing — the emitter declares the event', () => {
       traits: [
         {
           name: 'ContactCreate',
-          linkedEntity: 'Contact',
+          linkedEntity: 'Contact', dispatch: 'client',
           stateMachine: { states: formStates.map((name, i) => ({ name, isInitial: i === 0 })), events: [], transitions: [{ ...formArm, effects: [] }] },
         },
         {
           name: 'ContactPersistor',
-          linkedEntity: 'Contact',
+          linkedEntity: 'Contact', dispatch: 'client',
           listens,
           stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [], transitions: [{ from: 'idle', to: 'idle', event: 'DO_CREATE', effects: [['set', '@entity.created', ['+', '@entity.created', 1]]] }] },
         },

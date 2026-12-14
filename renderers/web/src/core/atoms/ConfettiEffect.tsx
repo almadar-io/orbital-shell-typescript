@@ -7,7 +7,7 @@
  * position, rotation, and velocity.
  */
 import { domPassthrough } from '../lib/domPassthrough';
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import React, { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
 import { Box } from "./Box";
@@ -22,7 +22,7 @@ export interface ConfettiEffectProps extends A11yProps {
   /** Number of particles to spawn */
   particleCount?: number;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 export const ConfettiEffect: React.FC<ConfettiEffectProps> = ({

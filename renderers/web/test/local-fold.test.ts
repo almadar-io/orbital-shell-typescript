@@ -1,70 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import type { EventResponse } from '@almadar/core';
 import { createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
-import type { FrameDelta, FrameWire } from '@almadar/core/kernel-wire';
-import { applyFrame } from '@almadar/shell-runtime/kernel/frame-applier';
-import { createLocalFold } from '@almadar/shell-runtime/client/local-fold';
-import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
-
+import type { FrameDelta } from '@almadar/core/kernel-wire';
+import { paintResponse, traceResponse } from '@almadar/shell-runtime/client/local-fold';
 const response: EventResponse = {
   success: true,
   transitioned: true,
   states: { T: 'running' },
   frames: { session: '$program', from: 0, to: 1, ops: [['clear'], ['put', 'T-frame', { n: 2 }]] },
   emittedEvents: [],
-  transitions: [{ trait: 'T', from: 'idle', to: 'running', event: 'GO', effects: [] }],
+  transitions: [{ trait: 'T', from: 'idle', to: 'running', event: 'GO', owner: 'session', crossing: false, effects: [] }],
 };
 
-describe('local fold', () => {
-  it('mirrors states and rows, notifies, and traces only when asked', async () => {
+const none = (): FrameDelta => ({ session: '$program', from: 0, to: 0, ops: [] });
+
+describe('local paint', () => {
+  it('mirrors states and rows, and traces only when asked', () => {
     const store = createMemoryCircuitStore([{ name: 'T', states: [{ name: 'idle', isInitial: true }, { name: 'running' }], transitions: [{ from: 'idle', to: 'running', event: 'GO' }] }]);
-    const hops: string[] = [];
-    let notified = 0;
-    store.subscribe(() => { notified += 1; });
-    const fold = createLocalFold({
-      store,
-      framesSince: () => ({ session: '$program', from: 0, to: 1, ops: [['clear']] }),
-      observer: { onTransition: (t) => { hops.push(t.event); } },
-    });
-    await fold.foldLocalResponse(response, false, true);
+    const hops: Array<string | undefined> = [];
+    const observer = { onTransition: (t: { event?: string }) => { hops.push(t.event); } };
+    paintResponse(store, () => ({ session: '$program', from: 0, to: 1, ops: [['clear']] }), response);
     expect(hops).toEqual([]);
     expect(store.states.getState('T')?.currentState).toBe('running');
     expect(store.frames.get('T-frame')).toEqual({ n: 2 });
     expect(store.frameVersion).toBe(1);
-    expect(notified).toBe(1);
-    await fold.foldLocalResponse(response, true, false);
+    traceResponse(observer, response);
     expect(hops).toEqual(['GO']);
-    expect(notified).toBe(1);
   });
 
-  it('a frame of an aggregate plus 2 dispatches notifies exactly once', async () => {
-    const store = createMemoryCircuitStore();
-    let notified = 0;
-    store.subscribe(() => { notified += 1; });
-    const fold = createLocalFold({ store, framesSince: () => ({ session: '$program', from: 0, to: 0, ops: [] }) });
-    const frame: FrameWire = {
-      fired: {}, response, droppedServerEffects: 0, errors: [], browserLegs: [],
-      dispatches: [1, 2].map(() => ({
-        trait: 'T', orbital: 'Main', seed: { trait: 'T', event: 'GO' }, response, serverLegs: [],
-        mode: 'hybridClientOnly' as const, snapshot: null, alreadyDelivered: [], awaiting: [], statefulLeg: null, foldSeeded: [],
-      })),
-    };
-    await applyFrame(JSON.stringify(frame), fold, undefined, new HeldValues());
-    expect(notified).toBe(1);
-  });
-
-  it('a set delta folded over an existing frame keeps the fields it does not name', async () => {
+  it('a set delta painted over an existing frame keeps the fields it does not name', () => {
     const store = createMemoryCircuitStore();
     store.frames.set('T-frame', { id: 'r1', n: 1, items: ['a', 'b'] });
-    const fold = createLocalFold({ store, framesSince: () => ({ session: '$program', from: 0, to: 0, ops: [] }) });
-    await fold.foldLocalResponse({ ...response, frames: { from: 0, to: 0, ops: [['set', { 'T-frame': { n: 2 } }]] } }, false, true);
+    paintResponse(store, none, { ...response, frames: { from: 0, to: 0, ops: [['set', { 'T-frame': { n: 2 } }]] } });
     expect(store.frames.get('T-frame')).toEqual({ id: 'r1', n: 2, items: ['a', 'b'] });
   });
 
-  it('control: a set for a frame never seen creates a frame of just that field', async () => {
+  it('control: a set for a frame never seen creates a frame of just that field', () => {
     const store = createMemoryCircuitStore();
-    const fold = createLocalFold({ store, framesSince: () => ({ session: '$program', from: 0, to: 0, ops: [] }) });
-    await fold.foldLocalResponse({ ...response, frames: { from: 0, to: 0, ops: [['set', { 'T-frame': { n: 2 } }]] } }, false, true);
+    paintResponse(store, none, { ...response, frames: { from: 0, to: 0, ops: [['set', { 'T-frame': { n: 2 } }]] } });
     expect(store.frames.get('T-frame')).toEqual({ n: 2 });
   });
 });

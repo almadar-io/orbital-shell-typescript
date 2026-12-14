@@ -1,4 +1,4 @@
-import type { A11yProps } from '@almadar/core';
+import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../lib/domPassthrough';
 import React from "react";
 import { cn } from "../lib/cn";
@@ -16,7 +16,7 @@ export interface SectionHeaderProps extends A11yProps {
   /** Heading level (1, 2, or 3) */
   level?: 1 | 2 | 3;
   /** Additional class names */
-  className?: string;
+  className?: ClassString;
 }
 
 const levelToVariant: Record<1 | 2 | 3, TypographyVariant> = {

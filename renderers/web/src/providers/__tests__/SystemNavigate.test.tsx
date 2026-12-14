@@ -1,10 +1,9 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
 import { EventBusProvider } from '../../core';
 import { TraitScopeProvider } from '../../core';
-import { NavStackRouterBridge, useNavStack } from '../../core';
+import { NavStackProvider, useNavStack } from '../../core';
 import { useEventBus } from '../../core';
 
 function Go({ url }: { url: string }) {
@@ -23,9 +22,6 @@ function Listen({ type, onEvent }: { type: string; onEvent: () => void }) {
   return null;
 }
 
-function Where() {
-  return <span data-testid="where">{useLocation().pathname}</span>;
-}
 
 describe('navigation from inside a trait scope', () => {
   it('control: a trait event is still qualified to its trait', () => {
@@ -43,22 +39,19 @@ describe('navigation from inside a trait scope', () => {
     expect(heard).toEqual(['qualified']);
   });
 
-  it('moves the compiled-path router through the nav stack NavStackRouterBridge provides', () => {
+  it('hands a navigation from inside a trait scope to the nav stack provider', () => {
+    const opened: string[] = [];
     render(
       <EventBusProvider isolated>
-        <MemoryRouter initialEntries={['/']}>
-          <NavStackRouterBridge pages={[{ path: '/', name: 'Home', orbital: 'Learn' }, { path: '/start', name: 'Start', orbital: 'Learn' }]}>
-            <Where />
-            <TraitScopeProvider orbital="Learn" trait="Body">
-              <Go url="/start" />
-            </TraitScopeProvider>
-          </NavStackRouterBridge>
-        </MemoryRouter>
+        <NavStackProvider trail={[]} navigate={(path) => opened.push(path)} back={() => undefined} navLabel={() => undefined} navItems={() => undefined}>
+          <TraitScopeProvider orbital="Learn" trait="Body">
+            <Go url="/start" />
+          </TraitScopeProvider>
+        </NavStackProvider>
       </EventBusProvider>,
     );
-    expect(screen.getByTestId('where').textContent).toBe('/');
     act(() => { fireEvent.click(screen.getByText('go')); });
-    expect(screen.getByTestId('where').textContent).toBe('/start');
+    expect(opened).toEqual(['/start']);
   });
 
   it('control: outside a nav stack provider a navigation does nothing', () => {

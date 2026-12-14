@@ -11,7 +11,7 @@ import { Tooltip, type TooltipPosition } from './Tooltip';
 import { useMediaQuery } from '../../../core';
 
 /** @accessibleName label */
-export interface IconButtonProps extends Omit<ButtonProps, 'children' | 'label' | 'icon' | 'leftIcon' | 'rightIcon' | 'iconRight'> {
+export interface IconButtonProps extends Omit<ButtonProps, 'children' | 'label' | 'icon' | 'iconRight'> {
   icon: IconInput;
   /** What the button does — its accessible name and its tooltip. */
   label: string;

@@ -1,7 +1,7 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/steampunk.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/steampunk.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="steampunk-light"] {
@@ -28,7 +28,7 @@
     --color-table-border: #8a5a1c;
     --color-table-row-hover: #ecddbd;
     --color-surface-hover: #e2cfa6;
-    --color-border-hover: #b5832a;
+    --color-border-hover: #8f5f16;
     --color-placeholder: #7a6440;
     --color-error: #a4161a;
     --color-error-foreground: #ffffff;
@@ -119,6 +119,9 @@
     --font-family-display: "Cinzel", "IM Fell English", Georgia, serif;
     --font-family-body: var(--font-family);
     --font-family-mono: "Special Elite", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/imfellenglish/IMFeENrm28P.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/apache/specialelite/SpecialElite-Regular.ttf;
     --heading-weight: 700;
     --heading-transform: uppercase;
     --heading-tracking: 0.08em;
@@ -343,6 +346,9 @@
     --font-family-display: "Cinzel", "IM Fell English", Georgia, serif;
     --font-family-body: var(--font-family);
     --font-family-mono: "Special Elite", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/imfellenglish/IMFeENrm28P.ttf;
+    --font-file-mono: https://raw.githubusercontent.com/google/fonts/main/apache/specialelite/SpecialElite-Regular.ttf;
     --heading-weight: 700;
     --heading-transform: uppercase;
     --heading-tracking: 0.08em;

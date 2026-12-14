@@ -5,19 +5,19 @@
 // before DEALS_LOADED delivered any (a TypeMismatch under the strict array rule).
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
+import { mountsSettled, usePortedTraitStateMachine } from '../../src/test-support/ported-page';
 import { useEventBus } from '../../src/core';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
 import type { EventPayload, OrbitalId, OrbitalSchema, Trait } from '@almadar/core';
 import { TEST_STAMP } from '../../src/test-support/kernel-engine';
 
 const content: Trait = {
-  name: 'Content', linkedEntity: 'Deal',
+  name: 'Content', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'stack', children: ['@trait.Panel'] }]] }] },
 };
 const panel: Trait = {
-  name: 'Panel', linkedEntity: 'Deal',
+  name: 'Panel', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [
       { from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'stack', children: [] }]] },
@@ -26,7 +26,7 @@ const panel: Trait = {
     ] },
 };
 const won: Trait = {
-  name: 'Won', linkedEntity: 'Deal',
+  name: 'Won', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', {
       type: 'stat-display', label: 'Won',
@@ -34,12 +34,12 @@ const won: Trait = {
     }]] }] },
 };
 const title: Trait = {
-  name: 'Title', linkedEntity: 'Deal',
+  name: 'Title', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'typography', content: 'Deals' }]] }] },
 };
 const reloader: Trait = {
-  name: 'Reloader', linkedEntity: 'Deal',
+  name: 'Reloader', linkedEntity: 'Deal', dispatch: 'client',
   stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [],
     transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['set', '@entity.id', 'r'], ['render-ui', 'main', { type: 'typography', content: '@callsitePayload.label' }]] }] },
 };
@@ -64,12 +64,11 @@ function stubSlots(): UISlotManager & { render: ReturnType<typeof vi.fn> } {
 async function mounted() {
   const slots = stubSlots();
   let bus!: ReturnType<typeof useEventBus>;
-  const hook = renderHook(() => { bus = useEventBus(); return useTraitStateMachine(slots, {
+  const hook = renderHook(() => { bus = useEventBus(); return usePortedTraitStateMachine(slots, {
     stamp: TEST_STAMP,
     orbitals,
-    routePath: '/deals',
-  }); });
-  await act(async () => undefined);
+  }, { path: '/deals' }); });
+  await mountsSettled(hook.result, 1);
   const rendersOf = (trait: string) => slots.render.mock.calls
     .map(([arg]) => arg as { sourceTrait?: string; pattern?: string; props?: Record<string, unknown> })
     .filter((c) => c.sourceTrait === trait);

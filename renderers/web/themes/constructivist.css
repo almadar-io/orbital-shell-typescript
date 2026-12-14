@@ -1,11 +1,11 @@
 /**
  * GENERATED — do not edit by hand.
- * Source: packages/almadar-core/themes/constructivist.json
- * Regenerate: node tools/almadar-pattern-sync/dist/index.js themes (or `almadar-sync themes`)
+ * Source: orbital-rust/crates/orbital-shell-typescript/core/themes/constructivist.json
+ * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
 [data-theme="constructivist-light"] {
-    --color-primary: #c8101e;
+    --color-primary: #b80e1b;
     --color-primary-hover: #a00c18;
     --color-primary-foreground: #fff3dc;
     --color-primary-text: #b80e1b;
@@ -23,7 +23,7 @@
     --color-surface: #ecddb8;
     --color-border: #111111;
     --color-input: #111111;
-    --color-ring: #c8101e;
+    --color-ring: #b80e1b;
     --color-table-header: #ecddb8;
     --color-table-border: #111111;
     --color-table-row-hover: #f3e6c8;
@@ -119,6 +119,8 @@
     --font-family-display: "Russo One", "Oswald", "Impact", sans-serif;
     --font-family-body: "Roboto Condensed", "Arial Narrow", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/russoone/RussoOne-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/robotocondensed/RobotoCondensed%5Bwght%5D.ttf;
     --heading-weight: 700;
     --heading-transform: uppercase;
     --heading-tracking: -0.01em;
@@ -346,6 +348,8 @@
     --font-family-display: "Russo One", "Oswald", "Impact", sans-serif;
     --font-family-body: "Roboto Condensed", "Arial Narrow", sans-serif;
     --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-file-display: https://raw.githubusercontent.com/google/fonts/main/ofl/russoone/RussoOne-Regular.ttf;
+    --font-file-body: https://raw.githubusercontent.com/google/fonts/main/ofl/robotocondensed/RobotoCondensed%5Bwght%5D.ttf;
     --heading-weight: 700;
     --heading-transform: uppercase;
     --heading-tracking: -0.01em;

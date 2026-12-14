@@ -115,16 +115,16 @@ const SystemNodeInner: React.FC<NodeProps> = ({ data }) => {
           </VStack>
           {map.renderPreview(orbital)}
           <HStack gap="xs">
-            <Button variant="primary" size="sm" rightIcon="chevron-right" onClick={() => { setOpen(false); openTraits(orbital); }} data-testid="avl-system-open-traits">
+            <Button variant="primary" size="sm" iconRight="chevron-right" onClick={() => { setOpen(false); openTraits(orbital); }} data-testid="avl-system-open-traits">
               {t('avl.system.openTraits')}
             </Button>
             {map.openCodeEvent ? (
-              <Button variant="secondary" size="sm" leftIcon="code" action={map.openCodeEvent} actionPayload={{ orbital }} onClick={() => setOpen(false)}>
+              <Button variant="secondary" size="sm" icon="code" action={map.openCodeEvent} actionPayload={{ orbital }} onClick={() => setOpen(false)}>
                 {t('avl.system.openCode')}
               </Button>
             ) : null}
             {map.previewEvent ? (
-              <Button variant="secondary" size="sm" leftIcon="maximize" action={map.previewEvent} actionPayload={{ orbital }} onClick={() => setOpen(false)}>
+              <Button variant="secondary" size="sm" icon="maximize" action={map.previewEvent} actionPayload={{ orbital }} onClick={() => setOpen(false)}>
                 {t('avl.system.preview')}
               </Button>
             ) : null}

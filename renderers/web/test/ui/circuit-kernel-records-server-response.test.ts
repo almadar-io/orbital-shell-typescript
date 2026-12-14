@@ -8,6 +8,7 @@ import { useCircuitKernel } from '../../src/hooks/circuit/useCircuitKernel';
 import { ENGINES, TEST_TYPE_CONTRACT_VERSION, TEST_STAMP } from '../../src/test-support/kernel-engine';
 import { attachTimelineReader, clearVerification, getTransitions } from '../../src/lib/verificationRegistry';
 import { circuitReady } from '../../src/test-support/circuit';
+import { registeredInProcess, replyOf, type LegReply } from '@almadar/shell-runtime/client/EventTransport';
 
 const orbitals: OrbitalSchema['orbitals'] = [{
   name: 'Main', pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Notes' }] }],
@@ -31,9 +32,10 @@ const answer: EventResponse = {
 };
 
 class Server implements EventTransport {
+  post(orbital: string, request: EventRequest): Promise<LegReply> { return replyOf(this.send(orbital, request)); }
   readonly sent: EventRequest[] = [];
   constructor(private readonly fail = false) {}
-  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, carriesCircuitState: false }); }
+  register(): Promise<EventTransportRegisterResult> { return Promise.resolve({ success: true, answer: registeredInProcess(false) }); }
   unregister(): Promise<void> { return Promise.resolve(); }
   send(_orbital: string, request: EventRequest): Promise<EventResponse> {
     this.sent.push(request);

@@ -9,6 +9,7 @@
  * verification hook so `orb verify` / runtime-verify still observe asset loads.
  */
 import type { AssetLoadStatus } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
 import { updateAssetStatus } from './verificationRegistry';
 
 interface Entry {
@@ -24,6 +25,8 @@ interface Entry {
  *  deploy landing after the code that references it) must self-heal instead of
  *  painting fallback art for the life of the tab. */
 const RETRY_AFTER_MS = 5000;
+
+const log = createLogger('almadar:ui:image-cache');
 
 const cache = new Map<string, Entry>();
 
@@ -45,6 +48,7 @@ function startLoad(url: string, onReady: (() => void) | undefined, existing?: En
         entry.status = 'failed';
         entry.failedAt = Date.now();
         updateAssetStatus(url, 'failed');
+        log.error('canvas-image-failed', { url });
         entry.onReady?.(); // a failure is also a state change worth repainting (fallback art)
     };
     img.src = url;

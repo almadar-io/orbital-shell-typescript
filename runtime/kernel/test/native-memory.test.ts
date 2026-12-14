@@ -29,6 +29,14 @@ for (const implementation of implementations) {
       expect(await store.list('OtherTask')).toEqual([]);
     });
 
+    it('reads at most the limit of rows when the kernel asks for a bounded raw read', async () => {
+      const store = adapter();
+      for (const id of ['a', 'b', 'c']) await store.create('Task', { id });
+      expect(await store.list('Task', 2)).toHaveLength(2);
+      expect(await store.list('Task')).toHaveLength(3);
+      expect(await store.list('Task', 10)).toHaveLength(3);
+    });
+
     it('retains explicit strict-create and replacement-upsert outcomes', async () => {
       const store = adapter();
       await store.create('Task', { id: 'a', old: true });

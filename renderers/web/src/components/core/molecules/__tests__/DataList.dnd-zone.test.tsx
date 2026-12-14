@@ -33,4 +33,29 @@ describe('DataList drop zone', () => {
     const { container } = render(board(rowsOf()));
     expect(container.querySelector('[data-dnd-zone]')).toBeNull();
   });
+
+  it('puts the drag attributes on one handle per sortable item and none on the item wrapper', () => {
+    const { getAllByTestId } = render(
+      <EventBusProvider debug={false}>
+        <DataList itemClickEvent="ROW_OPENED" entity={rowsOf()} fields={fields} sortable reorderEvent="REORDER" />
+      </EventBusProvider>,
+    );
+    const handles = getAllByTestId('dnd-drag-handle');
+    expect(handles).toHaveLength(2);
+    for (const handle of handles) {
+      expect(handle.tagName).toBe('BUTTON');
+      expect(handle.getAttribute('aria-roledescription')).toBe('sortable');
+      expect(handle.getAttribute('tabindex')).toBe('0');
+      const wrapper = handle.parentElement?.parentElement;
+      expect(wrapper).not.toBeNull();
+      expect(wrapper?.hasAttribute('role')).toBe(false);
+      expect(wrapper?.hasAttribute('tabindex')).toBe(false);
+      expect(wrapper?.hasAttribute('aria-roledescription')).toBe(false);
+    }
+  });
+
+  it('control: a list with sorting off renders no drag handle', () => {
+    const { queryAllByTestId } = render(board(rowsOf()));
+    expect(queryAllByTestId('dnd-drag-handle')).toHaveLength(0);
+  });
 });

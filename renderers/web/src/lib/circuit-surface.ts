@@ -21,13 +21,15 @@ export interface ResolvedCircuit {
   page: PageCircuit;
   /** The page's traits with their surfaces. */
   surface: CircuitSurface;
+  /** The program's facts the surface was read from: asked again when the page names a trait they lack. */
+  program: ProgramFacts;
 }
 
 function parse<T>(text: string): T {
   return JSON.parse(text);
 }
 
-/** What the kernel holds of the whole program: asked once per kernel, since no page changes it. */
+/** What the kernel holds of the whole program: asked again only once a lazy page's program has loaded into it. */
 export interface ProgramFacts {
   traits: ReadonlyMap<string, TraitSurface>;
   /** Every trait of the app, on any page. */
@@ -46,8 +48,10 @@ export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): Pro
 }
 
 /** Ask the kernel which traits `page` (or `route`; neither: the initial page) mounts, with what `program` holds of each. */
-export function resolveCircuit(kernel: Pick<KernelInstance, 'pageCircuit'>, program: ProgramFacts, page?: string, route?: string): ResolvedCircuit {
+export function resolveCircuit(kernel: Pick<KernelInstance, 'pageCircuit' | 'contractQuery'>, held: ProgramFacts, page?: string, route?: string): ResolvedCircuit {
   const circuit = parse<PageCircuit>(kernel.pageCircuit(page, route));
+  // A lazy page's program loads into the kernel when it opens: its traits are new to the facts held before.
+  const program = Object.keys(circuit.orbitalByTrait).every((name) => held.traits.has(name)) ? held : programFacts(kernel);
   const byName = new Map<string, TraitSurface>();
   for (const [name, trait] of program.traits) {
     if (name in circuit.orbitalByTrait) byName.set(name, trait);
@@ -55,6 +59,7 @@ export function resolveCircuit(kernel: Pick<KernelInstance, 'pageCircuit'>, prog
   return {
     page: circuit,
     surface: { byName },
+    program,
   };
 }
 

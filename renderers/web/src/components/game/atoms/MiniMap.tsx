@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import type { A11yProps, Asset } from '@almadar/core';
+import type { A11yProps, Asset, ClassString } from '@almadar/core';
 import { cn } from '../../../core';
 import { Box } from '../../../core';
 import type { Rect } from '../../../core';
@@ -36,7 +36,7 @@ export interface MiniMapProps extends A11yProps {
   /** Viewport rectangle outline */
   viewportRect?: Rect;
   /** Additional CSS classes */
-  className?: string;
+  className?: ClassString;
   /** Map of terrain key → Asset; when present, draws sprites instead of flat hex colors for tiles. */
   tileAssets?: Record<string, Asset>;
   /** Map of unit id or unit type → Asset; when present, draws sprites instead of flat dots for units. */
