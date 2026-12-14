@@ -101,6 +101,11 @@ export interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
    * @default false
    */
   expandOnCompact?: boolean;
+
+  /** The place the search looks in first (a client, project or task name); drawn as a chip in the box while non-empty. */
+  scopeLabel?: string;
+  /** Emitted as UI:{scopeEvent} when the viewer removes the scope chip, so the search looks everywhere. */
+  scopeEvent?: EventEmit<Record<string, never>>;
 }
 
 export const SearchInput: React.FC<SearchInputProps> = ({
@@ -118,6 +123,8 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   suggestionEvent,
   submitEvent,
   expandOnCompact = false,
+  scopeLabel,
+  scopeEvent,
   ...props
 }) => {
   const compact = useMediaQuery(MOBILE_MEDIA_QUERY) && expandOnCompact;
@@ -249,6 +256,20 @@ export const SearchInput: React.FC<SearchInputProps> = ({
 
   const renderBox = (fullScreen: boolean) => (
     <Box className={cn('relative', fullScreen ? 'w-full' : className)}>
+      {scopeLabel ? (
+        <Box className="absolute inset-y-0 right-10 z-10 flex items-center">
+          <Button
+            variant="secondary"
+            size="sm"
+            data-search-scope
+            aria-label={t('aria.removeSearchScope', { label: scopeLabel })}
+            onClick={() => { if (scopeEvent) eventBus.emit(`UI:${scopeEvent}`, {}); }}
+            className="h-7 max-w-[12rem] truncate px-2 text-xs"
+          >
+            {scopeLabel} ×
+          </Button>
+        </Box>
+      ) : null}
       <Input
         type="search"
         value={searchValue}
@@ -258,7 +279,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
         clearable={clearable && !isLoading}
         onClear={handleClear}
         aria-busy={isLoading || undefined}
-        className="pr-10 [&::-webkit-search-cancel-button]:appearance-none"
+        className={cn(scopeLabel ? "pr-52" : "pr-10", "[&::-webkit-search-cancel-button]:appearance-none")}
         {...props}
         {...(fullScreen ? { autoFocus: true } : {})}
         {...(suggestions !== undefined

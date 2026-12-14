@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-14T10:22:50.353Z",
+  "exportedAt": "2026-12-14T17:56:58.298Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -4926,6 +4926,20 @@
           ],
           "description": "On a phone-width screen, draw a search button that opens the box full screen with its suggestions listed under it.",
           "default": false
+        },
+        "scopeLabel": {
+          "types": [
+            "string"
+          ],
+          "description": "The place the search looks in first (a client, project or task name); drawn as a chip in the box while non-empty."
+        },
+        "scopeEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emitted as UI:{scopeEvent} when the viewer removes the scope chip, so the search looks everywhere.",
+          "kind": "event-ref",
+          "emitPayloadSchema": []
         },
         "enter": {
           "types": [

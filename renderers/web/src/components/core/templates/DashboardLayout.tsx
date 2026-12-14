@@ -225,6 +225,10 @@ function writeRailExpanded(open: boolean): void {
   }
 }
 
+/** One size and style for every header icon button (theme, top-bar actions, bell, avatar). */
+export const HEADER_ICON_BUTTON = "relative inline-flex h-9 min-w-9 items-center justify-center p-0";
+export const HEADER_ICON = "h-5 w-5 text-muted-foreground";
+
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   appName: appNameProp,
   logo,
@@ -672,7 +676,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 <Box
                   data-dashboard-search
                   className={cn(
-                    "flex-1 min-w-0 @xl/dashboard:max-w-md",
+                    "flex-1 min-w-0",
                     isMobile && !searchOpen ? "hidden" : "block",
                   )}
                 >
@@ -710,7 +714,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                     "flex-1 min-w-0 flex items-center gap-2",
                     isMobile
                       ? "justify-end"
-                      : "[&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>:first-child]:max-w-xl [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0 [&>.slot-content:first-child>*]:max-w-xl",
+                      : "[&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0",
                   )}
                 >
                   {headerActions}
@@ -722,7 +726,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 {searchEnabled && headerActions}
 
                 {/* Theme Toggle — opt-out via showThemeToggle={false}. */}
-                {showThemeToggle && <ThemeToggle />}
+                {showThemeToggle && <ThemeToggle className={HEADER_ICON_BUTTON} />}
 
                 {/* Generic top-bar actions — consumer-supplied. */}
                 {topBarActions.map((action, idx) => action.options && action.options.length > 0 ? (
@@ -730,8 +734,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                     key={`${action.event ?? 'options'}-${idx}`}
                     position="bottom-end"
                     trigger={
-                      <Button variant="ghost" className="relative p-2" aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}>
-                        <AlmadarIcon icon={action.icon} className="h-5 w-5 text-muted-foreground" />
+                      <Button variant="ghost" className={HEADER_ICON_BUTTON} aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}>
+                        <AlmadarIcon icon={action.icon} className={HEADER_ICON} />
                       </Button>
                     }
                     items={action.options.map((option) => ({
@@ -745,11 +749,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   <Button
                     key={`${action.event ?? action.navigatesTo ?? 'action'}-${idx}`}
                     variant="ghost"
-                    className="relative p-2"
+                    className={HEADER_ICON_BUTTON}
                     onClick={() => handleTopBarActionClick(action)}
                     aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}
                   >
-                    <AlmadarIcon icon={action.icon} className="h-5 w-5 text-muted-foreground" />
+                    <AlmadarIcon icon={action.icon} className={HEADER_ICON} />
                     {action.badge !== undefined && action.badge !== null && action.badge !== 0 && action.badge !== '' && (
                       <Box
                         as="span"
@@ -785,10 +789,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   >
                     <Button
                       variant="ghost"
-                      className="relative p-2"
+                      className={HEADER_ICON_BUTTON}
                       aria-label={t('common.notifications')}
                     >
-                      <AlmadarIcon name="bell" className="h-5 w-5 text-muted-foreground" />
+                      <AlmadarIcon name="bell" className={HEADER_ICON} />
                       {unreadCount > 0 && (
                         <Box
                           as="span"
@@ -802,11 +806,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   ) : (
                     <Button
                       variant="ghost"
-                      className="relative p-2"
+                      className={HEADER_ICON_BUTTON}
                       aria-label={t('common.notifications')}
                       onClick={notificationPopover && notificationDisplay === 'drawer' ? () => setBellOpen(true) : handleNotificationClick}
                     >
-                      <AlmadarIcon name="bell" className="h-5 w-5 text-muted-foreground" />
+                      <AlmadarIcon name="bell" className={HEADER_ICON} />
                       {unreadCount > 0 && (
                         <Box
                           as="span"
@@ -831,7 +835,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                       </VStack>
                     }
                     trigger={
-                      <Button variant="ghost" className="flex items-center gap-2 p-2">
+                      <Button variant="ghost" className={cn(HEADER_ICON_BUTTON, "w-auto gap-2 px-1.5")}>
                         <Avatar
                           src={user.avatar}
                           alt={user.name}

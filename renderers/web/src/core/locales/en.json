@@ -1309,5 +1309,6 @@
   "form.timeOfField": "{{label}} time",
   "form.timePlaceholder": "HH:MM",
   "dashboardLayout.noNotifications": "No notifications",
-  "dashboardLayout.seeAllNotifications": "See all notifications"
+  "dashboardLayout.seeAllNotifications": "See all notifications",
+  "aria.removeSearchScope": "Search everywhere instead of in {{label}}"
 }
