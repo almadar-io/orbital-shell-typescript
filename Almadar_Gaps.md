@@ -35,7 +35,13 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-212** [mechanical] — The in-browser store transport that runs a browser seed leg may also deliver that seed's emit to a host-owned trait on the browser's local kernel. `runtime/kernel/src/runtime/evaluation/local-store-transport.ts`, the browser-stored side of a residence-routed host (`residence-transport.ts`), runs the leg on a local kernel that holds the program, so a listener the host owns can be stepped in the browser as well. The planner is right; the defect is in the transport. Read in source 2026-12-01 (P-058) in the orb-erlang worktree; the file is the same on main; not reproduced by a test. orbital-shell-typescript (runtime/kernel). Reproduce: a browser-stored seed whose emit a server-run trait listens to, served to a residence-routed web client; check whether the listener steps in the browser. Prevention rung: (3) the verifiers (a transport test that a browser leg steps only browser-run traits). Severity: medium. Root cause: one-off.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-226`
+- **G-ORBITAL-SHELL-TYPESCRIPT-226** [mechanical] — `scripts/gates/published-app-typecheck.sh` waits until `npm view <pkg>@<version> version` answers, but the registry answers that minutes before it serves a large tarball: in the 19.7.0 publish (2026-12-14) the ~62 MB `orb-shell-typescript-darwin-arm64` and `-darwin-x64` tarballs answered 404 for about 15 minutes after their metadata was served, `orb update --global` reported ORB_PACKAGE_DOWNLOAD and left the platform package out, and the gate failed with ORB_SHELL_NOT_INSTALLED. The same check passed once the tarballs were served. Fix: wait for each package's `dist.tarball` URL to answer (a one-byte range request) rather than its metadata. Prevention rung: none (registry timing).
+  Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-227`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-223** [mechanical] — The browser's `[runtime]` entity row leaves out fields' declared defaults: kflow-path's PathView had no `selectedIds`/`values`/`expandSteps` in the browser, so `array/includes` got null and the page crashed, while goldens (which fill defaults) passed. Workaround in .lolo: INIT sets the lists. Host drift from the kernel. Seen 2026-12-12 (P-078). Prevention: verifier twin (a [runtime] entity's first frame holds every declared default).
   Severity: medium.
