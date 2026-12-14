@@ -58,19 +58,22 @@ export class BlobTable {
       this.blobs.set(id, bytes);
       return id;
     });
-    const answer = JSON.parse(new TextDecoder().decode(head), (_key, value: JsonValue) => {
+    const text = new TextDecoder().decode(head);
+    const answer = JSON.parse(text, (_key, value: JsonValue) => {
       if (!isBlobMarker(value)) return value;
       const id = ids[value[BLOB_MARKER]];
       if (id === undefined) throw new Error(`kernel wire: the answer names blob ${value[BLOB_MARKER]}, which its body does not carry`);
       return { [BLOB_MARKER]: id };
     });
+    // A part the head holds more than once is written once (G-ORBITAL-CORE-375): read back as one shared object.
+    if (text.includes(`"${DEF_MARKER}"`)) expandDefs(answer);
     return { answer, handed: ids };
   }
 
   /** A framed answer for the kernel to read (`answerFramed`): its head with each blob renamed to an id of this table, and the ids handed with it. */
   keepFramed(body: Uint8Array): { head: Uint8Array; handed: number[] } {
     const { answer, handed } = this.readFramed<JsonValue>(body);
-    return { head: new TextEncoder().encode(JSON.stringify(answer)), handed };
+    return { head: new TextEncoder().encode(writeDefsJson(answer)), handed };
   }
 
   /** The bytes of blob `id`. */
