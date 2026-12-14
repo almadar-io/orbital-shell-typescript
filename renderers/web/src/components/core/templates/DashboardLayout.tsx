@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useRef, useMemo, useContext } from "react";
+import React, { useState, useEffect, useRef, useMemo, useContext, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from '../../../core';
 import type { IconInput } from '../../../core';
@@ -19,6 +19,7 @@ import type { AssetUrl, EventEmit, EventKey } from "@almadar/core";
 import { Popover } from "../molecules/Popover";
 import { Menu } from "../molecules/Menu";
 import { Drawer } from "../molecules/Drawer";
+import { Tooltip } from "../molecules/Tooltip";
 import { SlotContainedContext } from "../../../lib/slotContained";
 
 export interface NavItem {
@@ -41,7 +42,9 @@ export interface NavItem {
  * `currentPath.startsWith(href + "/")` in isolation has no way to know a
  * more specific sibling also matched.
  */
-function resolveActiveNavHref(items: NavItem[], currentPath: string): string | undefined {
+function resolveActiveNavHref(items: NavItem[], pagePath: string): string | undefined {
+  // A runtime page path can be its declared route pattern, query declaration included (`/clients?open`).
+  const currentPath = pagePath.split(/[?#]/)[0];
   let best: string | undefined;
   for (const item of items) {
     for (const href of item.children?.length ? [item.href, ...item.children.map((c) => c.href)] : [item.href]) {
@@ -169,6 +172,8 @@ export interface DashboardLayoutProps {
   notificationItemEvent?: EventEmit<{ id: string; link: string }>;
   /** The bell opens a dropdown of the notifications (default `true`); `false` makes it a plain button that only emits `UI:{notificationClickEvent}`. */
   notificationPopover?: boolean;
+  /** Where the bell shows the notifications: a dropdown `popover` (default) or a right-side `drawer`. */
+  notificationDisplay?: 'popover' | 'drawer';
   /** React-side bell click callback. */
   onNotificationClick?: () => void;
   /** Show the theme toggle button in the header. Default `true` —
@@ -195,11 +200,36 @@ export interface DashboardLayoutProps {
    *  - `topnav`: Horizontal nav in header, no sidebar
    *  - `bottomnav`: Bottom tab bar, no sidebar
    *  - `minimal`: No nav chrome, content only
-   *  - `drawer`: Sidebar nav behind a menu button at every width; content gets the full width */
-  layoutMode?: "sidebar" | "topnav" | "bottomnav" | "minimal" | "drawer";
+   *  - `drawer`: Sidebar nav behind a menu button at every width; content gets the full width
+   *  - `rail`: An icons-only sidebar from tablet width up, with a toggle that expands it to labels (pushing the content, remembered in the browser); a menu-button drawer on phones */
+  layoutMode?: "sidebar" | "topnav" | "bottomnav" | "minimal" | "drawer" | "rail";
   /** Page content rendered inside the main area */
   children?: React.ReactNode;
 }
+
+const RAIL_EXPANDED_KEY = "almadar.dashboardLayout.railExpanded";
+
+function readRailExpanded(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(RAIL_EXPANDED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeRailExpanded(open: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(RAIL_EXPANDED_KEY, open ? "1" : "0");
+  } catch {
+    return;
+  }
+}
+
+/** One size and style for every header icon button (theme, top-bar actions, bell, avatar). */
+export const HEADER_ICON_BUTTON = "relative inline-flex h-9 min-w-9 items-center justify-center p-0";
+export const HEADER_ICON = "h-5 w-5 text-muted-foreground";
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   appName: appNameProp,
@@ -219,6 +249,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   notificationClickEvent,
   notificationItemEvent,
   notificationPopover = true,
+  notificationDisplay = 'popover',
   onNotificationClick,
   showThemeToggle = true,
   sidebarFooter,
@@ -291,7 +322,15 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const isMobile = layoutWidth !== null && layoutWidth < 768;
   const isDrawer = layoutMode === "drawer";
   const offCanvas = isMobile || isDrawer;
-  const isRail = !isDrawer && layoutWidth !== null && layoutWidth >= 768 && layoutWidth < 1024;
+  const isRailMode = layoutMode === "rail";
+  const [railExpanded, setRailExpanded] = useState<boolean>(() => readRailExpanded());
+  const toggleRail = useCallback(() => {
+    setRailExpanded((open) => {
+      writeRailExpanded(!open);
+      return !open;
+    });
+  }, []);
+  const isRail = !isDrawer && layoutWidth !== null && !isMobile && ((layoutWidth >= 768 && layoutWidth < 1024) || (isRailMode && !railExpanded));
   // Leaving mobile (e.g. preview resized up) shouldn't leave a stale open drawer.
   useEffect(() => {
     if (!offCanvas && sidebarOpen) setSidebarOpen(false);
@@ -342,13 +381,49 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     onSignOutProp?.();
   };
 
-  const showSidebar = layoutMode === "sidebar" || isDrawer;
+  const showSidebar = layoutMode === "sidebar" || isDrawer || isRailMode;
   const sidebarRef = useRef<HTMLDivElement>(null);
   useDialogBehavior({
     open: showSidebar && offCanvas && sidebarOpen,
     containerRef: sidebarRef,
     onEscape: () => setSidebarOpen(false),
   });
+  const bellBody = notificationsEnabled ? (
+    <>
+                        <Box className="max-h-96 overflow-y-auto">
+                          {notifications!.length === 0 ? (
+                            <Typography variant="small" color="muted" as="p" className="px-4 py-6 text-center">
+                              {t('dashboardLayout.noNotifications')}
+                            </Typography>
+                          ) : (
+                            notifications!.map((item) => (
+                              <Button
+                                key={item.id}
+                                variant="ghost"
+                                className="w-full justify-start items-start gap-2 px-4 py-3 text-left rounded-none h-auto"
+                                onClick={() => handleNotificationItemClick(item)}
+                              >
+                                <Box
+                                  as="span"
+                                  className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', item.read !== true ? 'bg-primary' : 'bg-transparent')}
+                                />
+                                <VStack gap="none" className="min-w-0 flex-1">
+                                  <Typography variant="small" as="span" className="text-foreground whitespace-normal break-words">{item.message}</Typography>
+                                  {item.createdAt && (
+                                    <Typography variant="caption" color="muted" as="span">{formatDateTime(item.createdAt, locale)}</Typography>
+                                  )}
+                                </VStack>
+                              </Button>
+                            ))
+                          )}
+                        </Box>
+                        <Box className="border-t border-border">
+                          <Button variant="ghost" className="w-full rounded-none" onClick={handleSeeAllClick}>
+                            {t('dashboardLayout.seeAllNotifications')}
+                          </Button>
+                        </Box>
+    </>
+  ) : null;
   const showHeader = layoutMode !== "minimal";
   const showBottomNav = layoutMode === "bottomnav";
   const isTopNav = layoutMode === "topnav";
@@ -477,6 +552,22 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             </Box>
           )}
 
+          {isRailMode && !offCanvas && (
+            <Box className={cn("border-t-[length:var(--border-width)] border-border py-2", isRail ? "px-2" : "px-3")}>
+              <Button
+                variant="ghost"
+                className={cn("w-full", isRail ? "justify-center p-2" : "justify-start gap-2")}
+                onClick={toggleRail}
+                aria-expanded={!isRail}
+                aria-label={isRail ? t("aria.expandSidebar") : t("aria.collapseSidebar")}
+                title={isRail ? t("aria.expandSidebar") : t("aria.collapseSidebar")}
+              >
+                <AlmadarIcon name={isRail ? "panel-left-open" : "panel-left-close"} className="h-5 w-5 text-muted-foreground" />
+                {!isRail && <Typography variant="small" as="span" color="muted">{t("aria.collapseSidebar")}</Typography>}
+              </Button>
+            </Box>
+          )}
+
           {/* Sidebar footer — opt-in only. */}
           {sidebarFooter && (
             <Box className="p-4 border-t-[length:var(--border-width)] border-border">
@@ -588,7 +679,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 <Box
                   data-dashboard-search
                   className={cn(
-                    "flex-1 min-w-0 @xl/dashboard:max-w-md",
+                    "flex-1 min-w-0",
                     isMobile && !searchOpen ? "hidden" : "block",
                   )}
                 >
@@ -626,7 +717,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                     "flex-1 min-w-0 overflow-hidden flex items-center gap-2",
                     isMobile
                       ? "justify-end"
-                      : "[&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>:first-child]:max-w-xl [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0 [&>.slot-content:first-child>*]:max-w-xl",
+                      : "[&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0",
                   )}
                 >
                   {headerActions}
@@ -638,7 +729,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 {searchEnabled && headerActions}
 
                 {/* Theme Toggle — opt-out via showThemeToggle={false}. */}
-                {showThemeToggle && <ThemeToggle />}
+                {showThemeToggle && <ThemeToggle className={HEADER_ICON_BUTTON} />}
 
                 {/* Generic top-bar actions — consumer-supplied. */}
                 {topBarActions.map((action, idx) => action.options && action.options.length > 0 ? (
@@ -646,8 +737,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                     key={`${action.event ?? 'options'}-${idx}`}
                     position="bottom-end"
                     trigger={
-                      <Button variant="ghost" className="relative p-2" aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}>
-                        <AlmadarIcon icon={action.icon} className="h-5 w-5 text-muted-foreground" />
+                      <Button variant="ghost" className={HEADER_ICON_BUTTON} aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}>
+                        <AlmadarIcon icon={action.icon} className={HEADER_ICON} />
                       </Button>
                     }
                     items={action.options.map((option) => ({
@@ -661,11 +752,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   <Button
                     key={`${action.event ?? action.navigatesTo ?? 'action'}-${idx}`}
                     variant="ghost"
-                    className="relative p-2"
+                    className={HEADER_ICON_BUTTON}
                     onClick={() => handleTopBarActionClick(action)}
                     aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}
                   >
-                    <AlmadarIcon icon={action.icon} className="h-5 w-5 text-muted-foreground" />
+                    <AlmadarIcon icon={action.icon} className={HEADER_ICON} />
                     {action.badge !== undefined && action.badge !== null && action.badge !== 0 && action.badge !== '' && (
                       <Box
                         as="span"
@@ -682,7 +773,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
                 {/* Notifications */}
                 {notificationsEnabled && (
-                  notificationPopover ? (
+                  notificationPopover && notificationDisplay === 'popover' ? (
                   <Popover
                     position="bottom"
                     showArrow={false}
@@ -695,47 +786,16 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                         <Box className="px-4 py-3 border-b border-border">
                           <Typography variant="small" weight="medium" as="p">{t('common.notifications')}</Typography>
                         </Box>
-                        <Box className="max-h-96 overflow-y-auto">
-                          {notifications!.length === 0 ? (
-                            <Typography variant="small" color="muted" as="p" className="px-4 py-6 text-center">
-                              {t('dashboardLayout.noNotifications')}
-                            </Typography>
-                          ) : (
-                            notifications!.map((item) => (
-                              <Button
-                                key={item.id}
-                                variant="ghost"
-                                className="w-full justify-start items-start gap-2 px-4 py-3 text-left rounded-none h-auto"
-                                onClick={() => handleNotificationItemClick(item)}
-                              >
-                                <Box
-                                  as="span"
-                                  className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', item.read !== true ? 'bg-primary' : 'bg-transparent')}
-                                />
-                                <VStack gap="none" className="min-w-0 flex-1">
-                                  <Typography variant="small" as="span" className="text-foreground whitespace-normal break-words">{item.message}</Typography>
-                                  {item.createdAt && (
-                                    <Typography variant="caption" color="muted" as="span">{formatDateTime(item.createdAt, locale)}</Typography>
-                                  )}
-                                </VStack>
-                              </Button>
-                            ))
-                          )}
-                        </Box>
-                        <Box className="border-t border-border">
-                          <Button variant="ghost" className="w-full rounded-none" onClick={handleSeeAllClick}>
-                            {t('dashboardLayout.seeAllNotifications')}
-                          </Button>
-                        </Box>
+                        {bellBody}
                       </VStack>
                     }
                   >
                     <Button
                       variant="ghost"
-                      className="relative p-2"
+                      className={HEADER_ICON_BUTTON}
                       aria-label={t('common.notifications')}
                     >
-                      <AlmadarIcon name="bell" className="h-5 w-5 text-muted-foreground" />
+                      <AlmadarIcon name="bell" className={HEADER_ICON} />
                       {unreadCount > 0 && (
                         <Box
                           as="span"
@@ -749,11 +809,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   ) : (
                     <Button
                       variant="ghost"
-                      className="relative p-2"
+                      className={HEADER_ICON_BUTTON}
                       aria-label={t('common.notifications')}
-                      onClick={handleNotificationClick}
+                      onClick={notificationPopover && notificationDisplay === 'drawer' ? () => setBellOpen(true) : handleNotificationClick}
                     >
-                      <AlmadarIcon name="bell" className="h-5 w-5 text-muted-foreground" />
+                      <AlmadarIcon name="bell" className={HEADER_ICON} />
                       {unreadCount > 0 && (
                         <Box
                           as="span"
@@ -778,7 +838,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                       </VStack>
                     }
                     trigger={
-                      <Button variant="ghost" className="flex items-center gap-2 p-2">
+                      <Button variant="ghost" className={cn(HEADER_ICON_BUTTON, "w-auto gap-2 px-1.5")}>
                         <Avatar
                           src={user.avatar}
                           alt={user.name}
@@ -810,6 +870,19 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               </HStack>
             </HStack>
           </Box>
+        )}
+
+        {notificationsEnabled && notificationPopover && notificationDisplay === 'drawer' && (
+          <Drawer
+            isOpen={bellOpen}
+            onClose={() => setBellOpen(false)}
+            title={t('common.notifications')}
+            position="right"
+          >
+            <VStack gap="none" className="w-full">
+              {bellBody}
+            </VStack>
+          </Drawer>
         )}
 
         {isTopNav && isMobile && (
@@ -902,9 +975,9 @@ const NavLink: React.FC<{ item: NavItem; activeHref?: string; compact?: boolean 
     if (hasChildren) {
       return (
         <Box className="relative">
+          <Tooltip content={item.label} position="right">
           <Button
             variant="ghost"
-            title={item.label}
             aria-label={item.label}
             aria-expanded={open}
             className={cn(
@@ -936,6 +1009,7 @@ const NavLink: React.FC<{ item: NavItem; activeHref?: string; compact?: boolean 
               )}
             </Box>
           </Button>
+          </Tooltip>
 
           {open && (
             <>
@@ -980,10 +1054,10 @@ const NavLink: React.FC<{ item: NavItem; activeHref?: string; compact?: boolean 
     }
 
     return (
+      <Tooltip content={item.label} position="right">
       <Link
         to={item.href}
         aria-current={item.href === activeHref ? "page" : undefined}
-        title={item.label}
         aria-label={item.label}
         className={cn(
           "flex items-center justify-center px-2 py-2 rounded-interactive transition-colors",
@@ -1013,6 +1087,7 @@ const NavLink: React.FC<{ item: NavItem; activeHref?: string; compact?: boolean 
           )}
         </Box>
       </Link>
+      </Tooltip>
     );
   }
 

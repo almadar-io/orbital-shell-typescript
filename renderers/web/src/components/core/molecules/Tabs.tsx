@@ -20,8 +20,47 @@ import { useTranslate } from '../../../core';
 import { Menu } from './Menu';
 
 import { domPassthrough } from '../../../core';
-/** Tabs drawn in a horizontal strip before the rest go under the "More" menu. */
+/** Kept for importers; the overflow is width-aware (`fitTabs`), not capped at this count. */
 export const MAX_VISIBLE_TABS = 5;
+
+/** Width reserved for the "More" button before it has been measured. */
+const MORE_WIDTH_FALLBACK = 88;
+
+export interface TabFit {
+  shown: number[];
+  overflow: number[];
+}
+
+/**
+ * Which tabs fit a strip. `widths` are the natural tab widths, `available` the strip width, `moreWidth` the
+ * "More" button width reserved when anything overflows. The active tab always stays shown: past the fit it
+ * takes the last visible slot. Unknown geometry (a zero width) shows everything.
+ */
+export function fitTabs(widths: number[], available: number, moreWidth: number, activeIndex: number): TabFit {
+  const all = widths.map((_, i) => i);
+  if (widths.length === 0 || available <= 0 || widths.some((w) => !(w > 0))) return { shown: all, overflow: [] };
+  const total = widths.reduce((sum, w) => sum + w, 0);
+  if (total <= available) return { shown: all, overflow: [] };
+  const budget = Math.max(0, available - Math.max(0, moreWidth));
+  let fit = 0;
+  let used = 0;
+  while (fit < widths.length && used + widths[fit] <= budget) {
+    used += widths[fit];
+    fit += 1;
+  }
+  if (activeIndex < 0 || activeIndex < fit) {
+    const count = Math.max(fit, 1);
+    return { shown: all.slice(0, count), overflow: all.slice(count) };
+  }
+  let lead = fit;
+  let leadWidth = used;
+  while (lead > 0 && leadWidth + widths[activeIndex] > budget) {
+    lead -= 1;
+    leadWidth -= widths[lead];
+  }
+  const shown = [...all.slice(0, lead), activeIndex];
+  return { shown, overflow: all.filter((i) => !shown.includes(i)) };
+}
 
 export interface TabItem {
   /**
@@ -118,16 +157,40 @@ export const Tabs: React.FC<TabsProps> = ({
     defaultActiveTab || initialActive || safeItems[0]?.id || ''
   );
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : internalActiveTab;
-  // The active tab always stays visible: when it sits past the cap it takes the last visible slot.
-  const capped = orientation === 'horizontal' && safeItems.length > MAX_VISIBLE_TABS;
   const activeIndex = safeItems.findIndex((item) => item.id === activeTab);
-  const shown: NormalizedTabItem[] = !capped
-    ? safeItems
-    : activeIndex >= MAX_VISIBLE_TABS
-      ? [...safeItems.slice(0, MAX_VISIBLE_TABS - 1), safeItems[activeIndex]]
-      : safeItems.slice(0, MAX_VISIBLE_TABS);
-  const moreItems = capped ? safeItems.filter((item) => !shown.includes(item)) : [];
   const tabRefs = useRef<Record<string, HTMLElement | null>>({});
+  const outerRef = useRef<HTMLDivElement | null>(null);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+  const itemsKey = safeItems.map((item) => `${item.id}\u0000${item.label}\u0000${item.badge ?? ''}\u0000${item.icon ? 1 : 0}`).join('\u0001');
+  const [measured, setMeasured] = useState<{ key: string; widths: number[] } | null>(null);
+  const [available, setAvailable] = useState(0);
+  const [moreWidth, setMoreWidth] = useState(MORE_WIDTH_FALLBACK);
+  const horizontal = orientation === 'horizontal';
+  // Tabs render in full until their natural widths are known; unknown geometry keeps them all shown.
+  const widths = measured && measured.key === itemsKey ? measured.widths : null;
+  const fit = horizontal && widths ? fitTabs(widths, available, moreWidth, activeIndex) : null;
+  const shown: NormalizedTabItem[] = fit ? fit.shown.map((i) => safeItems[i]) : safeItems;
+  const moreItems: NormalizedTabItem[] = fit ? fit.overflow.map((i) => safeItems[i]) : [];
+  useLayoutEffect(() => {
+    if (!horizontal || widths) return;
+    const next = safeItems.map((item) => tabRefs.current[item.id]?.offsetWidth ?? 0);
+    if (next.length > 0 && next.every((w) => w > 0)) setMeasured({ key: itemsKey, widths: next });
+  });
+  useLayoutEffect(() => {
+    if (!horizontal) return undefined;
+    const outer = outerRef.current;
+    if (!outer) return undefined;
+    const read = () => setAvailable((prev) => (prev === outer.clientWidth ? prev : outer.clientWidth));
+    read();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(read);
+    observer.observe(outer);
+    return () => observer.disconnect();
+  }, [horizontal, safeItems.length]);
+  useLayoutEffect(() => {
+    const w = moreRef.current?.offsetWidth ?? 0;
+    if (w > 0) setMoreWidth((prev) => (prev === w ? prev : w));
+  }, [moreItems.length]);
   const uid = useId();
   const tabId = (id: string) => `${uid}-tab-${id}`;
   const panelId = (id: string) => `${uid}-panel-${id}`;
@@ -227,7 +290,6 @@ export const Tabs: React.FC<TabsProps> = ({
     ].join(' '),
     underline: [
       'border-b-[length:var(--border-width)] border-transparent',
-      'data-[active=true]:border-primary',
     ].join(' '),
   };
 
@@ -253,6 +315,7 @@ export const Tabs: React.FC<TabsProps> = ({
     >
       {shown.map((item, index) => {
         const isActive = item.id === activeTab;
+        const marked = isActive && variant === 'underline';
         const isDisabled = item.disabled;
 
         return (
@@ -278,6 +341,7 @@ export const Tabs: React.FC<TabsProps> = ({
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
               isDisabled && 'opacity-50 cursor-not-allowed',
               variantClasses[variant],
+              marked && 'border-b-2 border-foreground font-semibold',
               isActive
                 ? variant === 'pills'
                   ? 'text-primary-foreground'
@@ -292,7 +356,7 @@ export const Tabs: React.FC<TabsProps> = ({
                   : <Icon icon={item.icon} size="sm" />
                 )
             }
-            <Typography variant="small" weight="medium" className="!text-inherit">
+            <Typography variant="small" weight={marked ? "semibold" : "medium"} className="!text-inherit">
               {item.label}
             </Typography>
             {item.badge !== undefined && (
@@ -309,7 +373,7 @@ export const Tabs: React.FC<TabsProps> = ({
   return (
     <Box {...domPassthrough(rest)} className={cn('w-full', orientation === 'vertical' && 'flex flex-row', className)}>
       {orientation === 'horizontal' ? (
-        <Box className="flex items-stretch">
+        <Box ref={outerRef} className="flex items-stretch">
         <Box className="relative flex-1 min-w-0">
           {tablist}
           {hidden.start && (
@@ -342,7 +406,7 @@ export const Tabs: React.FC<TabsProps> = ({
           )}
         </Box>
         {moreItems.length > 0 && (
-          <Box className="flex shrink-0 items-center border-b-[length:var(--border-width)] border-border">
+          <Box ref={moreRef} className="flex shrink-0 items-center border-b-[length:var(--border-width)] border-border">
             <Menu
               position="bottom-end"
               trigger={

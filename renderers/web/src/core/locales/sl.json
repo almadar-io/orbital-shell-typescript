@@ -115,6 +115,8 @@
   "aria.pageNavigation": "Krmarjenje po straneh",
   "aria.closeDrawer": "Zapri predal",
   "aria.closePanel": "Zapri ploščo",
+  "aria.collapseSidebar": "Skrči meni",
+  "aria.expandSidebar": "Razširi meni",
   "aria.dockPanel": "Stranska plošča",
   "aria.previousImage": "Prejšnja slika",
   "aria.nextImage": "Naslednja slika",
@@ -1310,5 +1312,16 @@
   "form.timePlaceholder": "HH:MM",
   "dataList.replyOne": "1 odgovor",
   "dataList.replyOther": "{{count}} odgovorov",
-  "calendar.moreEvents": "+{{count}} več"
+  "aria.selectComment": "Izberi komentar {{n}}",
+  "filterGroup.moreFilters": "Več filtrov",
+  "filterGroup.anyTime": "Kadarkoli",
+  "fab.dismissHint": "Zapri",
+  "calendar.moreEvents": "+{{count}} več",
+  "chatBar.page": "Stran",
+  "form.dateOfField": "{{label}} – datum",
+  "form.timeOfField": "{{label}} – čas",
+  "form.timePlaceholder": "UU:MM",
+  "dashboardLayout.noNotifications": "Ni obvestil",
+  "dashboardLayout.seeAllNotifications": "Vsa obvestila",
+  "aria.removeSearchScope": "Išči povsod namesto v {{label}}"
 }

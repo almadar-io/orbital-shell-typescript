@@ -59,7 +59,7 @@ describe('DashboardLayout header slot', () => {
     expect(slot?.querySelector('input[aria-label="app search"]')).not.toBeNull();
   });
 
-  it('stretches the first item through a display:contents slot wrapper, capped', () => {
+  it('stretches the first item through a display:contents slot wrapper over the free header width, uncapped (Project Friday feedback: search uses the full header)', () => {
     const { container } = renderLayout({
       headerActions: [
         <div key="w" className="slot-content contents"><input aria-label="app search" /></div>,
@@ -69,7 +69,7 @@ describe('DashboardLayout header slot', () => {
     const slot = container.querySelector('[data-dashboard-header-slot]');
     expect(slot?.className).toContain('[&>.slot-content:first-child>*]:flex-1');
     expect(slot?.className).toContain('[&>.slot-content:first-child>*]:min-w-0');
-    expect(slot?.className).toContain('[&>.slot-content:first-child>*]:max-w-xl');
+    expect(slot?.className).not.toContain('max-w-xl');
   });
 
   it('lays the search box and a chip beside each other in one row, not stacked', () => {

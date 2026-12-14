@@ -366,7 +366,7 @@ export const Popover: React.FC<PopoverProps> = ({
     <div
       ref={popoverRef}
       className={cn(
-        "fixed z-50 p-4",
+        "fixed z-[1100] p-4",
         "bg-card surface-material rounded-container border-heavy border-border shadow-elevation-popover",
         panelAnim,
         className,

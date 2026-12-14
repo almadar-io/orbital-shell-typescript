@@ -9,24 +9,24 @@ importers:
   .:
     dependencies:
       '@almadar/core':
-        specifier: ^11.8.0
-        version: 11.8.0
+        specifier: ^11.9.0
+        version: 11.9.0
       '@almadar/std':
-        specifier: ^17.6.0
-        version: 17.6.0
+        specifier: ^17.7.0
+        version: 17.7.0
     devDependencies:
       '@almadar/eslint-plugin':
         specifier: ^3.3.0
         version: 3.3.0(eslint@10.0.0)
       '@almadar/kernel':
-        specifier: ^19.6.0
-        version: 19.6.0
+        specifier: ^19.7.0
+        version: 19.7.0
       '@almadar/lolo-ar':
-        specifier: ^2.7.0
-        version: 2.7.0
+        specifier: ^2.8.0
+        version: 2.8.0
       '@almadar/lolo-sl':
-        specifier: ^2.7.0
-        version: 2.7.0
+        specifier: ^2.8.0
+        version: 2.8.0
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.5
@@ -57,8 +57,8 @@ importers:
 
 packages:
 
-  '@almadar/core@11.8.0':
-    resolution: {integrity: sha512-Xqys2xWAwY5csUjA3ZyWve4AK86uLvZ2ocQ7s+N+O+oNJAfcpxUXedYhHpr8LxlDInfcBL2Lev44l3JOWRUSiQ==}
+  '@almadar/core@11.9.0':
+    resolution: {integrity: sha512-ED3EVFQ9BY+SIP2rSAKGAQaax5kXbkfYeZa75pqpivr8qW/8h4dTy8tqSOh9TWK05jpGmcABqDqfp//Kn8feBA==}
     engines: {node: '>=22'}
 
   '@almadar/eslint-plugin@3.3.0':
@@ -67,20 +67,20 @@ packages:
     peerDependencies:
       eslint: '>=8.0.0'
 
-  '@almadar/kernel@19.6.0':
-    resolution: {integrity: sha512-XRsHKRP4+MHmPnuZofHJOBbOqRXYdio8E6mHnic4IoVzlKNSvh56lrYQPlCNmO/mWMiPgbBDMYgPiABSlansFg==}
+  '@almadar/kernel@19.7.0':
+    resolution: {integrity: sha512-Su4I8p9KC5FY75Ob1QpuuyeA9IzBBpy0p/1cWZS2YAzSvSreqcnXkY44QiBgS+g62pDez8aGvR4y6eIiEbQysQ==}
     engines: {node: '>=22'}
 
-  '@almadar/lolo-ar@2.7.0':
-    resolution: {integrity: sha512-145I0cfR8KWw+JZEoGjZPX3JFqGD/l9uccNTixxLFRcSBUpGN3cRTrW/vv3yrJTwuGAEFKZHFcu0l1KT/7TjRw==}
+  '@almadar/lolo-ar@2.8.0':
+    resolution: {integrity: sha512-uxRy4ViAUYU/W4rWZax5BP8y2/iDhbrqa0D44tHNryKzp1y3ee9LaTuCR7lGlxNL65O39eelfpOVY/abHauA4g==}
     engines: {node: '>=22'}
 
-  '@almadar/lolo-sl@2.7.0':
-    resolution: {integrity: sha512-p2ZBpB5DIOBPPxpb5lfraa2bL//gUSOcyDGSk+iUDQPRWbTDj+TVuh/J9aARjZ6pzQRBCBcnVFtGZkc06sEMqw==}
+  '@almadar/lolo-sl@2.8.0':
+    resolution: {integrity: sha512-ksU82Rv13S7Qx6pn/hlPl9JVDfUsMD9AYoDan+csHxVfHH6QOY5PjQNLVI+ztfrSukcYs7WshTEITeLIAkYMFQ==}
     engines: {node: '>=22'}
 
-  '@almadar/std@17.6.0':
-    resolution: {integrity: sha512-BMIHYyJ7RQPZvb0J0xcDwkBUrlC+2zAdkVUR5v12PnwZBxID2sUDisNpuXkqCIgikqUaJJQMF9Nf94na/HX37Q==}
+  '@almadar/std@17.7.0':
+    resolution: {integrity: sha512-WAUZiKqtJqrIx+zp/hfmMoE+vu1XMRh9yuDIMozZo/S3i4CunKnxcT5jh99fB8ff+mAIt38R3PFniCzL2bQcHQ==}
     engines: {node: '>=22'}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -1457,7 +1457,7 @@ packages:
 
 snapshots:
 
-  '@almadar/core@11.8.0':
+  '@almadar/core@11.9.0':
     dependencies:
       '@noble/hashes': 1.8.0
       zod: 4.6.7
@@ -1467,15 +1467,15 @@ snapshots:
       eslint: 10.0.0
       jsonc-eslint-parser: 3.1.0
 
-  '@almadar/kernel@19.6.0': {}
+  '@almadar/kernel@19.7.0': {}
 
-  '@almadar/lolo-ar@2.7.0': {}
+  '@almadar/lolo-ar@2.8.0': {}
 
-  '@almadar/lolo-sl@2.7.0': {}
+  '@almadar/lolo-sl@2.8.0': {}
 
-  '@almadar/std@17.6.0':
+  '@almadar/std@17.7.0':
     dependencies:
-      '@almadar/core': 11.8.0
+      '@almadar/core': 11.9.0
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true

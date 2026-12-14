@@ -136,6 +136,10 @@ export interface ChartProps extends Omit<React.AriaAttributes, keyof A11yProps>,
     scatterData?: readonly ChartScatterPoint[];
     /** Chart height in px */
     height?: number;
+    /** Title under the horizontal axis of a bar, line, area, scatter or histogram chart; never drawn on a pie or donut. */
+    xAxisLabel?: string;
+    /** Title beside the vertical axis of a bar, line, area, scatter or histogram chart, rotated; never drawn on a pie or donut. */
+    yAxisLabel?: string;
     /** Show legend */
     showLegend?: boolean;
     /** Show values on chart */
@@ -955,6 +959,8 @@ export const Chart: React.FC<ChartProps> = ({
     referenceLine,
     data: simpleData,
     scatterData,
+    xAxisLabel,
+    yAxisLabel,
     height = 200,
     showLegend = true,
     showValues = false,
@@ -977,6 +983,7 @@ export const Chart: React.FC<ChartProps> = ({
     const contentSurface = useContentSurface(surface);
     const resolvedLook: ChartLook =
         look ?? (chartType ? LOOK_FROM_CHART_TYPE[chartType] : "bar-vertical");
+    const cartesian = resolvedLook !== "pie" && resolvedLook !== "donut";
     const eventBus = useEventBus();
     const { t } = useTranslate();
 
@@ -1079,7 +1086,13 @@ export const Chart: React.FC<ChartProps> = ({
                     </HStack>
                 )}
 
-                <Box className="w-full">
+                <HStack gap="xs" align="stretch" className="w-full">
+                {cartesian && yAxisLabel && (
+                    <Box className="flex items-center justify-center" style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}>
+                        <Typography variant="caption" color="muted">{yAxisLabel}</Typography>
+                    </Box>
+                )}
+                <Box className="min-w-0 flex-1">
                     {resolvedLook === "bar-vertical" && (
                         <BarChart
                             series={normalizedSeries}
@@ -1162,6 +1175,10 @@ export const Chart: React.FC<ChartProps> = ({
                         />
                     )}
                 </Box>
+                </HStack>
+                {cartesian && xAxisLabel && (
+                    <Typography variant="caption" color="muted" align="center" className="w-full">{xAxisLabel}</Typography>
+                )}
 
                 {showLegend && normalizedSeries.length > 1 && (
                     <HStack gap="md" justify="center" wrap>

@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-12T11:44:09.417Z",
+  "exportedAt": "2026-12-14T17:56:58.298Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -4958,6 +4958,20 @@
           ],
           "description": "On a phone-width screen, draw a search button that opens the box full screen with its suggestions listed under it.",
           "default": false
+        },
+        "scopeLabel": {
+          "types": [
+            "string"
+          ],
+          "description": "The place the search looks in first (a client, project or task name); drawn as a chip in the box while non-empty."
+        },
+        "scopeEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emitted as UI:{scopeEvent} when the viewer removes the scope chip, so the search looks everywhere.",
+          "kind": "event-ref",
+          "emitPayloadSchema": []
         },
         "enter": {
           "types": [
@@ -34586,6 +34600,17 @@
           "description": "The bell opens a dropdown of the notifications (default `true`); `false` makes it a plain button that only emits `UI:{notificationClickEvent}`.",
           "default": true
         },
+        "notificationDisplay": {
+          "types": [
+            "string"
+          ],
+          "description": "Where the bell shows the notifications: a dropdown `popover` (default) or a right-side `drawer`.",
+          "enumValues": [
+            "popover",
+            "drawer"
+          ],
+          "default": "popover"
+        },
         "onNotificationClick": {
           "types": [
             "function"
@@ -34631,13 +34656,14 @@
           "types": [
             "string"
           ],
-          "description": "Layout mode. Default `\"sidebar\"`. - `sidebar`: Left sidebar nav + top header (classic dashboard) - `topnav`: Horizontal nav in header, no sidebar - `bottomnav`: Bottom tab bar, no sidebar - `minimal`: No nav chrome, content only - `drawer`: Sidebar nav behind a menu button at every width; content gets the full width",
+          "description": "Layout mode. Default `\"sidebar\"`. - `sidebar`: Left sidebar nav + top header (classic dashboard) - `topnav`: Horizontal nav in header, no sidebar - `bottomnav`: Bottom tab bar, no sidebar - `minimal`: No nav chrome, content only - `drawer`: Sidebar nav behind a menu button at every width; content gets the full width - `rail`: An icons-only sidebar from tablet width up, with a toggle that expands it to labels (pushing the content, remembered in the browser); a menu-button drawer on phones",
           "enumValues": [
             "sidebar",
             "topnav",
             "bottomnav",
             "minimal",
-            "drawer"
+            "drawer",
+            "rail"
           ],
           "default": "sidebar"
         },
@@ -35829,6 +35855,18 @@
           ],
           "description": "Chart height in px",
           "default": 200
+        },
+        "xAxisLabel": {
+          "types": [
+            "string"
+          ],
+          "description": "Title under the horizontal axis of a bar, line, area, scatter or histogram chart; never drawn on a pie or donut."
+        },
+        "yAxisLabel": {
+          "types": [
+            "string"
+          ],
+          "description": "Title beside the vertical axis of a bar, line, area, scatter or histogram chart, rotated; never drawn on a pie or donut."
         },
         "showLegend": {
           "types": [
@@ -113940,28 +113978,13 @@
               "required": true
             },
             {
-              "name": "index",
+              "name": "groundX",
               "type": "number",
               "required": false
             },
             {
-              "name": "shift",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
+              "name": "groundY",
+              "type": "number",
               "required": false
             }
           ]
@@ -113989,175 +114012,13 @@
               "required": true
             },
             {
-              "name": "index",
+              "name": "groundX",
               "type": "number",
               "required": false
             },
             {
-              "name": "shift",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
-              "required": false
-            }
-          ]
-        },
-        "pointerHoldEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "A press held still (the host long-press input: the platform gesture on Android and iOS, a timed touch on the web), sent to the drawable that took the down; on a hit draw-text it carries the caret index (orbital painter).",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "target",
-              "type": "string",
-              "required": true
-            },
-            {
-              "name": "x",
+              "name": "groundY",
               "type": "number",
-              "required": true
-            },
-            {
-              "name": "y",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "index",
-              "type": "number",
-              "required": false
-            },
-            {
-              "name": "shift",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
-              "required": false
-            }
-          ]
-        },
-        "pointerContextEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "A secondary-button press (a right click) on a hit drawable; it never presses. On a hit draw-text it carries the caret index (orbital painter).",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "target",
-              "type": "string",
-              "required": true
-            },
-            {
-              "name": "x",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "y",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "index",
-              "type": "number",
-              "required": false
-            },
-            {
-              "name": "shift",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
-              "required": false
-            }
-          ]
-        },
-        "pointerDoubleEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "A double tap or double click on a hit drawable (the host recognizer, at the platform interval). On a hit draw-text it carries the caret index (orbital painter).",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "target",
-              "type": "string",
-              "required": true
-            },
-            {
-              "name": "x",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "y",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "index",
-              "type": "number",
-              "required": false
-            },
-            {
-              "name": "shift",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
               "required": false
             }
           ]
@@ -114185,23 +114046,13 @@
               "required": true
             },
             {
-              "name": "shift",
-              "type": "boolean",
+              "name": "groundX",
+              "type": "number",
               "required": false
             },
             {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
+              "name": "groundY",
+              "type": "number",
               "required": false
             }
           ]
@@ -114229,23 +114080,13 @@
               "required": true
             },
             {
-              "name": "shift",
-              "type": "boolean",
+              "name": "groundX",
+              "type": "number",
               "required": false
             },
             {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
+              "name": "groundY",
+              "type": "number",
               "required": false
             }
           ]
@@ -114273,28 +114114,115 @@
               "required": true
             },
             {
-              "name": "index",
+              "name": "groundX",
               "type": "number",
               "required": false
             },
             {
-              "name": "shift",
-              "type": "boolean",
+              "name": "groundY",
+              "type": "number",
+              "required": false
+            }
+          ]
+        },
+        "pointerHoldEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "A touch held past the long-press time on a hit drawable (orbital painter).",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "target",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "groundX",
+              "type": "number",
               "required": false
             },
             {
-              "name": "alt",
-              "type": "boolean",
+              "name": "groundY",
+              "type": "number",
+              "required": false
+            }
+          ]
+        },
+        "pointerContextEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "A secondary (right) press on a hit drawable (orbital painter).",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "target",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "groundX",
+              "type": "number",
               "required": false
             },
             {
-              "name": "ctrl",
-              "type": "boolean",
+              "name": "groundY",
+              "type": "number",
+              "required": false
+            }
+          ]
+        },
+        "pointerDoubleEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "A double click or double tap on a hit drawable (orbital painter).",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "target",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "groundX",
+              "type": "number",
               "required": false
             },
             {
-              "name": "meta",
-              "type": "boolean",
+              "name": "groundY",
+              "type": "number",
               "required": false
             }
           ]

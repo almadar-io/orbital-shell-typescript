@@ -63,7 +63,7 @@ const DocSidebarCategory: React.FC<DocSidebarCategoryProps> = ({ item, depth }) 
           variant="ghost"
           aria-expanded={expanded}
           className={cn(
-            'h-auto w-full justify-start gap-2 rounded-interactive px-2 py-1.5 font-normal',
+            'h-auto w-full justify-start gap-2 whitespace-normal text-start rounded-interactive px-2 py-1.5 font-normal',
             DOC_NAV_ROW_HOVER,
             depth > 0 && 'pl-4',
           )}
@@ -114,7 +114,7 @@ const DocSidebarCategory: React.FC<DocSidebarCategoryProps> = ({ item, depth }) 
       href={item.href}
       aria-current={item.active ? 'page' : undefined}
       className={cn(
-        'h-auto w-full justify-start rounded-interactive px-3 py-1.5 text-sm font-normal',
+        'h-auto w-full justify-start whitespace-normal text-start rounded-interactive px-3 py-1.5 text-sm font-normal',
         depth > 0 && 'ml-2',
         item.active ? DOC_NAV_ROW_ACTIVE : cn(DOC_NAV_ROW_IDLE, DOC_NAV_ROW_HOVER),
       )}

@@ -115,6 +115,8 @@
   "aria.pageNavigation": "التنقل بين الصفحات",
   "aria.closeDrawer": "إغلاق اللوحة",
   "aria.closePanel": "إغلاق اللوحة",
+  "aria.collapseSidebar": "طي القائمة",
+  "aria.expandSidebar": "توسيع القائمة",
   "aria.dockPanel": "اللوحة الجانبية",
   "aria.previousImage": "الصورة السابقة",
   "aria.nextImage": "الصورة التالية",
@@ -1310,5 +1312,16 @@
   "form.timePlaceholder": "HH:MM",
   "dataList.replyOne": "رد واحد",
   "dataList.replyOther": "{{count}} ردود",
-  "calendar.moreEvents": "+{{count}} المزيد"
+  "aria.selectComment": "تحديد التعليق {{n}}",
+  "filterGroup.moreFilters": "مرشحات إضافية",
+  "filterGroup.anyTime": "أي وقت",
+  "fab.dismissHint": "إغلاق",
+  "calendar.moreEvents": "+{{count}} المزيد",
+  "chatBar.page": "الصفحة",
+  "form.dateOfField": "تاريخ {{label}}",
+  "form.timeOfField": "وقت {{label}}",
+  "form.timePlaceholder": "س س:د د",
+  "dashboardLayout.noNotifications": "لا توجد إشعارات",
+  "dashboardLayout.seeAllNotifications": "عرض كل الإشعارات",
+  "aria.removeSearchScope": "ابحث في كل مكان بدلاً من {{label}}"
 }
