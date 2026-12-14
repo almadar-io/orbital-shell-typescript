@@ -55,6 +55,15 @@ describe('DocSidebar row states', () => {
     expectNavRow(toggle);
     expect(toggle.className).toMatch(/(^|\s)hover:bg-muted(\s|$)/);
   });
+
+  it('a long row label wraps inside the sidebar, its lines starting at the reading start', () => {
+    withNav(<DocSidebar items={items} />);
+    for (const el of [screen.getByRole('link', { name: 'Setup' }), screen.getByRole('link', { name: 'Intro' }), screen.getByRole('button', { name: /Guide/ })]) {
+      expect(el.className).toMatch(/(^|\s)whitespace-normal(\s|$)/);
+      expect(el.className).not.toMatch(/(^|\s)whitespace-nowrap(\s|$)/);
+      expect(el.className).toMatch(/(^|\s)text-start(\s|$)/);
+    }
+  });
 });
 
 describe('DocTOC row states', () => {

@@ -120,6 +120,8 @@
   "aria.pageNavigation": "Page navigation",
   "aria.closeDrawer": "Close drawer",
   "aria.closePanel": "Close panel",
+  "aria.collapseSidebar": "Collapse the menu",
+  "aria.expandSidebar": "Expand the menu",
   "aria.dockPanel": "Side panel",
   "aria.previousImage": "Previous image",
   "aria.nextImage": "Next image",

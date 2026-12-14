@@ -64,15 +64,15 @@ describe('DashboardLayout notifications dropdown', () => {
     const seen: Seen[] = [];
     renderLayout(items, seen);
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText('See all'));
+    fireEvent.click(screen.getByText('See all notifications'));
     expect(seen).toEqual([{ type: 'bell', payload: {} }]);
   });
 
   it('edge: an empty list shows the empty text and still offers See all', () => {
     renderLayout([], []);
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    expect(screen.getByText("You're all caught up")).toBeTruthy();
-    expect(screen.getByText('See all')).toBeTruthy();
+    expect(screen.getByText('No notifications')).toBeTruthy();
+    expect(screen.getByText('See all notifications')).toBeTruthy();
   });
 });
 

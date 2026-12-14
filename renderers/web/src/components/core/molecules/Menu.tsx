@@ -220,7 +220,7 @@ function SubMenu({
     <div
       ref={subRef}
       role="menu"
-      className={cn("fixed z-50", menuContainerStyles)}
+      className={cn("fixed z-[1100]", menuContainerStyles)}
       style={style}
       onKeyDown={(e: React.KeyboardEvent) => {
         const nav = MENU_NAV_KEYS[e.key];
@@ -657,7 +657,7 @@ export const Menu: React.FC<MenuProps> = ({
     <div
       ref={menuRef}
       {...domPassthrough(rest)}
-      className={cn("fixed z-50", menuContainerStyles, className)}
+      className={cn("fixed z-[1100]", menuContainerStyles, className)}
       style={computeMenuStyle(effectivePosition, triggerRect)}
       id={menuId}
       role="menu"

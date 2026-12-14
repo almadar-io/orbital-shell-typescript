@@ -35,7 +35,6 @@ import {
 } from "../molecules/RelationSelect";
 import { TagInput } from "../molecules/TagInput";
 import { UploadDropZone } from "../molecules/UploadDropZone";
-import { DollarSign } from "lucide-react";
 import { Alert } from "../molecules/Alert";
 import { usePendingAction } from '../../../core';
 import { useEventBus } from '../../../core';
@@ -507,6 +506,24 @@ function determineInputType(field: SchemaField): string {
 const CLOCK_24 = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LOCAL_PARTS = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/;
 
+interface CurrencyAdornment {
+  after: boolean;
+  symbol: string;
+}
+
+function currencySymbolAdornment(locale: string, currency: string | undefined): CurrencyAdornment | undefined {
+  if (currency === undefined) return undefined;
+  const parts = new Intl.NumberFormat(locale, { style: "currency", currency }).formatToParts(0);
+  const symbolAt = parts.findIndex((p) => p.type === "currency");
+  if (symbolAt < 0) return undefined;
+  const symbol = parts[symbolAt].value;
+  const integerAt = parts.findIndex((p) => p.type === "integer");
+  return {
+    after: symbolAt > integerAt,
+    symbol,
+  };
+}
+
 /** Whether `locale`'s rules write the time on a 24-hour clock. */
 function usesClock24(locale: string): boolean {
   const cycle = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hourCycle;
@@ -588,8 +605,9 @@ export const Form: React.FC<FormProps> = ({
   const eventBus = useEventBus();
   const submitBusy = usePendingAction();
   const isLoading = isLoadingProp || submitBusy.pending;
-  const { t } = useTranslate();
+  const { t, currency } = useTranslate();
   const formatLocale = useFormatLocale();
+  const currencyAdornment = React.useMemo(() => currencySymbolAdornment(formatLocale, currency), [formatLocale, currency]);
   const clock24 = React.useMemo(() => usesClock24(formatLocale), [formatLocale]);
   const resolvedSubmitLabel = submitLabel ?? t('common.save');
   const resolvedCancelLabel = cancelLabel ?? t('common.cancel');
@@ -1383,11 +1401,21 @@ export const Form: React.FC<FormProps> = ({
         // stays a plain number (the `money` field type owns the semantics);
         // display formatting happens on read surfaces (DetailPanel/columns).
         return (
+          <div className="relative">
+            {currencyAdornment && (
+              <span
+                data-currency-adornment
+                aria-hidden="true"
+                className={cn("pointer-events-none absolute inset-y-0 z-10 flex items-center text-sm text-muted-foreground", currencyAdornment.after ? "right-8" : "left-3")}
+              >
+                {currencyAdornment.symbol}
+              </span>
+            )}
           <Input
             {...commonProps}
             type="number"
             step="0.01"
-            icon={DollarSign}
+            className={currencyAdornment ? (currencyAdornment.after ? "pr-12" : "pl-8") : undefined}
             value={
               currentValue !== undefined && currentValue !== ""
                 ? String(currentValue)
@@ -1402,6 +1430,7 @@ export const Form: React.FC<FormProps> = ({
             min={field.min}
             max={field.max}
           />
+          </div>
         );
 
       case "file":

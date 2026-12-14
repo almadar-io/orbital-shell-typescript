@@ -196,7 +196,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
       {...domPassthrough(rest)}
       id={tooltipId}
       className={cn(
-        'fixed z-50 px-3 py-2 max-w-xs',
+        'fixed z-[1200] px-3 py-2 max-w-xs',
         'bg-primary text-primary-foreground',
         'shadow-elevation-popover rounded-container',
         'text-sm pointer-events-none',

@@ -115,6 +115,8 @@
   "aria.pageNavigation": "Krmarjenje po straneh",
   "aria.closeDrawer": "Zapri predal",
   "aria.closePanel": "Zapri ploščo",
+  "aria.collapseSidebar": "Skrči meni",
+  "aria.expandSidebar": "Razširi meni",
   "aria.dockPanel": "Stranska plošča",
   "aria.previousImage": "Prejšnja slika",
   "aria.nextImage": "Naslednja slika",
