@@ -489,6 +489,7 @@
   "stateMachine.legend.multiEvent": "متعدد الأحداث",
   "common.selected": "محدد",
   "common.dragHandle": "اسحب لإعادة الترتيب",
+  "common.showAll": "عرض الكل ({{count}})",
   "common.showMore": "عرض المزيد",
   "common.showAll": "عرض الكل ({{count}})",
   "common.showLess": "عرض أقل",
@@ -1048,6 +1049,7 @@
   "dashboard.defaultUserName": "مستخدم",
   "dashboardLayout.noNotifications": "لا توجد إشعارات جديدة",
   "dashboardLayout.seeAllNotifications": "عرض الكل",
+  "aria.removeSearchScope": "ابحث في كل مكان بدلاً من {{label}}",
   "auth.defaultAppName": "تطبيقي",
   "counter.title": "العداد",
   "counter.resetToZero": "إعادة التعيين إلى 0",
@@ -1322,6 +1324,5 @@
   "form.timeOfField": "وقت {{label}}",
   "form.timePlaceholder": "س س:د د",
   "dashboardLayout.noNotifications": "لا توجد إشعارات",
-  "dashboardLayout.seeAllNotifications": "عرض كل الإشعارات",
-  "aria.removeSearchScope": "ابحث في كل مكان بدلاً من {{label}}"
+  "dashboardLayout.seeAllNotifications": "عرض كل الإشعارات"
 }

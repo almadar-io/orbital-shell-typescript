@@ -489,6 +489,7 @@
   "stateMachine.legend.multiEvent": "Več dogodkov",
   "common.selected": "Izbrano",
   "common.dragHandle": "Povleci za prerazporeditev",
+  "common.showAll": "Pokaži vse ({{count}})",
   "common.showMore": "Pokaži več",
   "common.showAll": "Pokaži vse ({{count}})",
   "common.showLess": "Pokaži manj",
@@ -1048,6 +1049,7 @@
   "dashboard.defaultUserName": "Uporabnik",
   "dashboardLayout.noNotifications": "Vse je prebrano",
   "dashboardLayout.seeAllNotifications": "Prikaži vse",
+  "aria.removeSearchScope": "Išči povsod namesto v {{label}}",
   "auth.defaultAppName": "Moja aplikacija",
   "counter.title": "Števec",
   "counter.resetToZero": "Ponastavi na 0",
@@ -1322,6 +1324,5 @@
   "form.timeOfField": "{{label}} – čas",
   "form.timePlaceholder": "UU:MM",
   "dashboardLayout.noNotifications": "Ni obvestil",
-  "dashboardLayout.seeAllNotifications": "Vsa obvestila",
-  "aria.removeSearchScope": "Išči povsod namesto v {{label}}"
+  "dashboardLayout.seeAllNotifications": "Vsa obvestila"
 }

@@ -66,6 +66,7 @@
   "error.configMissing": "Configuration not found for: {{id}}",
   "common.loading": "Loading...",
   "common.dragHandle": "Drag to reorder",
+  "common.showAll": "Show all ({{count}})",
   "common.showMore": "Show More",
   "common.showAll": "Show all ({{count}})",
   "common.showLess": "Show Less",
@@ -1048,6 +1049,7 @@
   "dashboard.defaultUserName": "User",
   "dashboardLayout.noNotifications": "You're all caught up",
   "dashboardLayout.seeAllNotifications": "See all",
+  "aria.removeSearchScope": "Search everywhere instead of in {{label}}",
   "auth.defaultAppName": "My App",
   "counter.title": "Counter",
   "counter.resetToZero": "Reset to 0",
@@ -1322,6 +1324,5 @@
   "form.timeOfField": "{{label}} time",
   "form.timePlaceholder": "HH:MM",
   "dashboardLayout.noNotifications": "No notifications",
-  "dashboardLayout.seeAllNotifications": "See all notifications",
-  "aria.removeSearchScope": "Search everywhere instead of in {{label}}"
+  "dashboardLayout.seeAllNotifications": "See all notifications"
 }
