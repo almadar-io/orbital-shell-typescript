@@ -39,7 +39,13 @@ fn content_named(stem: &str, ext: &str, body: &str) -> String {
 /// the runtime default preset when it declares none), and the client program and the installed language every
 /// browser kernel evaluates through, each named by its content under `assets/` and listed in `client.json`.
 /// `orb compile` writes them into `packages/client/public/`; `orb serve` serves them beside the prebuilt client.
-pub fn client_runtime_files(module: &OirModule, language: &str, program: Option<&str>, server: bool) -> Vec<(String, String)> {
+pub fn client_runtime_files(
+    module: &OirModule,
+    language: &str,
+    program: Option<&str>,
+    islands: Option<&str>,
+    server: bool,
+) -> Vec<(String, String)> {
     let (locale, direction) = match language {
         "ar" => ("ar", "rtl"),
         "sl" => ("sl", "ltr"),
@@ -61,6 +67,11 @@ pub fn client_runtime_files(module: &OirModule, language: &str, program: Option<
         let path = content_named("program", "orb", program);
         manifest["program"] = serde_json::Value::String(path.clone());
         assets.push((path, program.to_string()));
+    }
+    if let Some(islands) = islands {
+        let path = content_named("islands", "json", islands);
+        manifest["islands"] = serde_json::Value::String(path.clone());
+        assets.push((path, islands.to_string()));
     }
     if let Ok(bundle) = orbital_core_base::language_data::language_bundle_json() {
         let path = content_named("language", "json", &bundle);
@@ -151,7 +162,8 @@ impl TypeScriptBackend {
     pub(crate) fn generate_kernel_client(&self, module: &OirModule) -> Vec<InternalFile> {
         let program = self.browser_schema.as_ref().and_then(|schema| client_program_orb(schema).ok());
         let mut files: Vec<InternalFile> = Vec::new();
-        files.extend(client_runtime_files(module, &self.schema_language, program.as_deref(), self.server).into_iter().map(|(path, content)| {
+        let islands = if self.browser_islands.is_empty() { None } else { serde_json::to_string(&self.browser_islands).ok() };
+        files.extend(client_runtime_files(module, &self.schema_language, program.as_deref(), islands.as_deref(), self.server).into_iter().map(|(path, content)| {
             InternalFile::new(format!("packages/client/public/{path}"), content, GeneratedFileType::Config)
         }));
         if program.is_some() {
@@ -200,7 +212,7 @@ mod client_theme_tests {
 
     #[test]
     fn client_json_names_the_program_and_language_under_content_hashed_asset_paths() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some("{\"name\":\"a\"}"), true);
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some("{\"name\":\"a\"}"), None, true);
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         let program = manifest["program"].as_str().expect("a program path");
         let language = manifest["language"].as_str().expect("a language path");
@@ -213,14 +225,14 @@ mod client_theme_tests {
 
     #[test]
     fn a_client_with_no_server_declares_it_in_client_json() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, false);
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, false);
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert_eq!(manifest["server"], false);
     }
 
     #[test]
     fn control_a_client_with_a_server_declares_that_too() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, true);
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true);
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert_eq!(manifest["server"], true);
     }
@@ -228,7 +240,7 @@ mod client_theme_tests {
     #[test]
     fn control_the_program_name_follows_its_content() {
         let name = |text: &str| {
-            let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some(text), true);
+            let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some(text), None, true);
             let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
             manifest["program"].as_str().expect("a program path").to_string()
         };
@@ -238,7 +250,7 @@ mod client_theme_tests {
 
     #[test]
     fn edge_with_no_program_client_json_names_none() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, true);
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true);
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert!(manifest.get("program").is_none());
         assert!(manifest["language"].as_str().is_some());
@@ -246,7 +258,7 @@ mod client_theme_tests {
 
     #[test]
     fn a_program_without_themes_names_the_preset_its_themes_css_defines() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, true);
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true);
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         let theme = manifest["defaultTheme"].as_str().expect("a default theme");
         assert_eq!(manifest["themes"][0]["name"], theme);
@@ -257,7 +269,7 @@ mod client_theme_tests {
     fn control_a_declared_theme_is_the_one_listed_and_painted() {
         let mut module = OirModule::new("app", "1.0.0");
         module.themes = vec![orbital_core_base::theme::ThemePresets::installed().get("clay").cloned().expect("clay")];
-        let files = client_runtime_files(&module, "en", None, true);
+        let files = client_runtime_files(&module, "en", None, None, true);
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert_eq!(manifest["defaultTheme"], "clay");
         assert!(file(&files, "themes.css").contains("[data-theme=\"clay-light\"]"));
@@ -297,6 +309,43 @@ mod lazy_client_tests {
         assert_eq!(files.len(), 3, "{files:?}");
         assert!(files[0].starts_with("packages/client/public/assets/program."), "{files:?}");
         assert_eq!(&files[1..], ["packages/client/public/lazy/Doc.orb", "packages/client/public/lazy/lazy/Nested.orb"]);
+    }
+
+    fn island() -> orbital_core_base::ir::step::island::IslandSpec {
+        orbital_core_base::ir::step::island::IslandSpec {
+            key: "k".to_string(),
+            head: "array/reduce".to_string(),
+            arity: 4,
+            inputs: Vec::new(),
+            output: orbital_core_base::ir::step::island::Machine::Num,
+            wasm: vec![0, 97, 115, 109],
+        }
+    }
+
+    fn public(backend: &TypeScriptBackend, path: &str) -> Option<String> {
+        backend
+            .generate_kernel_client(&crate::backend::OirModule::new("app", "1.0.0"))
+            .into_iter()
+            .find(|f| f.path == format!("packages/client/public/{path}"))
+            .map(|f| f.content)
+    }
+
+    #[test]
+    fn the_islands_are_written_as_one_asset_named_by_their_content_and_listed_in_client_json() {
+        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), browser_islands: vec![island()], ..TypeScriptBackend::default() };
+        let manifest: serde_json::Value = serde_json::from_str(&public(&backend, "client.json").expect("client.json")).expect("json");
+        let path = manifest["islands"].as_str().expect("an islands path");
+        assert!(path.starts_with("assets/islands.") && path.ends_with(".json"), "{path}");
+        let written: Vec<orbital_core_base::ir::step::island::IslandSpec> =
+            serde_json::from_str(&public(&backend, path).expect("the asset")).expect("specs");
+        assert_eq!(written, vec![island()]);
+    }
+
+    #[test]
+    fn control_a_program_with_no_islands_lists_none() {
+        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), ..TypeScriptBackend::default() };
+        let manifest: serde_json::Value = serde_json::from_str(&public(&backend, "client.json").expect("client.json")).expect("json");
+        assert!(manifest.get("islands").is_none(), "{manifest}");
     }
 
     #[test]

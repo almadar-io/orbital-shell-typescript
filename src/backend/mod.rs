@@ -56,6 +56,8 @@ pub struct TypeScriptBackend {
     pub served_schema: Option<orbital_core_base::schema::types::OrbitalSchema>,
     /// The `uses lazy` behaviors of `browser_schema`, each written beside the client program at its `orbRef`.
     pub browser_lazy: Vec<orbital_core_base::shell_protocol::LazyProgram>,
+    /// The compiled islands of `browser_schema` and its lazy programs, written beside the client program.
+    pub browser_islands: Vec<orbital_core_base::ir::step::island::IslandSpec>,
     /// False when the program was compiled with no server (`backendUrl: none`): written into `client.json`.
     pub server: bool,
 }
@@ -73,6 +75,7 @@ impl Default for TypeScriptBackend {
             browser_schema: None,
             served_schema: None,
             browser_lazy: Vec::new(),
+            browser_islands: Vec::new(),
             server: true,
         }
     }
@@ -204,6 +207,7 @@ impl Backend for TypeScriptBackend {
             schema_language: self.schema_language.clone(),
             dev_logs: self.dev_logs,
             browser_schema: self.browser_schema.clone(),
+            browser_islands: self.browser_islands.clone(),
             served_schema: self.served_schema.clone(),
             browser_lazy: self.browser_lazy.clone(),
             server: self.server,

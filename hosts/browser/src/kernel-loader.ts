@@ -6,10 +6,16 @@
  * @packageDocumentation
  */
 
+import { islandRunner, type IslandRun } from './islands.js';
+
 /** The part of the kernel glue module a loader drives. */
 export interface BrowserKernelGlue {
   /** Installs the language data (`LanguageBundle` as JSON) for a host with no `node_modules`; the first install wins. */
   installLanguage(bundleJson: string): void;
+  /** Adds a program's compiled islands (its `islands` asset) to this instance, run by `run`. */
+  installIslands(islandsJson: string, run: IslandRun): void;
+  /** The power an island imports as `kernel.pow`. */
+  islandPow(base: number, exp: number): number;
 }
 
 export interface BrowserKernelSource<Glue extends BrowserKernelGlue, Instance extends BrowserKernelGlue> {
@@ -23,6 +29,8 @@ export interface BrowserKernelSource<Glue extends BrowserKernelGlue, Instance ex
   readonly wasm: string;
   /** Where the language bundle is served from: every kernel evaluates through it. */
   readonly language: string;
+  /** Where the program's compiled islands are served from (`client.json`'s `islands`); absent, the program has none. */
+  readonly islands?: string;
 }
 
 /** A loaded kernel module that can make another instance of itself: its own memory, freed once nothing references it (G-ORBITAL-WASM-009). */
@@ -40,15 +48,21 @@ async function fetchOk(location: string): Promise<Response> {
 export async function loadBrowserKernel<Glue extends BrowserKernelGlue, Instance extends BrowserKernelGlue>(
   source: BrowserKernelSource<Glue, Instance>,
 ): Promise<IsolatingKernel<Glue, Instance>> {
-  const [module, language] = await Promise.all([
+  const [module, language, islands] = await Promise.all([
     // Compiled from the response itself, so the browser keeps the compiled code for the next page load.
     WebAssembly.compileStreaming(fetchOk(source.wasm)),
     fetchOk(source.language).then((response) => response.text()),
+    source.islands === undefined ? undefined : fetchOk(source.islands).then((response) => response.text()),
   ]);
   await source.init({ module_or_path: module });
   source.glue.installLanguage(language);
+  const run = islands === undefined ? undefined : await islandRunner(islands, (base, exp) => source.glue.islandPow(base, exp));
+  const withIslands = <M extends BrowserKernelGlue>(loaded: M): M => {
+    if (islands !== undefined && run !== undefined) loaded.installIslands(islands, run);
+    return loaded;
+  };
   const isolating = <M extends BrowserKernelGlue>(loaded: M): IsolatingKernel<M, Instance> => ({
-    ...loaded,
+    ...withIslands(loaded),
     isolate: () => source.createInstance(module, language).then(isolating),
   });
   return isolating(source.glue);

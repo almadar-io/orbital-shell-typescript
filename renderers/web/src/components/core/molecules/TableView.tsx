@@ -285,6 +285,17 @@ const displayCell = (
   fmt: FormatContext,
 ): string => emptyText(raw, col) ?? formatCell(raw, col.format === 'bar' ? 'percent' : col.format, relationOptions, fmt);
 
+const badgeLabel = (
+  raw: FieldValue,
+  col: TableViewColumn,
+  relationOptions: readonly RelationOption[] | undefined,
+  fmt: FormatContext,
+): string => resolveRelationCellDisplay(raw, relationOptions) ?? col.labels?.[String(raw)]
+  ?? (typeof raw === 'boolean' ? formatValue(raw, 'boolean', fmt) : valueLabelFor(String(raw), col.labels));
+
+/** Width an icon and its gap add before a label, in approximate `ch`. */
+const ICON_CH = 2;
+
 /** Ceiling on a measured column floor, so one prose column can't starve the rest. */
 const MAX_MEASURED_COL_CH = 32;
 
@@ -497,14 +508,16 @@ export function TableView({
   // a hook below them changes the hook count when data arrives (React #300).
   const colFloors = React.useMemo(
     () => colDefs.map((col) => {
+      const options = relationsData?.[col.field ?? col.key];
       const longest = data.reduce((widest, row) => {
-        const cell = displayCell(cellRaw(row, col), col, relationsData?.[col.field ?? col.key], fmt);
-        return Math.max(widest, cell.length);
+        const raw = cellRaw(row, col);
+        const present = raw != null && raw !== '';
+        const isBadge = col.format === 'badge' && present;
+        const text = isBadge ? badgeLabel(raw, col, options, fmt) : displayCell(raw, col, options, fmt);
+        const icon = present && col.iconMap?.[String(raw)] !== undefined ? ICON_CH : 0;
+        return Math.max(widest, text.length + icon + (isBadge ? BADGE_CHROME_CH : 0));
       }, columnLabel(col).length);
-      // A badge wraps its text in padding, so the raw character count
-      // under-measures the track it actually needs.
-      const chrome = col.format === 'badge' ? BADGE_CHROME_CH : 0;
-      return Math.min(longest + chrome, MAX_MEASURED_COL_CH);
+      return Math.min(longest, MAX_MEASURED_COL_CH);
     }),
     [colDefs, data, relationsData, fmt],
   );
@@ -550,7 +563,7 @@ export function TableView({
   const actionsTrack = hasActions ? '3rem' : null;
   const gridTemplateColumns = [
     selectable ? 'auto' : null,
-    ...colDefs.map((c, i) => c.width ?? `minmax(${Math.min(colFloors[i], FIT_FLOOR_CH)}ch, ${colFloors[i]}fr)`),
+    ...colDefs.map((c, i) => c.width ?? `minmax(${c.format === 'badge' ? colFloors[i] : Math.min(colFloors[i], FIT_FLOOR_CH)}ch, ${colFloors[i]}fr)`),
     actionsTrack,
   ].filter(Boolean).join(' ');
 
@@ -700,9 +713,7 @@ export function TableView({
               </span>
             );
             if (col.format === 'badge' && raw != null && raw !== '') {
-              const relationDisplay = resolveRelationCellDisplay(raw, relationsData?.[col.field ?? col.key]);
-              const label = relationDisplay ?? col.labels?.[String(raw)]
-                ?? (typeof raw === 'boolean' ? formatValue(raw, 'boolean', fmt) : valueLabelFor(String(raw), col.labels));
+              const label = badgeLabel(raw, col, relationsData?.[col.field ?? col.key], fmt);
               return (
                 <Box key={col.key} role="cell" className={cellBase}>
                   {stackedLabel}

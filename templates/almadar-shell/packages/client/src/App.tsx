@@ -82,7 +82,7 @@ export interface AppProps {
 }
 
 export function App({ manifest }: AppProps): React.ReactElement {
-  const loader = useCallback(() => loadKernel(manifest.language), [manifest.language]);
+  const loader = useCallback(() => loadKernel(manifest.language, manifest.islands), [manifest.language, manifest.islands]);
   const themeProps =
     manifest.themes.length > 0
       ? { themes: manifest.themes, defaultTheme: manifest.defaultTheme ?? undefined, defaultMode: manifest.defaultMode }

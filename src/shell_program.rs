@@ -204,6 +204,7 @@ fn backend(request: &GenerateRequest) -> Result<TypeScriptBackend, ShellFailure>
         browser_schema: request.resolved.clone(),
         served_schema: request.served.clone(),
         browser_lazy: request.lazy.clone(),
+        browser_islands: request.islands.clone(),
         server: string_option(request, BACKEND_URL)? != Some(NO_SERVER),
         ..TypeScriptBackend::default()
     })
@@ -264,6 +265,7 @@ mod tests {
             module: orbital_core_base::ir::OirModule::new("App", "1.0.0"),
             resolved: None,
             lazy: Vec::new(),
+            islands: Vec::new(),
             served: None,
             source_path: None,
             write: Default::default(),

@@ -29,7 +29,7 @@ async function boot(): Promise<void> {
   const manifest = parseClientManifest(await fetchJson('client.json'));
   // The program, the kernel and its language download together as soon as the manifest names them, not each after the component that asks for it mounts.
   void loadProgram(manifest.program).catch(() => undefined);
-  void loadKernel(manifest.language).catch(() => undefined);
+  void loadKernel(manifest.language, manifest.islands).catch(() => undefined);
   await themes;
   bridgeBootLoader(document.body);
   mount(<App manifest={manifest} />);
