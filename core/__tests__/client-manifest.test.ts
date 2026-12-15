@@ -24,6 +24,12 @@ describe('ClientManifest', () => {
     expect(parseClientManifest({ ...manifest, themes: [], defaultTheme: null })).toMatchObject({ themes: [], defaultTheme: null });
   });
 
+  it('names the program\'s compiled islands when it has some, and a manifest without them still parses', () => {
+    expect(parseClientManifest({ ...manifest, islands: 'assets/islands.0123456789abcdef.json' })).toMatchObject({ islands: 'assets/islands.0123456789abcdef.json' });
+    expect(parseClientManifest(manifest).islands).toBeUndefined();
+    expect(ClientManifestSchema.safeParse({ ...manifest, islands: '' }).success).toBe(false);
+  });
+
   it('control: an unknown direction, a missing field or an extra key is refused', () => {
     expect(() => parseClientManifest({ ...manifest, direction: 'ttb' })).toThrow();
     const { locale: _locale, ...noLocale } = manifest;

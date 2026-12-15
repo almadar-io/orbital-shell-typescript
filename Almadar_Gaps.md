@@ -56,7 +56,13 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-234`
+- **G-ORBITAL-SHELL-TYPESCRIPT-234** [mechanical] — (Main's G-ORBITAL-SHELL-TYPESCRIPT-227, renumbered in the 2026-12-15 merge because erlang already used 227.) In the collapsed nav rail (`renderers/web/src/components/core/templates/DashboardLayout.tsx`, the `compact` branch of the nav item), a text badge is pinned to the icon's corner like a count, so a word badge wraps over the icon and hides it. Project Friday's "from 3.1" phase badge on Inbox and Knowledge shows as a text circle with no icon (local release 127, owner, 1440 px). Reproduce: any nav item with `badge: "from 3.1"` under `layoutMode: rail`. Prevention: none (renderer layout). Needs an owner call during the shell freeze: in the rail, show a word badge as a dot with the text in the tooltip, or let `.lolo` declare a badge kind.
+  Severity: low.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-235`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-220** [mechanical] — The web renderer's own suite is red on erlang in 9 files, apart from the environment: run with `ORB_BIN=~/bin/orb-erlang npx vitest --run` in `renderers/web` (2026-12-08; `locale-keys` and `FloatingActionButton.image-hint` fixed 2026-12-09 by the `fab.dismissHint` key). Occurrences: the keyboard-scroll group (`scroll-region-keyboard`, `CodeBlock.keyboard-scroll`, `MarkdownContent.code-fence`, `MarkdownContent.table-scroll`, `AvlCircuit`: a scroller has no tabindex or no name); `CodeBlock.scoped-mode` (times out); `Popover.hover-close` (the live preview stays mounted); `bus-ingress-settle` (a guest paint click never reaches its opener); `OrbitalSceneCanvas.mirror` (no pointer reaches the canvas: `setPointerCapture` missing in the test DOM, and `runtime/kernel/dist` is older than `wire.ts`, so `tsc` reports `semanticRevision`, `failedAssets`, `inputPointerKind` missing). `host-twin` needs `ALMADAR_HOST_TWINS_DIR` (environment). With main's `~/bin/orb-dev` the program-compiling tests also fail on `row/fits`. Owner: orbital-shell-typescript. Prevention rung: (3) the verifiers (the web suite as a release-check gate). Evidence: observed. Validate-preventable: no. Severity: medium. Root cause: OK7.
 - **G-ORBITAL-SHELL-TYPESCRIPT-216** [owner-decision] — The web host keeps the session's identity record in page KV (`renderers/web/src/lib/identity-cache.ts` `keepIdentity`), readable by any script on the origin. This is the web twin of G-CROSS-1034. Owner: orbital-shell-typescript web renderer. Decision: Q6 in S-design. Reproduce: sign in, then read the page KV store in devtools. Prevention rung: (3) a host test that `keepIdentity` writes nowhere persistent. Severity: medium. Root cause: OK13. Found 2026-12-04 by P-058 step 11 v20 Track S.

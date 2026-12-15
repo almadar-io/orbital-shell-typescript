@@ -1,7 +1,8 @@
 /**
  * What a server hands the program-independent web client at startup (`/client.json`): the program's locale and text
  * direction, its themes with the default theme and mode, and where the client program and the kernel's language data
- * are (`program`, `language`: paths under the client root, named by their content so a host caches them as immutable).
+ * are (`program`, `language`, and `islands` when the program has compiled islands: paths under the client root, named by
+ * their content so a host caches them as immutable).
  * The TypeScript shell writes it for `orb compile` and `orb serve` alike.
  */
 import { z } from 'zod';
@@ -27,6 +28,7 @@ export const ClientManifestSchema = z
     server: z.boolean(),
     program: z.string().min(1),
     language: z.string().min(1),
+    islands: z.string().min(1).optional(),
   })
   .strict();
 

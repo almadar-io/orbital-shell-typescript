@@ -16,13 +16,14 @@ import { APP_ROOT } from './app-root';
 
 let loaded: Promise<IsolatingKernel<typeof kernel, KernelInstance>> | undefined;
 
-export function loadKernel(language: string): Promise<IsolatingKernel<typeof kernel, KernelInstance>> {
+export function loadKernel(language: string, islands: string | undefined): Promise<IsolatingKernel<typeof kernel, KernelInstance>> {
   loaded ??= loadBrowserKernel({
     init,
     glue: kernel,
     createInstance: createKernelInstance,
     wasm: wasmUrl,
     language: `${APP_ROOT}${language}`,
+    ...(islands === undefined ? {} : { islands: `${APP_ROOT}${islands}` }),
   }).catch((error: Error) => {
     loaded = undefined;
     throw error;

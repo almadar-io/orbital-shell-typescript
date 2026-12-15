@@ -1,0 +1,61 @@
+/**
+ * Compiled islands for a browser host (P-039): the program's `islands` asset names each island's WebAssembly module
+ * by the key the kernel asks for. The host compiles each module once and runs it when the kernel asks; when an island
+ * answers is the kernel's decision.
+ *
+ * @packageDocumentation
+ */
+
+import { z } from 'zod';
+
+/** Runs the island of `key` with `input` written from address 0: its memory up to its heap's top, or `undefined` when it trapped. */
+export type IslandRun = (key: string, input: Uint8Array) => Uint8Array | undefined;
+
+const IslandModulesSchema = z.array(z.object({ key: z.string().min(1), wasm: z.string() }));
+
+interface Island {
+  readonly memory: WebAssembly.Memory;
+  readonly run: (heapBase: number) => number;
+  readonly heap: WebAssembly.Global;
+}
+
+function exportsOf(instance: WebAssembly.Instance): Island {
+  const { memory, run, heap } = instance.exports;
+  if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function' || !(heap instanceof WebAssembly.Global)) {
+    throw new Error('island: the module does not export memory, run and heap');
+  }
+  return { memory, run: (heapBase) => Number(run(heapBase)), heap };
+}
+
+function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
+  const text = atob(base64);
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
+}
+
+/** The runner of the islands in `islandsJson`, each importing `pow` (the kernel's `islandPow`) as `kernel.pow`. */
+export async function islandRunner(islandsJson: string, pow: (base: number, exp: number) => number): Promise<IslandRun> {
+  const listed = IslandModulesSchema.parse(JSON.parse(islandsJson));
+  const compiled = new Map(await Promise.all(listed.map(async ({ key, wasm }) => [key, await WebAssembly.compile(bytesOf(wasm))] as const)));
+  const instances = new Map<string, Island>();
+  return (key, input) => {
+    const module = compiled.get(key);
+    if (module === undefined) return undefined;
+    let island = instances.get(key);
+    if (island === undefined) {
+      island = exportsOf(new WebAssembly.Instance(module, { kernel: { pow } }));
+      instances.set(key, island);
+    }
+    const pages = Math.ceil(input.length / 65536) - island.memory.buffer.byteLength / 65536;
+    if (pages > 0) island.memory.grow(pages);
+    new Uint8Array(island.memory.buffer).set(input, 0);
+    try {
+      island.run((input.length + 7) & ~7);
+    } catch (trap) {
+      if (trap instanceof WebAssembly.RuntimeError) return undefined;
+      throw trap;
+    }
+    return new Uint8Array(island.memory.buffer, 0, Number(island.heap.value));
+  };
+}

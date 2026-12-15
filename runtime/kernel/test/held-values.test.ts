@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HeldValues } from '../src/kernel/held-values.js';
+import { HELD_TEXT_MIN, HeldTextWriter, HeldValues } from '../src/kernel/held-values.js';
 
 const program = { name: 'crm', traits: [{ name: 'Deals' }] };
 const render = (leaf: object) => JSON.stringify({ clientEffectsByTrait: [{ traitName: 'Viewer', effect: ['render-ui', 'main', { type: 'guest-view', program: leaf }] }] });
@@ -52,5 +52,38 @@ describe('HeldValues (EXEC-DIST-16)', () => {
     const held = new HeldValues();
     const first = programOf(held.read(render({ $held: 0, value: program }))) as { name: string };
     expect(() => { first.name = 'changed'; }).toThrow();
+  });
+});
+
+describe('HeldTextWriter (EXEC-DIST-16, page to scene canvas)', () => {
+  const shader = 'x'.repeat(HELD_TEXT_MIN);
+  const scene = (wgsl: string) => ({ type: 'canvas', drawables: [{ id: 'a', wgsl }, { id: 'b', wgsl }], skipped: undefined });
+
+  it('hands a long string over once, then names it, and writes what JSON.stringify writes otherwise', () => {
+    const writer = new HeldTextWriter();
+    const first = writer.write(scene(shader));
+    expect(JSON.parse(first.text)).toEqual({ type: 'canvas', drawables: [{ id: 'a', wgsl: { $held: 0, value: shader } }, { id: 'b', wgsl: { $held: 0 } }] });
+    expect(first.commit()).toEqual([]);
+    expect(JSON.parse(writer.write(scene(shader)).text).drawables[0].wgsl).toEqual({ $held: 0 });
+  });
+
+  it('writes a short string inline', () => {
+    const short = 'y'.repeat(HELD_TEXT_MIN - 1);
+    expect(new HeldTextWriter().write(scene(short)).text).toBe(JSON.stringify(scene(short)));
+  });
+
+  it('hands over again until a write is committed', () => {
+    const writer = new HeldTextWriter();
+    writer.write(scene(shader));
+    expect(JSON.parse(writer.write(scene(shader)).text).drawables[0].wgsl).toEqual({ $held: 0, value: shader });
+  });
+
+  it('lets go of a string the latest committed write did not name', () => {
+    const writer = new HeldTextWriter();
+    writer.write(scene(shader)).commit();
+    const other = 'z'.repeat(HELD_TEXT_MIN);
+    const next = writer.write(scene(other));
+    expect(JSON.parse(next.text).drawables[0].wgsl).toEqual({ $held: 1, value: other });
+    expect(next.commit()).toEqual([0]);
   });
 });

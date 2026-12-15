@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 import { createLogger } from '@almadar/logger';
 import type { EventKey, EventPayload, PatternConfig, PatternType, ClassString } from '@almadar/core';
 import type { KernelSceneCanvas } from '@almadar/shell-runtime/kernel/wire';
+import { HeldTextWriter } from '@almadar/shell-runtime/kernel/held-values';
 import { useEventBus, cn, useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core/hooks/usePrefersReducedMotion';
 import { useCanvasTheme } from '../../../hooks/useCanvasTheme';
@@ -414,6 +415,7 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
     const containerRef = useRef<HTMLDivElement | null>(null);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const viewRef = useRef<KernelSceneCanvas | null>(null);
+    const writerRef = useRef(new HeldTextWriter());
     const guardRef = useRef<ViewGuard>(createViewGuard());
     const drawRef = useRef<() => void>(() => undefined);
     const { theme } = useCanvasTheme(containerRef);
@@ -438,6 +440,7 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
                     return;
                 }
                 guardRef.current = createViewGuard();
+                writerRef.current = new HeldTextWriter();
                 viewRef.current = view;
                 (element as AuditedCanvas).orbitalContrastAudit = () => view.contrastAuditAll();
                 setReady(true);
@@ -534,21 +537,26 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
     }, [error]);
 
     const callbackNames = callbacks ? Object.keys(callbacks).sort().join('|') : '';
-    const nodeJson = useMemo(() => {
+    const node = useMemo(() => {
         const routed = callbackNames === '' ? {} : Object.fromEntries(callbackNames.split('|').map((name) => [name, name]));
-        return JSON.stringify({ ...config, ...routed, ...(theme ? { canvasTheme: theme } : {}), type: pattern });
+        return { ...config, ...routed, ...(theme ? { canvasTheme: theme } : {}), type: pattern };
     }, [config, pattern, callbackNames, theme]);
 
     useEffect(() => {
         const view = viewRef.current;
         if (!ready || !view) return;
         const guard = guardRef.current;
+        const written = writerRef.current.write(node);
         if (guard.call(() => {
-            view.setScene(nodeJson);
+            view.setScene(written.text);
             return true;
-        }, setError) === true) setError(null);
+        }, setError) === true) {
+            setError(null);
+            const released = written.commit();
+            if (released.length > 0) guard.call(() => view.releaseHeld(JSON.stringify(released)), setError);
+        }
         drawRef.current();
-    }, [ready, nodeJson]);
+    }, [ready, node]);
 
     useEffect(() => {
         const view = viewRef.current;

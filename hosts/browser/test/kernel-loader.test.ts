@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserKernel } from '../src/kernel-loader.js';
 
 function glue(log: string[], name = 'main') {
-  return { name, installLanguage: (bundle: string): void => { log.push(`install ${name} ${bundle}`); } };
+  return {
+    name,
+    installLanguage: (bundle: string): void => { log.push(`install ${name} ${bundle}`); },
+    installIslands: (islands: string): void => { log.push(`islands ${name} ${islands}`); },
+    islandPow: (base: number, exp: number): number => base ** exp,
+  };
 }
 
 const compiled = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
@@ -94,5 +99,32 @@ describe('loadBrowserKernel', () => {
     await expect(loadBrowserKernel({ init: async () => undefined, glue: glue(log), createInstance: async () => glue(log), wasm: '/k.wasm', language: '/language.json' }))
       .rejects.toThrow('/k.wasm: 404 Not Found');
     expect(log).toEqual([]);
+  });
+
+  it('with an islands location, fetches it with the wasm and language and installs it on the module and on every isolated instance', async () => {
+    const log: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      log.push(`fetch ${url}`);
+      return new Response(url.endsWith('.wasm') ? 'wasm-bytes' : url.endsWith('islands.json') ? '[]' : '{"bundle":3}');
+    });
+    vi.spyOn(WebAssembly, 'compileStreaming').mockImplementation(async (source) => { await source; return compiled; });
+    const loaded = await loadBrowserKernel({
+      init: async () => undefined,
+      glue: glue(log),
+      createInstance: async () => glue(log, 'instance'),
+      wasm: '/kernel.wasm',
+      language: '/language.json',
+      islands: '/islands.json',
+    });
+    await loaded.isolate();
+    expect(log).toEqual(['fetch /kernel.wasm', 'fetch /language.json', 'fetch /islands.json', 'install main {"bundle":3}', 'islands main []', 'islands instance []']);
+  });
+
+  it('control: without an islands location nothing more is fetched and no islands are installed', async () => {
+    const log: string[] = [];
+    stubWasm(log);
+    const loaded = await loadBrowserKernel({ init: async () => undefined, glue: glue(log), createInstance: async () => glue(log, 'instance'), wasm: '/k.wasm', language: '/language.json' });
+    await loaded.isolate();
+    expect(log.filter((l) => l.startsWith('fetch') || l.startsWith('islands'))).toEqual(['fetch /k.wasm', 'fetch /language.json']);
   });
 });
