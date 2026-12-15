@@ -41,7 +41,13 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-227`
+- **G-ORBITAL-SHELL-TYPESCRIPT-227** [mechanical] — In the collapsed nav rail (`renderers/web/src/components/core/templates/DashboardLayout.tsx`, the `compact` branch of the nav item), a text badge is pinned to the icon's corner like a count, so a word badge wraps over the icon and hides it. Project Friday's "from 3.1" phase badge on Inbox and Knowledge shows as a text circle with no icon (local release 127, owner, 1440 px). Reproduce: any nav item with `badge: "from 3.1"` under `layoutMode: rail`. Prevention: none (renderer layout). Needs an owner call during the shell freeze: in the rail, show a word badge as a dot with the text in the tooltip, or let `.lolo` declare a badge kind.
+  Severity: low.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-228`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-223** [mechanical] — The browser's `[runtime]` entity row leaves out fields' declared defaults: kflow-path's PathView had no `selectedIds`/`values`/`expandSteps` in the browser, so `array/includes` got null and the page crashed, while goldens (which fill defaults) passed. Workaround in .lolo: INIT sets the lists. Host drift from the kernel. Seen 2026-12-12 (P-078). Prevention: verifier twin (a [runtime] entity's first frame holds every declared default).
   Severity: medium.
