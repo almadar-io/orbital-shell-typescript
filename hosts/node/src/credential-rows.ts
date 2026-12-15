@@ -1,13 +1,12 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { EntityRowSchema, runRowWrite, type EntityRow, type JsonValue } from '@almadar/core';
+import { EntityRowSchema, type EntityRow, type JsonValue } from '@almadar/core';
 import type { CredentialRowsPort } from '@almadar/shell-runtime';
 
 /** Where the credential rows live when no path is named: the file the native host reads (`FileCredentialRows`). */
 const CREDENTIALS_FILE_ENV = 'ALMADAR_CREDENTIALS_FILE';
 export const DEFAULT_CREDENTIALS_FILE = '.almadar/dev-credentials.json';
 
-const CREDENTIAL_ROWS_ENTITY = 'AlmadarIntegrationCredential';
 
 /** `ALMADAR_CREDENTIALS_FILE`, else `.almadar/dev-credentials.json` under the working directory, as the native host resolves it. */
 export function credentialsFilePath(env: Record<string, string | undefined> = process.env, cwd: string = process.cwd()): string {
@@ -90,9 +89,9 @@ export function fileCredentialRows(path: string): CredentialRowsPort {
       })),
     delete: (id) =>
       change((rows) => {
-        const written = runRowWrite(rows, { kind: 'delete', entityType: CREDENTIAL_ROWS_ENTITY, id });
-        const removed = written.outcome.kind === 'deleted';
-        return { rows: written.rows, result: removed, changed: removed };
+        const kept = rows.filter((row) => row.id !== id);
+        const removed = kept.length !== rows.length;
+        return { rows: kept, result: removed, changed: removed };
       }),
   };
 }

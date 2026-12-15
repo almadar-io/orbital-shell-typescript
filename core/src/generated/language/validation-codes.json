@@ -1125,6 +1125,16 @@
     "description": "The program paints a pattern that the renderer of a host its app header targets does not paint, so that host shows a not-supported notice for it"
   },
   {
+    "code": "ORB_HOT_LINE_NO_LOOP",
+    "category": "perf",
+    "description": "A line tagged [hot] has no loop, so the tag does nothing"
+  },
+  {
+    "code": "ORB_HOT_LOOP_NOT_COMPILED",
+    "category": "perf",
+    "description": "A line tagged [hot] has loops and none of them runs compiled"
+  },
+  {
     "code": "ORB_HTTP_EGRESS_ENTRY_INVALID",
     "category": "http",
     "description": "An egress allowlist entry is not of the form scheme://host[:port]"

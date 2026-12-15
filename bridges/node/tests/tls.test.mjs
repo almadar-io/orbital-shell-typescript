@@ -121,6 +121,7 @@ async function run(server, host, event = 'GO') {
 }
 
 const emitted = (response, event) => response.emittedEvents.find((e) => e.event === event)?.payload;
+const answered = (response, event) => emitted(response, event)?.value;
 const pem = () => certPem;
 const connect = (tlsArg) => ['os/tcp-connect', 'localhost', port, tlsArg, routes('CONNECTED')];
 const chain = [
@@ -133,9 +134,9 @@ test('connect, send, recv and close carry plaintext to the program and only ciph
   const server = new Server(schema([connect({ serverName: 'localhost', ca: pem(), alpn: ['http/1.1'] })], chain));
   const host = new RawHost();
   const response = await run(server, host);
-  assert.deepEqual(emitted(response, 'CONNECTED'), { sock: 5, alpn: 'http/1.1' });
-  assert.deepEqual(emitted(response, 'SENT'), { bytes: 4 });
-  assert.equal(Buffer.from(emitted(response, 'GOT').data, 'base64').toString(), 'pong');
+  assert.deepEqual(answered(response, 'CONNECTED'), { sock: 5, alpn: 'http/1.1' });
+  assert.deepEqual(answered(response, 'SENT'), { bytes: 4 });
+  assert.equal(Buffer.from(answered(response, 'GOT').data, 'base64').toString(), 'pong');
   assert.ok(emitted(response, 'CLOSED') !== undefined);
   assert.ok(host.rawSent.every((raw) => !raw.includes('ping')), 'the host never sees the plaintext');
   assert.equal(host.rawSent[0][0], 0x16, 'the first raw bytes are a TLS handshake record');
@@ -176,7 +177,7 @@ test('a parked recv and a send run together, and the kernel finishes the recv fr
   ]));
   const host = new RawHost(true);
   const response = await run(server, host);
-  assert.deepEqual(emitted(response, 'SENT'), { bytes: 4 }, 'the send completed while the recv was parked');
+  assert.deepEqual(answered(response, 'SENT'), { bytes: 4 }, 'the send completed while the recv was parked');
   assert.equal(emitted(response, 'GOT'), undefined, 'a deferring ask fires no route in its own dispatch');
   assert.equal(host.deferred.length, 1);
   const parked = host.deferred[0];

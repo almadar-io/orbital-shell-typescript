@@ -216,7 +216,8 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     runtime.setLiveBroadcastSink((item) => { items.push(item); });
     await mount(runtime, 'Main', 'tab-1');
     await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
-    expect(items).toEqual([expect.objectContaining({ event: 'SAVED', originClientId: 'tab-1', target: 'peers', source: expect.objectContaining({ trait: 'Draft' }) })]);
+    expect(items).toEqual([expect.objectContaining({ event: 'SAVED', originClientId: 'tab-1', source: expect.objectContaining({ trait: 'Draft' }) })]);
+    expect(items[0]).not.toHaveProperty('target');
     expect(items[0]?.dispatch).toBeUndefined();
   });
 
@@ -446,7 +447,8 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       await runtime.processOrbitalEvent('Board', stamped(2));
       await new Promise((resolve) => setTimeout(resolve, 80));
       expect(relayed).toHaveLength(1);
-      expect(relayed[0]).toMatchObject({ event: 'GO', payload: { x: 2 }, originClientId: 'tab-1', target: 'peers' });
+      expect(relayed[0]).toMatchObject({ event: 'GO', payload: { x: 2 }, originClientId: 'tab-1' });
+      expect(relayed[0]).not.toHaveProperty('target');
       await runtime.processOrbitalEvent('Board', { event: 'GO', targetTrait: 'Scoped', clientId: 'tab-1', payload: { x: 3 } });
       await new Promise((resolve) => setTimeout(resolve, 60));
       expect(relayed, 'control: a dispatch with no tick is never relayed').toHaveLength(1);

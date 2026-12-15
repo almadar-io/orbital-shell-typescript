@@ -79,7 +79,7 @@ import type {
   InboundAnswer,
   InboundDelivery,
 } from "@almadar/core";
-import type { ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
+import type { LiveBroadcastItem, ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { dispatchInbound } from "@almadar/shell-runtime";
 import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
@@ -131,28 +131,8 @@ export interface RegisteredOrbital {
 // `EventRequest` — event sent from client to server — is owned by
 // `@almadar/core` (re-exported above).
 
-/**
- * One persist-envelope success emit, handed to the live-broadcast sink
- * (`setLiveBroadcastSink`). Fired only from the `persist` effect's
- * `emit:{success}` envelope (batch and single-op) — never from the generic
- * emit funnel — so transport layers can fan it out to every OTHER
- * connected client without matching on event names.
- */
-export interface LiveBroadcastItem {
-  event: string;
-  payload?: EventPayload;
-  source: BusEventSource;
-  /** `clientId` of the request that produced this emit. */
-  originClientId?: string;
-  /**
-   * `peers`: every OTHER client (persist envelopes, tick relay). `origin`:
-   * only the requesting client, while its request is still running (a
-   * `call-service`'s live `emit.onMessage`).
-   */
-  target: 'peers' | 'origin';
-  /** Set when the item is a dispatch the kernel ran on its own for the tab that asked: that tab folds its response and never runs it again. */
-  dispatch?: KernelLiveDispatch;
-}
+/** One item the kernel pushes live, handed to the live-broadcast sink (`setLiveBroadcastSink`): the kernel's wire type. */
+export type { LiveBroadcastItem };
 
 /**
  * The result of a dispatch the host ran on its own — a follow-on step's `call-service`
@@ -851,7 +831,7 @@ export class OrbitalServerRuntime {
 
   /** One item the kernel made for a response: to the live sinks, and a dispatch it carries also to the host-dispatch sink. */
   private publishKernelItem(item: KernelLiveItem): void {
-    this.publishLiveItem({ ...item, target: item.target ?? 'peers' });
+    this.publishLiveItem(item);
     if (item.dispatch !== undefined) {
       this.hostDispatchSink?.({ orbitalName: item.dispatch.orbitalName, request: item.dispatch.request, response: item.dispatch.response, ...(item.originClientId !== undefined ? { originClientId: item.originClientId } : {}) });
     }
@@ -910,12 +890,8 @@ export class OrbitalServerRuntime {
    * response assembly are the composition's, identical to the stateless
    * path.
    *
-   * Serialization: the whole evaluation runs on ONE runtime-wide async
-   * queue. The composition commits manager state directly (no per-trait
-   * actor queue), so concurrent requests against the long-lived session
-   * manager would otherwise both evaluate from the same held state and
-   * lose a transition. Coarser than the old per-(trait, entityId) actor
-   * queues — a deliberate W4 tradeoff, recorded in the plan doc.
+   * Ordering: the kernel orders every step (its mailboxes and pick rule, EXEC-CONC);
+   * this host keeps no queue of its own.
    *
    * @param onPush - Optional incremental-push callback. Called immediately
    * when an event is emitted or a client effect fires, before the promise

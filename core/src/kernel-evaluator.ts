@@ -18,10 +18,7 @@ import type {
   EvalOutcomeWire,
   EvalTracedWire,
   GuardOutcomeWire,
-  MutationOpWire,
-  MutationVerdictWire,
   RefusalWire,
-  RowBindingWire,
 } from './generated/kernel-wire';
 import { decodeRefusalWire } from './generated/kernel-wire';
 import type { VocabularyPack } from './i18n/index';
@@ -65,9 +62,6 @@ export interface KernelEvaluatorExports {
   localizeMap(lang: string): string;
   localizeOrb(valueJson: string, lang: string): string;
   kvOrderScan(entriesJson: string, prefix: string, limit?: number): string;
-  scopeRows(bindingsJson: string, rowsJson: string, policyJson: string, filterJson: string, entityType: string): string;
-  checkMutationAccess(operation: string, bindingsJson: string, rowJson: string, policyJson: string, entityType: string): string;
-  resolveRowBinding(term: string, bindingsJson: string): string;
   rowActionsShown(actionsJson: string, rowJson: string, bindingsJson: string): string;
   rowActionPayload(actionJson: string, rowJson: string, bindingsJson: string): string;
   rowActionRoute(destinationJson: string, rowJson: string, bindingsJson: string): string;
@@ -170,12 +164,6 @@ export interface KernelEvaluator {
   kvCheckRequest(op: string, args: readonly JsonValue[]): KvCheckWire;
   /** The entries a kv scan returns: under `prefix`, in UTF-8 byte order of the key, cut to `limit`. */
   kvOrderScan(entries: readonly KvEntryWire[], prefix: string, limit: number | null): KvEntryWire[];
-  /** The rows that pass the declared `@read` policy and the call-site filter, under the bindings' viewer. */
-  scopeRows<T extends EntityRow>(bindings: EvalContextWire, rows: readonly T[], policy: SExpr | undefined, filter: SExpr | undefined, entityType: string): T[];
-  /** Whether `row` may undergo `operation` under the declared directive (no directive allows). */
-  checkMutation(operation: MutationOpWire, bindings: EvalContextWire, row: EntityRow, policy: SExpr | undefined, entityType: string): MutationVerdictWire;
-  /** What a `@user`/`@payload`/`@config`/`@now` term folds to for a row predicate. */
-  resolveRowBinding(term: string, bindings: EvalContextWire): RowBindingWire;
   /** Whether each row action is drawn for `row` (its `when`), in order; a failing or non-boolean `when` hides it. */
   rowActionsShown(actions: readonly JsonValue[], row: JsonValue, bindings: RowActionBindingsWire): boolean[];
   /** The event payload `action` sends for `row`: `{ id, row }` plus its declared `payload`, or why it cannot be built. */
@@ -217,8 +205,6 @@ export interface LanguagePackWire {
   package: string;
   definition: VocabularyPack;
 }
-
-const optionalJson = (expr: SExpr | undefined): string => (expr === undefined ? '' : JSON.stringify(expr));
 
 export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEvaluator {
   const evaluateMany = (context: EvalContextWire, expressions: readonly SExpr[]): EvalOutcomeWire[] => {
@@ -282,20 +268,6 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     },
     kvOrderScan(entries, prefix, limit) {
       return JSON.parse(kernel.kvOrderScan(JSON.stringify(entries), prefix, limit ?? undefined)) as KvEntryWire[];
-    },
-    scopeRows<T extends EntityRow>(bindings: EvalContextWire, rows: readonly T[], policy: SExpr | undefined, filter: SExpr | undefined, entityType: string): T[] {
-      if (policy === undefined && filter === undefined) return [...rows];
-      return JSON.parse(
-        kernel.scopeRows(JSON.stringify(bindings), JSON.stringify(rows), optionalJson(policy), optionalJson(filter), entityType),
-      ) as T[];
-    },
-    checkMutation(operation, bindings, row, policy, entityType) {
-      return JSON.parse(
-        kernel.checkMutationAccess(operation, JSON.stringify(bindings), JSON.stringify(row), optionalJson(policy), entityType),
-      ) as MutationVerdictWire;
-    },
-    resolveRowBinding(term, bindings) {
-      return JSON.parse(kernel.resolveRowBinding(term, JSON.stringify(bindings))) as RowBindingWire;
     },
     rowActionsShown(actions, row, bindings) {
       return JSON.parse(kernel.rowActionsShown(JSON.stringify(actions), JSON.stringify(row), JSON.stringify(bindings))) as boolean[];
@@ -418,10 +390,6 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     localizeOrb: (value, lang) => kernel().localizeOrb(value, lang),
     kvCheckRequest: (op, args) => kernel().kvCheckRequest(op, args),
     kvOrderScan: (entries, prefix, limit) => kernel().kvOrderScan(entries, prefix, limit),
-    scopeRows: (bindings, rows, policy, filter, entityType) => kernel().scopeRows(bindings, rows, policy, filter, entityType),
-    checkMutationAccess: (operation, bindings, row, policy, entityType) =>
-      kernel().checkMutationAccess(operation, bindings, row, policy, entityType),
-    resolveRowBinding: (term, bindings) => kernel().resolveRowBinding(term, bindings),
     rowActionsShown: (actions, row, bindings) => kernel().rowActionsShown(actions, row, bindings),
     rowActionPayload: (action, row, bindings) => kernel().rowActionPayload(action, row, bindings),
     rowActionRoute: (destination, row, bindings) => kernel().rowActionRoute(destination, row, bindings),

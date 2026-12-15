@@ -180,7 +180,7 @@ export type DeliveryRecord = { event: string, payload?: EventPayload, source: Bu
  * The payload of this delivery is the payload of the request that carries it: the wire states it once, as the
  * request's, and the receiver reads it back from there ([`Self::resolved`]).
  */
-payloadFromRequest: boolean, };
+payloadFromRequest?: boolean, };
 
 export type DesktopKind = "notify" | "speak" | "brightness" | "volume" | "power";
 
@@ -583,10 +583,6 @@ failed: MountFailure | null, };
 
 export type MountedSeed = { trait: string, event: string, mode: DispatchMode, response: EventResponse, };
 
-export type MutationOpWire = "create" | "update" | "delete";
-
-export type MutationVerdictWire = { allowed: boolean, message?: string, };
-
 export type NavItem = { href: string, label: string, };
 
 export type NavigateOptions = { crumb?: string, replace?: boolean, external?: boolean, };
@@ -607,7 +603,7 @@ export type OsErrorKind = "denied" | "not-found" | "exists" | "invalid" | "io" |
 
 export type OsGrantFinding = { code: OsGrantFindingCode, orbital?: string, call?: string, entry?: string, site: string, grant?: string, app?: boolean, argument?: number, via?: OsGrantVia, bounded?: boolean, };
 
-export type OsGrantFindingCode = "missing" | "unused" | "entry-invalid" | "target-not-static" | "shader-invalid" | "binding-mismatch";
+export type OsGrantFindingCode = "missing" | "unused" | "entry-invalid" | "target-not-static" | "shader-invalid" | "binding-mismatch" | "config-env-ungranted";
 
 export type OsGrantVia = "config" | "config-unresolvable" | "computed-path";
 
@@ -908,8 +904,6 @@ export type ResolvedTheme = { key: string, base: string, mode: "light" | "dark",
 export type RotateCounts = { rotated: number, alreadyCurrent: number, unreadable: number, };
 
 export type RoutedLeg = { orbital: string, leg: EventRequest, };
-
-export type RowBindingWire = { "kind": "value", value: string | number | boolean | null, } | { "kind": "list", values: Array<string | number | boolean | null>, } | { "kind": "unspecialised", detail: string, } | { "kind": "inexpressible", detail: string, };
 
 export type RowCombinator = "all" | "any" | "not";
 
@@ -1445,7 +1439,7 @@ function checkDeliverRefusalKind(v: JsonValue | undefined): boolean {
 }
 
 function checkDeliveryRecord(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && typeof v["payloadFromRequest"] === 'boolean');
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && (v["payloadFromRequest"] === undefined || typeof v["payloadFromRequest"] === 'boolean'));
 }
 
 function checkDesktopKind(v: JsonValue | undefined): boolean {
@@ -1737,7 +1731,7 @@ function checkOsGrantFinding(v: JsonValue | undefined): boolean {
 }
 
 function checkOsGrantFindingCode(v: JsonValue | undefined): boolean {
-  return (v === "missing" || v === "unused" || v === "entry-invalid" || v === "target-not-static" || v === "shader-invalid" || v === "binding-mismatch");
+  return (v === "missing" || v === "unused" || v === "entry-invalid" || v === "target-not-static" || v === "shader-invalid" || v === "binding-mismatch" || v === "config-env-ungranted");
 }
 
 function checkOsGrantVia(v: JsonValue | undefined): boolean {
@@ -2205,7 +2199,7 @@ function buildDeliverRefusalKind(v: JsonValue | undefined, p: string): DeliverRe
 }
 
 function buildDeliveryRecord(v: JsonValue | undefined, p: string): DeliveryRecord {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": r0["source"] === undefined ? {  } : buildBusEventSource(r0["source"], p + '.source'), "payloadFromRequest": r0["payloadFromRequest"] === undefined ? false : bool(r0["payloadFromRequest"], p + '.payloadFromRequest') }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": r0["source"] === undefined ? {  } : buildBusEventSource(r0["source"], p + '.source'), ...(r0["payloadFromRequest"] === undefined || r0["payloadFromRequest"] === null ? {} : { "payloadFromRequest": bool(r0["payloadFromRequest"], p + '.payloadFromRequest') }) }));
 }
 
 function buildDesktopKind(v: JsonValue | undefined, p: string): DesktopKind {
@@ -2497,7 +2491,7 @@ function buildOsGrantFinding(v: JsonValue | undefined, p: string): OsGrantFindin
 }
 
 function buildOsGrantFindingCode(v: JsonValue | undefined, p: string): OsGrantFindingCode {
-  return oneOf(v, p, ["missing", "unused", "entry-invalid", "target-not-static", "shader-invalid", "binding-mismatch"]);
+  return oneOf(v, p, ["missing", "unused", "entry-invalid", "target-not-static", "shader-invalid", "binding-mismatch", "config-env-ungranted"]);
 }
 
 function buildOsGrantVia(v: JsonValue | undefined, p: string): OsGrantVia {

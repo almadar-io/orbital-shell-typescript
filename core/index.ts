@@ -67,16 +67,6 @@ export {
   type RowActionBindingsWire,
   type RowActionOutcomeWire,
 } from './src/kernel-evaluator';
-export {
-  accessDeniedMessage,
-  accessContext,
-  applyRowAccess,
-  checkMutationAccess,
-  rowAccess,
-  type AccessBindings,
-  type MutationOp,
-  type RowAccessBundle,
-} from './src/kernel-row-access';
 export type { KernelMemoryStoreWire, KernelMemoryStoreExports } from './src/kernel-memory-store';
 
 // Export schema diffing & protection functions

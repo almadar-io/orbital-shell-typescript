@@ -966,9 +966,6 @@ export type TypedEffect =
     | PersistEffect
     | CallServiceEffect
     | CancelCallEffect
-    | OAuthAuthorizeEffect
-    | OAuthConnectionStatusEffect
-    | OAuthConnectionForgetEffect
     | RandomBytesEffect
     | CredentialStatusEffect
     | CredentialForgetEffect

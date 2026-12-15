@@ -1142,8 +1142,6 @@ export {
   RowPredicateSchema,
   RowQuerySchema,
   RowQueryPageSchema,
-  rowMatchesPredicate,
-  runRowWrite,
   QueryDeclinedError,
   WriteDeclinedError,
   RowIdPageSchema,

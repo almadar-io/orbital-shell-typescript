@@ -1046,47 +1046,6 @@ pub fn map_listen_payload(mapping_json: String, payload_json: String) -> napi::R
 }
 
 #[napi]
-pub fn scope_rows(
-    bindings_json: String,
-    rows_json: String,
-    policy_json: String,
-    filter_json: String,
-    entity_type: String,
-) -> napi::Result<String> {
-    api::scope_rows(
-        &bindings_json,
-        &rows_json,
-        &policy_json,
-        &filter_json,
-        &entity_type,
-    )
-    .map_err(js)
-}
-
-#[napi]
-pub fn check_mutation_access(
-    operation: String,
-    bindings_json: String,
-    row_json: String,
-    policy_json: String,
-    entity_type: String,
-) -> napi::Result<String> {
-    api::check_mutation_access(
-        &operation,
-        &bindings_json,
-        &row_json,
-        &policy_json,
-        &entity_type,
-    )
-    .map_err(js)
-}
-
-#[napi]
-pub fn resolve_row_binding(term: String, bindings_json: String) -> napi::Result<String> {
-    api::resolve_row_binding(&term, &bindings_json).map_err(js)
-}
-
-#[napi]
 pub fn row_actions_shown(actions_json: String, row_json: String, bindings_json: String) -> napi::Result<String> {
     api::row_actions_shown(&actions_json, &row_json, &bindings_json).map_err(js)
 }

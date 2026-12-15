@@ -1,5 +1,5 @@
 /** The credential rows of a browser host over `chrome.storage`, and the master key it hands the kernel's vault. */
-import { EntityRowSchema, runRowWrite, type EntityRow } from '@almadar/core';
+import { EntityRowSchema, type EntityRow } from '@almadar/core';
 import { CredentialVault, type CredentialRowsPort, type CredentialVaultModule } from '@almadar/shell-web';
 
 /** The slice of `chrome.storage` a browser host keeps its rows in. */
@@ -9,7 +9,6 @@ export interface ChromeStorageArea {
   remove(key: string): Promise<void>;
 }
 
-const CREDENTIAL_ROWS_ENTITY = 'AlmadarIntegrationCredential';
 
 export const CHROME_CREDENTIAL_ROWS_KEY = 'almadar.credentials.rows';
 export const CHROME_CREDENTIAL_MASTER_KEY = 'almadar.credentials.masterKey';
@@ -27,7 +26,7 @@ function gateOf(storage: ChromeStorageArea): { tail: Promise<void> } {
 
 /**
  * The kernel's rows kept as one array under one `chrome.storage` key; reads and writes are applied one after another, so a
- * conditional delete (`runRowWrite`) is atomic against every other rows port over the same area in this context.
+ * delete by id is atomic against every other rows port over the same area in this context.
  * `chrome.storage` has no compare-and-set, so another extension context (a popup, a second worker) is not covered.
  */
 export function chromeCredentialRows(storage: ChromeStorageArea): CredentialRowsPort {
@@ -61,8 +60,8 @@ export function chromeCredentialRows(storage: ChromeStorageArea): CredentialRows
     update: (id, data) => change((rows) => ({ rows: rows.map((row) => (row.id === id ? { ...row, ...data, id } : row)), result: undefined })),
     delete: (id) =>
       change((rows) => {
-        const written = runRowWrite(rows, { kind: 'delete', entityType: CREDENTIAL_ROWS_ENTITY, id });
-        return { rows: written.rows, result: written.outcome.kind === 'deleted' };
+        const kept = rows.filter((row) => row.id !== id);
+        return { rows: kept, result: kept.length !== rows.length };
       }),
   };
 }

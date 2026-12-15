@@ -110,6 +110,7 @@
     "self",
     "background",
     "visible",
+    "hot",
     "store"
   ],
   "categories": [],
@@ -404,6 +405,7 @@
     "headers": "headers",
     "holds": "holds",
     "hosts": "hosts",
+    "hot": "hot",
     "hoverScale": "hoverScale",
     "hoverTranslateX": "hoverTranslateX",
     "hoverTranslateY": "hoverTranslateY",

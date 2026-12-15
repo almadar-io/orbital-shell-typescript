@@ -68,16 +68,16 @@ const boardProgram = `app board [
 
 orbital Board {
   entity Task [persistent: tasks, browser] {
-    @create none "A test board: it signs no one in, so every visitor may add a task."
-    @read none "A test board: it signs no one in, so every visitor reads every task."
+    @create anyone
+    @read true
     id : string!
     title : string = ""
     owner : Person
   }
 
   entity Person [persistent: people, browser] {
-    @create none "A test board: it signs no one in, so every visitor may add a person."
-    @read none "A test board: it signs no one in, so every visitor reads every person."
+    @create anyone
+    @read true
     id : string!
     name : string = ""
   }

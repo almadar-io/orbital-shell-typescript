@@ -16,8 +16,6 @@ import {
   RowWriteOpSchema,
   RowWriteOutcomeSchema,
   WriteCapabilitiesSchema,
-  rowMatchesPredicate,
-  runRowWrite,
 } from '../src/row-query.js';
 
 // Copied from orbital-rust/crates/orbital-core/tests/baked/pushdown/query-cases.json (the shared push-down fixture); keep in sync.
@@ -47,60 +45,6 @@ const WriteFixtureSchema = z.object({
 });
 
 
-describe('rowMatchesPredicate edge cases', () => {
-  const row: EntityRow = { id: 'x', n: 0, s: 'Ab', nil: null, tags: ['a'], d: new Date(5).toISOString() };
-  const m = (p: RowPredicate) => rowMatchesPredicate(row, p);
-  it('empty all is true, empty any is false', () => {
-    expect(m({ kind: 'all', of: [] })).toBe(true);
-    expect(m({ kind: 'any', of: [] })).toBe(false);
-  });
-  it('zero is a value', () => {
-    expect(m({ kind: 'compare', field: 'n', op: '==', value: 0 })).toBe(true);
-    expect(m({ kind: 'isNull', field: 'n', isNull: true })).toBe(false);
-  });
-  it('null and missing behave the same', () => {
-    for (const field of ['nil', 'absent']) {
-      expect(m({ kind: 'isNull', field, isNull: true })).toBe(true);
-      expect(m({ kind: 'compare', field, op: '!=', value: 'v' })).toBe(true);
-      expect(m({ kind: 'compare', field, op: '!=', value: null })).toBe(false);
-      expect(m({ kind: 'compare', field, op: '==', value: null })).toBe(false);
-      expect(m({ kind: 'compare', field, op: '<', value: 1 })).toBe(false);
-      expect(m({ kind: 'not', of: { kind: 'compare', field, op: '>', value: 1 } })).toBe(true);
-    }
-  });
-  it('compares only values of one kind', () => {
-    expect(m({ kind: 'compare', field: 'n', op: '<', value: 'z' })).toBe(false);
-    expect(m({ kind: 'compare', field: 's', op: '>', value: 1 })).toBe(false);
-    expect(m({ kind: 'compare', field: 'd', op: '>=', value: new Date(5).toISOString() })).toBe(true);
-    expect(m({ kind: 'compare', field: 'd', op: '==', value: new Date(5).toISOString() })).toBe(true);
-  });
-  it('member and hasElement need a present value', () => {
-    expect(m({ kind: 'member', field: 's', values: ['Ab'] })).toBe(true);
-    expect(m({ kind: 'member', field: 'nil', values: [null] })).toBe(false);
-    expect(m({ kind: 'hasElement', field: 'tags', value: 'a' })).toBe(true);
-    expect(m({ kind: 'hasElement', field: 's', value: 'A' })).toBe(false);
-  });
-  it('member matches an ISO date by its text and never NaN, a number never a date', () => {
-    const r: EntityRow = { id: 'y', d: new Date(5).toISOString(), nan: Number.NaN, z: -0, n: 5 };
-    expect(rowMatchesPredicate(r, { kind: 'member', field: 'd', values: [new Date(5).toISOString()] })).toBe(true);
-    expect(rowMatchesPredicate(r, { kind: 'member', field: 'd', values: [5] })).toBe(false);
-    expect(rowMatchesPredicate(r, { kind: 'member', field: 'n', values: [new Date(5).toISOString()] })).toBe(false);
-    expect(rowMatchesPredicate(r, { kind: 'member', field: 'nan', values: [Number.NaN] })).toBe(false);
-    expect(rowMatchesPredicate(r, { kind: 'member', field: 'z', values: [0] })).toBe(true);
-  });
-  it('control: member over many values still matches only listed ones', () => {
-    const values = Array.from({ length: 5000 }, (_, i) => `id-${i}`);
-    const p: RowPredicate = { kind: 'member', field: 'id', values };
-    expect(rowMatchesPredicate({ id: 'id-4999' }, p)).toBe(true);
-    expect(rowMatchesPredicate({ id: 'id-5000' }, p)).toBe(false);
-  });
-  it('contains on a non-string field fails', () => {
-    expect(m({ kind: 'contains', field: 'n', text: '0', caseSensitive: true })).toBe(false);
-    expect(m({ kind: 'contains', field: 's', text: 'AB', caseSensitive: false })).toBe(true);
-    expect(m({ kind: 'contains', field: 's', text: 'AB', caseSensitive: true })).toBe(false);
-  });
-});
-
 describe('schemas', () => {
   it('accepts a nested predicate and rejects an unknown kind', () => {
     const ok: RowPredicate = { kind: 'not', of: { kind: 'any', of: [{ kind: 'const', value: true }] } };
@@ -112,23 +56,6 @@ describe('schemas', () => {
     expect(RowQuerySchema.safeParse({ limit: 1.5 }).success).toBe(false);
   });
 });
-
-
-describe('case-insensitive contains folds Unicode', () => {
-  const row: EntityRow = { id: 'x', s: 'Straße ΜΕΛΟΣ' };
-  const contains = (text: string, caseSensitive: boolean) => rowMatchesPredicate(row, { kind: 'contains', field: 's', text, caseSensitive });
-  it('folds ß to ss and final sigma to sigma', () => {
-    expect(contains('STRASSE', false)).toBe(true);
-    expect(contains('μελοσ', false)).toBe(true);
-    expect(contains('μελος', false)).toBe(true);
-  });
-  it('controls: case-sensitive does not fold, and unrelated text still misses', () => {
-    expect(contains('STRASSE', true)).toBe(false);
-    expect(contains('strasse!', false)).toBe(false);
-  });
-});
-
-
 
 
 describe('QueryDeclinedError', () => {
@@ -179,40 +106,6 @@ const writeFixture = WriteFixtureSchema.parse(JSON.parse(readFileSync(join(__dir
 const byId = (rows: readonly EntityRow[]) => [...rows].sort((a, b) => String(a.id).localeCompare(String(b.id)));
 const kindsOnly = (outcomes: RowWriteOutcome[]) => outcomes.map((o) => (o.kind === 'failed' ? { kind: 'failed' } : o));
 
-describe('runRowWrite over the shared single-op write cases', () => {
-  it('reads the recorded cases', () => {
-    expect(writeFixture.cases).toHaveLength(32);
-  });
-  for (const c of writeFixture.cases.filter((x) => x.op !== undefined)) {
-    it(c.name, () => {
-      const result = c.op ? runRowWrite(writeFixture.rows, c.op) : null;
-      expect(result).not.toBeNull();
-      expect(kindsOnly(result === null ? [] : [result.outcome])).toEqual(c.expect.outcomes);
-      expect(byId(result?.rows ?? [])).toEqual(c.expect.rows);
-    });
-  }
-  it('does not mutate its input', () => {
-    const before = JSON.stringify(writeFixture.rows);
-    runRowWrite(writeFixture.rows, { kind: 'delete', entityType: 'Stock', id: 's1' });
-    expect(JSON.stringify(writeFixture.rows)).toBe(before);
-  });
-  it('upsert keeps the existing createdAt and replaces everything else; a new row is stored as given', () => {
-    const stamped: EntityRow[] = [{ id: 'k', title: 'Old', stock: 3, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' }];
-    const replaced = runRowWrite(stamped, { kind: 'upsert', entityType: 'Stock', data: { id: 'k', title: 'New', createdAt: '2030-01-01T00:00:00.000Z' } });
-    expect(replaced.outcome).toEqual({ kind: 'updated', row: { id: 'k', title: 'New', createdAt: '2026-01-01T00:00:00.000Z' } });
-    expect(replaced.rows).toEqual([{ id: 'k', title: 'New', createdAt: '2026-01-01T00:00:00.000Z' }]);
-    const control = runRowWrite(stamped, { kind: 'upsert', entityType: 'Stock', data: { id: 'n', title: 'Fresh', createdAt: '2030-01-01T00:00:00.000Z' } });
-    expect(control.outcome.kind).toBe('created');
-    expect(control.rows).toHaveLength(2);
-  });
-  it('control: an update with no guard carries no before', () => {
-    const r = runRowWrite(writeFixture.rows, { kind: 'update', entityType: 'Stock', id: 's1', data: { stock: 1 } });
-    expect(r.outcome.kind === 'updated' && r.outcome.before === undefined).toBe(true);
-  });
-});
-
-
-
 describe('native rekey contract and unsupported reference writes', () => {
   const rekey = { kind: 'rekey', entityType: 'Task', id: 'a', newId: 'b', guard: { kind: 'const', value: true } };
   const rows: EntityRow[] = [{ id: 'a', title: 'source', createdAt: 'source-time' }, { id: 'b', title: 'destination', createdAt: 'destination-time' }];
@@ -230,16 +123,6 @@ describe('native rekey contract and unsupported reference writes', () => {
     for (const newId of [undefined, '', 12, null, [], {}]) {
       expect(RowWriteOpSchema.safeParse({ ...rekey, newId }).success).toBe(false);
     }
-  });
-
-  it('refuses rekey without implementing collision, lookup or guard semantics', () => {
-    for (const id of ['a', 'missing']) {
-      for (const value of [true, false]) {
-        const op = RowWriteOpSchema.parse({ ...rekey, id, guard: { kind: 'const', value } });
-        expect(runRowWrite(rows, op)).toEqual({ rows, outcome: { kind: 'failed', message: 'rekey is unsupported by this store' } });
-      }
-    }
-    expect(rows).toEqual([{ id: 'a', title: 'source', createdAt: 'source-time' }, { id: 'b', title: 'destination', createdAt: 'destination-time' }]);
   });
 
 });

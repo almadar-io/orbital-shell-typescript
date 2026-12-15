@@ -1540,6 +1540,11 @@
         "name": "term_match",
         "type": "Option<TermMatch>",
         "doc": "`EVENT -> target match @entity.<f> { … }` sugar (Phase 2, pattern- matching doc §1(a)) — mutually exclusive with `guard`/`effects`, which stay `None`/empty when this is `Some` (`parser::trait_::parse_transition` enforces the exclusion; `when` + `match` together is a parse error). Pure L1 sugar: `lower::expand_term_match` turns each arm into one ordinary guarded `Transition` before anything downstream ever sees it."
+      },
+      {
+        "name": "hot",
+        "type": "bool",
+        "doc": "`[hot]`: every loop under this transition must compile to an island (P-039)."
       }
     ]
   },
@@ -1806,6 +1811,11 @@
         "name": "visible",
         "type": "bool",
         "doc": "`[visible]`: a browser tick that pauses while its trait's output is off screen."
+      },
+      {
+        "name": "hot",
+        "type": "bool",
+        "doc": "`[hot]`: every loop under this tick must compile to an island (P-039)."
       },
       {
         "name": "span",
