@@ -66,7 +66,7 @@ export class BlobTable {
       return { [BLOB_MARKER]: id };
     });
     // A part the head holds more than once is written once (G-ORBITAL-CORE-375): read back as one shared object.
-    if (text.includes(`"${DEF_MARKER}"`)) expandDefs(answer);
+    if (holdsMarkerKey(text)) expandDefs(answer);
     return { answer, handed: ids };
   }
 
@@ -116,6 +116,23 @@ export function handedJson(answer: object): string | undefined {
 
 export const DEF_MARKER = '$def';
 
+/** A key a `$def` document would read as the marker (`$def`, or one already escaped: `$$def`, …): a value's own such key is written with one more `$` and read back with one less (G-ORBITAL-CORE-378). */
+function isMarkerKey(key: string): boolean {
+  return /^\$+def$/.test(key);
+}
+
+function escapeKey(key: string): string {
+  return isMarkerKey(key) ? `$${key}` : key;
+}
+
+function unescapeKey(key: string): string {
+  return key.startsWith('$$') && isMarkerKey(key) ? key.slice(1) : key;
+}
+
+function holdsMarkerKey(text: string): boolean {
+  return text.includes(`${DEF_MARKER}"`);
+}
+
 type JsonRecord = { [key: string]: JsonValue };
 
 function isRecord(value: JsonValue): value is JsonRecord {
@@ -156,9 +173,11 @@ function expandDefs(root: JsonValue): void {
     if (!isRecord(node)) return node;
     const def = defOf(node);
     if (def === undefined) {
-      for (const key of Object.keys(node)) {
-        const child = node[key];
-        if (child !== undefined) node[key] = resolve(child);
+      const entries = Object.entries(node);
+      const renamed = entries.some(([key]) => unescapeKey(key) !== key);
+      if (renamed) for (const [key] of entries) delete node[key];
+      for (const [key, child] of entries) {
+        if (child !== undefined) node[renamed ? unescapeKey(key) : key] = resolve(child);
       }
       return node;
     }
@@ -183,7 +202,7 @@ function expandDefs(root: JsonValue): void {
  */
 export function readDefsJson<T = JsonValue>(text: string): T {
   const root = JSON.parse(text);
-  if (text.includes(`"${DEF_MARKER}"`)) expandDefs(root);
+  if (holdsMarkerKey(text)) expandDefs(root);
   return root;
 }
 
@@ -210,6 +229,7 @@ function isEmpty(node: Composite): boolean {
 export function writeDefsJson(value: unknown): string {
   const seen = new Set<Composite>();
   const repeated = new Set<Composite>();
+  let markerKey = false;
   const count = (node: unknown): void => {
     if (!isComposite(node)) return;
     if (seen.has(node)) {
@@ -217,11 +237,12 @@ export function writeDefsJson(value: unknown): string {
       return;
     }
     seen.add(node);
+    if (!Array.isArray(node) && Object.keys(node).some(isMarkerKey)) markerKey = true;
     for (const child of Array.isArray(node) ? node : Object.values(node)) count(child);
   };
   count(value);
   seen.clear();
-  if (repeated.size === 0) return JSON.stringify(value) ?? 'null';
+  if (repeated.size === 0 && !markerKey) return JSON.stringify(value) ?? 'null';
   const ids = new Map<Composite, number>();
   const write = (node: unknown): string => {
     if (!isComposite(node)) return JSON.stringify(node) ?? 'null';
@@ -233,7 +254,7 @@ export function writeDefsJson(value: unknown): string {
     }
     const body = Array.isArray(node)
       ? `[${node.map((item: unknown) => (isWritten(item) ? write(item) : 'null')).join(',')}]`
-      : `{${Object.entries(node).filter(([, child]) => isWritten(child)).map(([key, child]) => `${JSON.stringify(key)}:${write(child)}`).join(',')}}`;
+      : `{${Object.entries(node).filter(([, child]) => isWritten(child)).map(([key, child]) => `${JSON.stringify(escapeKey(key))}:${write(child)}`).join(',')}}`;
     return shared ? `{"${DEF_MARKER}":${ids.get(node)},"value":${body}}` : body;
   };
   return write(value);

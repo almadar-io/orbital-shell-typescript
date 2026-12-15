@@ -182,3 +182,28 @@ describe('writing a value with $def (the program a browser hands its kernel)', (
     expect(writeDefsJson({ a: empty, b: empty })).toBe('{"a":[],"b":[]}');
   });
 });
+
+describe('a value whose own key spells the marker (G-ORBITAL-CORE-378)', () => {
+  it('a record keyed `$def` reads back as itself, with and without a repeat', () => {
+    const lone = { payload: { $def: 3 } };
+    expect(readDefsJson(writeDefsJson(lone))).toEqual(lone);
+    const shared = { $def: 0, value: 'x' };
+    const repeated = { a: shared, b: shared };
+    expect(readDefsJson(writeDefsJson(repeated))).toEqual({ a: shared, b: shared });
+  });
+
+  it('an already escaped key reads back with its own spelling', () => {
+    const value = { $$def: 1, $$$def: 2 };
+    expect(readDefsJson(writeDefsJson(value))).toEqual(value);
+  });
+
+  it('a framed answer head holding the kernel escape reads as the plain key', () => {
+    const { answer } = new BlobTable().readFramed<{ row: { $def: number } }>(framed('{"row":{"$$def":3}}', []));
+    expect(answer).toEqual({ row: { $def: 3 } });
+  });
+
+  it('control: a key that only resembles the marker is written as is', () => {
+    const value = { define: 1, $defs: 2, x$def: 3 };
+    expect(writeDefsJson(value)).toBe(JSON.stringify(value));
+  });
+});
