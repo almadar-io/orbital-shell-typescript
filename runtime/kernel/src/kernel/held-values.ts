@@ -12,6 +12,9 @@ type JsonObject = { [key: string]: JsonValue };
 
 export const HELD_MARKER = '$held';
 
+/** The shortest string a writer hands over by reference (core's `HELD_TEXT_MIN`, in bytes; here in UTF-16 units). */
+export const HELD_TEXT_MIN = 1024;
+
 function isObject(value: JsonValue): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -71,5 +74,58 @@ export class HeldValues {
     const kept = this.values.get(id);
     if (kept === undefined) throw new Error(`kernel wire: held value ${id} was never handed to this host, or was released`);
     return kept;
+  }
+}
+
+/** One write of {@link HeldTextWriter}: its text, and `commit`, called once the reader took it, which answers the ids the reader drops. */
+export interface HeldText {
+  text: string;
+  commit(): number[];
+}
+
+/**
+ * The writing half of held values for a reader the page writes to (a scene canvas): each string of at least
+ * {@link HELD_TEXT_MIN} is written `{ "$held": n, "value": … }` the first time and `{ "$held": n }` after, so a shader every
+ * node names crosses once. A string the latest write did not name is let go.
+ */
+export class HeldTextWriter {
+  private readonly ids = new Map<string, number>();
+  private next = 0;
+
+  /** `value` as `JSON.stringify` writes it, each long string by reference. */
+  write(value: object): HeldText {
+    const named = new Map<string, number>();
+    const wrappers = new WeakSet<object>();
+    let next = this.next;
+    const ids = this.ids;
+    const replacer = function (this: object, _key: string, v: JsonValue): JsonValue {
+      if (typeof v !== 'string' || v.length < HELD_TEXT_MIN || wrappers.has(this)) return v;
+      const id = ids.get(v) ?? named.get(v);
+      if (id !== undefined) {
+        named.set(v, id);
+        return { [HELD_MARKER]: id };
+      }
+      const fresh = next++;
+      named.set(v, fresh);
+      const handed: JsonObject = { [HELD_MARKER]: fresh, value: v };
+      wrappers.add(handed);
+      return handed;
+    };
+    const text = JSON.stringify(value, replacer);
+    return {
+      text,
+      commit: () => {
+        const released: number[] = [];
+        for (const [kept, id] of ids) {
+          if (!named.has(kept)) {
+            ids.delete(kept);
+            released.push(id);
+          }
+        }
+        for (const [s, id] of named) ids.set(s, id);
+        this.next = next;
+        return released;
+      },
+    };
   }
 }

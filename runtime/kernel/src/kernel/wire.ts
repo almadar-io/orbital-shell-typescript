@@ -62,7 +62,10 @@ export interface KernelCanvas3D {
  * instruments, diagrams, a 2D game `canvas`) into a page canvas, with its own layout, clock and input.
  */
 export interface KernelSceneCanvas {
+  /** The render node as text; a long string the page already handed this canvas is named `{ "$held": n }` (EXEC-DIST-16). */
   setScene(nodeJson: string): void;
+  /** The held values the page let go of, a JSON array of ids. */
+  releaseHeld(idsJson: string): void;
   resize(cssWidth: number, cssHeight: number, pixelRatio: number): void;
   setMotion(enabled: boolean): void;
   /** Advances the scene clock to `nowMs` (`performance.now()`) with the page clock `epochMs` (`performance.timeOrigin + now`); true while the page should keep drawing. */
