@@ -91,6 +91,7 @@ border-warning
 border-x
 border-x-0
 bottom-0
+bottom-4
 bottom-6
 break-all
 break-words
@@ -195,6 +196,7 @@ kind
 last:border-b-0
 leading-relaxed
 left-0
+left-4
 lg:flex
 lg:grid-cols-[minmax(0,1fr)_320px]
 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]
@@ -224,6 +226,7 @@ max-w-7xl
 max-w-[400px]
 max-w-[80vw]
 max-w-[85%]
+max-w-[90vw]
 max-w-full
 max-w-lg
 max-w-md
@@ -381,6 +384,7 @@ shadow-elevation-card
 shadow-elevation-popover
 shadow-elevation-sm
 shadow-lg
+shadow-md
 shadow-sm
 shadow-xl
 shared-host
