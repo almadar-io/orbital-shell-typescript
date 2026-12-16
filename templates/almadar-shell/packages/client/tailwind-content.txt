@@ -35,7 +35,6 @@ almadar-std/std-fleet-board
 almadar-std/std-log-discover
 architect
 asks
-aspect-[9/16]
 auto
 avatar
 backdrop-blur
@@ -256,7 +255,6 @@ min-h-[180px]
 min-h-[32rem]
 min-h-[56px]
 min-h-[80vh]
-min-h-full
 min-h-screen
 min-w-0
 min-w-48
