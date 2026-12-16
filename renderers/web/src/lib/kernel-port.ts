@@ -9,6 +9,7 @@ import type { EventRequest } from '@almadar/core';
 import type { ClientIn, ClientOut, FrameIdentity, LazyAnswer, LegAnswer, TrailEntry } from '@almadar/core/kernel-wire';
 import type { LegReply } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
+import { perfEnabled, perfDispatchStages } from '../runtime/ui/perf';
 
 const log = createLogger('almadar:ui:kernel-port');
 
@@ -17,6 +18,7 @@ export interface PortKernel {
   post(messageJson: string): number;
   run(nowMs: number): void;
   take(): string;
+  dispatchStages(): string | undefined;
   answerFramed(ask: number, status: number, bytes: Uint8Array, handedJson?: string): number;
 }
 
@@ -42,6 +44,7 @@ export function trapGuarded(kernel: PortKernel, onTrap: (error: Error) => void):
     post: (messageJson) => guard(() => kernel.post(messageJson)),
     run: (nowMs) => guard(() => kernel.run(nowMs)),
     take: () => guard(() => kernel.take()),
+    dispatchStages: () => guard(() => kernel.dispatchStages()),
     answerFramed: (ask, status, bytes, handedJson) => guard(() => kernel.answerFramed(ask, status, bytes, handedJson)),
   };
 }
@@ -122,7 +125,9 @@ export class PortDriver {
       do {
         this.again = false;
         this.kernel.run(this.host.now());
-        for (const out of this.read(this.kernel.take())) this.handle(out);
+        const outs = this.read(this.kernel.take());
+        if (perfEnabled()) perfDispatchStages(this.kernel.dispatchStages());
+        for (const out of outs) this.handle(out);
         this.hooks.drained();
       } while (this.again);
     } finally {

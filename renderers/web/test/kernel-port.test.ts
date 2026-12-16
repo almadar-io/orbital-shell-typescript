@@ -25,6 +25,9 @@ class ScriptedKernel implements PortKernel {
     this.outbox = [];
     return JSON.stringify(outs);
   }
+  dispatchStages(): string | undefined {
+    return undefined;
+  }
   answerFramed(ask: number, status: number, _bytes: Uint8Array, handedJson?: string): number {
     this.framed.push({ ask, status, handed: handedJson });
     return this.posted.length;

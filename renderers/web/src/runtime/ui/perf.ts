@@ -277,3 +277,22 @@ export const perfStore = {
   subscribe,
   getSnapshot,
 };
+
+/** The kernel's stages of the last dispatch (`Kernel.dispatchStages`): its run, its answer encode and the answer's size. */
+interface DispatchStages {
+  readonly runNs: number;
+  readonly encodeNs: number;
+  readonly bytes: number;
+  /** Reading what the host posted in since the last answer; absent from a direct dispatch. */
+  readonly readNs?: number;
+}
+
+/** Record a dispatch's kernel stages as three aggregates; nothing when perf is off or the kernel has no meter. */
+export function perfDispatchStages(stagesJson: string | undefined): void {
+  if (stagesJson === undefined || !isEnabled()) return;
+  const stages: DispatchStages = JSON.parse(stagesJson);
+  aggregate('kernel.run', stages.runNs / 1e6);
+  aggregate('kernel.encode', stages.encodeNs / 1e6);
+  aggregate('kernel.answerKB', stages.bytes / 1024);
+  if (stages.readNs !== undefined) aggregate('kernel.read', stages.readNs / 1e6);
+}

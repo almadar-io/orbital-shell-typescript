@@ -22,6 +22,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
       return 1;
     },
     run: () => undefined,
+    dispatchStages: () => undefined,
     take: () => {
       if (!ready) return '[]';
       ready = false;

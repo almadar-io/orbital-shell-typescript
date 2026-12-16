@@ -5,6 +5,7 @@ const trapping = (): PortKernel => ({
   post: () => { throw new WebAssembly.RuntimeError('unreachable'); },
   run: () => { throw new Error('recursive use of an object detected'); },
   take: () => '[]',
+  dispatchStages: () => undefined,
   answerFramed: () => 0,
 });
 

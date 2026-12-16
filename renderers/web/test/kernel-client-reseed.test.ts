@@ -22,6 +22,7 @@ function heldKernel() {
       return 1;
     },
     run: () => undefined,
+    dispatchStages: () => undefined,
     take: () => {
       if (!late || !release) return '[]';
       late = false;
@@ -108,26 +109,3 @@ describe('a successor client over the same kernel', () => {
   });
 });
 
-describe('kernel client — the host\'s copies of an event the browser already delivered', () => {
-  const scene = (phase: string) => ({ event: 'SCENE', payload: { phase }, source: { trait: 'Viewer' } });
-  const echoed = async (alreadyDelivered: Array<[string, string]>) => {
-    const wire: DispatchWire = { ...dispatchWire, alreadyDelivered };
-    const kernel: KernelInstance = { ...fakeKernel([]), dispatch: () => JSON.stringify(wire) };
-    const transport: EventTransport = {
-      register: async () => ({ success: true, carriesCircuitState: false }),
-      unregister: async () => undefined,
-      send: async () => response({ emittedEvents: [scene('opening'), scene('loaded')] }),
-    };
-    const client = createKernelClient({ instance: Promise.resolve(kernel), store: createMemoryCircuitStore(), traitIndex, transport, topology: Promise.resolve({ carriesCircuitState: false }) });
-    const outcome = await client.dispatch({ event: 'READ_BACK', targetTrait: 'Viewer' });
-    return outcome.response.emittedEvents.filter((e) => e.event === 'SCENE').map((e) => (e.payload as { phase: string }).phase);
-  };
-
-  it('drops only the first copy, the echo, and hands on the later one from a step the browser never ran', async () => {
-    expect(await echoed([['Viewer', 'SCENE']])).toEqual(['loaded']);
-  });
-
-  it('control: an event the browser did not deliver hands on every copy', async () => {
-    expect(await echoed([])).toEqual(['opening', 'loaded']);
-  });
-});

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { perfGauge, addPerfSummarySink, type PerfSummary } from '../perf';
+import { perfGauge, perfDispatchStages, addPerfSummarySink, type PerfSummary } from '../perf';
 
 describe('perf summary windows', () => {
   beforeEach(() => {
@@ -47,5 +47,24 @@ describe('perf summary windows', () => {
     removeSecond();
     expect(first).toHaveLength(1);
     expect(second).toHaveLength(2);
+  });
+
+  it('P-086: the stages of a port answer land as the run, encode, read and answer-size rows', () => {
+    const windows: PerfSummary[] = [];
+    const remove = addPerfSummarySink((summary) => windows.push(summary));
+    perfDispatchStages(JSON.stringify({ runNs: 2_000_000, encodeNs: 1_000_000, bytes: 2048, readNs: 500_000 }));
+    vi.advanceTimersByTime(5000);
+    remove();
+    const total = (name: string) => windows[0]?.rows.find((row) => row.name === name)?.totalMs;
+    expect([total('kernel.run'), total('kernel.encode'), total('kernel.read'), total('kernel.answerKB')]).toEqual([2, 1, 0.5, 2]);
+  });
+
+  it('control: a kernel without a meter adds no stage rows', () => {
+    const windows: PerfSummary[] = [];
+    const remove = addPerfSummarySink((summary) => windows.push(summary));
+    perfDispatchStages(undefined);
+    vi.advanceTimersByTime(5000);
+    remove();
+    expect(windows).toHaveLength(0);
   });
 });

@@ -44,7 +44,7 @@ describe('sinklessInput', () => {
     keepTrails: () => undefined,
     readLazy: () => Promise.resolve({ kind: 'unreadable', message: 'none' }),
   };
-  const kernel = { post: () => 0, run: () => undefined, take: () => JSON.stringify([{ kind: 'done', input: 0 }]), answerFramed: () => 0 };
+  const kernel = { post: () => 0, run: () => undefined, take: () => JSON.stringify([{ kind: 'done', input: 0 }]), dispatchStages: () => undefined, answerFramed: () => 0 };
 
   it('claims the done of a pause, while a done posted with no sink is still reported unclaimed', () => {
     const unclaimed: string[] = [];

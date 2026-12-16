@@ -16,6 +16,8 @@ export interface KernelInstance {
   run(nowMs: number): void;
   /** Everything the port asks of the host now: a JSON array of `ClientOut`, held values by reference. */
   take(): string;
+  /** The last dispatch's kernel run and answer encode (ns) and answer size (bytes) as JSON; `undefined` without a cost meter. */
+  dispatchStages(): string | undefined;
   /** Answer post `ask` with a framed answer's head (UTF-8) whose blob markers name the ids `handedJson` lists (EXEC-DIST-16b); answers the input number. */
   answerFramed(ask: number, status: number, bytes: Uint8Array, handedJson?: string): number;
   /** Install the GPU answerer: every `gpu/` ask is held in the kernel and answered in ask order, and each outcome's route event reaches `completed` as `HeldGpuCompletion` JSON (`null` when it takes no route), which the host posts as `ClientIn.dispatchHeld`. */
