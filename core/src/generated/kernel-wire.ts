@@ -209,7 +209,11 @@ export type EffectTraceWire = { type: string, args: Array<JsonValue>, status: Ef
 
 export type EmittedEffectWire = { event: string, payload?: JsonValue, };
 
-export type EmittedEvent = { event: string, payload?: EventPayload, source?: BusEventSource, };
+export type EmittedEvent = { event: string, payload?: EventPayload, source?: BusEventSource, 
+/**
+ * `true` when the emitting trait declares this event `-> external` (G-ORBITAL-CORE-290); the declared outputs an agent tool loop may hand its model; the kernel drops no emit.
+ */
+external?: boolean, };
 
 export type EnsuresVerdict = "held" | "broken" | "inconclusive";
 
@@ -1467,7 +1471,7 @@ function checkDispatchWire(v: JsonValue | undefined): boolean {
 }
 
 function checkEmittedEvent(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["source"] === undefined || checkBusEventSource(v["source"])));
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["source"] === undefined || checkBusEventSource(v["source"])) && (v["external"] === undefined || typeof v["external"] === 'boolean'));
 }
 
 function checkEnsuresVerdict(v: JsonValue | undefined): boolean {
@@ -2227,7 +2231,7 @@ function buildDispatchWire(v: JsonValue | undefined, p: string): DispatchWire {
 }
 
 function buildEmittedEvent(v: JsonValue | undefined, p: string): EmittedEvent {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["source"] === undefined || r0["source"] === null ? {} : { "source": buildBusEventSource(r0["source"], p + '.source') }) }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["source"] === undefined || r0["source"] === null ? {} : { "source": buildBusEventSource(r0["source"], p + '.source') }), ...(r0["external"] === undefined || r0["external"] === null ? {} : { "external": bool(r0["external"], p + '.external') }) }));
 }
 
 function buildEnsuresVerdict(v: JsonValue | undefined, p: string): EnsuresVerdict {
