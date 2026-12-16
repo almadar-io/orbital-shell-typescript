@@ -18,10 +18,16 @@ import {
   clearPerf,
   pushPerfEntry,
   perfStore,
+  perfEnabled,
+  addPerfSummarySink,
   type PerfEntry,
+  type PerfSummary,
 } from '../runtime';
 
 export {
+  perfEnabled,
+  addPerfSummarySink,
+  type PerfSummary,
   PERF_NAMESPACE,
   perfStart,
   perfEnd,

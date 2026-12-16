@@ -33,6 +33,7 @@ import type { CircuitSurface } from './circuit-surface';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import { SessionEndedError } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
+import { perfTime, perfTimeAsync } from '../runtime/ui/perf';
 import type { FrameScheduler } from './kernel-frames';
 import { getTraitPresence, presenceGroup } from '../core';
 import type { AppliedWire, AwaitingTrait, ClientEffectByTrait, DispatchMode, DispatchWire, Entered, FoldedNextWire, FoldProgressWire, FrameDelta, Left, MountWire, PageCircuit, TraitSnapshot, TraitSurface } from '@almadar/core/kernel-wire';
@@ -143,10 +144,12 @@ function heldOf(k: KernelInstance): HeldValues {
 
 /** A kernel answer, its held render values (EXEC-DIST-16) read from this kernel's table; released ids go first. */
 function readAnswer<T>(k: KernelInstance, text: string): T {
-  const held = heldOf(k);
-  held.release(k.heldReleased());
-  blobs.release(k.blobsReleased());
-  return held.read<T>(text);
+  return perfTime('kernel.decode', () => {
+    const held = heldOf(k);
+    held.release(k.heldReleased());
+    blobs.release(k.blobsReleased());
+    return held.read<T>(text);
+  }, { bytes: text.length });
 }
 
 function payloadJson(payload: EventPayload | undefined): string | undefined {
@@ -582,7 +585,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       frame: (nowMs) => {
         const presence = getTraitPresence();
         for (const [traitName, group] of visibleGroups) k.setTraitOnScreen(traitName, presence.state(group) !== 'off-screen');
-        const frame = k.frame(nowMs);
+        const frame = perfTime('kernel.frame', () => k.frame(nowMs));
         heldOf(k).release(k.heldReleased());
         return frame;
       },
@@ -600,18 +603,19 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     if (traitName === undefined) throw new Error('dispatch requires request.targetTrait (the seed trait)');
     const k = await ready;
     await scopeTail;
-    if (request.runTick !== undefined) {
-      const response = readAnswer<EventResponse>(k, k.tick(request.runTick.trait, request.runTick.tick, request.entityId));
+    const runTick = request.runTick;
+    if (runTick !== undefined) {
+      const response = readAnswer<EventResponse>(k, perfTime('kernel.tick', () => k.tick(runTick.trait, runTick.tick, request.entityId)));
       publishTrace(k);
       mirror(response);
       store.notify();
-      return { response, mode: parse<DispatchMode>(k.dispatchMode(request.runTick.trait)) };
+      return { response, mode: parse<DispatchMode>(k.dispatchMode(runTick.trait)) };
     }
-    const wire = readAnswer<DispatchWire>(k, request.heldPayload !== undefined
+    const wire = readAnswer<DispatchWire>(k, perfTime('kernel.dispatch', () => request.heldPayload !== undefined
       ? k.dispatchHeld(traitName, request.entityId, request.event, request.heldPayload)
-      : k.dispatch(traitName, request.entityId, request.event, payloadJson(request.payload)));
+      : k.dispatch(traitName, request.entityId, request.event, payloadJson(request.payload))));
     try {
-      return await settleDispatch(k, wire, request, hooks, progress);
+      return await perfTimeAsync('kernel.settle', () => settleDispatch(k, wire, request, hooks, progress));
     } finally {
       endFlight(k, wire.flight);
     }
@@ -826,7 +830,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         endFlight(k, flight);
       }
     },
-    deliverEmit: (emitted: EmittedEvent, hostRan?: EventResponse['transitions']) => deliver(emitted, (k, flight) => foldInOrder(k, flight, { success: true, transitioned: false, states: {}, emittedEvents: [emitted], ...(hostRan !== undefined ? { transitions: hostRan } : {}) }, '[]', undefined)),
+    deliverEmit: (emitted: EmittedEvent, hostRan?: EventResponse['transitions']) => perfTimeAsync('kernel.deliver', () => deliver(emitted, (k, flight) => foldInOrder(k, flight, { success: true, transitioned: false, states: {}, emittedEvents: [emitted], ...(hostRan !== undefined ? { transitions: hostRan } : {}) }, '[]', undefined))),
     deliverToListeners: (emitted: EmittedEvent) => deliver(emitted, (k, flight) => deliverInOrder(k, flight, emitted)),
     deliverOriginEmit: (emitted: EmittedEvent) => deliver(emitted, (k, flight) => deliverOriginInOrder(k, flight, emitted)),
     dispatchMount: async (seeds, hooks?: MountHooks, base?: MountBase): Promise<MountOutcome> => {

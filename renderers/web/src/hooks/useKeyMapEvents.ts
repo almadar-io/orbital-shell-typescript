@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import type { EventKey } from '@almadar/core';
-import { useEventBus } from '../core';
+import { useEventBus } from '../core/hooks/useEventBus';
 import { resolveKeyMapEvent } from '../lib/keyMapEvent';
 
 /**
