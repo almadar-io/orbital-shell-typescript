@@ -26,12 +26,18 @@ const ACCEPTS_OBJECT = new Set(['object', 'node', 'component', 'sexpr', 'icon', 
 type Shape = Exclude<PropTypeMismatch['got'], 'missing'>;
 const STRUCTURE = new Set(['array', 'object']);
 
+/** A kept drawables marker (`{ "$kept": n }`, EXEC-DIST-16) stands for the list a kernel of this module holds. */
+function isKeptMarker(value: object): boolean {
+  const keys = Object.keys(value);
+  return keys.length === 1 && keys[0] === '$kept' && typeof Reflect.get(value, '$kept') === 'number';
+}
+
 function shapeOf<V>(value: V): Shape | null {
   if (typeof value === 'string') return 'string';
   if (typeof value === 'number') return 'number';
   if (typeof value === 'boolean') return 'boolean';
   if (Array.isArray(value)) return 'array';
-  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) return 'object';
+  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) return isKeptMarker(value) ? 'array' : 'object';
   return null;
 }
 

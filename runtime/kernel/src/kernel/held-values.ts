@@ -12,6 +12,11 @@ type JsonObject = { [key: string]: JsonValue };
 
 export const HELD_MARKER = '$held';
 
+/** A scene's drawables a kernel of this page's wasm module kept (`{ "$kept": n }`, EXEC-DIST-16): the scene canvas of the same module reads them by `n` (`setSceneKept`), so they never cross as text. */
+export interface KeptDrawables {
+  readonly $kept: number;
+}
+
 /** The shortest string a writer hands over by reference (core's `HELD_TEXT_MIN`, in bytes; here in UTF-16 units). */
 export const HELD_TEXT_MIN = 1024;
 

@@ -22,6 +22,8 @@ import { perfEnabled, perfGauge, perfTime } from '../../../runtime/ui/perf';
 export interface OrbitalSceneCanvasProps<P extends PatternType> {
     pattern: P;
     config: PatternConfig<P>;
+    /** The drawables a kernel of this canvas's module kept for this scene (`{ "$kept": kept }`, EXEC-DIST-16): `config` is the node without them. */
+    kept?: number;
     className?: string;
     /** The scene's authored size: the surface fills its container's width at this aspect ratio, at most 70vh tall, centered. */
     width: number;
@@ -404,7 +406,7 @@ export const HOLD_MS = 500;
 /** How far a held touch may drift and still count as held, in CSS pixels. */
 export const HOLD_SLOP_PX = 8;
 
-export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
+export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kept, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
     const readyRef = useRef(sceneReady === true);
     readyRef.current = sceneReady === true;
     const [drawnReady, setDrawnReady] = useState(false);
@@ -551,7 +553,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
         const guard = guardRef.current;
         const written = perfTime('canvas.write', () => writerRef.current.write(node));
         if (perfTime('canvas.setScene', () => guard.call(() => {
-            view.setScene(written.text);
+            if (kept !== undefined) view.setSceneKept(written.text, kept);
+            else view.setScene(written.text);
             return true;
         }, setError), { bytes: written.text.length }) === true) {
             if (inputRef.current !== null) inputRef.current.sceneSince = true;
@@ -560,7 +563,7 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
             if (released.length > 0) guard.call(() => view.releaseHeld(JSON.stringify(released)), setError);
         }
         drawRef.current();
-    }, [ready, node]);
+    }, [ready, node, kept]);
 
     useEffect(() => {
         const view = viewRef.current;

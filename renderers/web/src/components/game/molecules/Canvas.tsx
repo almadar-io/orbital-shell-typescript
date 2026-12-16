@@ -35,6 +35,8 @@ import { DrawableRegistryContext, type DrawableRegistrar } from '../../../lib/dr
 import { Canvas2D, type CameraMode as Canvas2DCameraMode, type Projection } from './Canvas2D';
 import type { CanvasLighting, CanvasPost } from '../../../lib/drawable/scene3dTypes';
 import { OrbitalSceneCanvas } from '../../../lib/drawable/orbital/OrbitalSceneCanvas';
+import { keptId } from '../../../lib/drawable/orbital/kept-scenes';
+import type { KeptDrawables } from '@almadar/shell-runtime/kernel/held-values';
 import { OrbitalCanvas3D } from '../../../lib/drawable/orbital/OrbitalCanvas3D';
 import { cameraConfig } from '../../../lib/drawable/orbital/sceneConfig';
 
@@ -49,8 +51,8 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     painter?: CanvasPainter;
     /** Painter: 2D sprite/shape/text raster, or 3D mesh. Default '2d'. */
     mode?: CanvasMode;
-    /** Neutral drawable descriptors — the `draw-*` children. Routed to the host's painter. */
-    drawables?: DrawableNode[];
+    /** Neutral drawable descriptors — the `draw-*` children. Routed to the host's painter. With `painter: orbital` in 2D, a kernel on the canvas's module hands them as `{ "$kept": n }` (EXEC-DIST-16). */
+    drawables?: DrawableNode[] | KeptDrawables;
     /** Text alternative for the scene, rendered as visually hidden text and linked by aria-describedby. */
     description?: string;
     /** Neutral camera pose. Mapped to the underlying host's framing + zoom. */
@@ -202,7 +204,7 @@ export function to2DCamera(mode: Camera['mode'], controls?: boolean): Canvas2DCa
 export function Canvas({
     mode = '2d',
     painter,
-    drawables,
+    drawables: drawablesProp,
     camera,
     projection,
     className,
@@ -266,6 +268,8 @@ export function Canvas({
     description,
     ...rest
 }: CanvasProps): React.JSX.Element {
+    const kept = keptId(drawablesProp);
+    const drawables = Array.isArray(drawablesProp) ? drawablesProp : undefined;
     canvasLog.debug('Canvas render', { mode, drawablesCount: drawables?.length, projection, camera: camera ? JSON.stringify(camera) : undefined });
     const zoom = camera?.zoom;
 
@@ -426,6 +430,7 @@ export function Canvas({
                 <OrbitalSceneCanvas
                     pattern="canvas"
                     config={configOrbital2d}
+                    {...(kept !== undefined ? { kept } : {})}
                     width={worldWidth ?? 800}
                     height={worldHeight ?? 600}
                     className={className}

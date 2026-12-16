@@ -67,4 +67,15 @@ describe('propTypeMismatches', () => {
   it('edge: a loose type (node/icon) accepts any shape it can render', () => {
     expect(propTypeMismatches(schema, { items: [], trigger: ['a', 'b'], icon: { name: 'x' } })).toEqual([]);
   });
+
+  it('a kept drawables marker reads as the list it names (EXEC-DIST-16)', () => {
+    const canvas = { drawables: { types: ['array'] } };
+    expect(propTypeMismatches(canvas, { drawables: { $kept: 3 } })).toEqual([]);
+  });
+
+  it('control: a plain object where only an array is declared is still flagged, a marker with other fields too', () => {
+    const canvas = { drawables: { types: ['array'] } };
+    expect(propTypeMismatches(canvas, { drawables: { id: 'x' } })).toEqual([{ prop: 'drawables', expected: ['array'], got: 'object' }]);
+    expect(propTypeMismatches(canvas, { drawables: { $kept: 3, id: 'x' } })).toEqual([{ prop: 'drawables', expected: ['array'], got: 'object' }]);
+  });
 });

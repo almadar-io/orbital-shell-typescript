@@ -24,6 +24,8 @@ export interface KernelEngineValue {
   canvas3d?: KernelCanvas3DFactory;
   /** Makes an orbital-canvas scene canvas (2D instruments, diagrams) on a page canvas once the module has loaded. */
   sceneCanvas?: KernelSceneCanvasFactory;
+  /** Whether a kernel this engine loads runs on the module its scene canvas is made from, so the canvas reads the kernel's kept drawables (EXEC-DIST-16); an isolated engine's kernels do not. */
+  keepsScenes: boolean;
 }
 
 /** What a host gives an engine beside its loader. */
@@ -39,7 +41,7 @@ export interface KernelEngineHost {
 }
 
 /** The engine whose circuits run on the module `loadModule` resolves; `isolated()` is the same engine on a new instance of it. */
-export function kernelEngine(loadModule: () => Promise<KernelModule>, host: KernelEngineHost = {}): KernelEngineValue {
+export function kernelEngine(loadModule: () => Promise<KernelModule>, host: KernelEngineHost = {}, isolatedModule = false): KernelEngineValue {
   const { scheduleFrame, os, gpu, canvas3d, sceneCanvas } = host;
   let loaded: KernelModule | undefined;
   let gpuHost: KernelGpuHost | undefined;
@@ -55,9 +57,10 @@ export function kernelEngine(loadModule: () => Promise<KernelModule>, host: Kern
     ...(gpu !== undefined ? { gpu: () => (gpuHost ??= gpu(loadedModule())) } : {}),
     ...(canvas3d !== undefined ? { canvas3d: (canvas: HTMLCanvasElement) => ready().then(() => canvas3d(canvas)) } : {}),
     ...(sceneCanvas !== undefined ? { sceneCanvas: (canvas: HTMLCanvasElement) => ready().then(() => sceneCanvas(canvas)) } : {}),
+    keepsScenes: sceneCanvas !== undefined && !isolatedModule,
     isolated: () => {
       let own: Promise<KernelModule> | undefined;
-      return kernelEngine(() => (own ??= ready().then((module) => module.isolate())), host);
+      return kernelEngine(() => (own ??= ready().then((module) => module.isolate())), host, true);
     },
   };
 }

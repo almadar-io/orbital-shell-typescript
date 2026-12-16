@@ -18,6 +18,7 @@ import { OrbitalSceneCanvas } from '../OrbitalSceneCanvas';
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
+    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => void>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
@@ -43,6 +44,7 @@ interface FakeView extends KernelSceneCanvas {
 function fakeView(): FakeView {
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
+        setSceneKept: vi.fn<(frameJson: string, kept: number) => void>(),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
@@ -109,6 +111,7 @@ function counts(view: FakeView): number[] {
 async function mount(view: FakeView, scale: number) {
     install();
     current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+        keepsScenes: false,
         isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
     const ui = (s: number) => (
         <div>
