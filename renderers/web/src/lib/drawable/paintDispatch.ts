@@ -20,7 +20,8 @@ import { applyMeshAnimation, type DrawMeshProps } from '../../components/game/at
 import { paintSpriteLayer, type DrawSpriteLayerProps } from '../../components/game/molecules/DrawSpriteLayer';
 import { paintShapeLayer, type DrawShapeLayerProps } from '../../components/game/molecules/DrawShapeLayer';
 import { paintTextLayer, type DrawTextLayerProps } from '../../components/game/molecules/DrawTextLayer';
-import { expandFxLayer, type DrawFxLayerProps } from '../../components/game/molecules/DrawFxLayer';
+import type { DrawFxLayerProps } from '../../components/game/molecules/DrawFxLayer';
+import { expandFxLayer } from './fx-layer';
 import { createLogger } from '@almadar/logger';
 
 /** Every drawable descriptor. The host's `children` are a `DrawableNode[]`. */

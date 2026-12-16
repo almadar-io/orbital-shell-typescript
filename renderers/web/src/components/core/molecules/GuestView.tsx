@@ -19,7 +19,7 @@ import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useR
 import { createLogger } from '@almadar/logger';
 import { useInRouterContext } from 'react-router-dom';
 import type { EmittedEvent, EventKey, EventPayload, OrbitalSchema, PatternNode, ThemeRef, UISlot } from '@almadar/core';
-import { isEventRequest, isEventResponse } from '@almadar/core/kernel-wire';
+import { decodeEventResponse, isEventRequest, isEventResponse } from '@almadar/core/kernel-wire';
 import { createChannelTransport, type ChannelMessage } from '@almadar/shell-runtime/client/channel-transport';
 import { AskedLoader } from '@almadar/shell-runtime';
 import { blobs, isBlobMarker, type BlobMarker } from '@almadar/shell-runtime/kernel/blobs';
@@ -258,7 +258,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
       const id = Number(answer.leg.slice(prefix.length));
       if (!answer.leg.startsWith(prefix) || !Number.isInteger(id)) continue;
       const response = answer.response !== undefined
-        ? JSON.parse(answer.response)
+        ? decodeEventResponse(JSON.parse(answer.response))
         : { success: false, transitioned: false, states: {}, emittedEvents: [], error: answer.error ?? 'The guest did not answer the leg' };
       listeners.current.forEach((listener) => listener({ almadarChannel: 'reply', id, response }));
       if (legTaken !== undefined) bus.current.emit(`UI:${legTaken}`, { guest, leg: answer.leg });

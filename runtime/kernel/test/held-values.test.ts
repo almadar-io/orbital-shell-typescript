@@ -23,6 +23,16 @@ describe('HeldValues (EXEC-DIST-16)', () => {
     expect(programOf(held.read(render({ $held: 3 })))).toBe((outer as { own: object }).own);
   });
 
+  // P-086 twin of base held_values::tests::p_086_an_identified_node_is_held_on_first_paint_and_named_by_reference_in_a_changed_list.
+  it('reads an identified node named in a changed list as the object of its first paint', () => {
+    const held = new HeldValues();
+    const node = (id: string) => ({ type: 'draw-group', id });
+    const first = programOf(held.read(render({ $held: 0, value: [{ $held: 1, value: node('rasm:in:top') }, { $held: 2, value: node('a') }] }))) as object[];
+    const changed = programOf(held.read(render([{ $held: 1 }, { $held: 3, value: node('b') }]))) as object[];
+    expect(changed).toEqual([node('rasm:in:top'), node('b')]);
+    expect(changed[0]).toBe(first[0]);
+  });
+
   it('drops the ids the kernel released', () => {
     const held = new HeldValues();
     held.read(render({ $held: 0, value: program }));

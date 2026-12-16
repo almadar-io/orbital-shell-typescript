@@ -37,6 +37,10 @@ module.exports = [
           message: "A component paints what the kernel answered; it never drives the kernel engine or host seam (pillar 3).",
         }],
       }],
+      "no-restricted-syntax": ["error", {
+        selector: "CallExpression[callee.object.name='JSON'][callee.property.name='parse'] > CallExpression.arguments[callee.object.callee.name='kernelEvaluator']",
+        message: "Kernel JSON is read in lib/ or core/, beside the type the shell declares for it (P-086 one wire); a component paints the typed value.",
+      }],
     },
   },
 ];
