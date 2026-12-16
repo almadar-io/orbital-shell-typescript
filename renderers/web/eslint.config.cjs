@@ -27,4 +27,16 @@ module.exports = [
       "react-compiler/react-compiler": "off",
     },
   },
+  {
+    // Components paint: the kernel decides, so none reaches its engine, its wire decoding or the host seam (P-084 M18).
+    files: ["src/components/**/*.ts", "src/components/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@almadar/shell-runtime/kernel/engine", "@almadar/shell-runtime/kernel/decode", "@almadar/shell-runtime/kernel/held-values", "@almadar/shell-runtime/kernel/host", "@almadar/shell-runtime/kernel/wire", "**/kernel/engine", "**/runtime/evaluation/*"],
+          message: "A component paints what the kernel answered; it never drives the kernel engine or host seam (pillar 3).",
+        }],
+      }],
+    },
+  },
 ];
