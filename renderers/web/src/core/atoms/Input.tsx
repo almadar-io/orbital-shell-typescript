@@ -7,6 +7,9 @@ import { useTranslate } from "../hooks/useTranslate";
 import { useEventBus } from "../hooks/useEventBus";
 import { useFieldDraft } from "../hooks/useFieldDraft";
 
+/** The surface every form field shares (inputs, and pickers that open a list), so a chosen value reads alike. */
+export const INPUT_FIELD_SURFACE = "border-border bg-card hover:bg-muted text-foreground";
+
 export interface SelectOption {
   value: string;
   label: string;
@@ -146,8 +149,9 @@ export const Input = React.forwardRef<
       isMultiline ? "rounded-field" : "rounded-interactive",
       "border-[length:var(--border-width-thin)] border-border interactive-border",
       isMultiline ? "px-3 py-2 text-sm" : "h-input-md px-3 text-sm",
-      "bg-card hover:bg-muted focus:bg-card",
-      "text-foreground placeholder:text-muted-foreground",
+      INPUT_FIELD_SURFACE,
+      "focus:bg-card",
+      "placeholder:text-muted-foreground",
       "focus:outline-none focus:ring-1 focus:ring-ring focus:border-ring",
       "disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted",
       error

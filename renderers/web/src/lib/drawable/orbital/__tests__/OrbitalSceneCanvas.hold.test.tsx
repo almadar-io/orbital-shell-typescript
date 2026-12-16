@@ -18,7 +18,7 @@ import { OrbitalSceneCanvas, HOLD_MS, HOLD_SLOP_PX } from '../OrbitalSceneCanvas
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
-    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => void>>;
+    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => boolean>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
@@ -48,7 +48,7 @@ function fakeView(): FakeView {
     let revision = 0;
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
-        setSceneKept: vi.fn<(frameJson: string, kept: number) => void>(),
+        setSceneKept: vi.fn<(frameJson: string, kept: number) => boolean>(() => true),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
@@ -221,6 +221,22 @@ describe('OrbitalSceneCanvas kept drawables (EXEC-DIST-16)', () => {
         expect(kept).toBe(7);
         expect(JSON.parse(frame)).toMatchObject({ type: 'canvas', painter: 'orbital' });
         expect(JSON.parse(frame)).not.toHaveProperty('drawables');
+    });
+
+    it('edge: a kept scene the kernel has since painted again is skipped, not an error', async () => {
+        install();
+        const view = fakeView();
+        view.setSceneKept.mockReturnValue(false);
+        current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+            keepsScenes: true,
+            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
+        const { container } = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', painter: 'orbital' }} kept={3} width={400} height={300} />);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(view.setSceneKept).toHaveBeenCalledTimes(1);
+        expect(view.releaseHeld).not.toHaveBeenCalled();
+        expect(container.textContent ?? '').not.toMatch(/not held|error/i);
     });
 
     it('control: a scene with written drawables is painted from its text', async () => {

@@ -167,6 +167,7 @@ export const BusEventSourceSchema: z.ZodType<BusEventSource, object> = z.object(
   originClientId: z.string().optional(),
   pendingKey: z.string().optional(),
   persistSuccess: z.boolean().optional(),
+  persistBefore: z.boolean().optional(),
   instanceKey: z.string().optional(),
 });
 

@@ -565,8 +565,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
         const guard = guardRef.current;
         const written = perfTime('canvas.write', () => writerRef.current.write(node));
         if (perfTime('canvas.setScene', () => guard.call(() => {
-            if (kept !== undefined) view.setSceneKept(written.text, kept);
-            else view.setScene(written.text);
+            if (kept !== undefined) return view.setSceneKept(written.text, kept);
+            view.setScene(written.text);
             return true;
         }, setError), { bytes: written.text.length }) === true) {
             if (inputRef.current !== null) inputRef.current.sceneSince = true;
