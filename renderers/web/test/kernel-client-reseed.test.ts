@@ -50,6 +50,7 @@ function fakeKernel(reseeded: string[]): KernelInstance {
   return {
     dispatch: () => JSON.stringify(dispatchWire),
     installGpu: refuse,
+    keepScenes: refuse,
     dispatchHeld: refuse,
     dropHeldPayload: refuse,
     dispatchMount: () => JSON.stringify(mountWire),

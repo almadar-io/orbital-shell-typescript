@@ -1349,7 +1349,7 @@ export const Form: React.FC<FormProps> = ({
             options={relationOptions}
             isLoading={relationLoading}
             placeholder={field.placeholder || t('form.selectPlaceholder', { label })}
-            searchPlaceholder={t('form.searchPlaceholder', { entity: field.relation?.entity || label })}
+            searchPlaceholder={t('form.searchPlaceholder', { entity: label })}
             clearable={!field.required}
           />
         );

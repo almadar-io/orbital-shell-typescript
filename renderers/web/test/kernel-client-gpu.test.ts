@@ -28,6 +28,7 @@ function fakeKernel(seen: Seen, heldFails = false): KernelInstance {
   return {
     dispatch: (_trait: string, _entity: string | undefined, event: string) => { seen.dispatched.push(event); return JSON.stringify(wire(event)); },
     installGpu: (gpu: KernelGpuHost, completed: (json: string) => void) => { seen.installed.push(gpu); seen.completed.push(completed); },
+    keepScenes: refuse,
     dispatchHeld: (trait: string, entity: string | undefined, event: string, ticket: number) => {
       if (heldFails) throw new Error('no completion payload is held');
       seen.held.push({ trait, entity, event, ticket });

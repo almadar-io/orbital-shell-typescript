@@ -23,6 +23,7 @@ import { Box } from '../../../core';
 import { Icon } from '../../../core';
 import { HStack, VStack } from '../../../core';
 import { Input } from '../../../core';
+import { INPUT_FIELD_SURFACE } from '../../../core/atoms/Input';
 import { Button } from '../../../core';
 import { Spinner } from '../../../core';
 import { Typography } from '../../../core';
@@ -261,11 +262,12 @@ export const RelationSelect: React.FC<RelationSelectProps> = ({
       {/* Trigger button */}
       <Button
         type="button"
-        variant="secondary"
+        variant="ghost"
         onClick={handleToggle}
         disabled={disabled}
         className={cn(
-          "w-full justify-between font-normal",
+          "w-full justify-between font-normal h-input-md px-3 rounded-interactive border-[length:var(--border-width-thin)]",
+          INPUT_FIELD_SURFACE,
           error && "border-error/50 focus:border-error focus:ring-error",
           isOpen && "ring-2 ring-primary border-primary",
           showClear && "pe-12",

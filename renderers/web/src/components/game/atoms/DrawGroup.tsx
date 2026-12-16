@@ -25,7 +25,7 @@ export interface DrawGroupProps extends DrawableBase {
     type: 'draw-group';
     /** Logical scene position; the projector maps it to pixels / world. */
     position: ScenePos;
-    /** The frame origin (a key of the canvas `origins`) this top-level drawable is drawn in: it is placed as if inside a group at that origin's resolved position, and a press on it reports the origin's offset (originX, originY). */
+    /** The frame origin (a key of the canvas `origins`) this top-level drawable is drawn in: it is placed as if inside a group at that origin's resolved position and scale, and a press on it reports the origin's offset and scale (originX, originY, originScale). */
     origin?: string;
     /** Uniform scale applied to the whole group. */
     scale?: number;

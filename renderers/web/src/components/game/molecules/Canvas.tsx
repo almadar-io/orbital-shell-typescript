@@ -148,8 +148,8 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     themeLayer?: { palette?: Record<string, string>; fonts?: Record<string, { family: string; file: string; generic: string }> };
     /** Sizes of every `draw-text` with `measure: true`, sent after a paint in which any of them changed (orbital painter). */
     measureEvent?: EventEmit<{ items: { id: string; width: number; height: number; lines: number }[] }>;
-    /** Frame origins by id: a drawable that names one is drawn in its space (orbital painter). */
-    origins?: Record<string, { x: number; y: number; origin?: string }>;
+    /** Frame origins by id: a drawable that names one is drawn in its space, at its `scale` (1 when absent) (orbital painter). */
+    origins?: Record<string, { x: number; y: number; scale?: number; origin?: string }>;
     /** Every frame origin resolved to its page offset, sent once and whenever one changes (orbital painter). */
     originsEvent?: EventEmit<{ offsets: Record<string, { x: number; y: number }> }>;
     /** The canvas's size in CSS pixels, sent once it is known and again whenever it changes. */

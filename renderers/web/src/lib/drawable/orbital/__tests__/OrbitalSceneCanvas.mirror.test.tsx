@@ -14,7 +14,7 @@ import { OrbitalSceneCanvas } from '../OrbitalSceneCanvas';
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
-    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => void>>;
+    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => boolean>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
@@ -40,7 +40,7 @@ interface FakeView extends KernelSceneCanvas {
 function fakeView(): FakeView {
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
-        setSceneKept: vi.fn<(frameJson: string, kept: number) => void>(),
+        setSceneKept: vi.fn<(frameJson: string, kept: number) => boolean>(() => true),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
