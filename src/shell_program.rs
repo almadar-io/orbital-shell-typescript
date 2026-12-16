@@ -125,7 +125,7 @@ impl ShellProgram for TypeScriptProgram {
     fn generate(&self, request: &GenerateRequest, output: &Path) -> Result<GenerateResponse, ShellFailure> {
         language_ready(orbital_core_eval::language_loader::preflight)?;
         served_ready(request)?;
-        let backend = backend(request)?;
+        let backend = backend(request, true)?;
         let generated = write_project(&request.module, output, &express_shell(), &backend, &request.write)?;
         let failed = |what: &str, e: std::io::Error| ShellFailure::new(CODE_GENERATE_FAILED, format!("{what}: {e}"));
         if let Some(source) = &request.source_path {
@@ -150,7 +150,7 @@ impl ShellProgram for TypeScriptProgram {
     fn emit(&self, request: &GenerateRequest) -> Result<orbital_core_base::generate::GeneratedOutput, ShellFailure> {
         use orbital_core_base::generate::Backend as _;
         language_ready(orbital_core_eval::language_loader::preflight)?;
-        Ok(backend(request)?.generate(&request.module))
+        Ok(backend(request, false)?.generate(&request.module))
     }
 }
 
@@ -170,8 +170,9 @@ fn served_ready(request: &GenerateRequest) -> Result<(), ShellFailure> {
     Ok(())
 }
 
-/// The backend `request`'s options describe.
-fn backend(request: &GenerateRequest) -> Result<TypeScriptBackend, ShellFailure> {
+/// The backend `request`'s options describe. A sheet is required when `writes_client` (a generate that writes the client);
+/// an emit, which only prints sources, reads one when sent and otherwise writes no client runtime files.
+fn backend(request: &GenerateRequest, writes_client: bool) -> Result<TypeScriptBackend, ShellFailure> {
     let dev_logs = match string_option(request, DEV_LOGS)?.unwrap_or("false") {
         "true" => true,
         "false" => false,
@@ -197,7 +198,7 @@ fn backend(request: &GenerateRequest) -> Result<TypeScriptBackend, ShellFailure>
         }
     }
     let sheet_given = request.options.contains_key(orbital_core_base::theme::THEME_SHEET_OPTION);
-    let theme_sheet = if sheet_given || request.write.mode != orbital_core_base::generate::ShellMode::Server {
+    let theme_sheet = if sheet_given || (writes_client && request.write.mode != orbital_core_base::generate::ShellMode::Server) {
         Some(orbital_core_base::theme::ThemeSheet::from_options(&request.options).map_err(|e| ShellFailure::new(CODE_BAD_REQUEST, e))?)
     } else {
         None
@@ -292,22 +293,31 @@ mod tests {
         let mut request = request_with(&[]);
         request.options.remove(orbital_core_base::theme::THEME_SHEET_OPTION);
         request.write.mode = orbital_core_base::generate::ShellMode::Full;
-        let refused = backend(&request).err().map(|e| e.message).unwrap_or_default();
+        let refused = backend(&request, true).err().map(|e| e.message).unwrap_or_default();
         assert!(refused.contains("themeSheet"), "{refused}");
         request.write.mode = orbital_core_base::generate::ShellMode::Server;
-        assert!(backend(&request).expect("a server writes no client").theme_sheet.is_none());
-        assert!(backend(&request_with(&[])).expect("a sheet is read").theme_sheet.is_some(), "control: a carried sheet is read");
+        assert!(backend(&request, true).expect("a server writes no client").theme_sheet.is_none());
+        assert!(backend(&request_with(&[]), true).expect("a sheet is read").theme_sheet.is_some(), "control: a carried sheet is read");
+    }
+
+    #[test]
+    fn an_emit_without_a_themes_sheet_prints_and_writes_no_client() {
+        let mut request = request_with(&[]);
+        request.options.remove(orbital_core_base::theme::THEME_SHEET_OPTION);
+        request.write.mode = orbital_core_base::generate::ShellMode::Full;
+        assert!(backend(&request, false).expect("an emit needs no sheet").theme_sheet.is_none());
+        assert!(backend(&request, true).is_err(), "control: a client-writing generate still needs one");
     }
 
     #[test]
     fn a_none_backend_url_is_a_client_with_no_server() {
-        assert!(!backend(&request_with(&[(BACKEND_URL, NO_SERVER)])).expect("backend").server);
+        assert!(!backend(&request_with(&[(BACKEND_URL, NO_SERVER)]), true).expect("backend").server);
     }
 
     #[test]
     fn control_a_url_or_no_backend_url_has_a_server() {
-        assert!(backend(&request_with(&[(BACKEND_URL, "https://api.example")])).expect("backend").server);
-        assert!(backend(&request_with(&[])).expect("backend").server);
+        assert!(backend(&request_with(&[(BACKEND_URL, "https://api.example")]), true).expect("backend").server);
+        assert!(backend(&request_with(&[]), true).expect("backend").server);
     }
 
     #[test]
@@ -319,11 +329,11 @@ mod tests {
 
     #[test]
     fn the_retired_generated_host_and_an_unknown_one_are_refused_and_a_kernel_is_served() {
-        let code = |options: &[(&str, &str)]| backend(&request_with(options)).err().map(|e| e.code);
+        let code = |options: &[(&str, &str)]| backend(&request_with(options), true).err().map(|e| e.code);
         assert_eq!(code(&[(HOST, "generated")]), Some(CODE_BAD_REQUEST.to_string()));
         assert_eq!(code(&[(HOST, "wasm")]), Some(CODE_BAD_REQUEST.to_string()));
-        assert!(backend(&request_with(&[(HOST, "kernel")])).is_ok());
-        assert!(backend(&request_with(&[])).is_ok());
+        assert!(backend(&request_with(&[(HOST, "kernel")]), true).is_ok());
+        assert!(backend(&request_with(&[]), true).is_ok());
     }
 
     #[test]
@@ -419,7 +429,7 @@ mod tests {
     fn projection_outputs(option: Option<&str>) -> (String, String) {
         use orbital_core_base::ir::OirType;
         let options = option.map(|value| vec![("typeProjection", value)]).unwrap_or_default();
-        let backend = backend(&request_with(&options)).expect("declared projection option");
+        let backend = backend(&request_with(&options), true).expect("declared projection option");
         let types = std::collections::BTreeMap::from([
             ("Dates".to_string(), OirType::map(OirType::String, OirType::array(OirType::Date))),
             ("Fixed".to_string(), OirType::String),
@@ -451,14 +461,14 @@ mod tests {
         for name in ["Bad-Name.Row", "Contract..Row", "class.Row", "Contract.default"] {
             let mut request = request_with(&[]);
             request.module.named_types.insert(name.to_string(), orbital_core_base::ir::OirType::String);
-            let error = backend(&request).err().expect("invalid namespace/type identifier refuses");
+            let error = backend(&request, true).err().expect("invalid namespace/type identifier refuses");
             assert_eq!(error.code, CODE_BAD_REQUEST);
             assert!(error.message.contains(name), "{}", error.message);
         }
         for name in ["Contract.Row", "Second.Contract.Row", "FieldValue"] {
             let mut request = request_with(&[]);
             request.module.named_types.insert(name.to_string(), orbital_core_base::ir::OirType::String);
-            assert!(backend(&request).is_ok(), "{name}");
+            assert!(backend(&request, true).is_ok(), "{name}");
         }
     }
 
@@ -468,7 +478,7 @@ mod tests {
             let mut request = request_with(&[]);
             request.module.named_types.insert("Contract.Row".to_string(), orbital_core_base::ir::OirType::String);
             request.module.named_types.insert(name.to_string(), orbital_core_base::ir::OirType::String);
-            let error = backend(&request).err().expect("generated module binding collision refuses");
+            let error = backend(&request, true).err().expect("generated module binding collision refuses");
             assert_eq!(error.code, CODE_BAD_REQUEST);
             assert!(error.message.contains(name), "{}", error.message);
         }
@@ -476,7 +486,7 @@ mod tests {
 
     #[test]
     fn type_projection_rejects_undeclared_option_values() {
-        let error = backend(&request_with(&[("typeProjection", "anything")])).err().expect("invalid projection refuses");
+        let error = backend(&request_with(&[("typeProjection", "anything")]), true).err().expect("invalid projection refuses");
         assert_eq!(error.code, CODE_BAD_REQUEST);
     }
 
