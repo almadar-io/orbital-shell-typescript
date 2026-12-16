@@ -16,6 +16,7 @@ const render = (trait: string): EventResponse => ({
 function fakeKernel(outs: unknown[]): KernelInstance {
   let ready = false;
   return {
+    keepScenes: () => undefined,
     post: (message) => {
       if (message.includes('"dispatch"')) ready = true;
       return 1;

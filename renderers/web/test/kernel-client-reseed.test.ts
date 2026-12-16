@@ -16,6 +16,7 @@ function heldKernel() {
   let late = false;
   let release = false;
   const kernel: KernelInstance = {
+    keepScenes: () => undefined,
     post: (message) => {
       if (message.includes('"dispatch"')) late = true;
       return 1;

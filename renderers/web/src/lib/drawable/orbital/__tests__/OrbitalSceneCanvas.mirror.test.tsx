@@ -14,6 +14,7 @@ import { OrbitalSceneCanvas } from '../OrbitalSceneCanvas';
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
+    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => void>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
@@ -43,6 +44,7 @@ function fakeView(): FakeView {
     let revision = 0;
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
+        setSceneKept: vi.fn<(frameJson: string, kept: number) => void>(),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
@@ -124,6 +126,7 @@ async function mountWith(nodes: Node[]) {
     const view = fakeView();
     view.semanticTree.mockImplementation(() => tree(nodes));
     current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+        keepsScenes: false,
         isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
     const result = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', unitScale: 1 }} width={400} height={300} />);
     await act(async () => {
@@ -263,6 +266,7 @@ async function mountMoving(first: Node[]) {
     view.frame.mockImplementation(() => true);
     view.semanticTree.mockImplementation(() => tree(nodes));
     current = { loadModule: () => Promise.reject(new Error("no module in this test")),
+        keepsScenes: false,
         isolated: () => { throw new Error("no isolated engine in this test"); }, sceneCanvas: () => Promise.resolve(view) };
     const result = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: "canvas", mode: "2d", unitScale: 1 }} width={400} height={300} />);
     await act(async () => {
@@ -384,7 +388,7 @@ describe("G-CROSS-684 the tree is read again only when the canvas says it change
         const view = fakeView();
         view.semanticRevision.mockImplementation(() => 7);
         current = { loadModule: () => Promise.reject(new Error('no module in this test')),
-            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
+            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view), keepsScenes: false };
         render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', unitScale: 1 }} width={400} height={300} />);
         await act(async () => {
             await Promise.resolve();
@@ -399,7 +403,7 @@ describe("G-CROSS-685 a pointer carries the device it came from", () => {
         install();
         const view = fakeView();
         current = { loadModule: () => Promise.reject(new Error('no module in this test')),
-            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
+            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view), keepsScenes: false };
         const { container } = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', unitScale: 1 }} width={400} height={300} />);
         await act(async () => {
             await Promise.resolve();

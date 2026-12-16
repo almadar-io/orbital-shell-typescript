@@ -49,7 +49,11 @@ export {
   clearPerf,
   pushPerfEntry,
   perfStore,
+  perfEnabled,
+  addPerfSummarySink,
   type PerfEntry,
+  type PerfSummary,
+  type PerfSummaryRow,
   type PerfDetail,
   type PerfDetailValue,
 } from './perf';

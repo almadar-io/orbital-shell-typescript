@@ -709,16 +709,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   className="shrink-0 min-h-[44px] min-w-[44px]"
                 />
               )}
-              {/* Without the built-in search, the header slot (an app's own search box) takes the free width. */}
-              {!searchEnabled && (
+              {/* Without the built-in search, the header slot (an app's own search box) takes the free width; on a phone it gets its own row below. */}
+              {!searchEnabled && !isMobile && (
                 <Box
                   data-dashboard-header-slot
-                  className={cn(
-                    "flex-1 min-w-0 overflow-hidden flex items-center gap-2",
-                    isMobile
-                      ? "justify-end"
-                      : "[&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0",
-                  )}
+                  className="flex-1 min-w-0 overflow-hidden flex items-center gap-2 [&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0"
                 >
                   {headerActions}
                 </Box>
@@ -869,6 +864,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 )}
               </HStack>
             </HStack>
+            {!searchEnabled && isMobile && headerActions && (
+              <Box
+                data-dashboard-header-slot
+                className="px-3 pb-2 min-w-0 overflow-hidden flex items-center justify-end gap-2"
+              >
+                {headerActions}
+              </Box>
+            )}
           </Box>
         )}
 

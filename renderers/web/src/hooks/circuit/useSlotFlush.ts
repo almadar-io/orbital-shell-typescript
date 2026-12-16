@@ -24,6 +24,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import type { ClientEffectByTrait, EventPayload, PatternNode } from '@almadar/core';
 import { paintsInTraitFrame } from '../../lib/slot-definitions';
 import { createLogger } from '@almadar/logger';
+import { perfStart, perfEnd } from '../../runtime/ui/perf';
 import { convertFnFormLambdasInProps } from '../../lib/fn-form-lambda';
 import type { SlotPatternEntry, SlotSource } from '../../types/slot-types';
 import type { useUISlots, SlotProps } from '../../providers/UISlotContext';
@@ -141,6 +142,7 @@ export function useSlotFlush(
   ): void => {
     const slots = uiSlotsRef.current;
     const embedded = embeddedTraitsRef.current;
+    const applyStart = perfStart('react.applyEffects');
     for (const { effect, traitName, event, fromState, repaint } of clientEffectsByTrait ?? []) {
       if (traitName !== undefined && activeTraits !== undefined && !activeTraits.has(traitName)) {
         flushLog.debug('apply:off-page', { trait: traitName, kind: effect[0] });
@@ -156,7 +158,9 @@ export function useSlotFlush(
         const propsValue: SlotProps | string = bareTraitRef !== undefined
           ? bareTraitRef
           : { ...(unwrapped ?? {}) };
+        const convertStart = perfStart('react.convertProps');
         const props = convertFnFormLambdasInProps(propsValue, typeof patternType === "string" ? patternType : undefined);
+        perfEnd('react.convertProps', convertStart);
         if (pattern === null) {
           slots.clearBySource(slot as Parameters<typeof slots.clearBySource>[0], sourceTrait);
         } else if (isEmbedded) {
@@ -180,6 +184,7 @@ export function useSlotFlush(
         void answerHostAsk(op, args, completion, returnHostAskRef.current, traceSourceRef.current, reportRef.current).catch((error: Error) => flushLog.error('host-ask return failed', { op, error: error.message }));
       }
     }
+    perfEnd('react.applyEffects', applyStart, { effects: clientEffectsByTrait?.length ?? 0 });
   }, []);
 
   // The handle object must be identity-stable: `useTraitStateMachine`'s

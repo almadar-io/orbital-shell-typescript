@@ -41,6 +41,8 @@ export interface KernelInstance {
   getState(traitName: string, entityId?: string): string;
   /** The page's locale `i18n/t` paints in when a dispatch names none; the program carries its own messages. */
   setViewerLocale(locale: string | undefined): void;
+  /** The `render-ui`s whose drawables this page's scene canvas reads in this module, a JSON array of `{ type, props }`: their drawables cross as `{ "$kept": n }` (EXEC-DIST-16). */
+  keepScenes(keepJson: string): void;
   /** Carry each hop's `@entity` before and after it on the dispatch's transitions, for a verifier (EXEC-STEP-10). */
   setRecordEntityAfter(record: boolean): void;
   /** Carry each executed hop's effects on the dispatch's transitions, for a verifier or debugger; off by default (P-049). */

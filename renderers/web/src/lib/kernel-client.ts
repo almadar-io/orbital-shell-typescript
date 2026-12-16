@@ -23,6 +23,7 @@ import type { CircuitSurface } from './circuit-surface';
 import { pagePresence, TransportStatusError, type PushPresence } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
 import { pageClock, type KernelClock } from './kernel-frames';
+import { perfTime } from '../runtime/ui/perf';
 import { getTraitPresence, presenceGroup } from '../core';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { KernelInstance } from './kernel-wire';
@@ -240,10 +241,12 @@ function heldOf(k: KernelInstance): HeldValues {
 
 /** A kernel answer, its held render values (EXEC-DIST-16) read from this kernel's table; released ids go first. */
 function readAnswer<T>(k: KernelInstance, text: string): T {
-  const held = heldOf(k);
-  held.release(k.heldReleased());
-  blobs.release(k.blobsReleased());
-  return held.read<T>(text);
+  return perfTime('kernel.decode', () => {
+    const held = heldOf(k);
+    held.release(k.heldReleased());
+    blobs.release(k.blobsReleased());
+    return held.read<T>(text);
+  }, { bytes: text.length });
 }
 
 /** The completion route a kernel keeps on its Rust side: it reaches `deliver` weakly, since a strong route would be a

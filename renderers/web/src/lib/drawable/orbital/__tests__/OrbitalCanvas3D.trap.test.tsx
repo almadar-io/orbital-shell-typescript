@@ -86,6 +86,7 @@ function counts(view: FakeView): number[] {
 async function mount(view: FakeView, scale: number) {
     install();
     current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+        keepsScenes: false,
         isolated: () => { throw new Error('no isolated engine in this test'); }, canvas3d: () => Promise.resolve(view) };
     const ui = (s: number) => (
         <div>

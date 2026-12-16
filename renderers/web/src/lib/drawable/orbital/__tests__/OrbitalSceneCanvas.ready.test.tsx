@@ -18,6 +18,7 @@ import { OrbitalSceneCanvas } from '../OrbitalSceneCanvas';
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
+    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => void>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
@@ -47,6 +48,7 @@ function fakeView(): FakeView {
     let revision = 0;
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
+        setSceneKept: vi.fn<(frameJson: string, kept: number) => void>(),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
@@ -114,6 +116,7 @@ async function mount(ready: boolean | undefined, frameCount: number) {
     const view = fakeView();
     view.semanticTree.mockImplementation(() => HEADING);
     current = { loadModule: () => Promise.reject(new Error("no module in this test")),
+        keepsScenes: false,
         isolated: () => { throw new Error("no isolated engine in this test"); }, sceneCanvas: () => Promise.resolve(view) };
     const result = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: "canvas", mode: "2d", unitScale: 1 }} width={400} height={300} {...(ready !== undefined ? { ready } : {})} />);
     await act(async () => {

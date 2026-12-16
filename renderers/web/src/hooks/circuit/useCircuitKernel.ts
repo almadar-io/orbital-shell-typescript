@@ -39,6 +39,7 @@ import { writeDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { TransitionObserver } from '@almadar/shell-runtime/client/trait-types';
 import { createLocalStoreTransport, createResidenceTransport, localStorePersistence, nativeMemoryPersistence, openLocalKernel } from '../../runtime';
 import type { SchemaMetadata } from '@almadar/core';
+import { KEPT_SCENES } from '../../lib/drawable/orbital/kept-scenes';
 import type { PageCircuit } from '@almadar/core/kernel-wire';
 import { memoryTraitDefinitions, NO_CIRCUIT, programFacts, resolveCircuit, type CircuitSurface, type ProgramFacts, type ResolvedCircuit } from '../../lib/circuit-surface';
 import type { OrbitalSchema, PersistenceAdapter } from '@almadar/core';
@@ -188,6 +189,7 @@ export function useCircuitKernel(
   const orbitals = useContentStable(options.orbitals);
   if (options.engine === null) throw new KernelLoaderMissingError();
   const loadModule = options.engine.loadModule;
+  const keepsScenes = options.engine.keepsScenes;
   const orbitalName = orbitals[0]?.name ?? '';
   const metadata = options.metadata;
   const stamp = options.stamp;
@@ -203,6 +205,7 @@ export function useCircuitKernel(
     const program = (): string => writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) });
     const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
       const kernel = openKernel(mod, program(), getTabClientId());
+      if (keepsScenes) kernel.keepScenes(KEPT_SCENES);
       // A verifier judges each hop's `@ensures` on the entity before and after it; the kernel records them only then.
       if (verifierAttached()) {
         kernel.setRecordEntityAfter(true);
@@ -215,7 +218,7 @@ export function useCircuitKernel(
     // A failure surfaces on the first dispatch that awaits it; a circuit with nothing to run never does.
     instance.catch((err) => log.error('kernel-load-failed', { error: String(err) }));
     return instance;
-  }, [loadModule, orbitalName, orbitals, metadata, stamp, generation]);
+  }, [loadModule, keepsScenes, orbitalName, orbitals, metadata, stamp, generation]);
 
   // The kernel's answer for the page, asked of the one instance: the traits it mounts and what it holds of each.
   const [answered, setAnswered] = useState<{ instance: Promise<KernelInstance>; page: string | undefined; route: string | undefined; state: { status: 'ready'; resolved: ResolvedCircuit } | { status: 'failed'; error: Error } } | undefined>(undefined);

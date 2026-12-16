@@ -10,6 +10,7 @@ import type { A11yProps, EventKey, EventPayload, ClassString } from "@almadar/co
 import { cn } from "../lib/cn";
 import { useEventBus } from "../hooks/useEventBus";
 import { domPassthrough } from "../lib/domPassthrough";
+import { useKeyMapEvents } from "../../hooks/useKeyMapEvents";
 
 export type StackDirection = "horizontal" | "vertical";
 export type StackGap = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
@@ -65,6 +66,12 @@ export interface StackProps extends Omit<React.AriaAttributes, keyof A11yProps>,
   actionPayload?: EventPayload;
   /** When true, horizontal stacks flip to vertical below the md breakpoint (768px) */
   responsive?: boolean;
+  /**
+   * Maps a keydown `e.code` — optionally prefixed `Mod+`, `Shift+`, `Alt+` — to a semantic event emitted as `UI:{event}`.
+   * Window-scoped while the stack is mounted; keystrokes inside inputs never route.
+   * @kind event-map
+   */
+  keyMap?: Record<string, EventKey>;
 }
 
 const gapStyles: Record<StackGap, string> = {
@@ -116,9 +123,11 @@ export const Stack: React.FC<StackProps> = ({
   action,
   actionPayload,
   responsive = false,
+  keyMap,
   ...rest
 }) => {
   const eventBus = useEventBus();
+  useKeyMapEvents(keyMap, undefined);
 
   const handleClick = (e: React.MouseEvent) => {
     if (action) {

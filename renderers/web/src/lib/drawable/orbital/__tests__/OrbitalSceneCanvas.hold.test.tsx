@@ -18,6 +18,7 @@ import { OrbitalSceneCanvas, HOLD_MS, HOLD_SLOP_PX } from '../OrbitalSceneCanvas
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
+    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => void>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
@@ -47,6 +48,7 @@ function fakeView(): FakeView {
     let revision = 0;
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
+        setSceneKept: vi.fn<(frameJson: string, kept: number) => void>(),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
@@ -100,6 +102,7 @@ afterEach(() => vi.unstubAllGlobals());
 async function mount(view: FakeView, scale: number) {
     install();
     current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+        keepsScenes: false,
         isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
     const ui = (s: number) => (
         <div>
@@ -193,5 +196,36 @@ describe('OrbitalSceneCanvas touch hold', () => {
         const canvas = await canvasOf(view);
         fireEvent.pointerDown(canvas, { pointerType: 'mouse', pointerId: 1, clientX: 10, clientY: 10, button: 0 });
         expect(view.setModifiers).toHaveBeenLastCalledWith(false, false, false, false);
+    });
+});
+
+describe('OrbitalSceneCanvas kept drawables (EXEC-DIST-16)', () => {
+    async function painted(kept: number | undefined): Promise<FakeView> {
+        install();
+        const view = fakeView();
+        current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+            keepsScenes: true,
+            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
+        render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', painter: 'orbital' }} {...(kept !== undefined ? { kept } : {})} width={400} height={300} />);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        return view;
+    }
+
+    it('a scene whose drawables the kernel kept is painted by its id, its frame written without them', async () => {
+        const view = await painted(7);
+        expect(view.setScene).not.toHaveBeenCalled();
+        expect(view.setSceneKept).toHaveBeenCalledTimes(1);
+        const [frame, kept] = view.setSceneKept.mock.calls[0];
+        expect(kept).toBe(7);
+        expect(JSON.parse(frame)).toMatchObject({ type: 'canvas', painter: 'orbital' });
+        expect(JSON.parse(frame)).not.toHaveProperty('drawables');
+    });
+
+    it('control: a scene with written drawables is painted from its text', async () => {
+        const view = await painted(undefined);
+        expect(view.setSceneKept).not.toHaveBeenCalled();
+        expect(view.setScene).toHaveBeenCalledTimes(1);
     });
 });

@@ -64,6 +64,8 @@ export interface KernelCanvas3D {
 export interface KernelSceneCanvas {
   /** The render node as text; a long string the page already handed this canvas is named `{ "$held": n }` (EXEC-DIST-16). */
   setScene(nodeJson: string): void;
+  /** `setScene` of a node whose drawables a kernel of this module kept (`{ "$kept": kept }`): `frameJson` is the node without them. */
+  setSceneKept(frameJson: string, kept: number): void;
   /** The held values the page let go of, a JSON array of ids. */
   releaseHeld(idsJson: string): void;
   resize(cssWidth: number, cssHeight: number, pixelRatio: number): void;

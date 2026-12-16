@@ -65,14 +65,24 @@ function push(entry: PerfEntry): void {
   scheduleNotify();
 }
 
+// A person opened the page in its measuring mode (`?perf=1`); read once, it never changes while the page lives.
+const perfMode: boolean =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).get('perf') === '1';
+
 function isEnabled(): boolean {
-  // Namespace gate (log config) OR the probe switch `__ALMADAR_PERF__` — the
-  // latter enables timing + aggregation WITHOUT the per-entry debug lines,
+  // Namespace gate (log config), the probe switch `__ALMADAR_PERF__` or the page's measuring mode — the
+  // last two enable timing + aggregation WITHOUT the per-entry debug lines,
   // so a probe run doesn't recreate the console firehose it's measuring.
   return (
+    perfMode ||
     isLogLevelEnabled('DEBUG', PERF_NAMESPACE) ||
     (globalThis as { __ALMADAR_PERF__?: boolean }).__ALMADAR_PERF__ === true
   );
+}
+
+/** True while phases are timed: a host reads it before doing work that only feeds the timing. */
+export function perfEnabled(): boolean {
+  return isEnabled();
 }
 
 /** Per-entry debug lines only when the namespace itself is enabled. */
@@ -140,15 +150,43 @@ export function perfGauge(name: string, value: number): void {
 }
 
 // Aggregation: per-phase buckets dumped as one sorted `[PROFILE] summary`
-// line every 5s (WARN so it survives quiet-by-default log configs — the
+// line 5s after a window's first sample (WARN so it survives quiet-by-default log configs — the
 // probe is opt-in, so the line is signal, not noise).
 interface PerfBucket {
   count: number;
   totalMs: number;
   maxMs: number;
+  samples: number[];
 }
 const buckets = new Map<string, PerfBucket>();
-let dumpTimer: ReturnType<typeof setInterval> | null = null;
+let dumpTimer: ReturnType<typeof setTimeout> | null = null;
+const SUMMARY_MS = 5000;
+let windowStart = now();
+
+/** One phase of a summary window: every sample of the window is kept, so the percentiles are exact. */
+export interface PerfSummaryRow {
+  readonly name: string;
+  readonly count: number;
+  readonly totalMs: number;
+  readonly p50Ms: number;
+  readonly p95Ms: number;
+  readonly maxMs: number;
+}
+
+export interface PerfSummary {
+  readonly windowMs: number;
+  readonly rows: readonly PerfSummaryRow[];
+}
+
+const summarySinks = new Set<(summary: PerfSummary) => void>();
+
+/** Hands every summary window to `sink`, beside any other sink; returns the function that removes it. */
+export function addPerfSummarySink(sink: (summary: PerfSummary) => void): () => void {
+  summarySinks.add(sink);
+  return () => {
+    summarySinks.delete(sink);
+  };
+}
 
 function aggregate(name: string, ms: number): void {
   const b = buckets.get(name);
@@ -156,28 +194,47 @@ function aggregate(name: string, ms: number): void {
     b.count++;
     b.totalMs += ms;
     if (ms > b.maxMs) b.maxMs = ms;
+    b.samples.push(ms);
   } else {
-    buckets.set(name, { count: 1, totalMs: ms, maxMs: ms });
+    buckets.set(name, { count: 1, totalMs: ms, maxMs: ms, samples: [ms] });
   }
   if (dumpTimer === null) {
-    dumpTimer = setInterval(dumpSummary, 5000);
+    windowStart = now();
+    dumpTimer = setTimeout(dumpSummary, SUMMARY_MS);
     if (typeof dumpTimer === 'object' && 'unref' in dumpTimer) dumpTimer.unref();
   }
 }
 
+function percentile(sorted: readonly number[], p: number): number {
+  return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)] ?? 0;
+}
+
+function round2(ms: number): number {
+  return Math.round(ms * 100) / 100;
+}
+
 function dumpSummary(): void {
+  dumpTimer = null;
+  const end = now();
+  const windowMs = Math.round(end - windowStart);
+  windowStart = end;
   if (buckets.size === 0) return;
-  const rows = [...buckets.entries()]
-    .map(([name, b]) => ({
-      name,
-      count: b.count,
-      totalMs: Math.round(b.totalMs),
-      avgMs: Math.round((b.totalMs / b.count) * 100) / 100,
-      maxMs: Math.round(b.maxMs * 10) / 10,
-    }))
+  const rows: PerfSummaryRow[] = [...buckets.entries()]
+    .map(([name, b]) => {
+      const sorted = [...b.samples].sort((x, y) => x - y);
+      return {
+        name,
+        count: b.count,
+        totalMs: round2(b.totalMs),
+        p50Ms: round2(percentile(sorted, 0.5)),
+        p95Ms: round2(percentile(sorted, 0.95)),
+        maxMs: round2(b.maxMs),
+      };
+    })
     .sort((a, b) => b.totalMs - a.totalMs);
   log.warn('[PROFILE] summary', { phases: JSON.stringify(rows) });
   buckets.clear();
+  for (const sink of summarySinks) sink({ windowMs, rows });
 }
 
 /** Snapshot in insertion order (oldest first). Stable identity until next push. */

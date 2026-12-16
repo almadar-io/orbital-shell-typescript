@@ -17,10 +17,13 @@ import { useCanvasTheme } from '../../../hooks/useCanvasTheme';
 import { useKernelEngine } from '../../../providers/KernelEngineContext';
 import { createViewGuard, type ViewGuard } from './viewGuard';
 import { keyMapCode, resolveKeyMapEvent } from '../../keyMapEvent';
+import { perfEnabled, perfGauge, perfTime } from '../../../runtime/ui/perf';
 
 export interface OrbitalSceneCanvasProps<P extends PatternType> {
     pattern: P;
     config: PatternConfig<P>;
+    /** The drawables a kernel of this canvas's module kept for this scene (`{ "$kept": kept }`, EXEC-DIST-16): `config` is the node without them. */
+    kept?: number;
     className?: ClassString;
     /** The scene's authored size: the surface fills its container's width at this aspect ratio, at most 70vh tall, centered. */
     width: number;
@@ -403,7 +406,7 @@ export const HOLD_MS = 500;
 /** How far a held touch may drift and still count as held, in CSS pixels. */
 export const HOLD_SLOP_PX = 8;
 
-export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
+export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kept, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
     const readyRef = useRef(sceneReady === true);
     readyRef.current = sceneReady === true;
     const [drawnReady, setDrawnReady] = useState(false);
@@ -467,11 +470,15 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
         if (!view) return;
         const raw = guardRef.current.call(() => view.takeEvents(), setError);
         if (raw === undefined) return;
-        for (const queued of JSON.parse(raw) as QueuedEvent[]) {
-            const callback = callbacks?.[queued.event];
-            if (callback) callback(queued.payload);
-            else eventBus.emit(`UI:${queued.event}`, queued.payload);
-        }
+        const queuedEvents = JSON.parse(raw) as QueuedEvent[];
+        if (queuedEvents.length === 0) return;
+        perfTime('canvas.flush', () => {
+            for (const queued of queuedEvents) {
+                const callback = callbacks?.[queued.event];
+                if (callback) callback(queued.payload);
+                else eventBus.emit(`UI:${queued.event}`, queued.payload);
+            }
+        }, { events: queuedEvents.length });
     };
 
     const refreshTree = (): void => {
@@ -480,7 +487,7 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
         const revision = guardRef.current.call(() => view.semanticRevision(), setError);
         if (revision === undefined || revision === treeRevision.current) return;
         treeRevision.current = revision;
-        const json = guardRef.current.call(() => view.semanticTree(), setError);
+        const json = perfTime('canvas.tree', () => guardRef.current.call(() => view.semanticTree(), setError));
         if (json === undefined || json === treeJson.current) return;
         treeJson.current = json;
         const next = JSON.parse(json) as SemanticView[];
@@ -499,18 +506,28 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
     // A repaint queues events of its own (measured text): deliver them every frame, not on the next pointer move.
     const flushRef = useRef(flush);
     flushRef.current = flush;
+    // The last pointer event while measuring (`?perf=1`), until the first paint of a scene written after it.
+    const inputRef = useRef<{ kind: 'tap' | 'move'; at: number; sceneSince: boolean } | null>(null);
 
     useEffect(() => {
         if (!ready) return;
         let pending = true;
         let frame = 0;
+        let lastTick = -1;
         const tick = (now: number): void => {
             const view = viewRef.current;
             const guard = guardRef.current;
+            if (lastTick >= 0) perfGauge('frame.gap', now - lastTick);
+            lastTick = now;
             if (view) {
-                const moving = guard.call(() => view.frame(now, performance.timeOrigin + now), setError) ?? false;
+                const moving = perfTime('canvas.frame', () => guard.call(() => view.frame(now, performance.timeOrigin + now), setError)) ?? false;
                 if (pending || moving) {
-                    guard.call(() => view.render(), setError);
+                    perfTime('canvas.render', () => guard.call(() => view.render(), setError));
+                    const input = inputRef.current;
+                    if (input !== null && input.sceneSince) {
+                        perfGauge(`input.${input.kind}ToPaint`, performance.now() - input.at);
+                        inputRef.current = null;
+                    }
                     pending = false;
                     const failed = guard.call(() => view.failedAssets(), setError);
                     if (failed !== undefined && failed !== failedAssetsJson.current) {
@@ -546,17 +563,19 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
         const view = viewRef.current;
         if (!ready || !view) return;
         const guard = guardRef.current;
-        const written = writerRef.current.write(node);
-        if (guard.call(() => {
-            view.setScene(written.text);
+        const written = perfTime('canvas.write', () => writerRef.current.write(node));
+        if (perfTime('canvas.setScene', () => guard.call(() => {
+            if (kept !== undefined) view.setSceneKept(written.text, kept);
+            else view.setScene(written.text);
             return true;
-        }, setError) === true) {
+        }, setError), { bytes: written.text.length }) === true) {
+            if (inputRef.current !== null) inputRef.current.sceneSince = true;
             setError(null);
             const released = written.commit();
             if (released.length > 0) guard.call(() => view.releaseHeld(JSON.stringify(released)), setError);
         }
         drawRef.current();
-    }, [ready, node]);
+    }, [ready, node, kept]);
 
     useEffect(() => {
         const view = viewRef.current;
@@ -671,12 +690,13 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, cla
         const view = viewRef.current;
         if (!view) return;
         const box = e.currentTarget.getBoundingClientRect();
+        if (perfEnabled() && (kind === 'touch-up' || kind === 'touch-move')) inputRef.current = { kind: kind === 'touch-up' ? 'tap' : 'move', at: performance.now(), sceneSince: false };
         if (kind === 'double-tap') guardRef.current.call(() => view.doubleTap(e.clientX - box.left, e.clientY - box.top), setError);
-        else guardRef.current.call(() => {
+        else perfTime('canvas.input', () => guardRef.current.call(() => {
             view.setModifiers(e.shiftKey, e.altKey, e.ctrlKey, e.metaKey);
             if ('pointerId' in e) view.inputPointerKind(kind, e.clientX - box.left, e.clientY - box.top, button, e.pointerId, e.pointerType === 'touch');
             else view.inputPointer(kind, e.clientX - box.left, e.clientY - box.top, button, 0);
-        }, setError);
+        }, setError));
         flush();
         drawRef.current();
     };
