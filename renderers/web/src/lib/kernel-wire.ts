@@ -31,6 +31,8 @@ export interface KernelInstance {
   deliverOriginEmit(flight: number, emittedJson: string): string;
   /** The oldest queued answer that can fold now, folded: a `FoldedNextWire` as JSON, or `undefined` when none waits. */
   nextFold(): string | undefined;
+  /** The last dispatch's kernel run and answer encode (ns) and answer size (bytes) as JSON; `undefined` without a cost meter. */
+  dispatchStages(): string | undefined;
   /** The held render values (EXEC-DIST-16) the kernel let go of since the last call: a JSON array of ids. */
   heldReleased(): string;
   /** The blobs (EXEC-DIST-16b) the kernel let go of since the last call: a JSON array of ids, which the host drops. */

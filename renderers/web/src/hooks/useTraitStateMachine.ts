@@ -52,7 +52,7 @@ import type { useUISlots } from '../providers/UISlotContext';
 import { getTabClientId, useCircuitKernel, type ProgramStamp } from './circuit/useCircuitKernel';
 import type { CircuitState } from './circuit/useCircuitKernel';
 import { useBusIngress } from './circuit/useBusIngress';
-import { perfEnabled, addPerfSummarySink } from '../runtime/ui/perf';
+import { perfEnabled, perfStepsEnabled, addPerfSummarySink, watchFrameStalls } from '../runtime/ui/perf';
 import { useSlotFlush, type SlotCheckpoint } from './circuit/useSlotFlush';
 import type { HostAskDispatch } from '../lib/host-actions';
 import { useClientTicks } from './circuit/useClientTicks';
@@ -462,15 +462,21 @@ export function useTraitStateMachine(
   // that declare it (std-perf-report); a page that composes no reporter has no trait that takes it.
   useEffect(() => {
     if (!perfEnabled()) return;
-    return addPerfSummarySink((summary) => {
+    const releaseStalls = watchFrameStalls();
+    const removeSink = addPerfSummarySink((summary) => {
       const payload = {
         windowMs: summary.windowMs,
         rows: summary.rows.map((row) => ({ name: row.name, count: row.count, totalMs: row.totalMs, p50Ms: row.p50Ms, p95Ms: row.p95Ms, maxMs: row.maxMs })),
+        steps: perfStepsEnabled(),
       };
       for (const [traitName, surface] of traitIndex.byName) {
         if (surface.events.includes('PERF_HOST')) void dispatchAndSettle(traitName, 'PERF_HOST', payload);
       }
     });
+    return () => {
+      removeSink();
+      releaseStalls();
+    };
   }, [traitIndex, dispatchAndSettle]);
 
   const getTraitState = useCallback((traitName: string) => store.states.getState(traitName), [store]);

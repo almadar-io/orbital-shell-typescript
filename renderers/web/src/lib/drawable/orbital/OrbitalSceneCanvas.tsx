@@ -17,7 +17,7 @@ import { useCanvasTheme } from '../../../hooks/useCanvasTheme';
 import { useKernelEngine } from '../../../providers/KernelEngineContext';
 import { createViewGuard, type ViewGuard } from './viewGuard';
 import { keyMapCode, resolveKeyMapEvent } from '../../keyMapEvent';
-import { perfEnabled, perfGauge, perfTime } from '../../../runtime/ui/perf';
+import { perfCanvasFrame, perfEnabled, perfGauge, perfTime, type CanvasFrameSeen } from '../../../runtime/ui/perf';
 
 export interface OrbitalSceneCanvasProps<P extends PatternType> {
     pattern: P;
@@ -41,6 +41,8 @@ export interface OrbitalSceneCanvasProps<P extends PatternType> {
     callbacks?: Readonly<Record<string, (delivered: EventPayload) => void>>;
     keyMap?: Record<string, EventKey>;
     keyUpMap?: Record<string, EventKey>;
+    /** The most device pixels per CSS pixel the surface draws at; the device's own ratio when absent or larger. */
+    maxPixelRatio?: number;
 }
 
 interface QueuedEvent {
@@ -406,7 +408,7 @@ export const HOLD_MS = 500;
 /** How far a held touch may drift and still count as held, in CSS pixels. */
 export const HOLD_SLOP_PX = 8;
 
-export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kept, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
+export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kept, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, maxPixelRatio, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
     const readyRef = useRef(sceneReady === true);
     readyRef.current = sceneReady === true;
     const [drawnReady, setDrawnReady] = useState(false);
@@ -507,15 +509,22 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
         let pending = true;
         let frame = 0;
         let lastTick = -1;
+        let frameSeen: CanvasFrameSeen = { materials: 0, gpuDone: 0, targets: 0, pixels: 0 };
+        let probed: typeof viewRef.current = null;
         const tick = (now: number): void => {
             const view = viewRef.current;
             const guard = guardRef.current;
             if (lastTick >= 0) perfGauge('frame.gap', now - lastTick);
             lastTick = now;
             if (view) {
+                if (view !== probed) {
+                    view.setFrameProbe(perfEnabled());
+                    probed = view;
+                }
                 const moving = perfTime('canvas.frame', () => guard.call(() => view.frame(now, performance.timeOrigin + now), setError)) ?? false;
                 if (pending || moving) {
                     perfTime('canvas.render', () => guard.call(() => view.render(), setError));
+                    if (perfEnabled()) frameSeen = perfCanvasFrame(view.frameTimings(), frameSeen);
                     const input = inputRef.current;
                     if (input !== null && input.sceneSince) {
                         perfGauge(`input.${input.kind}ToPaint`, performance.now() - input.at);
@@ -576,7 +585,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
         if (!ready || !element) return;
         const fit = (): void => {
             const box = element.getBoundingClientRect();
-            const ratio = window.devicePixelRatio || 1;
+            const device = window.devicePixelRatio || 1;
+            const ratio = maxPixelRatio !== undefined && maxPixelRatio > 0 ? Math.min(device, maxPixelRatio) : device;
             const surface = canvasRef.current;
             if (surface) {
                 surface.width = Math.max(1, Math.round(box.width * ratio));
@@ -590,7 +600,7 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
         const observer = new ResizeObserver(fit);
         observer.observe(element);
         return () => observer.disconnect();
-    }, [ready]);
+    }, [ready, maxPixelRatio]);
 
     useEffect(() => {
         if (!keyMap && !keyUpMap) return;

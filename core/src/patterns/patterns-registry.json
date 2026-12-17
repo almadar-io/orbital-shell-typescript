@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-14T17:56:58.298Z",
+  "exportedAt": "2026-12-17T00:35:44.665Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -24296,6 +24296,19 @@
           "description": "When true, horizontal stacks flip to vertical below the md breakpoint (768px)",
           "default": false
         },
+        "keyMap": {
+          "types": [
+            "object"
+          ],
+          "description": "Maps a keydown `e.code` — optionally prefixed `Mod+`, `Shift+`, `Alt+` — to a semantic event emitted as `UI:{event}`. Window-scoped while the stack is mounted; keystrokes inside inputs never route.",
+          "kind": "event-map",
+          "mapValue": {
+            "types": [
+              "string"
+            ],
+            "kind": "event"
+          }
+        },
         "enter": {
           "types": [
             "string"
@@ -24578,19 +24591,6 @@
             -1,
             0
           ]
-        },
-        "keyMap": {
-          "types": [
-            "object"
-          ],
-          "description": "Maps a keydown `e.code` — optionally prefixed `Mod+` (⌘/Ctrl), `Shift+`, `Alt+` — to a SEMANTIC event emitted as `UI:{event}` (e.g. `{ Space: TOGGLE_RUN, ArrowRight: STEP, KeyR: RESET }`); keystrokes inside inputs never route.",
-          "kind": "event-map",
-          "mapValue": {
-            "types": [
-              "string"
-            ],
-            "kind": "event"
-          }
         }
       }
     },
@@ -97161,6 +97161,19 @@
           "description": "When true, horizontal stacks flip to vertical below the md breakpoint (768px)",
           "default": false
         },
+        "keyMap": {
+          "types": [
+            "object"
+          ],
+          "description": "Maps a keydown `e.code` — optionally prefixed `Mod+`, `Shift+`, `Alt+` — to a semantic event emitted as `UI:{event}`. Window-scoped while the stack is mounted; keystrokes inside inputs never route.",
+          "kind": "event-map",
+          "mapValue": {
+            "types": [
+              "string"
+            ],
+            "kind": "event"
+          }
+        },
         "enter": {
           "types": [
             "string"
@@ -97610,6 +97623,19 @@
           ],
           "description": "When true, horizontal stacks flip to vertical below the md breakpoint (768px)",
           "default": false
+        },
+        "keyMap": {
+          "types": [
+            "object"
+          ],
+          "description": "Maps a keydown `e.code` — optionally prefixed `Mod+`, `Shift+`, `Alt+` — to a semantic event emitted as `UI:{event}`. Window-scoped while the stack is mounted; keystrokes inside inputs never route.",
+          "kind": "event-map",
+          "mapValue": {
+            "types": [
+              "string"
+            ],
+            "kind": "event"
+          }
         },
         "enter": {
           "types": [
@@ -112969,9 +112995,10 @@
         },
         "drawables": {
           "types": [
-            "array"
+            "array",
+            "object"
           ],
-          "description": "Neutral drawable descriptors — the `draw-*` children. Routed to the host's painter.",
+          "description": "Neutral drawable descriptors — the `draw-*` children. Routed to the host's painter. With `painter: orbital` in 2D, a kernel on the canvas's module hands them as `{ \"$kept\": n }` (EXEC-DIST-16).",
           "items": {
             "types": [
               "object"
@@ -113123,6 +113150,12 @@
             "number"
           ],
           "description": "Orbital 2D with `fillContainer: true`: the least height in CSS px; a shorter container scrolls instead of squeezing the scene."
+        },
+        "maxPixelRatio": {
+          "types": [
+            "number"
+          ],
+          "description": "Orbital 2D: the most device pixels per CSS pixel the surface draws at (the device's own ratio when absent or larger); a lower cap shades fewer pixels on dense phone screens."
         },
         "unitScale": {
           "types": [
@@ -114199,7 +114232,7 @@
           "types": [
             "object"
           ],
-          "description": "Frame origins by id: a drawable that names one is drawn in its space (orbital painter).",
+          "description": "Frame origins by id: a drawable that names one is drawn in its space, at its `scale` (1 when absent) (orbital painter).",
           "mapValue": {
             "types": [
               "object"
@@ -114211,6 +114244,11 @@
                 ]
               },
               "y": {
+                "types": [
+                  "number"
+                ]
+              },
+              "scale": {
                 "types": [
                   "number"
                 ]
@@ -114264,6 +114302,35 @@
                   ]
                 }
               }
+            }
+          ]
+        },
+        "assetsEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "The images the scene asks for: how many, and how many are ready, failed or still loading; sent once and whenever a count changes (orbital painter).",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "total",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "ready",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "failed",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "pending",
+              "type": "number",
+              "required": true
             }
           ]
         },
@@ -116905,7 +116972,7 @@
           "types": [
             "string"
           ],
-          "description": "The frame origin (a key of the canvas `origins`) this top-level drawable is drawn in: it is placed as if inside a group at that origin's resolved position, and a press on it reports the origin's offset (originX, originY)."
+          "description": "The frame origin (a key of the canvas `origins`) this top-level drawable is drawn in: it is placed as if inside a group at that origin's resolved position and scale, and a press on it reports the origin's offset and scale (originX, originY, originScale)."
         },
         "scale": {
           "types": [

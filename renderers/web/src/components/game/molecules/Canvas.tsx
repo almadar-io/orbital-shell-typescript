@@ -67,6 +67,8 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     fillContainer?: boolean | 'width';
     /** Orbital 2D with `fillContainer: true`: the least height in CSS px; a shorter container scrolls instead of squeezing the scene. */
     minHeight?: number;
+    /** Orbital 2D: the most device pixels per CSS pixel the surface draws at (the device's own ratio when absent or larger); a lower cap shades fewer pixels on dense phone screens. */
+    maxPixelRatio?: number;
     /** Unit draw-size multiplier (both painters). */
     unitScale?: number;
     /** Minimap overlay (2D). */
@@ -152,6 +154,8 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     origins?: Record<string, { x: number; y: number; scale?: number; origin?: string }>;
     /** Every frame origin resolved to its page offset, sent once and whenever one changes (orbital painter). */
     originsEvent?: EventEmit<{ offsets: Record<string, { x: number; y: number }> }>;
+    /** The images the scene asks for: how many, and how many are ready, failed or still loading; sent once and whenever a count changes (orbital painter). */
+    assetsEvent?: EventEmit<{ total: number; ready: number; failed: number; pending: number }>;
     /** The canvas's size in CSS pixels, sent once it is known and again whenever it changes. */
     resizeEvent?: EventEmit<{ width: number; height: number }>;
     /** Text for the focused text field: `composing: false` is committed text to insert; `composing: true` is the input method's current preedit. */
@@ -211,6 +215,7 @@ export function Canvas({
     isLoading,
     fillContainer,
     minHeight,
+    maxPixelRatio,
     unitScale,
     showMinimap,
     fit,
@@ -251,6 +256,7 @@ export function Canvas({
     measureEvent,
     origins,
     originsEvent,
+    assetsEvent,
     resizeEvent,
     textInputEvent,
     keyEvent,
@@ -370,6 +376,7 @@ export function Canvas({
             measureEvent,
             origins,
             originsEvent,
+            assetsEvent,
             resizeEvent,
             textInputEvent,
             keyEvent,
@@ -382,7 +389,7 @@ export function Canvas({
             selectEvent,
             moveEvent,
         }),
-        [drawables, camera, projection, unitScale, fit, tileWidth, backgroundImage, backgroundColor, worldWidth, worldHeight, tileClickEvent, unitClickEvent, tileHoverEvent, tileLeaveEvent, pointerDownEvent, pointerUpEvent, pointerEnterEvent, pointerLeaveEvent, pointerMoveEvent, pointerHoldEvent, pointerContextEvent, pointerDoubleEvent, pointerMoves, wheelEvent, scroll, direction, directionEvent, motionEvent, themeLayer, measureEvent, origins, originsEvent, resizeEvent, textInputEvent, keyEvent, accessEvent, keyMap, keyUpMap, gestureMap, editable, selectedId, selectEvent, moveEvent],
+        [drawables, camera, projection, unitScale, fit, tileWidth, backgroundImage, backgroundColor, worldWidth, worldHeight, tileClickEvent, unitClickEvent, tileHoverEvent, tileLeaveEvent, pointerDownEvent, pointerUpEvent, pointerEnterEvent, pointerLeaveEvent, pointerMoveEvent, pointerHoldEvent, pointerContextEvent, pointerDoubleEvent, pointerMoves, wheelEvent, scroll, direction, directionEvent, motionEvent, themeLayer, measureEvent, origins, originsEvent, assetsEvent, resizeEvent, textInputEvent, keyEvent, accessEvent, keyMap, keyUpMap, gestureMap, editable, selectedId, selectEvent, moveEvent],
     );
     const allDrawables = useMemo(() => [...(drawables ?? []), ...childDrawables], [drawables, childDrawables]);
 
@@ -436,6 +443,7 @@ export function Canvas({
                     className={className}
                     {...(fillContainer !== undefined ? { fillContainer } : {})}
                     {...(minHeight !== undefined ? { minHeight } : {})}
+                    {...(maxPixelRatio !== undefined ? { maxPixelRatio } : {})}
                     {...(ready !== undefined ? { ready } : {})}
                     keyMap={keyMap}
                     keyUpMap={keyUpMap}

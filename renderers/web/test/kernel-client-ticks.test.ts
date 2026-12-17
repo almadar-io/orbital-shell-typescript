@@ -14,7 +14,7 @@ function tickingKernel(ticks: Ticks, mountsTicks: number): KernelInstance {
   const refuse = (): never => { throw new Error('not used by this test'); };
   return {
     dispatch: refuse, installGpu: refuse, keepScenes: refuse, dispatchHeld: refuse, dropHeldPayload: refuse,
-    dispatchMount: refuse, openFlight: refuse, foldInOrder: refuse, nextFold: () => undefined, endFlight: () => true, heldReleased: () => '[]', blobsReleased: () => '[]', foldBase: refuse,
+    dispatchMount: refuse, openFlight: refuse, foldInOrder: refuse, nextFold: () => undefined, endFlight: () => true, dispatchStages: () => undefined, heldReleased: () => '[]', blobsReleased: () => '[]', foldBase: refuse,
     statefulLeg: refuse, reseedLeg: refuse, mount: refuse,
     enter: () => { ticks.count = mountsTicks; return JSON.stringify({ seeds: [], left: [] }); },
     leave: refuse, leaveMount: refuse, registerLazy: refuse, deliverEmitToListeners: refuse, deliverOriginEmit: refuse,

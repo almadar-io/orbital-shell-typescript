@@ -58,6 +58,7 @@ function fakeKernel(reseeded: string[]): KernelInstance {
     foldInOrder: () => applied(),
     nextFold: () => undefined,
     endFlight: () => true,
+    dispatchStages: () => undefined,
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
     foldBase: () => undefined,

@@ -33,7 +33,7 @@ import type { CircuitSurface } from './circuit-surface';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import { SessionEndedError } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
-import { perfTime, perfTimeAsync } from '../runtime/ui/perf';
+import { perfTime, perfTimeAsync, perfEnabled, perfDispatchStages } from '../runtime/ui/perf';
 import type { FrameScheduler } from './kernel-frames';
 import { getTraitPresence, presenceGroup } from '../core';
 import type { AppliedWire, AwaitingTrait, ClientEffectByTrait, DispatchMode, DispatchWire, Entered, FoldedNextWire, FoldProgressWire, FrameDelta, Left, MountWire, PageCircuit, TraitSnapshot, TraitSurface } from '@almadar/core/kernel-wire';
@@ -614,6 +614,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const wire = readAnswer<DispatchWire>(k, perfTime('kernel.dispatch', () => request.heldPayload !== undefined
       ? k.dispatchHeld(traitName, request.entityId, request.event, request.heldPayload)
       : k.dispatch(traitName, request.entityId, request.event, payloadJson(request.payload))));
+    if (perfEnabled()) perfDispatchStages(k.dispatchStages());
     try {
       return await perfTimeAsync('kernel.settle', () => settleDispatch(k, wire, request, hooks, progress));
     } finally {
