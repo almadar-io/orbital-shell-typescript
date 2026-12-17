@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TraitDefinition } from '@almadar/core';
 import { createMemoryCircuitStore } from '../src/index.js';
-import { divergedTraits, sinklessInput } from '../src/lib/kernel-client';
-import { PortDriver, type PortHost } from '../src/lib/kernel-port';
+import { divergedTraits } from '../src/lib/kernel-client';
+import { PortDriver, sinklessInput, type PortHost } from '../src/lib/kernel-port';
 
 const trait = (name: string): TraitDefinition => ({
   name,
@@ -46,11 +46,18 @@ describe('sinklessInput', () => {
   };
   const kernel = { post: () => 0, run: () => undefined, take: () => JSON.stringify([{ kind: 'done', input: 0 }]), dispatchStages: () => undefined, answerFramed: () => 0 };
 
-  it('claims the done of a pause, while a done posted with no sink is still reported unclaimed', () => {
+  it('settles the done of a send with no sink silently', () => {
     const unclaimed: string[] = [];
     const driver = new PortDriver(kernel, host, (text) => JSON.parse(text), { unclaimed: (o) => unclaimed.push(o.kind), drained: () => undefined });
+    driver.send({ kind: 'pause' });
     driver.send({ kind: 'pause' }, sinklessInput);
     expect(unclaimed).toEqual([]);
+  });
+
+  it('control: an out for an input never sent through the driver is reported unclaimed', () => {
+    const unclaimed: string[] = [];
+    const strayKernel = { ...kernel, take: () => JSON.stringify([{ kind: 'done', input: 99 }]) };
+    const driver = new PortDriver(strayKernel, host, (text) => JSON.parse(text), { unclaimed: (o) => unclaimed.push(o.kind), drained: () => undefined });
     driver.send({ kind: 'pause' });
     expect(unclaimed).toEqual(['done']);
   });

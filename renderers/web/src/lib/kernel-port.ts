@@ -82,6 +82,11 @@ export type InputOut = Extract<ClientOut, { input: number }>;
 
 export type InputSink = (out: InputOut) => void;
 
+/** The sink of a fire-and-forget input: its folds and `done` settle silently, a failure still logs. */
+export const sinklessInput: InputSink = (out) => {
+  if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
+};
+
 function belongsToInput(out: ClientOut): out is InputOut {
   return 'input' in out;
 }
@@ -107,10 +112,10 @@ export class PortDriver {
     private readonly hooks: { unclaimed(out: InputOut): void; drained(): void },
   ) {}
 
-  /** Post `message`; `sink` hears every out of the input it becomes, until its last (`done`, `failed`, or `entered` for an enter). */
-  send(message: ClientIn, sink?: InputSink): number {
+  /** Post `message`; `sink` (default `sinklessInput`) hears every out of the input it becomes, until its last (`done`, `failed`, or `entered` for an enter). */
+  send(message: ClientIn, sink: InputSink = sinklessInput): number {
     const input = this.kernel.post(JSON.stringify(message));
-    if (sink !== undefined) this.sinks.set(input, sink);
+    this.sinks.set(input, sink);
     this.drain();
     return input;
   }
