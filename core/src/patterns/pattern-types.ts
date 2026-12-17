@@ -4107,6 +4107,12 @@ export interface PatternPropsMap {
     lang?: string | SExpr;
     dir?: string | SExpr;
     tabIndex?: number | string | SExpr;
+    mapScene?: PatternPropValue | string | SExpr;
+    mapPointerEvent?: string | SExpr;
+    mapKeyEvent?: string | SExpr;
+    mapZoomEvent?: string | SExpr;
+    mapPanEvent?: string | SExpr;
+    mapResizeEvent?: string | SExpr;
   };
   'graph-view': {
     type: 'graph-view';

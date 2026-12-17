@@ -310,6 +310,17 @@ export {
   type GraphEdge,
   type GraphSimilarity,
 } from "./GraphCanvas";
+export {
+  MapSceneCanvas,
+  type MapSceneCanvasProps,
+  type MapScene,
+  type MapSceneNode,
+  type MapSceneEdge,
+  type MapSceneRegion,
+  type MapSceneMenu,
+  type MapScenePeek,
+  type MapTarget,
+} from "./MapSceneCanvas";
 
 // Import (migration) molecules
 export * from './import';

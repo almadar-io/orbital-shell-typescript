@@ -40080,6 +40080,206 @@
             -1,
             0
           ]
+        },
+        "mapScene": {
+          "types": [
+            "object"
+          ],
+          "description": "A prepared map scene from std-map-interaction MAP_SCENE: positioned nodes with badges, curved edges, group regions, the thread, lasso, radial menu, peek card, viewport and motion cues. When set, graph-canvas draws this scene instead of a force layout and ignores nodes/edges/similarity."
+        },
+        "mapPointerEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapPointerEvent} with a MapInteraction MAP_POINTER payload: phase, target {type,id}, world x/y, and shift/alt/ctrl/meta/touch.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "phase",
+              "type": "string",
+              "required": true,
+              "schema": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "down",
+                  "move",
+                  "up",
+                  "cancel",
+                  "hold",
+                  "context",
+                  "double"
+                ]
+              }
+            },
+            {
+              "name": "target",
+              "type": "object",
+              "required": true,
+              "schema": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "type": {
+                    "types": [
+                      "string"
+                    ],
+                    "enumValues": [
+                      "node",
+                      "group",
+                      "handle",
+                      "edge",
+                      "ground",
+                      "menu",
+                      "peek"
+                    ]
+                  },
+                  "id": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ]
+              }
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "shift",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "alt",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "ctrl",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "meta",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "touch",
+              "type": "boolean",
+              "required": false
+            }
+          ]
+        },
+        "mapKeyEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapKeyEvent} with a MapInteraction MAP_KEY payload when a key is pressed with the map focused.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "key",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "shift",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "alt",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "ctrl",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "meta",
+              "type": "boolean",
+              "required": false
+            }
+          ]
+        },
+        "mapZoomEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapZoomEvent} with a MapInteraction MAP_ZOOM payload: factor and the world point x,y to zoom about.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "factor",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            }
+          ]
+        },
+        "mapPanEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapPanEvent} with a MapInteraction MAP_PAN payload in world units.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "dx",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "dy",
+              "type": "number",
+              "required": true
+            }
+          ]
+        },
+        "mapResizeEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapResizeEvent} with a MapInteraction MAP_RESIZE payload: the view size in world units at zoom 1.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "w",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "h",
+              "type": "number",
+              "required": true
+            }
+          ]
         }
       }
     },
