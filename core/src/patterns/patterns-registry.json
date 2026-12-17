@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-14T17:56:58.298Z",
+  "exportedAt": "2026-12-17T00:35:44.665Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -24352,6 +24352,19 @@
           "description": "When true, horizontal stacks flip to vertical below the md breakpoint (768px)",
           "default": false
         },
+        "keyMap": {
+          "types": [
+            "object"
+          ],
+          "description": "Maps a keydown `e.code` — optionally prefixed `Mod+`, `Shift+`, `Alt+` — to a semantic event emitted as `UI:{event}`. Window-scoped while the stack is mounted; keystrokes inside inputs never route.",
+          "kind": "event-map",
+          "mapValue": {
+            "types": [
+              "string"
+            ],
+            "kind": "event"
+          }
+        },
         "enter": {
           "types": [
             "string"
@@ -24634,19 +24647,6 @@
             -1,
             0
           ]
-        },
-        "keyMap": {
-          "types": [
-            "object"
-          ],
-          "description": "Maps a keydown `e.code` — optionally prefixed `Mod+` (⌘/Ctrl), `Shift+`, `Alt+` — to a SEMANTIC event emitted as `UI:{event}` (e.g. `{ Space: TOGGLE_RUN, ArrowRight: STEP, KeyR: RESET }`); keystrokes inside inputs never route.",
-          "kind": "event-map",
-          "mapValue": {
-            "types": [
-              "string"
-            ],
-            "kind": "event"
-          }
         }
       }
     },
@@ -40181,6 +40181,206 @@
           "numericEnumValues": [
             -1,
             0
+          ]
+        },
+        "mapScene": {
+          "types": [
+            "object"
+          ],
+          "description": "A prepared map scene from std-map-interaction MAP_SCENE: positioned nodes with badges, curved edges, group regions, the thread, lasso, radial menu, peek card, viewport and motion cues. When set, graph-canvas draws this scene instead of a force layout and ignores nodes/edges/similarity."
+        },
+        "mapPointerEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapPointerEvent} with a MapInteraction MAP_POINTER payload: phase, target {type,id}, world x/y, and shift/alt/ctrl/meta/touch.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "phase",
+              "type": "string",
+              "required": true,
+              "schema": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "down",
+                  "move",
+                  "up",
+                  "cancel",
+                  "hold",
+                  "context",
+                  "double"
+                ]
+              }
+            },
+            {
+              "name": "target",
+              "type": "object",
+              "required": true,
+              "schema": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "type": {
+                    "types": [
+                      "string"
+                    ],
+                    "enumValues": [
+                      "node",
+                      "group",
+                      "handle",
+                      "edge",
+                      "ground",
+                      "menu",
+                      "peek"
+                    ]
+                  },
+                  "id": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ]
+              }
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "shift",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "alt",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "ctrl",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "meta",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "touch",
+              "type": "boolean",
+              "required": false
+            }
+          ]
+        },
+        "mapKeyEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapKeyEvent} with a MapInteraction MAP_KEY payload when a key is pressed with the map focused.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "key",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "shift",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "alt",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "ctrl",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "meta",
+              "type": "boolean",
+              "required": false
+            }
+          ]
+        },
+        "mapZoomEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapZoomEvent} with a MapInteraction MAP_ZOOM payload: factor and the world point x,y to zoom about.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "factor",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            }
+          ]
+        },
+        "mapPanEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapPanEvent} with a MapInteraction MAP_PAN payload in world units.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "dx",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "dy",
+              "type": "number",
+              "required": true
+            }
+          ]
+        },
+        "mapResizeEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emits UI:{mapResizeEvent} with a MapInteraction MAP_RESIZE payload: the view size in world units at zoom 1.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "w",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "h",
+              "type": "number",
+              "required": true
+            }
           ]
         }
       }
@@ -97380,6 +97580,19 @@
           "description": "When true, horizontal stacks flip to vertical below the md breakpoint (768px)",
           "default": false
         },
+        "keyMap": {
+          "types": [
+            "object"
+          ],
+          "description": "Maps a keydown `e.code` — optionally prefixed `Mod+`, `Shift+`, `Alt+` — to a semantic event emitted as `UI:{event}`. Window-scoped while the stack is mounted; keystrokes inside inputs never route.",
+          "kind": "event-map",
+          "mapValue": {
+            "types": [
+              "string"
+            ],
+            "kind": "event"
+          }
+        },
         "enter": {
           "types": [
             "string"
@@ -97830,6 +98043,19 @@
           ],
           "description": "When true, horizontal stacks flip to vertical below the md breakpoint (768px)",
           "default": false
+        },
+        "keyMap": {
+          "types": [
+            "object"
+          ],
+          "description": "Maps a keydown `e.code` — optionally prefixed `Mod+`, `Shift+`, `Alt+` — to a semantic event emitted as `UI:{event}`. Window-scoped while the stack is mounted; keystrokes inside inputs never route.",
+          "kind": "event-map",
+          "mapValue": {
+            "types": [
+              "string"
+            ],
+            "kind": "event"
+          }
         },
         "enter": {
           "types": [
@@ -113254,9 +113480,10 @@
         },
         "drawables": {
           "types": [
-            "array"
+            "array",
+            "object"
           ],
-          "description": "Neutral drawable descriptors — the `draw-*` children. Routed to the host's painter.",
+          "description": "Neutral drawable descriptors — the `draw-*` children. Routed to the host's painter. With `painter: orbital` in 2D, a kernel on the canvas's module hands them as `{ \"$kept\": n }` (EXEC-DIST-16).",
           "items": {
             "types": [
               "object"
@@ -113409,6 +113636,12 @@
             "number"
           ],
           "description": "Orbital 2D with `fillContainer: true`: the least height in CSS px; a shorter container scrolls instead of squeezing the scene."
+        },
+        "maxPixelRatio": {
+          "types": [
+            "number"
+          ],
+          "description": "Orbital 2D: the most device pixels per CSS pixel the surface draws at (the device's own ratio when absent or larger); a lower cap shades fewer pixels on dense phone screens."
         },
         "unitScale": {
           "types": [
@@ -114485,7 +114718,7 @@
           "types": [
             "object"
           ],
-          "description": "Frame origins by id: a drawable that names one is drawn in its space (orbital painter).",
+          "description": "Frame origins by id: a drawable that names one is drawn in its space, at its `scale` (1 when absent) (orbital painter).",
           "mapValue": {
             "types": [
               "object"
@@ -114497,6 +114730,11 @@
                 ]
               },
               "y": {
+                "types": [
+                  "number"
+                ]
+              },
+              "scale": {
                 "types": [
                   "number"
                 ]
@@ -114550,6 +114788,35 @@
                   ]
                 }
               }
+            }
+          ]
+        },
+        "assetsEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "The images the scene asks for: how many, and how many are ready, failed or still loading; sent once and whenever a count changes (orbital painter).",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "total",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "ready",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "failed",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "pending",
+              "type": "number",
+              "required": true
             }
           ]
         },
@@ -117205,7 +117472,7 @@
           "types": [
             "string"
           ],
-          "description": "The frame origin (a key of the canvas `origins`) this top-level drawable is drawn in: it is placed as if inside a group at that origin's resolved position, and a press on it reports the origin's offset (originX, originY)."
+          "description": "The frame origin (a key of the canvas `origins`) this top-level drawable is drawn in: it is placed as if inside a group at that origin's resolved position and scale, and a press on it reports the origin's offset and scale (originX, originY, originScale)."
         },
         "scale": {
           "types": [

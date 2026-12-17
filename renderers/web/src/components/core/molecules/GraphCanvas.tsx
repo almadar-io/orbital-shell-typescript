@@ -32,6 +32,7 @@ import { ThemedPortal } from "../../../lib/ThemedPortal";
 import { THEME_SERIES, resolveThemeColor } from "../../../lib/theme-color";
 import { applyLineCharacter, fillLabel, labelFont as themeLabelFont, labelText, markColor } from "../../../lib/canvasTheme";
 import { useCanvasTheme } from "../../../hooks/useCanvasTheme";
+import { MapSceneCanvas, type MapScene } from "./MapSceneCanvas";
 
 export type GraphNodeMark =
     | { kind: 'suggested'; suggestionId: string }
@@ -151,6 +152,18 @@ export interface GraphCanvasProps extends A11yProps {
     error?: UiError | null;
     /** Additional CSS classes */
     className?: ClassString;
+    /** A prepared std-map-interaction scene to draw instead of a force layout. */
+    mapScene?: MapScene | null;
+    /** Fires UI:{mapPointerEvent} with a MapInteraction MAP_POINTER payload. */
+    mapPointerEvent?: string;
+    /** Fires UI:{mapKeyEvent} with a MapInteraction MAP_KEY payload while the map has focus. */
+    mapKeyEvent?: string;
+    /** Fires UI:{mapZoomEvent} with a MapInteraction MAP_ZOOM payload. */
+    mapZoomEvent?: string;
+    /** Fires UI:{mapPanEvent} with a MapInteraction MAP_PAN payload. */
+    mapPanEvent?: string;
+    /** Fires UI:{mapResizeEvent} with a MapInteraction MAP_RESIZE payload. */
+    mapResizeEvent?: string;
 }
 
 /** Group colors — the shared semantic series every chart/diagram draws from. */
@@ -302,7 +315,7 @@ const NO_NODES: readonly GraphNode[] = [];
 const NO_EDGES: readonly GraphEdge[] = [];
 const NO_SIM: readonly GraphSimilarity[] = [];
 
-export const GraphCanvas: React.FC<GraphCanvasProps> = ({
+const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
     title,
     nodes: propNodes = NO_NODES,
     edges: propEdges = NO_EDGES,
@@ -1201,6 +1214,35 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
             </VStack>
         </Card>
     );
+};
+
+GraphCanvasForce.displayName = "GraphCanvasForce";
+
+/**
+ * The graph-canvas pattern entry. With a prepared `mapScene` it is the web view of the shared
+ * std-map-interaction model; without one it is the force-directed graph-canvas as before.
+ */
+export const GraphCanvas: React.FC<GraphCanvasProps> = (props) => {
+    if (props.mapScene) {
+        return (
+            <MapSceneCanvas
+                scene={props.mapScene}
+                height={props.height}
+                interactive={props.interactive}
+                description={props.description as string | undefined}
+                title={props.title as string | undefined}
+                className={props.className}
+                mapPointerEvent={props.mapPointerEvent}
+                mapKeyEvent={props.mapKeyEvent}
+                mapZoomEvent={props.mapZoomEvent}
+                mapPanEvent={props.mapPanEvent}
+                mapResizeEvent={props.mapResizeEvent}
+                aria-label={props['aria-label'] as string | undefined}
+                aria-describedby={props['aria-describedby'] as string | undefined}
+            />
+        );
+    }
+    return <GraphCanvasForce {...props} />;
 };
 
 GraphCanvas.displayName = "GraphCanvas";

@@ -65,9 +65,20 @@ function push(entry: PerfEntry): void {
   scheduleNotify();
 }
 
-// A person opened the page in its measuring mode (`?perf=1`); read once, it never changes while the page lives.
-const perfMode: boolean =
-  typeof location !== 'undefined' && new URLSearchParams(location.search).get('perf') === '1';
+/** The page's measuring mode from its query: `?perf=1` times the host, `?perf=steps` also traces each kernel step. */
+export function perfModeOf(search: string): { enabled: boolean; steps: boolean } {
+  const mode = new URLSearchParams(search).get('perf');
+  return { enabled: mode === '1' || mode === 'steps', steps: mode === 'steps' };
+}
+
+// Read once, it never changes while the page lives.
+const pageMode = perfModeOf(typeof location !== 'undefined' ? location.search : '');
+const perfMode: boolean = pageMode.enabled;
+
+/** The page asked for the kernel's per-step table as well (`?perf=steps`). */
+export function perfStepsEnabled(): boolean {
+  return pageMode.steps;
+}
 
 function isEnabled(): boolean {
   // Namespace gate (log config), the probe switch `__ALMADAR_PERF__` or the page's measuring mode — the
@@ -278,6 +289,111 @@ export const perfStore = {
   getSnapshot,
 };
 
+/** One long animation frame as the browser reports it (`long-animation-frame`, 50 ms or more). */
+export interface LongFrame {
+  readonly startTime: number;
+  readonly duration: number;
+  readonly renderStart: number;
+  readonly blockingDuration: number;
+  readonly scripts: readonly { readonly duration: number }[];
+}
+
+/** Where stalls are read from: the browser's long frames and the page's visibility changes. */
+export interface StallSources {
+  onLongFrame(listener: (entry: LongFrame) => void): () => void;
+  onVisibility(listener: (state: 'hidden' | 'visible', at: number) => void): () => void;
+}
+
+/** A `long-animation-frame` timing entry; the DOM lib does not type it yet. */
+interface LongFrameEntry extends PerformanceEntry {
+  readonly renderStart?: number;
+  readonly blockingDuration?: number;
+  readonly scripts?: readonly { readonly duration: number }[];
+}
+
+function isLongFrameEntry(entry: PerformanceEntry): entry is LongFrameEntry {
+  return entry.entryType === 'long-animation-frame';
+}
+
+/** The browser's sources; a browser without long-animation-frame entries reports no frames. */
+export function browserStallSources(): StallSources {
+  return {
+    onLongFrame(listener) {
+      if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) {
+        return () => undefined;
+      }
+      const observer = new PerformanceObserver((list) => {
+        for (const frame of list.getEntries()) {
+          if (!isLongFrameEntry(frame)) continue;
+          listener({
+            startTime: frame.startTime,
+            duration: frame.duration,
+            renderStart: frame.renderStart ?? 0,
+            blockingDuration: frame.blockingDuration ?? 0,
+            scripts: frame.scripts ?? [],
+          });
+        }
+      });
+      observer.observe({ type: 'long-animation-frame', buffered: false });
+      return () => observer.disconnect();
+    },
+    onVisibility(listener) {
+      if (typeof document === 'undefined') return () => undefined;
+      const changed = (): void => listener(document.visibilityState === 'hidden' ? 'hidden' : 'visible', now());
+      document.addEventListener('visibilitychange', changed);
+      return () => document.removeEventListener('visibilitychange', changed);
+    },
+  };
+}
+
+/**
+ * While timing, reports each long frame split into script, rendering and the time no page work accounts for
+ * (the GPU, the compositor, garbage collection), and how long the page was hidden; answers the function that stops.
+ */
+export function observeFrameStalls(sources: StallSources = browserStallSources()): () => void {
+  let hiddenAt: number | null = null;
+  const stopFrames = sources.onLongFrame((entry) => {
+    const script = entry.scripts.reduce((sum, s) => sum + s.duration, 0);
+    const render = entry.renderStart > 0 ? entry.startTime + entry.duration - entry.renderStart : 0;
+    perfGauge('stall.frame', entry.duration);
+    perfGauge('stall.script', script);
+    perfGauge('stall.render', render);
+    perfGauge('stall.unaccounted', Math.max(0, entry.duration - script - render));
+    perfGauge('stall.blocking', entry.blockingDuration);
+  });
+  const stopVisibility = sources.onVisibility((state, at) => {
+    if (state === 'hidden') {
+      hiddenAt = at;
+    } else if (hiddenAt !== null) {
+      perfGauge('page.hidden', at - hiddenAt);
+      hiddenAt = null;
+    }
+  });
+  return () => {
+    stopFrames();
+    stopVisibility();
+  };
+}
+
+let stallWatchers = 0;
+let stopStallWatch: (() => void) | null = null;
+
+/** One stall observer for the page however many hosts ask for it; answers the function that lets go of it. */
+export function watchFrameStalls(): () => void {
+  stallWatchers += 1;
+  if (stopStallWatch === null) stopStallWatch = observeFrameStalls();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    stallWatchers -= 1;
+    if (stallWatchers === 0 && stopStallWatch !== null) {
+      stopStallWatch();
+      stopStallWatch = null;
+    }
+  };
+}
+
 /** The kernel's stages of the last dispatch (`Kernel.dispatchStages`): its run, its answer encode and the answer's size. */
 interface DispatchStages {
   readonly runNs: number;
@@ -295,4 +411,37 @@ export function perfDispatchStages(stagesJson: string | undefined): void {
   aggregate('kernel.encode', stages.encodeNs / 1e6);
   aggregate('kernel.answerKB', stages.bytes / 1024);
   if (stages.readNs !== undefined) aggregate('kernel.read', stages.readNs / 1e6);
+}
+
+/** What the last canvas frame reading already counted: pipelines made and GPU completions seen. */
+export interface CanvasFrameSeen {
+  materials: number;
+  gpuDone: number;
+  targets: number;
+  pixels: number;
+}
+
+const GPU_KIND = ['canvas.gpu.plain', 'canvas.gpu.targets', 'canvas.gpu.shaders', 'canvas.gpu.both'] as const;
+
+/** Gauges one canvas frame's timings, `[acquireMs, encodeMs, gpuDoneCount, lastGpuMs, materialsMade]`, counting a GPU completion and new pipelines once. */
+export function perfCanvasFrame(timings: Float64Array, seen: CanvasFrameSeen): CanvasFrameSeen {
+  if (!isEnabled()) return seen;
+  const [acquire = 0, encode = 0, gpuDone = 0, gpuMs = 0, materials = 0, targets = 0, pixels = 0, gpuKind = 0] = timings;
+  aggregate('canvas.acquire', acquire);
+  aggregate('canvas.encode', encode);
+  if (gpuDone > seen.gpuDone) {
+    aggregate('canvas.gpu', gpuMs);
+    aggregate(GPU_KIND[gpuKind] ?? 'canvas.gpu.plain', gpuMs);
+  }
+  if (materials > seen.materials) aggregate('canvas.materialsMade', materials - seen.materials);
+  if (targets > seen.targets) {
+    aggregate('canvas.targetsPainted', targets - seen.targets);
+    aggregate('canvas.targetMpx', (pixels - seen.pixels) / 1_000_000);
+  }
+  return {
+    materials: Math.max(materials, seen.materials),
+    gpuDone: Math.max(gpuDone, seen.gpuDone),
+    targets: Math.max(targets, seen.targets),
+    pixels: Math.max(pixels, seen.pixels),
+  };
 }

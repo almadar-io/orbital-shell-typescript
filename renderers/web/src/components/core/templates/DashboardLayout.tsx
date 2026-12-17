@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useRef, useMemo, useContext, useCallback } from "react";
+import React, { useState, useEffect, useRef, useMemo, useContext, useCallback, useId } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from '../../../core';
 import type { IconInput } from '../../../core';
@@ -295,6 +295,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     if (action.navigatesTo) navStack.goTo(action.navigatesTo);
   };
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarId = useId();
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Responsive sidebar is driven by a JS-measured container width (ResizeObserver
@@ -460,6 +461,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         <Box
           as="aside"
           ref={sidebarRef}
+          id={sidebarId}
           inert={offCanvas && !sidebarOpen ? true : undefined}
           className={cn(
             "z-30 flex-shrink-0 bg-card surface-material border-e-[length:var(--border-width)] border-border",
@@ -597,6 +599,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   className="p-2 rounded-interactive hover:bg-muted text-muted-foreground touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
                   onClick={() => setSidebarOpen(true)}
                   aria-label={t('aria.openSidebar')}
+                  aria-expanded={sidebarOpen}
+                  aria-controls={sidebarId}
                 >
                   <AlmadarIcon name="menu" className="h-5 w-5" />
                 </Button>

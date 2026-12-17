@@ -20,6 +20,9 @@ interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
     setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => boolean>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
+    materialsMade: ReturnType<typeof vi.fn<() => number>>;
+    setFrameProbe: ReturnType<typeof vi.fn<(on: boolean) => void>>;
+    frameTimings: ReturnType<typeof vi.fn<() => Float64Array>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
     frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
@@ -50,6 +53,9 @@ function fakeView(): FakeView {
         setScene: vi.fn<(nodeJson: string) => void>(),
         setSceneKept: vi.fn<(frameJson: string, kept: number) => boolean>(() => true),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
+        materialsMade: vi.fn<() => number>(() => 0),
+        setFrameProbe: vi.fn<(on: boolean) => void>(),
+        frameTimings: vi.fn<() => Float64Array>(() => new Float64Array()),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
         frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
@@ -142,5 +148,38 @@ describe("the scene canvas says when the program has laid the scene out", () => 
     it("control: a scene the program has not marked ready is never marked, however many frames it draws", async () => {
         const { box } = await mount(false, 3);
         expect(box?.hasAttribute("data-orb-ready")).toBe(false);
+    });
+});
+
+describe("the scene canvas draws at most at the pixel ratio the program declares", () => {
+    async function ratioOf(maxPixelRatio: number | undefined): Promise<{ resized: number | undefined; width: number | undefined }> {
+        install();
+        vi.stubGlobal('devicePixelRatio', 3);
+        const view = fakeView();
+        current = { loadModule: () => Promise.reject(new Error("no module in this test")),
+            keepsScenes: false,
+            isolated: () => { throw new Error("no isolated engine in this test"); }, sceneCanvas: () => Promise.resolve(view) };
+        const result = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: "canvas", mode: "2d", unitScale: 1 }} width={400} height={300} {...(maxPixelRatio !== undefined ? { maxPixelRatio } : {})} />);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        const box = result.container.querySelector<HTMLElement>(".orbital-scene-canvas");
+        if (box) box.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 100, height: 50 });
+        await act(async () => {
+            for (const fit of fitters) fit([], observerOf);
+        });
+        return { resized: view.resize.mock.calls.at(-1)?.[2], width: result.container.querySelector("canvas")?.width };
+    }
+
+    it("a declared cap below the device's ratio sizes the surface and the scene at the cap", async () => {
+        expect(await ratioOf(2)).toEqual({ resized: 2, width: 200 });
+    });
+
+    it("control: with no cap the device's ratio is used", async () => {
+        expect(await ratioOf(undefined)).toEqual({ resized: 3, width: 300 });
+    });
+
+    it("edge: a cap above the device's ratio changes nothing", async () => {
+        expect(await ratioOf(4)).toEqual({ resized: 3, width: 300 });
     });
 });

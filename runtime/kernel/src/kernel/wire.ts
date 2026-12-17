@@ -73,6 +73,10 @@ export interface KernelSceneCanvas {
   /** Advances the scene clock to `nowMs` (`performance.now()`) with the page clock `epochMs` (`performance.timeOrigin + now`); true while the page should keep drawing. */
   frame(nowMs: number, epochMs: number): boolean;
   render(): void;
+  /** Material pipelines built so far: each is a shader compile on the GPU. */
+  materialsMade(): number;
+  setFrameProbe(on: boolean): void;
+  frameTimings(): Float64Array;
   /** `touch-down`, `touch-move`, `touch-up` or `touch-cancel`, in CSS pixels. */
   input(kind: string, x: number, y: number, button: number): void;
   /** `input` from one of several pointers (`PointerEvent.pointerId`): a further finger reaches the region holding capture, and a multi-touch gesture's events carry `touches`. */

@@ -46,6 +46,16 @@ describe('DashboardLayout layoutMode drawer', () => {
     expect(aside()?.hasAttribute('inert')).toBe(false);
   });
 
+  it('the menu button says whether the navigation is open and which panel it controls', () => {
+    renderLayout(1440, 'drawer');
+    const open = screen.getByRole('button', { name: 'Open sidebar' });
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(open.getAttribute('aria-controls')).toBe(aside()?.id);
+    expect(aside()?.id).toBeTruthy();
+    act(() => { fireEvent.click(open); });
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('closes again from the panel close button', () => {
     renderLayout(1440, 'drawer');
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' })); });

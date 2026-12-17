@@ -20,6 +20,9 @@ interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
     setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => boolean>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
+    materialsMade: ReturnType<typeof vi.fn<() => number>>;
+    setFrameProbe: ReturnType<typeof vi.fn<(on: boolean) => void>>;
+    frameTimings: ReturnType<typeof vi.fn<() => Float64Array>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
     frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
@@ -50,6 +53,9 @@ function fakeView(): FakeView {
         setScene: vi.fn<(nodeJson: string) => void>(),
         setSceneKept: vi.fn<(frameJson: string, kept: number) => boolean>(() => true),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
+        materialsMade: vi.fn<() => number>(() => 0),
+        setFrameProbe: vi.fn<(on: boolean) => void>(),
+        frameTimings: vi.fn<() => Float64Array>(() => new Float64Array()),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
         frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
