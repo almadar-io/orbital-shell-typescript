@@ -27,6 +27,16 @@ describe('Typography', () => {
     expect(screen.getByText('plain text').className).not.toContain('min-w-0');
   });
 
+  it('a truncated text carries its full text as its title, so the cut-off end stays readable', () => {
+    render(<Typography truncate>Erlang: From Functional Foundations to BEAM Processes and OTP</Typography>);
+    expect(screen.getByText('Erlang: From Functional Foundations to BEAM Processes and OTP').getAttribute('title')).toBe('Erlang: From Functional Foundations to BEAM Processes and OTP');
+  });
+
+  it('control: text that is not truncated carries no title', () => {
+    render(<Typography>a short name</Typography>);
+    expect(screen.getByText('a short name').hasAttribute('title')).toBe(false);
+  });
+
   it('pairs truncate with min-w-0 so it can shrink inside a flex row', () => {
     render(<Typography truncate>a very long name</Typography>);
     const el = screen.getByText('a very long name');

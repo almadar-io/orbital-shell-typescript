@@ -217,6 +217,8 @@ export const Typography: React.FC<TypographyProps> = ({
         className,
       ),
       style,
+      // Truncation hides the end of the text; the title keeps all of it readable.
+      title: truncate && (typeof body === "string" || typeof body === "number") ? String(body) : undefined,
       // Text that comes from the `content` prop can be edited in place.
       ...(children == null && typeof content === "string" ? { [INLINE_TEXT_ATTR]: "content" } : {}),
     },

@@ -53,12 +53,6 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: finding.
   Validate-preventable: no.
 
-- **G-ORBITAL-SHELL-TYPESCRIPT-229** [mechanical] — DashboardLayout's off-canvas "Open sidebar" button (`renderers/web/src/components/core/templates/DashboardLayout.tsx`, the `setSidebarOpen(true)` Button) carries no `aria-expanded`/`aria-controls`, so a screen reader is not told it opened the drawer, and the browser e2e sweep finds nothing changed after the click and reports it a dead control on every KFlow page (e2e 2026-12-17, local release 183: /paths, /import, /settings, /companion, ar and sl). Fix: `aria-expanded={sidebarOpen}` plus `aria-controls` naming the drawer. Shell freeze: needs an owner exception or waits for v20.
-  Severity: low.
-  Root cause: one-off.
-  Evidence: observed.
-  Validate-preventable: no.
-
 Next code: `G-ORBITAL-SHELL-TYPESCRIPT-230`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-223** [mechanical] — The browser's `[runtime]` entity row leaves out fields' declared defaults: kflow-path's PathView had no `selectedIds`/`values`/`expandSteps` in the browser, so `array/includes` got null and the page crashed, while goldens (which fill defaults) passed. Workaround in .lolo: INIT sets the lists. Host drift from the kernel. Seen 2026-12-12 (P-078). Prevention: verifier twin (a [runtime] entity's first frame holds every declared default).
