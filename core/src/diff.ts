@@ -558,8 +558,8 @@ export function diffSchemaSemantics(
     if (bOrb) changes.push(...diffSemanticOrbital(name, bOrb, aOrb));
   }
 
-  // An app-level theme or token change restyles every orbital.
-  if (!jsonEqual(before.theme, after.theme) || !jsonEqual(before.designTokens, after.designTokens)) {
+  // An app-level theme change restyles every orbital.
+  if (!jsonEqual(before.theme, after.theme)) {
     for (const [name] of aOrbitals) {
       if (!changes.some((c) => c.kind === 'theme-changed' && c.orbitalName === name)) {
         changes.push({ kind: 'theme-changed', orbitalName: name });

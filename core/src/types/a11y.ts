@@ -1,15 +1,4 @@
-/**
- * Accessibility attribute vocabulary — the one source every layer reads.
- *
- * `@almadar/ui` components that forward these to their element declare
- * `extends A11yProps`; `@almadar/pattern-sync` expands `A11Y_ATTRIBUTES` into
- * those patterns' `propsSchema`, so `.lolo` render-ui can set them and both
- * execution paths (runtime + compiled) admit them.
- *
- * @packageDocumentation
- */
 
-import { z } from "zod";
 
 export const ARIA_LIVE = ["off", "polite", "assertive"] as const;
 export type AriaLive = (typeof ARIA_LIVE)[number];
@@ -42,7 +31,6 @@ export const ARIA_ROLES = [
   "time", "timer", "toolbar", "tooltip", "tree", "treegrid", "treeitem",
 ] as const;
 export type AriaRole = (typeof ARIA_ROLES)[number];
-export const AriaRoleSchema = z.enum(ARIA_ROLES);
 
 const ARIA_ROLE_SET: ReadonlySet<string> = new Set(ARIA_ROLES);
 

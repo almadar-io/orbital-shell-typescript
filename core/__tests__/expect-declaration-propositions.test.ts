@@ -1,58 +1,37 @@
 import { describe, expect, it } from 'vitest';
 
-import { EntitySchema } from '../src/types/entity.js';
-import { ExpectDeclarationSchema } from '../src/types/orbital.js';
-import { StateSchema, TransitionSchema } from '../src/types/state-machine.js';
+import { readValidatedProgram } from '../src/types/program-document';
+
+const ensures = [['=', '@entity.balance', ['-', '@fromEntity.balance', '@payload.amount']]];
+
+const read = (orbital: object) => readValidatedProgram(JSON.stringify({ name: 'App', orbitals: [{ name: 'O', entity: { name: 'Account', persistence: 'runtime', fields: [] }, traits: [], pages: [], ...orbital }] })).orbitals[0];
 
 describe('spec propositions on expectations', () => {
-    it('accepts row invariants on an entity expectation and holds on a state expectation', () => {
-        const entity = { kind: 'entity', name: 'Order', strict: true, invariants: [['>=', '@entity.total', 0]] };
-        const state = { kind: 'state', traitName: 'Checkout', state: 'paid', strict: true, holds: ['=', '@entity.status', 'paid'] };
-        expect(ExpectDeclarationSchema.parse(entity)).toEqual(entity);
-        expect(ExpectDeclarationSchema.parse(state)).toEqual(state);
+    it('carries invariants, holds, ensures and a config knob as written', () => {
+        const expects = [
+            { kind: 'entity', name: 'Order', strict: true, invariants: [['>=', '@entity.total', 0]] },
+            { kind: 'state', traitName: 'Checkout', state: 'paid', strict: true, holds: ['=', '@entity.status', 'paid'] },
+            { kind: 'transition', traitName: 'Wallet', from: 'active', event: 'SPEND', to: 'active', strict: true, ensures },
+            { kind: 'config', name: 'stdio', knob: { type: 'string', default: 'pipe' }, strict: true },
+            { kind: 'config', name: 'stdio', knob: { type: 'string' } },
+        ];
+        expect(read({ expects })?.expects).toEqual(expects);
     });
-    it('control: an expectation without propositions is unchanged', () => {
-        const bare = { kind: 'state', traitName: 'Checkout', state: 'paid' };
-        expect(ExpectDeclarationSchema.parse(bare)).toEqual(bare);
-    });
-    it('refuses invariants that are not a list', () => {
-        expect(ExpectDeclarationSchema.safeParse({ kind: 'entity', name: 'Order', invariants: '@entity.total' }).success).toBe(false);
-    });
-});
 
-describe('propositions on real declarations and on the transition expectation', () => {
-    const ensures = [['=', '@entity.balance', ['-', '@fromEntity.balance', '@payload.amount']]];
-    it('accepts ensures on a transition expectation', () => {
-        const t = { kind: 'transition', traitName: 'Wallet', from: 'active', event: 'SPEND', to: 'active', strict: true, ensures };
-        expect(ExpectDeclarationSchema.parse(t)).toEqual(t);
-    });
-    it('control: a transition expectation without ensures is unchanged, and a non-list ensures is refused', () => {
-        const bare = { kind: 'transition', traitName: 'Wallet', from: 'active', event: 'SPEND', to: 'active' };
-        expect(ExpectDeclarationSchema.parse(bare)).toEqual(bare);
-        expect(ExpectDeclarationSchema.safeParse({ ...bare, ensures: '@entity.balance' }).success).toBe(false);
-    });
-    it('accepts invariants on a real entity, holds on a state and ensures on a transition', () => {
-        const entity = { name: 'Account', collection: 'accounts', fields: [{ name: 'balance', type: 'number' }], invariants: [['>=', '@entity.balance', 0]] };
-        expect(EntitySchema.parse(entity).invariants).toEqual(entity.invariants);
-        const state = { name: 'active', holds: ['>=', '@entity.balance', 0] };
-        expect(StateSchema.parse(state)).toEqual(state);
-        const tr = { from: 'active', to: 'active', event: 'SPEND', ensures };
-        expect(TransitionSchema.parse(tr)).toEqual(tr);
-    });
-    it('control: the real declarations parse without propositions', () => {
-        expect(StateSchema.parse({ name: 'active' })).toEqual({ name: 'active' });
-        expect(TransitionSchema.parse({ from: 'a', to: 'b', event: 'E' })).toEqual({ from: 'a', to: 'b', event: 'E' });
-    });
-});
-
-describe('config expectation', () => {
-    it('accepts a required knob with its type and default', () => {
-        const c = { kind: 'config', name: 'stdio', knob: { type: 'string', default: 'pipe' }, strict: true };
-        expect(ExpectDeclarationSchema.parse(c)).toEqual(c);
-    });
-    it('control: a knob without a default is accepted, a missing knob is refused', () => {
-        const bare = { kind: 'config', name: 'stdio', knob: { type: 'string' } };
-        expect(ExpectDeclarationSchema.parse(bare)).toEqual(bare);
-        expect(ExpectDeclarationSchema.safeParse({ kind: 'config', name: 'stdio' }).success).toBe(false);
+    it('carries invariants on a real entity, holds on a state and ensures on a transition', () => {
+        const invariants = [['>=', '@entity.balance', 0]];
+        const holds = ['>=', '@entity.balance', 0];
+        const trait = {
+            name: 'Wallet',
+            linkedEntity: 'Account',
+            stateMachine: {
+                states: [{ name: 'active', isInitial: true, holds }],
+                events: [{ key: 'SPEND', name: 'SPEND' }],
+                transitions: [{ from: 'active', to: 'active', event: 'SPEND', ensures }],
+            },
+        };
+        const orbital = read({ entity: { name: 'Account', persistence: 'persistent', collection: 'accounts', fields: [{ name: 'balance', type: 'number' }], invariants }, traits: [trait] });
+        expect(orbital?.entity).toMatchObject({ invariants });
+        expect(orbital?.traits[0]).toEqual(trait);
     });
 });

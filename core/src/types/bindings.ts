@@ -1,22 +1,4 @@
-/**
- * S-Expression Bindings
- *
- * Defines binding types and utilities for S-expression context.
- * Bindings are references to values that are resolved at runtime.
- *
- * Core Bindings:
- * - @entity - The linked entity for this trait (e.g., @entity.health)
- * - @payload - Event payload data (e.g., @payload.amount)
- * - @state - Current state machine state
- * - @now - Current timestamp (Date.now())
- *
- * Entity Bindings:
- * - @EntityName.field - Reference to singleton/runtime entity (e.g., @GameConfig.gravity)
- *
- * @packageDocumentation
- */
 
-import { z } from 'zod';
 
 // Re-export core binding utilities from expression.ts
 export {
@@ -29,26 +11,6 @@ export {
 } from './expression.js';
 import type { SExpr } from './expression.js';
 import type { RuntimeValue } from './json.js';
-
-// ============================================================================
-// Binding Schema
-// ============================================================================
-
-/**
- * Schema for a binding string.
- * Validates that the string starts with @ and has valid format.
- */
-export const BindingSchema = z.string().refine(
-  (val) => {
-    if (!val.startsWith('@')) return false;
-    const parts = val.slice(1).split('.');
-    if (parts.length === 0 || parts[0] === '') return false;
-    // All parts must be valid identifiers (letters, numbers, underscore)
-    // supporting unicode characters for i18n
-    return parts.every((part) => /^[\p{L}_][\p{L}0-9_]*$/u.test(part));
-  },
-  { message: 'Invalid binding format. Must be @name or @name.path.to.field' }
-);
 
 // ============================================================================
 // Binding Constants

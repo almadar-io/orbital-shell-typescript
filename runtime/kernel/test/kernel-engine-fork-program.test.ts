@@ -1,7 +1,7 @@
 import type { FrameDelta } from '@almadar/core/kernel-wire';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EntityRowSchema, JsonValueSchema, OrbitalSchemaSchema, eventPayloadOf, isJsonObject, orbitalInlineEntities, toPayloadValue, type EventPayload, type JsonValue, type OrbitalSchema, type QueryCapabilities } from '@almadar/core';
+import { EntityRowSchema, JsonValueSchema, readValidatedProgram, eventPayloadOf, isJsonObject, orbitalInlineEntities, toPayloadValue, type EventPayload, type JsonValue, type OrbitalDefinition, type OrbitalSchema, type QueryCapabilities } from '@almadar/core';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
@@ -20,7 +20,7 @@ function writtenField(delta: FrameDelta | undefined, frame: string, field: strin
 }
 
 function program(name: string, entityName: string, command: string): OrbitalSchema {
-  return OrbitalSchemaSchema.parse({
+  return {
     typeContractVersion: 1,
     name,
     osGrants: { exec: [command] },
@@ -44,8 +44,9 @@ function program(name: string, entityName: string, command: string): OrbitalSche
           ] }],
         },
       }],
+      pages: [],
     }],
-  });
+  } satisfies OrbitalSchema;
 }
 
 function ports(persistence: NativeMemoryPersistenceAdapter): KernelHostPorts {
@@ -109,22 +110,22 @@ for (const implementation of implementations) {
     it.skipIf(!process.env.ORBITAL_STD_MOCK_SEED)('runs the real std dataset program with shared policies and locale instances', async () => {
       if (!implementation.path || !process.env.ORBITAL_STD_MOCK_SEED) throw new Error('real kernel and resolved std seed program paths are required');
       const kernel = loadRealKernel(implementation.path);
-      const seedProgram = OrbitalSchemaSchema.parse(JSON.parse(readFileSync(process.env.ORBITAL_STD_MOCK_SEED, 'utf8')));
-      const appProgram = OrbitalSchemaSchema.parse({ typeContractVersion: 1, name: 'SeededApp', orbitals: [{
+      const seedProgram = readValidatedProgram(readFileSync(process.env.ORBITAL_STD_MOCK_SEED, 'utf8'));
+      const appProgram = { typeContractVersion: 1, name: 'SeededApp', orbitals: [{
         name: 'Main',
         entity: { name: 'User', collection: 'users', persistence: 'persistent', identity: true,
           fields: [{ name: 'id', type: 'string', required: true }], instances: [{ id: 'viewer' }] },
         auxiliaryEntities: [{ name: 'Task', collection: 'tasks', persistence: 'persistent',
           fields: [{ name: 'id', type: 'string', required: true }, { name: 'title', type: 'string', required: true },
-            { name: 'ownerId', type: 'string', relation: { entity: 'User', cardinality: 'many-to-one' } }],
+            { name: 'ownerId', type: 'relation', relation: { entity: 'User', cardinality: 'many-to-one' } }],
           create_policy: ['=', ['object/get', '@entity', 'ownerId'], '@user.id'],
           read_policy: ['=', ['object/get', '@entity', 'ownerId'], '@user.id'],
         }, { name: 'LocalNote', collection: 'notes', persistence: 'persistent', browser: true,
           fields: [{ name: 'id', type: 'string', required: true }, { name: 'title', type: 'string', required: true }],
           instances: [{ id: 'default', title: 'Default' }],
           localeInstances: { ar: [{ id: 'arabic', title: 'عربي' }], empty: [] },
-        }], traits: [],
-      }] });
+        }], traits: [], pages: [],
+      }] } satisfies OrbitalSchema;
       const persistence = new NativeMemoryPersistenceAdapter(new kernel.MemoryStore());
       persistence.bindCollection('User', 'users');
       persistence.bindCollection('Task', 'tasks');
@@ -157,10 +158,10 @@ for (const implementation of implementations) {
           persistence.clear();
         }
         for (const identityCollection of ['user', 'users']) {
-          const scalarAppProgram = OrbitalSchemaSchema.parse({ typeContractVersion: 1, name: 'ScalarIdentityContext', orbitals: [{
+          const scalarAppProgram = { typeContractVersion: 1, name: 'ScalarIdentityContext', orbitals: [{
             name: 'IdentityRows', entity: { name: 'User', identity: true, collection: identityCollection, fields: [{ name: 'id', type: 'string', required: true }] },
-            auxiliaryEntities: [{ name: 'Task', collection: 'tasks', fields: [{ name: 'id', type: 'string', required: true }, { name: 'ownerId', type: 'relation', relation: { entity: 'User', cardinality: 'one' } }] }], traits: [],
-          }] });
+            auxiliaryEntities: [{ name: 'Task', collection: 'tasks', fields: [{ name: 'id', type: 'string', required: true }, { name: 'ownerId', type: 'relation', relation: { entity: 'User', cardinality: 'one' } }] }], traits: [], pages: [],
+          }] } satisfies OrbitalSchema;
           const scalarApp = KernelEngine.open(kernel, scalarAppProgram, ports(persistence));
           const scalarSeed = scalarApp.forkProgram(seedProgram);
           try {
@@ -207,15 +208,15 @@ for (const implementation of implementations) {
   it.skipIf(!implementation.path || !process.env.ORBITAL_STD_MOCK_SEED)(`refuses a consumed compound identity in a fresh kernel (${implementation.name})`, async () => {
     if (!implementation.path || !process.env.ORBITAL_STD_MOCK_SEED) throw new Error('real kernel and resolved std seed program paths are required');
     const kernel = loadRealKernel(implementation.path);
-    const seedProgram = OrbitalSchemaSchema.parse(JSON.parse(readFileSync(process.env.ORBITAL_STD_MOCK_SEED, 'utf8')));
+    const seedProgram = readValidatedProgram(readFileSync(process.env.ORBITAL_STD_MOCK_SEED, 'utf8'));
     const input: JsonValue = { orbitals: [
       { entity: { name: 'User', identity: true, collection: 'user', fields: [{ name: 'id', type: 'string', required: true }], instances: [{ id: [1] }] } },
       { entity: { name: 'Task', collection: 'tasks', fields: [{ name: 'id', type: 'string', required: true }, { name: 'ownerId', type: 'relation', relation: { entity: 'User', cardinality: 'one' } }] } },
     ] };
-    const appProgram = OrbitalSchemaSchema.parse({ typeContractVersion: 1, name: 'FreshIdentityContext', orbitals: [{
+    const appProgram = { typeContractVersion: 1, name: 'FreshIdentityContext', orbitals: [{
       name: 'IdentityRows', entity: { name: 'User', identity: true, collection: 'user', fields: [{ name: 'id', type: 'string', required: true }] },
-      auxiliaryEntities: [{ name: 'Task', collection: 'tasks', fields: [{ name: 'id', type: 'string', required: true }, { name: 'ownerId', type: 'relation', relation: { entity: 'User', cardinality: 'one' } }] }], traits: [],
-    }] });
+      auxiliaryEntities: [{ name: 'Task', collection: 'tasks', fields: [{ name: 'id', type: 'string', required: true }, { name: 'ownerId', type: 'relation', relation: { entity: 'User', cardinality: 'one' } }] }], traits: [], pages: [],
+    }] } satisfies OrbitalSchema;
     const persistence = new NativeMemoryPersistenceAdapter(new kernel.MemoryStore());
     const app = KernelEngine.open(kernel, appProgram, ports(persistence));
     const seed = app.forkProgram(seedProgram);
@@ -237,7 +238,7 @@ for (const implementation of implementations) {
   it.skipIf(!implementation.path || !process.env.ORBITAL_STD_DEPLOYMENT_REGISTRY)(`runs the canonical deployment registry against real storage (${implementation.name})`, async () => {
     if (!implementation.path || !process.env.ORBITAL_STD_DEPLOYMENT_REGISTRY) throw new Error('real kernel and resolved std deployment program paths are required');
     const kernel = loadRealKernel(implementation.path);
-    const schema = OrbitalSchemaSchema.parse(JSON.parse(readFileSync(process.env.ORBITAL_STD_DEPLOYMENT_REGISTRY, 'utf8')));
+    const schema = readValidatedProgram(readFileSync(process.env.ORBITAL_STD_DEPLOYMENT_REGISTRY, 'utf8'));
     const persistence = new NativeMemoryPersistenceAdapter(new kernel.MemoryStore());
     for (const entity of schema.orbitals.flatMap(orbitalInlineEntities)) {
       if (entity.collection !== undefined) persistence.bindCollection(entity.name, entity.collection);
@@ -295,7 +296,7 @@ for (const implementation of implementations) {
   it.skipIf(!implementation.path || !process.env.ORBITAL_DECLARED_FOLD_PROBE)(`runs compiler-resolved guarded recursive fold (${implementation.name})`, async () => {
     if (!implementation.path || !process.env.ORBITAL_DECLARED_FOLD_PROBE) throw new Error('real kernel and resolved compiler fold fixture paths are required');
     const kernel = loadRealKernel(implementation.path);
-    const schema = OrbitalSchemaSchema.parse(JSON.parse(readFileSync(process.env.ORBITAL_DECLARED_FOLD_PROBE, 'utf8')));
+    const schema = readValidatedProgram(readFileSync(process.env.ORBITAL_DECLARED_FOLD_PROBE, 'utf8'));
     const persistence = new NativeMemoryPersistenceAdapter(new kernel.MemoryStore());
     const engine = KernelEngine.open(kernel, schema, ports(persistence));
     const controls: { value: JsonValue; expected: number }[] = [
@@ -318,7 +319,7 @@ for (const implementation of implementations) {
   });
 }
 
-function grantedOrbital(name: string, osGrants?: { exec: string[] }): object {
+function grantedOrbital(name: string, osGrants?: { exec: string[] }): OrbitalDefinition {
   return {
     name,
     ...(osGrants !== undefined ? { osGrants } : {}),
@@ -328,6 +329,7 @@ function grantedOrbital(name: string, osGrants?: { exec: string[] }): object {
       linkedEntity: `${name}Row`,
       stateMachine: { events: [{ key: 'GO', name: 'GO' }], states: [{ name: 'idle', isInitial: true }], transitions: [] },
     }],
+    pages: [],
   };
 }
 
@@ -337,7 +339,7 @@ for (const implementation of implementations) {
     const open = (extra: object) => {
       if (!implementation.path) throw new Error('a real kernel module path is required');
       const kernel = loadRealKernel(implementation.path);
-      const schema = OrbitalSchemaSchema.parse({ typeContractVersion: 1, name: 'Grants', ...extra, orbitals: [grantedOrbital('A', { exec: ['/usr/bin/git'] }), grantedOrbital('B')] });
+      const schema = { typeContractVersion: 1, name: 'Grants', ...extra, orbitals: [grantedOrbital('A', { exec: ['/usr/bin/git'] }), grantedOrbital('B')] } satisfies OrbitalSchema;
       return KernelEngine.open(kernel, schema, ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())));
     };
 

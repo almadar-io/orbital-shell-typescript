@@ -1,0 +1,1403 @@
+{
+  "BehaviorRef": {
+    "type": "object",
+    "properties": {
+      "behavior": {
+        "type": "string",
+        "required": true
+      }
+    }
+  },
+  "MachineRow": {
+    "type": "object",
+    "properties": {
+      "orbital": {
+        "type": "string",
+        "required": true
+      },
+      "trait": {
+        "type": "string",
+        "required": true
+      },
+      "from": {
+        "type": "string",
+        "required": true
+      },
+      "event": {
+        "type": "string",
+        "required": true
+      },
+      "to": {
+        "type": "string",
+        "required": true
+      },
+      "guarded": {
+        "type": "boolean",
+        "required": true
+      },
+      "payload": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "required": true
+            },
+            "type": {
+              "type": "string",
+              "required": true
+            },
+            "required": {
+              "type": "boolean",
+              "required": true
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "entity": {
+              "type": "string"
+            }
+          }
+        },
+        "required": true
+      }
+    }
+  },
+  "OrbitalValue": {
+    "type": "object",
+    "properties": {
+      "behavior": {
+        "type": "string",
+        "required": true
+      },
+      "orbital": {
+        "type": "string",
+        "required": true
+      },
+      "uses": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "required": true
+            },
+            "as": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      },
+      "siblings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "required": true
+            },
+            "ref": {
+              "type": "string",
+              "required": true
+            },
+            "linkedEntity": {
+              "type": "string"
+            },
+            "config": {
+              "type": "object",
+              "items": {
+                "type": "SExpr"
+              }
+            }
+          }
+        }
+      },
+      "name": {
+        "type": "string"
+      },
+      "entity": {
+        "type": "string"
+      },
+      "fields": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "pages": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "pageModifiers": {
+        "type": "object",
+        "items": {
+          "type": "object",
+          "properties": {
+            "access": {
+              "type": "enum",
+              "values": [
+                "public",
+                "authenticated"
+              ]
+            },
+            "indexing": {
+              "type": "enum",
+              "values": [
+                "index",
+                "noindex"
+              ]
+            },
+            "title": {
+              "type": "SExpr"
+            },
+            "description": {
+              "type": "SExpr"
+            },
+            "translationOf": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "image": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "omit": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "only": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "app": {
+        "type": "object",
+        "items": {
+          "type": "SExpr"
+        }
+      },
+      "config": {
+        "type": "object",
+        "items": {
+          "type": "SExpr"
+        }
+      },
+      "events": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "roles": {
+        "type": "object",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "entities": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mounts": {
+        "type": "object",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "extend": {
+        "type": "array",
+        "items": {
+          "type": "SExpr"
+        }
+      },
+      "mock": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "retype": {
+        "type": "array",
+        "items": {
+          "type": "SExpr"
+        }
+      },
+      "persistence": {
+        "type": "enum",
+        "values": [
+          "persistent",
+          "runtime"
+        ]
+      },
+      "collection": {
+        "type": "string"
+      },
+      "shared": {
+        "type": "boolean"
+      },
+      "identity": {
+        "type": "boolean"
+      },
+      "browser": {
+        "type": "boolean"
+      },
+      "traits": {
+        "type": "object",
+        "items": {
+          "type": "object",
+          "properties": {
+            "config": {
+              "type": "object",
+              "items": {
+                "type": "SExpr"
+              }
+            },
+            "events": {
+              "type": "object",
+              "items": {
+                "type": "string"
+              }
+            },
+            "fields": {
+              "type": "object",
+              "items": {
+                "type": "string"
+              }
+            },
+            "listens": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "required": true
+                  },
+                  "eventId": {
+                    "type": "string"
+                  },
+                  "triggers": {
+                    "type": "string"
+                  },
+                  "triggersId": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "enum",
+                    "values": [
+                      "internal",
+                      "external"
+                    ]
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "synonyms": {
+                    "type": "string"
+                  },
+                  "tier": {
+                    "type": "string"
+                  },
+                  "payloadMapping": {
+                    "type": "object",
+                    "items": {
+                      "type": "SExpr"
+                    }
+                  },
+                  "guard": {
+                    "type": "SExpr"
+                  },
+                  "key": {
+                    "type": "SExpr"
+                  },
+                  "source": {
+                    "type": "union",
+                    "values": [
+                      "any",
+                      "trait",
+                      "orbital"
+                    ],
+                    "properties": {
+                      "any": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "enum",
+                            "values": [
+                              "any"
+                            ],
+                            "required": true
+                          }
+                        }
+                      },
+                      "trait": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "enum",
+                            "values": [
+                              "trait"
+                            ],
+                            "required": true
+                          },
+                          "trait": {
+                            "type": "string",
+                            "required": true
+                          },
+                          "traitId": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "orbital": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "enum",
+                            "values": [
+                              "orbital"
+                            ],
+                            "required": true
+                          },
+                          "orbital": {
+                            "type": "string",
+                            "required": true
+                          },
+                          "orbitalId": {
+                            "type": "string"
+                          },
+                          "trait": {
+                            "type": "string",
+                            "required": true
+                          },
+                          "traitId": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "emitsScope": {
+              "type": "enum",
+              "values": [
+                "internal",
+                "external"
+              ]
+            },
+            "linkedEntity": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "listens": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "trait": {
+              "type": "string",
+              "required": true
+            },
+            "event": {
+              "type": "string",
+              "required": true
+            },
+            "eventId": {
+              "type": "string"
+            },
+            "triggers": {
+              "type": "string"
+            },
+            "triggersId": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "enum",
+              "values": [
+                "internal",
+                "external"
+              ]
+            },
+            "description": {
+              "type": "string"
+            },
+            "synonyms": {
+              "type": "string"
+            },
+            "tier": {
+              "type": "string"
+            },
+            "payloadMapping": {
+              "type": "object",
+              "items": {
+                "type": "SExpr"
+              }
+            },
+            "guard": {
+              "type": "SExpr"
+            },
+            "key": {
+              "type": "SExpr"
+            },
+            "source": {
+              "type": "union",
+              "values": [
+                "any",
+                "trait",
+                "orbital"
+              ],
+              "properties": {
+                "any": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "enum",
+                      "values": [
+                        "any"
+                      ],
+                      "required": true
+                    }
+                  }
+                },
+                "trait": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "enum",
+                      "values": [
+                        "trait"
+                      ],
+                      "required": true
+                    },
+                    "trait": {
+                      "type": "string",
+                      "required": true
+                    },
+                    "traitId": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "orbital": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "enum",
+                      "values": [
+                        "orbital"
+                      ],
+                      "required": true
+                    },
+                    "orbital": {
+                      "type": "string",
+                      "required": true
+                    },
+                    "orbitalId": {
+                      "type": "string"
+                    },
+                    "trait": {
+                      "type": "string",
+                      "required": true
+                    },
+                    "traitId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "PlayedStep": {
+    "type": "object",
+    "properties": {
+      "orbital": {
+        "type": "string",
+        "required": true
+      },
+      "trait": {
+        "type": "string",
+        "required": true
+      },
+      "from": {
+        "type": "string",
+        "required": true
+      },
+      "event": {
+        "type": "string",
+        "required": true
+      },
+      "payload": {
+        "type": "SExpr",
+        "required": true
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "trait": {
+            "type": "string",
+            "required": true
+          },
+          "event": {
+            "type": "string",
+            "required": true
+          },
+          "transitionFired": {
+            "type": "boolean",
+            "required": true
+          },
+          "guard": {
+            "type": "enum",
+            "values": [
+              "pass",
+              "fail",
+              "none"
+            ],
+            "required": true
+          },
+          "firedArm": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "before": {
+                "type": "string",
+                "nullable": true,
+                "required": true
+              },
+              "after": {
+                "type": "string",
+                "nullable": true,
+                "required": true
+              }
+            },
+            "required": true
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "required": true
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "type": "SExpr"
+                  },
+                  "required": true
+                },
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "executed",
+                    "failed",
+                    "skipped"
+                  ],
+                  "required": true
+                },
+                "error": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "enum",
+                  "values": [
+                    "not-found",
+                    "no-row-key",
+                    "duplicate-id",
+                    "denied",
+                    "derived-failed",
+                    "undeclared-entity"
+                  ]
+                },
+                "routed": {
+                  "type": "boolean",
+                  "required": true
+                },
+                "nested": {
+                  "type": "SExpr"
+                },
+                "cost": {
+                  "type": "object",
+                  "properties": {
+                    "startNs": {
+                      "type": "number",
+                      "required": true
+                    },
+                    "ns": {
+                      "type": "number",
+                      "required": true
+                    },
+                    "allocs": {
+                      "type": "number",
+                      "required": true
+                    },
+                    "allocBytes": {
+                      "type": "number",
+                      "required": true
+                    },
+                    "peakBytes": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "required": true
+          },
+          "emitted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "required": true
+                },
+                "payload": {
+                  "type": "SExpr"
+                },
+                "timestamp": {
+                  "type": "number",
+                  "required": true
+                }
+              }
+            },
+            "required": true
+          },
+          "guards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "arm": {
+                  "type": "number",
+                  "required": true
+                },
+                "guard": {
+                  "type": "SExpr",
+                  "required": true
+                },
+                "passed": {
+                  "type": "boolean",
+                  "required": true
+                },
+                "trace": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "enum",
+                        "values": [
+                          "enter",
+                          "exit",
+                          "iter",
+                          "skip"
+                        ],
+                        "required": true
+                      },
+                      "path": {
+                        "type": "SExpr",
+                        "required": true
+                      },
+                      "value": {
+                        "type": "SExpr"
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": true
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": true
+          },
+          "ensures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "proposition": {
+                  "type": "SExpr",
+                  "required": true
+                },
+                "verdict": {
+                  "type": "enum",
+                  "values": [
+                    "held",
+                    "broken",
+                    "inconclusive"
+                  ],
+                  "required": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "counterexample": {
+                  "type": "object",
+                  "properties": {
+                    "entity": {
+                      "type": "SExpr",
+                      "required": true
+                    },
+                    "fromEntity": {
+                      "type": "SExpr",
+                      "required": true
+                    },
+                    "payload": {
+                      "type": "SExpr",
+                      "required": true
+                    }
+                  }
+                }
+              }
+            },
+            "required": true
+          },
+          "rendered": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slot": {
+                  "type": "string",
+                  "required": true
+                },
+                "sourceTrait": {
+                  "type": "string",
+                  "required": true
+                },
+                "ownerEntity": {
+                  "type": "string",
+                  "required": true
+                },
+                "nodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "pattern": {
+                        "type": "string",
+                        "required": true
+                      },
+                      "dynamic": {
+                        "type": "boolean",
+                        "required": true
+                      },
+                      "supported": {
+                        "type": "boolean",
+                        "required": true
+                      },
+                      "stub": {
+                        "type": "boolean",
+                        "required": true
+                      },
+                      "binding": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "enum",
+                            "values": [
+                              "none",
+                              "absent",
+                              "malformed",
+                              "inline",
+                              "named",
+                              "payload-unresolved",
+                              "context-unresolved"
+                            ],
+                            "required": true
+                          },
+                          "entity": {
+                            "type": "string",
+                            "required": true
+                          },
+                          "rows": {
+                            "type": "number",
+                            "required": true
+                          },
+                          "readGated": {
+                            "type": "boolean",
+                            "required": true
+                          }
+                        },
+                        "required": true
+                      },
+                      "traitRefs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "required": true
+                            },
+                            "resolved": {
+                              "type": "boolean",
+                              "required": true
+                            },
+                            "overlayOnly": {
+                              "type": "boolean",
+                              "required": true
+                            }
+                          }
+                        },
+                        "required": true
+                      }
+                    }
+                  },
+                  "required": true
+                },
+                "props": {
+                  "type": "SExpr"
+                },
+                "fault": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "enum",
+                      "values": [
+                        "no-matching-transition",
+                        "guard-rejected",
+                        "no-dispatchable-traits",
+                        "not-an-external-input",
+                        "inbound-only-event",
+                        "effect-failed",
+                        "locale-not-declared",
+                        "client-circuit-state-refused",
+                        "repaint-failed",
+                        "cascade-capped",
+                        "not-client-sendable"
+                      ],
+                      "required": true
+                    },
+                    "error": {
+                      "type": "string",
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "failure": {
+            "type": "string",
+            "nullable": true,
+            "required": true
+          },
+          "entityAfter": {
+            "type": "SExpr",
+            "required": true
+          },
+          "pendingAsks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "trait": {
+                  "type": "string",
+                  "required": true
+                },
+                "operator": {
+                  "type": "string",
+                  "required": true
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "type": "SExpr"
+                  },
+                  "required": true
+                },
+                "key": {
+                  "type": "string",
+                  "required": true
+                }
+              }
+            },
+            "required": true
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orbital": {
+                  "type": "string",
+                  "required": true
+                },
+                "trait": {
+                  "type": "string",
+                  "required": true
+                },
+                "event": {
+                  "type": "string",
+                  "required": true
+                },
+                "from": {
+                  "type": "string",
+                  "required": true
+                },
+                "to": {
+                  "type": "string",
+                  "required": true
+                },
+                "arm": {
+                  "type": "number",
+                  "nullable": true,
+                  "required": true
+                },
+                "fired": {
+                  "type": "boolean",
+                  "required": true
+                },
+                "effects": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "required": true
+                      },
+                      "args": {
+                        "type": "array",
+                        "items": {
+                          "type": "SExpr"
+                        },
+                        "required": true
+                      },
+                      "status": {
+                        "type": "enum",
+                        "values": [
+                          "executed",
+                          "failed",
+                          "skipped"
+                        ],
+                        "required": true
+                      },
+                      "error": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "enum",
+                        "values": [
+                          "not-found",
+                          "no-row-key",
+                          "duplicate-id",
+                          "denied",
+                          "derived-failed",
+                          "undeclared-entity"
+                        ]
+                      },
+                      "routed": {
+                        "type": "boolean",
+                        "required": true
+                      },
+                      "nested": {
+                        "type": "SExpr"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "startNs": {
+                            "type": "number",
+                            "required": true
+                          },
+                          "ns": {
+                            "type": "number",
+                            "required": true
+                          },
+                          "allocs": {
+                            "type": "number",
+                            "required": true
+                          },
+                          "allocBytes": {
+                            "type": "number",
+                            "required": true
+                          },
+                          "peakBytes": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": true
+                },
+                "emitted": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "required": true
+                      },
+                      "payload": {
+                        "type": "SExpr"
+                      },
+                      "timestamp": {
+                        "type": "number",
+                        "required": true
+                      }
+                    }
+                  },
+                  "required": true
+                },
+                "cost": {
+                  "type": "object",
+                  "properties": {
+                    "startNs": {
+                      "type": "number",
+                      "required": true
+                    },
+                    "ns": {
+                      "type": "number",
+                      "required": true
+                    },
+                    "allocs": {
+                      "type": "number",
+                      "required": true
+                    },
+                    "allocBytes": {
+                      "type": "number",
+                      "required": true
+                    },
+                    "peakBytes": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "required": true
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "startNs": {
+                "type": "number",
+                "required": true
+              },
+              "ns": {
+                "type": "number",
+                "required": true
+              },
+              "allocs": {
+                "type": "number",
+                "required": true
+              },
+              "allocBytes": {
+                "type": "number",
+                "required": true
+              },
+              "peakBytes": {
+                "type": "number"
+              }
+            }
+          },
+          "refused": {
+            "type": "object",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": true
+      },
+      "entity": {
+        "type": "object",
+        "items": {
+          "type": "SExpr"
+        }
+      },
+      "config": {
+        "type": "object",
+        "items": {
+          "type": "SExpr"
+        }
+      },
+      "now": {
+        "type": "number"
+      },
+      "settleMs": {
+        "type": "number"
+      },
+      "identity": {
+        "type": "object",
+        "items": {
+          "type": "SExpr"
+        },
+        "nullable": true
+      },
+      "credentials": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "held": {
+        "type": "object",
+        "items": {
+          "type": "SExpr"
+        }
+      }
+    }
+  },
+  "TraitValue": {
+    "type": "object",
+    "properties": {
+      "behavior": {
+        "type": "string",
+        "required": true
+      },
+      "trait": {
+        "type": "string",
+        "required": true
+      },
+      "config": {
+        "type": "object",
+        "items": {
+          "type": "SExpr"
+        }
+      },
+      "events": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "fields": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "listens": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "required": true
+            },
+            "eventId": {
+              "type": "string"
+            },
+            "triggers": {
+              "type": "string"
+            },
+            "triggersId": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "enum",
+              "values": [
+                "internal",
+                "external"
+              ]
+            },
+            "description": {
+              "type": "string"
+            },
+            "synonyms": {
+              "type": "string"
+            },
+            "tier": {
+              "type": "string"
+            },
+            "payloadMapping": {
+              "type": "object",
+              "items": {
+                "type": "SExpr"
+              }
+            },
+            "guard": {
+              "type": "SExpr"
+            },
+            "key": {
+              "type": "SExpr"
+            },
+            "source": {
+              "type": "union",
+              "values": [
+                "any",
+                "trait",
+                "orbital"
+              ],
+              "properties": {
+                "any": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "enum",
+                      "values": [
+                        "any"
+                      ],
+                      "required": true
+                    }
+                  }
+                },
+                "trait": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "enum",
+                      "values": [
+                        "trait"
+                      ],
+                      "required": true
+                    },
+                    "trait": {
+                      "type": "string",
+                      "required": true
+                    },
+                    "traitId": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "orbital": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "enum",
+                      "values": [
+                        "orbital"
+                      ],
+                      "required": true
+                    },
+                    "orbital": {
+                      "type": "string",
+                      "required": true
+                    },
+                    "orbitalId": {
+                      "type": "string"
+                    },
+                    "trait": {
+                      "type": "string",
+                      "required": true
+                    },
+                    "traitId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "emitsScope": {
+        "type": "enum",
+        "values": [
+          "internal",
+          "external"
+        ]
+      },
+      "linkedEntity": {
+        "type": "string"
+      }
+    }
+  },
+  "Viewer": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "required": true
+      },
+      "email": {
+        "type": "string",
+        "nullable": true
+      },
+      "name": {
+        "type": "string",
+        "nullable": true
+      },
+      "role": {
+        "type": "string"
+      },
+      "permissions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "roster": {
+        "type": "boolean"
+      },
+      "program": {
+        "type": "boolean"
+      },
+      "claims": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "SExpr",
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    }
+  }
+}

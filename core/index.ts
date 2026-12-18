@@ -98,7 +98,6 @@ export {
   type EventWiringEntry,
   ORBITAL_VALUE_IMPORT_ALIAS,
   orbitalImportFromValue,
-  parseProgram,
 } from './src/builders/index';
 
 // An orbital's inline entity definitions (access policies and entity ownership are the kernel's).

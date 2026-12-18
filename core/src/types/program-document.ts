@@ -1,5 +1,5 @@
 import type { JsonObject, JsonValue } from './json.js';
-import type { OrbitalSchema } from './schema.js';
+import type { ResolvedOrbitalSchema } from './schema.js';
 
 /**
  * A program document as base's `json_value::program_document` writes it, read with every `$def` resolved: a record
@@ -12,12 +12,20 @@ export function readProgramDocument(text: string): JsonValue {
 }
 
 /** A program as orb printed or validated it, read with `$def` resolved: accepts only text orb produced or validated. */
-export function readValidatedProgram(text: string): OrbitalSchema {
+export function readValidatedProgram(text: string): ResolvedOrbitalSchema {
   return readDocument(text);
 }
 
+/** [`readValidatedProgram`] for a program orb produced that already arrived parsed (an effect answer, an envelope field). */
+export function readValidatedProgramValue(value: JsonValue): ResolvedOrbitalSchema {
+  return resolveValidated(value);
+}
+
 function readDocument(text: string): ReturnType<typeof JSON.parse> {
-  const parsed: JsonValue = JSON.parse(text);
+  return resolveValidated(JSON.parse(text));
+}
+
+function resolveValidated(parsed: JsonValue): ReturnType<typeof JSON.parse> {
   return resolve(parsed, new Map());
 }
 

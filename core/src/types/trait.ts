@@ -8,21 +8,14 @@
  */
 
 import { z } from 'zod';
-import { FieldProjectionSchema, type FieldProjection } from './projection.js';
+import { type FieldProjection } from './projection.js';
 import type { TraitId, EntityId, EventId, PageId, OrbitalId } from './identity.js';
-import { TraitIdSchema, EntityIdSchema, EventIdSchema, PageIdSchema, OrbitalIdSchema } from './identity.js';
 import type { StateMachine, PayloadField } from './state-machine.js';
-import { StateMachineSchema, PayloadFieldSchema, PayloadFieldDescriptorSchema } from './state-machine.js';
 import type { Effect } from './effect.js';
-import { EffectSchema, PatternObjectSchema } from './effect.js';
 import type { Entity } from './entity.js';
-import { EntitySchema } from './entity.js';
-import type { AnyPatternConfig } from '../patterns/index.js';
 import type { Expression, SExpr } from './expression.js';
-import { ExpressionSchema, SExprSchema } from './expression.js';
-import { JsonValueSchema } from './json.js';
 import type { DispatchMode } from '../generated/kernel-wire.js';
-import { EntityFieldSchema, TypeVariableSchema, type EntityField, type TypeVariable } from './field.js';
+import { type EntityField, type TypeVariable } from './field.js';
 
 // ============================================================================
 // Trait Configuration
@@ -60,8 +53,6 @@ export const TraitConfigValueSchema: z.ZodType<TraitConfigValue> = z.lazy(() =>
         z.record(z.string(), TraitConfigValueSchema),
     ])
 );
-
-export const TraitConfigSchema: z.ZodType<TraitConfig> = z.record(z.string(), TraitConfigValueSchema);
 
 /**
  * A single entry in a call-site `config { }` override block. Either a plain
@@ -411,48 +402,11 @@ export type ConfigFieldItemsDeclaration = {
     readonly values?: ReadonlyArray<string>;
 };
 
-export const ConfigFieldItemsDeclarationSchema: z.ZodType<ConfigFieldItemsDeclaration, object> = z.lazy(() =>
-    z.object({
-    nullable: z.boolean().optional(),
-    additionalProperties: EntityFieldSchema.optional(),
-        type: z.string().optional(),
-        properties: z.record(z.string(), TraitEntityFieldSchema).optional(),
-        items: ConfigFieldItemsDeclarationSchema.optional(),
-        values: z.array(z.string()).optional(),
-    }),
-);
-
-export const ConfigFieldDeclarationSchema: z.ZodType<ConfigFieldDeclaration, object> = z.object({
-    nullable: z.boolean().optional(),
-    additionalProperties: EntityFieldSchema.optional(),
-    type: z.string(),
-    default: TraitConfigValueSchema.optional(),
-    refId: z.string().optional(),
-    required: z.boolean().optional(),
-    label: z.string().optional(),
-    description: z.string().optional(),
-    tier: z.string().optional(),
-    values: z.array(z.string()).optional(),
-    synonyms: z.string().optional(),
-    items: ConfigFieldItemsDeclarationSchema.optional(),
-    properties: z.lazy(() => z.record(z.string(), TraitEntityFieldSchema)).optional(),
-    forwardedFrom: z.string().optional(),
-    nestedForwardedFrom: z.array(z.string()).optional(),
-    payloadFor: z.string().optional(),
-    projectedFrom: FieldProjectionSchema.optional(),
-    record: z.string().optional(),
-    wired: z.boolean().optional(),
-});
-
 /**
  * Map of declared config fields keyed by name. Lives on `Trait.config`
  * for atoms/molecules that expose typed configuration to consumers.
  */
 export type DeclaredTraitConfig = Readonly<Record<string, ConfigFieldDeclaration>>;
-
-export const DeclaredTraitConfigSchema: z.ZodType<DeclaredTraitConfig, Record<string, object>> = z.record(z.string(),
-    ConfigFieldDeclarationSchema,
-);
 
 // ============================================================================
 // Trait Entity Field (simplified)
@@ -523,19 +477,6 @@ export type TraitEntityField = {
     record?: string;
 };
 
-export const TraitEntityFieldSchema: z.ZodType<TraitEntityField, object> = z.object({
-    nullable: z.boolean().optional(),
-    additionalProperties: EntityFieldSchema.optional(),
-    name: z.string().min(1),
-    type: z.union([z.enum(TRAIT_FIELD_TYPES), TypeVariableSchema]),
-    required: z.boolean().optional(),
-    default: TraitConfigValueSchema.optional(),
-    values: z.array(z.string()).optional(),
-    items: ConfigFieldItemsDeclarationSchema.optional(),
-    properties: z.lazy(() => z.record(z.string(), TraitEntityFieldSchema)).optional(),
-    record: z.string().optional(),
-});
-
 // ============================================================================
 // Trait Data Entity
 // ============================================================================
@@ -553,17 +494,6 @@ export type TraitDataEntity = {
     singleton?: boolean;
     pages?: string[];
 };
-
-export const TraitDataEntitySchema = z.object({
-    name: z.string().min(1),
-    collection: z.string().optional(),
-    fields: z.array(TraitEntityFieldSchema).min(1),
-    timestamps: z.boolean().optional(),
-    description: z.string().optional(),
-    runtime: z.boolean().optional(),
-    singleton: z.boolean().optional(),
-    pages: z.array(z.string()).optional(),
-});
 
 // ============================================================================
 // Trait Tick
@@ -611,44 +541,6 @@ const DURATION_INTERVAL = /^\d+(ms|s|m|h|d)$/;
 /** A 5-field cron expression, e.g. `"0 9 * * *"`. */
 const CRON_INTERVAL = /^\S+(\s+\S+){4}$/;
 
-/**
- * A tick's cadence: `"frame"`, a positive number of milliseconds, a duration
- * string, or a cron expression.
- *
- * This schema previously accepted only `"frame"` or a number, while `TraitTick`
- * declared `string | number` and the kernel's tick clock already parsed durations and cron
- * (`TickClock` → `cron::parse_cron`).
- * The gate therefore rejected every cron/duration tick before its runtime could
- * run it — `std-data-erasure`'s hourly `executionScan` made the whole orbital
- * unloadable in the interpreter with only `traits.N: Invalid input` to go on.
- */
-export const TickIntervalSchema = z.union([
-    z.literal('frame'),
-    z.number().positive(),
-    z.string().refine((v) => DURATION_INTERVAL.test(v) || CRON_INTERVAL.test(v), {
-        message:
-            'interval must be "frame", a positive number of milliseconds, a duration ("500ms"/"5s"/"1m"/"1h"/"1d"), or a 5-field cron expression ("0 9 * * *")',
-    }),
-]);
-
-export const TraitTickSchema = z.object({
-    name: z.string().min(1),
-    description: z.string().optional(),
-    priority: z.number().optional(),
-    interval: TickIntervalSchema.optional(),
-    at: ExpressionSchema.optional(),
-    appliesTo: z.array(z.string()).optional(),
-    runsInBackground: z.boolean().optional(),
-    whileVisible: z.boolean().optional(),
-    afterEntryMs: z.number().int().nonnegative().optional(),
-    pages: z.array(z.string()).optional(),
-    pageIds: z.array(PageIdSchema).optional(),
-    guard: ExpressionSchema.optional(),
-    effects: z.array(EffectSchema).min(1),
-    emits: z.array(z.string()).optional(),
-    emitIds: z.array(EventIdSchema).optional(),
-});
-
 // ============================================================================
 // Event Scope
 // ============================================================================
@@ -660,8 +552,6 @@ export const TraitTickSchema = z.object({
  */
 export type EventScope = 'internal' | 'external';
 
-export const EventScopeSchema = z.enum(['internal', 'external']);
-
 // ============================================================================
 // Event Payload Field
 // ============================================================================
@@ -671,10 +561,6 @@ export const EventScopeSchema = z.enum(['internal', 'external']);
  * re-exported under the event-contract name.
  */
 export type EventPayloadField = PayloadField;
-
-export const EventPayloadTypeMemberSchema: z.ZodType<EventPayloadField> = PayloadFieldDescriptorSchema;
-
-export const EventPayloadFieldSchema: z.ZodType<EventPayloadField> = PayloadFieldSchema;
 
 // ============================================================================
 // Trait Event Contract
@@ -781,31 +667,6 @@ export function resolveConfigRefEventName(
     return { ok: true, value };
 }
 
-export const TraitEventContractSchema = z.object({
-    /**
-     * Event name. Mirrors the Rust validator's `is_valid_event_identifier`:
-     * starts with a letter, then any letters / digits / underscores. Both
-     * UPPER_SNAKE_CASE and PascalCase shapes are valid identifiers in the
-     * post-Phase 2.5 nominal-event type system (events declared via
-     * `type X = Event<T>`). A pre-resolution `@config.<knob>` reference
-     * (Option B) is also legal — inline/resolve substitutes it with the
-     * knob's effective literal before codegen/runtime consume it.
-     */
-    event: z.string().min(1).regex(
-        /^([A-Za-z][A-Za-z0-9_]*|@config\.[A-Za-z_][A-Za-z0-9_]*)$/,
-        'Event name must start with a letter and contain only letters, digits, and underscores, or be a `@config.<knob>` reference'
-    ),
-    eventId: EventIdSchema.optional(),
-    description: z.string().optional(),
-    synonyms: z.string().optional(),
-    tier: z.string().optional(),
-    definerKnob: z.string().optional(),
-    scopeOverridden: z.boolean().optional(),
-    payloadSchema: z.array(EventPayloadFieldSchema).optional(),
-    payloadEntity: z.string().optional(),
-    scope: EventScopeSchema.optional(),
-});
-
 // ============================================================================
 // Trait Event Listener
 // ============================================================================
@@ -845,22 +706,6 @@ export type ListenSource =
         /** V4 dual-carry id sibling of `trait` — optional until the Phase-7 flip. */
         traitId?: TraitId;
       };
-
-export const ListenSourceSchema = z.union([
-    z.object({ kind: z.literal('any') }),
-    z.object({
-        kind: z.literal('trait'),
-        trait: z.string().min(1),
-        traitId: TraitIdSchema.optional(),
-    }),
-    z.object({
-        kind: z.literal('orbital'),
-        orbital: z.string().min(1),
-        trait: z.string().min(1),
-        orbitalId: OrbitalIdSchema.optional(),
-        traitId: TraitIdSchema.optional(),
-    }),
-]);
 
 /**
  * Split a `listens`-addressed event (`EVENT`, `Trait.EVENT`, `*.EVENT`,
@@ -939,21 +784,6 @@ export type TraitEventListener = {
     source?: ListenSource;
 };
 
-export const TraitEventListenerSchema = z.object({
-    event: z.string().min(1),
-    eventId: EventIdSchema.optional(),
-    triggers: z.string().min(1),
-    triggersId: EventIdSchema.optional(),
-    description: z.string().optional(),
-    synonyms: z.string().optional(),
-    tier: z.string().optional(),
-    guard: ExpressionSchema.optional(),
-    scope: EventScopeSchema.optional(),
-    payloadMapping: z.record(z.string(), SExprSchema).optional(),
-    key: SExprSchema.optional(),
-    source: ListenSourceSchema.optional(),
-});
-
 // ============================================================================
 // Required Field
 // ============================================================================
@@ -966,12 +796,6 @@ export type RequiredField = {
     type: TraitFieldType;
     description?: string;
 };
-
-export const RequiredFieldSchema = z.object({
-    name: z.string().min(1),
-    type: z.union([z.enum(TRAIT_FIELD_TYPES), TypeVariableSchema]),
-    description: z.string().optional(),
-});
 
 // ============================================================================
 // Trait Reference
@@ -1088,83 +912,6 @@ export type TraitReference = {
     effects?: Record<string, SExpr[]>;
 };
 
-/** The reference object's fields, before the `events` refinement (so other shapes can `.pick` from it). */
-export const TraitReferenceObjectSchema = z
-    .object({
-        ref: z.string().min(1),
-        refId: TraitIdSchema.optional(),
-        // V4 local declaration id (see the interface doc) — declared so the
-        // strip-mode zod gate carries it through instead of dropping it.
-        id: TraitIdSchema.optional(),
-        // Phase 1.2: optional registry path disambiguator, pairs with `ref`.
-        from: z.string().optional(),
-        linkedEntity: z.string().optional(),
-        linkedEntityId: EntityIdSchema.optional(),
-        name: z.string().optional(),
-        events: z
-            .record(
-                z.string().min(1, "events key (atom event name) must be non-empty"),
-                z.string().min(1, "events value (caller event name) must be non-empty"),
-            )
-            .optional(),
-        eventIds: z.record(z.string().min(1), EventIdSchema).optional(),
-        _resolved: z.lazy(() => TraitSchema).optional(),
-        // 3-II type-parameter arguments (see `TraitReference.typeArgs`).
-        typeArgs: z
-            .record(
-                z.string().min(1, "typeArgs key (declared param name) must be non-empty"),
-                z.string().min(1, "typeArgs value (type name) must be non-empty"),
-            )
-            .optional(),
-        fields: z
-            .record(
-                z.string().min(1, "fields key (canonical field name) must be non-empty"),
-                z.string().min(1, "fields value (consumer field name) must be non-empty"),
-            )
-            .optional(),
-        // Each value is either a plain wiring value (TraitConfigValue) or an
-        // annotated ConfigFieldDeclaration. Declaration form is tried first
-        // (it's more specific — has a `"type"` string key); plain values fall
-        // through to the recursive TraitConfigValue union.
-        config: z.record(z.string(), z.union([ConfigFieldDeclarationSchema, TraitConfigValueSchema])).optional(),
-        appliesTo: z.array(z.string()).optional(),
-        // Phase F.7: caller-supplied listen entries are already-resolved
-        // structured definitions (see `TraitReference.listens`).
-        listens: z.array(TraitEventListenerSchema).optional(),
-        emitsScope: z.enum(['internal', 'external']).optional(),
-        // Phase F.8: per-transition effects override. The keys are event
-        // names (the transition triggers AFTER renames); values are SExpr
-        // effect tuples.
-        effects: z
-            .record(
-                z.string().min(1, "effects override key (event name) must be non-empty"),
-                z.array(SExprSchema),
-            )
-            .optional(),
-    });
-
-export const TraitReferenceSchema = TraitReferenceObjectSchema
-    .refine(
-        (ref) => {
-            if (!ref.events) return true;
-            // Phase F.4: reject empty event-name strings on either side of
-            // every entry. The substitution pass treats empty strings as
-            // no-ops at runtime, but accepting them at the schema boundary
-            // hides authoring errors. The per-entry .min(1) above already
-            // rejects most cases; this refine is the belt-and-braces check
-            // that survives any future relaxation of the inner validators.
-            for (const [from, to] of Object.entries(ref.events)) {
-                if (from.length === 0 || to.length === 0) return false;
-            }
-            return true;
-        },
-        {
-            message:
-                'TraitReference "events" entries must have non-empty atom and caller event names',
-            path: ["events"],
-        },
-    );
-
 /**
  * Simplified trait reference - supports string, reference object, or inline Trait definition
  * - string: "TraitName" - reference to a trait by name
@@ -1178,53 +925,6 @@ export const TraitReferenceSchema = TraitReferenceObjectSchema
 export type TraitRef = string | TraitReference | Trait;
 
 // TraitRefSchema is defined after TraitSchema (see below) to avoid forward reference
-
-// ============================================================================
-// Trait UI Binding
-// ============================================================================
-
-export type PresentationType = 'modal' | 'drawer' | 'popover' | 'inline' | 'confirm-dialog';
-
-export type TraitUIBinding = {
-    [stateName: string]: {
-        presentation: PresentationType;
-        content: AnyPatternConfig | AnyPatternConfig[];
-        props?: {
-            size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
-            position?: 'left' | 'right' | 'top' | 'bottom' | 'center';
-            title?: string;
-            closable?: boolean;
-            width?: string;
-            showProgress?: boolean;
-            step?: number;
-            totalSteps?: number;
-        };
-    };
-};
-
-/**
- * Zod schema for {@link TraitUIBinding}. `content` is a pattern config (or
- * list of them), validated as pattern objects by {@link PatternObjectSchema}
- * (the registry checks props at validate time).
- */
-export const TraitUIBindingSchema = z.record(z.string(),
-    z.object({
-        presentation: z.enum(['modal', 'drawer', 'popover', 'inline', 'confirm-dialog']),
-        content: z.union([PatternObjectSchema, z.array(PatternObjectSchema)]),
-        props: z
-            .object({
-                size: z.enum(['sm', 'md', 'lg', 'xl', 'full']).optional(),
-                position: z.enum(['left', 'right', 'top', 'bottom', 'center']).optional(),
-                title: z.string().optional(),
-                closable: z.boolean().optional(),
-                width: z.string().optional(),
-                showProgress: z.boolean().optional(),
-                step: z.number().optional(),
-                totalSteps: z.number().optional(),
-            })
-            .optional(),
-    }),
-);
 
 // ============================================================================
 // Trait Definition
@@ -1251,11 +951,6 @@ export type EntityFieldContract = {
     provides: string[];
 };
 
-export const EntityFieldContractSchema = z.object({
-    requires: z.array(z.string()),
-    provides: z.array(z.string()),
-});
-
 /**
  * Where in a trait an effect is declared. The distinction is load-bearing: a
  * `render-ui` in a transition fires when that transition fires, but one inside a
@@ -1263,8 +958,6 @@ export const EntityFieldContractSchema = z.object({
  * together where two transition writers routinely alternate.
  */
 export type EffectSite = 'transition' | 'tick';
-
-export const EffectSiteSchema = z.enum(['transition', 'tick']);
 
 /**
  * One effect a trait produces, with the resource it acts on — the slot for
@@ -1282,13 +975,6 @@ export type EffectUse = {
     site?: EffectSite;
 };
 
-export const EffectUseSchema = z.object({
-    kind: z.string(),
-    resource: z.string().optional(),
-    resolved: z.boolean().optional(),
-    site: EffectSiteSchema.optional(),
-});
-
 /**
  * Every effect a trait produces — what composing it actually brings along.
  *
@@ -1299,8 +985,6 @@ export const EffectUseSchema = z.object({
  * to compose?" could only be answered by reading the atom.
  */
 export type EffectRow = EffectUse[];
-
-export const EffectRowSchema = z.array(EffectUseSchema);
 
 /**
  * Client dispatch strategy for a trait's transitions — the ONE rule,
@@ -1313,17 +997,11 @@ export const EffectRowSchema = z.array(EffectUseSchema);
  */
 export type { DispatchMode };
 
-export const DispatchModeSchema = z.enum(['persistedAwaited', 'hybridClientOnly']);
-
 /** The `[client]` / `[server]` trait-header word; absent = server dispatch, `server` is the explicit spelling that overrides an atom's mode. Mirrors Rust `DispatchMode` (serde lowercase). */
 export type TraitDispatchMode = 'client' | 'server';
 
 export const RETIRED_OPTIMISTIC_MESSAGE =
     '`[optimistic]` retired (P-071): write `[client]` for browser-only state, or nothing for a server trait painted by frames';
-
-export const TraitDispatchModeSchema = z.enum(['client', 'server'], {
-    error: (issue) => (issue.input === 'optimistic' ? RETIRED_OPTIMISTIC_MESSAGE : undefined),
-});
 
 export type Trait = {
     /** V4 dual-carry id sibling of `name` — optional until the Phase-7 flip. */
@@ -1411,7 +1089,6 @@ export type Trait = {
      * rather than in the render payload looks like it fires nothing.
      */
     events?: Readonly<Record<string, string>>;
-    ui?: TraitUIBinding;
     /**
      * Declared `config { }` schema authored on the trait. Drives
      * `@config.X` substitution: each field's `default` seeds the
@@ -1470,12 +1147,6 @@ export const SourceDeclarationMetadataSchema = z.object({
     fingerprint: z.string().min(1),
 });
 
-export const SourceBehaviorMetadataSchema = z.object({
-    behavior: z.string().min(1),
-    alias: z.string().min(1),
-    originalName: z.string().min(1),
-});
-
 /**
  * One trait-level type parameter — `(V : Type, R : Type)` in
  * `trait Name (V : Type, R : Type) -> Entity { ... }`. Present only on an
@@ -1498,63 +1169,6 @@ export type TraitTypeParamDef = {
      */
     default?: string;
 };
-
-export const TraitTypeParamDefSchema: z.ZodType<TraitTypeParamDef> = z.object({
-    name: z.string().min(1),
-    kind: z.string().min(1),
-    default: z.string().optional(),
-});
-
-export const TraitSchema = z.object({
-    id: TraitIdSchema.optional(),
-    name: z.string().min(1),
-    description: z.string().optional(),
-    description_visual_prompt: z.string().optional(),
-    entityRebindable: z.boolean().optional(),
-    entityContract: EntityFieldContractSchema.optional(),
-    effectRow: EffectRowSchema.optional(),
-    entityBindingDescription: z.string().optional(),
-    entityBindingSynonyms: z.string().optional(),
-    dispatch: TraitDispatchModeSchema.optional(),
-    linkedEntity: z.string().optional(),
-    linkedEntityId: EntityIdSchema.optional(),
-    entityRefIds: z.record(z.string().min(1), EntityIdSchema).optional(),
-    traitEmbedIds: z.record(z.string().min(1), TraitIdSchema).optional(),
-    requiredFields: z.array(RequiredFieldSchema).optional(),
-    dataEntities: z.array(TraitDataEntitySchema).optional(),
-    stateMachine: StateMachineSchema.optional(),
-    initialEffects: z.array(EffectSchema).optional(),
-    ticks: z.array(TraitTickSchema).optional(),
-    emits: z.array(TraitEventContractSchema).optional(),
-    listens: z.array(TraitEventListenerSchema).optional(),
-    droppedListens: z.array(TraitEventListenerSchema).optional(),
-    /** Call-site rename map (`events { ACTION: CONFIRM_VOID }`) — mirrors `Trait.events`. */
-    events: z.record(z.string().min(1), z.string().min(1)).optional(),
-    ui: TraitUIBindingSchema.optional(),
-    config: DeclaredTraitConfigSchema.optional(),
-    sourceBehavior: SourceBehaviorMetadataSchema.optional(),
-    sourceDeclaration: SourceDeclarationMetadataSchema.optional(),
-    sourceEntityDefinition: EntitySchema.optional(),
-    typeParams: z.array(TraitTypeParamDefSchema).optional(),
-});
-
-// TraitRefSchema defined here after TraitSchema to avoid forward reference.
-//
-// The reference arm IS `TraitReferenceSchema` — one schema for one shape. It
-// used to be a narrower hand-rolled copy (`ref`/`config`/`linkedEntity`/`name`/
-// `events` only), and because `z.object()` STRIPS undeclared keys rather than
-// rejecting them, every `.orb` that came through the loader's `safeParse` lost
-// `id`, `refId`, `linkedEntityId`, `listens`, `emitsScope`, `effects`, `fields`
-// and `eventIds` on every trait ref — silently, with a schema that reported
-// success. An atom's own sub-view refs (`trait DenseTableView =
-// TableView.traits.TableViewRender -> BrowseItem { listens {…} }`) arrived with
-// no listens at all, so the interpreted path could not wire what the compiled
-// path wires from the same file.
-export const TraitRefSchema = z.union([
-    z.string().min(1),
-    TraitReferenceSchema,
-    TraitSchema, // Allow inline trait definitions
-]);
 
 // ============================================================================
 // Helper Functions
@@ -1654,13 +1268,5 @@ export function normalizeTraitRef(traitRef: TraitRef): { ref: string; config?: C
     return traitRef;
 }
 
-// ============================================================================
-// Type exports
-// ============================================================================
-
-export type TraitInput = z.input<typeof TraitSchema>;
-export type TraitReferenceInput = z.input<typeof TraitReferenceSchema>;
-
 // Backward compatibility aliases
 export type OrbitalTraitRef = TraitRef;
-export const OrbitalTraitRefSchema = TraitRefSchema;

@@ -1,4 +1,4 @@
-import { inlineTraitRefs, OrbitalSchemaSchema, type OrbitalSchema } from '@almadar/core';
+import { inlineTraitRefs, type OrbitalSchema } from '@almadar/core';
 import { describe, expect, it } from 'vitest';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
@@ -17,11 +17,11 @@ const trait = {
 };
 
 function program(): OrbitalSchema {
-  return OrbitalSchemaSchema.parse({
+  return {
     typeContractVersion: 1,
     name: 'Doc',
-    orbitals: [{ name: 'NoteOrbital', entity: { name: 'Note', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] }, traits: [trait] }],
-  });
+    orbitals: [{ name: 'NoteOrbital', entity: { name: 'Note', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] }, traits: [trait], pages: [] }],
+  } satisfies OrbitalSchema;
 }
 
 function ports(persistence: NativeMemoryPersistenceAdapter): KernelHostPorts {

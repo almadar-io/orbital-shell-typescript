@@ -7,13 +7,11 @@
  * @packageDocumentation
  */
 
-import { FieldProjectionSchema, type FieldProjection } from './projection.js';
+import { type FieldProjection } from './projection.js';
 import { z } from 'zod';
 import type { EntityId } from './identity.js';
-import { EntityIdSchema } from './identity.js';
-import type { JsonValue, RuntimeValue } from './json.js';
-import { JsonValueSchema } from './json.js';
-import { ExpressionSchema, type Expression } from './expression.js';
+import type { JsonValue } from './json.js';
+import { type Expression } from './expression.js';
 
 // ============================================================================
 // Field Types
@@ -155,18 +153,9 @@ export function isSemanticStringType(type: FieldType): type is SemanticStringTyp
     return (SEMANTIC_STRING_TYPES as readonly string[]).includes(type);
 }
 
-export const FieldTagSchema = z.enum(FIELD_TYPES);
-
 export function isTypeVariable(type: string): type is TypeVariable {
     return /^\$.+$/.test(type);
 }
-
-export const TypeVariableSchema = z.custom<TypeVariable>(
-    (v) => typeof v === 'string' && isTypeVariable(v),
-    { message: 'a type variable is `$<name>`' },
-);
-
-export const FieldTypeSchema = z.union([FieldTagSchema, TypeVariableSchema]);
 
 /** Words legal in a `.lolo`/`.orb` TYPE POSITION that are not entity field
  *  types (config/param/return annotations, primitives with no field-level
@@ -205,14 +194,6 @@ export type RelationCardinality =
     | 'many-to-one' 
     | 'many-to-many';
 
-export const RelationCardinalitySchema = z.enum([
-    'one',
-    'many',
-    'one-to-many',
-    'many-to-one',
-    'many-to-many',
-]);
-
 /**
  * Configuration for relation fields (foreign keys).
  * Matches Rust compiler's RelationDefinition format.
@@ -249,33 +230,6 @@ export type RelationConfig = {
      */
     type?: RelationCardinality;
 };
-
-export const RelationConfigSchema = z.object({
-    entity: z.string().min(1, 'Target entity is required'),
-    entityId: EntityIdSchema.optional(),
-    field: z.string().optional(),
-    cardinality: RelationCardinalitySchema.optional(),
-    onDelete: z.enum(['cascade', 'nullify', 'restrict']).optional(),
-    display: z.string().min(1).optional(),
-    // Legacy compatibility fields
-    foreignKey: z.string().optional(),
-    target: z.string().optional(),
-    type: RelationCardinalitySchema.optional(),
-}).transform((data) => {
-    // Normalize legacy format to standard format
-    const cardinality = data.cardinality || data.type;
-    const normalized: RelationConfig = {
-        entity: data.entity || data.target || '',
-        ...(data.entityId !== undefined ? { entityId: data.entityId } : {}),
-        ...(cardinality !== undefined ? { cardinality } : {}),
-        ...(data.field !== undefined ? { field: data.field } : {}),
-        ...(data.onDelete !== undefined ? { onDelete: data.onDelete } : {}),
-        ...(data.display !== undefined ? { display: data.display } : {}),
-    };
-    return normalized;
-});
-
-export type RelationConfigInput = z.input<typeof RelationConfigSchema>;
 
 // ============================================================================
 // Field Format
@@ -408,11 +362,6 @@ type ScalarFieldType =
 /** A field's own write rule (`@update` on the field). Mirrors Rust `FieldUpdate`: a predicate over `@entity` and
  *  `@user`, or `server` with its reason (only a program-session step may write the field). */
 export type FieldUpdate = { policy: Expression } | { server: string };
-
-const FieldUpdateSchema: z.ZodType<FieldUpdate> = z.union([
-    z.object({ policy: ExpressionSchema }).strict(),
-    z.object({ server: z.string() }).strict(),
-]);
 
 /** Fields shared across every variant. */
 type EntityFieldBase = {
@@ -602,167 +551,9 @@ const FIELD_TYPE_ALIASES: Record<string, FieldType> = {
     ts: 'timestamp',
 };
 
-/**
- * Zod schema for `EntityField`. Preprocess normalizes:
- *   - legacy `type` aliases (text → string, int → number, etc.)
- *   - legacy `enum: string[]` alias → `values: string[]`
- *
- * Branches on `type` so TS narrows the parsed output to the matching
- * discriminated-union variant.
- */
-// The input type param stays `unknown`: `z.preprocess` bakes `unknown` into
-// its input type, and the recursion needs the explicit annotation.
-export const EntityFieldSchema: z.ZodType<EntityField, unknown> = z.lazy(() => {
-    const baseFieldShape = {
-        name: z.string().min(1, 'Field name is required').optional(),
-        required: z.boolean().optional(),
-        nullable: z.boolean().optional(),
-        additionalProperties: EntityFieldSchema.optional(),
-        primaryKey: z.boolean().optional(),
-        unique: z.boolean().optional(),
-        default: JsonValueSchema.optional(),
-        min: z.number().optional(),
-        max: z.number().optional(),
-        properties: z.record(z.string(), EntityFieldSchema).optional(),
-        intrinsic: z.boolean().optional(),
-        derived: JsonValueSchema.optional(),
-        update: FieldUpdateSchema.optional(),
-        description: z.string().optional(),
-        synonyms: z.string().optional(),
-        mock: z.string().optional(),
-        mergedFrom: z.string().optional(),
-        projectedFrom: FieldProjectionSchema.optional(),
-    };
-
-    /** Build a scalar variant schema. `values?` is permitted as a hint;
-     *  only the enum variant mandates a non-empty values array. */
-    function scalarVariant<T extends ScalarFieldType>(t: T) {
-        return z.object({
-            ...baseFieldShape,
-            type: z.literal(t),
-            values: z.array(z.string()).optional(),
-        });
-    }
-
-    return z.preprocess(
-        (input) => {
-            if (
-                input === null ||
-                typeof input !== 'object' ||
-                !('type' in input) ||
-                typeof (input as { type?: RuntimeValue }).type !== 'string'
-            ) {
-                return input;
-            }
-            const obj = input as { type: string; enum?: RuntimeValue; values?: RuntimeValue };
-            const next: { type: string; enum?: RuntimeValue; values?: RuntimeValue } = { ...obj };
-            const aliased = FIELD_TYPE_ALIASES[obj.type];
-            if (aliased !== undefined) next.type = aliased;
-            // Fold legacy `enum: string[]` into `values: string[]`.
-            if (next.enum !== undefined && next.values === undefined) {
-                next.values = next.enum;
-            }
-            delete next.enum;
-            return next;
-        },
-        z.union([
-            z.object({ ...baseFieldShape, type: TypeVariableSchema }),
-            z.discriminatedUnion('type', [
-                scalarVariant('string'),
-                scalarVariant('number'),
-                scalarVariant('int'),
-                scalarVariant('i8'),
-                scalarVariant('i16'),
-                scalarVariant('i32'),
-                scalarVariant('u8'),
-                scalarVariant('u16'),
-                scalarVariant('u32'),
-                scalarVariant('u64'),
-                scalarVariant('f32'),
-                scalarVariant('boolean'),
-                scalarVariant('date'),
-                scalarVariant('timestamp'),
-                scalarVariant('datetime'),
-                scalarVariant('instant'),
-                scalarVariant('email'),
-                scalarVariant('url'),
-                scalarVariant('phone'),
-                scalarVariant('uuid'),
-                scalarVariant('image'),
-                scalarVariant('trait'),
-                scalarVariant('orbital'),
-                scalarVariant('behavior'),
-                scalarVariant('slot'),
-                scalarVariant('pattern'),
-                scalarVariant('node'),
-                scalarVariant('event'),
-                scalarVariant('EventAddress'),
-                scalarVariant('CallKey'),
-                scalarVariant('MessageKey'),
-                scalarVariant('money'),
-                scalarVariant('file'),
-                scalarVariant('bytes'),
-                scalarVariant('SExpr'),
-                // Enum variant — REQUIRES non-empty values.
-                z.object({
-                    ...baseFieldShape,
-                    type: z.literal('enum'),
-                    values: z.array(z.string()).min(1, 'Enum field requires a non-empty `values` array'),
-                }),
-                // Union variant — tagged struct union; values = variant names,
-                // per-variant shapes in `properties` (absent on named recursion).
-                z.object({
-                    ...baseFieldShape,
-                    type: z.literal('union'),
-                    values: z.array(z.string()).min(1, 'Union field requires a non-empty `values` array'),
-                }),
-                // Relation variant — REQUIRES relation config.
-                z.object({
-                    ...baseFieldShape,
-                    type: z.literal('relation'),
-                    relation: RelationConfigSchema,
-                }),
-                // Array variant — items optional to match relaxed TS shape.
-                z.object({
-                    ...baseFieldShape,
-                    type: z.literal('array'),
-                    items: EntityFieldSchema.optional(),
-                }),
-                // Field-reference variant — `items` is the type the named field must have.
-                z.object({
-                    ...baseFieldShape,
-                    type: z.literal('field'),
-                    record: z.string().optional(),
-                    items: EntityFieldSchema.optional(),
-                }),
-                // Tuple variant — slots in `properties`, keyed by index (at least one).
-                z.object({
-                    ...baseFieldShape,
-                    type: z.literal('tuple'),
-                    properties: z.record(z.string(), EntityFieldSchema).refine((p) => Object.keys(p).length > 0, 'Tuple field requires slots in `properties`'),
-                }),
-                // Object variant — fixed-key struct (`properties`) or dynamic-key
-                // map (`Map K V`, uniform value schema in `items`).
-                z.object({
-                    ...baseFieldShape,
-                    type: z.literal('object'),
-                    items: EntityFieldSchema.optional(),
-                    record: z.string().optional(),
-                    values: z.array(z.string()).optional(),
-                }),
-            ]),
-        ]),
-    );
-});
-
-export type EntityFieldInput = z.input<typeof EntityFieldSchema>;
-
 // ============================================================================
 // Type Aliases (for cleaner imports)
 // ============================================================================
 
 /** Alias for EntityField - preferred name */
 export type Field = EntityField;
-
-/** Alias for EntityFieldSchema - preferred name */
-export const FieldSchema = EntityFieldSchema;

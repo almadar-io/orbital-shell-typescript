@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { orbitalImportFromValue, parseProgram } from '../src/builders';
+import { orbitalImportFromValue } from '../src/builders';
 import { applyOrbitalOverrides, type OrbitalValue } from '../src/types/behavior-value';
 
 const tasks: OrbitalValue = {
@@ -80,33 +80,5 @@ describe('orbitalImportFromValue — sibling traits (the import\'s own uses + tr
     });
     expect(next.uses).toEqual([{ from: 'std/behaviors/std-app-layout', as: 'Shell' }]);
     expect(next.siblings).toEqual([{ name: 'ProgressShell', ref: 'Shell.traits.AppLayout', config: { navItems: '@pages', contentTrait: '@trait.ProgressList', appName: 'Habits' } }]);
-  });
-});
-
-describe('parseProgram', () => {
-  const inline = {
-    name: 'Inline',
-    entity: { name: 'Note', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
-    traits: [],
-    pages: [],
-  };
-
-  it('turns orbital values into import orbitals and keeps inline orbitals in place, in order', () => {
-    const program = parseProgram({ name: 'App', orbitals: [inline, { behavior: 'almadar-std/std-kanban', orbital: 'KanbanOrbital', name: 'Tasks' }] });
-    expect(program.orbitals.map((o) => o.name)).toEqual(['Inline', 'Tasks']);
-    expect(program.orbitals[1]?.reference?.ref).toBe('Source.orbitals.KanbanOrbital');
-  });
-
-  it('a program made only of orbital values parses', () => {
-    const program = parseProgram({ name: 'App', orbitals: [{ behavior: 'almadar-std/std-kanban', orbital: 'KanbanOrbital' }] });
-    expect(program.orbitals.map((o) => o.name)).toEqual(['KanbanOrbital']);
-  });
-
-  it('control: an orbital value with a key the import form lacks is refused', () => {
-    expect(() => parseProgram({ name: 'App', orbitals: [{ behavior: 'almadar-std/std-kanban', orbital: 'KanbanOrbital', notAKey: 1 }] })).toThrow();
-  });
-
-  it('control: a program with no orbital values parses exactly as parseOrbitalSchema would', () => {
-    expect(parseProgram({ name: 'App', orbitals: [inline] }).orbitals[0]?.name).toBe('Inline');
   });
 });

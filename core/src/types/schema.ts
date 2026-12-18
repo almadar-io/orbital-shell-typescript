@@ -1,40 +1,13 @@
-/**
- * Orbital Schema Type (Self-Contained)
- *
- * Defines the OrbitalSchema - the top-level application definition.
- * An application is a composition of orbitals: App = Σ(Orbitals)
- *
- * @packageDocumentation
- */
 
-import { z } from "zod";
-import { ProtocolSpecSchema, type ProtocolSpec } from "../protocols.js";
+import { type ProtocolSpec } from "../protocols.js";
 import type { EventPayloadField } from "./trait.js";
 import type { Orbital, LazyPage } from "./orbital.js";
-import { OrbitalSchema as OrbitalZodSchema, LazyPageSchema, TypeAliasMembersSchema } from "./orbital.js";
-import type {
-  DomainContext,
-  DesignPreferences,
-  DesignTokens,
-  CustomPatternMap,
-} from "./domain.js";
-import {
-  DomainContextSchema,
-  DesignPreferencesSchema,
-  DesignTokensSchema,
-  CustomPatternMapSchema,
-} from "./domain.js";
+import type { Entity } from "./entity.js";
 import type { ServiceDefinition } from "./service.js";
-import { ServiceDefinitionSchema } from "./service.js";
 import type { Trait, DeclaredTraitConfig } from "./trait.js";
-import { DeclaredTraitConfigSchema } from "./trait.js";
 import type { IdentityLedger } from "./identity.js";
-import { IdentityLedgerSchema } from "./identity.js";
 import type { ThemeDefinition, ThemeRef } from "./domain.js";
-import { ThemeDefinitionSchema, ThemeRefSchema } from "./domain.js";
-import type { RuntimeValue } from "./json.js";
 import type { OsGrants, Deployment } from "./os-grants.js";
-import { OsGrantsSchema, DeploymentSchema } from "./os-grants.js";
 /** The client hosts a program can target (`orbital-core` `ClientHost`). */
 export const CLIENT_HOSTS = ['web', 'chrome', 'desktop', 'android', 'ios', 'terminal'] as const;
 export type ClientHost = (typeof CLIENT_HOSTS)[number];
@@ -124,15 +97,6 @@ export function isHostSignInRoute(path: string): boolean {
   return path.replace(/\/+$/, '') === HOST_SIGN_IN_ROUTE;
 }
 
-export const SiteMetaSchema = z.object({
-  origin: z.string().url().optional(),
-  icon: z.string().min(1).optional(),
-  name: z.string().min(1).optional(),
-  signIn: z.string().startsWith('/').optional(),
-  entries: z.array(z.string().startsWith('/')).optional(),
-  image: z.string().min(1).optional(),
-}).strict();
-
 /** A program's messages: locale → qualified key (`<behavior>:<key>`) → message. Resolution stores them in the program's `messages`. */
 export type MessageCatalogs = Record<string, Record<string, string>>;
 
@@ -190,24 +154,6 @@ export interface OrbitalSchema {
 
   /** Version (semver) */
   version?: string;
-
-  /** Domain context - user request + classification */
-  domainContext?: DomainContext;
-
-  /** Design preferences */
-  design?: DesignPreferences;
-
-  /**
-   * Design tokens - reusable Tailwind class collections.
-   * Reference via `token: "surfaces.glass"` in patterns.
-   */
-  designTokens?: DesignTokens;
-
-  /**
-   * Custom pattern definitions for app-specific reusable patterns.
-   * Register custom designs that can be referenced by name.
-   */
-  customPatterns?: CustomPatternMap;
 
   /** Array of orbitals */
   orbitals: Orbital[];
@@ -294,73 +240,6 @@ export interface DispatchKernel {
   mount: string[];
 }
 
-export const DispatchKernelSchema = z.object({
-  trait: z.string(),
-  mount: z.array(z.string()),
-});
-
-export const ConfigProvenanceRecordSchema = z.object({
-  trait: z.string(),
-  patternPath: z.string().optional(),
-  prop: z.string(),
-  knob: z.string(),
-});
-
-export const SchemaMetadataSchema = z.object({
-  version: z.number().optional(),
-  createdAt: z.number().optional(),
-  source: z.string().optional(),
-  updatedAt: z.number().optional(),
-  configProvenance: z.record(z.string(), z.array(ConfigProvenanceRecordSchema)).optional(),
-  messageSources: z.record(z.string(), z.string()).optional(),
-  operatorSites: z.record(z.string(), z.enum(['client', 'server', 'any'])).optional(),
-  dispatchFacts: z.object({ busExcluded: z.array(z.string()), targetOptions: z.array(z.string()) }).optional(),
-  protocols: z.array(ProtocolSpecSchema).optional(),
-  serverOrigin: z.string().optional(),
-});
-
-export const OrbitalSchemaSchema: z.ZodType<OrbitalSchema, object> = z.object({
-  types: z.record(z.string(), TypeAliasMembersSchema).optional(),
-  typeContractVersion: z.literal(1).optional(),
-  resolved: z.object({ orb: z.string(), typeContractVersion: z.literal(2) }).optional(),
-  name: z.string().min(1, "Schema name is required"),
-  description: z.string().optional(),
-  theme: ThemeRefSchema.optional(),
-  themes: z.array(ThemeRefSchema).optional(),
-  themeDefinitions: z.array(ThemeDefinitionSchema).optional(),
-  summary: z.string().optional(),
-  version: z.string().optional(),
-  domainContext: DomainContextSchema.optional(),
-  design: DesignPreferencesSchema.optional(),
-  designTokens: DesignTokensSchema,
-  customPatterns: CustomPatternMapSchema,
-  orbitals: z
-    .array(OrbitalZodSchema)
-    .min(1, "At least one orbital is required"),
-  locales: z.array(z.string().min(1)).optional(),
-  messages: z.record(z.string(), z.record(z.string(), z.string())).optional(),
-  publicDir: z.string().min(1).optional(),
-  store: z.string().min(1).optional(),
-  egress: z.array(z.string().min(1)).optional(),
-  osGrants: OsGrantsSchema.optional(),
-  deployment: DeploymentSchema.optional(),
-  inbound: z.array(z.string().min(1)).optional(),
-  hosts: z.array(z.enum(CLIENT_HOSTS)).optional(),
-  site: SiteMetaSchema.optional(),
-  lazyPages: z.array(LazyPageSchema).optional(),
-  lazyPrograms: z.record(z.string(), z.lazy(() => OrbitalSchemaSchema)).optional(),
-  lazySource: z.object({ behavior: z.string() }).optional(),
-  services: z.array(ServiceDefinitionSchema).optional(),
-  config: DeclaredTraitConfigSchema.optional(),
-  _metadata: SchemaMetadataSchema.optional(),
-  // V4 identity — optional/dual-carry until the Phase-7 flip. Present on
-  // id-carrying `.orb` files so `parseOrbitalSchema` preserves them instead
-  // of stripping unknown keys.
-  schemaVersion: z.number().optional(),
-  ledger: IdentityLedgerSchema.optional(),
-  dispatchKernel: DispatchKernelSchema.optional(),
-});
-
 // ============================================================================
 // Persisted/Flattened View
 // ============================================================================
@@ -384,65 +263,15 @@ export interface OrbitalSchemaWithTraits extends OrbitalSchema {
   traits?: Trait[];
 }
 
-// ============================================================================
-// Parsing Functions
-// ============================================================================
+/** An entity as the compiler resolves it: written inline, its `persistence` stated. */
+export type ResolvedOrbitalEntity = Entity & Required<Pick<Entity, 'persistence'>>;
 
-/**
- * Parses raw data into a validated OrbitalSchema.
- * 
- * Uses Zod validation to ensure the data conforms to the OrbitalSchema structure.
- * Throws a ZodError if validation fails. For safe parsing that doesn't throw,
- * use `safeParseOrbitalSchema()` instead.
- * 
- * @param {unknown} data - Raw data to parse (typically JSON)
- * @returns {OrbitalSchema} Validated orbital schema
- * @throws {z.ZodError} If data doesn't match OrbitalSchema structure
- * 
- * @example
- * ```typescript
- * try {
- *   const schema = parseOrbitalSchema(jsonData);
- *   console.log('Valid schema:', schema.name);
- * } catch (error) {
- *   console.error('Invalid schema:', error);
- * }
- * ```
- * 
- * @see safeParseOrbitalSchema
- */
-export function parseOrbitalSchema(data: RuntimeValue): OrbitalSchema {
-  return OrbitalSchemaSchema.parse(data);
-}
+/** An orbital as the compiler resolves it: an inline entity states `persistence` (a reference to an imported entity stays one), and `pages` is written. */
+export type ResolvedOrbital = Omit<Orbital, 'entity' | 'auxiliaryEntities'> &
+  Required<Pick<Orbital, 'pages'>> & {
+    entity: Exclude<Orbital['entity'], Entity> | ResolvedOrbitalEntity;
+    auxiliaryEntities?: ResolvedOrbitalEntity[];
+  };
 
-/**
- * Safely parses raw data into a validated OrbitalSchema without throwing.
- * 
- * Uses Zod's safeParse method to validate data and return a result object
- * instead of throwing errors. This is useful for form validation and
- * user input handling where you want to gracefully handle invalid data.
- * 
- * @param {unknown} data - Raw data to parse (typically JSON)
- * @returns {z.ZodSafeParseResult<OrbitalSchema>} Parse result with success/status
- * 
- * @example
- * ```typescript
- * const result = safeParseOrbitalSchema(jsonData);
- * if (result.success) {
- *   console.log('Valid schema:', result.data.name);
- * } else {
- *   console.error('Validation errors:', result.error);
- * }
- * ```
- * 
- * @see parseOrbitalSchema
- */
-export function safeParseOrbitalSchema(data: RuntimeValue) {
-  return OrbitalSchemaSchema.safeParse(data);
-}
-
-// ============================================================================
-// Type exports
-// ============================================================================
-
-export type OrbitalSchemaInput = z.input<typeof OrbitalSchemaSchema>;
+/** A program as `orb` prints or validates it: every orbital resolved. */
+export type ResolvedOrbitalSchema = Omit<OrbitalSchema, 'orbitals'> & { orbitals: ResolvedOrbital[] };

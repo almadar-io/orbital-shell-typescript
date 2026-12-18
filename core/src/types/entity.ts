@@ -7,12 +7,11 @@
  */
 
 import { z } from 'zod';
-import { EntityIdSchema } from './identity.js';
 import type { EntityId } from './identity.js';
-import { EntityFieldSchema, type EntityField, type FileValue } from './field.js';
-import { SemanticAssetRefSchema, type SemanticAssetRef } from './asset.js';
+import { type EntityField, type FileValue } from './field.js';
+import { type SemanticAssetRef } from './asset.js';
 import { JsonValueSchema, type JsonValue, type RuntimeValue } from './json.js';
-import { SExprListSchema, SExprSchema, type SExpr } from './expression.js';
+import { type SExpr } from './expression.js';
 
 // ============================================================================
 // Entity Persistence
@@ -25,11 +24,6 @@ import { SExprListSchema, SExprSchema, type SExpr } from './expression.js';
  * - runtime: Exists only at runtime (not persisted)
  */
 export type EntityPersistence = 'persistent' | 'runtime';
-
-export const EntityPersistenceSchema = z.enum([
-    'persistent',
-    'runtime',
-]);
 
 // ============================================================================
 // Orbital Entity
@@ -145,65 +139,12 @@ export type OrbitalEntity = {
     assetRef?: SemanticAssetRef;
 };
 
-export const OrbitalEntitySchema = z.object({
-    name: z.string().min(1, 'Entity name is required'),
-    // V4 arena id (`EntityDefinition.id`); declared so the strip-mode zod gate
-    // carries an imported entity's id through instead of erasing it.
-    id: EntityIdSchema.optional(),
-    persistence: EntityPersistenceSchema.default('persistent'),
-    shared: z.boolean().optional(),
-    // Must stay in step with the Rust serde field (`EntityDefinition.identity`,
-    // orbital-core/src/schema/types.rs). `z.object()` STRIPS unknown keys rather
-    // than rejecting them, so a Rust-only field works on the compiled path and
-    // silently vanishes on the interpreter path.
-    identity: z.boolean().optional(),
-    // Rust twin: `EntityDefinition.browser`.
-    browser: z.boolean().optional(),
-    // Rust twin: `EntityDefinition.store`.
-    store: z.string().min(1).optional(),
-    // Same "must stay in step with Rust serde" hazard as `identity` above —
-    // these four mirror `EntityDefinition.{read,create,update,delete}_policy`.
-    // Rust has no `rename_all` on this struct, so the wire key IS snake_case
-    // (unlike this file's other camelCase fields, which are Rust-side-absent
-    // and so never hit this cross-language constraint — see `visual_prompt`
-    // just below for the existing precedent).
-    read_policy: SExprSchema.optional(),
-    create_policy: SExprSchema.optional(),
-    update_policy: SExprSchema.optional(),
-    delete_policy: SExprSchema.optional(),
-    // Snake_case for the same cross-language reason as the four policies above.
-    access_waivers: z
-        .object({
-            read: z.string().optional(),
-            create: z.string().optional(),
-            update: z.string().optional(),
-            delete: z.string().optional(),
-        })
-        .optional(),
-    invariants: SExprListSchema.optional(),
-    indexes: z.array(z.object({ fields: z.array(z.string()), orderBy: z.string().optional(), nearest: z.object({ field: z.string(), dimension: z.number().int().positive() }).strict().optional() }).strict()).optional(),
-    collection: z.string().optional(),
-    fields: z.array(EntityFieldSchema),
-    instances: z.array(z.record(z.string(), JsonValueSchema)).optional(),
-    localeInstances: z.record(z.string(), z.array(z.record(z.string(), JsonValueSchema))).optional(),
-    timestamps: z.boolean().optional(),
-    softDelete: z.boolean().optional(),
-    description: z.string().optional(),
-    visual_prompt: z.string().optional(),
-    assetRef: SemanticAssetRefSchema.optional(),
-});
-
-export type OrbitalEntityInput = z.input<typeof OrbitalEntitySchema>;
-
 // ============================================================================
 // Type Aliases (for cleaner imports)
 // ============================================================================
 
 /** Alias for OrbitalEntity - preferred name */
 export type Entity = OrbitalEntity;
-
-/** Alias for OrbitalEntitySchema - preferred name */
-export const EntitySchema = OrbitalEntitySchema;
 
 /** The rows an entity starts with for a viewer's locale: its locale block, else `instances`. */
 export function instancesForLocale(entity: Pick<OrbitalEntity, 'instances' | 'localeInstances'>, locale: string | undefined): EntityRow[] {

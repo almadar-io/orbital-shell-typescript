@@ -92,7 +92,6 @@ describe('diffSchemaSemantics — theme', () => {
       { kind: 'theme-changed', orbitalName: 'FlagOrbital' },
       { kind: 'theme-changed', orbitalName: 'Other' },
     ]);
-    expect(diffSchemaSemantics(two, { ...two, designTokens: { colors: { primary: '#000' } } })).toHaveLength(2);
   });
 
   it('an unchanged theme reports nothing (control)', () => {

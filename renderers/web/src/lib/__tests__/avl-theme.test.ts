@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { AVL_INK, avlTint } from '../avl-theme';
 import { DOMAIN_COLORS } from '../../components/avl/molecules/AvlBehaviorGlyph';
 import { OPERATOR_CATEGORY_COLORS, STATE_COLORS, EFFECT_CATEGORY_COLORS, CONNECTION_COLORS, getStateRole, effectCategoryOf, effectZoneOf } from '../avl-theme';
-import { EFFECT_OPERATORS, EFFECT_OPERATOR_FAMILIES, FieldTagSchema } from '@almadar/core';
+import { EFFECT_OPERATORS, EFFECT_OPERATOR_FAMILIES, FIELD_TYPES } from '@almadar/core';
 import { getStdEffectOperators } from '@almadar/std/registry';
 import { FIELD_TYPE_SHAPES, fieldTypeShape } from '../../components/avl/atoms/AvlFieldType';
 
@@ -74,7 +74,7 @@ describe('AVL covers every case @almadar/core declares', () => {
   });
 
   it('draws every core field type', () => {
-    for (const t of FieldTagSchema.options) expect(FIELD_TYPE_SHAPES[t], t).toBeDefined();
+    for (const t of FIELD_TYPES) expect(FIELD_TYPE_SHAPES[t], t).toBeDefined();
   });
 
   it('draws a type variable as its own shape, not a tag\'s', () => {

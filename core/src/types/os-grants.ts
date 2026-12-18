@@ -1,9 +1,4 @@
-/**
- * OS grants: the program's closed-by-default `os/` permissions. The types are generated from `OsGrants` in
- * `orbital-core/crates/base/src/host/os_grants/mod.rs` (`generated/kernel-wire.ts`); only the union lives here.
- */
 
-import { z } from "zod";
 import type { AnchoredGrants, KvMode, OsGrants } from "../generated/kernel-wire.js";
 
 export type {
@@ -88,10 +83,5 @@ export function unionOsGrants(a: OsGrants | undefined, b: OsGrants | undefined):
   if (desktop.length > 0) out.desktop = desktop;
   return out;
 }
-
-/** The boundary check for a program's `os-grants`: an object. The Rust serde parse owns the shape. */
-export const OsGrantsSchema = z.custom<OsGrants>((v) => typeof v === "object" && v !== null && !Array.isArray(v));
-
 /** `deployment` — target name to the orbital names deployed there. */
-export const DeploymentSchema = z.record(z.string(), z.array(z.string()));
-export type Deployment = z.infer<typeof DeploymentSchema>;
+export type Deployment = Record<string, string[]>;

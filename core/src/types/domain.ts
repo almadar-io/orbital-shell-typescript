@@ -33,24 +33,6 @@ export type DomainCategory =
   | "game"
   | "custom";
 
-export const DomainCategorySchema = z.enum([
-  "healthcare",
-  "education",
-  "finance",
-  "ecommerce",
-  "real-estate",
-  "logistics",
-  "hospitality",
-  "hr-management",
-  "project-management",
-  "social",
-  "content-management",
-  "iot",
-  "analytics",
-  "game",
-  "custom",
-]);
-
 // ============================================================================
 // Agent Domain Categories (simplified for LLM-based tools)
 // ============================================================================
@@ -71,8 +53,6 @@ export const AGENT_DOMAIN_CATEGORIES = [
 ] as const;
 
 export type AgentDomainCategory = (typeof AGENT_DOMAIN_CATEGORIES)[number];
-
-export const AgentDomainCategorySchema = z.enum([...AGENT_DOMAIN_CATEGORIES]);
 
 // ============================================================================
 // Game Sub-Categories
@@ -95,21 +75,6 @@ export type GameSubCategory =
   | "arcade"
   | "adventure";
 
-export const GameSubCategorySchema = z.enum([
-  "platformer",
-  "shooter",
-  "puzzle",
-  "rpg",
-  "board",
-  "racing",
-  "fighting",
-  "tower-defense",
-  "endless-runner",
-  "simulation",
-  "arcade",
-  "adventure",
-]);
-
 // ============================================================================
 // Node Classification
 // ============================================================================
@@ -118,8 +83,6 @@ export const GameSubCategorySchema = z.enum([
  * Domain vs System classification
  */
 export type NodeClassification = "domain" | "system";
-
-export const NodeClassificationSchema = z.enum(["domain", "system"]);
 
 // ============================================================================
 // Semantic Roles
@@ -141,23 +104,6 @@ export type StateSemanticRole =
   | "system_editing"
   | "system_confirming";
 
-export const StateSemanticRoleSchema = z.enum([
-  "pending",
-  "active",
-  "completed",
-  "cancelled",
-  "error",
-  "suspended",
-  "blocked",
-  "domain_workflow",
-  "domain_status",
-  "system_loading",
-  "system_error",
-  "system_idle",
-  "system_editing",
-  "system_confirming",
-]);
-
 export type EventSemanticRole =
   | "domain_action"
   | "domain_trigger"
@@ -166,15 +112,6 @@ export type EventSemanticRole =
   | "system_form"
   | "system_ui";
 
-export const EventSemanticRoleSchema = z.enum([
-  "domain_action",
-  "domain_trigger",
-  "system_crud",
-  "system_navigation",
-  "system_form",
-  "system_ui",
-]);
-
 export type EntitySemanticRole =
   | "domain_core"
   | "domain_supporting"
@@ -182,15 +119,6 @@ export type EntitySemanticRole =
   | "system_user"
   | "system_config"
   | "system_audit";
-
-export const EntitySemanticRoleSchema = z.enum([
-  "domain_core",
-  "domain_supporting",
-  "domain_reference",
-  "system_user",
-  "system_config",
-  "system_audit",
-]);
 
 // ============================================================================
 // Domain Vocabulary
@@ -215,10 +143,6 @@ export type DomainVocabulary = {
   [key: string]: string | undefined;
 };
 
-export const DomainVocabularySchema = z
-  .record(z.string(), z.string())
-  .optional();
-
 // ============================================================================
 // Domain Context (Simplified for Design System)
 // ============================================================================
@@ -234,12 +158,6 @@ export type UserPersona = {
   /** Primary device */
   device?: "mobile" | "tablet" | "desktop";
 };
-
-export const UserPersonaSchema = z.object({
-  name: z.string().min(1),
-  role: z.string().optional(),
-  device: z.enum(["mobile", "tablet", "desktop"]).optional(),
-});
 
 /**
  * Domain context - user request + classification
@@ -278,15 +196,6 @@ export type DomainContext = {
   vocabulary?: DomainVocabulary;
 };
 
-export const DomainContextSchema = z.object({
-  request: z.string().min(1, "Original request is required"),
-  requestFragment: z.string().optional(),
-  category: AgentDomainCategorySchema,
-  subDomain: z.string().optional(),
-  personas: z.array(UserPersonaSchema).optional(),
-  vocabulary: DomainVocabularySchema.optional(),
-});
-
 // ============================================================================
 // UX Hints
 // ============================================================================
@@ -316,15 +225,6 @@ export type UXHints = {
   relatedLinks?: RelatedLink[];
 };
 
-// UX hints use flexible string types - they are guidance, not strict validation
-export const UXHintsSchema = z.object({
-  flowPattern: z.string().optional(),
-  listPattern: z.string().optional(),
-  formPattern: z.string().optional(),
-  detailPattern: z.string().optional(),
-  relatedLinks: z.array(z.lazy(() => RelatedLinkSchema)).optional(),
-});
-
 /**
  * Related link for cross-orbital navigation.
  */
@@ -336,12 +236,6 @@ export type RelatedLink = {
   /** Target view type */
   targetView?: "list" | "detail";
 };
-
-export const RelatedLinkSchema = z.object({
-  relation: z.string().min(1),
-  label: z.string().min(1),
-  targetView: z.enum(["list", "detail"]).optional(),
-});
 
 // ============================================================================
 // Suggested Guards (Pre-Generation)
@@ -359,12 +253,6 @@ export type SuggestedGuard = {
   /** Events this guard applies to (e.g., ["Cargo.CREATE", "Cargo.UPDATE"]) */
   appliesTo: string[];
 };
-
-export const SuggestedGuardSchema = z.object({
-  id: z.string().min(1),
-  description: z.string().min(1),
-  appliesTo: z.array(z.string().min(1)),
-});
 
 // ============================================================================
 // Design Preferences
@@ -385,19 +273,6 @@ export type DesignPreferences = {
   /** UX hints for pattern selection */
   uxHints?: UXHints;
 };
-
-export const DesignPreferencesSchema = z.object({
-  style: z
-    .enum(["minimal", "modern", "playful", "data-driven", "immersive"])
-    .optional(),
-  primaryColor: z
-    .string()
-    .regex(/^#[0-9A-Fa-f]{6}$/, "Must be valid hex color")
-    .optional(),
-  device: z.enum(["mobile", "tablet", "desktop", "all"]).optional(),
-  darkMode: z.boolean().optional(),
-  uxHints: UXHintsSchema.optional(),
-});
 
 // ============================================================================
 // Theme Definition — Skin axes (Layer 1 visual variation, see docs/Almadar_Std_Variations.md)
@@ -1620,10 +1495,6 @@ export interface DesignTokens {
   [category: string]: Record<string, string> | undefined;
 }
 
-export const DesignTokensSchema = z
-  .record(z.string(), z.record(z.string(), z.string()))
-  .optional();
-
 // ============================================================================
 // Custom Pattern Definitions
 // ============================================================================
@@ -1680,32 +1551,7 @@ export interface CustomPatternDefinition {
   props?: string[];
 }
 
-export const CustomPatternDefinitionSchema = z.object({
-  type: z.literal("custom"),
-  component: z.enum(ALLOWED_CUSTOM_COMPONENTS),
-  className: z.string(),
-  slots: z.array(z.string()).optional(),
-  props: z.array(z.string()).optional(),
-});
-
 /**
  * Map of custom pattern names to their definitions.
  */
 export type CustomPatternMap = Record<string, CustomPatternDefinition>;
-
-export const CustomPatternMapSchema = z
-  .record(z.string(), CustomPatternDefinitionSchema)
-  .optional();
-
-// ============================================================================
-// Type exports
-// ============================================================================
-
-export type DomainContextInput = z.input<typeof DomainContextSchema>;
-export type DesignPreferencesInput = z.input<typeof DesignPreferencesSchema>;
-export type UserPersonaInput = z.input<typeof UserPersonaSchema>;
-export type DesignTokensInput = z.input<typeof DesignTokensSchema>;
-export type CustomPatternDefinitionInput = z.input<
-  typeof CustomPatternDefinitionSchema
->;
-export type CustomPatternMapInput = z.input<typeof CustomPatternMapSchema>;

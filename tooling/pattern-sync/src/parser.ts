@@ -2983,7 +2983,7 @@ function extractDefaultsForProps(
  * decoder validates it into the component's type, so the generated JSX needs no cast.
  */
 export const RICH_PROP_DECODERS: Readonly<Record<string, { name: string; from: string }>> = {
-  OrbitalSchema: { name: 'parseOrbitalSchema', from: '@almadar/core' },
+  OrbitalSchema: { name: 'readValidatedProgramValue', from: '@almadar/core' },
   PreviewNodeData: { name: 'decodePreviewNodeData', from: '@almadar/shell-web/avl' },
   SelectedPattern: { name: 'decodeSelectedPattern', from: '@almadar/shell-web/avl' },
   'Record<string, CanvasNodePlacement>': { name: 'decodeNodePlacements', from: '@almadar/shell-web/avl' },

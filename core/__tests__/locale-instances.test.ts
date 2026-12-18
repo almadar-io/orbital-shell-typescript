@@ -4,7 +4,8 @@
  * default `instances`. Twin of orbital-core `EntityDefinition::instances_for_locale`.
  */
 import { describe, it, expect } from 'vitest';
-import { EntitySchema, instancesForLocale, type OrbitalEntity } from '../src/types/entity';
+import { instancesForLocale, type OrbitalEntity } from '../src/types/entity';
+import { readValidatedProgram } from '../src/types/program-document';
 
 const invoice: OrbitalEntity = {
   name: 'Invoice', persistence: 'persistent', collection: 'invoices', browser: true,
@@ -14,8 +15,11 @@ const invoice: OrbitalEntity = {
 };
 
 describe('locale instances', () => {
-  it('survive the schema parse', () => {
-    expect(EntitySchema.parse(invoice).localeInstances).toEqual(invoice.localeInstances);
+  it('are carried as written', () => {
+    const program = readValidatedProgram(
+      JSON.stringify({ name: 'App', orbitals: [{ name: 'O', entity: invoice, traits: [], pages: [] }] }),
+    );
+    expect(program.orbitals[0].entity).toMatchObject({ localeInstances: invoice.localeInstances });
   });
 
   it('the viewer locale takes its own block', () => {

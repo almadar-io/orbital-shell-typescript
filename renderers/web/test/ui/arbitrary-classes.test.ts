@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { parseOrbitalSchema, toPayloadValue, type JsonObject, type OrbitalSchema } from '@almadar/core';
+import { toPayloadValue, type AnyPatternConfig, type OrbitalSchema } from '@almadar/core';
 import { arbitraryClassesOf, isArbitraryClass } from '../../src/lib/design-classes';
 
 vi.mock('@almadar/core', async (importOriginal) => {
@@ -7,8 +7,8 @@ vi.mock('@almadar/core', async (importOriginal) => {
   return { ...actual, toPayloadValue: vi.fn(actual.toPayloadValue) };
 });
 
-function schemaWith(render: JsonObject): OrbitalSchema {
-  const json: JsonObject = {
+function schemaWith(render: AnyPatternConfig): OrbitalSchema {
+  const json: OrbitalSchema = {
     name: 'App',
     orbitals: [
       {
@@ -28,7 +28,7 @@ function schemaWith(render: JsonObject): OrbitalSchema {
       },
     ],
   };
-  return parseOrbitalSchema(json);
+  return json;
 }
 
 describe('arbitraryClassesOf', () => {
@@ -45,7 +45,7 @@ describe('arbitraryClassesOf', () => {
   });
 
   it('finds classNames nested in pattern props, not only children', () => {
-    const schema = schemaWith({ type: 'split', left: { type: 'box', className: 'min-h-[40vh]' } });
+    const schema = schemaWith({ type: 'split', ratio: { type: 'box', className: 'min-h-[40vh]' } });
     expect(arbitraryClassesOf(schema)).toEqual(['min-h-[40vh]']);
   });
 
@@ -75,12 +75,6 @@ describe('arbitraryClassesOf — one walk per orbital, however many previews sha
     expect(arbitraryClassesOf(app)).toEqual(['w-[10px]']);
     const edited = schemaWith({ type: 'box', className: 'w-[11px]' });
     expect(arbitraryClassesOf({ ...app, orbitals: edited.orbitals })).toEqual(['w-[11px]']);
-  });
-
-  it('classes outside the orbitals (a custom pattern) still count', () => {
-    const app = schemaWith({ type: 'box', className: 'w-[10px]' });
-    const withCustom: OrbitalSchema = parseOrbitalSchema({ ...app, customPatterns: { hero: { type: 'custom', component: 'div', className: 'h-[90vh]' } } });
-    expect(arbitraryClassesOf(withCustom)).toEqual(['h-[90vh]', 'w-[10px]']);
   });
 });
 

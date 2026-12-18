@@ -12,14 +12,13 @@
  */
 
 import { z } from 'zod';
-import { DeclaredTraitConfigSchema, TraitConfigValueSchema, TraitReferenceObjectSchema, type TraitConfigValue, type TraitReference } from './trait.js';
-import { ExpectDeclarationSchema, OrbitalRefObjectSchema, type OrbitalRefObject } from './orbital.js';
-import { EntityFieldSchema, type EntityField } from './field.js';
-import { EntityPersistenceSchema } from './entity.js';
+import { TraitConfigValueSchema, type DeclaredTraitConfig, type TraitConfigValue, type TraitEventListener, type TraitReference } from './trait.js';
+import type { ExpectDeclaration, OrbitalRefListen, OrbitalRefObject } from './orbital.js';
+import type { EntityField } from './field.js';
+import type { PageModifiers } from './page.js';
 import { ThemeRefSchema } from './domain.js';
-import { StateMachineSchema, type StateMachine } from './state-machine.js';
+import type { StateMachine } from './state-machine.js';
 import type { JsonValue, RuntimeValue } from './json.js';
-import type { OrbitalSchema } from './schema.js';
 import type { FactoryExposure } from '../factory/types.js';
 
 /** The §8 call-site override surface a trait value records (`behavior/apply`). */
@@ -32,6 +31,11 @@ export type TraitValue = TraitOverrides & {
   /** The trait's upstream name. */
   readonly trait: string;
 };
+
+/** A program fragment a behavior value or description carries: `orb` owns its shape, so the boundary check is an object. */
+const fragment = <T extends object>() => z.custom<T>((v) => typeof v === 'object' && v !== null && !Array.isArray(v));
+const fragmentList = <T extends object>() => z.custom<T[]>((v) => Array.isArray(v));
+const nameMap = z.record(z.string(), z.string());
 
 const TRAITS_SEGMENT = '.traits.';
 const ORBITALS_SEGMENT = '.orbitals.';
@@ -82,16 +86,15 @@ export function formatBehaviorValueLiteral(value: BehaviorValue): string {
 }
 
 /** Validates the §8 override object `behavior/apply` takes; unknown keys are rejected. */
-export const TraitOverridesSchema = TraitReferenceObjectSchema.pick({
-  config: true,
-  events: true,
-  fields: true,
-  listens: true,
-  emitsScope: true,
-  linkedEntity: true,
+export const TraitOverridesSchema = z.object({
+  config: z.record(z.string(), TraitConfigValueSchema).optional(),
+  events: z.record(z.string().min(1), z.string().min(1)).optional(),
+  fields: z.record(z.string().min(1), z.string().min(1)).optional(),
+  listens: fragmentList<TraitEventListener>().optional(),
+  emitsScope: z.enum(['internal', 'external']).optional(),
+  linkedEntity: z.string().optional(),
 }).strict();
 
-/** Validates a trait value carried as data: identity plus the recorded overrides. */
 export const TraitValueSchema = TraitOverridesSchema.extend({
   behavior: z.string().regex(SPECIFIER),
   trait: z.string().regex(PASCAL),
@@ -140,18 +143,34 @@ export const OrbitalValueSiblingSchema = z
 export type OrbitalValueSibling = z.infer<typeof OrbitalValueSiblingSchema>;
 
 /** Validates the §8b body `behavior/apply` takes for an orbital value; unknown keys are rejected. */
-export const OrbitalOverridesSchema = OrbitalRefObjectSchema.omit({ ref: true, refId: true, config: true, traits: true })
-  .extend({
-    name: z.string().regex(PASCAL).optional(),
-    app: z.record(z.string(), TraitConfigValueSchema).optional(),
-    config: z.record(z.string(), TraitConfigValueSchema).optional(),
-    traits: z.record(z.string(), TraitOverridesSchema).optional(),
-    uses: z.array(OrbitalValueUseSchema).optional(),
-    siblings: z.array(OrbitalValueSiblingSchema).optional(),
-  })
-  .strict();
+export const OrbitalOverridesSchema = z.object({
+  entity: z.string().optional(),
+  fields: nameMap.optional(),
+  pages: nameMap.optional(),
+  pageModifiers: z.record(z.string(), fragment<PageModifiers>()).optional(),
+  omit: z.array(z.string()).optional(),
+  only: z.array(z.string()).optional(),
+  events: nameMap.optional(),
+  roles: z.record(z.string(), z.array(z.string())).optional(),
+  entities: nameMap.optional(),
+  mounts: z.record(z.string(), z.array(z.string())).optional(),
+  extend: fragmentList<EntityField>().optional(),
+  mock: nameMap.optional(),
+  retype: fragmentList<EntityField>().optional(),
+  persistence: z.enum(['persistent', 'runtime']).optional(),
+  collection: z.string().optional(),
+  shared: z.boolean().optional(),
+  identity: z.boolean().optional(),
+  browser: z.boolean().optional(),
+  listens: fragmentList<OrbitalRefListen>().optional(),
+  name: z.string().regex(PASCAL).optional(),
+  app: z.record(z.string(), TraitConfigValueSchema).optional(),
+  config: z.record(z.string(), TraitConfigValueSchema).optional(),
+  traits: z.record(z.string(), TraitOverridesSchema).optional(),
+  uses: z.array(OrbitalValueUseSchema).optional(),
+  siblings: z.array(OrbitalValueSiblingSchema).optional(),
+}).strict();
 
-/** Validates an orbital value carried as data. */
 export const OrbitalValueSchema = OrbitalOverridesSchema.extend({
   behavior: z.string().regex(SPECIFIER),
   orbital: z.string().regex(PASCAL),
@@ -361,7 +380,7 @@ export type TraitMachine = {
 };
 const TraitMachineObject = z.object({
   linkedEntity: z.string().optional(),
-  stateMachine: StateMachineSchema,
+  stateMachine: fragment<StateMachine>(),
   glyphs: z.record(z.string(), z.string()).optional(),
 }).strict();
 export const TraitMachineSchema: z.ZodType<TraitMachine, z.input<typeof TraitMachineObject>> = TraitMachineObject;
@@ -483,16 +502,16 @@ export const KnobFieldSchema: z.ZodType<KnobField> = z.lazy(() =>
 /** One orbital of a described behavior, from its resolved program. */
 export const OrbitalDescriptionSchema = z.object({
   value: OrbitalValueSchema,
-  config: DeclaredTraitConfigSchema,
+  config: fragment<DeclaredTraitConfig>(),
   knobs: z.array(KnobFieldSchema),
-  entity: z.object({ name: z.string(), fields: z.array(EntityFieldSchema), identity: z.boolean().optional(), persistence: EntityPersistenceSchema.optional() }).strict().optional(),
+  entity: z.object({ name: z.string(), fields: fragmentList<EntityField>(), identity: z.boolean().optional(), persistence: z.enum(['persistent', 'runtime']).optional() }).strict().optional(),
   /** Entities a sibling orbital owns that this one references: what an import of it maps through `entities {}`. */
   borrows: z.array(z.string()),
   /** What the orbital needs from its siblings at runtime, derived by `orb` (identity, entities, pages, events). */
-  expects: z.array(ExpectDeclarationSchema),
+  expects: fragmentList<ExpectDeclaration>(),
   traits: z.array(z.object({
     trait: z.string(),
-    config: DeclaredTraitConfigSchema,
+    config: fragment<DeclaredTraitConfig>(),
     knobs: z.array(KnobFieldSchema),
     events: TraitEventsSchema,
     /** Declared `-> @rebindable`: the trait may be bound to another record. */
@@ -512,7 +531,7 @@ export type OrbitalDescription = z.infer<typeof OrbitalDescriptionSchema>;
 /** What `behavior/describe` returns for an orbital value or a whole behavior (`orb behaviors describe --json`). */
 export const BehaviorDescriptionSchema = z.object({
   behavior: z.string(),
-  config: DeclaredTraitConfigSchema,
+  config: fragment<DeclaredTraitConfig>(),
   knobs: z.array(KnobFieldSchema),
   orbitals: z.array(OrbitalDescriptionSchema),
   /** The behaviors this one imports (`uses … from`): what it already contains. */

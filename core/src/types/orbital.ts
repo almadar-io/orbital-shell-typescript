@@ -1,71 +1,19 @@
-/**
- * Orbital Type (Self-Contained)
- *
- * Defines the Orbital - the atomic building block of applications.
- * Formula: Orbital = Entity × Traits × Pages
- *
- * An Orbital is a module that exports { entity, traits, pages }.
- * Use `uses` to import other Orbitals and access their components via:
- * - Alias.entity
- * - Alias.traits.TraitName
- * - Alias.pages.PageName
- *
- * @packageDocumentation
- */
 
-import { z } from "zod";
 import type { OsGrants } from "./os-grants.js";
-import { OsGrantsSchema } from "./os-grants.js";
 import type { OrbitalId, EntityId, TraitId, PageId } from "./identity.js";
-import { OrbitalIdSchema, EntityIdSchema, TraitIdSchema, PageIdSchema } from "./identity.js";
 import type { Entity, EntityPersistence } from "./entity.js";
-import { EntitySchema, EntityPersistenceSchema } from "./entity.js";
 import type { EntityField } from "./field.js";
-import { EntityFieldSchema } from "./field.js";
 import type { Page, PageAccess, PageIndexing, PageMeta, PageModifiers } from "./page.js";
-import { PageSchema, PageAccessSchema, PageIndexingSchema, PageMetaSchema, PageModifiersSchema } from "./page.js";
-import type {
-  TraitRef,
-  CallSiteConfig,
-  EventPayloadField,
-  EventScope,
-  Trait,
-  DeclaredTraitConfig,
-  TraitEventListener,
-  ConfigFieldDeclaration,
-  TraitDispatchMode,
-  DispatchMode,
-} from "./trait.js";
-import {
-  isInlineTrait,
-  mergeCallSiteConfigOverrides,
-  TraitRefSchema,
-  EventPayloadFieldSchema,
-  EventPayloadTypeMemberSchema,
-  EventScopeSchema,
-  TraitSchema,
-  DeclaredTraitConfigSchema,
-  TraitEventListenerSchema,
-  ConfigFieldDeclarationSchema,
-  TraitDispatchModeSchema,
-  DispatchModeSchema,
-} from "./trait.js";
+import type { TraitRef, CallSiteConfig, EventPayloadField, EventScope, DeclaredTraitConfig, TraitEventListener, ConfigFieldDeclaration, TraitDispatchMode, DispatchMode } from "./trait.js";
+import { isInlineTrait, mergeCallSiteConfigOverrides } from "./trait.js";
 import type {
   DomainContext,
   DesignPreferences,
   SuggestedGuard,
   ThemeRef,
 } from "./domain.js";
-import {
-  DomainContextSchema,
-  DesignPreferencesSchema,
-  SuggestedGuardSchema,
-  ThemeRefSchema,
-} from "./domain.js";
 import type { ServiceRef } from "./service.js";
-import { ServiceRefSchema } from "./service.js";
 import type { Expression, SExpr } from "./expression.js";
-import { ExpressionSchema, SExprListSchema, SExprSchema } from "./expression.js";
 
 // ============================================================================
 // Use Declaration (Import System)
@@ -112,19 +60,6 @@ export type UseDeclaration = {
   lazy?: boolean;
 };
 
-export const UseDeclarationSchema = z.object({
-  from: z.string().min(1, "Import source is required"),
-  as: z
-    .string()
-    .min(1, "Alias is required")
-    .regex(
-      /^[A-Z][a-zA-Z0-9]*$/,
-      'Alias must be PascalCase (e.g., "Health", "GameCore")',
-    ),
-  config: DeclaredTraitConfigSchema.optional(),
-  lazy: z.boolean().optional(),
-});
-
 /**
  * A page served by a lazily-used behavior. The importer's `.orb` lists the
  * page so routing and prerender know it; the behavior itself lives in the
@@ -155,24 +90,6 @@ export type LazyTrait = {
   listens?: TraitEventListener[];
   backgroundTicks?: boolean;
 };
-
-export const LazyTraitSchema = z.object({
-  name: z.string().min(1),
-  dispatchMode: DispatchModeSchema,
-  listens: z.array(TraitEventListenerSchema).optional(),
-  backgroundTicks: z.boolean().optional(),
-});
-
-export const LazyPageSchema = z.object({
-  path: z.string().min(1),
-  orbital: z.string().min(1),
-  orbRef: z.string().min(1),
-  links: z.array(z.string()).optional(),
-  protocol: z.string().optional(),
-  after: z.string().optional(),
-  places: z.array(z.string()).optional(),
-  traits: z.array(LazyTraitSchema).optional(),
-});
 
 // ============================================================================
 // Expect Declaration (Consumer-Side Requirements)
@@ -293,92 +210,16 @@ export function expectedEntityName(decl: ExpectDeclaration): string | undefined 
       return undefined;
   }
 }
-
-export const ExpectDeclarationSchema = z.discriminatedUnion("kind", [
-  z.object({
-    strict: z.boolean().optional(),
-    kind: z.literal("identity"),
-    name: z.string().optional(),
-    shape: z.array(EntityFieldSchema).optional(),
-  }),
-  z.object({
-    strict: z.boolean().optional(),
-    kind: z.literal("entity"),
-    name: z.string().min(1, "Expected entity name is required"),
-    shape: z.array(EntityFieldSchema).optional(),
-    persistence: EntityPersistenceSchema.optional(),
-    shared: z.boolean().optional(),
-    browser: z.boolean().optional(),
-    read_policy: SExprSchema.optional(),
-    create_policy: SExprSchema.optional(),
-    update_policy: SExprSchema.optional(),
-    delete_policy: SExprSchema.optional(),
-    access_waivers: z
-      .object({
-        read: z.string().optional(),
-        create: z.string().optional(),
-        update: z.string().optional(),
-        delete: z.string().optional(),
-      })
-      .optional(),
-    invariants: z.array(SExprSchema).optional(),
-  }),
-  z.object({
-    strict: z.boolean().optional(),
-    kind: z.literal("event"),
-    traitName: z.string().min(1, "Expected event trait name is required"),
-    event: z.string().min(1, "Expected event name is required"),
-    payload: z.array(EventPayloadFieldSchema).optional(),
-  }),
-  z.object({
-    strict: z.boolean().optional(),
-    kind: z.literal("page"),
-    path: z.string().min(1, "Expected page path is required"),
-    traits: z.array(z.string().min(1)).optional(),
-  }),
-  z.object({
-    strict: z.boolean().optional(),
-    kind: z.literal("state"),
-    traitName: z.string().min(1, "Expected state trait name is required"),
-    state: z.string().min(1, "Expected state name is required"),
-    holds: SExprSchema.optional(),
-  }),
-  z.object({
-    strict: z.boolean().optional(),
-    kind: z.literal("transition"),
-    traitName: z.string().min(1, "Expected transition trait name is required"),
-    from: z.string().min(1),
-    event: z.string().min(1),
-    to: z.string().min(1),
-    ensures: SExprListSchema.optional(),
-  }),
-  z.object({
-    strict: z.boolean().optional(),
-    kind: z.literal("config"),
-    name: z.string().min(1, "Expected config knob name is required"),
-    knob: ConfigFieldDeclarationSchema,
-  }),
-]);
-
 /** A cross-boundary usage `orb behaviors expects` could not turn into a declaration. */
-export const ExpectationDiagnosticSchema = z
-  .object({
-    kind: z.enum(["unknown-orbital", "identity-field-not-declared", "entity-field-not-declared", "event-source-unknown"]),
-    orbital: z.string(),
-    entity: z.string().optional(),
-    field: z.string().optional(),
-  })
-  .strict();
-export type ExpectationDiagnostic = z.infer<typeof ExpectationDiagnosticSchema>;
+export type ExpectationDiagnostic = {
+  kind: "unknown-orbital" | "identity-field-not-declared" | "entity-field-not-declared" | "event-source-unknown";
+  orbital: string;
+  entity?: string;
+  field?: string;
+};
 
-/**
- * What `orb behaviors expects <organism>` prints: every orbital's derived `expects`
- * (docs/Almadar_LOLO_Expects_Proposal.md §7; the derivation lives in `orbital-core`).
- */
-export const OrganismExpectationsSchema = z.record(z.string(),
-  z.object({ expectations: z.array(ExpectDeclarationSchema), diagnostics: z.array(ExpectationDiagnosticSchema) }).strict(),
-);
-export type OrganismExpectations = z.infer<typeof OrganismExpectationsSchema>;
+/** What `orb behaviors expects <organism>` prints: every orbital's derived `expects`. */
+export type OrganismExpectations = Record<string, { expectations: ExpectDeclaration[]; diagnostics: ExpectationDiagnostic[] }>;
 
 // ============================================================================
 // Entity Reference (Inline OR Reference)
@@ -496,62 +337,6 @@ export function isEntityReferenceAny(
 ): entity is string | EntityCall {
   return isEntityReference(entity) || isEntityCall(entity);
 }
-
-/**
- * Validate entity reference format: "Alias.entity", or the placeholder a
- * reference-form orbital carries before inline, "Alias.orbitals.Name.entity".
- */
-export const EntityRefStringSchema = z
-  .string()
-  .regex(
-    /^[A-Z][a-zA-Z0-9]*(\.orbitals\.[A-Z][a-zA-Z0-9]*)?\.entity$/,
-    'Entity reference must be in format "Alias.entity" (e.g., "Goblin.entity") or "Alias.orbitals.Name.entity"',
-  );
-
-/**
- * Validate EntityCall (extends form) shape.
- *
- * Phase F.4 refines:
- * - The `fields` override array must not contain duplicate field names
- *   (case-sensitive). Duplicates would silently shadow each other during
- *   the inliner's field-merge step, so reject at the schema boundary.
- */
-export const EntityCallSchema = z
-  .object({
-    extends: z
-      .string()
-      .regex(
-        /^[A-Z][a-zA-Z0-9]*\.entity$/,
-        'EntityCall "extends" must be in format "Alias.entity"',
-      ),
-    name: z.string().optional(),
-    fields: z.array(EntityFieldSchema).optional(),
-    persistence: EntityPersistenceSchema.optional(),
-    collection: z.string().optional(),
-  })
-  .refine(
-    (call) => {
-      if (!call.fields) return true;
-      const seen = new Set<string>();
-      for (const field of call.fields) {
-        if (field.name === undefined) continue;
-        if (seen.has(field.name)) return false;
-        seen.add(field.name);
-      }
-      return true;
-    },
-    {
-      message:
-        'EntityCall "fields" override list must not contain duplicate field names',
-      path: ["fields"],
-    },
-  );
-
-export const EntityRefSchema = z.union([
-  EntitySchema,
-  EntityRefStringSchema,
-  EntityCallSchema,
-]);
 
 // ============================================================================
 // Page Reference (Inline OR Reference)
@@ -711,45 +496,6 @@ export function isPageReference(page: PageRef): page is string | PageRefObject {
   return isPageReferenceString(page) || isPageReferenceObject(page);
 }
 
-/**
- * Validate page reference format: "Alias.pages.PageName"
- */
-export const PageRefStringSchema = z
-  .string()
-  .regex(
-    /^[A-Z][a-zA-Z0-9]*\.pages\.[A-Z][a-zA-Z0-9]*$/,
-    'Page reference must be in format "Alias.pages.PageName" (e.g., "User.pages.Profile")',
-  );
-
-export const PageRefObjectSchema = z.object({
-  ref: PageRefStringSchema,
-  refId: PageIdSchema.optional(),
-  // Phase 1.2: optional registry path disambiguator, pairs with `ref`.
-  from: z.string().optional(),
-  path: z.string().startsWith("/").optional(),
-  protocol: z.string().optional(),
-  address: ExpressionSchema.optional(),
-  linkedEntity: z.string().optional(),
-  linkedEntityId: EntityIdSchema.optional(),
-  traits: z.array(TraitRefSchema).optional(),
-  traitRefIds: z.array(TraitIdSchema).optional(),
-  access: PageAccessSchema.optional(),
-  indexing: PageIndexingSchema.optional(),
-  title: PageMetaSchema.optional(),
-  description: PageMetaSchema.optional(),
-  translationOf: z.string().min(1).optional(),
-  label: z.string().optional(),
-  icon: z.string().optional(),
-  roles: z.array(z.string().min(1)).min(1).optional(),
-  image: z.string().min(1).optional(),
-});
-
-export const PageRefSchema = z.union([
-  PageSchema,
-  PageRefStringSchema,
-  PageRefObjectSchema,
-]);
-
 // ============================================================================
 // Orbital Reference
 // ============================================================================
@@ -905,55 +651,6 @@ export type OrbitalRefTraitOverride = {
 export type OrbitalRefListen = TraitEventListener & { trait: string };
 
 /**
- * Validate orbital reference format: "Alias.orbitals.OrbitalName"
- */
-export const OrbitalRefStringSchema = z
-  .string()
-  .regex(
-    /^[A-Z][a-zA-Z0-9]*\.orbitals\.[A-Z][a-zA-Z0-9]*$/,
-    'Orbital reference must be "Alias.orbitals.OrbitalName"',
-  );
-
-export const OrbitalRefObjectSchema = z.object({
-  ref: OrbitalRefStringSchema,
-  refId: OrbitalIdSchema.optional(),
-  entity: z.string().optional(),
-  fields: z.record(z.string(), z.string()).optional(),
-  pages: z.record(z.string(), z.string()).optional(),
-  pageModifiers: z.record(z.string(), PageModifiersSchema).optional(),
-  omit: z.array(z.string()).optional(),
-  only: z.array(z.string()).optional(),
-  config: DeclaredTraitConfigSchema.optional(),
-  events: z.record(z.string(), z.string()).optional(),
-  roles: z.record(z.string(), z.array(z.string())).optional(),
-  entities: z.record(z.string(), z.string()).optional(),
-  mounts: z.record(z.string(), z.array(z.string())).optional(),
-  extend: z.array(EntityFieldSchema).optional(),
-  mock: z.record(z.string(), z.string()).optional(),
-  retype: z.array(EntityFieldSchema).optional(),
-  persistence: EntityPersistenceSchema.optional(),
-  collection: z.string().optional(),
-  shared: z.boolean().optional(),
-  identity: z.boolean().optional(),
-  browser: z.boolean().optional(),
-  traits: z
-    .record(
-      z.string(),
-      z.object({
-        linkedEntity: z.string().optional(),
-        config: DeclaredTraitConfigSchema.optional(),
-        events: z.record(z.string(), z.string()).optional(),
-        fields: z.record(z.string(), z.string()).optional(),
-        listens: z.array(TraitEventListenerSchema).optional(),
-        emitsScope: EventScopeSchema.optional(),
-        dispatch: TraitDispatchModeSchema.optional(),
-      }),
-    )
-    .optional(),
-  listens: z.array(TraitEventListenerSchema.extend({ trait: z.string() })).optional(),
-});
-
-/**
  * Parses an orbital reference.
  *
  * Extracts the alias and orbital name from an orbital reference
@@ -973,30 +670,6 @@ export function parseOrbitalRef(
   if (!match) return null;
   return { alias: match[1], orbitalName: match[2] };
 }
-
-// ============================================================================
-// Trait Reference Extensions
-// ============================================================================
-
-/**
- * Extended trait reference format for imported traits.
- *
- * Formats:
- * - "TraitName" - Local trait (inline or from uses without alias)
- * - "Alias.traits.TraitName" - Imported trait with namespace
- *
- * The existing TraitRef type already supports these via string.
- */
-
-/**
- * Validate trait reference format for imported traits.
- */
-export const ImportedTraitRefStringSchema = z
-  .string()
-  .regex(
-    /^([A-Z][a-zA-Z0-9]*\.traits\.)?[A-Z][a-zA-Z0-9]*$/,
-    'Trait reference must be "TraitName" or "Alias.traits.TraitName"',
-  );
 
 /**
  * Checks if a trait reference is an imported reference.
@@ -1093,12 +766,6 @@ export interface EventListener {
   guard?: string;
 }
 
-export const EventListenerSchema = z.object({
-  event: z.string().min(1),
-  triggers: z.string().min(1),
-  guard: z.string().optional(),
-});
-
 // ============================================================================
 // Computed Event Contract (Trait-Centric Model)
 // ============================================================================
@@ -1114,12 +781,6 @@ export type EventSource = {
   /** Tick that emits this event (if applicable) */
   tick?: string;
 };
-
-export const EventSourceSchema = z.object({
-  trait: z.string().min(1),
-  transition: z.string().optional(),
-  tick: z.string().optional(),
-});
 
 /**
  * Computed event contract with source tracking.
@@ -1138,14 +799,6 @@ export type ComputedEventContract = {
   payload?: EventPayloadField[];
 };
 
-export const ComputedEventContractSchema = z.object({
-  event: z.string().min(1),
-  originalEvent: z.string().min(1),
-  source: EventSourceSchema,
-  description: z.string().optional(),
-  payload: z.array(EventPayloadFieldSchema).optional(),
-});
-
 /**
  * Computed event listener with source tracking.
  * Generated by aggregating trait-level listens.
@@ -1162,14 +815,6 @@ export type ComputedEventListener = {
   /** `with { ... }` payload rewrite: `{ targetField: SExpr }`, evaluated against the source payload. */
   payloadMapping?: Record<string, SExpr>;
 };
-
-export const ComputedEventListenerSchema = z.object({
-  event: z.string().min(1),
-  source: EventSourceSchema,
-  triggers: z.string().min(1),
-  guard: ExpressionSchema.optional(),
-  payloadMapping: z.record(z.string(), SExprSchema).optional(),
-});
 
 // ============================================================================
 // Orbital
@@ -1400,71 +1045,6 @@ export type OrbitalDefinition = {
 };
 
 /**
- * A named type alias of an orbital: a record alias is its fields; a dictionary or list alias
- * (`type Cells = Map string string`) is one unnamed member carrying the type string; a tagged union alias
- * (`type Item = Shape | Text`) is one unnamed member typed `union` whose properties are its variants.
- */
-export const TypeAliasMembersSchema = z.union([
-  z.array(EventPayloadFieldSchema),
-  z.tuple([EventPayloadTypeMemberSchema.refine((field) => field.name === '', 'An unnamed alias member requires an empty name')]),
-]);
-
-export const OrbitalDefinitionSchema = z.object({
-  id: OrbitalIdSchema.optional(),
-  name: z.string().min(1, "Orbital name is required"),
-  description: z.string().optional(),
-  visual_prompt: z.string().optional(),
-  // Import system
-  uses: z.array(UseDeclarationSchema).optional(),
-  // Consumer-side requirement declarations (`.lolo` `expects ...`)
-  expects: z.array(ExpectDeclarationSchema).optional(),
-  spec: z.boolean().optional(),
-  // Theme & Services
-  theme: ThemeRefSchema.optional(),
-  services: z.array(ServiceRefSchema).optional(),
-  // Components (inline or reference)
-  entity: EntityRefSchema,
-  // Mirrors the `OrbitalDefinition.auxiliaryEntities` type field — WAS
-  // undeclared here, so `OrbitalSchemaSchema.safeParse` (every load through
-  // `external-loader.ts`) silently stripped it on every externally-loaded
-  // orbital (zod drops unrecognized keys by default), while a schema parsed
-  // directly via `JSON.parse` kept it. Found via the entity-field auto-merge
-  // rebind-target fallback landing on the wrong entity for any RECURSIVELY
-  // loaded `uses` file (`packages/almadar-runtime/src/resolver/
-  // reference-resolver.ts`'s `mergeImportedEntityFieldsIntoOrbital`).
-  auxiliaryEntities: z.array(EntityRefSchema).optional(),
-  traits: z.array(TraitRefSchema),
-  // A reference-form orbital's pages come from its upstream until inline.
-  pages: z.array(PageRefSchema).default([]),
-  // Event interface (trait-centric model) - computed by resolver
-  emits: z.array(ComputedEventContractSchema).optional(),
-  listens: z.array(ComputedEventListenerSchema).optional(),
-  // Filter for exposed events (trait-centric model)
-  exposes: z.array(z.string()).optional(),
-  osGrants: OsGrantsSchema.optional(),
-  // This orbital's own declared knobs (§4.5)
-  config: DeclaredTraitConfigSchema.optional(),
-  // Transient — set by lowering, cleared by inline/resolve
-  reference: OrbitalRefObjectSchema.optional(),
-  // Context fields - persisted throughout orbital lifecycle
-  domainContext: DomainContextSchema.optional(),
-  design: DesignPreferencesSchema.optional(),
-  suggestedGuards: z.array(SuggestedGuardSchema).optional(),
-  types: z.record(z.string(), TypeAliasMembersSchema).optional(),
-}).superRefine((orbital, ctx) => {
-  // The compiler's EntityNoFields, which skips a spec's shell entity (`validate_all_entities`).
-  if (orbital.spec === true) return;
-  const entities: Array<[EntityRef, (string | number)[]]> = [[orbital.entity, ['entity']], ...(orbital.auxiliaryEntities ?? []).map((e, i): [EntityRef, (string | number)[]] => [e, ['auxiliaryEntities', i]])];
-  for (const [entity, path] of entities) {
-    if (!isEntityReferenceAny(entity) && entity.fields.length === 0) {
-      ctx.addIssue({ code: 'too_small', minimum: 1, origin: 'array', inclusive: true, path: [...path, 'fields'], message: 'At least one field is required' });
-    }
-  }
-});
-
-export const OrbitalSchema = OrbitalDefinitionSchema;
-
-/**
  * Unwrap a composed trait (`X = Atom.traits.T`) carried as a `{ ref, config?, _resolved }` wrapper to
  * its resolved trait, returning the call-site `config` beside it. A string ref, an inline trait and a
  * wrapper with no `_resolved` come back as they are, with no config.
@@ -1507,12 +1087,5 @@ export function isOrbitalDefinition(
   return "entity" in orbital;
 }
 
-// ============================================================================
-// Type exports
-// ============================================================================
-
-export type OrbitalInput = z.input<typeof OrbitalSchema>;
-
 // Backward compatibility
 export type OrbitalUnit = Orbital;
-export const OrbitalUnitSchema = OrbitalSchema;

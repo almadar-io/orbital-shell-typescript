@@ -6,7 +6,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { parseOrbitalSchema, type OrbitalSchema } from '@almadar/core';
+import { type OrbitalSchema } from '@almadar/core';
 import { EventBusProvider } from '../../core';
 import { useEventBus } from '../../core';
 import { useInlineTextEdit } from '../useInlineTextEdit';
@@ -14,7 +14,7 @@ import { Typography } from '../../core';
 import { ElementEditAccessContext, EDITABLE, type ElementEditAccessResolver } from '../../lib/element-edit-access';
 
 function schema(content: string): OrbitalSchema {
-  return parseOrbitalSchema({
+  return {
     name: 'App',
     orbitals: [{
       name: 'Widgets',
@@ -29,7 +29,7 @@ function schema(content: string): OrbitalSchema {
       }],
       pages: [],
     }],
-  });
+  };
 }
 
 function Spy({ event, onEvent }: { event: string; onEvent: (payload: unknown) => void }): null {

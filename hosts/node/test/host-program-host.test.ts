@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { dirname, join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { isProgramEffect } from '@almadar/shell-runtime';
-import { behaviorCatalog, behaviorDescribe, behaviorSource, programCompose, programEval, programPrint, programRead, programValidate, runProgramEffect } from '../src/program/index.js';
-import { BehaviorDescriptionSchema, parseProgram, toPayloadValue, type JsonValue } from '@almadar/core';
+import { behaviorCatalog, behaviorDescribe, behaviorResolve, behaviorSource, programCompose, programEval, programPrint, programRead, programValidate, runProgramEffect } from '../src/program/index.js';
+import { BehaviorDescriptionSchema, readValidatedProgram, toPayloadValue, type JsonValue } from '@almadar/core';
 import { installWorkspaceHost, installedWorkspaceHost, uninstallWorkspaceHost, workspaceOwnerSegment, type WorkspaceHost } from '../src/program/workspace-host.js';
 
 // The program host runs the real `orb` (no mock of the thing under test). It
@@ -136,7 +136,7 @@ describe.skipIf(!hasOrb)('program host (real orb)', () => {
     });
     const fake = join(cwd, 'fake-orb.sh');
     writeFileSync(fake, `#!/bin/sh\nif [ "$1" = stamp ]; then printf '%s' '${stampedText}' > "$4"; else echo '{"valid":true,"errors":[],"warnings":[]}'; fi\n`, { mode: 0o755 });
-    const out = await programEval(parseProgram(JSON.parse(stampedText)), { cwd, orbBin: fake });
+    const out = await programEval(readValidatedProgram(stampedText), { cwd, orbBin: fake });
     expect(out).toMatchObject({ ok: true, result: { behavior: './orbitals/RawApp', traits: [{ behavior: './orbitals/RawApp', trait: 'Greet' }] } });
     expect(readFileSync(join(cwd, 'orbitals', 'RawApp.orb'), 'utf-8')).toBe(stampedText);
   });
@@ -462,9 +462,9 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
   it('behavior/resolve returns the behavior with every composed trait inlined', async () => {
     const opts = { cwd: project(), orbBin: ORB };
     const value = { behavior: 'almadar-std/std-agent-assistant' };
-    const resolved = await runProgramEffect('behavior/resolve', [value], opts);
-    if (!resolved.ok) throw new Error(`expected a program, got ${JSON.stringify(resolved)}`);
-    const traits = parseProgram(resolved.result).orbitals.flatMap((o) => o.traits);
+    const resolved = await behaviorResolve(value, opts);
+    if ('error' in resolved) throw new Error(`expected a program, got ${resolved.error}`);
+    const traits = resolved.orbitals.flatMap((o) => o.traits);
     expect(traits.length).toBeGreaterThan(0);
     expect(traits.every((t) => typeof t === 'object' && 'stateMachine' in t)).toBe(true);
   });
@@ -786,12 +786,9 @@ describe.skipIf(!hasOrb)('orbital values + program/compose (real orb)', () => {
     const faq = { name: 'FaqProgram', orbitals: [{ ...ACCORDION, name: 'Faq', entity: 'Question' }] };
     const help = { name: 'HelpProgram', orbitals: [{ ...ACCORDION, name: 'Help', entity: 'Topic', pages: { '/accordion': '/help' } }] };
     const composed = await runProgramEffect('program/compose', [[help, faq], { appName: 'Support' }], opts);
-    expect(composed.ok).toBe(true);
-    if (!composed.ok) return;
-    const app = parseProgram(composed.result);
-    expect(app.name).toBe('Support');
-    expect(app.orbitals.map((o) => o.name)).toEqual(['Help', 'Faq']);
-    expect(app.orbitals.every((o) => (o.pages ?? []).length === 0)).toBe(true);
+    if (!composed.ok) throw new Error(JSON.stringify(composed));
+    expect(composed.result).toMatchObject({ name: 'Support', orbitals: [{ name: 'Help' }, { name: 'Faq' }] });
+    expect(composed.result).toEqual(expect.objectContaining({ orbitals: expect.not.arrayContaining([expect.objectContaining({ pages: expect.arrayContaining([expect.anything()]) })]) }));
   });
 
   it('a composed app of an orbital value evaluates clean', async () => {
@@ -799,7 +796,7 @@ describe.skipIf(!hasOrb)('orbital values + program/compose (real orb)', () => {
     const faq = { name: 'FaqProgram', orbitals: [{ ...ACCORDION, name: 'Faq', entity: 'Question' }] };
     const composed = await runProgramEffect('program/compose', [[faq], { appName: 'Support' }], opts);
     if (!composed.ok) throw new Error(JSON.stringify(composed));
-    const evaluated = await programEval({ ...parseProgram(composed.result), name: 'Support' }, opts);
+    const evaluated = await programEval({ ...readValidatedProgram(JSON.stringify(composed.result)), name: 'Support' }, opts);
     expect(evaluated.ok, JSON.stringify(evaluated)).toBe(true);
   });
 
@@ -831,11 +828,11 @@ orbital AccountPage = Identity.orbitals.IdentityOrbital {
     expect(unanswered(await programValidate(schema, { cwd, orbBin: ORB }))).toEqual([]);
   }, 120_000);
 
-  it('programCompose is the same entry the effect uses, and sets the app theme', async () => {
+  it('program/compose sets the app theme', async () => {
     const faq = { name: 'FaqProgram', orbitals: [{ ...ACCORDION, name: 'Faq', entity: 'Question' }] };
-    const schema = await programCompose([parseProgram(faq)], { appName: 'Themed', theme: 'ocean' }, { cwd: project(), orbBin: ORB });
-    expect(schema.name).toBe('Themed');
-    expect(schema.theme).toBe('ocean');
+    const composed = await runProgramEffect('program/compose', [[faq], { appName: 'Themed', theme: 'ocean' }], { cwd: project(), orbBin: ORB });
+    if (!composed.ok) throw new Error(JSON.stringify(composed));
+    expect(composed.result).toMatchObject({ name: 'Themed', theme: 'ocean' });
   });
 });
 

@@ -73,36 +73,6 @@ export const SExprAtomSchema: z.ZodType<SExprAtom> = z.union([
   z.record(z.string(), SExprDataSchema), // Objects for payload data
 ]);
 
-/**
- * Recursive schema for S-expressions: an atom, or a call — an array whose first element is its
- * string operator. A call's arguments are data (`SExprDataSchema`): an argument array without
- * an operator head is a literal list, as both evaluators read it (an inlined config list in
- * `["array/nth", [{…}, {…}], "@entity.i"]`).
- */
-export const SExprSchema: z.ZodType<SExpr> = z.lazy(() =>
-  z.union([
-    SExprAtomSchema,
-    z
-      .array(SExprDataSchema)
-      .min(1)
-      .refine(
-        (arr) => typeof arr[0] === 'string',
-        { message: 'S-expression array must have a string operator as first element' }
-      ),
-  ])
-);
-
-/**
- * Schema for Expression type - S-expressions only.
- * S-expressions are arrays with operator as first element.
- *
- * NOTE: Legacy string format is no longer supported.
- */
-export const ExpressionSchema: z.ZodType<Expression> = SExprSchema;
-
-/** A list of propositions (`@invariant`, `@ensures`), named so declaration emit does not expand it at every use. */
-export const SExprListSchema: z.ZodType<SExpr[]> = z.array(SExprSchema);
-
 // ============================================================================
 // Type Guards
 // ============================================================================
@@ -403,13 +373,6 @@ export function collectBindings(expr: SExpr): string[] {
 
   return bindings;
 }
-
-// ============================================================================
-// Type Exports
-// ============================================================================
-
-export type SExprInput = z.input<typeof SExprSchema>;
-export type ExpressionInput = z.input<typeof ExpressionSchema>;
 
 // ============================================================================
 // Runtime Evaluation Types

@@ -7,7 +7,18 @@ import { decodePlayedStep } from '../src/generated/kernel-wire.js';
 import { JsonValueSchema } from '../src/types/json.js';
 import { PlayedStepSchema } from '../src/types/program-machine.js';
 
-import { buildProgramTypes, projectProgramType, ProgramTypeError, type ProgramTypeField } from '../src/program-types.js';
+interface ProgramTypeField {
+  type: string;
+  required?: true;
+  nullable?: boolean;
+  values?: string[];
+  items?: ProgramTypeField;
+  properties?: Record<string, ProgramTypeField>;
+}
+
+const generated = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../src/generated/language/program-types.json', import.meta.url)), 'utf-8'),
+) as Record<string, ProgramTypeField>;
 
 function member(type: ProgramTypeField, name: string): ProgramTypeField {
   const found = type.properties?.[name];
@@ -16,7 +27,7 @@ function member(type: ProgramTypeField, name: string): ProgramTypeField {
 }
 
 describe('program types', () => {
-  const types = buildProgramTypes();
+  const types = generated;
 
   it('names the value types the language has', () => {
     expect(Object.keys(types).sort()).toEqual(['BehaviorRef', 'MachineRow', 'OrbitalValue', 'PlayedStep', 'TraitValue', 'Viewer']);
@@ -101,46 +112,6 @@ describe('program types', () => {
     };
     Object.values(types).forEach(walk);
     expect(seen.filter((t) => !known.has(t))).toEqual([]);
-  });
-});
-
-describe('the projection refuses what the language cannot type', () => {
-  it('projects a plain object', () => {
-    expect(projectProgramType('X', z.object({ a: z.string(), b: z.number().optional() }))).toEqual({
-      type: 'object',
-      properties: { a: { type: 'string', required: true }, b: { type: 'number' } },
-    });
-  });
-
-  it('a union of unlike kinds with no tag fails naming its path', () => {
-    const untagged = z.object({ a: z.object({ x: z.union([z.string(), z.object({ y: z.string() })]) }) });
-    expect(() => projectProgramType('X', untagged)).toThrow(ProgramTypeError);
-    expect(() => projectProgramType('X', untagged)).toThrow('X.a.x');
-  });
-
-  it('control: unlike kinds with a tag field are a tagged union', () => {
-    const tagged = z.union([z.object({ kind: z.literal('a'), x: z.string() }), z.object({ kind: z.literal('b'), y: z.number() })]);
-    const projected = projectProgramType('X', tagged);
-    expect(projected.type).toBe('union');
-    expect(projected.values).toEqual(['a', 'b']);
-  });
-
-  it('an unrepresentable schema and a recursive one fail', () => {
-    expect(() => projectProgramType('X', z.object({ a: z.date() }))).toThrow('X.a');
-    type Chain = { next?: Chain };
-    const node: z.ZodType<Chain> = z.lazy(() => z.object({ next: node.optional() }));
-    expect(() => projectProgramType('X', z.object({ n: node }))).toThrow('recursive');
-  });
-});
-
-
-describe('native metadata projection', () => {
-  it('keeps field presence independent from nullability and retains typed catchalls', () => {
-    const schema = z.object({ id: z.string().optional(), maybe: z.string().nullable(), optionalNullable: z.number().nullable().optional() }).catchall(z.boolean().nullable());
-    expect(projectProgramType('OpenRecord', schema)).toEqual({ type: 'object', properties: {
-      id: { type: 'string' }, maybe: { type: 'string', nullable: true, required: true }, optionalNullable: { type: 'number', nullable: true },
-    }, additionalProperties: { type: 'boolean', nullable: true } });
-    expect(projectProgramType('ClosedControl', z.object({ id: z.string() }))).toEqual({ type: 'object', properties: { id: { type: 'string', required: true } } });
   });
 });
 

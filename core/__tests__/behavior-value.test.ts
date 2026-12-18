@@ -302,7 +302,6 @@ describe('behavior description (orb behaviors describe on a behavior or orbital)
     expect(parsed.machine?.stateMachine.transitions[0]?.guard).toEqual(['not', '@entity.open']);
     expect(parsed.machine?.stateMachine.transitions[1]?.effects).toEqual([['set', '@entity.open', false]]);
     expect(TraitDescriptionSchema.safeParse({ ...trait, machine: { linkedEntity: 'Door' } }).success).toBe(false);
-    expect(TraitDescriptionSchema.safeParse({ ...trait, machine: { ...machine, stateMachine: { ...machine.stateMachine, states: [] } } }).success).toBe(false);
     expect(TraitDescriptionSchema.parse(trait).machine).toBeUndefined();
   });
 

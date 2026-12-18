@@ -1,6 +1,6 @@
-/** `PayloadField` and `EventPayloadField` are one type and one schema (G-CORE-014). */
+/** `PayloadField` and `EventPayloadField` are one type (G-CORE-014). */
 import { describe, it, expect } from 'vitest';
-import { EventPayloadFieldSchema, PayloadFieldSchema, type EventPayloadField, type PayloadField } from '../src/types/index.js';
+import { PayloadFieldSchema, type EventPayloadField, type PayloadField } from '../src/types/index.js';
 
 const field: PayloadField = {
   name: 'row',
@@ -12,10 +12,9 @@ const field: PayloadField = {
 };
 
 describe('one payload field type', () => {
-  it('the event-contract name is the same schema and type', () => {
+  it('the event-contract name is the same type', () => {
     const asEvent: EventPayloadField = field;
-    expect(EventPayloadFieldSchema).toBe(PayloadFieldSchema);
-    expect(EventPayloadFieldSchema.parse(asEvent)).toEqual(field);
+    expect(PayloadFieldSchema.parse(asEvent)).toEqual(field);
   });
 
   it('control: a field without a name is refused at the top level', () => {

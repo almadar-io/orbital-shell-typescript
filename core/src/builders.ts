@@ -19,12 +19,10 @@ import type { Page } from './types/page.js';
 import type { EntityRef, ExpectDeclaration, OrbitalDefinition, OrbitalRefTraitOverride, PageRef, PageRefObject, UseDeclaration } from './types/orbital.js';
 import { isEntityCall, isEntityReference, parseEntityRef } from './types/orbital.js';
 import type { OrbitalSchema } from './types/schema.js';
-import type { TraitEventContract, TraitEventListener, Trait, TraitRef, TraitReference, TraitConfig, CallSiteConfig, DeclaredTraitConfig } from './types/trait.js';
+import type { TraitEventContract, TraitEventListener, Trait, TraitRef, TraitReference, CallSiteConfig, DeclaredTraitConfig } from './types/trait.js';
 import type { SExpr } from './types/expression.js';
-import type { RuntimeValue } from './types/json.js';
-import { isOrbitalValue, OrbitalValueSchema, type OrbitalValue } from './types/behavior-value.js';
+import { type OrbitalValue } from './types/behavior-value.js';
 import { mergeCallSiteConfigOverrides } from './types/trait.js';
-import { parseOrbitalSchema } from './types/schema.js';
 import type { EntityId } from './types/identity.js';
 
 export { applyTraitConfigOverrides } from './builders/apply-config-overrides.js';
@@ -84,7 +82,7 @@ function resolveEntityNameForBuilder(ref: EntityRef): string {
 export interface MakeEntityOpts {
   name: string;
   fields: EntityField[];
-  persistence?: EntityPersistence;
+  persistence: EntityPersistence;
   collection?: string;
   /** Pre-authored seed data instances */
   instances?: EntityRow[];
@@ -95,7 +93,7 @@ export interface MakeEntityOpts {
  */
 export function makeEntity(opts: MakeEntityOpts): Entity {
   const fields = ensureIdField(opts.fields);
-  const persistence = opts.persistence ?? 'runtime';
+  const { persistence } = opts;
   return {
     name: opts.name,
     persistence,
@@ -427,21 +425,6 @@ export function orbitalImportFromValue(value: OrbitalValue): OrbitalDefinition {
       ...(traitOverrides !== undefined ? { traits: traitOverrides } : {}),
     },
   };
-}
-
-/**
- * Parse a program held as data: an orbital value at `orbitals[i]` is the import
- * orbital it stands for ({@link orbitalImportFromValue}); everything else must
- * already be IR.
- */
-export function parseProgram(data: RuntimeValue): OrbitalSchema {
-  if (data === null || typeof data !== 'object' || Array.isArray(data) || !('orbitals' in data) || !Array.isArray(data.orbitals)) {
-    return parseOrbitalSchema(data);
-  }
-  return parseOrbitalSchema({
-    ...data,
-    orbitals: data.orbitals.map((entry) => (isOrbitalValue(entry) ? orbitalImportFromValue(OrbitalValueSchema.parse(entry)) : entry)),
-  });
 }
 
 /**

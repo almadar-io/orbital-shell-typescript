@@ -7,15 +7,12 @@
  * @packageDocumentation
  */
 
-import { AwaitRenderSchema, type AwaitRender } from "./skeleton.js";
+import { type AwaitRender } from "./skeleton.js";
 import { z } from "zod";
 import { FieldProjectionSchema, type FieldProjection } from "./projection.js";
 import type { Effect } from "./effect.js";
-import { EffectSchema } from "./effect.js";
 import type { Expression, SExpr } from "./expression.js";
-import { ExpressionSchema, SExprListSchema, SExprSchema } from "./expression.js";
 import type { EventId } from "./identity.js";
-import { EventIdSchema } from "./identity.js";
 
 // ============================================================================
 // State
@@ -42,17 +39,6 @@ export type State = {
   /** `@holds <expr>`: the trait's `@entity` satisfies it whenever the trait is in this state, proved by `orb validate`. No runtime effect. */
   holds?: SExpr;
 };
-
-export const StateSchema = z.object({
-  name: z.string().min(1, "State name is required"),
-  isInitial: z.boolean().optional(),
-  isTerminal: z.boolean().optional(),
-  isFinal: z.boolean().optional(),
-  description: z.string().optional(),
-  onEntry: z.array(z.string()).optional(),
-  onExit: z.array(z.string()).optional(),
-  holds: SExprSchema.optional(),
-});
 
 // ============================================================================
 // Event
@@ -202,12 +188,6 @@ export const InboundVerificationSchema = z.object({
   credential: z.string().min(1),
 });
 
-export const InboundDeclarationSchema = z.object({
-  name: z.string().min(1),
-  answers: z.string().min(1),
-  verifies: InboundVerificationSchema.optional(),
-});
-
 /**
  * Represents an event that can trigger transitions
  */
@@ -261,27 +241,9 @@ export type Event = {
    * `EventDefinition.inbound`.
    */
   inbound?: InboundDeclaration;
-  /** Domain vs System classification (optional, for analysis) */
-  classification?: "domain" | "system";
   /** Semantic role of this event (optional, for analysis) */
   semanticRole?: string;
 };
-
-export const EventSchema = z.object({
-  key: z.string().min(1, "Event key is required"),
-  id: EventIdSchema.optional(),
-  name: z.string().min(1, "Event name is required"),
-  description: z.string().optional(),
-  synonyms: z.string().optional(),
-  tier: z.string().optional(),
-  payloadSchema: z.array(PayloadFieldSchema).optional(),
-  payloadEntity: z.string().optional(),
-  input: z.boolean().optional(),
-  listened: z.boolean().optional(),
-  inbound: InboundDeclarationSchema.optional(),
-  classification: z.enum(["domain", "system"]).optional(),
-  semanticRole: z.string().optional(),
-});
 
 // ============================================================================
 // Guard
@@ -304,12 +266,6 @@ export type Guard = {
   expression: Expression;
   description?: string;
 };
-
-export const GuardSchema = z.object({
-  name: z.string().min(1, "Guard name is required"),
-  expression: ExpressionSchema,
-  description: z.string().optional(),
-});
 
 // ============================================================================
 // Transition (Effect imported separately to avoid circular deps)
@@ -356,18 +312,6 @@ export type Transition = {
   awaitRender?: AwaitRender[];
 };
 
-export const TransitionSchema = z.object({
-  from: z.string().min(1, "Transition source state is required"),
-  to: z.string().min(1, "Transition target state is required"),
-  event: z.string().min(1, "Transition event is required"),
-  eventId: EventIdSchema.optional(),
-  guard: ExpressionSchema.nullish(),
-  effects: z.array(EffectSchema).optional(),
-  ensures: SExprListSchema.optional(),
-  description: z.string().nullish(),
-  awaitRender: z.array(AwaitRenderSchema).optional(),
-});
-
 // ============================================================================
 // State Machine
 // ============================================================================
@@ -385,23 +329,6 @@ export type StateMachine = {
   /** Named guard definitions */
   guards?: Guard[];
 };
-
-export const StateMachineSchema = z.object({
-  states: z.array(StateSchema).min(1, "At least one state is required"),
-  events: z.array(EventSchema),
-  transitions: z.array(TransitionSchema),
-  guards: z.array(GuardSchema).optional(),
-});
-
-// ============================================================================
-// Type exports
-// ============================================================================
-
-export type StateInput = z.input<typeof StateSchema>;
-export type EventInput = z.input<typeof EventSchema>;
-export type GuardInput = z.input<typeof GuardSchema>;
-export type TransitionInput = z.input<typeof TransitionSchema>;
-export type StateMachineInput = z.input<typeof StateMachineSchema>;
 
 // ============================================================================
 // Event Utilities

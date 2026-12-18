@@ -1,13 +1,4 @@
-/**
- * Service Types for Orbital Schema
- *
- * Defines external service integrations (REST APIs, WebSockets, MCP servers)
- * that can be used by orbital units via the `call_service` effect.
- *
- * @packageDocumentation
- */
 
-import { z } from "zod";
 import type { RuntimeValue } from './json.js';
 
 // ============================================================================
@@ -20,8 +11,6 @@ import type { RuntimeValue } from './json.js';
 export const SERVICE_TYPES = ["rest", "socket", "mcp"] as const;
 
 export type ServiceType = (typeof SERVICE_TYPES)[number];
-
-export const ServiceTypeSchema = z.enum(SERVICE_TYPES);
 
 // ============================================================================
 // REST Service Definition
@@ -87,23 +76,6 @@ export type RestAuthConfig = {
   secretEnv?: string;
 };
 
-export const RestAuthConfigSchema = z.object({
-  type: z.enum(["api-key", "bearer", "basic", "oauth2"]),
-  keyName: z.string().optional(),
-  location: z.enum(["query", "header"]).optional(),
-  secretEnv: z.string().optional(),
-});
-
-export const RestServiceDefSchema = z.object({
-  name: z.string().min(1, "Service name is required"),
-  type: z.literal("rest"),
-  description: z.string().optional(),
-  baseUrl: z.string().url("Base URL must be a valid URL"),
-  headers: z.record(z.string(), z.string()).optional(),
-  auth: RestAuthConfigSchema.optional(),
-  timeout: z.number().positive().optional(),
-});
-
 // ============================================================================
 // Socket Service Definition
 // ============================================================================
@@ -162,26 +134,6 @@ export type SocketEvents = {
   outbound: string[];
 };
 
-export const SocketEventsSchema = z.object({
-  inbound: z.array(z.string()),
-  outbound: z.array(z.string()),
-});
-
-export const SocketServiceDefSchema = z.object({
-  name: z.string().min(1, "Service name is required"),
-  type: z.literal("socket"),
-  description: z.string().optional(),
-  url: z.string().url("WebSocket URL must be valid"),
-  events: SocketEventsSchema,
-  reconnect: z
-    .object({
-      enabled: z.boolean(),
-      maxAttempts: z.number().positive().optional(),
-      delayMs: z.number().positive().optional(),
-    })
-    .optional(),
-});
-
 // ============================================================================
 // MCP Service Definition
 // ============================================================================
@@ -219,17 +171,6 @@ export type McpServiceDef = {
   env?: Record<string, string>;
 };
 
-export const McpServiceDefSchema = z.object({
-  name: z.string().min(1, "Service name is required"),
-  type: z.literal("mcp"),
-  description: z.string().optional(),
-  serverPath: z.string().min(1, "Server path is required"),
-  capabilities: z
-    .array(z.string())
-    .min(1, "At least one capability is required"),
-  env: z.record(z.string(), z.string()).optional(),
-});
-
 // ============================================================================
 // Union Type: ServiceDefinition
 // ============================================================================
@@ -241,12 +182,6 @@ export type ServiceDefinition =
   | RestServiceDef
   | SocketServiceDef
   | McpServiceDef;
-
-export const ServiceDefinitionSchema = z.discriminatedUnion("type", [
-  RestServiceDefSchema,
-  SocketServiceDefSchema,
-  McpServiceDefSchema,
-]);
 
 // ============================================================================
 // Service Reference (Inline OR Reference)
@@ -328,31 +263,6 @@ export function isServiceReferenceObject(
     !("type" in service)
   );
 }
-
-/**
- * Validate service reference format: "Alias.services.ServiceName"
- */
-export const ServiceRefStringSchema = z
-  .string()
-  .regex(
-    /^[A-Z][a-zA-Z0-9]*\.services\.[a-zA-Z][a-zA-Z0-9]*$/,
-    'Service reference must be in format "Alias.services.ServiceName" (e.g., "Weather.services.openweather")',
-  );
-
-export const ServiceRefObjectSchema = z.object({
-  ref: ServiceRefStringSchema,
-  description: z.string().optional(),
-  baseUrl: z.string().url("baseUrl override must be a valid URL").optional(),
-  headers: z.record(z.string(), z.string()).optional(),
-  url: z.string().url("url override must be a valid URL").optional(),
-  serverPath: z.string().optional(),
-});
-
-export const ServiceRefSchema = z.union([
-  ServiceDefinitionSchema,
-  ServiceRefObjectSchema,
-  ServiceRefStringSchema,
-]);
 
 /**
  * Parses a service reference into its components.

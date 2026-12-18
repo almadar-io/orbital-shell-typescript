@@ -1,27 +1,21 @@
 import { describe, it, expect } from 'vitest';
-import { OrganismExpectationsSchema, BehaviorDescriptionSchema } from '../index';
+import { BehaviorDescriptionSchema, type OrganismExpectations } from '../index';
 
 describe('orb behaviors expects output', () => {
-  const printed = {
-    DeskOrbital: {
-      expectations: [
-        { kind: 'entity', name: 'Order', shape: [{ name: 'total', type: 'number' }] },
-        { kind: 'event', traitName: 'OrderFeed', event: 'ORDER_PLACED' },
-      ],
-      diagnostics: [{ kind: 'event-source-unknown', orbital: 'DeskOrbital', field: 'Gone.Feed.X' }],
-    },
-    OrderOrbital: { expectations: [], diagnostics: [] },
-  };
-
-  it('parses every orbital with its expectations and diagnostics', () => {
-    const parsed = OrganismExpectationsSchema.parse(printed);
-    expect(parsed.DeskOrbital?.expectations).toHaveLength(2);
-    expect(parsed.DeskOrbital?.diagnostics[0]?.kind).toBe('event-source-unknown');
-  });
-
-  it('control: an unknown diagnostic kind or a malformed expectation is refused', () => {
-    expect(OrganismExpectationsSchema.safeParse({ X: { expectations: [], diagnostics: [{ kind: 'guess', orbital: 'X' }] } }).success).toBe(false);
-    expect(OrganismExpectationsSchema.safeParse({ X: { expectations: [{ kind: 'entity' }], diagnostics: [] } }).success).toBe(false);
+  it('reads every orbital with its expectations and diagnostics as written', () => {
+    const printed: OrganismExpectations = {
+      DeskOrbital: {
+        expectations: [
+          { kind: 'entity', name: 'Order', shape: [{ name: 'total', type: 'number' }] },
+          { kind: 'event', traitName: 'OrderFeed', event: 'ORDER_PLACED' },
+        ],
+        diagnostics: [{ kind: 'event-source-unknown', orbital: 'DeskOrbital', field: 'Gone.Feed.X' }],
+      },
+      OrderOrbital: { expectations: [], diagnostics: [] },
+    };
+    const read: OrganismExpectations = JSON.parse(JSON.stringify(printed));
+    expect(read.DeskOrbital?.expectations).toHaveLength(2);
+    expect(read.DeskOrbital?.diagnostics[0]?.kind).toBe('event-source-unknown');
   });
 });
 

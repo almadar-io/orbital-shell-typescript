@@ -1,16 +1,5 @@
-/**
- * Identity model (Almadar Rabit V4, Phase 1 — types only).
- *
- * Branded, prefix-tagged node ids + a workspace-scoped name ledger. Ids are
- * the durable edge keys of the identity-keyed schema graph; the ledger is the
- * sole name↔id map (names are display labels, one row per rename). This module
- * is pure: no I/O, no side effects. Minting is the only impurity (clock +
- * crypto randomness for the ULID suffix).
- *
- * @packageDocumentation
- */
-
 import { z } from 'zod';
+
 
 // ============================================================================
 // Branded id types
@@ -230,65 +219,13 @@ export function ledgerCurName(ledger: IdentityLedger, id: string): string | null
   return ledger.entries[id]?.curName ?? null;
 }
 
-// ============================================================================
-// Zod schemas — the `.orb` load-time activation surface (Rabit V4, Phase 4)
-// ============================================================================
-
-/**
- * Prefix-checked, kind-tagged id schemas. Each narrows a validated string to
- * its branded id type via the module's own kind guard, so a schema that reads
- * `TraitIdSchema.optional()` yields `TraitId | undefined` with no cast. The
- * guard is the single source of prefix truth (`ID_PREFIXES`); the schema is a
- * thin zod wrapper over it.
- */
+/** Prefix-checked id schemas the bus wire events read ids with; the guard is the single source of prefix truth (`ID_PREFIXES`). */
 export const OrbitalIdSchema = z
   .string()
   .refine(isOrbitalId, { message: `Expected an orbital id (prefix "${ID_PREFIXES.orbital}")` });
-export const EntityIdSchema = z
-  .string()
-  .refine(isEntityId, { message: `Expected an entity id (prefix "${ID_PREFIXES.entity}")` });
 export const TraitIdSchema = z
   .string()
   .refine(isTraitId, { message: `Expected a trait id (prefix "${ID_PREFIXES.trait}")` });
 export const EventIdSchema = z
   .string()
   .refine(isEventId, { message: `Expected an event id (prefix "${ID_PREFIXES.event}")` });
-export const PageIdSchema = z
-  .string()
-  .refine(isPageId, { message: `Expected a page id (prefix "${ID_PREFIXES.page}")` });
-export const ServiceIdSchema = z
-  .string()
-  .refine(isServiceId, { message: `Expected a service id (prefix "${ID_PREFIXES.service}")` });
-export const ThemeIdSchema = z
-  .string()
-  .refine(isThemeId, { message: `Expected a theme id (prefix "${ID_PREFIXES.theme}")` });
-export const PaletteEntryIdSchema = z
-  .string()
-  .refine(isPaletteEntryId, { message: `Expected a palette-entry id (prefix "${ID_PREFIXES.palette}")` });
-
-export const LedgerKindSchema = z.enum([
-  'orbital',
-  'entity',
-  'trait',
-  'event',
-  'page',
-  'service',
-  'theme',
-]);
-
-export const LedgerEntrySchema = z.object({
-  id: z.string(),
-  kind: LedgerKindSchema,
-  bakedName: z.string(),
-  curName: z.string(),
-  renames: z.array(
-    z.object({ from: z.string(), to: z.string(), at: z.string() }),
-  ),
-  owner: z.enum(['std', 'io', 'workspace']),
-  parent: TraitIdSchema.optional(),
-});
-
-export const IdentityLedgerSchema = z.object({
-  schemaVersion: z.literal(1),
-  entries: z.record(z.string(), LedgerEntrySchema),
-});

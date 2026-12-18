@@ -3,25 +3,9 @@
  * live in the browser. `isClientResident` is the one predicate both paths ask.
  */
 import { describe, it, expect } from 'vitest';
-import { OrbitalEntitySchema, isClientResident, storesRowsInBrowser, type OrbitalEntity } from '../src/types/entity';
+import { isClientResident, storesRowsInBrowser, type OrbitalEntity } from '../src/types/entity';
 
 const fields = [{ name: 'id', type: 'string' as const, required: true }];
-
-describe('browser entity flag survives the schema', () => {
-  it('keeps browser', () => {
-    const parsed = OrbitalEntitySchema.parse({ name: 'Invoice', persistence: 'persistent', collection: 'invoices', browser: true, fields });
-    expect(parsed.browser).toBe(true);
-  });
-
-  it('control: an entity without them parses with both absent', () => {
-    const parsed = OrbitalEntitySchema.parse({ name: 'Invoice', collection: 'invoices', fields });
-    expect(parsed.browser).toBeUndefined();
-  });
-
-  it('rejects a non-boolean browser', () => {
-    expect(() => OrbitalEntitySchema.parse({ name: 'Invoice', browser: 'yes', fields })).toThrow();
-  });
-});
 
 describe('isClientResident', () => {
   const entity = (e: Partial<OrbitalEntity>): OrbitalEntity => ({ name: 'E', fields, ...e });

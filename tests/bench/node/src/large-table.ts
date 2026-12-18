@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parseOrbitalSchema, type OrbitalSchema, type SExpr } from '@almadar/core';
+import type { OrbitalSchema, SExpr, Trait } from '@almadar/core';
 import type { JsonValue, Scenario, ScenarioFixture } from './types.js';
 
 export const LARGE_TABLE_ROWS = 100_000;
@@ -130,7 +130,7 @@ const ORDER = 'rank:desc';
 
 type FetchOptions = { [key: string]: JsonValue };
 
-function fetchTrait(name: string, entity: string, options: FetchOptions): JsonValue {
+function fetchTrait(name: string, entity: string, options: FetchOptions): Trait {
   return {
     name,
     linkedEntity: entity,
@@ -143,7 +143,7 @@ function fetchTrait(name: string, entity: string, options: FetchOptions): JsonVa
   };
 }
 
-function renderTrait(name: string, entity: string, options: FetchOptions): JsonValue {
+function renderTrait(name: string, entity: string, options: FetchOptions): Trait {
   return {
     name,
     linkedEntity: entity,
@@ -158,7 +158,7 @@ function renderTrait(name: string, entity: string, options: FetchOptions): JsonV
           event: 'GO',
           effects: [
             ['fetch', entity, { ...options, emit: { success: 'LOADED' } }],
-            ['render-ui', 'main', { type: 'entity-table', entity, columns: ['title', 'status'] }],
+            ['render-ui', 'main', { type: 'table-view' as const, entity, columns: [{ key: 'title', header: 'Title' }, { key: 'status', header: 'Status' }] }],
           ],
         },
       ],
@@ -166,8 +166,8 @@ function renderTrait(name: string, entity: string, options: FetchOptions): JsonV
   };
 }
 
-function schemaFor(name: string, entity: string, rows: readonly LargeTableRow[], traits: JsonValue[], readPolicy: SExpr | undefined): OrbitalSchema {
-  const schema: JsonValue = {
+function schemaFor(name: string, entity: string, rows: readonly LargeTableRow[], traits: Trait[], readPolicy: SExpr | undefined): OrbitalSchema {
+  const schema: OrbitalSchema = {
     name,
     version: '1.0.0',
     orbitals: [
@@ -184,7 +184,7 @@ function schemaFor(name: string, entity: string, rows: readonly LargeTableRow[],
       },
     ],
   };
-  return parseOrbitalSchema(schema);
+  return schema;
 }
 
 function scenario(name: string, trait: string): Scenario {
@@ -196,7 +196,7 @@ const CLOCK_FIELDS = ['LOADED.data.*.createdAt', 'LOADED.data.*.updatedAt', 'LOA
 /** Scenarios (a), (c), (d) and the controls, on a table with no `@read` policy. */
 export function buildListFixture(rows: readonly LargeTableRow[]): ScenarioFixture {
   const detailId = rowId(DETAIL_ROW_NUMBER);
-  const traits: JsonValue[] = [
+  const traits: Trait[] = [
     fetchTrait('ListPage', 'Row', { filter: LIST_FILTER, orderBy: ORDER, offset: LIST_PAGE_OFFSET, limit: PAGE_SIZE }),
     fetchTrait('ListAll', 'Row', { orderBy: ORDER, limit: PAGE_SIZE }),
     fetchTrait('Detail', 'Row', { id: detailId }),
@@ -223,7 +223,7 @@ const POLICY: SExpr = ['=', field('visibility'), 'public'];
 
 /** Scenario (b): the same table under a `@read` policy that hides all but about one row in a hundred. */
 export function buildPolicyFixture(rows: readonly LargeTableRow[]): ScenarioFixture {
-  const traits: JsonValue[] = [fetchTrait('PolicyPage', 'Private', { orderBy: ORDER, limit: PAGE_SIZE })];
+  const traits: Trait[] = [fetchTrait('PolicyPage', 'Private', { orderBy: ORDER, limit: PAGE_SIZE })];
   return {
     name: POLICY_FIXTURE,
     description: `${rows.length} rows under a @read policy (visibility = public) that hides most of them; one ordered page of ${PAGE_SIZE}`,

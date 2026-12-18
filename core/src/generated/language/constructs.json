@@ -2027,7 +2027,7 @@
       },
       {
         "name": "roles",
-        "type": "Option<Vec<String>>",
+        "type": "Option<Vec<NonEmptyText>>",
         "doc": "Nav entry roles — `@roles \"a, b\"` annotation below the page line."
       },
       {
@@ -2052,12 +2052,12 @@
       },
       {
         "name": "translation_of",
-        "type": "Option<String>",
+        "type": "Option<NonEmptyText>",
         "doc": "`translationOf:` — the translation group this page belongs to."
       },
       {
         "name": "image",
-        "type": "Option<String>",
+        "type": "Option<NonEmptyText>",
         "doc": "`image:` — the page's share image."
       }
     ]

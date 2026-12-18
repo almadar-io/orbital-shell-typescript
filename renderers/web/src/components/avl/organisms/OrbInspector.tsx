@@ -18,7 +18,7 @@
 
 import React, { useContext, useMemo, useCallback, useState } from 'react';
 import type { Effect, Entity, EntityCall, EntityField, EventPayload, EventPayloadValue, Expression, FieldType, OrbitalDefinition, OrbitalSchema, PatternNode, ThemeDefinition, Trait, Transition } from '@almadar/core';
-import { EFFECT_OPERATORS, FieldTagSchema } from '@almadar/core';
+import { EFFECT_OPERATORS, FIELD_TYPES } from '@almadar/core';
 import type { PatternPropDef } from '@almadar/core/patterns';
 import { Box } from '../../../core';
 import { Button } from '../../../core';
@@ -89,9 +89,9 @@ function findTraits(schema: OrbitalSchema, orbitalName: string): Array<{ name: s
   }));
 }
 
-// Derived from @almadar/core FieldTagSchema (canonical source)
+// Derived from @almadar/core FIELD_TYPES (canonical source)
 const FIELD_TYPE_OPTIONS: Array<{ value: string; label: string }> =
-  FieldTagSchema.options.map((v: FieldType) => ({ value: v, label: v }));
+  FIELD_TYPES.map((v: FieldType) => ({ value: v, label: v }));
 
 // Derived from @almadar/core EFFECT_OPERATORS (canonical source)
 const EFFECT_TYPE_OPTIONS: Array<{ value: string; label: string }> =
@@ -465,7 +465,7 @@ export function OrbInspector({ node, schema, editable = false, userType = 'build
           /* GAP-51: when editable, the CodeBlock molecule renders the existing
              Textarea atom internally and forwards keystrokes via UI:CODE_CHANGE
              on the EventBus. The consumer (builder workspace) listens, debounces,
-             parses via safeParseOrbitalSchema, and calls setSchema. Read-only
+             validates the draft through orb, and calls setSchema. Read-only
              consumers (editable=false) see the existing syntax-highlighted view. */
           <Box className="p-2">
             <CodeBlock

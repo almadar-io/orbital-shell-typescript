@@ -9,7 +9,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   FIELD_TYPES,
-  FieldTypeSchema,
   SEMANTIC_STRING_PATTERNS,
   SEMANTIC_STRING_TYPES,
   isEmailValue,
@@ -19,13 +18,11 @@ import {
   isUrlValue,
   isUuidValue,
 } from '../index.js';
-import { EntityFieldSchema } from '../src/types/field.js';
 
 describe('the type vocabulary', () => {
   it('carries the five semantic domains', () => {
     for (const t of SEMANTIC_STRING_TYPES) {
       expect(FIELD_TYPES).toContain(t);
-      expect(FieldTypeSchema.safeParse(t).success).toBe(true);
       expect(isSemanticStringType(t)).toBe(true);
     }
   });
@@ -33,13 +30,6 @@ describe('the type vocabulary', () => {
   it('does not mistake a bare string for a semantic domain', () => {
     expect(isSemanticStringType('string')).toBe(false);
     expect(isSemanticStringType('date')).toBe(false);
-  });
-
-  it('parses a semantic-typed field through the discriminated union', () => {
-    for (const t of SEMANTIC_STRING_TYPES) {
-      const parsed = EntityFieldSchema.safeParse({ name: 'x', type: t });
-      expect(parsed.success, `${t} must parse as an entity field`).toBe(true);
-    }
   });
 
   it('has retired FieldFormat entirely', async () => {

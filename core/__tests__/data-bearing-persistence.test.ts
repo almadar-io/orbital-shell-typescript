@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { applyParamsToOrb } from '../src/factory-runtime/apply-params-to-orb.js';
-import { parseOrbitalSchema, persistenceModeAllowsOverrides, orbitalTouchesOwnRecord } from '../index';
+import { readValidatedProgram } from '../src/types/program-document';
+import { persistenceModeAllowsOverrides, orbitalTouchesOwnRecord } from '../index';
 import type { OrbitalDefinition, SExpr } from '../src/types/index.js';
 
-const orbital = (effects: SExpr[]): OrbitalDefinition => parseOrbitalSchema({
+const readParsed = (program: object) => readValidatedProgram(JSON.stringify(program));
+
+const orbital = (effects: SExpr[]): OrbitalDefinition => readParsed({
   name: 'fixture',
   version: '1.0.0',
   orbitals: [{
@@ -37,7 +40,7 @@ describe('orbitalTouchesOwnRecord', () => {
 
 describe('applyParamsToOrb — a runtime record made persistent (D17)', () => {
   const manifest = { organism: 'fixture', orbitalName: 'RecipeOrbital', paramFields: [], traitNames: [], inlineTraitNames: [] };
-  const schema = (effects: SExpr[]) => parseOrbitalSchema({ name: 'fixture', version: '1.0.0', orbitals: [orbital(effects)] });
+  const schema = (effects: SExpr[]) => readParsed({ name: 'fixture', version: '1.0.0', orbitals: [orbital(effects)] });
 
   it('a data-bearing orbital becomes persistent with a collection derived from the effective name', () => {
     const orb = schema([['fetch', 'BrowseItem', {}]]);

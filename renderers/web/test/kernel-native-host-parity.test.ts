@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
-import { OrbitalSchemaSchema, type EventStreamItem } from '@almadar/core';
+import { type EventStreamItem, type OrbitalSchema } from '@almadar/core';
 import { untouchedPersistence } from './helpers/persistence.js';
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
 import { loadTestKernel, TEST_TYPE_CONTRACT_VERSION } from '../src/test-support/kernel-engine.js';
 
-const schema = OrbitalSchemaSchema.parse({
+const schema: OrbitalSchema = {
   name: 'Parity',
   typeContractVersion: TEST_TYPE_CONTRACT_VERSION,
   orbitals: [{ name: 'Main', entity: { name: 'Job', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] }, traits: [{ name: 'Worker', linkedEntity: 'Job', stateMachine: {
@@ -17,8 +17,8 @@ const schema = OrbitalSchemaSchema.parse({
       { from: 'idle', to: 'busy', event: 'ASK', effects: [['call-service', 'test', 'wait', {}]] },
       { from: 'busy', to: 'done', event: 'FINISH', effects: [] },
     ],
-  } }] }],
-});
+  } }], pages: [] }],
+};
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 

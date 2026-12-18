@@ -17,21 +17,14 @@ export {
   type OrbitalDefinition,
   type OrbitalUnit, // Backward compatibility
   type EventListener,
-  type OrbitalInput,
   // Use Declaration (Import System)
   type UseDeclaration,
-  UseDeclarationSchema,
   type LazyPage,
   type LazyTrait,
-  LazyPageSchema,
-  LazyTraitSchema,
   // Expect Declaration (Consumer-Side Requirements)
   type ExpectDeclaration,
-  ExpectDeclarationSchema,
   type ExpectationDiagnostic,
-  ExpectationDiagnosticSchema,
   type OrganismExpectations,
-  OrganismExpectationsSchema,
   // Entity/Page reference types
   type EntityRef,
   type EntityCall,
@@ -43,23 +36,8 @@ export {
   type EventSource,
   type ComputedEventContract,
   type ComputedEventListener,
-  OrbitalSchema as OrbitalZodSchema, // Zod schema for validating Orbital
-  OrbitalUnitSchema, // Backward compatibility
-  OrbitalDefinitionSchema,
   // Entity/Page reference schemas
-  EntityRefSchema,
-  EntityRefStringSchema,
-  EntityCallSchema,
-  PageRefSchema,
-  PageRefStringSchema,
-  PageRefObjectSchema,
   // Orbital reference schemas
-  OrbitalRefStringSchema,
-  OrbitalRefObjectSchema,
-  EventListenerSchema,
-  EventSourceSchema,
-  ComputedEventContractSchema,
-  ComputedEventListenerSchema,
   // Type guards
   isOrbitalDefinition,
   isEntityReference,
@@ -86,20 +64,13 @@ export {
   type ResolvedMark,
   type OrbitalSchema as AppSchema, // Alias
   type OrbitalSchemaWithTraits,
-  type OrbitalSchemaInput,
   type SchemaMetadata,
   type DispatchFacts,
   type MessageCatalogs,
   type ConfigProvenanceRecord,
-  OrbitalSchemaSchema,
   type SiteMeta,
-  SiteMetaSchema,
   HOST_SIGN_IN_ROUTE,
   isHostSignInRoute,
-  SchemaMetadataSchema,
-  ConfigProvenanceRecordSchema,
-  parseOrbitalSchema,
-  safeParseOrbitalSchema,
 } from "./schema.js";
 
 // Backward compatibility alias - FullOrbitalUnit is just Orbital
@@ -141,17 +112,6 @@ export {
   ledgerResolveName,
   ledgerRename,
   ledgerCurName,
-  OrbitalIdSchema,
-  EntityIdSchema,
-  TraitIdSchema,
-  EventIdSchema,
-  PageIdSchema,
-  ServiceIdSchema,
-  ThemeIdSchema,
-  PaletteEntryIdSchema,
-  LedgerKindSchema,
-  LedgerEntrySchema,
-  IdentityLedgerSchema,
 } from "./identity.js";
 
 // Entity - data nucleus
@@ -159,10 +119,6 @@ export {
   type Entity,
   type OrbitalEntity, // Backward compatibility
   type EntityPersistence,
-  type OrbitalEntityInput,
-  EntitySchema,
-  OrbitalEntitySchema, // Backward compatibility
-  EntityPersistenceSchema,
   isRuntimeEntity,
   isClientResident,
   storesRowsInBrowser,
@@ -184,30 +140,15 @@ export {
   type OrbitalPage, // Backward compatibility
   type PageTraitRef,
   type ViewType,
-  type OrbitalPageInput,
-  type OrbitalPageStrictInput,
-  PageSchema,
-  OrbitalPageSchema, // Backward compatibility
-  OrbitalPageStrictSchema,
-  PageTraitRefSchema,
-  ViewTypeSchema,
   type PageAccess,
   type PageIndexing,
   type PageMeta,
-  PageAccessSchema,
-  PageIndexingSchema,
-  PageMetaSchema,
   type PageModifiers,
-  PageModifiersSchema,
   type LocaleAlternate,
   type PageHead,
-  LocaleAlternateSchema,
-  PageHeadSchema,
   type ProtocolSide,
   type ProtocolAddressField,
   type ProtocolSpec,
-  ProtocolSideSchema,
-  ProtocolSpecSchema,
   ROUTE_PROTOCOL,
   isRoutePage,
   protocolName,
@@ -232,8 +173,6 @@ export {
   type TypeVariableEntityField,
   type SemanticStringType,
   FIELD_TYPES,
-  FieldTagSchema,
-  TypeVariableSchema,
   isTypeVariable,
   isTypeVariableField,
   TYPE_POSITION_ONLY,
@@ -249,11 +188,6 @@ export {
   isPhoneValue,
   isUuidValue,
   type RelationConfig,
-  type EntityFieldInput,
-  FieldSchema,
-  EntityFieldSchema, // Backward compatibility
-  FieldTypeSchema,
-  RelationConfigSchema,
 } from "./field.js";
 export { FieldProjectionSchema, type FieldProjection } from "./projection.js";
 
@@ -269,13 +203,9 @@ export {
   type Expression,
   type ParsedBinding,
   type CoreBinding,
-  type SExprInput,
-  type ExpressionInput,
   // Schemas
-  SExprSchema,
   SExprDataSchema,
   SExprAtomSchema,
-  ExpressionSchema,
   // Type guards
   isSExpr,
   isSExprAtom,
@@ -338,7 +268,6 @@ export {
 
 export {
   // Schemas
-  BindingSchema,
   // Constants
   BINDING_DOCS,
   BINDING_CONTEXT_RULES,
@@ -372,7 +301,6 @@ export {
   toBindingRoot,
   type BindingRoot,
   type TraitFieldRef,
-  TraitFieldRefSchema,
   isTraitFieldRef,
 } from "./binding.js";
 
@@ -407,16 +335,6 @@ export {
   type PayloadTypeWhen,
   type PayloadTypeContainer,
   payloadTypeContainer,
-  type StateInput,
-  type EventInput,
-  type GuardInput,
-  type TransitionInput,
-  type StateMachineInput,
-  StateSchema,
-  EventSchema,
-  GuardSchema,
-  TransitionSchema,
-  StateMachineSchema,
   PayloadFieldSchema,
   PayloadTypeWhenSchema,
   // Event utilities
@@ -649,10 +567,7 @@ export {
   configRefEventKnob,
   type ConfigRefEventError,
   resolveConfigRefEventName,
-  TraitConfigSchema,
   TraitConfigValueSchema,
-  ConfigFieldDeclarationSchema,
-  DeclaredTraitConfigSchema,
   type TraitEventListener,
   type ListenSource,
   splitEventAddress,
@@ -661,10 +576,6 @@ export {
   type TraitDataEntity,
   type TraitEntityField,
   type RequiredField,
-  type TraitUIBinding,
-  type PresentationType,
-  type TraitInput,
-  type TraitReferenceInput,
   // Event Contract Types (Trait-Centric Model)
   type EventScope,
   type EventPayloadField,
@@ -675,27 +586,9 @@ export {
   type EntityFieldContract,
   // Client dispatch strategy (mirrors orbital-core runtime::dispatch_mode)
   type DispatchMode,
-  DispatchModeSchema,
   type TraitDispatchMode,
-  TraitDispatchModeSchema,
   // Schemas
-  TraitSchema,
-  EntityFieldContractSchema,
-  TraitRefSchema,
-  TraitReferenceSchema,
-  TraitEventListenerSchema,
-  ListenSourceSchema,
-  TraitUIBindingSchema,
-  TickIntervalSchema,
-  TraitTickSchema,
-  TraitDataEntitySchema,
-  TraitEntityFieldSchema,
-  RequiredFieldSchema,
-  OrbitalTraitRefSchema, // Backward compatibility
   // Event Contract Schemas (Trait-Centric Model)
-  EventScopeSchema,
-  EventPayloadFieldSchema,
-  TraitEventContractSchema,
   // Helpers
   isInlineTrait,
   getTraitName,
@@ -721,12 +614,6 @@ export {
   type CustomPatternDefinition,
   type CustomPatternMap,
   type AllowedCustomComponent,
-  type DomainContextInput,
-  type DesignPreferencesInput,
-  type UserPersonaInput,
-  type DesignTokensInput,
-  type CustomPatternDefinitionInput,
-  type CustomPatternMapInput,
   // New types for UX Enhancement
   type DomainVocabulary,
   type UXHints,
@@ -797,24 +684,7 @@ export {
   ALLOWED_CUSTOM_COMPONENTS,
   AGENT_DOMAIN_CATEGORIES,
   type AgentDomainCategory,
-  AgentDomainCategorySchema,
-  DomainContextSchema,
-  DomainCategorySchema,
-  GameSubCategorySchema,
-  NodeClassificationSchema,
-  StateSemanticRoleSchema,
-  EventSemanticRoleSchema,
-  EntitySemanticRoleSchema,
-  UserPersonaSchema,
-  DesignPreferencesSchema,
-  DesignTokensSchema,
-  CustomPatternDefinitionSchema,
-  CustomPatternMapSchema,
   // New schemas for UX Enhancement
-  DomainVocabularySchema,
-  UXHintsSchema,
-  RelatedLinkSchema,
-  SuggestedGuardSchema,
   // Theme schemas
   ThemeTokensSchema,
   ThemeVariantSchema,
@@ -897,16 +767,6 @@ export {
   type ServiceRef,
   type ServiceRefObject,
   SERVICE_TYPES,
-  ServiceTypeSchema,
-  ServiceDefinitionSchema,
-  RestServiceDefSchema,
-  SocketServiceDefSchema,
-  McpServiceDefSchema,
-  RestAuthConfigSchema,
-  SocketEventsSchema,
-  ServiceRefSchema,
-  ServiceRefObjectSchema,
-  ServiceRefStringSchema,
   isRestService,
   isSocketService,
   isMcpService,
@@ -940,8 +800,6 @@ export {
   type NetPart,
   type AnchoredGrants,
   type Deployment,
-  OsGrantsSchema,
-  DeploymentSchema,
   unionOsGrants,
 } from "./os-grants.js";
 export type { GpuBuffer } from "./gpu.js";
@@ -953,7 +811,6 @@ export type { GpuBuffer } from "./gpu.js";
 export {
   type PatternType,
   PATTERN_TYPES,
-  PatternTypeSchema,
   isValidPatternType,
 } from "./pattern.js";
 
@@ -1401,7 +1258,7 @@ export type { PatternNode, PatternValue } from "../render-ui-edit.js";
 export * from "./a11y.js";
 
 // A program document read with its `$def` parts resolved (twin of base def_refs)
-export { readProgramDocument, readValidatedProgram } from "./program-document.js";
+export { readProgramDocument, readValidatedProgram, readValidatedProgramValue } from "./program-document.js";
 
 export {
   SKELETON_VARIANTS,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { applyTraitConfigOverrides } from '../src/builders';
-import { ConfigFieldDeclarationSchema } from '../src/types/trait.js';
 import type { OrbitalSchema } from '../src/types/schema.js';
 
 const SCHEMA: OrbitalSchema = {
@@ -63,38 +62,6 @@ describe('applyTraitConfigOverrides', () => {
         const before = JSON.stringify(SCHEMA);
         applyTraitConfigOverrides(SCHEMA, { HealthBarRender: { current: 99 } });
         expect(JSON.stringify(SCHEMA)).toBe(before);
-    });
-});
-
-describe('ConfigFieldDeclaration metadata round-trips through Zod', () => {
-    it('preserves label/description/tier/values/synonyms', () => {
-        const parsed = ConfigFieldDeclarationSchema.parse({
-            type: 'string',
-            default: 'hearts',
-            label: 'Format',
-            description: 'Display format',
-            tier: 'presentation',
-            values: ['hearts', 'bar', 'numeric'],
-            synonyms: 'style, look',
-        });
-        expect(parsed.label).toBe('Format');
-        expect(parsed.tier).toBe('presentation');
-        expect(parsed.values).toEqual(['hearts', 'bar', 'numeric']);
-        expect(parsed.synonyms).toBe('style, look');
-    });
-
-    it('preserves forwardedFrom on a collapsed knob forward', () => {
-        const parsed = ConfigFieldDeclarationSchema.parse({
-            type: 'number',
-            default: 50,
-            forwardedFrom: '@config.pageSize',
-        });
-        expect(parsed.forwardedFrom).toBe('@config.pageSize');
-    });
-
-    it('leaves forwardedFrom absent when not declared (no key invented)', () => {
-        const parsed = ConfigFieldDeclarationSchema.parse({ type: 'number', default: 50 });
-        expect('forwardedFrom' in parsed).toBe(false);
     });
 });
 

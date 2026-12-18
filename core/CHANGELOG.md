@@ -1,5 +1,9 @@
 # @almadar/core
 
+## Unreleased
+
+- **Breaking: Zod leaves the program paths.** Removed `parseOrbitalSchema`, `safeParseOrbitalSchema`, `parseProgram`, `OrbitalSchemaSchema` and every Zod schema that only validated a program (orbital, entity, field, trait, state machine, page, expression, service, identity, os-grants, domain-context shapes, and their `*Input` types). Read a program with `readValidatedProgram(text)`, which returns the new `ResolvedOrbitalSchema` (`persistence` and `pages` required); the hand-written TS types are unchanged. `makeEntity` now requires `persistence`.
+
 ## 4.2.0
 
 ### Changes

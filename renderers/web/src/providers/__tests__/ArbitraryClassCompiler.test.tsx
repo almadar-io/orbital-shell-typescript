@@ -6,7 +6,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
-import { parseOrbitalSchema, type OrbitalSchema } from '@almadar/core';
+import { type OrbitalSchema } from '@almadar/core';
 import {
   ArbitraryClassCompilerProvider,
   useArbitraryClassStyles,
@@ -15,7 +15,7 @@ import {
 } from '../ArbitraryClassCompiler';
 
 function schemaWith(className: string): OrbitalSchema {
-  return parseOrbitalSchema({
+  return {
     name: 'App',
     orbitals: [{
       name: 'Tasks',
@@ -30,7 +30,7 @@ function schemaWith(className: string): OrbitalSchema {
       }],
       pages: [],
     }],
-  });
+  };
 }
 
 function Probe({ schema }: { schema: OrbitalSchema }): null {

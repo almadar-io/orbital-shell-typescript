@@ -14,8 +14,8 @@
 import { z } from 'zod';
 import type { ServerEffectResult } from '../generated/kernel-wire.js';
 import { EntityRowSchema, type EntityRow } from './entity.js';
-import { SERVER_REPORTED_EFFECTS, type ServerReportedEffect, type NamespacedEffectName } from './effect.js';
-import { EventPayloadValueSchema, type EventPayloadValue } from './expression.js';
+import { SERVER_REPORTED_EFFECTS, type NamespacedEffectName } from './effect.js';
+import { EventPayloadValueSchema } from './expression.js';
 
 /**
  * Result entry recorded for each effect invocation. Mirrors the server

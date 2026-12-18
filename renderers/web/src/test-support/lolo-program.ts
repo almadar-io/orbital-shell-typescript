@@ -3,8 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseClientManifest, parseOrbitalSchema, type EntityRow, type OrbitalSchema } from '@almadar/core';
-import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
+import { parseClientManifest, readValidatedProgram, type EntityRow, type OrbitalSchema } from '@almadar/core';
 
 const lowered = new Map<string, OrbitalSchema>();
 const lockDir = join(tmpdir(), 'almadar-client-program.lock');
@@ -65,7 +64,7 @@ export function clientProgram(source: string, files: Readonly<Record<string, str
       execFileSync(bin, ['compile', file, '-o', join(dir, 'out'), '--mode', 'client'], { cwd: dir, stdio: 'pipe' });
       // The program sits at the content-named path the client manifest declares.
       const manifest = parseClientManifest(JSON.parse(readFileSync(join(served, 'client.json'), 'utf8')));
-      return parseOrbitalSchema(readDefsJson(readFileSync(join(served, manifest.program), 'utf8')));
+      return readValidatedProgram(readFileSync(join(served, manifest.program), 'utf8'));
     });
     lowered.set(key, schema);
     return structuredClone(schema);

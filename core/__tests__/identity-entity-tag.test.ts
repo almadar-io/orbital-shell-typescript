@@ -1,46 +1,36 @@
 import { describe, expect, it } from 'vitest';
+import { readValidatedProgram } from '../src/types/program-document';
+import type { OrbitalEntity } from '../src/types/entity.js';
+import { isEntityCall } from '../src/types/orbital.js';
 
-import { EntitySchema } from '../src/types/entity.js';
+function entityOf(entity: OrbitalEntity) {
+  const program = readValidatedProgram(
+    JSON.stringify({ name: 'App', orbitals: [{ name: 'O', entity, traits: [], pages: [] }] }),
+  );
+  const read = program.orbitals[0].entity;
+  if (typeof read === 'string' || isEntityCall(read)) throw new Error('an inline entity reads back inline');
+  return read;
+}
 
-/**
- * `z.object()` STRIPS unknown keys rather than rejecting them, so a field that
- * exists only on the Rust side (`EntityDefinition.identity`,
- * orbital-core/src/schema/types.rs) would work on the compiled path and
- * silently vanish on the interpreter path. These tests are the guard for that
- * class — the same hazard already documented for `schemaVersion`/`ledger`.
- */
-describe('the [identity] entity tag survives the zod parse', () => {
-    const person = {
-        name: 'Person',
-        fields: [{ name: 'id', type: 'string', required: true }],
-    };
+describe('the [identity] entity tag is carried as written', () => {
+  const person: OrbitalEntity = {
+    name: 'Person',
+    persistence: 'runtime',
+    fields: [{ name: 'id', type: 'string', required: true }],
+  };
 
-    it('preserves identity: true', () => {
-        const parsed = EntitySchema.parse({ ...person, identity: true });
-        expect(parsed.identity).toBe(true);
-    });
+  it('preserves identity: true', () => {
+    expect(entityOf({ ...person, identity: true })).toMatchObject({ identity: true });
+  });
 
-    it('leaves identity absent when not declared (no key invented)', () => {
-        const parsed = EntitySchema.parse(person);
-        expect('identity' in parsed).toBe(false);
-    });
+  it('leaves identity absent when not declared', () => {
+    expect('identity' in entityOf(person)).toBe(false);
+  });
 
-    it('keeps identity orthogonal to shared and to persistence', () => {
-        const directory = EntitySchema.parse({
-            ...person,
-            persistence: 'persistent',
-            collection: 'people',
-            identity: true,
-        });
-        expect(directory.identity).toBe(true);
-        expect(directory.shared).toBeUndefined();
-
-        const viewer = EntitySchema.parse({ ...person, persistence: 'runtime', identity: true });
-        expect(viewer.identity).toBe(true);
-        expect(viewer.persistence).toBe('runtime');
-
-        const both = EntitySchema.parse({ ...person, identity: true, shared: true });
-        expect(both.identity).toBe(true);
-        expect(both.shared).toBe(true);
-    });
+  it('keeps identity orthogonal to shared and to persistence', () => {
+    const directory = entityOf({ ...person, persistence: 'persistent', collection: 'people', identity: true });
+    expect(directory).toMatchObject({ identity: true });
+    expect('shared' in directory).toBe(false);
+    expect(entityOf({ ...person, identity: true, shared: true })).toMatchObject({ identity: true, shared: true });
+  });
 });

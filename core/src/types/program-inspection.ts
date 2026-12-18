@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { JsonValueSchema } from './json.js';
-import { OrbitalSchemaSchema } from './schema.js';
+import type { OrbitalSchema } from './schema.js';
 import { SourceDeclarationMetadataSchema } from './trait.js';
+
+/** `orb inspect` answers whole programs; `orb` owns their shape, so the boundary check is an object. */
+const ProgramObjectSchema = z.custom<OrbitalSchema>((v) => typeof v === 'object' && v !== null && !Array.isArray(v));
 
 // Positions are 1-based Unicode scalars with an exclusive end; length counts original UTF-8 bytes.
 export const ProgramSourceLocationSchema = z.object({
@@ -25,8 +28,8 @@ export const ProgramSourceAnchorSchema = ProgramSourceLocationSchema.extend({
 });
 
 export const ProgramInspectionSchema = z.object({
-    program: OrbitalSchemaSchema,
-    authoredProgram: OrbitalSchemaSchema,
+    program: ProgramObjectSchema,
+    authoredProgram: ProgramObjectSchema,
     definitions: z.array(z.object({
         traitId: z.string(),
         definitionFingerprint: z.string(),
@@ -35,7 +38,7 @@ export const ProgramInspectionSchema = z.object({
     })),
     composition: z.array(z.object({ traitId: z.string(), kind: z.enum(['trait-declaration', 'orbital-reference']), authoredPointer: z.string(), traitOverrideKey: z.string().nullable(), binding: JsonValueSchema, source: ProgramSourceLocationSchema.nullable() })),
     sourceMap: z.array(ProgramSourceAnchorSchema),
-    imports: z.array(z.object({ path: z.string(), specifier: z.string(), program: z.string(), authoredProgram: OrbitalSchemaSchema })),
+    imports: z.array(z.object({ path: z.string(), specifier: z.string(), program: z.string(), authoredProgram: ProgramObjectSchema })),
     lazy: z.array(JsonValueSchema),
     path: z.string(),
     version: z.number().int().nonnegative().nullable(),
