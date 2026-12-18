@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EventResponse } from '@almadar/core';
 import { createMemoryCircuitStore } from '../../index';
 import { createKernelClient } from '../kernel-client';
+import type { TransitionObserver } from '../../index';
 import { NO_CIRCUIT } from '../circuit-surface';
 import type { KernelInstance } from '../kernel-wire';
 
@@ -85,7 +86,8 @@ describe('a dispatch whose server leg settles past its folds', () => {
 });
 
 describe('declaring transition observation at boot', () => {
-  const declared = async (observer?: () => void): Promise<boolean[]> => {
+  const watching: TransitionObserver = { onTransition: () => undefined };
+  const declared = async (observer?: TransitionObserver): Promise<boolean[]> => {
     const setObservesTransitions = vi.fn();
     const kernel = { ...fakeKernel([{ kind: 'done', input: 1, responses: [render('T')], rejections: [] }]), setObservesTransitions };
     const client = createKernelClient({
@@ -101,7 +103,7 @@ describe('declaring transition observation at boot', () => {
   };
 
   it('declares observing exactly when an observer is passed', async () => {
-    expect(await declared(() => undefined)).toEqual([true]);
+    expect(await declared(watching)).toEqual([true]);
     expect(await declared()).toEqual([false]);
   });
 
@@ -109,7 +111,7 @@ describe('declaring transition observation at boot', () => {
     const setObservesTransitions = vi.fn();
     const kernel = { ...fakeKernel([{ kind: 'done', input: 1, responses: [render('T')], rejections: [] }]), setObservesTransitions };
     const instance = Promise.resolve(kernel);
-    const client = (observer?: () => void) =>
+    const client = (observer?: TransitionObserver) =>
       createKernelClient({
         instance,
         store: createMemoryCircuitStore([]),
@@ -119,7 +121,7 @@ describe('declaring transition observation at boot', () => {
         ...(observer !== undefined ? { observer } : {}),
       });
     await client().dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
-    await client(() => undefined).dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
+    await client(watching).dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
     await client().dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
     expect(setObservesTransitions.mock.calls.map(([on]) => on)).toEqual([false, true]);
   });

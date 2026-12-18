@@ -73,12 +73,12 @@ describe('persistedMemory', () => {
     const ticket: OrbitalEntity = { name: 'Ticket', persistence: 'persistent', collection: 'tickets', browser: true, fields: [{ name: 'id', type: 'string', required: true }], instances: [{ id: 't-1' }] };
     const both = () => IndexedDbPersistence.open({ databaseName: name, entityTypes: ['Invoice', 'Ticket'] });
     const first = await both();
-    const store = await persistedMemory(kernel, first, [{ ...invoice, instances: [{ id: 'i-1' }] }]);
+    const store = await persistedMemory(kernel, first, [{ ...invoice, instances: [{ id: 'i-1' }] }], storesOf(kernel, invoice));
     expect((await store.list('Invoice')).map((row) => row.id)).toEqual(['i-1']);
     first.close();
 
     const second = await both();
-    const later = await persistedMemory(kernel, second, [ticket]);
+    const later = await persistedMemory(kernel, second, [ticket], storesOf(kernel, ticket));
     expect((await later.list('Ticket')).map((row) => row.id)).toEqual(['t-1']);
     second.close();
   });
@@ -90,7 +90,7 @@ describe('persistedMemory', () => {
     const first = await open(name);
     await first.create('Invoice', { id: 'own' });
     await first.delete('Invoice', 'own');
-    const store = await persistedMemory(kernel, first, [seeded]);
+    const store = await persistedMemory(kernel, first, [seeded], storesOf(kernel, seeded));
     expect(await store.list('Invoice')).toEqual([]);
     first.close();
   });
