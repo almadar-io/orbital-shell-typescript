@@ -5,7 +5,7 @@
  * At start it mounts the program's `/` page, as a view would, so its traits run with no view open;
  * the side panel connects over a port and renders the same running program.
  */
-import { getTraitName, parseOrbitalSchema } from '@almadar/core';
+import { getTraitName, parseOrbitalSchema, readProgramDocument } from '@almadar/core';
 import { createFetchOsHost, holdUntilServed, serveChannel } from '@almadar/shell-web';
 import { browserStoreName, openBrowserHost, type BrowserHost } from '@almadar/shell-web';
 import { chromePromptModel, chromeTabPort, type ChromeLanguageModel } from '@almadar/shell-chrome';
@@ -19,7 +19,7 @@ declare const LanguageModel: ChromeLanguageModel | undefined;
 
 const promptModel = chromePromptModel(() => (typeof LanguageModel === 'undefined' ? undefined : LanguageModel));
 
-const schema = parseOrbitalSchema(JSON.parse(programText));
+const schema = parseOrbitalSchema(readProgramDocument(programText));
 
 // The tab port listens for its content scripts now: Chrome wakes a stopped worker only for listeners added in its first turn.
 let loadedKernel: Awaited<typeof kernelReady> | undefined;

@@ -57,8 +57,13 @@ export function emitPayload<T>(run: ProgramRun, event: string, read: (payload: E
  * by default the one `resolveOrbBinary` picks.
  */
 export async function resolveProgramFile(path: string, cwd: string = dirname(resolve(path)), orb: string = resolveOrbBinary(cwd)): Promise<OrbitalSchema> {
+  return readDefsJson<OrbitalSchema>(await resolveProgramText(path, cwd, orb));
+}
+
+/** The program document text `orb resolve` writes, as written. */
+export async function resolveProgramText(path: string, cwd: string = dirname(resolve(path)), orb: string = resolveOrbBinary(cwd)): Promise<string> {
   const absolute = resolve(path);
-  return new Promise<OrbitalSchema>((done, fail) => {
+  return new Promise<string>((done, fail) => {
     const child = spawn(orb, ['resolve', absolute], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
@@ -71,7 +76,7 @@ export async function resolveProgramFile(path: string, cwd: string = dirname(res
         return;
       }
       const text = Buffer.concat(out).toString('utf8');
-      done(readDefsJson<OrbitalSchema>(text.slice(text.indexOf('{'))));
+      done(text.slice(text.indexOf('{')));
     });
   });
 }
@@ -86,6 +91,16 @@ export class KernelProgram {
   ) {}
 
   static async open(schema: OrbitalSchema, options: KernelProgramOptions): Promise<KernelProgram> {
+    return KernelProgram.start({ schema }, options);
+  }
+
+  /** Opens on program document text as written; the kernel reads the text itself. */
+  static async openDocument(programText: string, options: KernelProgramOptions): Promise<KernelProgram> {
+    return KernelProgram.start({ text: programText, schema: readDefsJson<OrbitalSchema>(programText) }, options);
+  }
+
+  private static async start(program: { schema: OrbitalSchema; text?: string }, options: KernelProgramOptions): Promise<KernelProgram> {
+    const { schema, text } = program;
     const languageFrom = { languageFrom: options.languageFrom };
     const native = options.engine === 'native';
     const addon: LoadedKernel | undefined = native ? await loadNativeKernelModule(options.nativeAddon ?? resolveNativeAddon(options.languageFrom), languageFrom) : undefined;
@@ -115,7 +130,7 @@ export class KernelProgram {
     };
     const os = nativeOsHost(kernel, () => requireEngine().serverHandle());
     if (os !== undefined) ports.os = os;
-    engine = KernelEngine.open(kernel, schema, ports);
+    engine = text === undefined ? KernelEngine.open(kernel, schema, ports) : KernelEngine.openDocument(kernel, text, ports);
     return new KernelProgram(engine, schema, secretPorts, persistence, os);
   }
 

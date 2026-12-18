@@ -9,6 +9,7 @@ import { decodeEventRequest, decodeEventResponse, type FrameDelta, type ProgramS
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ResolveProgressWire, ServerProgressWire } from './wire.js';
+import { readDefsJson } from './blobs.js';
 
 /** A server the engine runs on; `gpu` is the same server when it holds `gpu/` asks for an installed answerer. */
 export interface OpenedServer {
@@ -272,6 +273,12 @@ export class KernelEngine {
 
   static open(kernel: KernelModule, schema: OrbitalSchema, ports: KernelHostPorts, lazyDir?: string): KernelEngine {
     return new KernelEngine(kernel, JSON.stringify(schema), ports, declaredEntityTypes(schema), undefined, false, lazyDir);
+  }
+
+  /** Opens on program document text as written: the kernel reads the text itself, the typed schema comes from the same text. */
+  static openDocument(kernel: KernelModule, programText: string, ports: KernelHostPorts, lazyDir?: string): KernelEngine {
+    const schema = readDefsJson<OrbitalSchema>(programText);
+    return new KernelEngine(kernel, programText, ports, declaredEntityTypes(schema), undefined, false, lazyDir);
   }
 
   /** A fresh kernel on the same program: every trait back at its initial state. */

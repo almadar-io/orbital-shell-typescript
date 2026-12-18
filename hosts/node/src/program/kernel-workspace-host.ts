@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { EventPayload } from '@almadar/core';
 import type { ServiceCallContext } from '@almadar/shell-runtime';
 import { workspaceOwnerSegment, type WorkspaceHost, type WorkspacePort } from './workspace-host.js';
-import { emitPayload, KernelProgram, resolveProgramFile, type KernelProgramOptions, type ProgramRun } from '../kernel-program.js';
+import { emitPayload, KernelProgram, resolveProgramText, type KernelProgramOptions, type ProgramRun } from '../kernel-program.js';
 
 /** Workspaces kept in a bucket through `std-storage` over SigV4 (Google Cloud Storage's S3 interoperability endpoint with HMAC keys). */
 export interface KernelWorkspaceBucket {
@@ -109,8 +109,8 @@ export function kernelWorkspaceHost(options: KernelWorkspaceHostOptions): Worksp
       try {
         const file = join(dir, 'workspace-host.lolo');
         writeFileSync(file, programText(granted, options.bucket));
-        const schema = await resolveProgramFile(file, options.projectRoot, options.orb);
-        return await KernelProgram.open(schema, { ...options.kernel, languageFrom: options.projectRoot });
+        const text = await resolveProgramText(file, options.projectRoot, options.orb);
+        return await KernelProgram.openDocument(text, { ...options.kernel, languageFrom: options.projectRoot });
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

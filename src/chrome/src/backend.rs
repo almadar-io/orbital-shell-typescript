@@ -184,7 +184,7 @@ impl Backend for ChromeBackend {
     fn generate(&self, module: &OirModule) -> GeneratedOutput {
         let mut output = GeneratedOutput::default();
         match &self.resolved_schema {
-            Some(schema) => match orbital_core_eval::util::canonical_json::to_canonical_string_pretty(schema) {
+            Some(schema) => match orbital_core_base::json_value::program_document(schema) {
                 Ok(json) => output.files.push(GeneratedFile::new("program.orb", json)),
                 Err(e) => output
                     .warnings
