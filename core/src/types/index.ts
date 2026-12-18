@@ -610,9 +610,6 @@ export {
   type EntitySemanticRole,
   type UserPersona,
   type DesignPreferences,
-  type DesignTokens,
-  type CustomPatternDefinition,
-  type CustomPatternMap,
   type AllowedCustomComponent,
   // New types for UX Enhancement
   type DomainVocabulary,

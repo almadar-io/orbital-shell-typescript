@@ -86,7 +86,7 @@ const structuralKeys = [
   'name', 'description', 'version', 'orbitals', 'entity', 'traits', 'pages',
   'stateMachine', 'states', 'events', 'transitions', 'fields', 'emits', 'listens',
   'persistence', 'linkedEntity', 'category', 'collection', 'uses', 'expects', 'services',
-  'config', 'theme', 'design', 'domainContext', 'designTokens', 'customPatterns',
+  'config', 'theme', 'design', 'domainContext',
 ];
 
 // Valid field types

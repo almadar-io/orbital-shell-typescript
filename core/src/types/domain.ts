@@ -1472,30 +1472,6 @@ export const IllustrationSliceSchema = IllustrationTokensSchema;
 export const SurfaceSliceSchema = SurfaceTokensSchema;
 
 // ============================================================================
-// Design Tokens (Legacy)
-// ============================================================================
-
-/**
- * Design tokens - reusable Tailwind class collections.
- * @deprecated Use ThemeDefinition instead for new code.
- *
- * Instead of repeating raw Tailwind classes everywhere, define once and reference by name.
- * Example: `token: "surfaces.glass"` resolves to the Tailwind classes defined here.
- */
-export interface DesignTokens {
-  /** Surface styles: backgrounds, borders, shadows */
-  surfaces?: Record<string, string>;
-  /** Text styles: typography, colors */
-  text?: Record<string, string>;
-  /** Interactive element styles: buttons, links */
-  interactive?: Record<string, string>;
-  /** Effect styles: shadows, animations, transitions */
-  effects?: Record<string, string>;
-  /** Additional custom categories */
-  [category: string]: Record<string, string> | undefined;
-}
-
-// ============================================================================
 // Custom Pattern Definitions
 // ============================================================================
 
@@ -1532,26 +1508,3 @@ export const ALLOWED_CUSTOM_COMPONENTS = [
 ] as const;
 
 export type AllowedCustomComponent = (typeof ALLOWED_CUSTOM_COMPONENTS)[number];
-
-/**
- * Custom pattern definition for app-specific reusable patterns.
- *
- * Register custom designs that can be referenced by name throughout the schema.
- */
-export interface CustomPatternDefinition {
-  /** Always 'custom' for custom patterns */
-  type: "custom";
-  /** HTML element to render */
-  component: AllowedCustomComponent;
-  /** Base Tailwind classes (can include {prop} placeholders) */
-  className: string;
-  /** Named content slots for nested content */
-  slots?: string[];
-  /** Configurable props that can be passed when using the pattern */
-  props?: string[];
-}
-
-/**
- * Map of custom pattern names to their definitions.
- */
-export type CustomPatternMap = Record<string, CustomPatternDefinition>;
