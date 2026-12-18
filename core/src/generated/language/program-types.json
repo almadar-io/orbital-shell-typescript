@@ -567,6 +567,9 @@
         "type": "string",
         "required": true
       },
+      "tick": {
+        "type": "string"
+      },
       "payload": {
         "type": "SExpr",
         "required": true
