@@ -59,3 +59,31 @@ describe('Form relationOptions', () => {
     expect(screen.queryByText('Bread campaign')).toBeNull();
   });
 });
+
+describe('Form relationOptions stale values', () => {
+  const MORE: SchemaField[] = [...FIELDS, { name: 'note', label: 'Note', type: 'string' }];
+  function mountMore() {
+    return render(
+      <EventBusProvider debug={false}>
+        <Form fields={MORE} submitEvent="SAVE" initialData={{ clientId: 'c1', projectId: 'p1' }} relationsData={OPTIONS} relationOptions={BY_CLIENT} />
+      </EventBusProvider>,
+    );
+  }
+  function chooseClient(label: string): void {
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /Aria Hotels/ })); });
+    act(() => { fireEvent.click(screen.getByText(label)); });
+  }
+
+  it('clears the project when the client changes and the project is no longer offered', () => {
+    mountMore();
+    expect(screen.queryByRole('button', { name: /Hotel relaunch/ })).not.toBeNull();
+    chooseClient('Mlinar Bakery');
+    expect(screen.queryByRole('button', { name: /Hotel relaunch/ })).toBeNull();
+  });
+
+  it('control: changing an unrelated field keeps the project', () => {
+    mountMore();
+    fireEvent.change(screen.getByRole('textbox', { name: /Note/ }), { target: { value: 'x' } });
+    expect(screen.queryByRole('button', { name: /Hotel relaunch/ })).not.toBeNull();
+  });
+});

@@ -51,3 +51,27 @@ describe('Form money field adornment', () => {
     expect(html).not.toContain('$');
   });
 });
+
+describe('Form money field label association', () => {
+  const FIELDS2: SchemaField[] = [
+    { name: 'quantity', label: 'Quantity', type: 'number' },
+    { name: 'unitPrice', label: 'Unit price', type: 'money' },
+  ];
+  const mountForm = () => render(
+    <EventBusProvider debug={false}>
+      <Form fields={FIELDS2} submitEvent="SAVE" />
+    </EventBusProvider>,
+  );
+
+  it('the currency input is named by its label and the label focuses it', () => {
+    const { getByRole, getAllByRole, getByText } = mountForm();
+    const input = getByRole('spinbutton', { name: /Unit price/ });
+    expect(getAllByRole('spinbutton', { name: /Unit price/ })).toHaveLength(1);
+    expect((getByText('Unit price').closest('label') as HTMLLabelElement).control).toBe(input);
+  });
+
+  it('control: the plain number field keeps its label', () => {
+    const { getByRole } = mountForm();
+    expect(getByRole('spinbutton', { name: /Quantity/ })).toBeTruthy();
+  });
+});

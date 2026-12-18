@@ -125,6 +125,7 @@ export const RelationSelect: React.FC<RelationSelectProps> = ({
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // Debug: Log component initialization
   useEffect(() => {
@@ -254,13 +255,34 @@ export const RelationSelect: React.FC<RelationSelectProps> = ({
   const showClear = clearable && !!selectedOption && !disabled;
   const optionId = (index: number) => `${listboxId}-option-${index}`;
 
+  const passthrough = domPassthrough(rest);
+  const { id: fieldId, 'data-field-name': fieldName, ...boxPassthrough } = passthrough;
+  const focusTrigger = () => triggerRef.current?.focus();
+
   return (
-    <Box {...domPassthrough(rest)} ref={containerRef} className={cn("relative", className)}>
-      {/* Hidden input for form submission */}
-      <Input type="hidden" name={name} value={value || ""} />
+    <Box {...(required ? boxPassthrough : passthrough)} ref={containerRef} className={cn("relative", className)}>
+      {required ? (
+        <Input
+          type="text"
+          name={name}
+          id={typeof fieldId === 'string' ? fieldId : undefined}
+          data-field-name={typeof fieldName === 'string' ? fieldName : undefined}
+          value={value || ""}
+          required
+          onChange={() => undefined}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+          onFocus={focusTrigger}
+          onInvalid={focusTrigger}
+        />
+      ) : (
+        <Input type="hidden" name={name} value={value || ""} />
+      )}
 
       {/* Trigger button */}
       <Button
+        ref={triggerRef}
         type="button"
         variant="ghost"
         onClick={handleToggle}
@@ -274,6 +296,7 @@ export const RelationSelect: React.FC<RelationSelectProps> = ({
         )}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-required={required || undefined}
       >
         <Typography
           variant="body"

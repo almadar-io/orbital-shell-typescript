@@ -19,6 +19,8 @@ import { evaluateBindings } from '../core';
 // BindingResolver uses; the `@almadar/std` index bundles a node-only loader.
 import { isKnownStdOperator } from "@almadar/std/registry";
 import { createLogger } from '@almadar/logger';
+// A live ESM binding: SlotContentRenderer is read only when a lambda renders, so the import cycle never touches it during module init.
+import { SlotContentRenderer } from "../components/core/organisms/UISlotRenderer";
 
 const lambdaLog = createLogger("almadar:ui:fn-form-lambda");
 
@@ -234,12 +236,6 @@ function evaluateStandaloneCalls(body: SlotPropValue): SlotPropValue {
   return replaceCalls(body, values[Symbol.iterator]());
 }
 
-// `fn-form-lambda → UISlotRenderer → fn-form-lambda` is a module cycle; a
-// module-level `React.lazy` defers the import to first render (loader-portable,
-// unlike a CJS `require`, which only resolves inside the compiled bundle).
-const LazySlotContentRenderer = React.lazy(() =>
-  import("../components/core/organisms/UISlotRenderer").then((m) => ({ default: m.SlotContentRenderer })),
-);
 
 /**
  * Top-down twin of the flush-side `deferEntityBindings` for lambda bodies:
@@ -318,11 +314,7 @@ function makeLambdaFn(
       props: childProps,
       priority: 0,
     };
-    return React.createElement(
-      React.Suspense,
-      { fallback: null },
-      React.createElement(LazySlotContentRenderer, { content: childContent, onDismiss: () => undefined }),
-    );
+    return React.createElement(SlotContentRenderer, { content: childContent, onDismiss: () => undefined });
   };
 }
 

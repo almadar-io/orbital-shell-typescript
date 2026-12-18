@@ -146,6 +146,16 @@ export function useFormatContext(): FormatContext {
   );
 }
 
+const pluralRulesByLocale = new Map<string, Intl.PluralRules>();
+function pluralRulesFor(locale: string): Intl.PluralRules {
+  let rules = pluralRulesByLocale.get(locale);
+  if (rules === undefined) {
+    rules = new Intl.PluralRules(locale);
+    pluralRulesByLocale.set(locale, rules);
+  }
+  return rules;
+}
+
 /**
  * Create a translate function from a flat messages object.
  *
@@ -164,8 +174,14 @@ export function createTranslate(
   locale?: string,
 ): TranslateFunction {
   const uiCatalog = locale !== undefined ? uiLocales[locale] : undefined;
+  const lookup = (key: string): string | undefined => messages[key] ?? uiCatalog?.[key] ?? coreLocale[key];
   return (key, params) => {
-    let msg = messages[key] ?? uiCatalog?.[key] ?? coreLocale[key] ?? key;
+    const count = params?.count;
+    let msg: string | undefined;
+    if (typeof count === 'number') {
+      msg = lookup(`${key}_${pluralRulesFor(locale ?? 'en').select(count)}`) ?? lookup(`${key}_other`);
+    }
+    msg = msg ?? lookup(key) ?? key;
     if (params) {
       for (const [k, v] of Object.entries(params)) {
         msg = msg.split(`{{${k}}}`).join(String(v));
