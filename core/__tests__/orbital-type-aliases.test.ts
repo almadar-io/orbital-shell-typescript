@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { OrbitalDefinitionSchema } from '../src/types/orbital.js';
+import { OrbitalDefinitionSchema, PageRefObjectSchema } from '../src/types/orbital.js';
+import { TraitSchema } from '../src/types/trait.js';
 
 describe('an orbital keeps its named type aliases through the zod parse', () => {
     const base = {
@@ -54,5 +55,34 @@ describe('an orbital keeps its named type aliases through the zod parse', () => 
     it('control: an unnamed member still needs a type', () => {
         const parsed = OrbitalDefinitionSchema.safeParse({ ...base, types: { Cells: [{ name: '', type: '' }] } });
         expect(parsed.success).toBe(false);
+    });
+});
+
+describe('a page reference keeps its protocol and address through the zod parse', () => {
+    const ref = { ref: 'Api.pages.Endpoint', protocol: 'http', address: ['str/concat', '/v', '1'] };
+
+    it('carries protocol and address unchanged', () => {
+        const parsed = PageRefObjectSchema.parse(ref);
+        expect(parsed.protocol).toBe('http');
+        expect(parsed.address).toEqual(['str/concat', '/v', '1']);
+    });
+
+    it('leaves both absent on a plain reference', () => {
+        const parsed = PageRefObjectSchema.parse({ ref: 'Api.pages.Endpoint' });
+        expect(parsed.protocol).toBeUndefined();
+        expect(parsed.address).toBeUndefined();
+    });
+});
+
+describe('a trait keeps droppedListens through the zod parse', () => {
+    const dropped = [{ event: 'TICK', triggers: 'TICKED', source: { kind: 'trait', trait: 'Clock' } }];
+
+    it('carries droppedListens unchanged', () => {
+        const parsed = TraitSchema.parse({ name: 'Wired', droppedListens: dropped });
+        expect(parsed.droppedListens).toEqual(dropped);
+    });
+
+    it('leaves it absent on a trait without one', () => {
+        expect(TraitSchema.parse({ name: 'Wired' }).droppedListens).toBeUndefined();
     });
 });

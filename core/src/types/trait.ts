@@ -1401,6 +1401,8 @@ export type Trait = {
      * External listeners reference namespaced events (TraitName.EVENT_NAME).
      */
     listens?: TraitEventListener[];
+    /** Atom routes a call-site `listens` override replaced, with their sources. */
+    droppedListens?: TraitEventListener[];
     /**
      * `events { ACTION: CONFIRM_VOID }` — the call-site rename map that binds a
      * pattern's own event slot (the key, e.g. a Button's `ACTION`) to the app
@@ -1525,6 +1527,7 @@ export const TraitSchema = z.object({
     ticks: z.array(TraitTickSchema).optional(),
     emits: z.array(TraitEventContractSchema).optional(),
     listens: z.array(TraitEventListenerSchema).optional(),
+    droppedListens: z.array(TraitEventListenerSchema).optional(),
     /** Call-site rename map (`events { ACTION: CONFIRM_VOID }`) — mirrors `Trait.events`. */
     events: z.record(z.string().min(1), z.string().min(1)).optional(),
     ui: TraitUIBindingSchema.optional(),

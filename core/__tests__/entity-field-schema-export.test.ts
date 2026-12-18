@@ -118,4 +118,33 @@ describe('shared entity field tool contract', () => {
     const field = EntityFieldSchema.parse({ name: 'value', type });
     expect(ENTITY_FIELD_SCHEMA.oneOf?.some(branch => branch.properties?.type?.enum?.includes(field.type))).toBe(true);
   });
+
+  it('keeps a field-level unique through parse', () => {
+    expect(EntityFieldSchema.parse({ name: 'email', type: 'string', unique: true })).toMatchObject({ unique: true });
+  });
+
+  it('control: a field without unique parses without the key', () => {
+    expect(EntityFieldSchema.parse({ name: 'email', type: 'string' })).not.toHaveProperty('unique');
+  });
+
+  it.each([
+    { policy: ['=', '@user.id', '@entity.ownerId'] },
+    { server: 'set by the membership flow' },
+  ])('keeps a field-level update policy byte-equal through parse', update => {
+    const input = { name: 'role', type: 'string', update };
+    expect(EntityFieldSchema.parse(input)).toEqual(input);
+  });
+
+  it('control: a field without update parses without the key', () => {
+    expect(EntityFieldSchema.parse({ name: 'role', type: 'string' })).not.toHaveProperty('update');
+  });
+
+  it('keeps record on a plain object field', () => {
+    const input = { name: 'payload', type: 'object', record: '@payload(.event)' };
+    expect(EntityFieldSchema.parse(input)).toEqual(input);
+  });
+
+  it('control: an object field without record parses without the key', () => {
+    expect(EntityFieldSchema.parse({ name: 'payload', type: 'object' })).not.toHaveProperty('record');
+  });
 });

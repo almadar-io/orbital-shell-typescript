@@ -598,6 +598,12 @@ export type PageRefObject = {
   /** V4 dual-carry id sibling of `linkedEntity` — optional until the Phase-7 flip. */
   linkedEntityId?: EntityId;
 
+  /** The call site's protocol word; it must equal the referenced page's protocol. */
+  protocol?: string;
+
+  /** Call-site address override for a protocol page. */
+  address?: Expression;
+
   /**
    * Phase F: override the page's trait set with the caller-supplied list.
    * Each entry may be a string trait reference or an inline trait reference object.
@@ -721,6 +727,8 @@ export const PageRefObjectSchema = z.object({
   // Phase 1.2: optional registry path disambiguator, pairs with `ref`.
   from: z.string().optional(),
   path: z.string().startsWith("/").optional(),
+  protocol: z.string().optional(),
+  address: ExpressionSchema.optional(),
   linkedEntity: z.string().optional(),
   linkedEntityId: EntityIdSchema.optional(),
   traits: z.array(TraitRefSchema).optional(),

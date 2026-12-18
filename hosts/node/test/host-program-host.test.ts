@@ -122,6 +122,25 @@ describe.skipIf(!hasOrb)('program host (real orb)', () => {
     expect(existsSync(join(cwd, 'orbitals', 'HelloApp.orb'))).toBe(true);
   });
 
+  it('program/eval writes the stamped program text byte for byte, keeping keys the TS schema does not know', async () => {
+    const cwd = project();
+    const stampedText = JSON.stringify({
+      name: 'RawApp',
+      version: '1.0.0',
+      orbitals: [{
+        name: 'Hello',
+        entity: { name: 'Greeting', persistence: 'runtime', fields: [{ name: 'id', type: 'string', required: true, unique: true, update: { policy: 'owner' }, futureKey: { kept: true } }] },
+        traits: [{ name: 'Greet', linkedEntity: 'Greeting', stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [], transitions: [] } }],
+        pages: [],
+      }],
+    });
+    const fake = join(cwd, 'fake-orb.sh');
+    writeFileSync(fake, `#!/bin/sh\nif [ "$1" = stamp ]; then printf '%s' '${stampedText}' > "$4"; else echo '{"valid":true,"errors":[],"warnings":[]}'; fi\n`, { mode: 0o755 });
+    const out = await programEval(parseProgram(JSON.parse(stampedText)), { cwd, orbBin: fake });
+    expect(out).toMatchObject({ ok: true, result: { behavior: './orbitals/RawApp', traits: [{ behavior: './orbitals/RawApp', trait: 'Greet' }] } });
+    expect(readFileSync(join(cwd, 'orbitals', 'RawApp.orb'), 'utf-8')).toBe(stampedText);
+  });
+
   describe('into a workspace', () => {
     afterEach(() => uninstallWorkspaceHost());
     const owner = { principal: 'user-a' };

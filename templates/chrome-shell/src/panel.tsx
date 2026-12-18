@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { parseOrbitalSchema } from '@almadar/core';
+import { parseOrbitalSchema, readProgramDocument } from '@almadar/core';
 import { createChannelTransport, kernelRefusalOf } from '@almadar/shell-web';
 import { chromeConsent } from '@almadar/shell-chrome';
 import { OrbPreview } from '@almadar/shell-web/runtime';
@@ -15,7 +15,7 @@ const loadPanelKernel = () => import('./generated/kernel').then(({ kernelReady }
 const makeCanvas3D = (canvas: HTMLCanvasElement) => loadPanelKernel().then((kernel) => kernel.Canvas3D.create(canvas));
 const makeSceneCanvas = (canvas: HTMLCanvasElement) => loadPanelKernel().then((kernel) => kernel.SceneCanvas.create(canvas));
 
-const schema = parseOrbitalSchema(JSON.parse(programText));
+const schema = parseOrbitalSchema(readProgramDocument(programText));
 
 // The worker runs the whole program, browser-stored entities included; the panel only shows it.
 // If its port closes anyway (the worker stopped or updated), the panel connects again and shows the

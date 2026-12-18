@@ -7,7 +7,8 @@ import './helpers/kernel-evaluator.setup.js';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
+import { KernelEngine } from '@almadar/shell-runtime';
 import type { OrbitalSchema } from '@almadar/core';
 import { OrbitalServerRuntime } from '../../src/runtime/OrbitalServerRuntime.js';
 import { describeWithMemoryKernel, memoryKernel, nativeMemory } from './helpers/native-memory.js';
@@ -93,5 +94,29 @@ describeWithMemoryKernel('OrbitalServerRuntime — uses lazy', () => {
     const response = await rt.processOrbitalEvent('Late', { event: 'HEARD', targetTrait: 'Hear' });
     expect(response.success).toBe(false);
     expect(response.error).toMatch(/lazy orbital "Late": lazy\/Late\.orb could not be read/);
+  });
+
+  it('registerFromFile opens the kernel on the file text as written', async () => {
+    const path = files(true);
+    const open = vi.spyOn(KernelEngine, 'openDocument');
+    try {
+      const rt = new OrbitalServerRuntime({ debug: false, kernel: await memoryKernel(), persistence: await nativeMemory() });
+      await rt.registerFromFile(path);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open.mock.calls[0]?.[1]).toBe(JSON.stringify(importer()));
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it('register of an object opens the kernel from the object', async () => {
+    const open = vi.spyOn(KernelEngine, 'openDocument');
+    try {
+      const rt = new OrbitalServerRuntime({ debug: false, kernel: await memoryKernel(), persistence: await nativeMemory() });
+      await rt.register(lazyOrbital());
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
   });
 });

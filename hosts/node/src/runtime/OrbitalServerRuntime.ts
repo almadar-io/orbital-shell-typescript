@@ -279,6 +279,8 @@ function needsResolving(schema: OrbitalSchema): boolean {
 /** What `register` takes beside the schema: the folder its `uses lazy` behaviors sit beside (EXEC-LOAD-1). The program carries its own messages. */
 export interface RegisterOptions {
   lazyDir?: string;
+  /** The program document the schema was read from, as written; the kernel opens on it when the schema still is that program. */
+  programText?: string;
 }
 
 export class OrbitalServerRuntime {
@@ -421,7 +423,11 @@ export class OrbitalServerRuntime {
 
     // A program with imports is resolved by `orb`, the one resolver, from the configured base path; a host with
     // no `orb` to run (a browser) registers only resolved programs.
-    if (needsResolving(schema)) schema = await this.resolveWithOrb(schema);
+    let programText = options.programText;
+    if (needsResolving(schema)) {
+      schema = await this.resolveWithOrb(schema);
+      programText = undefined;
+    }
 
     // Register all orbitals (await to ensure instance seeding completes). A `uses lazy` orbital is registered by the
     // kernel on its first dispatch (EXEC-LOAD-2) and here when its first request names it.
@@ -433,7 +439,7 @@ export class OrbitalServerRuntime {
       await this.registerOrbitalAsync(orbital);
     }
 
-    await this.openKernel(schema);
+    await this.openKernel(schema, programText);
 
     // Stash the post-preprocessing schema so HTTP layers (e.g. a playground
     // server's /api/schema handler) can serve the fully-resolved copy instead
@@ -471,7 +477,7 @@ export class OrbitalServerRuntime {
       throw new Error(`registerFromFile: ${path} is not valid JSON: ${msg}`);
     }
     const { dirname } = await import('node:path');
-    await this.register(schema, { lazyDir: dirname(path) });
+    await this.register(schema, { lazyDir: dirname(path), programText: raw });
   }
 
   /** A program with imports resolved by `orb` from the configured base path (Node only: the one resolver is the compiler). */
@@ -584,8 +590,9 @@ export class OrbitalServerRuntime {
   }
 
   /** (Re)open the kernel on the program just registered. */
-  private async openKernel(registered: OrbitalSchema): Promise<void> {
+  private async openKernel(registered: OrbitalSchema, programText?: string): Promise<void> {
     const kernel = await this.kernelModule();
+    const wrapsTraits = registered.orbitals.some((orbital) => (orbital.traits ?? []).some((trait) => typeof trait === 'object' && 'ref' in trait));
     const schema: OrbitalSchema = { ...registered, orbitals: inlineTraitRefs(registered.orbitals) };
     for (const orbital of schema.orbitals) {
       for (const trait of orbital.traits ?? []) {
@@ -598,7 +605,9 @@ export class OrbitalServerRuntime {
     this.kernelEngine?.dispose();
     this.kernelOs?.close();
     this.kernelOs = this.config.osHost?.(kernelOsGrants(kernel, () => this.requireKernelEngine())) ?? nativeOsHost(kernel, () => this.requireKernelEngine().serverHandle());
-    this.kernelEngine = KernelEngine.open(kernel, schema, this.kernelPorts(), this.lazyDir);
+    this.kernelEngine = programText !== undefined && !wrapsTraits
+      ? KernelEngine.openDocument(kernel, programText, this.kernelPorts(), this.lazyDir)
+      : KernelEngine.open(kernel, schema, this.kernelPorts(), this.lazyDir);
     this.kernelEngine.setStateful();
     this.programSurface = this.kernelEngine.programSurface();
     if (this.config.tickRelayIntervalMs !== undefined) this.kernelEngine.setTickRelayInterval(this.config.tickRelayIntervalMs);

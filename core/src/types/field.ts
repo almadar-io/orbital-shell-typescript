@@ -13,6 +13,7 @@ import type { EntityId } from './identity.js';
 import { EntityIdSchema } from './identity.js';
 import type { JsonValue, RuntimeValue } from './json.js';
 import { JsonValueSchema } from './json.js';
+import { ExpressionSchema, type Expression } from './expression.js';
 
 // ============================================================================
 // Field Types
@@ -404,6 +405,15 @@ type ScalarFieldType =
     | 'MessageKey'
     | 'SExpr';
 
+/** A field's own write rule (`@update` on the field). Mirrors Rust `FieldUpdate`: a predicate over `@entity` and
+ *  `@user`, or `server` with its reason (only a program-session step may write the field). */
+export type FieldUpdate = { policy: Expression } | { server: string };
+
+const FieldUpdateSchema: z.ZodType<FieldUpdate> = z.union([
+    z.object({ policy: ExpressionSchema }).strict(),
+    z.object({ server: z.string() }).strict(),
+]);
+
 /** Fields shared across every variant. */
 type EntityFieldBase = {
     /**
@@ -419,6 +429,8 @@ type EntityFieldBase = {
     /** Primary-key marker. Mirrors Rust's `FieldDefinition.primary_key`
      *  (serde `primaryKey`). */
     primaryKey?: boolean;
+    /** Uniqueness marker. Mirrors Rust's `FieldDefinition.unique`. */
+    unique?: boolean;
     /** Default value — parsed from `.orb`, always JSON-shaped. */
     default?: JsonValue;
     /** Minimum value (for number) or length (for string) */
@@ -436,6 +448,8 @@ type EntityFieldBase = {
     intrinsic?: boolean;
     /** Stored computed field (authored `@derived <expr>` in `.lolo`): the kernel evaluates the expression on every write. */
     derived?: JsonValue;
+    /** Field-level `@update` write rule. Mirrors Rust `FieldDefinition.update`. */
+    update?: FieldUpdate;
     /** Human/semantic description (authored `@description "..."` in `.lolo`).
      *  Authoring/build-time metadata — factory-signature catalog, embeddings,
      *  curation field-matching; the runtime ignores it. */
@@ -605,12 +619,14 @@ export const EntityFieldSchema: z.ZodType<EntityField, unknown> = z.lazy(() => {
         nullable: z.boolean().optional(),
         additionalProperties: EntityFieldSchema.optional(),
         primaryKey: z.boolean().optional(),
+        unique: z.boolean().optional(),
         default: JsonValueSchema.optional(),
         min: z.number().optional(),
         max: z.number().optional(),
         properties: z.record(z.string(), EntityFieldSchema).optional(),
         intrinsic: z.boolean().optional(),
         derived: JsonValueSchema.optional(),
+        update: FieldUpdateSchema.optional(),
         description: z.string().optional(),
         synonyms: z.string().optional(),
         mock: z.string().optional(),

@@ -364,9 +364,9 @@ export async function programEval(program: OrbitalSchema, opts: ProgramEvalOptio
     const stamped = run.stamped;
     const issues = [...run.errors, ...run.warnings];
     if (!run.valid || issues.length > 0) return { ok: false, errors: issues };
-    const written = ProgramParser.safeParse(JSON.parse(readFileSync(stamped, 'utf-8')));
+    const content = readFileSync(stamped, 'utf-8');
+    const written = ProgramParser.safeParse(JSON.parse(content));
     if (!written.success) throw new Error(`program/eval: stamped program does not parse: ${written.error.message}`);
-    const content = JSON.stringify(written.data, null, 2);
     let behavior: string;
     if (opts.workspace !== undefined) {
       const host = installedWorkspaceHost();
