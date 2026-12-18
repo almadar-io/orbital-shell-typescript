@@ -33,7 +33,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
     registerLazy: () => undefined,
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
-    framesSince: () => '{}',
+    framesSince: () => JSON.stringify({ session: '$program', from: 0, to: 0, ops: [] }),
     sessionTheme: () => undefined,
     sessionLocale: () => undefined,
     sessionIdentity: () => undefined,
@@ -103,5 +103,24 @@ describe('declaring transition observation at boot', () => {
   it('declares observing exactly when an observer is passed', async () => {
     expect(await declared(() => undefined)).toEqual([true]);
     expect(await declared()).toEqual([false]);
+  });
+
+  it('a later client with an observer on a shared kernel declares observing', async () => {
+    const setObservesTransitions = vi.fn();
+    const kernel = { ...fakeKernel([{ kind: 'done', input: 1, responses: [render('T')], rejections: [] }]), setObservesTransitions };
+    const instance = Promise.resolve(kernel);
+    const client = (observer?: () => void) =>
+      createKernelClient({
+        instance,
+        store: createMemoryCircuitStore([]),
+        traitIndex: NO_CIRCUIT,
+        registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+        clientId: 'test',
+        ...(observer !== undefined ? { observer } : {}),
+      });
+    await client().dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
+    await client(() => undefined).dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
+    await client().dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
+    expect(setObservesTransitions.mock.calls.map(([on]) => on)).toEqual([false, true]);
   });
 });

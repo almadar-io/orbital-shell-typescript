@@ -520,8 +520,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const fresh = !sharedByKernel.has(k);
     const shared = shareOf(k);
     sharedByInstance.set(opts.instance, shared);
+    if (fresh || opts.observer !== undefined) k.setObservesTransitions(opts.observer !== undefined);
     if (!fresh) return { k, shared };
-    k.setObservesTransitions(opts.observer !== undefined);
     if (kvPorts !== undefined) {
       // The kernel asks only what the asking orbital's `kv` grant covers (EXEC-DIST-13), so the store answers every ask it is handed.
       registerHostKv(kvHostAction(kvPorts.page));
