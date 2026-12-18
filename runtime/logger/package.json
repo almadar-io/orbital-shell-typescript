@@ -56,7 +56,7 @@
     "url": "https://github.com/almadar-io/orbital-shell-typescript.git",
     "directory": "runtime/logger"
   },
-  "license": "FSL-1.1-ALv2",
+  "license": "MIT",
   "keywords": [
     "almadar",
     "logger",
