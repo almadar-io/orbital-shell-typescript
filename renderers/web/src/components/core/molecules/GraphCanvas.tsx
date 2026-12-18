@@ -32,7 +32,7 @@ import { ThemedPortal } from "../../../lib/ThemedPortal";
 import { THEME_SERIES, resolveThemeColor } from "../../../lib/theme-color";
 import { applyLineCharacter, fillLabel, labelFont as themeLabelFont, labelText, markColor } from "../../../lib/canvasTheme";
 import { useCanvasTheme } from "../../../hooks/useCanvasTheme";
-import { MapSceneCanvas, type MapScene } from "./MapSceneCanvas";
+import { MapSceneCanvas, type MapScene, type MapViewport, type MapTarget } from "./MapSceneCanvas";
 
 export type GraphNodeMark =
     | { kind: 'suggested'; suggestionId: string }
@@ -91,6 +91,23 @@ export interface GraphNodeAction {
     image?: AssetUrl;
     variant?: "primary" | "secondary" | "ghost";
 }
+
+export interface MapPointerPayload {
+    phase: "down" | "move" | "up" | "cancel" | "hold" | "context" | "double";
+    target: MapTarget;
+    x: number;
+    y: number;
+    view: MapViewport;
+    shift?: boolean;
+    alt?: boolean;
+    ctrl?: boolean;
+    meta?: boolean;
+    touch?: boolean;
+}
+export interface MapKeyPayload { key: string; shift?: boolean; alt?: boolean; ctrl?: boolean; meta?: boolean }
+export interface MapZoomPayload { factor: number; x: number; y: number; view: MapViewport }
+export interface MapPanPayload { dx: number; dy: number }
+export interface MapResizePayload { w: number; h: number }
 
 export interface GraphCanvasProps extends A11yProps {
     /** Text alternative for the graph, rendered as visually hidden text and linked by aria-describedby. */
@@ -155,15 +172,15 @@ export interface GraphCanvasProps extends A11yProps {
     /** A prepared std-map-interaction scene to draw instead of a force layout. */
     mapScene?: MapScene | null;
     /** Fires UI:{mapPointerEvent} with a MapInteraction MAP_POINTER payload. */
-    mapPointerEvent?: string;
+    mapPointerEvent?: EventEmit<MapPointerPayload>;
     /** Fires UI:{mapKeyEvent} with a MapInteraction MAP_KEY payload while the map has focus. */
-    mapKeyEvent?: string;
+    mapKeyEvent?: EventEmit<MapKeyPayload>;
     /** Fires UI:{mapZoomEvent} with a MapInteraction MAP_ZOOM payload. */
-    mapZoomEvent?: string;
+    mapZoomEvent?: EventEmit<MapZoomPayload>;
     /** Fires UI:{mapPanEvent} with a MapInteraction MAP_PAN payload. */
-    mapPanEvent?: string;
+    mapPanEvent?: EventEmit<MapPanPayload>;
     /** Fires UI:{mapResizeEvent} with a MapInteraction MAP_RESIZE payload. */
-    mapResizeEvent?: string;
+    mapResizeEvent?: EventEmit<MapResizePayload>;
 }
 
 /** Group colors — the shared semantic series every chart/diagram draws from. */

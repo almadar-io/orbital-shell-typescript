@@ -9,7 +9,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { EventPayload } from '@almadar/core';
-import { useEventBus, useTranslate } from '../../../core';
+import { useEventBus, useTranslate, loadLucideByName } from '../../../core';
 
 export interface MapDetail { key: string; text: string }
 export interface MapBadge { kind: string; value: number; tone?: string }
@@ -68,7 +68,7 @@ export interface MapSceneMenu {
 }
 export interface MapScenePeek { id: string; detail: MapDetail[] }
 export interface MapSceneLasso { x0: number; y0: number; x1: number; y1: number }
-export interface MapViewport { x: number; y: number; zoom: number }
+export type MapViewport = { x: number; y: number; zoom: number };
 export interface MapMotion { kind: string; ids: string[]; at: number; into?: string | null; by?: string | null }
 export interface MapThread { from: string; x: number; y: number; over: string }
 export interface MapScene {
@@ -101,7 +101,6 @@ export interface MapSceneCanvasProps {
     mapResizeEvent?: string;
     'aria-label'?: string;
     'aria-describedby'?: string;
-    [key: string]: unknown;
 }
 
 /** The point in the scene's world coordinates that sits at a screen point. */
@@ -134,10 +133,18 @@ export function peekRect(scene: MapScene, node: MapSceneNode): { x: number; y: n
     return { x: p.x + node.r * scene.viewport.zoom + 16, y: p.y - 56, w, h };
 }
 
-/** The screen rectangle of one radial-menu row. */
-export function menuRowRect(menu: MapSceneMenu, index: number, viewport: MapViewport): { x: number; y: number; w: number; h: number } {
+export interface MapBounds { w: number; h: number }
+
+/** The screen rectangle of one radial-menu row, kept inside the frame when the frame's size is given. */
+export function menuRowRect(menu: MapSceneMenu, index: number, viewport: MapViewport, bounds?: MapBounds): { x: number; y: number; w: number; h: number } {
     const p = mapScreenPoint(viewport, menu.x, menu.y);
-    return { x: p.x, y: p.y + index * MAP_MENU_ROW, w: MAP_MENU_WIDTH, h: MAP_MENU_ROW };
+    let x = p.x;
+    let y = p.y;
+    if (bounds) {
+        x = Math.max(0, Math.min(x, bounds.w - MAP_MENU_WIDTH));
+        y = Math.max(0, Math.min(y, bounds.h - menu.items.length * MAP_MENU_ROW));
+    }
+    return { x, y: y + index * MAP_MENU_ROW, w: MAP_MENU_WIDTH, h: MAP_MENU_ROW };
 }
 
 /**
@@ -145,13 +152,13 @@ export function menuRowRect(menu: MapSceneMenu, index: number, viewport: MapView
  * an open menu or peek card wins over everything, and a press on a region's header is a
  * group press so the header collapses it.
  */
-export function hitMapTarget(scene: MapScene, x: number, y: number): MapTarget {
+export function hitMapTarget(scene: MapScene, x: number, y: number, bounds?: MapBounds): MapTarget {
     const zoom = scene.viewport.zoom > 0 ? scene.viewport.zoom : 1;
     const sp = mapScreenPoint(scene.viewport, x, y);
     const menu = scene.menu;
     if (menu && menu.id !== '') {
         for (let i = 0; i < menu.items.length; i += 1) {
-            const r = menuRowRect(menu, i, scene.viewport);
+            const r = menuRowRect(menu, i, scene.viewport, bounds);
             if (sp.x >= r.x && sp.x <= r.x + r.w && sp.y >= r.y && sp.y <= r.y + r.h) {
                 return { type: 'menu', id: menu.items[i].action };
             }
@@ -183,7 +190,7 @@ export function hitMapTarget(scene: MapScene, x: number, y: number): MapTarget {
     return { type: 'ground', id: '' };
 }
 
-interface Palette {
+export interface MapPalette {
     background: string;
     foreground: string;
     primary: string;
@@ -197,7 +204,7 @@ interface Palette {
     series: string[];
 }
 
-function readPalette(el: Element): Palette {
+function readPalette(el: Element): MapPalette {
     const cs = getComputedStyle(el);
     const v = (name: string, fallback: string): string => {
         const got = cs.getPropertyValue(`--color-${name}`).trim();
@@ -268,150 +275,342 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.closePath();
 }
 
-const EDGE_DASH: Record<string, number[]> = {
-    related: [6, 4],
-    shared: [1.5, 4],
-    proposed: [10, 6],
-};
+export interface MapEdgeStyle { stroke: string; width: number; dash: number[]; alpha: number; arrow: boolean }
 
-function drawEdge(ctx: CanvasRenderingContext2D, e: MapSceneEdge, p: Palette): void {
+/** The nodes the reader is working with (hovered, selected, focused or dragged) and their neighbours; null when there are none. */
+export function mapFocusIds(scene: MapScene): Set<string> | null {
+    const seeds = new Set<string>();
+    for (const n of scene.nodes) {
+        if (n.hovered || n.selected || n.focused || n.dragging) seeds.add(n.id);
+    }
+    if (seeds.size === 0) return null;
+    const ids = new Set(seeds);
+    for (const n of scene.nodes) {
+        if (n.group !== undefined && n.group !== '' && seeds.has(n.group)) ids.add(n.id);
+    }
+    for (const e of scene.edges) {
+        if (seeds.has(e.from)) ids.add(e.to);
+        if (seeds.has(e.to)) ids.add(e.from);
+    }
+    return ids;
+}
+
+/** A label's opacity: with a focus only the focused ids are named; otherwise every node is a candidate and the declutter keeps what fits. */
+export function mapLabelOpacity(n: MapSceneNode, focus: Set<string> | null): number {
+    if (focus !== null) return focus.has(n.id) ? 1 : 0;
+    return 1;
+}
+
+/** A node's alpha: the model's dim flag, and everything outside the focus. */
+export function mapNodeAlpha(n: MapSceneNode, focus: Set<string> | null): number {
+    if (n.dim) return 0.25;
+    if (focus !== null && !focus.has(n.id)) return 0.22;
+    return 1;
+}
+
+/** How an edge is drawn: quiet by default, lifted in the primary colour when it belongs to the focus, nearly gone otherwise. */
+export function mapEdgeStyle(e: MapSceneEdge, p: MapPalette, focus: Set<string> | null): MapEdgeStyle {
+    if (focus !== null) {
+        if (e.highlighted) return { stroke: p.primary, width: 1.8, dash: [], alpha: 0.9, arrow: e.kind === 'prerequisite' };
+        return { stroke: p.mutedForeground, width: 0.8, dash: [], alpha: 0.04, arrow: false };
+    }
+    if (e.kind === 'prerequisite') return { stroke: p.primary, width: 1.1, dash: [], alpha: 0.4, arrow: false };
+    if (e.kind === 'builds') return { stroke: p.mutedForeground, width: 0.9, dash: [], alpha: 0.22, arrow: false };
+    if (e.kind === 'proposed') return { stroke: p.series[4], width: 1, dash: [5, 4], alpha: 0.55, arrow: false };
+    return { stroke: p.mutedForeground, width: 0.9, dash: [], alpha: 0.16, arrow: false };
+}
+
+/** A node's colour from its tone, always a theme token. */
+export function mapToneColor(p: MapPalette, tone: string): string {
+    if (tone === 'primary') return p.primary;
+    if (tone === 'secondary') return p.series[0];
+    if (tone === 'accent') return p.accent;
+    if (tone === 'success') return p.success;
+    const series = /^series-(\d+)$/.exec(tone);
+    if (series) return p.series[Number(series[1]) - 1] ?? p.mutedForeground;
+    return p.mutedForeground;
+}
+
+export function mapIconUrl(svg: string): string {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function relativeLuminance(color: string): number | null {
+    const v = color.trim();
+    let rgb: number[] | null = null;
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) rgb = [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+    else {
+        const m = /^rgba?\(([^)]+)\)$/.exec(v);
+        if (m) rgb = m[1].split(',').slice(0, 3).map((x) => Number(x.trim()));
+    }
+    if (!rgb || rgb.some((c) => Number.isNaN(c))) return null;
+    const lin = rgb.map((c) => { const u = c / 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+/** The disc behind a dark artwork: the lighter of foreground and background, so it reads on a dark and a light theme; none for any other icon tone. */
+export function mapIconBacking(p: MapPalette, iconTone: string | null | undefined): string | null {
+    if (iconTone !== 'dark') return null;
+    const a = relativeLuminance(p.foreground);
+    const b = relativeLuminance(p.background);
+    if (a === null || b === null) return null;
+    return a >= b ? p.foreground : p.background;
+}
+
+const ICON_SCALE = 1.1;
+const iconImages = new Map<string, HTMLImageElement>();
+const iconTinted = new Map<string, HTMLCanvasElement>();
+
+function iconImage(svg: string, onLoad: () => void): HTMLImageElement | null {
+    const cached = iconImages.get(svg);
+    if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
+    const img = new Image();
+    img.onload = onLoad;
+    img.src = mapIconUrl(svg);
+    iconImages.set(svg, img);
+    return null;
+}
+
+function tintedIcon(img: HTMLImageElement, svg: string, color: string): HTMLCanvasElement | null {
+    const key = `${color}|${svg}`;
+    const hit = iconTinted.get(key);
+    if (hit) return hit;
+    const c = document.createElement('canvas');
+    c.width = 96;
+    c.height = 96;
+    const cx = c.getContext('2d');
+    if (!cx) return null;
+    cx.drawImage(img, 0, 0, 96, 96);
+    cx.globalCompositeOperation = 'source-in';
+    cx.fillStyle = color;
+    cx.fillRect(0, 0, 96, 96);
+    iconTinted.set(key, c);
+    return c;
+}
+
+/** A named Lucide icon as svg markup in one colour, drawn by the caller's markup renderer once the icon has loaded. */
+export async function lucideSvg(name: string, color: string, render: (el: React.ReactElement) => string): Promise<string> {
+    const Icon = await loadLucideByName(name);
+    return render(React.createElement(Icon, { size: 24, color, strokeWidth: 2 }));
+}
+
+const menuSvgs = new Map<string, string>();
+const menuAsked = new Set<string>();
+
+function menuIconSvg(name: string, color: string, onLoad: () => void): string | null {
+    const key = `${color}|${name}`;
+    const hit = menuSvgs.get(key);
+    if (hit) return hit;
+    if (menuAsked.has(key)) return null;
+    menuAsked.add(key);
+    void import('react-dom/server').then(async (m) => {
+        menuSvgs.set(key, await lucideSvg(name, color, m.renderToStaticMarkup));
+        onLoad();
+    });
+    return null;
+}
+
+function drawNodeIcon(ctx: CanvasRenderingContext2D, n: MapSceneNode, pt: MapScenePoint, p: MapPalette, onLoad: () => void): void {
+    const svg = n.icon ?? '';
+    if (svg === '') return;
+    const img = iconImage(svg, onLoad);
+    if (!img) return;
+    const side = n.r * ICON_SCALE;
+    const backing = mapIconBacking(p, n.iconTone);
+    if (backing !== null) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, n.r * 0.82, 0, Math.PI * 2);
+        ctx.fillStyle = backing;
+        ctx.fill();
+    }
+    const src = n.iconTone === 'themed' ? tintedIcon(img, svg, p.foreground) : null;
+    ctx.drawImage(src ?? img, pt.x - side / 2, pt.y - side / 2, side, side);
+}
+
+function drawEdge(ctx: CanvasRenderingContext2D, e: MapSceneEdge, p: MapPalette, focus: Set<string> | null): void {
     const pts = e.points ?? [];
     if (pts.length < 2) return;
-    const hasBend = pts.length >= 3;
+    const st = mapEdgeStyle(e, p, focus);
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
-    if (hasBend) ctx.quadraticCurveTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y);
+    if (pts.length >= 3) ctx.quadraticCurveTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y);
     else ctx.lineTo(pts[1].x, pts[1].y);
-    let stroke = p.primary;
-    if (e.kind === 'related') stroke = p.mutedForeground;
-    else if (e.kind === 'shared') stroke = p.series[0];
-    else if (e.kind === 'builds') stroke = p.border;
-    else if (e.kind === 'proposed') stroke = p.series[4];
-    ctx.strokeStyle = e.highlighted ? p.foreground : stroke;
-    ctx.lineWidth = e.highlighted ? 2 : e.kind === 'prerequisite' ? 1.5 : 1.1;
-    ctx.setLineDash(EDGE_DASH[e.kind] ?? []);
+    ctx.globalAlpha = st.alpha;
+    ctx.strokeStyle = st.stroke;
+    ctx.lineWidth = st.width;
+    ctx.setLineDash(st.dash);
     ctx.stroke();
     ctx.setLineDash([]);
-
-    if (e.kind === 'prerequisite') {
+    if (st.arrow) {
         const end = pts[pts.length - 1];
         const prev = pts[pts.length - 2];
         const ang = Math.atan2(end.y - prev.y, end.x - prev.x);
-        const size = 9;
+        const size = 7;
         ctx.beginPath();
         ctx.moveTo(end.x, end.y);
-        ctx.lineTo(end.x - Math.cos(ang - 0.45) * size, end.y - Math.sin(ang - 0.45) * size);
-        ctx.lineTo(end.x - Math.cos(ang + 0.45) * size, end.y - Math.sin(ang + 0.45) * size);
+        ctx.lineTo(end.x - Math.cos(ang - 0.4) * size, end.y - Math.sin(ang - 0.4) * size);
+        ctx.lineTo(end.x - Math.cos(ang + 0.4) * size, end.y - Math.sin(ang + 0.4) * size);
         ctx.closePath();
-        ctx.fillStyle = e.highlighted ? p.foreground : p.primary;
+        ctx.fillStyle = st.stroke;
         ctx.fill();
     }
+    ctx.globalAlpha = 1;
 }
 
-function drawNode(ctx: CanvasRenderingContext2D, n: MapSceneNode, p: Palette, now: number): void {
+function drawNode(ctx: CanvasRenderingContext2D, n: MapSceneNode, p: MapPalette, now: number, focus: Set<string> | null, onAsset: () => void): void {
     const pt = drawnNodePoint(n, now);
-    let alpha = 1;
-    if (n.leaving && n.at != null) alpha = Math.max(0, 1 - (now - n.at) / 420);
-    else if (n.entering && n.at != null) alpha = Math.min(1, Math.max(0, (now - n.at) / 300));
-    if (n.dim) alpha *= 0.25;
+    let alpha = mapNodeAlpha(n, focus);
+    if (n.leaving && n.at != null) alpha *= Math.max(0, 1 - (now - n.at) / 420);
+    else if (n.entering && n.at != null) alpha *= Math.min(1, Math.max(0, (now - n.at) / 300));
     if (alpha <= 0.01) return;
 
     ctx.globalAlpha = alpha;
+    const tone = mapToneColor(p, n.tone);
     const isGroup = n.kind === 'group';
+    const active = n.selected || n.hovered || n.dragging;
+
+    if (active) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, n.r + 7, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(tone, 0.18);
+        ctx.fill();
+    }
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, n.r, 0, Math.PI * 2);
-    ctx.fillStyle = p.card;
-    ctx.fill();
-    ctx.lineWidth = isGroup ? 2.5 : 2;
-    ctx.strokeStyle = n.selected || n.hovered || n.dragging ? p.primary : p.foreground;
-    ctx.stroke();
-
+    if (isGroup) {
+        ctx.fillStyle = p.card;
+        ctx.fill();
+        ctx.fillStyle = withAlpha(tone, 0.28);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = tone;
+        ctx.stroke();
+    } else {
+        ctx.fillStyle = n.tone === 'neutral' ? withAlpha(p.mutedForeground, 0.75) : tone;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = p.background;
+        ctx.stroke();
+    }
+    drawNodeIcon(ctx, n, pt, p, onAsset);
     if (n.selected) {
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, n.r + 8, 0, Math.PI * 2);
-        ctx.strokeStyle = withAlpha(p.primary, 0.45);
-        ctx.lineWidth = 3;
+        ctx.arc(pt.x, pt.y, n.r + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = p.primary;
+        ctx.lineWidth = 2;
         ctx.stroke();
     }
     if (n.focused) {
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, n.r + 4, 0, Math.PI * 2);
-        ctx.strokeStyle = p.primary;
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = p.foreground;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
         ctx.stroke();
         ctx.setLineDash([]);
     }
     if (n.dropTarget || n.linkTarget) {
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, n.r + 10, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, n.r + 9, 0, Math.PI * 2);
         ctx.strokeStyle = p.accent;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3;
         ctx.stroke();
     }
 
-    const badges = n.badges ?? [];
-    for (const b of badges) {
+    for (const b of n.badges ?? []) {
         if (b.kind === 'mastery') {
-            const rr = n.r + 4;
+            const rr = n.r + 3.5;
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, rr, 0, Math.PI * 2);
-            ctx.strokeStyle = p.border;
-            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = withAlpha(p.foreground, 0.12);
+            ctx.lineWidth = 2;
             ctx.stroke();
             const frac = Math.max(0, Math.min(1, b.value));
             if (frac > 0) {
                 ctx.beginPath();
                 ctx.arc(pt.x, pt.y, rr, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
                 ctx.strokeStyle = p.success;
-                ctx.lineWidth = 3.5;
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
                 ctx.stroke();
+                ctx.lineCap = 'butt';
             }
         } else if (b.kind === 'ready') {
             ctx.beginPath();
-            ctx.arc(pt.x + n.r * 0.72, pt.y - n.r * 0.72, 5.5, 0, Math.PI * 2);
+            ctx.arc(pt.x + n.r * 0.72, pt.y - n.r * 0.72, 4, 0, Math.PI * 2);
             ctx.fillStyle = p.accent;
             ctx.fill();
-            ctx.strokeStyle = p.foreground;
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = p.background;
+            ctx.lineWidth = 2;
             ctx.stroke();
         } else if (b.kind === 'suggest') {
             const sx = pt.x - n.r * 0.72;
             const sy = pt.y - n.r * 0.72;
             ctx.beginPath();
-            ctx.moveTo(sx, sy - 5);
-            ctx.lineTo(sx + 5, sy);
-            ctx.lineTo(sx, sy + 5);
-            ctx.lineTo(sx - 5, sy);
+            ctx.moveTo(sx, sy - 4.5);
+            ctx.lineTo(sx + 4.5, sy);
+            ctx.lineTo(sx, sy + 4.5);
+            ctx.lineTo(sx - 4.5, sy);
             ctx.closePath();
             ctx.fillStyle = p.series[4];
             ctx.fill();
-            ctx.strokeStyle = p.foreground;
-            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = p.background;
+            ctx.lineWidth = 1.5;
             ctx.stroke();
         }
     }
     ctx.globalAlpha = 1;
 }
 
-function drawLabel(ctx: CanvasRenderingContext2D, n: MapSceneNode, p: Palette, now: number, viewport: MapViewport): void {
-    if (n.leaving) return;
-    const pt = drawnNodePoint(n, now);
-    const zoom = viewport.zoom;
-    const sp = mapScreenPoint(viewport, pt.x, pt.y);
-    const raw = n.label ?? '';
-    if (raw === '') return;
-    const maxW = Math.min(210, Math.max(80, n.r * zoom * 3.6));
-    ctx.font = `${n.kind === 'group' ? '700 13px' : '600 12px'} ui-sans-serif, system-ui, sans-serif`;
+export interface MapLabelBox { id: string; x: number; y: number; w: number; h: number; priority: number }
+
+/** The ids of the labels to draw: highest priority first, and a label that overlaps one already kept is dropped. */
+export function mapDeclutter(boxes: MapLabelBox[]): Set<string> {
+    const kept: MapLabelBox[] = [];
+    for (const b of [...boxes].sort((x, y) => y.priority - x.priority)) {
+        const clash = kept.some((k) => b.x < k.x + k.w && k.x < b.x + b.w && b.y < k.y + k.h && k.y < b.y + b.h);
+        if (!clash) kept.push(b);
+    }
+    return new Set(kept.map((k) => k.id));
+}
+
+function labelFont(n: MapSceneNode): string {
+    return `${n.kind === 'group' ? '600 13px' : '500 12px'} ui-sans-serif, system-ui, sans-serif`;
+}
+
+function drawLabels(ctx: CanvasRenderingContext2D, scene: MapScene, p: MapPalette, now: number, focus: Set<string> | null): void {
+    const zoom = scene.viewport.zoom;
+    const cands: { n: MapSceneNode; text: string; opacity: number; sx: number; y: number; w: number }[] = [];
+    const boxes: MapLabelBox[] = [];
+    for (const n of scene.nodes) {
+        if (n.leaving || (n.label ?? '') === '') continue;
+        const opacity = mapLabelOpacity(n, focus);
+        if (opacity < 0.02) continue;
+        const pt = drawnNodePoint(n, now);
+        const sp = mapScreenPoint(scene.viewport, pt.x, pt.y);
+        ctx.font = labelFont(n);
+        const text = fitLabel(ctx, n.label, 200);
+        const w = ctx.measureText(text).width;
+        const y = sp.y + n.r * zoom + 6;
+        const active = n.hovered || n.selected || n.focused || n.dragging;
+        cands.push({ n, text, opacity, sx: sp.x, y, w });
+        boxes.push({ id: n.id, x: sp.x - w / 2 - 6, y, w: w + 12, h: 19, priority: (active ? 1000 : 0) + n.r });
+    }
+    const kept = mapDeclutter(boxes);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const label = fitLabel(ctx, raw, maxW);
-    const y = sp.y + n.r * zoom + 8;
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = p.background;
-    ctx.strokeText(label, sp.x, y);
-    ctx.fillStyle = p.foreground;
-    ctx.fillText(label, sp.x, y);
+    ctx.lineJoin = 'round';
+    for (const c of cands) {
+        if (!kept.has(c.n.id)) continue;
+        ctx.font = labelFont(c.n);
+        ctx.globalAlpha = c.opacity;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = p.background;
+        ctx.strokeText(c.text, c.sx, c.y);
+        ctx.fillStyle = focus !== null ? p.foreground : p.mutedForeground;
+        ctx.fillText(c.text, c.sx, c.y);
+    }
+    ctx.globalAlpha = 1;
 }
 
 function fitLabel(ctx: CanvasRenderingContext2D, text: string, maxW: number): string {
@@ -421,7 +620,7 @@ function fitLabel(ctx: CanvasRenderingContext2D, text: string, maxW: number): st
     return `${out}…`;
 }
 
-function drawScene(ctx: CanvasRenderingContext2D, scene: MapScene, w: number, h: number, p: Palette, now: number, t: (key: string) => string): void {
+function drawScene(ctx: CanvasRenderingContext2D, scene: MapScene, w: number, h: number, p: MapPalette, now: number, t: (key: string) => string, onAsset: () => void): void {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = p.background;
     ctx.fillRect(0, 0, w, h);
@@ -433,27 +632,24 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: MapScene, w: number, h:
 
     for (const g of scene.regions) {
         const closing = g.closing === true;
-        ctx.globalAlpha = closing ? Math.max(0, 0.5) : 1;
-        roundRect(ctx, g.x, g.y, g.w, g.h, 24);
-        ctx.fillStyle = p.card;
+        const rc = mapToneColor(p, g.tone);
+        ctx.globalAlpha = closing ? 0.5 : 1;
+        roundRect(ctx, g.x, g.y, g.w, g.h, 20);
+        ctx.fillStyle = withAlpha(rc, 0.06);
         ctx.fill();
-        ctx.strokeStyle = p.primary;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = withAlpha(rc, 0.35);
+        ctx.lineWidth = 1;
         ctx.stroke();
-        roundRect(ctx, g.x, g.y, g.w, REGION_HEADER, 14);
-        ctx.fillStyle = withAlpha(p.primary, 0.1);
-        ctx.fill();
-        ctx.fillStyle = p.foreground;
-        ctx.font = '700 14px ui-sans-serif, system-ui, sans-serif';
+        ctx.fillStyle = p.mutedForeground;
+        ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(g.label, g.x + 12, g.y + REGION_HEADER / 2);
-        ctx.textAlign = 'right';
-        ctx.fillText('▾', g.x + g.w - 12, g.y + REGION_HEADER / 2);
+        ctx.fillText(g.label, g.x + 14, g.y + REGION_HEADER / 2);
         ctx.globalAlpha = 1;
     }
 
-    for (const e of scene.edges) drawEdge(ctx, e, p);
+    const focus = mapFocusIds(scene);
+    for (const e of scene.edges) drawEdge(ctx, e, p, focus);
 
     if (scene.thread && scene.thread.from !== '') {
         const from = nodeById(scene, scene.thread.from);
@@ -467,7 +663,7 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: MapScene, w: number, h:
         }
     }
 
-    for (const n of scene.nodes) drawNode(ctx, n, p, now);
+    for (const n of scene.nodes) drawNode(ctx, n, p, now, focus, onAsset);
 
     if (scene.lasso) {
         const lx = Math.min(scene.lasso.x0, scene.lasso.x1);
@@ -483,12 +679,12 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: MapScene, w: number, h:
     }
     ctx.restore();
 
-    for (const n of scene.nodes) drawLabel(ctx, n, p, now, vp);
+    drawLabels(ctx, scene, p, now, focus);
 
     const menu = scene.menu;
     if (menu && menu.id !== '') {
         for (let i = 0; i < menu.items.length; i += 1) {
-            const r = menuRowRect(menu, i, vp);
+            const r = menuRowRect(menu, i, vp, { w, h });
             const item = menu.items[i];
             roundRect(ctx, r.x, r.y, r.w, r.h - 4, 10);
             ctx.fillStyle = item.action === menu.active ? p.accent : p.card;
@@ -496,12 +692,15 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: MapScene, w: number, h:
             ctx.strokeStyle = item.action === menu.active ? p.foreground : p.primary;
             ctx.lineWidth = item.action === menu.active ? 2.5 : 1.5;
             ctx.stroke();
+            const glyph = item.icon === undefined ? null : menuIconSvg(item.icon, p.foreground, onAsset);
+            const glyphImg = glyph === null ? null : iconImage(glyph, onAsset);
+            if (glyphImg) ctx.drawImage(glyphImg, r.x + 12, r.y + (r.h - 4) / 2 - 8, 16, 16);
             ctx.fillStyle = p.foreground;
             ctx.font = '700 13px ui-sans-serif, system-ui, sans-serif';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             const text = t(item.labelKey) || item.labelKey;
-            ctx.fillText(fitLabel(ctx, text, r.w - 22), r.x + 12, r.y + (r.h - 4) / 2);
+            ctx.fillText(fitLabel(ctx, text, r.w - 52), r.x + 36, r.y + (r.h - 4) / 2);
         }
     }
 
@@ -560,6 +759,9 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
     const sceneRef = useRef(scene);
     sceneRef.current = scene;
     const [size, setSize] = useState({ w: 0, h: 0 });
+    const sizeRef = useRef(size);
+    sizeRef.current = size;
+    const assetRedrawRef = useRef<() => void>(() => undefined);
     const interactiveRef = useRef(interactive);
     interactiveRef.current = interactive;
     const emitRef = useRef<(name: string | undefined, payload: EventPayload) => void>(() => undefined);
@@ -587,7 +789,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
     }, [localPoint]);
 
     const pointerPayload = useCallback((phase: string, target: MapTarget, x: number, y: number, e: React.PointerEvent): EventPayload => ({
-        phase, target, x, y,
+        phase, target, x, y, view: sceneRef.current.viewport,
         shift: e.shiftKey || e.metaKey, alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey,
         touch: e.pointerType === 'touch',
     }), []);
@@ -633,8 +835,23 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const palette = hostRef.current ? readPalette(hostRef.current) : readPalette(canvas);
-        drawScene(ctx, sceneRef.current, w, h, palette, now, t);
+        drawScene(ctx, sceneRef.current, w, h, palette, now, t, () => assetRedrawRef.current());
     }, [size.w, size.h, t]);
+
+    useEffect(() => {
+        let frame = 0;
+        assetRedrawRef.current = () => {
+            if (frame !== 0) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                draw(Date.now());
+            });
+        };
+        return () => {
+            assetRedrawRef.current = () => undefined;
+            if (frame !== 0) cancelAnimationFrame(frame);
+        };
+    }, [draw]);
 
     useEffect(() => {
         draw(Date.now());
@@ -660,7 +877,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
             const vp = sceneRef.current.viewport;
             const wp = mapWorldPoint(vp, lp.x, lp.y);
             const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-            emitRef.current(mapZoomEvent, { factor, x: wp.x, y: wp.y });
+            emitRef.current(mapZoomEvent, { factor, x: wp.x, y: wp.y, view: sceneRef.current.viewport });
         };
         canvas.addEventListener('wheel', onWheel, { passive: false });
         return () => canvas.removeEventListener('wheel', onWheel);
@@ -680,7 +897,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
         if (!lp) return;
         const scroll = sceneRef.current.viewport;
         const wp = mapWorldPoint(scroll, lp.x, lp.y);
-        const target = hitMapTarget(sceneRef.current, wp.x, wp.y);
+        const target = hitMapTarget(sceneRef.current, wp.x, wp.y, sizeRef.current);
         pointersRef.current.set(e.pointerId, { x: lp.x, y: lp.y });
         if (pointersRef.current.size === 2) {
             clearHold();
@@ -705,7 +922,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
                 if (!cur || cur.id !== e.pointerId) return;
                 holdFiredRef.current = true;
                 const w = mapWorldPoint(sceneRef.current.viewport, cur.x, cur.y);
-                const tgt = hitMapTarget(sceneRef.current, w.x, w.y);
+                const tgt = hitMapTarget(sceneRef.current, w.x, w.y, sizeRef.current);
                 emitRef.current(mapPointerEvent, { ...pointerPayload('hold', tgt, w.x, w.y, e) });
             }, 520);
         }
@@ -726,7 +943,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
             const prev = pinchRef.current;
             const zoom = sceneRef.current.viewport.zoom > 0 ? sceneRef.current.viewport.zoom : 1;
             const wp = mapWorldPoint(sceneRef.current.viewport, cx, cy);
-            if (Math.abs(dist - prev.dist) > 0.01) emitRef.current(mapZoomEvent, { factor: dist / prev.dist, x: wp.x, y: wp.y });
+            if (Math.abs(dist - prev.dist) > 0.01) emitRef.current(mapZoomEvent, { factor: dist / prev.dist, x: wp.x, y: wp.y, view: sceneRef.current.viewport });
             if (Math.abs(cx - prev.cx) > 0.01 || Math.abs(cy - prev.cy) > 0.01) {
                 emitRef.current(mapPanEvent, { dx: -(cx - prev.cx) / zoom, dy: -(cy - prev.cy) / zoom });
             }
@@ -735,7 +952,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
         }
         if (!interactiveRef.current) return;
         const wp = mapWorldPoint(sceneRef.current.viewport, lp.x, lp.y);
-        const target = hitMapTarget(sceneRef.current, wp.x, wp.y);
+        const target = hitMapTarget(sceneRef.current, wp.x, wp.y, sizeRef.current);
         if (pressRef.current && Math.hypot(lp.x - pressRef.current.x, lp.y - pressRef.current.y) > 6) clearHold();
         emitRef.current(mapPointerEvent, pointerPayload('move', target, wp.x, wp.y, e));
     };
@@ -752,7 +969,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
         }
         if (!interactiveRef.current) { endGesture(); return; }
         const wp = mapWorldPoint(sceneRef.current.viewport, lp.x, lp.y);
-        const target = hitMapTarget(sceneRef.current, wp.x, wp.y);
+        const target = hitMapTarget(sceneRef.current, wp.x, wp.y, sizeRef.current);
         emitRef.current(mapPointerEvent, pointerPayload('up', target, wp.x, wp.y, e));
 
         const press = pressRef.current;
@@ -789,7 +1006,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
         e.preventDefault();
         const wp = worldAt(e.clientX, e.clientY);
         if (!wp) return;
-        const target = hitMapTarget(sceneRef.current, wp.x, wp.y);
+        const target = hitMapTarget(sceneRef.current, wp.x, wp.y, sizeRef.current);
         emitRef.current(mapPointerEvent, {
             phase: 'context', target, x: wp.x, y: wp.y,
             shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey, touch: false,
