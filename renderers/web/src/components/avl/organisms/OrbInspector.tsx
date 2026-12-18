@@ -68,7 +68,7 @@ function effectSummary(type: string): string {
   return type;
 }
 
-function findEntity(schema: OrbitalSchema, orbitalName: string): { name: string; persistence: string; fields: Array<{ name: string; type: FieldType; required?: boolean }> } | null {
+function findEntity(schema: OrbitalSchema, orbitalName: string): { name: string; persistence?: string; fields: Array<{ name: string; type: FieldType; required?: boolean }> } | null {
   const orbital = (schema.orbitals ?? []).find((o: OrbitalDefinition) => o.name === orbitalName);
   if (!orbital || typeof orbital.entity === 'string') return null;
   const e = orbital.entity as Entity | EntityCall;
@@ -77,7 +77,7 @@ function findEntity(schema: OrbitalSchema, orbitalName: string): { name: string;
     type: f.type,
     required: f.required,
   }));
-  return { name: e.name ?? orbitalName, persistence: e.persistence ?? 'runtime', fields };
+  return { name: e.name ?? orbitalName, persistence: e.persistence, fields };
 }
 
 function findTraits(schema: OrbitalSchema, orbitalName: string): Array<{ name: string; stateCount: number }> {

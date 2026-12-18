@@ -391,22 +391,21 @@ function getStateMachine(trait: Trait): { states: State[]; transitions: Transiti
   };
 }
 
-function getEntityInfo(orbital: OrbitalDefinition): { name: string; persistence: string; fieldCount: number } {
+function getEntityInfo(orbital: OrbitalDefinition): { name: string; persistence?: string; fieldCount: number } {
   const entity = orbital.entity;
   if (typeof entity === 'string') {
-    return { name: entity, persistence: 'runtime', fieldCount: 0 };
+    return { name: entity, fieldCount: 0 };
   }
   const e = entity as Entity | EntityCall;
   const fields = e.fields ?? [];
   return {
     name: e.name ?? orbital.name,
-    persistence: e.persistence ?? 'runtime',
+    persistence: e.persistence,
     fieldCount: fields.length,
   };
 }
 
 function getPages(orbital: OrbitalDefinition): string[] {
-  if (!orbital.pages) return [];
   return orbital.pages.map(p => {
     if (typeof p === 'string') return `/${p.toLowerCase()}`;
     if ('ref' in p) return p.path ?? `/${p.ref}`.toLowerCase();

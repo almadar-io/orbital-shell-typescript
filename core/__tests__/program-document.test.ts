@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readProgramDocument } from '../src/types/program-document';
+import { readProgramDocument, readValidatedProgram } from '../src/types/program-document';
 
 describe('readProgramDocument (twin of base def_refs)', () => {
   it('reads a part written once and referred to after as the one object every holder holds', () => {
@@ -29,5 +29,40 @@ describe('readProgramDocument (twin of base def_refs)', () => {
   it('refuses a reference read before its part and a $def that carries more than value', () => {
     expect(() => readProgramDocument('{"b":{"$def":7}}')).toThrow('never written before this reference');
     expect(() => readProgramDocument('{"a":{"$def":1,"value":1,"extra":2}}')).toThrow('not `value` alone');
+  });
+});
+
+describe('readValidatedProgram', () => {
+  it('keeps every key and shares $def holders by reference', () => {
+    const text = JSON.stringify({
+      name: 'p',
+      orbitals: [{
+        name: 'O',
+        entity: { name: 'E', fields: [{ name: 'f', type: 'string', unique: true, update: { allow: 'owner' } }] },
+        traits: [{ name: 'T', droppedListens: ['X'], shared: { $def: 1, value: { k: 1 } }, again: { $def: 1 } }],
+        pages: [{ name: 'P', path: '/', protocol: { name: 'wire' } }],
+      }],
+    });
+    const program = JSON.parse(JSON.stringify(readValidatedProgram(text)));
+    expect(program).toEqual({
+      name: 'p',
+      orbitals: [{
+        name: 'O',
+        entity: { name: 'E', fields: [{ name: 'f', type: 'string', unique: true, update: { allow: 'owner' } }] },
+        traits: [{ name: 'T', droppedListens: ['X'], shared: { k: 1 }, again: { k: 1 } }],
+        pages: [{ name: 'P', path: '/', protocol: { name: 'wire' } }],
+      }],
+    });
+    const read = readProgramDocument(text);
+    if (read === null || typeof read !== 'object' || Array.isArray(read)) throw new Error('a record');
+    const orbitals = read.orbitals;
+    if (!Array.isArray(orbitals)) throw new Error('a list');
+    const first = orbitals[0];
+    if (first === null || typeof first !== 'object' || Array.isArray(first) || !Array.isArray(first.traits)) throw new Error('an orbital');
+    const trait = first.traits[0];
+    if (trait === null || typeof trait !== 'object' || Array.isArray(trait)) throw new Error('a trait');
+    expect(trait.again).toBe(trait.shared);
+    const typed = readValidatedProgram(text);
+    expect(typed.orbitals[0]).toBeDefined();
   });
 });

@@ -1401,7 +1401,7 @@ export type { PatternNode, PatternValue } from "../render-ui-edit.js";
 export * from "./a11y.js";
 
 // A program document read with its `$def` parts resolved (twin of base def_refs)
-export { readProgramDocument } from "./program-document.js";
+export { readProgramDocument, readValidatedProgram } from "./program-document.js";
 
 export {
   SKELETON_VARIANTS,

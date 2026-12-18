@@ -295,6 +295,26 @@ describe.skipIf(!hasOrb)('program host (real orb)', () => {
     expect(out).toEqual({ ok: false, error: 'program/validate: unsupported option "workspace"' });
   });
 
+  it('a program argument orb validate refuses is refused as a validation failure', async () => {
+    const cwd = project();
+    const program = { ...(await programRead(VALID, { cwd, orbBin: ORB })), name: 'Broken' };
+    const broken = { ...program, orbitals: program.orbitals.map((o) => ({ ...o, pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Missing' }] }] })) };
+    const out = await runProgramEffect('program/print', [arg(broken)], { cwd, orbBin: ORB });
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.error).toContain('program/print: not a program');
+  });
+
+  it('control: a valid program argument reaches the op unchanged, keeping a field update policy', async () => {
+    const cwd = project();
+    const program = await programRead(
+      VALID.replace('id : string!', 'id : string!\n    note : string @update server "set by the greeting flow" = ""'),
+      { cwd, orbBin: ORB },
+    );
+    const out = await runProgramEffect('program/print', [arg(program)], { cwd, orbBin: ORB });
+    expect(out.ok).toBe(true);
+    if (out.ok) expect(JSON.stringify(out.result)).toContain('@update server \\"set by the greeting flow\\"');
+  });
+
   const PROVE_PROGRAM = (guarded: boolean) => ({
     name: 'ShopApp', version: '1.0.0',
     orbitals: [{

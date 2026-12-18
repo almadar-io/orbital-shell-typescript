@@ -904,7 +904,7 @@ export function applyParamsToOrb(
     });
   }
 
-  if (built.pages && params.pagePath !== undefined) {
+  if (params.pagePath !== undefined) {
     built.pages = built.pages.map((p, idx) => {
       if (!isPageRefObject(p) || idx !== 0) return p;
       return { ...p, path: params.pagePath } as PageRefObject;

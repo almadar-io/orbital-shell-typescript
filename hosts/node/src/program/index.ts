@@ -36,7 +36,7 @@ import {
   ProgramInspectionSchema,
   CatalogScopeSchema,
   TraitValueSchema,
-  parseProgram,
+  readValidatedProgram,
   TraitDescriptionSchema,
   BehaviorDescriptionSchema,
   DescribeTargetSchema,
@@ -108,16 +108,15 @@ interface SafeParser<T> {
   safeParse(value: ReturnType<typeof JSON.parse>): { success: true; data: T } | { success: false; error: { message: string } };
 }
 
-/** Core's `parseProgram` (IR, with orbital values standing for their import orbitals) as a {@link SafeParser}. */
-const ProgramParser: SafeParser<OrbitalSchema> = {
-  safeParse(value) {
-    try {
-      return { success: true, data: parseProgram(value) };
-    } catch (error) {
-      return { success: false, error: { message: error instanceof Error ? error.message : String(error) } };
-    }
-  },
-};
+/** A program orb printed: read as orb wrote it, with no rewrite. */
+function parseProgramOutput(run: OrbRun, what: string): OrbitalSchema {
+  if (run.code !== 0) throw new Error(`${what}: orb exited ${run.code}: ${run.stderr.trim()}`);
+  try {
+    return readValidatedProgram(run.stdout);
+  } catch (error) {
+    throw new Error(`${what}: unexpected orb output: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
 
 function parseJson<T>(schema: SafeParser<T>, run: OrbRun, what: string): T {
   if (run.code !== 0) throw new Error(`${what}: orb exited ${run.code}: ${run.stderr.trim()}`);
@@ -191,13 +190,13 @@ function booleanOptions<K extends string>(op: string, raw: JsonValue | undefined
 /** `behavior/source`: the behavior a value belongs to, as a program (`.orb` IR). */
 export async function behaviorSource(value: Pick<TraitValue, 'behavior'>, opts: ProgramHostOptions): Promise<OrbitalSchema> {
   const run = await runOrb(['behaviors', 'source', '--json', value.behavior], opts);
-  return parseJson(ProgramParser, run, 'behavior/source');
+  return parseProgramOutput(run, 'behavior/source');
 }
 
 /** `program/read`: `.lolo` text → a program (`.orb` IR). */
 export function programRead(text: string, opts: ProgramHostOptions): Promise<OrbitalSchema> {
   return withTempFile('program.lolo', text, async (path) =>
-    parseJson(ProgramParser, await runOrb(['emit', 'orb', path], opts), 'program/read'),
+    parseProgramOutput(await runOrb(['emit', 'orb', path], opts), 'program/read'),
   );
 }
 
@@ -210,11 +209,9 @@ async function programReadOutcome(text: string, opts: ProgramHostOptions): Promi
   return withTempFile('program.lolo', text, async (path) => {
     const run = await runOrb(['emit', 'orb', path], opts);
     if (run.code !== 0) return fail(`program/read: orb exited ${run.code}: ${run.stderr.trim()}`);
-    const parsed = ProgramParser.safeParse(JSON.parse(run.stdout));
-    if (parsed.success) return { ok: true, result: parsed.data };
     const report = decodeJson(decodeValidationJsonOutput, await runOrb(['validate', '--json', '--deny-warnings', path], opts), 'program/read');
-    const issues = [...(report.errors ?? []), ...(report.warnings ?? [])].map(issueOf);
-    if (issues.length === 0) return fail(`program/read: not a program: ${parsed.error.message}`);
+    const issues = (report.errors ?? []).map(issueOf);
+    if (issues.length === 0) return { ok: true, result: readValidatedProgram(run.stdout) };
     return { ok: false, error: `program/read: ${issues.length} validation issue(s): ${issues.map((e) => e.message).join('; ')}`, errors: issues };
   });
 }
@@ -365,8 +362,7 @@ export async function programEval(program: OrbitalSchema, opts: ProgramEvalOptio
     const issues = [...run.errors, ...run.warnings];
     if (!run.valid || issues.length > 0) return { ok: false, errors: issues };
     const content = readFileSync(stamped, 'utf-8');
-    const written = ProgramParser.safeParse(JSON.parse(content));
-    if (!written.success) throw new Error(`program/eval: stamped program does not parse: ${written.error.message}`);
+    const written = readValidatedProgram(content);
     let behavior: string;
     if (opts.workspace !== undefined) {
       const host = installedWorkspaceHost();
@@ -388,7 +384,7 @@ export async function programEval(program: OrbitalSchema, opts: ProgramEvalOptio
       writeFileSync(join(target, `${program.name}.orb`), content);
       behavior = `./orbitals/${program.name}`;
     }
-    const traits = written.data.orbitals.flatMap((orbital) =>
+    const traits = written.orbitals.flatMap((orbital) =>
       orbital.traits.flatMap((t) => (typeof t === 'object' && 'name' in t && typeof t.name === 'string' ? [{ behavior, trait: t.name }] : [])),
     );
     return { ok: true, result: { behavior, traits, value: { behavior } } };
@@ -431,7 +427,7 @@ export async function programCompose(
       ...(options.layout !== undefined ? ['--layout', options.layout] : []),
       ...(options.theme !== undefined ? ['--theme', options.theme] : []),
     ];
-    return parseJson(ProgramParser, await runOrb(['compose', ...flags, ...files], opts), 'program/compose');
+    return parseProgramOutput(await runOrb(['compose', ...flags, ...files], opts), 'program/compose');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -454,7 +450,7 @@ async function behaviorFile(behavior: string, opts: ProgramHostOptions): Promise
 
 /** A program file resolved by `orb` (every import flattened, every composed trait inlined): what a host registers. */
 export async function programResolve(path: string, opts: ProgramHostOptions): Promise<OrbitalSchema> {
-  return parseJson(ProgramParser, await runOrb(['resolve', path], opts), 'program/resolve');
+  return parseProgramOutput(await runOrb(['resolve', path], opts), 'program/resolve');
 }
 
 /** An unresolved program resolved by `orb` from the project root `opts.cwd`, so its relative imports resolve there. */
@@ -466,7 +462,7 @@ export function programResolveSchema(program: OrbitalSchema, opts: ProgramHostOp
 export async function behaviorResolve(value: Pick<TraitValue, 'behavior'>, opts: ProgramHostOptions): Promise<OrbitalSchema | { error: string }> {
   const file = await behaviorFile(value.behavior, opts);
   if (typeof file !== 'string') return file;
-  return parseJson(ProgramParser, await runOrb(['resolve', file], opts), 'behavior/resolve');
+  return parseProgramOutput(await runOrb(['resolve', file], opts), 'behavior/resolve');
 }
 
 /** Each installed behavior by name: its package's tier and prefix, and the UI pattern it is the factory of (the index `orb` derives, with no vectors read). */
@@ -564,9 +560,28 @@ function issuesOf(error: z.ZodError): string {
   return error.issues.map((i) => (i.path.length > 0 ? `${i.path.map(String).join('.')}: ${i.message}` : i.message)).join('; ');
 }
 
-function programArg(op: string, value: EffectArg): OrbitalSchema | string {
-  const parsed = ProgramParser.safeParse(value);
-  return parsed.success ? parsed.data : `${op}: not a program: ${parsed.error.message}`;
+/** A program argument for an op that validates it itself (`program/validate`, `program/eval`): read as it came, then `orb validate` reports on it. */
+function programArgToValidate(op: string, value: EffectArg): OrbitalSchema | string {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${op}: not a program: expected an object`;
+  return readValidatedProgram(JSON.stringify(value));
+}
+
+/** A program argument is the one untrusted input: `orb validate` refuses it, or it is read as it came. */
+async function programArg(op: string, value: EffectArg, opts: ProgramHostOptions): Promise<OrbitalSchema | string> {
+  const text = JSON.stringify(value);
+  const dir = mkdtempSync(join(tmpdir(), 'almadar-arg-'));
+  try {
+    const input = join(dir, 'program.orb');
+    writeFileSync(input, text);
+    const run = await runOrb(['validate', '--json', input], opts);
+    if (run.stdout.trim() === '') return `${op}: not a program: orb exited ${run.code}: ${run.stderr.trim()}`;
+    const report = decodeValidationJsonOutput(JSON.parse(run.stdout));
+    const errors = (report.errors ?? []).map(issueOf);
+    if (!report.valid || errors.length > 0) return `${op}: not a program: ${errors.map((e) => e.message).join('; ')}`;
+    return readValidatedProgram(text);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -611,7 +626,7 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
         return 'error' in resolved ? fail(`${op}: ${resolved.error}`) : { ok: true, result: resolved };
       }
       case 'program/step': {
-        const program = programArg(op, args[0]);
+        const program = await programArg(op, args[0], opts);
         if (typeof program === 'string') return fail(program);
         const requests = z.array(StepRequestSchema).safeParse(args[1]);
         if (!requests.success) return fail(`${op}: ${issuesOf(requests.error)}`);
@@ -622,7 +637,7 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
         return 'error' in played ? fail(`${op}: ${played.error}`) : { ok: true, result: played };
       }
       case 'behavior/dependencies': {
-        const program = programArg(op, args[0]);
+        const program = await programArg(op, args[0], opts);
         return typeof program === 'string' ? fail(program) : { ok: true, result: await behaviorDependencies(program, opts) };
       }
       case 'program/read': {
@@ -632,14 +647,14 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
         return programReadOutcome(args[0], opts);
       }
       case 'program/print': {
-        const program = programArg(op, args[0]);
+        const program = await programArg(op, args[0], opts);
         return typeof program === 'string' ? fail(program) : { ok: true, result: await programPrint(program, opts) };
       }
       case 'program/compose': {
         if (!Array.isArray(args[0])) return fail('program/compose: expected a list of programs');
         const programs: OrbitalSchema[] = [];
         for (const raw of args[0]) {
-          const program = programArg(op, raw);
+          const program = await programArg(op, raw, opts);
           if (typeof program === 'string') return fail(program);
           programs.push(program);
         }
@@ -664,14 +679,14 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
         return { ok: true, result: await programCompose(programs, { appName, ...(layout !== undefined ? { layout } : {}), ...(theme !== undefined ? { theme } : {}) }, opts) };
       }
       case 'program/validate': {
-        const program = programArg(op, args[0]);
+        const program = programArgToValidate(op, args[0]);
         if (typeof program === 'string') return fail(program);
         const options = args[1] ?? {};
         if (options === null || typeof options !== 'object' || Array.isArray(options)) return fail('program/validate: options must be an object');
         let prior: OrbitalSchema | undefined;
         for (const [key, value] of Object.entries(options)) {
           if (key === 'prior') {
-            const p = programArg('program/validate prior', value);
+            const p = programArgToValidate('program/validate prior', value);
             if (typeof p === 'string') return fail(p);
             prior = p;
           } else return fail(`program/validate: unsupported option "${key}"`);
@@ -687,7 +702,7 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
           if (typeof path !== 'string' || !isAbsolute(path)) return fail('program/prove: path must be an absolute path');
           return { ok: true, result: await programProve({ path }, opts) };
         }
-        const program = programArg(op, args[0]);
+        const program = await programArg(op, args[0], opts);
         if (typeof program === 'string') return fail(program);
         return { ok: true, result: await programProve({ program }, opts) };
       }
@@ -703,12 +718,12 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
           if (typeof path !== 'string' || !isAbsolute(path)) return fail('program/os-grants: path must be an absolute path');
           return { ok: true, result: await programOsGrants({ path }, { ...opts, ...pass }) };
         }
-        const program = programArg(op, args[0]);
+        const program = await programArg(op, args[0], opts);
         if (typeof program === 'string') return fail(program);
         return { ok: true, result: await programOsGrants({ program }, { ...opts, ...pass }) };
       }
       case 'program/eval': {
-        const program = programArg(op, args[0]);
+        const program = programArgToValidate(op, args[0]);
         if (typeof program === 'string') return fail(program);
         const options = args[1] ?? {};
         if (options === null || typeof options !== 'object' || Array.isArray(options)) return fail('program/eval: options must be an object');
@@ -720,7 +735,7 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
             workspace = value;
           }
           else if (key === 'prior') {
-            const p = programArg('program/eval prior', value);
+            const p = programArgToValidate('program/eval prior', value);
             if (typeof p === 'string') return fail(p);
             prior = p;
           } else return fail(`program/eval: unsupported option "${key}"`);

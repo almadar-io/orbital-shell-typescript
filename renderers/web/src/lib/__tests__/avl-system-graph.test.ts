@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { OrbitalSchema, Trait, TraitEventListener } from '@almadar/core';
-import { schemaToSystemGraph, SYSTEM_CHIP } from '../avl-preview-converter';
+import { schemaToOverviewGraph, schemaToSystemGraph, SYSTEM_CHIP } from '../avl-preview-converter';
 
 const trait = (name: string, emits: string[], listens: TraitEventListener[] = []): Trait => ({
   name,
@@ -67,4 +67,16 @@ describe('schemaToSystemGraph — the whole app as a system map', () => {
     expect(s.nodes.map((n) => n.id)).toEqual(['__band_standalone', 'Solo']);
     expect(s.edges).toEqual([]);
   });
+});
+
+describe('schemaToOverviewGraph reads the declared persistence', () => {
+  const nodeFor = (persistence?: 'persistent' | 'runtime') =>
+    schemaToOverviewGraph({
+      name: 'App',
+      orbitals: [{ name: 'Notes', entity: { name: 'Note', ...(persistence ? { persistence } : {}), fields: [{ name: 'id', type: 'string' as const }] }, pages: [], traits: [] }],
+    }).nodes[0].data.persistence;
+
+  it('persistent is carried as written', () => expect(nodeFor('persistent')).toBe('persistent'));
+  it('runtime is carried as written', () => expect(nodeFor('runtime')).toBe('runtime'));
+  it('control: absent stays absent', () => expect(nodeFor()).toBeUndefined());
 });

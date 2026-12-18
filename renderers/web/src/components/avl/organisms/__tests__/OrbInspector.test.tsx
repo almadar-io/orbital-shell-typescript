@@ -714,3 +714,25 @@ describe('OrbInspector Settings — the behavior an element belongs to', () => {
     expect(changed).toHaveBeenCalledWith({ orbitalName: 'TaskBoard', traitName: 'TaskList', key: 'showSearch', valueJson: 'true' });
   });
 });
+
+describe('OrbInspector entity persistence', () => {
+  const withPersistence = (persistence?: 'persistent' | 'runtime'): OrbitalSchema => ({
+    ...schema,
+    orbitals: schema.orbitals.map((o) => ({
+      ...o,
+      entity: { name: 'Task', ...(persistence ? { persistence } : {}), fields: [{ name: 'title', type: 'string' as const, required: true }] },
+    })),
+  });
+
+  it('shows the declared persistent value', () => {
+    renderWithSelection(<OrbInspector node={overviewNode} schema={withPersistence('persistent')} userType="architect" onClose={() => {}} />);
+    expect(screen.getByText('persistent')).toBeInTheDocument();
+    expect(screen.queryByText('runtime')).toBeNull();
+  });
+
+  it('control: an undeclared persistence shows neither value', () => {
+    renderWithSelection(<OrbInspector node={overviewNode} schema={withPersistence()} userType="architect" onClose={() => {}} />);
+    expect(screen.queryByText('runtime')).toBeNull();
+    expect(screen.queryByText('persistent')).toBeNull();
+  });
+});

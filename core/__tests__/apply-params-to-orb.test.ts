@@ -128,6 +128,13 @@ describe('applyParamsToOrb — entity rename keeps the collection', () => {
     expect(built.entity).toMatchObject({ collection: 'products' });
   });
 
+  it('the written persistence is carried as declared', async () => {
+    const { applyParamsToOrb } = await import('../src/factory-runtime/apply-params-to-orb.js');
+    const built = applyParamsToOrb(orb, 'ProductOrbital', manifest, {});
+    expect(built.entity).toMatchObject({ persistence: 'persistent' });
+    expect(built.pages).toEqual([]);
+  });
+
   it('control: an explicit collection param still moves it', async () => {
     const { applyParamsToOrb } = await import('../src/factory-runtime/apply-params-to-orb.js');
     const built = applyParamsToOrb(orb, 'ProductOrbital', manifest, { entityName: 'Merchandise', collection: 'merchandise' });

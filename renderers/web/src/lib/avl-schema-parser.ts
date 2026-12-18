@@ -47,7 +47,7 @@ export interface ApplicationOrbitalData {
   name: string;
   entityName: string;
   fieldCount: number;
-  persistence: EntityPersistence;
+  persistence?: EntityPersistence;
   traitNames: string[];
   pageNames: string[];
   position: { x: number; y: number };
@@ -99,7 +99,7 @@ export interface OrbitalLevelData {
   entity: {
     name: string;
     fields: FieldInfo[];
-    persistence: EntityPersistence;
+    persistence?: EntityPersistence;
   };
   traits: OrbitalTraitInfo[];
   pages: OrbitalPageInfo[];
@@ -155,24 +155,24 @@ export interface TransitionLevelData {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function getEntity(orbital: OrbitalDefinition): { name: string; fields: EntityField[]; persistence: EntityPersistence } {
+function getEntity(orbital: OrbitalDefinition): { name: string; fields: EntityField[]; persistence?: EntityPersistence } {
   const entity = orbital.entity;
   if (typeof entity === 'string') {
-    return { name: entity, fields: [], persistence: 'runtime' };
+    return { name: entity, fields: [] };
   }
   if ('extends' in entity) {
     const ec = entity as EntityCall;
     return {
       name: ec.name ?? orbital.name,
       fields: ec.fields ?? [],
-      persistence: ec.persistence ?? 'runtime',
+      persistence: ec.persistence,
     };
   }
   const e = entity as Entity;
   return {
     name: e.name,
     fields: e.fields ?? [],
-    persistence: e.persistence ?? 'runtime',
+    persistence: e.persistence,
   };
 }
 
@@ -186,7 +186,6 @@ function getTraits(orbital: OrbitalDefinition): Trait[] {
 }
 
 function getPages(orbital: OrbitalDefinition): OrbitalPage[] {
-  if (!orbital.pages) return [];
   return orbital.pages.map(p => {
     if (typeof p === 'string') return { name: p, path: `/${p.toLowerCase()}` } as OrbitalPage;
     if ('ref' in p && !('path' in p)) return { name: p.ref, path: `/${p.ref.toLowerCase()}` } as OrbitalPage;
