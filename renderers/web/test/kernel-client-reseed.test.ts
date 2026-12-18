@@ -45,6 +45,7 @@ function heldKernel() {
     setHopEffects: () => undefined,
     setTraceOn: () => undefined,
     takeTrace: () => '[]',
+    setObservesTransitions: () => undefined,
     setTraceCost: () => undefined,
     setTraceSteps: () => undefined,
     takeTraceViews: () => '[]',

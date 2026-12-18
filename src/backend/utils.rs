@@ -172,7 +172,7 @@ mod tests {
     fn object_keys_quote_when_not_identifier_safe() {
         // render-tree props like data-theme reach config defaults verbatim;
         // a bare hyphenated key is a syntax error in type AND object literals
-        let mut obj: orbital_core_base::ir::OirObject = orbital_core_base::ir::OirObject::new();
+        let mut obj: orbital_core_base::ir::OirObject = orbital_core_base::ir::OirObject::default();
         obj.insert(
             "data-theme".to_string(),
             OirValue::String("@currentTheme".to_string()),

@@ -45,6 +45,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
     setHopEffects: () => undefined,
     setTraceOn: () => undefined,
     takeTrace: () => '[]',
+    setObservesTransitions: () => undefined,
     setTraceCost: () => undefined,
     setTraceSteps: () => undefined,
     takeTraceViews: () => '[]',
@@ -80,5 +81,27 @@ describe('a dispatch whose server leg settles past its folds', () => {
     expect(onServer).toHaveBeenCalledTimes(2);
     expect(onServer).toHaveBeenLastCalledWith(refetch.clientEffectsByTrait);
     expect(outcome.serverPainted).toBe(true);
+  });
+});
+
+describe('declaring transition observation at boot', () => {
+  const declared = async (observer?: () => void): Promise<boolean[]> => {
+    const setObservesTransitions = vi.fn();
+    const kernel = { ...fakeKernel([{ kind: 'done', input: 1, responses: [render('T')], rejections: [] }]), setObservesTransitions };
+    const client = createKernelClient({
+      instance: Promise.resolve(kernel),
+      store: createMemoryCircuitStore([]),
+      traitIndex: NO_CIRCUIT,
+      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      clientId: 'test',
+      ...(observer !== undefined ? { observer } : {}),
+    });
+    await client.dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
+    return setObservesTransitions.mock.calls.map(([on]) => on);
+  };
+
+  it('declares observing exactly when an observer is passed', async () => {
+    expect(await declared(() => undefined)).toEqual([true]);
+    expect(await declared()).toEqual([false]);
   });
 });

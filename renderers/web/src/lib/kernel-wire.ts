@@ -54,6 +54,7 @@ export interface KernelInstance {
   /** The trace items recorded since the last take, in dispatch order: a JSON array. */
   takeTrace(): string;
   /** Measure each recorded dispatch while on (EXEC-COST-1). */
+  setObservesTransitions(on: boolean): void;
   setTraceCost(on: boolean): void;
   /** Record each dispatch's seeds as replay steps while on (EXEC-DIST-14). */
   setTraceSteps(on: boolean): void;

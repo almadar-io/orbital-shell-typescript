@@ -1076,7 +1076,6 @@ export {
 } from "./bus.js";
 export type { EventRequest, EventResponse } from "../generated/kernel-wire.js";
 
-export { dispatchVisitKey, DispatchVisits } from "./visit-key.js";
 export { type DeliveryRecord, type DispatchLog, DeliveryRecordSchema, DispatchLogSchema } from "./bus.js";
 export { guardHolds } from "./guard-holds.js";
 
