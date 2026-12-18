@@ -884,17 +884,17 @@ export type LlmEffect = [`llm/${string}`, ...SExpr[]];
 export type BehaviorReflectionEffect = ['behavior/catalog' | 'behavior/describe' | 'behavior/source' | 'behavior/resolve' | 'behavior/dependencies' | 'behavior/packages', ...SExpr[]];
 
 /**
- * Kernel-owned memory asks (EXEC-METAL-1..4): arenas, blocks, borrows and the atomic cells of shared arenas. The
+ * Kernel-owned memory asks (EXEC-METAL-1..4, EXEC-METAL-8): one `mem/submit` over a command list of arenas, blocks, borrows and the atomic cells of shared arenas. The
  * pure reads of the family (`mem/read`, `mem/read-uint`, `mem/read-int`, `mem/length`, `mem/layout`) are expressions, not effect heads.
- * @example ['mem/arena-new', 'bump', 4096, { emit: { success: 'ARENA_OK', failure: 'FAILED' } }]
+ * @example ['mem/submit', [{ 'arena-new': { kind: 'bump', capacity: 4096 } }], { emit: { success: 'ARENA_OK', failure: 'FAILED' } }]
  */
-export type MemEffect = ['mem/arena-new' | 'mem/arena-drop' | 'mem/alloc' | 'mem/free' | 'mem/borrow' | 'mem/release' | 'mem/write' | 'mem/freeze' | 'mem/atomic-load' | 'mem/atomic-store' | 'mem/atomic-add' | 'mem/atomic-cas', ...SExpr[]];
+export type MemEffect = ['mem/submit', ...SExpr[]];
 
 /**
- * Granted worklist reorders (EXEC-METAL-5), applied after the step's own emits, and a kept guest step (`kernel/commit`, EXEC-METAL-7); the rest of `kernel/` is expressions.
- * @example ['kernel/queue-front', 'TICK']
+ * Granted worklist reorders (EXEC-METAL-5), applied after the step's own emits, and a kept guest step (a `kernel/submit` commit, EXEC-METAL-7/8); the rest of `kernel/` is expressions.
+ * @example ['kernel/submit', 'self', [{ 'queue-front': 'TICK' }]]
  */
-export type KernelEffect = ['kernel/queue-front' | 'kernel/queue-back' | 'kernel/commit', ...SExpr[]];
+export type KernelEffect = ['kernel/submit', ...SExpr[]];
 
 /**
  * A granted C call through the native host (EXEC-METAL-6).
@@ -1051,8 +1051,7 @@ export const EFFECT_OPERATORS = [
   'workspace/write-schema', 'workspace/write-plan', 'workspace/archive-orbital', 'behavior/catalog',
   'behavior/describe', 'behavior/source', 'behavior/resolve', 'behavior/dependencies', 'behavior/packages', 'program/read', 'program/print', 'program/eval', 'program/validate', 'program/prove', 'program/os-grants', 'program/compose', 'program/step',
   'program/inputs', 'program/dispatch', 'program/open', 'program/navigate', 'program/lazy', 'program/close', 'program/host-ask', 'program/live', 'program/self', 'program/tick', 'program/resolve-rows', 'persist/read-named', 'store/sample', 'host/ask',
-  'mem/arena-new', 'mem/arena-drop', 'mem/alloc', 'mem/free', 'mem/borrow', 'mem/release', 'mem/write', 'mem/freeze',
-  'mem/atomic-load', 'mem/atomic-store', 'mem/atomic-add', 'mem/atomic-cas', 'kernel/queue-front', 'kernel/queue-back', 'kernel/commit', 'ffi/call',
+  'mem/submit', 'kernel/submit', 'ffi/call',
   'gpu/device-open', 'gpu/device-close', 'gpu/buffer-create', 'gpu/texture-create', 'gpu/sampler-create', 'gpu/query-create', 'gpu/shader-create', 'gpu/pipeline-create', 'gpu/bind-group-create', 'gpu/submit', 'gpu/release',
 ] as const;
 

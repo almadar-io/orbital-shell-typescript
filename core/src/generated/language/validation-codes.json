@@ -1255,6 +1255,11 @@
     "description": "json/stringify is an operand of =, !=, array/unique, array/indexOf or an object/set key; compare or key by value/key instead of serialized text"
   },
   {
+    "code": "ORB_KERNEL_SNAPSHOT_USE_AFTER_DROP",
+    "category": "kernel",
+    "description": "A kernel/submit command names a snapshot after a drop-snapshot of it on some path, or a snapshot is dropped a second time"
+  },
+  {
     "code": "ORB_LINT_FINDING_CODE_UNDECLARED",
     "category": "lint",
     "description": "A lint rule names a finding code that its declared codes record does not carry."
@@ -1373,6 +1378,11 @@
     "code": "ORB_MEM_LEAK",
     "category": "mem",
     "description": "An arena reaches a resting state on some path without being dropped"
+  },
+  {
+    "code": "ORB_MEM_SUBMIT_REF",
+    "category": "mem",
+    "description": "A { ref: N } in a mem/submit command list names an index that is not an earlier command of the list"
   },
   {
     "code": "ORB_MEM_USE_AFTER_FREE",
@@ -1720,6 +1730,11 @@
     "description": "The app's signIn route names a path that is no page of the app"
   },
   {
+    "code": "ORB_P_TRAIT_DROPPED_BY_CLIENT_SPLIT",
+    "category": "orbital",
+    "description": "A page lists a trait of an orbital the client program drops, because an orbital-ref's omit removed every route page and only protocol pages remain"
+  },
+  {
     "code": "ORB_P_TRANSLATION_DUPLICATE_LOCALE",
     "category": "page",
     "description": "A translation group holds more than one page in the same locale"
@@ -2010,11 +2025,6 @@
     "description": "The schema declares no orbitals"
   },
   {
-    "code": "ORB_S_OPEN_READ_IN_ROSTER_PROGRAM",
-    "category": "schema",
-    "description": "An entity declares @read none in a program with an [identity] entity, so every visitor reads its rows; intended-public entities state @read public with a reason"
-  },
-  {
     "code": "ORB_S_OWNER_FIELD_NOT_IDENTITY_TYPED",
     "category": "schema",
     "description": "An access directive compares a field to @user.id but the field is not a relation to the identity entity"
@@ -2023,6 +2033,11 @@
     "code": "ORB_S_ROLE_LITERAL_NOT_MEMBER",
     "category": "schema",
     "description": "A literal compared against an @user field with a closed vocabulary is not a member of that vocabulary, so the branch can never be taken"
+  },
+  {
+    "code": "ORB_S_ROSTER_ARM_DRIFT",
+    "category": "schema",
+    "description": "A policy reads @user.roster other than as the top-level roster arm (= @user.roster false) of an or: every policy states that arm identically"
   },
   {
     "code": "ORB_S_SHARED_WITHOUT_PERSISTENCE_MODE",
@@ -2068,6 +2083,11 @@
     "code": "ORB_TICK_ASYNC_EFFECT",
     "category": "tick",
     "description": "A tick calls a server-async operator, which ticks cannot run"
+  },
+  {
+    "code": "ORB_TICK_BACKGROUND_UNKEYED_PERSISTENT",
+    "category": "tick",
+    "description": "A [background] tick on a persistent entity with no per-row key (no listen per, no stepOwner row) runs once program-wide against no row"
   },
   {
     "code": "ORB_TICK_REQUIRES_RUNTIME",
@@ -2283,6 +2303,11 @@
     "code": "ORB_T_UNRESOLVED_TYPE_PARAM",
     "category": "trait",
     "description": "A declaration uses a type variable that no trait parameter binds"
+  },
+  {
+    "code": "ORB_T_VIEWER_STEP_NONE_WAIVED",
+    "category": "trait",
+    "description": "A viewer step (a trait mounted on a routed page, not reached from a background tick, not stating the stepOwner program) persists or fetches an entity whose operation states `none` with no predicate, which admits nobody but the program (EXEC-FIELD-6), so it is refused on every run"
   },
   {
     "code": "ORB_T_VIEWER_STEP_WRITES_SERVER_FIELD",
