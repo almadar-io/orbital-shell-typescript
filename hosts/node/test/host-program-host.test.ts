@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { isProgramEffect } from '@almadar/shell-runtime';
 import { behaviorCatalog, behaviorDescribe, behaviorResolve, behaviorSource, programCompose, programEval, programPrint, programRead, programValidate, runProgramEffect } from '../src/program/index.js';
-import { BehaviorDescriptionSchema, readValidatedProgram, toPayloadValue, type JsonValue } from '@almadar/core';
+import { BehaviorDescriptionSchema, readValidatedProgram, readValidatedProgramValue, toPayloadValue, type JsonValue } from '@almadar/core';
 import { installWorkspaceHost, installedWorkspaceHost, uninstallWorkspaceHost, workspaceOwnerSegment, type WorkspaceHost } from '../src/program/workspace-host.js';
 
 // The program host runs the real `orb` (no mock of the thing under test). It
@@ -796,7 +796,8 @@ describe.skipIf(!hasOrb)('orbital values + program/compose (real orb)', () => {
     const faq = { name: 'FaqProgram', orbitals: [{ ...ACCORDION, name: 'Faq', entity: 'Question' }] };
     const composed = await runProgramEffect('program/compose', [[faq], { appName: 'Support' }], opts);
     if (!composed.ok) throw new Error(JSON.stringify(composed));
-    const evaluated = await programEval({ ...readValidatedProgram(JSON.stringify(composed.result)), name: 'Support' }, opts);
+    if (typeof composed.result !== 'object') throw new Error('program/compose returned a text result');
+    const evaluated = await programEval({ ...readValidatedProgramValue(arg(composed.result)), name: 'Support' }, opts);
     expect(evaluated.ok, JSON.stringify(evaluated)).toBe(true);
   });
 

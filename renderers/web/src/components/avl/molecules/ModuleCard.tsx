@@ -20,7 +20,7 @@ import { AvlExplain } from './AvlExplain';
 import { Box } from '../../../core';
 import type { AvlAnnotations } from '../../../lib/avl-annotations';
 import { CONNECTION_COLORS } from '../../../lib/avl-theme';
-import { type FieldType, type EntityPersistence, type A11yProps } from '@almadar/core';
+import { type FieldType, type A11yProps } from '@almadar/core';
 import { type AvlNodeData } from '../../../lib/avl-flow-converter';
 
 /**
@@ -92,14 +92,16 @@ const ModuleCardInner: React.FC<ModuleCardProps> = ({ data, annotations, ...rest
       </div>
 
       {/* Entity section */}
-      <div className={`px-3 py-2 border-b border-[var(--color-border)] ${PERSISTENCE_BORDER[persistence] ?? ''}`}>
+      <div className={`px-3 py-2 border-b border-[var(--color-border)] ${persistence !== null ? PERSISTENCE_BORDER[persistence] : ''}`}>
         <div className="flex items-center gap-1.5 mb-1.5">
-          <svg width={18} height={18} viewBox="0 0 20 20">
-            <AvlEntity x={10} y={10} r={8} persistence={persistence as EntityPersistence} />
-          </svg>
+          {persistence !== null && (
+            <svg width={18} height={18} viewBox="0 0 20 20">
+              <AvlEntity x={10} y={10} r={8} persistence={persistence} />
+            </svg>
+          )}
           <span className="text-sm font-semibold text-[var(--color-foreground)]">{entityName}</span>
-          <span className="ml-auto text-xs opacity-50" title={persistence}>
-            {PERSISTENCE_ICON[persistence] ?? ''}
+          <span className="ml-auto text-xs opacity-50" title={persistence ?? undefined}>
+            {persistence !== null ? PERSISTENCE_ICON[persistence] : ''}
           </span>
         </div>
 

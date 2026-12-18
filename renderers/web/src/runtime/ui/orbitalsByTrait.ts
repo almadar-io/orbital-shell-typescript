@@ -39,7 +39,7 @@ export interface OrbitalsByTraitInput {
   orbitals: ReadonlyArray<{
     name: string;
     traits?: ReadonlyArray<OrbitalsByTraitTraitInput>;
-    pages?: ReadonlyArray<string | { path?: string }>;
+    pages: ReadonlyArray<string | { path?: string }>;
   }>;
 }
 
@@ -65,7 +65,7 @@ export function buildOrbitalsByTrait(
       }
       if (traitName) map[traitName] = orb.name;
     }
-    for (const pg of orb.pages ?? []) {
+    for (const pg of orb.pages) {
       const path = typeof pg === 'string' ? pg : isRoutePage(pg) ? pg.path : undefined;
       if (path) pagePathToOrbital[path] = orb.name;
     }

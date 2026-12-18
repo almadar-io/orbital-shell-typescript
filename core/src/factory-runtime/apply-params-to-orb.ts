@@ -50,6 +50,7 @@ import {
   makePageRef,
   makeTraitRef,
 } from '../builders.js';
+import type { ResolvedOrbital, ResolvedOrbitalSchema } from '../types/schema.js';
 import type { OrbitalParamsManifest } from './manifest-types.js';
 import type {
   OrbitalFactoryParams,
@@ -152,9 +153,9 @@ function assertResolvedEntity(
 }
 
 function findOrbitalOrThrow(
-  orb: OrbitalSchema,
+  orb: ResolvedOrbitalSchema,
   orbitalName: string,
-): OrbitalSchema['orbitals'][number] {
+): ResolvedOrbital {
   const orbital = orb.orbitals.find((o) => o.name === orbitalName);
   if (!orbital) {
     throw new Error(
@@ -449,9 +450,8 @@ function rebuildTraits(
 }
 
 function rebuildPages(
-  pages: OrbitalSchema['orbitals'][number]['pages'],
+  pages: ResolvedOrbital['pages'],
 ): NonNullable<OrbitalDefinition['pages']> {
-  if (!pages) return [];
   return pages.map((p): PageInput => {
     if (!isPageRefObject(p)) return p;
     return makePageRef({ ...p } as MakePageRefOpts);
@@ -809,7 +809,7 @@ export function healTraitLedgerRows(schema: OrbitalSchema, at: string): OrbitalS
  * trait/page overrides post-hoc.
  */
 export function applyParamsToOrb(
-  orb: OrbitalSchema,
+  orb: ResolvedOrbitalSchema,
   orbitalName: string,
   _manifest: OrbitalParamsManifest,
   params: OrbitalFactoryParams,

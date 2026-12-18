@@ -13,12 +13,13 @@
  */
 
 import type { OrbitalDefinition, OrbitalSchema } from '../types/index.js';
+import type { ResolvedOrbitalSchema } from '../types/schema.js';
 import type { OrbitalParamsManifest } from './manifest-types.js';
 import type { OrbitalFactoryParams } from './types.js';
 import { applyParamsToOrb } from './apply-params-to-orb.js';
 
 export function applyParamsToWholeOrb(
-  orb: OrbitalSchema,
+  orb: ResolvedOrbitalSchema,
   manifests: readonly OrbitalParamsManifest[],
   params: OrbitalFactoryParams,
 ): OrbitalSchema {

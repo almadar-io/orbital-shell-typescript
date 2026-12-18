@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { overrideDeclaredKnobs, type DeclaredTraitConfig, type OrbitalSchema } from '../src/types/index.js';
+import { overrideDeclaredKnobs, type DeclaredTraitConfig } from '../src/types/index.js';
+import type { ResolvedOrbitalSchema } from '../src/types/schema.js';
 import {
   applyParamsToOrb,
   extractManifest,
@@ -59,12 +60,12 @@ describe('overrideDeclaredKnobs', () => {
 // extractManifest / paramFieldsFor — the config-field gate
 // ----------------------------------------------------------------------------
 
-const orbitalWithConfig: OrbitalSchema = {
+const orbitalWithConfig: ResolvedOrbitalSchema = {
   name: 'fixture',
   orbitals: [
     {
       name: 'PanelOrbital',
-      entity: { name: 'Item', fields: [{ name: 'id', type: 'string' as const, required: true }] },
+      entity: { name: 'Item', persistence: 'persistent', fields: [{ name: 'id', type: 'string' as const, required: true }] },
       traits: [],
       pages: [],
       config: {
@@ -74,12 +75,12 @@ const orbitalWithConfig: OrbitalSchema = {
   ],
 };
 
-const orbitalWithoutConfig: OrbitalSchema = {
+const orbitalWithoutConfig: ResolvedOrbitalSchema = {
   name: 'fixture',
   orbitals: [
     {
       name: 'PanelOrbital',
-      entity: { name: 'Item', fields: [{ name: 'id', type: 'string' as const, required: true }] },
+      entity: { name: 'Item', persistence: 'persistent', fields: [{ name: 'id', type: 'string' as const, required: true }] },
       traits: [],
       pages: [],
     },

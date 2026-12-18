@@ -1,5 +1,6 @@
 import { kernelEvaluator } from './kernel-evaluator.js';
-import { isPageReference, isRoutePage, type OrbitalSchema, type Page } from './types/index.js';
+import { isPageReference, isRoutePage, type Page } from './types/index.js';
+import type { ResolvedOrbitalSchema } from './types/schema.js';
 /**
  * Route resolution — the kernel's one resolver from a concrete path to a declared page
  * pattern (`/appointments/:id`), shared by the UI router, the verifiers and
@@ -37,10 +38,10 @@ export function resolveRoute<T>(
  * else the first inline page of the first orbital that declares one. The runtime's navigation
  * default, runtime-verify's boot probe, the catalog and the behavior-value frame all read it.
  */
-export function defaultPage(schema: OrbitalSchema): { page: Page; orbitalName: string } | null {
+export function defaultPage(schema: ResolvedOrbitalSchema): { page: Page; orbitalName: string } | null {
   let first: { page: Page; orbitalName: string } | null = null;
   for (const orbital of schema.orbitals) {
-    for (const page of orbital.pages ?? []) {
+    for (const page of orbital.pages) {
       if (isPageReference(page) || !isRoutePage(page)) continue;
       if (page.isInitial === true) return { page, orbitalName: orbital.name };
       first ??= { page, orbitalName: orbital.name };
@@ -53,9 +54,9 @@ export function defaultPage(schema: OrbitalSchema): { page: Page; orbitalName: s
  * The page an app shows for a path no page matches: the one the program marks `notFound`, else none.
  * The resolver admits at most one per program.
  */
-export function notFoundPage(schema: OrbitalSchema): { page: Page; orbitalName: string } | null {
+export function notFoundPage(schema: ResolvedOrbitalSchema): { page: Page; orbitalName: string } | null {
   for (const orbital of schema.orbitals) {
-    for (const page of orbital.pages ?? []) {
+    for (const page of orbital.pages) {
       if (isPageReference(page) || !isRoutePage(page)) continue;
       if (page.isNotFound === true) return { page, orbitalName: orbital.name };
     }

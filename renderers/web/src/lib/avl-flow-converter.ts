@@ -22,7 +22,7 @@ import {
 export interface AvlNodeData extends JsonObject {
   orbitalName: string;
   entityName: string;
-  persistence: EntityPersistence;
+  persistence: EntityPersistence | null;
   fields: FieldInfo[];
   traits: OrbitalTraitInfo[];
   pages: OrbitalPageInfo[];
@@ -93,7 +93,7 @@ export function schemaToFlowGraph(schema: OrbitalSchema): {
       data: {
         orbitalName: orb.name,
         entityName: orb.entityName,
-        persistence: orb.persistence,
+        persistence: orb.persistence ?? null,
         fields: orbitalDetail.entity.fields,
         traits: orbitalDetail.traits,
         pages: orbitalDetail.pages,

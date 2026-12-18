@@ -7,7 +7,7 @@
 import { beforeAll, describe, it, expect } from 'vitest';
 import { defaultPage, resolveRoute } from '../index';
 import { installTestKernel } from './kernel-glue';
-import type { OrbitalDefinition, OrbitalSchema } from '../index';
+import type { ResolvedOrbital, ResolvedOrbitalSchema } from '../src/types/schema.js';
 
 const healthcare = ['/patients', '/patients/upload', '/patients/:id', '/appointments/waitlist', '/appointments',
   '/appointments/reminder', '/appointments/:id', '/my-appointments', '/intake', '/prescriptions/refill-requests',
@@ -67,33 +67,33 @@ describe('resolveRoute edges', () => {
 
 describe('defaultPage — the page an app shows when no page matches its route', () => {
   const page = (name: string, path: string) => ({ name, path, traits: [{ ref: `${name}View` }] });
-  const orbital = (name: string, pages: OrbitalDefinition['pages']): OrbitalDefinition => ({ name, entity: { name: `${name}Item`, fields: [] }, traits: [], pages });
+  const orbital = (name: string, pages: ResolvedOrbital['pages']): ResolvedOrbital => ({ name, entity: { name: `${name}Item`, persistence: 'persistent', fields: [] }, traits: [], pages });
 
   it('is the first inline page of the first orbital that declares one', () => {
-    const schema: OrbitalSchema = { name: 'shop', orbitals: [orbital('Shop', [page('Shop', '/shop'), page('Cart', '/cart')]), orbital('Orders', [page('Orders', '/orders')])] };
+    const schema: ResolvedOrbitalSchema = { name: 'shop', orbitals: [orbital('Shop', [page('Shop', '/shop'), page('Cart', '/cart')]), orbital('Orders', [page('Orders', '/orders')])] };
     expect(defaultPage(schema)).toEqual({ page: page('Shop', '/shop'), orbitalName: 'Shop' });
   });
 
   it('skips page references and orbitals without pages', () => {
-    const schema: OrbitalSchema = { name: 'app', orbitals: [orbital('Rules', []), orbital('Shell', ['Other.pages.Home', page('Desk', '/desk')])] };
+    const schema: ResolvedOrbitalSchema = { name: 'app', orbitals: [orbital('Rules', []), orbital('Shell', ['Other.pages.Home', page('Desk', '/desk')])] };
     expect(defaultPage(schema)?.page.name).toBe('Desk');
   });
 
   it('is the page the program declares initial, in any orbital', () => {
     const home = { ...page('Home', '/'), isInitial: true };
-    const schema: OrbitalSchema = { name: 'studio', orbitals: [orbital('Account', [page('Account', '/settings/account')]), orbital('Apps', [home])] };
+    const schema: ResolvedOrbitalSchema = { name: 'studio', orbitals: [orbital('Account', [page('Account', '/settings/account')]), orbital('Apps', [home])] };
     expect(defaultPage(schema)).toEqual({ page: home, orbitalName: 'Apps' });
   });
 
   it('edge: several initial pages, the first in declaration order wins', () => {
     const en = { ...page('HomeEN', '/'), isInitial: true };
     const ar = { ...page('HomeAR', '/ar'), isInitial: true };
-    const schema: OrbitalSchema = { name: 'studio', orbitals: [orbital('Account', [page('Account', '/settings/account')]), orbital('AppsEN', [en]), orbital('AppsAR', [ar])] };
+    const schema: ResolvedOrbitalSchema = { name: 'studio', orbitals: [orbital('Account', [page('Account', '/settings/account')]), orbital('AppsEN', [en]), orbital('AppsAR', [ar])] };
     expect(defaultPage(schema)?.page.name).toBe('HomeEN');
   });
 
   it('control: isInitial false is not a declaration', () => {
-    const schema: OrbitalSchema = { name: 'app', orbitals: [orbital('A', [page('A', '/a')]), orbital('B', [{ ...page('B', '/b'), isInitial: false }])] };
+    const schema: ResolvedOrbitalSchema = { name: 'app', orbitals: [orbital('A', [page('A', '/a')]), orbital('B', [{ ...page('B', '/b'), isInitial: false }])] };
     expect(defaultPage(schema)?.page.name).toBe('A');
   });
 
@@ -103,7 +103,7 @@ describe('defaultPage — the page an app shows when no page matches its route',
 });
 
 describe('defaultPage — protocol pages are not routes', () => {
-  const orbital = (pages: OrbitalDefinition['pages']): OrbitalDefinition => ({ name: 'O', entity: { name: 'Item', fields: [] }, traits: [], pages });
+  const orbital = (pages: ResolvedOrbital['pages']): ResolvedOrbital => ({ name: 'O', entity: { name: 'Item', persistence: 'persistent', fields: [] }, traits: [], pages });
   const api = { name: 'Api', path: '', protocol: 'http', traits: [{ ref: 'Http1' }] };
   const home = { name: 'Home', path: '/', traits: [{ ref: 'HomeView' }] };
 

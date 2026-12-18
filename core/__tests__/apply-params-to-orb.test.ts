@@ -81,7 +81,7 @@ describe('applyParamsToOrb — expects preservation', () => {
       orbitals: [
         {
           name: 'ProductOrbital',
-          entity: { name: 'Product', fields: [{ name: 'id', type: 'string' as const, required: true }] },
+          entity: { name: 'Product', persistence: 'persistent' as const, fields: [{ name: 'id', type: 'string' as const, required: true }] },
           expects,
           traits: [],
           pages: [],
