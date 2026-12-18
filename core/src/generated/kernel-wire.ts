@@ -164,6 +164,10 @@ trail: Array<Crumb>, } | { "kind": "folded", input: number, response: EventRespo
  */
 cause?: FailedCause, item?: FeedFolded, } | { "kind": "nextWake", inMs: number | null, } | { "kind": "openFeed", since?: string, } | { "kind": "closeFeed" } | { "kind": "keepIdentity", identity?: FrameIdentity, } | { "kind": "keepTrails", trails: { [key in string]: Array<TrailEntry> }, } | { "kind": "trail", input: number, trail: Array<Crumb>, } | { "kind": "keepLocale", locale?: string, };
 
+export type ClockGrant = { target: string, kinds: Array<ClockKind>, };
+
+export type ClockKind = "read" | "arm" | "cancel";
+
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
 export type ConnectFailureKind = "unavailable" | "unsigned" | "denied" | "invalid_grant" | "invalid_client" | "transport" | "malformed" | "refused";
@@ -616,7 +620,7 @@ export type OsGrantFindingCode = "missing" | "unused" | "entry-invalid" | "targe
 
 export type OsGrantVia = "config" | "config-unresolvable" | "computed-path";
 
-export type OsGrants = { fs?: Array<FsGrant>, exec?: Array<string>, net?: Array<NetGrant>, env?: Array<string>, stdio?: Array<StdioKind>, sys?: Array<SysKind>, desktop?: Array<DesktopKind>, dev?: Array<DevGrant>, mem?: Array<MemGrant>, kernel?: Array<KernelGrant>, ffi?: Array<FfiGrant>, gpu?: Array<GpuGrant>, 
+export type OsGrants = { fs?: Array<FsGrant>, exec?: Array<string>, net?: Array<NetGrant>, env?: Array<string>, stdio?: Array<StdioKind>, sys?: Array<SysKind>, desktop?: Array<DesktopKind>, dev?: Array<DevGrant>, mem?: Array<MemGrant>, kernel?: Array<KernelGrant>, ffi?: Array<FfiGrant>, gpu?: Array<GpuGrant>, proc?: Array<ProcGrant>, sched?: Array<SchedGrant>, clock?: Array<ClockGrant>, 
 /**
  * `credentials: [admin]`: the raw credential-store operators, closed unless declared.
  */
@@ -628,7 +632,7 @@ kv?: { [key in string]: Array<KvMode> }, anchored?: AnchoredGrants, };
 
 export type OsGrantsReport = { findings: Array<OsGrantFinding>, };
 
-export type OsOp = "os/read-file" | "os/write-file" | "os/append-file" | "os/open" | "os/close" | "os/read" | "os/write" | "os/seek" | "os/truncate" | "os/fsync" | "os/copy" | "os/rename" | "os/remove" | "os/link" | "os/symlink" | "os/readlink" | "os/watch-files" | "os/mkdir" | "os/rmdir" | "os/list-dir" | "os/glob" | "os/mktemp" | "os/realpath" | "os/cwd" | "os/chdir" | "os/stat" | "os/lstat" | "os/access" | "os/exists" | "os/chmod" | "os/chown" | "os/utimes" | "os/spawn" | "os/wait" | "os/kill" | "os/pid" | "os/ppid" | "os/current-exe" | "os/watch-process" | "os/watch-signal" | "os/getenv" | "os/setenv" | "os/unsetenv" | "os/environ" | "os/watch-env" | "os/stdin-read" | "os/stdout-write" | "os/stderr-write" | "os/isatty" | "os/tty-size" | "os/tcp-connect" | "os/tcp-listen" | "os/tls-upgrade" | "os/send" | "os/recv" | "os/udp-bind" | "os/sendto" | "os/recvfrom" | "os/dns-resolve" | "os/shutdown" | "os/watch-port" | "os/fetch" | "os/clock-monotonic" | "os/uid" | "os/gid" | "os/username" | "os/group-of" | "os/watch-cron" | "os/cpu-usage" | "os/memory-info" | "os/process-list" | "os/uptime" | "os/load-avg" | "os/hostname" | "os/uname" | "os/disk-usage" | "os/mounts" | "os/disk-io" | "os/network-interfaces" | "os/network-stats" | "os/network-connected" | "os/default-gateway" | "os/battery-status" | "os/ac-power" | "os/thermal-zones" | "os/notify" | "os/speak" | "os/brightness-get" | "os/brightness-set" | "os/volume-get" | "os/volume-set" | "os/volume-mute" | "os/suspend" | "os/hibernate" | "os/mmio-read" | "os/mmio-write" | "os/irq-wait" | "os/irq-ack" | "kv/get" | "kv/put" | "kv/delete" | "kv/scan" | "kv/batch" | "mem/submit" | "audio/decode" | "kernel/submit" | "ffi/call" | "gpu/device-open" | "gpu/device-close" | "gpu/buffer-create" | "gpu/texture-create" | "gpu/sampler-create" | "gpu/query-create" | "gpu/shader-create" | "gpu/pipeline-create" | "gpu/bind-group-create" | "gpu/submit" | "gpu/release";
+export type OsOp = "os/read-file" | "os/write-file" | "os/append-file" | "os/open" | "os/close" | "os/read" | "os/write" | "os/seek" | "os/truncate" | "os/fsync" | "os/copy" | "os/rename" | "os/remove" | "os/link" | "os/symlink" | "os/readlink" | "os/watch-files" | "os/mkdir" | "os/rmdir" | "os/list-dir" | "os/glob" | "os/mktemp" | "os/realpath" | "os/cwd" | "os/chdir" | "os/stat" | "os/lstat" | "os/access" | "os/exists" | "os/chmod" | "os/chown" | "os/utimes" | "os/spawn" | "os/wait" | "os/kill" | "os/pid" | "os/ppid" | "os/current-exe" | "os/watch-process" | "os/watch-signal" | "os/getenv" | "os/setenv" | "os/unsetenv" | "os/environ" | "os/watch-env" | "os/stdin-read" | "os/stdout-write" | "os/stderr-write" | "os/isatty" | "os/tty-size" | "os/tcp-connect" | "os/tcp-listen" | "os/tls-upgrade" | "os/send" | "os/recv" | "os/udp-bind" | "os/sendto" | "os/recvfrom" | "os/dns-resolve" | "os/shutdown" | "os/watch-port" | "os/fetch" | "os/clock-monotonic" | "os/uid" | "os/gid" | "os/username" | "os/group-of" | "os/watch-cron" | "os/cpu-usage" | "os/memory-info" | "os/process-list" | "os/uptime" | "os/load-avg" | "os/hostname" | "os/uname" | "os/disk-usage" | "os/mounts" | "os/disk-io" | "os/network-interfaces" | "os/network-stats" | "os/network-connected" | "os/default-gateway" | "os/battery-status" | "os/ac-power" | "os/thermal-zones" | "os/notify" | "os/speak" | "os/brightness-get" | "os/brightness-set" | "os/volume-get" | "os/volume-set" | "os/volume-mute" | "os/suspend" | "os/hibernate" | "os/mmio-read" | "os/mmio-write" | "os/irq-wait" | "os/irq-ack" | "kv/get" | "kv/put" | "kv/delete" | "kv/scan" | "kv/batch" | "mem/submit" | "audio/decode" | "kernel/submit" | "proc/submit" | "sched/submit" | "clock/submit" | "ffi/call" | "gpu/device-open" | "gpu/device-close" | "gpu/buffer-create" | "gpu/texture-create" | "gpu/sampler-create" | "gpu/query-create" | "gpu/shader-create" | "gpu/pipeline-create" | "gpu/bind-group-create" | "gpu/submit" | "gpu/release";
 
 export type PageAccessVerdict = { "verdict": "admitted", viewer?: string, } | { "verdict": "denied", signIn?: string, returnTo: string, } | { "verdict": "pending" };
 
@@ -791,6 +795,10 @@ event: string, tick?: string, payload: EventPayload, result: PlayedResult, entit
  * event runs, so the kernel's own `@held` derivation for the step's identity reads them.
  */
 held?: { [key in string]: JsonValue }, };
+
+export type ProcGrant = { target: string, kinds: Array<ProcKind>, };
+
+export type ProcKind = "read" | "create" | "drop" | "post" | "take" | "hold" | "release" | "monitor";
 
 export type ProgramSurface = { traits: Array<TraitSurface>, browserEntities: Array<string>, };
 
@@ -969,6 +977,10 @@ export type RowWriteOutcome = { "kind": "created", row: EntityRow, } | { "kind":
 
 export type RunTick = { trait: string, tick: string, };
 
+export type SchedGrant = { target: string, kinds: Array<SchedKind>, };
+
+export type SchedKind = "read" | "push" | "take" | "run" | "steal" | "park" | "unpark";
+
 export type SeedWire = { trait: string, event: string, };
 
 export type ServerEffectCode = "not-found" | "no-row-key" | "duplicate-id" | "denied" | "derived-failed" | "undeclared-entity";
@@ -1016,7 +1028,7 @@ export type StatefulLegWire = { orbital: string, leg: EventRequest, awaiting: Ar
 
 export type StdioKind = "in" | "out" | "err";
 
-export type StepCost = { startNs: number, ns: number, allocs: number, allocBytes: number, 
+export type StepCost = { startNs: number, ns: number, allocs?: number, allocBytes?: number, 
 /**
  * The most the step held above what its thread held when it started (P-049); 0 where the host reads no peak.
  */
@@ -1423,6 +1435,14 @@ function checkClientEffectByTrait(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["traitName"] === 'string' && checkClientEffect(v["effect"]) && (v["event"] === undefined || typeof v["event"] === 'string') && (v["fromState"] === undefined || typeof v["fromState"] === 'string') && (v["callsitePayload"] === undefined || accepts((x, q) => rec(x, q), v["callsitePayload"])) && (v["repaint"] === undefined || checkRepaintReason(v["repaint"])));
 }
 
+function checkClockGrant(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["target"] === 'string' && (Array.isArray(v["kinds"]) && v["kinds"].every((e) => checkClockKind(e))));
+}
+
+function checkClockKind(v: JsonValue | undefined): boolean {
+  return (v === "read" || v === "arm" || v === "cancel");
+}
+
 function checkConnectFailure(v: JsonValue | undefined): boolean {
   return (isRecord(v) && checkConnectFailureKind(v["kind"]) && typeof v["message"] === 'string');
 }
@@ -1752,7 +1772,7 @@ function checkOsGrantVia(v: JsonValue | undefined): boolean {
 }
 
 function checkOsGrants(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["fs"] === undefined || (Array.isArray(v["fs"]) && v["fs"].every((e) => checkFsGrant(e)))) && (v["exec"] === undefined || (Array.isArray(v["exec"]) && v["exec"].every((e) => typeof e === 'string'))) && (v["net"] === undefined || (Array.isArray(v["net"]) && v["net"].every((e) => checkNetGrant(e)))) && (v["env"] === undefined || (Array.isArray(v["env"]) && v["env"].every((e) => typeof e === 'string'))) && (v["stdio"] === undefined || (Array.isArray(v["stdio"]) && v["stdio"].every((e) => checkStdioKind(e)))) && (v["sys"] === undefined || (Array.isArray(v["sys"]) && v["sys"].every((e) => checkSysKind(e)))) && (v["desktop"] === undefined || (Array.isArray(v["desktop"]) && v["desktop"].every((e) => checkDesktopKind(e)))) && (v["dev"] === undefined || (Array.isArray(v["dev"]) && v["dev"].every((e) => checkDevGrant(e)))) && (v["mem"] === undefined || (Array.isArray(v["mem"]) && v["mem"].every((e) => checkMemGrant(e)))) && (v["kernel"] === undefined || (Array.isArray(v["kernel"]) && v["kernel"].every((e) => checkKernelGrant(e)))) && (v["ffi"] === undefined || (Array.isArray(v["ffi"]) && v["ffi"].every((e) => checkFfiGrant(e)))) && (v["gpu"] === undefined || (Array.isArray(v["gpu"]) && v["gpu"].every((e) => checkGpuGrant(e)))) && (v["credentials"] === undefined || (Array.isArray(v["credentials"]) && v["credentials"].every((e) => checkCredentialKind(e)))) && (v["kv"] === undefined || (isRecord(v["kv"]) && Object.values(v["kv"]).every((e) => (Array.isArray(e) && e.every((e) => checkKvMode(e)))))) && (v["anchored"] === undefined || checkAnchoredGrants(v["anchored"])));
+  return (isRecord(v) && (v["fs"] === undefined || (Array.isArray(v["fs"]) && v["fs"].every((e) => checkFsGrant(e)))) && (v["exec"] === undefined || (Array.isArray(v["exec"]) && v["exec"].every((e) => typeof e === 'string'))) && (v["net"] === undefined || (Array.isArray(v["net"]) && v["net"].every((e) => checkNetGrant(e)))) && (v["env"] === undefined || (Array.isArray(v["env"]) && v["env"].every((e) => typeof e === 'string'))) && (v["stdio"] === undefined || (Array.isArray(v["stdio"]) && v["stdio"].every((e) => checkStdioKind(e)))) && (v["sys"] === undefined || (Array.isArray(v["sys"]) && v["sys"].every((e) => checkSysKind(e)))) && (v["desktop"] === undefined || (Array.isArray(v["desktop"]) && v["desktop"].every((e) => checkDesktopKind(e)))) && (v["dev"] === undefined || (Array.isArray(v["dev"]) && v["dev"].every((e) => checkDevGrant(e)))) && (v["mem"] === undefined || (Array.isArray(v["mem"]) && v["mem"].every((e) => checkMemGrant(e)))) && (v["kernel"] === undefined || (Array.isArray(v["kernel"]) && v["kernel"].every((e) => checkKernelGrant(e)))) && (v["ffi"] === undefined || (Array.isArray(v["ffi"]) && v["ffi"].every((e) => checkFfiGrant(e)))) && (v["gpu"] === undefined || (Array.isArray(v["gpu"]) && v["gpu"].every((e) => checkGpuGrant(e)))) && (v["proc"] === undefined || (Array.isArray(v["proc"]) && v["proc"].every((e) => checkProcGrant(e)))) && (v["sched"] === undefined || (Array.isArray(v["sched"]) && v["sched"].every((e) => checkSchedGrant(e)))) && (v["clock"] === undefined || (Array.isArray(v["clock"]) && v["clock"].every((e) => checkClockGrant(e)))) && (v["credentials"] === undefined || (Array.isArray(v["credentials"]) && v["credentials"].every((e) => checkCredentialKind(e)))) && (v["kv"] === undefined || (isRecord(v["kv"]) && Object.values(v["kv"]).every((e) => (Array.isArray(e) && e.every((e) => checkKvMode(e)))))) && (v["anchored"] === undefined || checkAnchoredGrants(v["anchored"])));
 }
 
 function checkOsGrantsReport(v: JsonValue | undefined): boolean {
@@ -1760,7 +1780,7 @@ function checkOsGrantsReport(v: JsonValue | undefined): boolean {
 }
 
 function checkOsOp(v: JsonValue | undefined): boolean {
-  return (v === "os/read-file" || v === "os/write-file" || v === "os/append-file" || v === "os/open" || v === "os/close" || v === "os/read" || v === "os/write" || v === "os/seek" || v === "os/truncate" || v === "os/fsync" || v === "os/copy" || v === "os/rename" || v === "os/remove" || v === "os/link" || v === "os/symlink" || v === "os/readlink" || v === "os/watch-files" || v === "os/mkdir" || v === "os/rmdir" || v === "os/list-dir" || v === "os/glob" || v === "os/mktemp" || v === "os/realpath" || v === "os/cwd" || v === "os/chdir" || v === "os/stat" || v === "os/lstat" || v === "os/access" || v === "os/exists" || v === "os/chmod" || v === "os/chown" || v === "os/utimes" || v === "os/spawn" || v === "os/wait" || v === "os/kill" || v === "os/pid" || v === "os/ppid" || v === "os/current-exe" || v === "os/watch-process" || v === "os/watch-signal" || v === "os/getenv" || v === "os/setenv" || v === "os/unsetenv" || v === "os/environ" || v === "os/watch-env" || v === "os/stdin-read" || v === "os/stdout-write" || v === "os/stderr-write" || v === "os/isatty" || v === "os/tty-size" || v === "os/tcp-connect" || v === "os/tcp-listen" || v === "os/tls-upgrade" || v === "os/send" || v === "os/recv" || v === "os/udp-bind" || v === "os/sendto" || v === "os/recvfrom" || v === "os/dns-resolve" || v === "os/shutdown" || v === "os/watch-port" || v === "os/fetch" || v === "os/clock-monotonic" || v === "os/uid" || v === "os/gid" || v === "os/username" || v === "os/group-of" || v === "os/watch-cron" || v === "os/cpu-usage" || v === "os/memory-info" || v === "os/process-list" || v === "os/uptime" || v === "os/load-avg" || v === "os/hostname" || v === "os/uname" || v === "os/disk-usage" || v === "os/mounts" || v === "os/disk-io" || v === "os/network-interfaces" || v === "os/network-stats" || v === "os/network-connected" || v === "os/default-gateway" || v === "os/battery-status" || v === "os/ac-power" || v === "os/thermal-zones" || v === "os/notify" || v === "os/speak" || v === "os/brightness-get" || v === "os/brightness-set" || v === "os/volume-get" || v === "os/volume-set" || v === "os/volume-mute" || v === "os/suspend" || v === "os/hibernate" || v === "os/mmio-read" || v === "os/mmio-write" || v === "os/irq-wait" || v === "os/irq-ack" || v === "kv/get" || v === "kv/put" || v === "kv/delete" || v === "kv/scan" || v === "kv/batch" || v === "mem/submit" || v === "audio/decode" || v === "kernel/submit" || v === "ffi/call" || v === "gpu/device-open" || v === "gpu/device-close" || v === "gpu/buffer-create" || v === "gpu/texture-create" || v === "gpu/sampler-create" || v === "gpu/query-create" || v === "gpu/shader-create" || v === "gpu/pipeline-create" || v === "gpu/bind-group-create" || v === "gpu/submit" || v === "gpu/release");
+  return (v === "os/read-file" || v === "os/write-file" || v === "os/append-file" || v === "os/open" || v === "os/close" || v === "os/read" || v === "os/write" || v === "os/seek" || v === "os/truncate" || v === "os/fsync" || v === "os/copy" || v === "os/rename" || v === "os/remove" || v === "os/link" || v === "os/symlink" || v === "os/readlink" || v === "os/watch-files" || v === "os/mkdir" || v === "os/rmdir" || v === "os/list-dir" || v === "os/glob" || v === "os/mktemp" || v === "os/realpath" || v === "os/cwd" || v === "os/chdir" || v === "os/stat" || v === "os/lstat" || v === "os/access" || v === "os/exists" || v === "os/chmod" || v === "os/chown" || v === "os/utimes" || v === "os/spawn" || v === "os/wait" || v === "os/kill" || v === "os/pid" || v === "os/ppid" || v === "os/current-exe" || v === "os/watch-process" || v === "os/watch-signal" || v === "os/getenv" || v === "os/setenv" || v === "os/unsetenv" || v === "os/environ" || v === "os/watch-env" || v === "os/stdin-read" || v === "os/stdout-write" || v === "os/stderr-write" || v === "os/isatty" || v === "os/tty-size" || v === "os/tcp-connect" || v === "os/tcp-listen" || v === "os/tls-upgrade" || v === "os/send" || v === "os/recv" || v === "os/udp-bind" || v === "os/sendto" || v === "os/recvfrom" || v === "os/dns-resolve" || v === "os/shutdown" || v === "os/watch-port" || v === "os/fetch" || v === "os/clock-monotonic" || v === "os/uid" || v === "os/gid" || v === "os/username" || v === "os/group-of" || v === "os/watch-cron" || v === "os/cpu-usage" || v === "os/memory-info" || v === "os/process-list" || v === "os/uptime" || v === "os/load-avg" || v === "os/hostname" || v === "os/uname" || v === "os/disk-usage" || v === "os/mounts" || v === "os/disk-io" || v === "os/network-interfaces" || v === "os/network-stats" || v === "os/network-connected" || v === "os/default-gateway" || v === "os/battery-status" || v === "os/ac-power" || v === "os/thermal-zones" || v === "os/notify" || v === "os/speak" || v === "os/brightness-get" || v === "os/brightness-set" || v === "os/volume-get" || v === "os/volume-set" || v === "os/volume-mute" || v === "os/suspend" || v === "os/hibernate" || v === "os/mmio-read" || v === "os/mmio-write" || v === "os/irq-wait" || v === "os/irq-ack" || v === "kv/get" || v === "kv/put" || v === "kv/delete" || v === "kv/scan" || v === "kv/batch" || v === "mem/submit" || v === "audio/decode" || v === "kernel/submit" || v === "proc/submit" || v === "sched/submit" || v === "clock/submit" || v === "ffi/call" || v === "gpu/device-open" || v === "gpu/device-close" || v === "gpu/buffer-create" || v === "gpu/texture-create" || v === "gpu/sampler-create" || v === "gpu/query-create" || v === "gpu/shader-create" || v === "gpu/pipeline-create" || v === "gpu/bind-group-create" || v === "gpu/submit" || v === "gpu/release");
 }
 
 function checkPageFactFieldWire(v: JsonValue | undefined): boolean {
@@ -1817,6 +1837,14 @@ function checkPlayedState(v: JsonValue | undefined): boolean {
 
 function checkPlayedStep(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["orbital"] === 'string' && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["event"] === 'string' && (v["tick"] === undefined || typeof v["tick"] === 'string') && accepts((x, q) => rec(x, q), v["payload"]) && checkPlayedResult(v["result"]) && (v["entity"] === undefined || (isRecord(v["entity"]) && Object.values(v["entity"]).every((e) => accepts((x, q) => any(x, q), e)))) && (v["config"] === undefined || (isRecord(v["config"]) && Object.values(v["config"]).every((e) => accepts((x, q) => any(x, q), e)))) && (v["now"] === undefined || typeof v["now"] === 'number') && (v["settleMs"] === undefined || typeof v["settleMs"] === 'number') && (v["identity"] === undefined || ((isRecord(v["identity"]) && Object.values(v["identity"]).every((e) => accepts((x, q) => any(x, q), e))) || v["identity"] === null)) && (v["credentials"] === undefined || (isRecord(v["credentials"]) && Object.values(v["credentials"]).every((e) => typeof e === 'string'))) && (v["held"] === undefined || (isRecord(v["held"]) && Object.values(v["held"]).every((e) => accepts((x, q) => any(x, q), e)))));
+}
+
+function checkProcGrant(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["target"] === 'string' && (Array.isArray(v["kinds"]) && v["kinds"].every((e) => checkProcKind(e))));
+}
+
+function checkProcKind(v: JsonValue | undefined): boolean {
+  return (v === "read" || v === "create" || v === "drop" || v === "post" || v === "take" || v === "hold" || v === "release" || v === "monitor");
 }
 
 function checkPropositionBindings(v: JsonValue | undefined): boolean {
@@ -1947,6 +1975,14 @@ function checkRunTick(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["tick"] === 'string');
 }
 
+function checkSchedGrant(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["target"] === 'string' && (Array.isArray(v["kinds"]) && v["kinds"].every((e) => checkSchedKind(e))));
+}
+
+function checkSchedKind(v: JsonValue | undefined): boolean {
+  return (v === "read" || v === "push" || v === "take" || v === "run" || v === "steal" || v === "park" || v === "unpark");
+}
+
 function checkSeedWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string');
 }
@@ -1984,7 +2020,7 @@ function checkStdioKind(v: JsonValue | undefined): boolean {
 }
 
 function checkStepCost(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["startNs"] === 'number' && typeof v["ns"] === 'number' && typeof v["allocs"] === 'number' && typeof v["allocBytes"] === 'number' && (v["peakBytes"] === undefined || typeof v["peakBytes"] === 'number'));
+  return (isRecord(v) && typeof v["startNs"] === 'number' && typeof v["ns"] === 'number' && (v["allocs"] === undefined || typeof v["allocs"] === 'number') && (v["allocBytes"] === undefined || typeof v["allocBytes"] === 'number') && (v["peakBytes"] === undefined || typeof v["peakBytes"] === 'number'));
 }
 
 function checkStepEmit(v: JsonValue | undefined): boolean {
@@ -2181,6 +2217,14 @@ function buildClientEffect(v: JsonValue | undefined, p: string): ClientEffect {
 
 function buildClientEffectByTrait(v: JsonValue | undefined, p: string): ClientEffectByTrait {
   return obj(v, p, null, (r0) => ({ "traitName": str(r0["traitName"], p + '.traitName'), "effect": buildClientEffect(r0["effect"], p + '.effect'), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }), ...(r0["fromState"] === undefined || r0["fromState"] === null ? {} : { "fromState": str(r0["fromState"], p + '.fromState') }), ...(r0["callsitePayload"] === undefined || r0["callsitePayload"] === null ? {} : { "callsitePayload": rec(r0["callsitePayload"], p + '.callsitePayload') }), ...(r0["repaint"] === undefined || r0["repaint"] === null ? {} : { "repaint": buildRepaintReason(r0["repaint"], p + '.repaint') }) }));
+}
+
+function buildClockGrant(v: JsonValue | undefined, p: string): ClockGrant {
+  return obj(v, p, ["target", "kinds"], (r0) => ({ "target": str(r0["target"], p + '.target'), "kinds": list(r0["kinds"], p + '.kinds', (e1, q1) => buildClockKind(e1, q1)) }));
+}
+
+function buildClockKind(v: JsonValue | undefined, p: string): ClockKind {
+  return oneOf(v, p, ["read", "arm", "cancel"]);
 }
 
 function buildConnectFailure(v: JsonValue | undefined, p: string): ConnectFailure {
@@ -2512,7 +2556,7 @@ function buildOsGrantVia(v: JsonValue | undefined, p: string): OsGrantVia {
 }
 
 function buildOsGrants(v: JsonValue | undefined, p: string): OsGrants {
-  return obj(v, p, ["fs", "exec", "net", "env", "stdio", "sys", "desktop", "dev", "mem", "kernel", "ffi", "gpu", "credentials", "kv", "anchored"], (r0) => ({ ...(r0["fs"] === undefined || r0["fs"] === null ? {} : { "fs": list(r0["fs"], p + '.fs', (e1, q1) => buildFsGrant(e1, q1)) }), ...(r0["exec"] === undefined || r0["exec"] === null ? {} : { "exec": list(r0["exec"], p + '.exec', (e1, q1) => str(e1, q1)) }), ...(r0["net"] === undefined || r0["net"] === null ? {} : { "net": list(r0["net"], p + '.net', (e1, q1) => buildNetGrant(e1, q1)) }), ...(r0["env"] === undefined || r0["env"] === null ? {} : { "env": list(r0["env"], p + '.env', (e1, q1) => str(e1, q1)) }), ...(r0["stdio"] === undefined || r0["stdio"] === null ? {} : { "stdio": list(r0["stdio"], p + '.stdio', (e1, q1) => buildStdioKind(e1, q1)) }), ...(r0["sys"] === undefined || r0["sys"] === null ? {} : { "sys": list(r0["sys"], p + '.sys', (e1, q1) => buildSysKind(e1, q1)) }), ...(r0["desktop"] === undefined || r0["desktop"] === null ? {} : { "desktop": list(r0["desktop"], p + '.desktop', (e1, q1) => buildDesktopKind(e1, q1)) }), ...(r0["dev"] === undefined || r0["dev"] === null ? {} : { "dev": list(r0["dev"], p + '.dev', (e1, q1) => buildDevGrant(e1, q1)) }), ...(r0["mem"] === undefined || r0["mem"] === null ? {} : { "mem": list(r0["mem"], p + '.mem', (e1, q1) => buildMemGrant(e1, q1)) }), ...(r0["kernel"] === undefined || r0["kernel"] === null ? {} : { "kernel": list(r0["kernel"], p + '.kernel', (e1, q1) => buildKernelGrant(e1, q1)) }), ...(r0["ffi"] === undefined || r0["ffi"] === null ? {} : { "ffi": list(r0["ffi"], p + '.ffi', (e1, q1) => buildFfiGrant(e1, q1)) }), ...(r0["gpu"] === undefined || r0["gpu"] === null ? {} : { "gpu": list(r0["gpu"], p + '.gpu', (e1, q1) => buildGpuGrant(e1, q1)) }), ...(r0["credentials"] === undefined || r0["credentials"] === null ? {} : { "credentials": list(r0["credentials"], p + '.credentials', (e1, q1) => buildCredentialKind(e1, q1)) }), ...(r0["kv"] === undefined || r0["kv"] === null ? {} : { "kv": dict(r0["kv"], p + '.kv', (e1, q1) => list(e1, q1, (e2, q2) => buildKvMode(e2, q2))) }), ...(r0["anchored"] === undefined || r0["anchored"] === null ? {} : { "anchored": buildAnchoredGrants(r0["anchored"], p + '.anchored') }) }));
+  return obj(v, p, ["fs", "exec", "net", "env", "stdio", "sys", "desktop", "dev", "mem", "kernel", "ffi", "gpu", "proc", "sched", "clock", "credentials", "kv", "anchored"], (r0) => ({ ...(r0["fs"] === undefined || r0["fs"] === null ? {} : { "fs": list(r0["fs"], p + '.fs', (e1, q1) => buildFsGrant(e1, q1)) }), ...(r0["exec"] === undefined || r0["exec"] === null ? {} : { "exec": list(r0["exec"], p + '.exec', (e1, q1) => str(e1, q1)) }), ...(r0["net"] === undefined || r0["net"] === null ? {} : { "net": list(r0["net"], p + '.net', (e1, q1) => buildNetGrant(e1, q1)) }), ...(r0["env"] === undefined || r0["env"] === null ? {} : { "env": list(r0["env"], p + '.env', (e1, q1) => str(e1, q1)) }), ...(r0["stdio"] === undefined || r0["stdio"] === null ? {} : { "stdio": list(r0["stdio"], p + '.stdio', (e1, q1) => buildStdioKind(e1, q1)) }), ...(r0["sys"] === undefined || r0["sys"] === null ? {} : { "sys": list(r0["sys"], p + '.sys', (e1, q1) => buildSysKind(e1, q1)) }), ...(r0["desktop"] === undefined || r0["desktop"] === null ? {} : { "desktop": list(r0["desktop"], p + '.desktop', (e1, q1) => buildDesktopKind(e1, q1)) }), ...(r0["dev"] === undefined || r0["dev"] === null ? {} : { "dev": list(r0["dev"], p + '.dev', (e1, q1) => buildDevGrant(e1, q1)) }), ...(r0["mem"] === undefined || r0["mem"] === null ? {} : { "mem": list(r0["mem"], p + '.mem', (e1, q1) => buildMemGrant(e1, q1)) }), ...(r0["kernel"] === undefined || r0["kernel"] === null ? {} : { "kernel": list(r0["kernel"], p + '.kernel', (e1, q1) => buildKernelGrant(e1, q1)) }), ...(r0["ffi"] === undefined || r0["ffi"] === null ? {} : { "ffi": list(r0["ffi"], p + '.ffi', (e1, q1) => buildFfiGrant(e1, q1)) }), ...(r0["gpu"] === undefined || r0["gpu"] === null ? {} : { "gpu": list(r0["gpu"], p + '.gpu', (e1, q1) => buildGpuGrant(e1, q1)) }), ...(r0["proc"] === undefined || r0["proc"] === null ? {} : { "proc": list(r0["proc"], p + '.proc', (e1, q1) => buildProcGrant(e1, q1)) }), ...(r0["sched"] === undefined || r0["sched"] === null ? {} : { "sched": list(r0["sched"], p + '.sched', (e1, q1) => buildSchedGrant(e1, q1)) }), ...(r0["clock"] === undefined || r0["clock"] === null ? {} : { "clock": list(r0["clock"], p + '.clock', (e1, q1) => buildClockGrant(e1, q1)) }), ...(r0["credentials"] === undefined || r0["credentials"] === null ? {} : { "credentials": list(r0["credentials"], p + '.credentials', (e1, q1) => buildCredentialKind(e1, q1)) }), ...(r0["kv"] === undefined || r0["kv"] === null ? {} : { "kv": dict(r0["kv"], p + '.kv', (e1, q1) => list(e1, q1, (e2, q2) => buildKvMode(e2, q2))) }), ...(r0["anchored"] === undefined || r0["anchored"] === null ? {} : { "anchored": buildAnchoredGrants(r0["anchored"], p + '.anchored') }) }));
 }
 
 function buildOsGrantsReport(v: JsonValue | undefined, p: string): OsGrantsReport {
@@ -2520,7 +2564,7 @@ function buildOsGrantsReport(v: JsonValue | undefined, p: string): OsGrantsRepor
 }
 
 function buildOsOp(v: JsonValue | undefined, p: string): OsOp {
-  return oneOf(v, p, ["os/read-file", "os/write-file", "os/append-file", "os/open", "os/close", "os/read", "os/write", "os/seek", "os/truncate", "os/fsync", "os/copy", "os/rename", "os/remove", "os/link", "os/symlink", "os/readlink", "os/watch-files", "os/mkdir", "os/rmdir", "os/list-dir", "os/glob", "os/mktemp", "os/realpath", "os/cwd", "os/chdir", "os/stat", "os/lstat", "os/access", "os/exists", "os/chmod", "os/chown", "os/utimes", "os/spawn", "os/wait", "os/kill", "os/pid", "os/ppid", "os/current-exe", "os/watch-process", "os/watch-signal", "os/getenv", "os/setenv", "os/unsetenv", "os/environ", "os/watch-env", "os/stdin-read", "os/stdout-write", "os/stderr-write", "os/isatty", "os/tty-size", "os/tcp-connect", "os/tcp-listen", "os/tls-upgrade", "os/send", "os/recv", "os/udp-bind", "os/sendto", "os/recvfrom", "os/dns-resolve", "os/shutdown", "os/watch-port", "os/fetch", "os/clock-monotonic", "os/uid", "os/gid", "os/username", "os/group-of", "os/watch-cron", "os/cpu-usage", "os/memory-info", "os/process-list", "os/uptime", "os/load-avg", "os/hostname", "os/uname", "os/disk-usage", "os/mounts", "os/disk-io", "os/network-interfaces", "os/network-stats", "os/network-connected", "os/default-gateway", "os/battery-status", "os/ac-power", "os/thermal-zones", "os/notify", "os/speak", "os/brightness-get", "os/brightness-set", "os/volume-get", "os/volume-set", "os/volume-mute", "os/suspend", "os/hibernate", "os/mmio-read", "os/mmio-write", "os/irq-wait", "os/irq-ack", "kv/get", "kv/put", "kv/delete", "kv/scan", "kv/batch", "mem/submit", "audio/decode", "kernel/submit", "ffi/call", "gpu/device-open", "gpu/device-close", "gpu/buffer-create", "gpu/texture-create", "gpu/sampler-create", "gpu/query-create", "gpu/shader-create", "gpu/pipeline-create", "gpu/bind-group-create", "gpu/submit", "gpu/release"]);
+  return oneOf(v, p, ["os/read-file", "os/write-file", "os/append-file", "os/open", "os/close", "os/read", "os/write", "os/seek", "os/truncate", "os/fsync", "os/copy", "os/rename", "os/remove", "os/link", "os/symlink", "os/readlink", "os/watch-files", "os/mkdir", "os/rmdir", "os/list-dir", "os/glob", "os/mktemp", "os/realpath", "os/cwd", "os/chdir", "os/stat", "os/lstat", "os/access", "os/exists", "os/chmod", "os/chown", "os/utimes", "os/spawn", "os/wait", "os/kill", "os/pid", "os/ppid", "os/current-exe", "os/watch-process", "os/watch-signal", "os/getenv", "os/setenv", "os/unsetenv", "os/environ", "os/watch-env", "os/stdin-read", "os/stdout-write", "os/stderr-write", "os/isatty", "os/tty-size", "os/tcp-connect", "os/tcp-listen", "os/tls-upgrade", "os/send", "os/recv", "os/udp-bind", "os/sendto", "os/recvfrom", "os/dns-resolve", "os/shutdown", "os/watch-port", "os/fetch", "os/clock-monotonic", "os/uid", "os/gid", "os/username", "os/group-of", "os/watch-cron", "os/cpu-usage", "os/memory-info", "os/process-list", "os/uptime", "os/load-avg", "os/hostname", "os/uname", "os/disk-usage", "os/mounts", "os/disk-io", "os/network-interfaces", "os/network-stats", "os/network-connected", "os/default-gateway", "os/battery-status", "os/ac-power", "os/thermal-zones", "os/notify", "os/speak", "os/brightness-get", "os/brightness-set", "os/volume-get", "os/volume-set", "os/volume-mute", "os/suspend", "os/hibernate", "os/mmio-read", "os/mmio-write", "os/irq-wait", "os/irq-ack", "kv/get", "kv/put", "kv/delete", "kv/scan", "kv/batch", "mem/submit", "audio/decode", "kernel/submit", "proc/submit", "sched/submit", "clock/submit", "ffi/call", "gpu/device-open", "gpu/device-close", "gpu/buffer-create", "gpu/texture-create", "gpu/sampler-create", "gpu/query-create", "gpu/shader-create", "gpu/pipeline-create", "gpu/bind-group-create", "gpu/submit", "gpu/release"]);
 }
 
 function buildPageFactFieldWire(v: JsonValue | undefined, p: string): PageFactFieldWire {
@@ -2577,6 +2621,14 @@ function buildPlayedState(v: JsonValue | undefined, p: string): PlayedState {
 
 function buildPlayedStep(v: JsonValue | undefined, p: string): PlayedStep {
   return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "event": str(r0["event"], p + '.event'), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), "payload": rec(r0["payload"], p + '.payload'), "result": buildPlayedResult(r0["result"], p + '.result'), ...(r0["entity"] === undefined || r0["entity"] === null ? {} : { "entity": dict(r0["entity"], p + '.entity', (e1, q1) => any(e1, q1)) }), ...(r0["config"] === undefined || r0["config"] === null ? {} : { "config": dict(r0["config"], p + '.config', (e1, q1) => any(e1, q1)) }), ...(r0["now"] === undefined || r0["now"] === null ? {} : { "now": num(r0["now"], p + '.now') }), ...(r0["settleMs"] === undefined || r0["settleMs"] === null ? {} : { "settleMs": num(r0["settleMs"], p + '.settleMs') }), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": (r0["identity"] === null ? null : dict(r0["identity"], p + '.identity', (e1, q1) => any(e1, q1))) }), ...(r0["credentials"] === undefined || r0["credentials"] === null ? {} : { "credentials": dict(r0["credentials"], p + '.credentials', (e1, q1) => str(e1, q1)) }), ...(r0["held"] === undefined || r0["held"] === null ? {} : { "held": dict(r0["held"], p + '.held', (e1, q1) => any(e1, q1)) }) }));
+}
+
+function buildProcGrant(v: JsonValue | undefined, p: string): ProcGrant {
+  return obj(v, p, ["target", "kinds"], (r0) => ({ "target": str(r0["target"], p + '.target'), "kinds": list(r0["kinds"], p + '.kinds', (e1, q1) => buildProcKind(e1, q1)) }));
+}
+
+function buildProcKind(v: JsonValue | undefined, p: string): ProcKind {
+  return oneOf(v, p, ["read", "create", "drop", "post", "take", "hold", "release", "monitor"]);
 }
 
 function buildPropositionBindings(v: JsonValue | undefined, p: string): PropositionBindings {
@@ -2707,6 +2759,14 @@ function buildRunTick(v: JsonValue | undefined, p: string): RunTick {
   return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "tick": str(r0["tick"], p + '.tick') }));
 }
 
+function buildSchedGrant(v: JsonValue | undefined, p: string): SchedGrant {
+  return obj(v, p, ["target", "kinds"], (r0) => ({ "target": str(r0["target"], p + '.target'), "kinds": list(r0["kinds"], p + '.kinds', (e1, q1) => buildSchedKind(e1, q1)) }));
+}
+
+function buildSchedKind(v: JsonValue | undefined, p: string): SchedKind {
+  return oneOf(v, p, ["read", "push", "take", "run", "steal", "park", "unpark"]);
+}
+
 function buildSeedWire(v: JsonValue | undefined, p: string): SeedWire {
   return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event') }));
 }
@@ -2744,7 +2804,7 @@ function buildStdioKind(v: JsonValue | undefined, p: string): StdioKind {
 }
 
 function buildStepCost(v: JsonValue | undefined, p: string): StepCost {
-  return obj(v, p, null, (r0) => ({ "startNs": int(r0["startNs"], p + '.startNs', 0, Number.MAX_SAFE_INTEGER, "u64"), "ns": int(r0["ns"], p + '.ns', 0, Number.MAX_SAFE_INTEGER, "u64"), "allocs": int(r0["allocs"], p + '.allocs', 0, Number.MAX_SAFE_INTEGER, "u64"), "allocBytes": int(r0["allocBytes"], p + '.allocBytes', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["peakBytes"] === undefined || r0["peakBytes"] === null ? {} : { "peakBytes": int(r0["peakBytes"], p + '.peakBytes', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
+  return obj(v, p, null, (r0) => ({ "startNs": int(r0["startNs"], p + '.startNs', 0, Number.MAX_SAFE_INTEGER, "u64"), "ns": int(r0["ns"], p + '.ns', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["allocs"] === undefined || r0["allocs"] === null ? {} : { "allocs": int(r0["allocs"], p + '.allocs', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["allocBytes"] === undefined || r0["allocBytes"] === null ? {} : { "allocBytes": int(r0["allocBytes"], p + '.allocBytes', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["peakBytes"] === undefined || r0["peakBytes"] === null ? {} : { "peakBytes": int(r0["peakBytes"], p + '.peakBytes', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
 }
 
 function buildStepEmit(v: JsonValue | undefined, p: string): StepEmit {
