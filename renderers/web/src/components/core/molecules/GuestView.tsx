@@ -19,7 +19,7 @@ import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useR
 import { createLogger } from '@almadar/logger';
 import { useInRouterContext } from 'react-router-dom';
 import type { EmittedEvent, EventKey, EventPayload, OrbitalSchema, PatternNode, ThemeRef, UISlot } from '@almadar/core';
-import { decodeEventResponse, isEventRequest, isEventResponse } from '@almadar/core/kernel-wire';
+import { decodeEventResponse, isEventRequest, isEventResponse, type IslandSpec } from '@almadar/core/kernel-wire';
 import { createChannelTransport, type ChannelMessage } from '@almadar/shell-runtime/client/channel-transport';
 import { AskedLoader } from '@almadar/shell-runtime';
 import { blobs, isBlobMarker, type BlobMarker } from '@almadar/shell-runtime/kernel/blobs';
@@ -71,6 +71,8 @@ export interface GuestLazyAnswer {
   file: string;
   /** The page's client program `program/lazy` answered, or the blob the host holds its bytes in (EXEC-DIST-16b). */
   program?: OrbitalSchema | BlobMarker;
+  /** The compiled islands of the traits the page carries, installed beside the program. */
+  islands?: IslandSpec[];
   /** Why the guest did not answer it. */
   error?: string;
 }

@@ -758,7 +758,7 @@ function OrbPreviewRouted({
   // A lazy page's program is read when the kernel asks for it, by the file the kernel names (EXEC-LOAD-2).
   const readLazy = useMemo(() => (lazyLoader === undefined ? undefined : async (file: string): Promise<LazyAnswer> => {
     const loaded = await lazyLoader.load(file, schemaPath);
-    return loaded.success ? { kind: 'read', text: JSON.stringify(loaded.data.schema) } : { kind: 'unreadable', message: loaded.error };
+    return loaded.success ? { kind: 'read', text: JSON.stringify(loaded.data.schema), ...(loaded.data.islands === undefined ? {} : { islands: loaded.data.islands }) } : { kind: 'unreadable', message: loaded.error };
   }), [lazyLoader, schemaPath]);
 
   const currentPage = shown?.page.page;

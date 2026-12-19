@@ -513,6 +513,16 @@ export type IoReplyWire = { id: number, answer: IoAnswerWire, };
 
 export type IoRequestWire = { "kind": "readRow", entityType: string, collection: string, id: string, } | { "kind": "listRows", entityType: string, collection: string, limit?: number, } | { "kind": "queryRows", entityType: string, collection: string, query: RowQuery, project: RowProjection, } | { "kind": "writeRows", batch: RowWriteBatch, collections: { [key in string]: string }, } | { "kind": "commitRows", rows: Array<RowCommit>, collections: { [key in string]: string }, } | { "kind": "createRow", entityType: string, collection: string, data: JsonValue, } | { "kind": "writeRow", entityType: string, collection: string, id: string, data: JsonValue, } | { "kind": "deleteRow", entityType: string, collection: string, id: string, } | { "kind": "callService", service: string, method: string, args: JsonValue, key?: string, caller?: CallerWire, site?: CallSiteWire, } | { "kind": "cancelCall", key: string, } | { "kind": "substrate", op: string, args: Array<JsonValue>, key?: string, site?: CallSiteWire, } | { "kind": "pageFacts", fields: Array<PageFactFieldWire>, } | { "kind": "prompt", text: string, schema: string, key?: string, } | { "kind": "embed", texts: Array<string>, key?: string, } | { "kind": "tab", ask: TabAsk, key?: string, } | { "kind": "secret", name: string, principal?: string, } | { "kind": "secretSet", name: string, value: string, ttlMs: number, principal?: string, } | { "kind": "secretRotate", name: string, value: string, principal?: string, } | { "kind": "deliver", envelope: Envelope, key?: string, site: CallSiteWire, } | { "kind": "guest", guest: string, targets: Array<string>, event: string, payload: JsonValue, row?: string, grants: OsGrants, leg?: JsonValue, key?: string, site?: CallSiteWire, reply?: GuestReply, } | { "kind": "random", bytes: number, } | { "kind": "clock" } | { "kind": "sealed", op: string, args: Array<JsonValue>, } | { "kind": "gpu", ticket: number, op: OsOp, key?: string, } | { "kind": "os", op: OsOp, args: Array<JsonValue>, key?: string, site?: CallSiteWire, principal?: string, orbital?: string, } | { "kind": "credentialStatus", name: string, principal?: string, } | { "kind": "credentialForget", name: string, principal?: string, } | { "kind": "credentialConnect", grant: CredentialGrantWire, } | { "kind": "credentialStoreList" } | { "kind": "credentialEnvTails", names: Array<string>, } | { "kind": "credentialStoreRead", name: string, } | { "kind": "credentialStoreWrite", service: string, name: string, value: string, } | { "kind": "credentialStoreRemove", name: string, } | { "kind": "credentialStoreRotate" } | { "kind": "credentialModeRead" } | { "kind": "credentialModeWrite", mode: string, };
 
+export type IslandCall = { op_id: number, args: Array<Machine>, result: Machine, };
+
+export type IslandInput = { root: OirBindingRoot, steps: Array<PathStep>, machine: Machine, };
+
+export type IslandSpec = { key: string, head: string, arity: number, inputs: Array<IslandInput>, output: Machine, wasm: string, 
+/**
+ * The operators the island calls through `kernel.call`, by the index it passes.
+ */
+calls?: Array<IslandCall>, };
+
 export type JsonTokenSpec = { clientIdField: string, clientSecretField: string, accessField: string, refreshField?: string | null, expiresInField?: string | null, refreshEndpoint?: string | null, refreshBodyField?: string | null, };
 
 export type KernelGrant = { target: string, kinds: Array<KernelKind>, };
@@ -521,7 +531,11 @@ export type KernelKind = "call" | "reorder" | "read" | "spawn" | "declared" | "p
 
 export type KvMode = "read" | "write";
 
-export type LazyAnswer = { "kind": "read", text: string, } | { "kind": "unreadable", message: string, };
+export type LazyAnswer = { "kind": "read", text: string, 
+/**
+ * The compiled islands of the traits the program carries, installed additively.
+ */
+islands?: Array<IslandSpec>, } | { "kind": "unreadable", message: string, };
 
 export type Left = { orbital: string, traits: Array<string>, leg: EventRequest, };
 
@@ -544,6 +558,8 @@ originClientId?: string, target?: LiveTarget,
 dispatch?: HostDispatch, };
 
 export type LiveTarget = "peers" | "origin";
+
+export type Machine = { "machine": "float" } | { "machine": "num" } | { "machine": "bool" } | { "machine": "record", fields: Array<[string, Machine]>, } | { "machine": "list", of: Machine, } | { "machine": "optional", inner: Machine, } | { "machine": "text" };
 
 export type MachineRow = { orbital: string, trait: string, from: string, event: string, to: string, 
 /**
@@ -607,6 +623,8 @@ export type NetKind = "tcp" | "udp" | "listen";
 export type NetPart = { "literal": string } | { "anchor": GrantAnchor };
 
 export type NextWire = { "outcome": "started", ticket: number, progress: ServerProgressWire, } | { "outcome": "failed", ticket: number, error: string, code: string, status: number, };
+
+export type OirBindingRoot = "entity" | "payload" | "state" | "config" | "user" | "pages" | "currentTheme" | "locale" | "event" | "prevEvents" | "prevStates" | "fromState" | "toState" | { "trait": string } | { "local": string };
 
 export type OperatorValueKinds = { operator: RowOperator, valueKinds: Array<RowValueKind>, };
 
@@ -678,6 +696,8 @@ export type PageFactFieldWire = "hostname" | "referrer" | "screenWidth" | "href"
 export type PageFactsWire = { available: boolean, hostname: string, referrer: string, screenWidth: number | null, href: string, };
 
 export type ParamsIn = "body" | "query";
+
+export type PathStep = { "step": "slot", slot: number, } | { "step": "index", index: number, } | { "step": "length" } | { "step": "key", key: string, };
 
 export type PayloadSlot = { name: string, type: string, required: boolean, 
 /**

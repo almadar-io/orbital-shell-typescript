@@ -6,16 +6,18 @@
  * @packageDocumentation
  */
 
-import { islandRunner, type IslandRun } from './islands.js';
+import { islandRunner, type IslandCallGlue, type IslandLearn, type IslandRun } from './islands.js';
 
 /** The part of the kernel glue module a loader drives. */
 export interface BrowserKernelGlue {
   /** Installs the language data (`LanguageBundle` as JSON) for a host with no `node_modules`; the first install wins. */
   installLanguage(bundleJson: string): void;
   /** Adds a program's compiled islands (its `islands` asset) to this instance, run by `run`. */
-  installIslands(islandsJson: string, run: IslandRun): void;
+  installIslands(islandsJson: string, run: IslandRun, learn: IslandLearn): void;
   /** The power an island imports as `kernel.pow`. */
   islandPow(base: number, exp: number): number;
+  /** The host side of an island's `kernel.call`. */
+  islandCall: IslandCallGlue;
 }
 
 export interface BrowserKernelSource<Glue extends BrowserKernelGlue, Instance extends BrowserKernelGlue> {
@@ -56,9 +58,10 @@ export async function loadBrowserKernel<Glue extends BrowserKernelGlue, Instance
   ]);
   await source.init({ module_or_path: module });
   source.glue.installLanguage(language);
-  const run = islands === undefined ? undefined : await islandRunner(islands, (base, exp) => source.glue.islandPow(base, exp));
+  const runner = islands === undefined ? undefined : await islandRunner(islands, (base, exp) => source.glue.islandPow(base, exp), (json, memory, ptr, alloc) =>
+    source.glue.islandCall(json, memory, ptr, alloc));
   const withIslands = <M extends BrowserKernelGlue>(loaded: M): M => {
-    if (islands !== undefined && run !== undefined) loaded.installIslands(islands, run);
+    if (islands !== undefined && runner !== undefined) loaded.installIslands(islands, runner.run, runner.learn);
     return loaded;
   };
   const isolating = <M extends BrowserKernelGlue>(loaded: M): IsolatingKernel<M, Instance> => ({

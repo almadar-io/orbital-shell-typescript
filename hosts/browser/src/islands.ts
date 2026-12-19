@@ -17,7 +17,25 @@ export interface IslandAnswer {
 /** Runs the island of `key` with `input` written from address 0 and `left` in `steps_left`: `{ memory, used }`, or `undefined` when it trapped. */
 export type IslandRun = (key: string, input: Uint8Array, left: number) => IslandAnswer | undefined;
 
-const IslandModulesSchema = z.array(z.object({ key: z.string().min(1), wasm: z.string() }));
+const IslandModulesSchema = z.array(z.object({ key: z.string().min(1), wasm: z.string(), calls: z.array(z.json()).default([]) }));
+
+/** Takes in the islands of `specsJson` added after the runner was made; a key already known is ignored. Settles when their modules are compiled. */
+export type IslandLearn = (specsJson: string) => Promise<void>;
+
+/** The runner of the islands and the way to teach it more. */
+export interface IslandRunner {
+  readonly run: IslandRun;
+  readonly learn: IslandLearn;
+}
+
+/** The kernel's answer to one `kernel.call`: where to write the result and its bytes, or `undefined` for a trap. */
+export interface IslandCallAnswer {
+  readonly origin: number;
+  readonly bytes: Uint8Array;
+}
+
+/** The kernel's `islandCall`: `callJson` is the island's `calls[index]`, `memory` its memory, `alloc` its allocator. */
+export type IslandCallGlue = (callJson: string, memory: Uint8Array, argsPtr: number, alloc: (size: number) => number) => IslandCallAnswer | undefined;
 
 interface Island {
   readonly memory: WebAssembly.Memory;
@@ -46,17 +64,38 @@ function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** The runner of the islands in `islandsJson`, each importing `pow` (the kernel's `islandPow`) as `kernel.pow`. */
-export async function islandRunner(islandsJson: string, pow: (base: number, exp: number) => number): Promise<IslandRun> {
-  const listed = IslandModulesSchema.parse(JSON.parse(islandsJson));
-  const compiled = new Map(await Promise.all(listed.map(async ({ key, wasm }) => [key, await WebAssembly.compile(bytesOf(wasm))] as const)));
+/** The runner of the islands in `islandsJson`, each importing `pow` (the kernel's `islandPow`) as `kernel.pow` and `call` (via the kernel's `islandCall`) as `kernel.call`. */
+export async function islandRunner(
+  islandsJson: string,
+  pow: (base: number, exp: number) => number,
+  islandCall: IslandCallGlue,
+): Promise<IslandRunner> {
+  const compiled = new Map<string, WebAssembly.Module>();
+  const calls = new Map<string, string[]>();
+  const learn: IslandLearn = async (specsJson) => {
+    const fresh = IslandModulesSchema.parse(JSON.parse(specsJson)).filter(({ key }) => !compiled.has(key) && !calls.has(key));
+    for (const { key, calls: list } of fresh) calls.set(key, list.map((call) => JSON.stringify(call)));
+    await Promise.all(fresh.map(async ({ key, wasm }) => { compiled.set(key, await WebAssembly.compile(bytesOf(wasm))); }));
+  };
+  await learn(islandsJson);
   const instances = new Map<string, Island>();
-  return (key, input, left) => {
+  const run: IslandRun = (key, input, left) => {
     const module = compiled.get(key);
     if (module === undefined) return undefined;
     let island = instances.get(key);
     if (island === undefined) {
-      island = exportsOf(new WebAssembly.Instance(module, { kernel: { pow } }));
+      const kernelCall = (index: number, argsPtr: number): number => {
+        const json = calls.get(key)?.[index];
+        const { exports } = instance;
+        if (json === undefined || !(exports.memory instanceof WebAssembly.Memory) || typeof exports.alloc !== 'function') return 0;
+        const alloc = exports.alloc;
+        const answer = islandCall(json, new Uint8Array(exports.memory.buffer), argsPtr, (size) => Number(alloc(size)));
+        if (answer === undefined) return 0;
+        new Uint8Array(exports.memory.buffer).set(answer.bytes, answer.origin);
+        return answer.origin;
+      };
+      const instance: WebAssembly.Instance = new WebAssembly.Instance(module, { kernel: { pow, call: kernelCall } });
+      island = exportsOf(instance);
       instances.set(key, island);
     }
     const pages = Math.ceil(input.length / 65536) - island.memory.buffer.byteLength / 65536;
@@ -72,4 +111,5 @@ export async function islandRunner(islandsJson: string, pow: (base: number, exp:
     const used = left - Number(island.stepsLeft.value);
     return { memory: new Uint8Array(island.memory.buffer, 0, Number(island.heap.value)), used };
   };
+  return { run, learn };
 }

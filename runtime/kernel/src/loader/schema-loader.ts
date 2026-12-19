@@ -10,6 +10,7 @@
  */
 
 import type { OrbitalSchema, Orbital, DeclaredTraitConfig } from "@almadar/core";
+import type { IslandSpec } from "@almadar/core/kernel-wire";
 
 // ============================================================================
 // Types
@@ -21,6 +22,9 @@ import type { OrbitalSchema, Orbital, DeclaredTraitConfig } from "@almadar/core"
 export interface LoadedSchema {
   /** The loaded schema */
   schema: OrbitalSchema;
+
+  /** The compiled islands of the traits the schema carries, when its source served them. */
+  islands?: IslandSpec[];
 
   /** Source path/URL (resolved) */
   sourcePath: string;
