@@ -34,8 +34,11 @@ export interface IslandCallAnswer {
   readonly bytes: Uint8Array;
 }
 
-/** The kernel's `islandCall`: `callJson` is the island's `calls[index]`, `memory` its memory, `alloc` its allocator. */
-export type IslandCallGlue = (callJson: string, memory: Uint8Array, argsPtr: number, alloc: (size: number) => number) => IslandCallAnswer | undefined;
+/** The kernel's call glue: each island call is registered once (`islandCallRegister`) and answered by its handle (`islandCall`), `memory` a view of the island's memory (never copied), `alloc` its allocator. */
+export interface IslandCallGlue {
+  islandCallRegister(callJson: string): number;
+  islandCall(handle: number, memory: Uint8Array, argsPtr: number, alloc: (size: number) => number): IslandCallAnswer | undefined;
+}
 
 interface Island {
   readonly memory: WebAssembly.Memory;
@@ -68,13 +71,13 @@ function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
 export async function islandRunner(
   islandsJson: string,
   pow: (base: number, exp: number) => number,
-  islandCall: IslandCallGlue,
+  glue: IslandCallGlue,
 ): Promise<IslandRunner> {
   const compiled = new Map<string, WebAssembly.Module>();
-  const calls = new Map<string, string[]>();
+  const handles = new Map<string, number[]>();
   const learn: IslandLearn = async (specsJson) => {
-    const fresh = IslandModulesSchema.parse(JSON.parse(specsJson)).filter(({ key }) => !compiled.has(key) && !calls.has(key));
-    for (const { key, calls: list } of fresh) calls.set(key, list.map((call) => JSON.stringify(call)));
+    const fresh = IslandModulesSchema.parse(JSON.parse(specsJson)).filter(({ key }) => !compiled.has(key));
+    for (const { key, calls } of fresh) handles.set(key, calls.map((call) => glue.islandCallRegister(JSON.stringify(call))));
     await Promise.all(fresh.map(async ({ key, wasm }) => { compiled.set(key, await WebAssembly.compile(bytesOf(wasm))); }));
   };
   await learn(islandsJson);
@@ -85,11 +88,11 @@ export async function islandRunner(
     let island = instances.get(key);
     if (island === undefined) {
       const kernelCall = (index: number, argsPtr: number): number => {
-        const json = calls.get(key)?.[index];
+        const handle = handles.get(key)?.[index];
         const { exports } = instance;
-        if (json === undefined || !(exports.memory instanceof WebAssembly.Memory) || typeof exports.alloc !== 'function') return 0;
+        if (handle === undefined || !(exports.memory instanceof WebAssembly.Memory) || typeof exports.alloc !== 'function') return 0;
         const alloc = exports.alloc;
-        const answer = islandCall(json, new Uint8Array(exports.memory.buffer), argsPtr, (size) => Number(alloc(size)));
+        const answer = glue.islandCall(handle, new Uint8Array(exports.memory.buffer), argsPtr, (size) => Number(alloc(size)));
         if (answer === undefined) return 0;
         new Uint8Array(exports.memory.buffer).set(answer.bytes, answer.origin);
         return answer.origin;

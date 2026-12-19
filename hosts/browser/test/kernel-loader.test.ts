@@ -7,6 +7,7 @@ function glue(log: string[], name = 'main') {
     installLanguage: (bundle: string): void => { log.push(`install ${name} ${bundle}`); },
     installIslands: (islands: string, _run: unknown, _learn: unknown): void => { log.push(`islands ${name} ${islands}`); },
     islandPow: (base: number, exp: number): number => base ** exp,
+    islandCallRegister: (): number => 0,
     islandCall: (): undefined => undefined,
   };
 }
