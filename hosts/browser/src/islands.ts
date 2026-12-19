@@ -8,8 +8,14 @@
 
 import { z } from 'zod';
 
-/** Runs the island of `key` with `input` written from address 0: its memory up to its heap's top, or `undefined` when it trapped. */
-export type IslandRun = (key: string, input: Uint8Array) => Uint8Array | undefined;
+/** The memory of a run up to its heap's top and the steps it used. */
+export interface IslandAnswer {
+  readonly memory: Uint8Array;
+  readonly used: number;
+}
+
+/** Runs the island of `key` with `input` written from address 0 and `left` in `steps_left`: `{ memory, used }`, or `undefined` when it trapped. */
+export type IslandRun = (key: string, input: Uint8Array, left: number) => IslandAnswer | undefined;
 
 const IslandModulesSchema = z.array(z.object({ key: z.string().min(1), wasm: z.string() }));
 
@@ -17,14 +23,20 @@ interface Island {
   readonly memory: WebAssembly.Memory;
   readonly run: (heapBase: number) => number;
   readonly heap: WebAssembly.Global;
+  readonly stepsLeft: WebAssembly.Global;
 }
 
 function exportsOf(instance: WebAssembly.Instance): Island {
-  const { memory, run, heap } = instance.exports;
-  if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function' || !(heap instanceof WebAssembly.Global)) {
-    throw new Error('island: the module does not export memory, run and heap');
+  const { memory, run, heap, steps_left: stepsLeft } = instance.exports;
+  if (
+    !(memory instanceof WebAssembly.Memory) ||
+    typeof run !== 'function' ||
+    !(heap instanceof WebAssembly.Global) ||
+    !(stepsLeft instanceof WebAssembly.Global)
+  ) {
+    throw new Error('island: the module does not export memory, run, heap and steps_left');
   }
-  return { memory, run: (heapBase) => Number(run(heapBase)), heap };
+  return { memory, run: (heapBase) => Number(run(heapBase)), heap, stepsLeft };
 }
 
 function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
@@ -39,7 +51,7 @@ export async function islandRunner(islandsJson: string, pow: (base: number, exp:
   const listed = IslandModulesSchema.parse(JSON.parse(islandsJson));
   const compiled = new Map(await Promise.all(listed.map(async ({ key, wasm }) => [key, await WebAssembly.compile(bytesOf(wasm))] as const)));
   const instances = new Map<string, Island>();
-  return (key, input) => {
+  return (key, input, left) => {
     const module = compiled.get(key);
     if (module === undefined) return undefined;
     let island = instances.get(key);
@@ -50,12 +62,14 @@ export async function islandRunner(islandsJson: string, pow: (base: number, exp:
     const pages = Math.ceil(input.length / 65536) - island.memory.buffer.byteLength / 65536;
     if (pages > 0) island.memory.grow(pages);
     new Uint8Array(island.memory.buffer).set(input, 0);
+    island.stepsLeft.value = BigInt(left);
     try {
       island.run((input.length + 7) & ~7);
     } catch (trap) {
       if (trap instanceof WebAssembly.RuntimeError) return undefined;
       throw trap;
     }
-    return new Uint8Array(island.memory.buffer, 0, Number(island.heap.value));
+    const used = left - Number(island.stepsLeft.value);
+    return { memory: new Uint8Array(island.memory.buffer, 0, Number(island.heap.value)), used };
   };
 }
