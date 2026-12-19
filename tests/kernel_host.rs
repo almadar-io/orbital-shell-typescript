@@ -109,9 +109,9 @@ fn oracle(declared: &[orbital_core_base::schema::ThemeDefinition]) -> orbital_co
         files: orbital_core_base::theme::theme_font_files(&definitions),
         blocks: definitions
             .iter()
-            .map(|t| orbital_core_base::theme::ThemeBlock { name: t.name.clone(), css: orbital_core_base::theme::generate_theme_css(t) })
+            .map(|t| orbital_core_base::theme::ThemeBlock { name: t.name.to_string(), css: orbital_core_base::theme::generate_theme_css(t) })
             .collect(),
-        themes: definitions.iter().map(|t| t.name.clone()).collect(),
+        themes: definitions.iter().map(|t| t.name.to_string()).collect(),
         definitions,
     }
 }
@@ -160,7 +160,7 @@ fn the_server_is_the_templates_node_host_and_the_compile_ships_only_its_served_p
 fn the_client_hosts_the_kernel_through_the_ui_engine_provider() {
     let app = &template("packages/client/src/App.tsx");
     assert!(
-        app.contains("<KernelEngineProvider loader={loader}") && app.contains("loadKernel(manifest.language)"),
+        app.contains("<KernelEngineProvider loader={loader}") && app.contains("loadKernel(manifest.language, manifest.islands)"),
         "{app}"
     );
     assert!(!app.contains("engine="), "the kernel is the only engine: {app}");

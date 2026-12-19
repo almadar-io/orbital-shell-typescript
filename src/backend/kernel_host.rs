@@ -220,9 +220,9 @@ mod client_theme_tests {
             files: orbital_core_base::theme::theme_font_files(&definitions),
             blocks: definitions
                 .iter()
-                .map(|t| ThemeBlock { name: t.name.clone(), css: orbital_core_base::theme::generate_theme_css(t) })
+                .map(|t| ThemeBlock { name: t.name.to_string(), css: orbital_core_base::theme::generate_theme_css(t) })
                 .collect(),
-            themes: definitions.iter().map(|t| t.name.clone()).collect(),
+            themes: definitions.iter().map(|t| t.name.to_string()).collect(),
             definitions,
         }
     }
@@ -342,6 +342,7 @@ mod lazy_client_tests {
             inputs: Vec::new(),
             output: orbital_core_base::ir::step::island::Machine::Num,
             wasm: vec![0, 97, 115, 109],
+            calls: Vec::new(),
         }
     }
 
