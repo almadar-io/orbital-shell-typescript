@@ -1428,7 +1428,6 @@
     "\"std-orb-lint-host-asks\""
     "\"std-orb-lint-host-calls\""
     "\"std-orb-lint-host-effects\""
-    "\"std-orb-lint-hot-loop\""
     "\"std-orb-lint-http-egress-entry\""
     "\"std-orb-lint-icon-exists\""
     "\"std-orb-lint-icon-format\""

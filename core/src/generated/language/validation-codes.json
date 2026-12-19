@@ -1125,16 +1125,6 @@
     "description": "The program paints a pattern that the renderer of a host its app header targets does not paint, so that host shows a not-supported notice for it"
   },
   {
-    "code": "ORB_HOT_LINE_NO_LOOP",
-    "category": "perf",
-    "description": "A line tagged [hot] has no loop, so the tag does nothing"
-  },
-  {
-    "code": "ORB_HOT_LOOP_NOT_COMPILED",
-    "category": "perf",
-    "description": "A line tagged [hot] has loops and none of them runs compiled"
-  },
-  {
     "code": "ORB_HTTP_EGRESS_ENTRY_INVALID",
     "category": "http",
     "description": "An egress allowlist entry is not of the form scheme://host[:port]"
@@ -1428,6 +1418,11 @@
     "code": "ORB_OS_GRANT_ENTRY_INVALID",
     "category": "os",
     "description": "A declared grant entry that can match nothing"
+  },
+  {
+    "code": "ORB_OS_GRANT_KERNEL_FAMILY",
+    "category": "os",
+    "description": "An app (a program declaring at least one page) holds proc lifecycle or sched queue kinds, which create or reorder processes directly; a warning"
   },
   {
     "code": "ORB_OS_GRANT_MISSING",
@@ -2453,6 +2448,11 @@
     "code": "ORB_X_PAYLOAD_MISMATCH",
     "category": "cross",
     "description": "An external emit is missing a payload field required by the event's declaration"
+  },
+  {
+    "code": "ORB_X_PROC_DOWN_UNKEYED",
+    "category": "cross",
+    "description": "A trait that is not program-wide listens for $PROC_DOWN without a key, and the kernel refuses a monitor from the row of an unkeyed trait"
   },
   {
     "code": "ORB_X_RENDER_UI_EVENT_LITERAL_STALE",
