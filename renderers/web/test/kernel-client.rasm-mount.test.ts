@@ -115,4 +115,40 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     expect(order).toContain('frame');
     expect(order.indexOf('mounted')).toBeLessThan(order.indexOf('frame'));
   });
+  const tickedClient = async (clientId: string): Promise<{ client: ReturnType<typeof createKernelClient>; frames: () => number; stop: () => void; opened: ReturnType<ReturnType<typeof createKernelClient>['open']> }> => {
+    const own = freshKernel(clientId);
+    const surface = resolveCircuit(own, programFacts(own)).surface;
+    const client = createKernelClient({
+      instance: Promise.resolve(own),
+      store: createMemoryCircuitStore(memoryTraitDefinitions(surface)),
+      traitIndex: surface,
+      registered: Promise.resolve({ kind: 'noHost' }),
+      clientId,
+    });
+    let count = 0;
+    const stop = client.startFrames((outcomes) => {
+      for (const outcome of outcomes) if ((outcome.response.clientEffectsByTrait ?? []).some((effect) => effect.traitName === 'TraitWarsOrbitalSurface')) count += 1;
+    });
+    const opened = client.open({ kind: 'start' });
+    for (let waited = 0; waited < 2000 && own.getState('Dialog') !== 'open'; waited += 10) await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(own.getState('Dialog'), 'the kernel mounted the page').toBe('open');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return { client, frames: () => count, stop, opened };
+  };
+
+  it('a navigation released without a page paints the frames that waited behind it', async () => {
+    const { frames, stop, opened } = await tickedClient('rasm-release-test');
+    expect(frames(), 'the frame waits while the navigation may still mount').toBe(0);
+    opened.release();
+    expect(frames()).toBeGreaterThan(0);
+    stop();
+  });
+
+  it('a newer navigation attaching ends the wait behind an older one no page attached', async () => {
+    const { client, frames, stop } = await tickedClient('rasm-supersede-test');
+    expect(frames()).toBe(0);
+    await client.mountOpened(client.open({ kind: 'start' }));
+    expect(frames()).toBeGreaterThan(0);
+    stop();
+  });
 });

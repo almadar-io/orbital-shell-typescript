@@ -150,6 +150,8 @@ export interface Opened {
   readonly page: Promise<PageOut | undefined>;
   /** Hand the rest of the navigation to `sink`: what came already at once, then each out as it lands. */
   attach(sink: InputSink): void;
+  /** No page will paint this navigation: frames stop waiting behind it. */
+  release(): void;
 }
 
 /** Hold a navigation's outs until a page attaches to paint them. */
@@ -160,12 +162,15 @@ interface OpenedRecorder {
   pending(): boolean;
   attached(): boolean;
   defer(run: () => void): void;
+  /** Runs first when this navigation attaches: older ones no page attached stop holding frames. */
+  onAttach: (() => void) | undefined;
 }
 
 function openedRecorder(): OpenedRecorder {
   const held: InputOut[] = [];
   const deferred: Array<() => void> = [];
   let live: InputSink | undefined;
+  let released = false;
   let shown: PageOut | undefined;
   let settle: (page: PageOut | undefined) => void = () => undefined;
   let settled = false;
@@ -184,24 +189,34 @@ function openedRecorder(): OpenedRecorder {
     if (live !== undefined) live(out);
     else held.push(out);
   };
-  return {
+  const release = (): void => {
+    if (released || live !== undefined) return;
+    released = true;
+    held.length = 0;
+    for (const run of deferred.splice(0)) run();
+  };
+  const recorder: OpenedRecorder = {
     sink,
-    pending: () => live === undefined && held.length > 0,
-    attached: () => live !== undefined,
+    pending: () => !released && live === undefined && held.length > 0,
+    attached: () => live !== undefined || released,
     defer: (run) => {
-      if (live === undefined) deferred.push(run);
+      if (live === undefined && !released) deferred.push(run);
       else run();
     },
+    onAttach: undefined,
     opened: {
       page,
       attach: (next) => {
         log.debug('opened:attach', { held: held.length });
+        recorder.onAttach?.();
         live = next;
         for (const out of held.splice(0)) next(out);
         for (const run of deferred.splice(0)) run();
       },
+      release,
     },
   };
+  return recorder;
 }
 
 /** What entering a page's traits answered: the seeds to mount, and the names of the traits that left. */
@@ -483,7 +498,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     shared.driver.feedSink = () => feedSink(shared);
     shared.driver.pageSink = () => {
       const recorder = openedRecorder();
-      if (shared.openedListeners.size > 0) shared.recorders.push(recorder);
+      if (shared.openedListeners.size > 0) track(shared, recorder);
       for (const listener of shared.openedListeners) listener(recorder.opened);
       return recorder.sink;
     };
@@ -491,6 +506,14 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     if (shared.hidden) shared.driver.send({ kind: 'presence', away: true });
     shared.reconcile();
     return shared;
+  };
+
+  /** Frames wait behind `recorder` until a page attaches it; attaching it ends the wait behind every older one. */
+  const track = (shared: KernelShared, recorder: OpenedRecorder): void => {
+    recorder.onAttach = () => {
+      for (const older of shared.recorders.slice(0, shared.recorders.indexOf(recorder))) older.opened.release();
+    };
+    shared.recorders.push(recorder);
   };
 
   /** The sink of unasked work a view paints as frames: a tick, a GPU completion. */
@@ -738,7 +761,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       const recorder = openedRecorder();
       const { sink } = recorder;
       ready.then(({ shared }) => {
-        shared.recorders.push(recorder);
+        track(shared, recorder);
         shared.driver.send(message, sink);
       }).catch((error: Error) => sink({ kind: 'failed', input: -1, message: error.message }));
       return recorder.opened;

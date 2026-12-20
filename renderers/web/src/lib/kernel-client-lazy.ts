@@ -49,7 +49,7 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     traceStream: (traits, onItem, options) => hold((c) => c.traceStream(traits, onItem, options)),
     open: (message) => {
       const inner = client.then((c) => c.open(message));
-      return { page: inner.then((opened) => opened.page), attach: (sink) => { void inner.then((opened) => opened.attach(sink)); } };
+      return { page: inner.then((opened) => opened.page), attach: (sink) => { void inner.then((opened) => opened.attach(sink)); }, release: () => { void inner.then((opened) => opened.release()); } };
     },
     mountOpened: (opened, hooks) => client.then((c) => c.mountOpened(opened, hooks)),
     onOpened: (listener) => hold((c) => c.onOpened(listener)),

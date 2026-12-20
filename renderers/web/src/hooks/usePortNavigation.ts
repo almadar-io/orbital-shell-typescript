@@ -73,6 +73,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   const follow = useCallback((opened: Opened) => {
     void opened.page.then((page) => {
       log.debug('follow:page', { path: page?.path ?? null, page: page?.page ?? null });
+      if (page === undefined || page.hostSignIn || page.page === undefined) opened.release();
       if (page === undefined) return;
       if (page.hostSignIn) {
         const returnTo = page.params.returnTo;
