@@ -16,17 +16,17 @@ importers:
         version: 4.6.7
     devDependencies:
       '@almadar/eslint-plugin':
-        specifier: ^3.3.0
-        version: 3.3.0(eslint@10.0.0)
+        specifier: ^3.4.0
+        version: 3.4.0(eslint@10.0.0)
       '@almadar/kernel':
         specifier: ^19.4.0
         version: 19.4.0
       '@almadar/lolo-ar':
-        specifier: ^2.8.0
-        version: 2.8.0
+        specifier: ^2.9.0
+        version: 2.9.0
       '@almadar/lolo-sl':
-        specifier: ^2.8.0
-        version: 2.8.0
+        specifier: ^2.9.0
+        version: 2.9.0
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.5
@@ -57,8 +57,8 @@ importers:
 
 packages:
 
-  '@almadar/eslint-plugin@3.3.0':
-    resolution: {integrity: sha512-R2jDiOnNWDgFr+Uw4dfFi5z8KsRoiF94eSXWS/dCTyZN8e4mBCZPoMp1IFvaGtp4QIrcJ2Buj8Goz1nUEFR2Dw==}
+  '@almadar/eslint-plugin@3.4.0':
+    resolution: {integrity: sha512-Ckb5R22PR0gPnYKqeyHjI6UFsd2QjeslcAnEU4ABE2JMwI9prFrETgzTNbEvy9bEnXzF7ua/l4sB0lm2s6AqvA==}
     engines: {node: '>=22'}
     peerDependencies:
       eslint: '>=8.0.0'
@@ -67,12 +67,12 @@ packages:
     resolution: {integrity: sha512-Ykjtn4020lGcTR6K2PMEsTmxMlJ3C2XiY/BUc0C4TSeLtl1sR3CJwmsSbkATWhpPTw/6Sb8o5stvgg8wkbHhHg==}
     engines: {node: '>=22'}
 
-  '@almadar/lolo-ar@2.8.0':
-    resolution: {integrity: sha512-uxRy4ViAUYU/W4rWZax5BP8y2/iDhbrqa0D44tHNryKzp1y3ee9LaTuCR7lGlxNL65O39eelfpOVY/abHauA4g==}
+  '@almadar/lolo-ar@2.9.0':
+    resolution: {integrity: sha512-TuAS9NrsTgRV9ZEDCuUc5juY3qVeLu7VuzR6uUAqgD4D3VVb2KTGccbWXhzC/xPErq3/WkoS7wSo/2jgdDgUQQ==}
     engines: {node: '>=22'}
 
-  '@almadar/lolo-sl@2.8.0':
-    resolution: {integrity: sha512-ksU82Rv13S7Qx6pn/hlPl9JVDfUsMD9AYoDan+csHxVfHH6QOY5PjQNLVI+ztfrSukcYs7WshTEITeLIAkYMFQ==}
+  '@almadar/lolo-sl@2.9.0':
+    resolution: {integrity: sha512-cCnq3QEH2o5iKplJ0VKU83KKWw9Oy599ucYqMf+KNRA+U5BhNfPPaJelubPue/kLD/rxo+G9L0WNezykNRD6Vw==}
     engines: {node: '>=22'}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -1449,16 +1449,16 @@ packages:
 
 snapshots:
 
-  '@almadar/eslint-plugin@3.3.0(eslint@10.0.0)':
+  '@almadar/eslint-plugin@3.4.0(eslint@10.0.0)':
     dependencies:
       eslint: 10.0.0
       jsonc-eslint-parser: 3.1.0
 
   '@almadar/kernel@19.4.0': {}
 
-  '@almadar/lolo-ar@2.8.0': {}
+  '@almadar/lolo-ar@2.9.0': {}
 
-  '@almadar/lolo-sl@2.8.0': {}
+  '@almadar/lolo-sl@2.9.0': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
