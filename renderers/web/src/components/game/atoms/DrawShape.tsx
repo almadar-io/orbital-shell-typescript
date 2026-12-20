@@ -152,8 +152,10 @@ export interface DrawShapeMaterial {
     params: number[];
     /** True asks for a frame every tick (the shader reads `time`); otherwise it redraws on change and pointer movement. */
     live: boolean;
-    /** Ids of render targets (a `draw-group` with `target`) the material samples; the first is `target_a` at `@group(1)` (premultiplied alpha). */
+    /** Ids of render targets (a `draw-group` with `target`) the material samples; the first four are `target_a` to `target_d` at `@group(1)` (premultiplied alpha), an unused slot is transparent. */
     targets?: string[];
+    /** How the target sampler addresses outside 0..1: `clamp` (default) holds the edge, `repeat` tiles the texture. */
+    wrap?: 'clamp' | 'repeat';
 }
 
 /** What a shape shows behind itself (orbital painter): the frame painted so far under the shape's rect, blurred by a separable Gaussian of sigma `blur / 2`, saturated and tinted, masked by the shape's coverage; the fill and stroke then paint over it. A material reads it as `Pixel.behind` (straight alpha, zero without a backdrop). SDF shape kinds only; a backdrop shape ends its SDF batch. */

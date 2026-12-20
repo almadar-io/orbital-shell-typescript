@@ -19,6 +19,7 @@ import type { ScenePos } from '@almadar/core';
 import type { DrawableBase } from '../../../lib/drawable/contract';
 import type { DrawableNode } from '../../../lib/drawable/paintDispatch';
 import type { DrawMeshAnimation } from './DrawMesh';
+import type { DrawShapeBlendMode } from './DrawShape';
 import { DrawableRegistryContext } from '../../../lib/drawable/registry';
 
 export interface DrawGroupProps extends DrawableBase {
@@ -47,6 +48,8 @@ export interface DrawGroupProps extends DrawableBase {
     animation?: DrawMeshAnimation;
     /** 0..1 opacity. */
     opacity?: number;
+    /** Composite mode for the whole group, spelled and parsed as on `draw-shape` (the orbital painter draws `source-over` and `lighter`; a render-target group takes none). */
+    blendMode?: DrawShapeBlendMode;
     /** Clip the group's items to an SVG path (`d` syntax) in world units relative to the group origin — masked reveals, meters, portraits. */
     clip?: string;
     /** Paint the items into an offscreen texture of this pixel size (group-local origin at its top-left) and nothing in the frame (orbital painter). A `draw-sprite` with `texture: "target:<id>"` paints it and an SDF `material.targets` samples it. A target paints where it stands in the draw order: a reader before it reads last frame's texture; targets that read each other in a cycle are a scene error. It repaints when its items change or `live` is set. */

@@ -20,12 +20,32 @@ export interface DrawEmitterOver {
     scale?: number[];
     /** Rotation in radians by age. */
     rotate?: number[];
+    /** Tint by age: css colours, interpolated evenly across 0..1 and tints every `draw-sprite` in the template and fills every `draw-shape` (replacing its authored `fill`); unset, authored fills stay. */
+    color?: string[];
+    /** Easing per track ('linear' default, 'out', 'in-out'). */
+    ease?: Partial<Record<'opacity' | 'scale' | 'rotate' | 'color', 'linear' | 'out' | 'in-out'>>;
+}
+
+/** Where particles are born around `position`: a disc of `radius`, or a `w` by `h` box centred on it. */
+export interface DrawEmitterArea {
+    /** Disc radius in px. */
+    radius?: number;
+    /** Box width in px. */
+    w?: number;
+    /** Box height in px. */
+    h?: number;
 }
 
 export interface DrawEmitterProps extends DrawableBase {
     type: 'draw-emitter';
     /** Where particles are born. */
     position: ScenePos;
+    /** Spawn area around `position`, seeded per particle; omitted, particles are born at the point. A sprite in the template plays its animation from frame 0 at birth. */
+    area?: DrawEmitterArea;
+    /** Easing of the particle's travel over its life ("linear" default, "out", "in-out"); the end distance is unchanged. */
+    ease?: 'linear' | 'out' | 'in-out';
+    /** [min, max] per-particle multiplier on the template size, seeded like the spread. */
+    sizeJitter?: [number, number];
     /** The drawables each particle paints, positions local to the particle. */
     template: DrawableNode[];
     /** Particles born per second. */

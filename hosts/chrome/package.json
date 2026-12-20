@@ -1,6 +1,7 @@
 {
   "name": "@almadar/shell-chrome",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "orbRelease": { "severity": "normal" },
   "description": "Almadar TS shell chrome runtime pack: the Chrome-extension host ports of the kernel (tabs, content script, credentials, on-device model).",
   "license": "MIT",
   "type": "module",
@@ -32,10 +33,10 @@
     "test": "vitest --run"
   },
   "dependencies": {
-    "@almadar/core": "^10.128.0",
-    "@almadar/kernel": "^18.0.0",
-    "@almadar/shell-runtime": "^0.1.0",
-    "@almadar/shell-web": "^0.1.0"
+    "@almadar/core": "^11.9.1",
+    "@almadar/kernel": "^19.7.1",
+    "@almadar/shell-runtime": "^1.7.1",
+    "@almadar/shell-web": "^1.7.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

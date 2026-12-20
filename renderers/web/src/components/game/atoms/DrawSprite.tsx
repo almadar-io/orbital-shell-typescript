@@ -22,7 +22,7 @@ import { getImageStatus } from '../../../lib/imageCache';
 import type { DrawableAnchor, DrawableBase, DrawContext, PaintFn } from '../../../lib/drawable/contract';
 import { SPRITE_FALLBACK_FILL, SPRITE_FALLBACK_STROKE, spriteAssetState, spriteRect } from '../../../lib/drawable/contract';
 import type { Rect } from '../../../core';
-import type { DrawShapeShadow } from './DrawShape';
+import type { DrawShapeBlendMode, DrawShapeShadow } from './DrawShape';
 
 const spriteLog = createLogger('almadar:ui:draw-sprite');
 const loggedMissing = new Set<string>();
@@ -86,6 +86,8 @@ export interface DrawSpriteProps extends DrawableBase {
     rotation?: number;
     /** 0..1 opacity. */
     opacity?: number;
+    /** Composite mode for this sprite, spelled and parsed as on `draw-shape` (the orbital painter draws `source-over` and `lighter`; the TypeScript painter ignores it). */
+    blendMode?: DrawShapeBlendMode;
     /** Drop shadow (e.g. a team-colored glow). */
     shadow?: DrawShapeShadow;
 }
