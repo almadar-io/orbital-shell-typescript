@@ -153,8 +153,18 @@ export interface Opened {
 }
 
 /** Hold a navigation's outs until a page attaches to paint them. */
-function openedRecorder(): { sink: InputSink; opened: Opened } {
+interface OpenedRecorder {
+  sink: InputSink;
+  opened: Opened;
+  /** Held outs wait for a sink: later frame work queues behind them to keep the kernel's order. */
+  pending(): boolean;
+  attached(): boolean;
+  defer(run: () => void): void;
+}
+
+function openedRecorder(): OpenedRecorder {
   const held: InputOut[] = [];
+  const deferred: Array<() => void> = [];
   let live: InputSink | undefined;
   let shown: PageOut | undefined;
   let settle: (page: PageOut | undefined) => void = () => undefined;
@@ -176,12 +186,19 @@ function openedRecorder(): { sink: InputSink; opened: Opened } {
   };
   return {
     sink,
+    pending: () => live === undefined && held.length > 0,
+    attached: () => live !== undefined,
+    defer: (run) => {
+      if (live === undefined) deferred.push(run);
+      else run();
+    },
     opened: {
       page,
       attach: (next) => {
         log.debug('opened:attach', { held: held.length });
         live = next;
         for (const out of held.splice(0)) next(out);
+        for (const run of deferred.splice(0)) run();
       },
     },
   };
@@ -276,6 +293,7 @@ function merged(responses: readonly EventResponse[]): EventResponse {
 interface KernelShared {
   driver: PortDriver;
   framePainters: Set<(outcomes: ClientKernelOutcome[]) => void>;
+  recorders: OpenedRecorder[];
   feedListeners: Set<(outcome: FeedOutcome) => void>;
   /** Who hears a page the kernel opens on its own, and each trail a label changes. */
   openedListeners: Set<(opened: Opened) => void>;
@@ -386,6 +404,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const framesSince = (since: number): FrameDelta => readAnswer<FrameDelta>(k, k.framesSince(since));
     const shared: KernelShared = {
       framePainters,
+      recorders: [],
       feedListeners,
       openedListeners: new Set(),
       trailListeners: new Set(),
@@ -463,9 +482,10 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly');
     shared.driver.feedSink = () => feedSink(shared);
     shared.driver.pageSink = () => {
-      const { sink, opened } = openedRecorder();
-      for (const listener of shared.openedListeners) listener(opened);
-      return sink;
+      const recorder = openedRecorder();
+      if (shared.openedListeners.size > 0) shared.recorders.push(recorder);
+      for (const listener of shared.openedListeners) listener(recorder.opened);
+      return recorder.sink;
     };
     sharedByKernel.set(k, shared);
     if (shared.hidden) shared.driver.send({ kind: 'presence', away: true });
@@ -475,6 +495,13 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
 
   /** The sink of unasked work a view paints as frames: a tick, a GPU completion. */
   const frameSink = (shared: KernelShared, mode: DispatchMode): InputSink => (out) => {
+    shared.recorders = shared.recorders.filter((recorder) => !recorder.attached());
+    const behind = [...shared.recorders].reverse().find((recorder) => recorder.pending());
+    if (out.kind === 'failed' || behind === undefined) paintFrame(shared, mode, out);
+    else behind.defer(() => paintFrame(shared, mode, out));
+  };
+
+  const paintFrame = (shared: KernelShared, mode: DispatchMode, out: InputOut): void => {
     const responses = out.kind === 'local' ? out.responses : out.kind === 'folded' ? [out.response] : out.kind === 'done' ? out.responses : [];
     if (out.kind === 'failed') {
       log.error('kernel-frame-failed', { ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), error: out.message });
@@ -708,9 +735,13 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       }, sink));
     },
     open: (message) => {
-      const { sink, opened } = openedRecorder();
-      ready.then(({ shared }) => shared.driver.send(message, sink)).catch((error: Error) => sink({ kind: 'failed', input: -1, message: error.message }));
-      return opened;
+      const recorder = openedRecorder();
+      const { sink } = recorder;
+      ready.then(({ shared }) => {
+        shared.recorders.push(recorder);
+        shared.driver.send(message, sink);
+      }).catch((error: Error) => sink({ kind: 'failed', input: -1, message: error.message }));
+      return recorder.opened;
     },
     mountOpened: async (opened, hooks) => {
       const { shared } = await ready;
