@@ -1,0 +1,16 @@
+{
+  "index": "index.ts",
+  "types/index": "src/types/index.ts",
+  "factory/index": "src/factory/index.ts",
+  "factory-runtime/index": "src/factory-runtime/index.ts",
+  "lolo-document/index": "src/lolo-document/index.ts",
+  "builders": "src/builders.ts",
+  "patterns/index": "src/patterns/index.ts",
+  "patterns/definitions": "src/patterns/definitions.ts",
+  "kernel-wire": "src/generated/kernel-wire.ts",
+  "i18n/index": "src/i18n/index.ts",
+  "themes/index": "src/themes/index.ts",
+  "fixtures": "src/fixtures.ts",
+  "behavior-package": "src/behavior-package.ts",
+  "language-data": "src/language-data.ts"
+}

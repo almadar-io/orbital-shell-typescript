@@ -440,6 +440,10 @@ type ImportedSymbolSet = Set<string>;
  *  relative references as core brands when resolving a type declared
  *  inside the package itself. */
 const CORE_SRC_ROOT = path.join(REPO_ROOT, "orbital-rust/crates/orbital-shell-typescript/core/src");
+// The package's export subpaths, as its build declares them (`core/build-entries.json`, read by tsup too).
+const CORE_BUILD_ENTRIES: Readonly<Record<string, string>> = JSON.parse(
+  fs.readFileSync(path.join(CORE_SRC_ROOT, "..", "build-entries.json"), "utf8"),
+);
 
 export class UnresolvedTypeError extends Error {
   readonly typeName: string;
@@ -469,7 +473,9 @@ function resolveModuleFile(specifier: string, fromFile: string): string | undefi
   } else if (specifier === "@almadar/core") {
     base = path.join(CORE_SRC_ROOT, "..", "index");
   } else if (specifier.startsWith("@almadar/core/")) {
-    base = path.join(CORE_SRC_ROOT, specifier.slice("@almadar/core/".length));
+    const sub = specifier.slice("@almadar/core/".length);
+    const entry = CORE_BUILD_ENTRIES[sub] ?? CORE_BUILD_ENTRIES[`${sub}/index`];
+    base = entry ? path.join(CORE_SRC_ROOT, "..", entry.replace(/\.tsx?$/, "")) : path.join(CORE_SRC_ROOT, sub);
   } else {
     const resolved = ts.resolveModuleName(specifier, fromFile, { moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext }, ts.sys).resolvedModule;
     return resolved?.resolvedFileName;

@@ -1,4 +1,5 @@
 import { defineConfig } from 'tsup';
+import entries from './build-entries.json';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BINDING_CONTEXT_RULES } from './src/types/bindings';
@@ -6,22 +7,7 @@ import { PROTOCOLS } from './src/protocols';
 import { buildUiVocabulary, type ThemePresetKeys } from './src/ui-vocabulary';
 
 export default defineConfig({
-  entry: {
-    'index': 'index.ts',
-    'types/index': 'src/types/index.ts',
-    'factory/index': 'src/factory/index.ts',
-    'factory-runtime/index': 'src/factory-runtime/index.ts',
-    'lolo-document/index': 'src/lolo-document/index.ts',
-    'builders': 'src/builders.ts',
-    'patterns/index': 'src/patterns/index.ts',
-    'patterns/definitions': 'src/patterns/definitions.ts',
-    'kernel-wire': 'src/generated/kernel-wire.ts',
-    'i18n/index': 'src/i18n/index.ts',
-    'themes/index': 'src/themes/index.ts',
-    'fixtures': 'src/fixtures.ts',
-    'behavior-package': 'src/behavior-package.ts',
-    'language-data': 'src/language-data.ts',
-  },
+  entry: entries,
   format: ['esm'],
   dts: true,
   clean: true,
