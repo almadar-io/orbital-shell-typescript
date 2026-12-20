@@ -336,6 +336,7 @@ mod lazy_client_tests {
 
     fn island() -> orbital_core_base::ir::step::island::IslandSpec {
         orbital_core_base::ir::step::island::IslandSpec {
+            table: orbital_core_base::language::registry::operator_table_identity().unwrap_or_default().to_string(),
             key: "k".to_string(),
             head: "array/reduce".to_string(),
             arity: 4,
