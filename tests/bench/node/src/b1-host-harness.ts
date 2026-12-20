@@ -80,7 +80,7 @@ export class B1HostHarness implements ScenarioHarness {
     const program = join(dir, 'app.orb');
     await writeFile(program, JSON.stringify(fixture.schema));
     const port = await freePort();
-    const child = spawn(this.orbBin, ['serve', program, '--port', String(port), '--no-mock'], {
+    const child = spawn(this.orbBin, ['serve', program, '--port', String(port)], {
       cwd: this.cwd,
       env: { ...process.env, ORB_NO_AUTO_SETUP: '1', NODE_ENV: 'development' },
       stdio: 'ignore',
