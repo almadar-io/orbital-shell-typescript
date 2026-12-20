@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import type { A11yProps, AssetUrl, EventEmit, ClassString } from '@almadar/core';
-import { cn, domPassthrough, getTraitPresence, useEventBus, useTranslate } from '../../../core';
+import { cn, domPassthrough, getTraitPresence, placeInPage, useEventBus, useTranslate } from '../../../core';
 import { outputRect, traitOutputAt, type InspectedTrait } from '../../../hooks/useTraitInspector';
 import { renderAddressOf, type RenderAddress } from '../../../lib/derive-edit-focus';
 
@@ -101,34 +101,41 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
 
   const content = mediaType === 'content';
   const regionRef = React.useRef<HTMLDivElement>(null);
+  const cardRef = React.useRef<HTMLDivElement>(null);
   const [inspected, setInspected] = React.useState<InspectedTrait | null>(null);
   const traitKey = (inspectTraits ?? []).join('\u0000');
-  const inspecting = content && placing && placeEvent !== undefined && traitKey !== '';
+  const inspectable = content && placeEvent !== undefined && traitKey !== '';
+  const inspecting = inspectable && placing;
 
+  // Watched for as long as the content can be annotated: a trait's output is wrapped while it is watched, so watching
+  // only while placing would rebuild the content, and close what is open in it, each time placing is turned on.
+  React.useEffect(() => (inspectable ? getTraitPresence().watch(traitKey.split('\u0000')) : undefined), [inspectable, traitKey]);
   React.useEffect(() => {
-    if (!inspecting) {
-      setInspected(null);
-      return undefined;
-    }
-    return getTraitPresence().watch(traitKey.split('\u0000'));
-  }, [inspecting, traitKey]);
+    if (!inspecting) setInspected(null);
+  }, [inspecting]);
 
   const underPointer = React.useCallback(
-    (clientX: number, clientY: number): { output: Element; target: Element } | null => {
+    (clientX: number, clientY: number, pressed: EventTarget): { output: Element; target: Element; place: Element } | null => {
       const region = regionRef.current;
-      if (!inspecting || region === null || typeof document.elementsFromPoint !== 'function') return null;
+      if (!inspecting || region === null) return null;
       const picks = new Set(traitKey.split('\u0000'));
+      if (pressed instanceof Element && !region.contains(pressed)) {
+        const place = placeInPage(pressed);
+        const output = traitOutputAt(place, picks);
+        return output === null ? null : { output, target: pressed.closest('[role="menuitem"]') ?? pressed, place };
+      }
+      if (typeof document.elementsFromPoint !== 'function') return null;
       const target = document.elementsFromPoint(clientX, clientY).find((el) => !el.hasAttribute('data-annotated-overlay') && !el.hasAttribute('data-annotated-inspect') && region.contains(el));
       if (target === undefined) return null;
       const output = traitOutputAt(target, picks);
-      return output === null ? null : { output, target };
+      return output === null ? null : { output, target, place: target };
     },
     [inspecting, traitKey],
   );
 
   const inspect = React.useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
-      const hit = underPointer(event.clientX, event.clientY);
+      const hit = underPointer(event.clientX, event.clientY, event.target);
       const trait = hit?.output.getAttribute('data-trait-presence');
       const rect = hit === null ? null : outputRect(hit.output);
       setInspected(hit === null || trait == null || rect === null ? null : { trait, rect });
@@ -151,17 +158,45 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
         y: round1(clamp(((event.clientY - box.top) / height) * 100)),
         time: video ? round1(video.currentTime) : 0,
       };
-      const hit = underPointer(event.clientX, event.clientY);
+      const hit = underPointer(event.clientX, event.clientY, event.target);
       const trait = hit?.output.getAttribute('data-trait-presence');
       eventBus.emit(
         `UI:${placeEvent}`,
         hit === null || trait == null
           ? spot
-          : { ...spot, trait, pattern: hit.target.closest('[data-pattern]')?.getAttribute('data-pattern') ?? '', text: (hit.target.textContent ?? '').trim(), ...(renderAddressOf(hit.target, trait) ?? NO_ADDRESS) },
+          : { ...spot, trait, pattern: (hit.target.closest('[data-pattern]') ?? hit.place.closest('[data-pattern]'))?.getAttribute('data-pattern') ?? '', text: (hit.target.textContent ?? '').trim(), ...(renderAddressOf(hit.place, trait) ?? NO_ADDRESS) },
       );
       setInspected(null);
     },
     [placing, placeEvent, eventBus, content, underPointer],
+  );
+
+  // Content opened from the annotated page (a menu, a popover) is drawn over the whole page, above the placing layer:
+  // while placing, a press on it is a comment on it and never reaches it. The draft card's own overlays stay live.
+  const overlayPress = React.useCallback(
+    (event: React.MouseEvent<HTMLDivElement>): boolean => {
+      const region = regionRef.current;
+      const target = event.target;
+      if (!inspecting || region === null || !(target instanceof Element) || region.contains(target)) return false;
+      const place = placeInPage(target);
+      return region.contains(place) && cardRef.current?.contains(place) !== true;
+    },
+    [inspecting],
+  );
+  const holdOverlay = React.useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (!overlayPress(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === 'click') place(event);
+    },
+    [overlayPress, place],
+  );
+  const inspectOverlay = React.useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (overlayPress(event)) inspect(event);
+    },
+    [overlayPress, inspect],
   );
 
   const toggle = React.useCallback(
@@ -201,7 +236,6 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
   const placingActive = placing && placeEvent !== undefined;
   const placed = pins.filter((pin) => pin.x !== undefined && pin.y !== undefined);
   const draftPin = draftContent === undefined || draftContent === null ? undefined : placed.find((pin) => pin.id === draftPinId);
-  const cardRef = React.useRef<HTMLDivElement>(null);
   const cardOpen = draftPin !== undefined;
   React.useEffect(() => {
     if (!cardOpen || !dismissEvent) return undefined;
@@ -222,6 +256,10 @@ export const AnnotatedMedia: React.FC<AnnotatedMediaProps> = ({
         ref={regionRef}
         className={cn('relative w-full', content ? '' : 'overflow-hidden rounded-md bg-muted', placing && placeEvent && 'cursor-crosshair')}
         onClick={place}
+        onClickCapture={inspecting ? holdOverlay : undefined}
+        onPointerDownCapture={inspecting ? holdOverlay : undefined}
+        onMouseDownCapture={inspecting ? holdOverlay : undefined}
+        onMouseMove={inspecting ? inspectOverlay : undefined}
         role="region"
         aria-label={title || t('aria.annotatedMedia')}
       >

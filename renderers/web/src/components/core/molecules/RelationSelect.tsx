@@ -35,7 +35,7 @@ import {
 } from "../../../lib/debug";
 import { useTranslate } from '../../../core';
 
-import { domPassthrough } from '../../../core';
+import { domPassthrough, useOutsidePress } from '../../../core';
 // Helper to check if specific debug category is enabled
 const isRelationsDebugEnabled = () => isDebugLogEnabled();
 
@@ -164,20 +164,10 @@ export const RelationSelect: React.FC<RelationSelectProps> = ({
   }, [options, searchQuery]);
 
   // Handle outside click to close dropdown
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-        setSearchQuery("");
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  useOutsidePress(isOpen, [containerRef], () => {
+    setIsOpen(false);
+    setSearchQuery("");
+  });
 
   // Focus search input when dropdown opens
   useEffect(() => {

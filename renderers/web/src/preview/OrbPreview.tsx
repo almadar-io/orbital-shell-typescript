@@ -33,7 +33,7 @@ import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, ViewerAuth
 import type { LazyAnswer } from '@almadar/core/kernel-wire';
 import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
 import { usePortNavigation } from '../hooks/usePortNavigation';
-import { orbitalInlineEntities, storesRowsInBrowser, localeDirection } from '@almadar/core';
+import { kernelEvaluator, orbitalInlineEntities, storesRowsInBrowser, localeDirection } from '@almadar/core';
 import { isAbsoluteHref } from '../core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
@@ -95,9 +95,11 @@ function PageOpening(): React.ReactElement {
  * its own `sendEvent`/mount-time dispatch resolves — this component only
  * decides WHICH transport (or none) the kernel dispatches through.
  */
-function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
+function TraitInitializer({ pageName, locales, routePath, routeParams, opened, onClient, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
   /** The page the kernel answers the circuit of; absent: the initial page. */
   pageName?: string;
+  /** The locales of a program running inside another app: it reads in the one its own path names, not its host's. */
+  locales?: readonly string[];
   /** The concrete path the page is opened at: `$MOUNT.route` and the declared ancestors derive from it. */
   routePath?: string;
   /** The params the kernel opened the page with: its seeds' payload. */
@@ -200,13 +202,15 @@ function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, 
 
   // The kernel's session locale (`locale/set`) is painted ahead of the address's locale (G-CROSS-941); either way the
   // page reads its own program's catalogs, never those of an app it runs inside (a review guest).
-  const { locale: inheritedLocale, formatLocale: inheritedFormatLocale, currency: inheritedCurrency } = useTranslate();
+  const inherited = useTranslate();
   const sessionI18n = useMemo(() => {
-    if (sessionLocale === undefined && messages === undefined) return undefined;
-    const locale = sessionLocale ?? inheritedLocale;
+    if (sessionLocale === undefined && messages === undefined && locales === undefined) return undefined;
+    const addressed = locales === undefined ? null : kernelEvaluator().localeOfPath(routePath ?? '/', locales);
+    const locale = sessionLocale ?? addressed ?? inherited.locale;
+    if (sessionLocale === undefined && messages === undefined) return { ...inherited, locale, direction: localeDirection(locale) };
     const catalog = messages?.[locale] ?? {};
-    return { locale, direction: localeDirection(locale), messages: catalog, t: createTranslate(catalog, locale), formatLocale: inheritedFormatLocale, currency: inheritedCurrency };
-  }, [sessionLocale, inheritedLocale, inheritedFormatLocale, inheritedCurrency, messages]);
+    return { locale, direction: localeDirection(locale), messages: catalog, t: createTranslate(catalog, locale), formatLocale: inherited.formatLocale, currency: inherited.currency };
+  }, [sessionLocale, inherited, messages, locales, routePath]);
 
   if (circuit.status === 'pending') return <PageOpening />;
   if (circuit.status === 'failed') return <ErrorState data-testid="page-circuit-error" message={circuit.error.message} />;
@@ -220,7 +224,9 @@ function TraitInitializer({ pageName, routePath, routeParams, opened, onClient, 
   );
   // The viewer the kernel mirrors is `@user` for what the page evaluates in the browser (row-action `when`, G-CROSS-999).
   const viewed = sessionViewer === undefined ? page : <UserProvider user={sessionViewer}>{page}</UserProvider>;
-  const localized = sessionI18n === undefined ? viewed : <I18nProvider value={sessionI18n}>{viewed}</I18nProvider>;
+  // The app's root provider sets the document's direction; a program inside another app sets its own box's.
+  const directed = sessionI18n === undefined || locales === undefined ? viewed : <Box className="contents" dir={sessionI18n.direction} lang={sessionI18n.locale}>{viewed}</Box>;
+  const localized = sessionI18n === undefined ? directed : <I18nProvider value={sessionI18n}>{directed}</I18nProvider>;
   return themeScope === undefined ? localized : <ThemeScopeContext.Provider value={themeScope}>{localized}</ThemeScopeContext.Provider>;
 }
 
@@ -311,10 +317,12 @@ function FitToBox({ children, mode = 'box' }: { children: React.ReactNode; mode?
  * When `serverUrl` is provided, wraps with ServerBridgeProvider and
  * forwards events to the server after local processing.
  */
-function SchemaRunner({ schema, serverUrl, transport, getAccessToken, pageName, routePath, routeParams, opened, onClient, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
+function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, pageName, routePath, routeParams, opened, onClient, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
   schema: OrbitalSchema;
   /** See OrbPreviewProps.frame. */
   frame: 'contained' | 'page';
+  /** See OrbPreviewProps.isolated. */
+  isolated: boolean;
   serverUrl?: string;
   transport?: ServerBridgeTransport;
   getAccessToken?: AccessTokenProvider;
@@ -377,6 +385,7 @@ function SchemaRunner({ schema, serverUrl, transport, getAccessToken, pageName, 
     <VerificationProvider>
               <TraitInitializer
           pageName={pageName}
+          {...(isolated && schema.locales !== undefined ? { locales: schema.locales } : {})}
           {...(routePath !== undefined ? { routePath } : {})}
           {...(routeParams !== undefined ? { routeParams } : {})}
           {...(opened !== undefined ? { opened } : {})}
@@ -812,6 +821,7 @@ function OrbPreviewRouted({
   const runner = (
     <SchemaRunner
       schema={parseResult.schema}
+      isolated={isolated}
       frame={frame}
       serverUrl={serverUrl}
       transport={transport}

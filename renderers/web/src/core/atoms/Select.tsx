@@ -8,6 +8,7 @@ import { Typography } from "./Typography";
 import { useEventBus } from "../hooks/useEventBus";
 import { useTranslate } from "../hooks/useTranslate";
 import { useDialogBehavior } from "../hooks/useDialogBehavior";
+import { useOutsidePress } from "../hooks/useOutsidePress";
 import { useFieldDraft } from "../hooks/useFieldDraft";
 import { domPassthrough } from "../lib/domPassthrough";
 
@@ -271,15 +272,7 @@ function RichSelect({
     emitValue(multiple ? [] : "");
   };
 
-  React.useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        closeList();
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  useOutsidePress(open, [containerRef], closeList);
 
   const step = (from: number, dir: 1 | -1): number => {
     for (let i = from + dir; i >= 0 && i < visible.length; i += dir) {

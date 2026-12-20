@@ -8,7 +8,7 @@ import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import type { ThemeDefinition } from '@almadar/core';
-import { ThemeProvider } from '../../core';
+import { I18nProvider, ThemeProvider } from '../../core';
 import { OrbitalThemeProvider } from '../OrbitalThemeProvider';
 import { Modal } from '../../components/core/molecules/Modal';
 import { ThemedPortal } from '../../lib/ThemedPortal';
@@ -78,6 +78,16 @@ describe('ThemedPortal', () => {
     const scope = scopeOf('inline');
     expect(scope?.getAttribute('data-theme')).toBe('minimalist-dark');
     expect(scope?.style.getPropertyValue('--color-primary')).toBe('#123456');
+  });
+
+  it('reads in the direction of the place it was opened from, when the document reads the other way', () => {
+    render(<I18nProvider value={{ locale: 'ar', direction: 'rtl', t: (key) => key }}><ThemedPortal><span data-testid="rtl">x</span></ThemedPortal></I18nProvider>);
+    expect(document.querySelector('[data-testid="rtl"]')?.closest('[dir]')?.getAttribute('dir')).toBe('rtl');
+  });
+
+  it('control: in the document\'s own direction it states none', () => {
+    render(<I18nProvider value={{ locale: 'sl', direction: 'ltr', t: (key) => key }}><ThemedPortal><span data-testid="ltr">x</span></ThemedPortal></I18nProvider>);
+    expect(document.querySelector('[data-testid="ltr"]')?.closest('[dir]')).toBeNull();
   });
 
   it('with no theme provider the portal stamps nothing and inherits the document', () => {

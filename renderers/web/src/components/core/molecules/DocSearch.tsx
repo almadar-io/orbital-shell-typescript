@@ -16,7 +16,7 @@ import { Icon } from '../../../core';
 import { Input } from '../../../core';
 import { useTranslate } from '../../../core';
 
-import { domPassthrough } from '../../../core';
+import { domPassthrough, useOutsidePress } from '../../../core';
 export interface DocSearchResult {
   title: string;
   href: string;
@@ -49,18 +49,7 @@ export function DocSearch({
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Close dropdown on outside click
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  useOutsidePress(isOpen, [containerRef], () => setIsOpen(false));
 
   const performSearch = useCallback(
     (value: string) => {

@@ -16,7 +16,7 @@ import { useTapReveal } from '../../../core';
 import { ThemedPortal } from "../../../lib/ThemedPortal";
 import { useDialogBehavior } from '../../../core';
 
-import { domPassthrough } from '../../../core';
+import { domPassthrough, useOutsidePress } from '../../../core';
 export type PopoverPosition = "top" | "bottom" | "left" | "right";
 
 const INTERACTIVE_SELECTOR = 'button, a[href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])';
@@ -238,26 +238,7 @@ export const Popover: React.FC<PopoverProps> = ({
     }
   });
 
-  useEffect(() => {
-    if (trigger !== "click") {
-      return;
-    }
-
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        isOpen &&
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node) &&
-        triggerRef.current &&
-        !triggerRef.current.contains(e.target as Node)
-      ) {
-        handleClose();
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen, trigger]);
+  useOutsidePress(isOpen && trigger === "click", [triggerRef, popoverRef], handleClose);
 
   // Hover popovers are unreachable on touch (no hover). A tap opens through the
   // SAME open/close path; an outside tap dismisses. Click/controlled modes are
@@ -407,7 +388,7 @@ export const Popover: React.FC<PopoverProps> = ({
     <>
       {triggerElement}
       {panel && typeof document !== "undefined"
-        ? (<ThemedPortal>{panel}</ThemedPortal>)
+        ? (<ThemedPortal opener={() => triggerRef.current}>{panel}</ThemedPortal>)
         : panel}
     </>
   );

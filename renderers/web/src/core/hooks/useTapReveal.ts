@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { pressIsOutside } from '../lib/portalOrigin';
 
 /**
  * Hover-only reveals (tooltips, hover-popovers, submenus, `Box.hoverEvent`) have no hover on
@@ -67,10 +68,7 @@ export function useTapReveal(options: TapRevealOptions = {}): TapRevealResult {
   useEffect(() => {
     if (!revealed || typeof document === 'undefined') return;
     const onDocDown = (ev: PointerEvent) => {
-      const target = ev.target;
-      if (!(target instanceof Node)) return;
-      const inside = (refs ?? []).some((r) => r.current?.contains(target));
-      if (!inside) dismiss();
+      if (pressIsOutside(ev.target, (refs ?? []).map((r) => r.current))) dismiss();
     };
     // Defer so the revealing tap (already in flight) doesn't immediately dismiss.
     const id = setTimeout(() => document.addEventListener('pointerdown', onDocDown), 0);

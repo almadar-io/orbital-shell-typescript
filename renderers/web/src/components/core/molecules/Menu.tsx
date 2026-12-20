@@ -23,7 +23,7 @@ import { followHref } from '../../../core';
 import type { EventKey, A11yProps, AssetUrl, ClassString } from "@almadar/core";
 import { Image } from '../../../core';
 import { ThemedPortal } from "../../../lib/ThemedPortal";
-import { useDialogBehavior } from '../../../core';
+import { useDialogBehavior, useOutsidePress } from '../../../core';
 
 import { domPassthrough } from '../../../core';
 
@@ -290,7 +290,7 @@ function SubMenu({
     </div>
   );
 
-  return typeof document !== "undefined" ? (<ThemedPortal>{panel}</ThemedPortal>) : panel;
+  return typeof document !== "undefined" ? (<ThemedPortal opener={() => itemRef}>{panel}</ThemedPortal>) : panel;
 }
 
 // An item's label, and its description as a quieter second line under it.
@@ -550,24 +550,11 @@ export const Menu: React.FC<MenuProps> = ({
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        isOpen &&
-        menuRef.current &&
-        !menuRef.current.contains(e.target as Node) &&
-        triggerRef.current &&
-        !triggerRef.current.contains(e.target as Node)
-      ) {
-        setIsOpen(false);
-        setActiveSubMenu(null);
-        setActiveSubMenuRef(null);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
+  useOutsidePress(isOpen, [triggerRef, menuRef], () => {
+    setIsOpen(false);
+    setActiveSubMenu(null);
+    setActiveSubMenuRef(null);
+  });
 
   // RTL: mirror the horizontal anchor
   const rtlMirror: Record<string, string> = {
@@ -681,7 +668,7 @@ export const Menu: React.FC<MenuProps> = ({
     <>
       {triggerElement}
       {panel && typeof document !== "undefined"
-        ? (<ThemedPortal>{panel}</ThemedPortal>)
+        ? (<ThemedPortal opener={() => triggerRef.current}>{panel}</ThemedPortal>)
         : panel}
     </>
   );

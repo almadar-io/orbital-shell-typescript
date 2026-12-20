@@ -11,7 +11,7 @@
  * any other clickable surface uses.
  */
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import type { EventKey, EventPayload, A11yProps, AssetUrl, ClassString } from "@almadar/core";
 import { Button } from '../../../core';
 import { Box } from '../../../core';
@@ -23,7 +23,7 @@ import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 
-import { domPassthrough } from '../../../core';
+import { domPassthrough, useOutsidePress } from '../../../core';
 export interface FloatingAction {
   /**
    * Action ID
@@ -169,18 +169,7 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   const fabRef = useRef<HTMLDivElement>(null);
 
   // Close on outside click
-  useEffect(() => {
-    if (!isExpanded || !actions || actions.length <= 1) return;
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (fabRef.current && !fabRef.current.contains(event.target as Node)) {
-        setIsExpanded(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isExpanded, actions]);
+  useOutsidePress(isExpanded && actions !== undefined && actions.length > 1, [fabRef], () => setIsExpanded(false));
 
   const positionClasses: Record<string, string> = {
     "bottom-right": "bottom-3 right-3 sm:bottom-6 sm:right-6",

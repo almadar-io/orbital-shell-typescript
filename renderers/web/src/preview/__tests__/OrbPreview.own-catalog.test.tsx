@@ -18,11 +18,11 @@ class ResizeObserverStub {
 }
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= ResizeObserverStub;
 
-function program(messages?: OrbitalSchema['messages']): OrbitalSchema {
+function program(messages?: OrbitalSchema['messages'], locales: string[] = ['en']): OrbitalSchema {
   return {
     typeContractVersion: TEST_TYPE_CONTRACT_VERSION,
     name: 'guest',
-    locales: ['en'],
+    locales,
     ...(messages !== undefined ? { messages } : {}),
     orbitals: [{
       name: 'Home',
@@ -40,7 +40,7 @@ function program(messages?: OrbitalSchema['messages']): OrbitalSchema {
           }]] }],
         },
       }],
-      pages: [{ name: 'HomePage', path: '/', traits: [{ ref: 'HomeView' }], access: 'public' }],
+      pages: ['/', '/ar'].map((path) => ({ name: path === '/' ? 'HomePage' : 'HomePageAr', path, traits: [{ ref: 'HomeView' }], access: 'public' })),
     }],
   } as OrbitalSchema;
 }
@@ -68,5 +68,37 @@ describe('a program inside another app paints from its own catalog', () => {
       </I18nProvider>,
     );
     expect(await screen.findByText('Hello from the host First')).toBeTruthy();
+  });
+});
+
+describe('a program inside another app reads in its own language and direction', () => {
+  const messages = { en: { 'guest:hello': 'Hello' }, ar: { 'guest:hello': 'مرحبا' } };
+  const shownIn = async (text: string): Promise<HTMLElement | null> => (await screen.findByText(text)).closest<HTMLElement>('[dir]');
+
+  it('its Arabic page reads right to left, in Arabic, while the page around it stays as it is', async () => {
+    render(inHost(<OrbPreview schema={program(messages, ['en', 'ar'])} initialPagePath="/ar" isolated />));
+    const box = await shownIn('مرحبا First');
+    expect([box?.dir, box?.lang]).toEqual(['rtl', 'ar']);
+    expect(document.documentElement.dir).toBe('');
+  });
+
+  it('control: its English page reads left to right', async () => {
+    render(inHost(<OrbPreview schema={program(messages, ['en', 'ar'])} initialPagePath="/" isolated />));
+    const box = await shownIn('Hello First');
+    expect([box?.dir, box?.lang]).toEqual(['ltr', 'en']);
+  });
+
+  it('an English program inside an Arabic app reads left to right', async () => {
+    render(
+      <I18nProvider value={{ locale: 'ar', direction: 'rtl', t: createTranslate({}, 'ar') }}>
+        <MemoryRouter><OrbPreview schema={program(messages, ['en'])} initialPagePath="/" isolated /></MemoryRouter>
+      </I18nProvider>,
+    );
+    expect((await shownIn('Hello First'))?.dir).toBe('ltr');
+  });
+
+  it('control: a preview that is not a guest sets no direction of its own', async () => {
+    render(inHost(<OrbPreview schema={program(messages, ['en', 'ar'])} initialPagePath="/" />));
+    expect(await shownIn('Hello First')).toBeNull();
   });
 });
