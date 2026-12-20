@@ -262,9 +262,9 @@ export interface KernelHostActions {
   contracts?: { [contract: string]: (payload: JsonObject) => Promise<JsonObject> };
   /** The device position (`browser/geolocation-current`); it throws a `denied` HostAskError when the permission is refused. */
   geolocation?: (request: GeolocationRequest) => Promise<GeolocationFix>;
-  /** One photo from the system camera (`browser/camera-capture`); it throws a `cancelled` HostAskError when the viewer dismisses the camera. */
+  /** One photo from the system camera (`browser/camera-capture`); a dismissed camera throws a `cancelled` HostAskError, which answers `{ cancelled: true }`. */
   cameraCapture?: (request: CameraCaptureRequest) => Promise<CameraPhoto>;
-  /** One code read from a camera photo (`browser/scan-code`); it throws `unavailable` with no detector, `failed` when the photo holds no code, `cancelled` when dismissed. */
+  /** One code read from a camera photo (`browser/scan-code`); it throws `unavailable` with no detector, `failed` when the photo holds no code; a dismissal throws `cancelled`, which answers `{ cancelled: true }`. */
   scanCode?: (request: CodeScanRequest) => Promise<ScannedCode>;
   /** Post the text to the url without reading a reply (`browser/beacon`), its egress already checked by the kernel. */
   beacon?: (url: string, text: string) => Promise<BeaconSent>;
@@ -276,7 +276,7 @@ const KV_HOST_OPS: ReadonlySet<string> = new Set<KvHostOp>(['kv/get', 'kv/put', 
 const isKvHostOp = (op: string): op is KvHostOp => KV_HOST_OPS.has(op);
 
 /** A host ask's answer: the payload of its success route, the error and kind of its failure route, or the op the host has no action for (the kernel words that refusal from `hosts::unprovided`). */
-export type HostAskOutcome = { ok: JsonObject } | { error: string; kind: HostAskFailureKind } | { unprovided: string };
+export type HostAskOutcome = { ok: JsonObject } | { error: string; kind: HostAskFailureKind } | { unprovided: string } | { cancelled: true };
 
 export interface KernelHostPorts {
   hostActions?: KernelHostActions;
@@ -726,7 +726,7 @@ async function performRelayedAsk(actions: KernelHostActions | undefined, args: r
   }
   if (!isJsonObject(ask) || typeof ask.op !== 'string' || ask.op === 'program/host-ask') return { error: 'program/host-ask: the ask is not one a guest wrote', kind: 'invalid' };
   const outcome = await performHostAnswer(actions, ask.op, Array.isArray(ask.args) ? ask.args : []);
-  const answer: JsonObject = 'ok' in outcome ? { ok: outcome.ok } : 'unprovided' in outcome ? { unprovided: outcome.unprovided } : { error: outcome.error, kind: outcome.kind };
+  const answer: JsonObject = 'ok' in outcome ? { ok: outcome.ok } : 'unprovided' in outcome ? { unprovided: outcome.unprovided } : 'cancelled' in outcome ? { cancelled: true } : { error: outcome.error, kind: outcome.kind };
   return { ok: { answer: JSON.stringify(answer) } };
 }
 
@@ -789,6 +789,7 @@ async function performCameraCapture(actions: KernelHostActions | undefined, args
     const { dataUrl, mime, width, height } = await actions.cameraCapture({ facing });
     return { ok: { dataUrl, mime, width, height } };
   } catch (error) {
+    if (error instanceof HostAskError && error.kind === 'cancelled') return { cancelled: true };
     return hostFailure(error instanceof Error ? error : String(error));
   }
 }
@@ -806,6 +807,7 @@ async function performScanCode(actions: KernelHostActions | undefined, args: rea
     const { text, format } = await actions.scanCode({ facing, formats });
     return { ok: { text, format } };
   } catch (error) {
+    if (error instanceof HostAskError && error.kind === 'cancelled') return { cancelled: true };
     return hostFailure(error instanceof Error ? error : String(error));
   }
 }

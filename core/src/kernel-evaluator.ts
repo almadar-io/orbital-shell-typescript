@@ -25,8 +25,8 @@ import type { VocabularyPack } from './i18n/index';
 import { setOwn } from './types/own-key';
 import type { EntityRow, EventPayload, HostAskCompletion, JsonObject, JsonValue, OrbitalSchema, SExpr } from './types/index';
 
-/** A client host's raw answer to a kernel ask: the success payload, the error and its kind, or the op the host has no action for. */
-export type HostAskOutcomeWire = { ok: JsonObject } | { error: string; kind: string } | { unprovided: string };
+/** A client host's raw answer to a kernel ask: the success payload, the error and its kind, the op the host has no action for, or a dismissal of an op that declares cancelled. */
+export type HostAskOutcomeWire = { ok: JsonObject } | { error: string; kind: string } | { unprovided: string } | { cancelled: true };
 
 /** The event a host's answer fires: to `trait` (on `entityId` when the frame is a row), carrying `payload`. */
 export interface HostAskRouteWire {

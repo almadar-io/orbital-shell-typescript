@@ -312,6 +312,12 @@ describe('browser/open-file-picker: the OS picker answers the picked files, whic
     expect(await performHostAnswer(undefined, 'browser/read-file', [photo])).toEqual({ ok: { data: 'AQIDBA==', name: 'mama.jpg', size: 4, type: 'image/jpeg' } });
   });
 
+  it('a dismissed scan answers cancelled and a denied camera keeps its kind', async () => {
+    const actions = { cameraCapture: async () => { throw new HostAskError('denied', 'camera permission refused'); }, scanCode: async () => { throw new HostAskError('cancelled', 'the scanner was closed'); } };
+    expect(await performHostAnswer(actions, 'browser/scan-code', [{ facing: 'user', formats: [] }])).toEqual({ cancelled: true });
+    expect(await performHostAnswer(actions, 'browser/camera-capture', [{ facing: 'user' }])).toEqual({ error: 'camera permission refused', kind: 'denied' });
+  });
+
   it('control: a dismissed picker answers cancelled, and options of the wrong shape are invalid without asking', async () => {
     let asked = 0;
     const cancelled = { openFilePicker: async () => { asked += 1; throw new HostAskError('cancelled', 'the picker was closed'); } };
@@ -446,10 +452,10 @@ describe('browser/camera-capture and browser/scan-code: the camera answers flat 
     expect(asked).toEqual([{ facing: 'user', formats: ['qr_code'] }]);
   });
 
-  it('control: a dismissed camera keeps its kind, a wrong facing is invalid without asking, and a host with none is unprovided', async () => {
+  it('control: a dismissed camera or scan answers cancelled, other failures keep their kind, a wrong facing is invalid without asking, and a host with none is unprovided', async () => {
     let asked = 0;
     const actions = { cameraCapture: async () => { asked += 1; throw new HostAskError('cancelled', 'the camera was closed'); }, scanCode: async () => { asked += 1; throw new HostAskError('unavailable', 'no detector'); } };
-    expect(await performHostAnswer(actions, 'browser/camera-capture', [{ facing: 'user' }])).toEqual({ error: 'the camera was closed', kind: 'cancelled' });
+    expect(await performHostAnswer(actions, 'browser/camera-capture', [{ facing: 'user' }])).toEqual({ cancelled: true });
     expect(await performHostAnswer(actions, 'browser/scan-code', [{ facing: 'user', formats: [] }])).toEqual({ error: 'no detector', kind: 'unavailable' });
     expect(await performHostAnswer(actions, 'browser/camera-capture', [{ facing: 'rear' }])).toMatchObject({ kind: 'invalid' });
     expect(await performHostAnswer(actions, 'browser/scan-code', [{ facing: 'user', formats: [1] }])).toMatchObject({ kind: 'invalid' });
