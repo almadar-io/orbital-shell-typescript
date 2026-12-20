@@ -100,3 +100,12 @@ export function resolveLucideByName(name: string): LucideIcon {
   }
   return adapter;
 }
+
+/** The same icon as resolveLucideByName, once its module has loaded: for callers that draw it outside React's effect cycle. */
+export function loadLucideByName(name: string): Promise<LucideIcon> {
+  const alias = ALIASES[name];
+  if (alias !== undefined) return Promise.resolve(alias);
+  const key = lucideIconKey(name);
+  if (key === undefined) return Promise.resolve(HelpCircle);
+  return load(key);
+}

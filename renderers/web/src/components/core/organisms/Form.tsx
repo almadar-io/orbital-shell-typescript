@@ -558,6 +558,35 @@ function DateTime24Field({ id, name, label, value, required, disabled, onChange 
   );
 }
 
+interface CurrencyShellProps {
+  adornment: ReturnType<typeof currencySymbolAdornment>;
+  id?: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
+  inputProps: React.ComponentProps<typeof Input>;
+}
+
+function CurrencyShell({ adornment, inputProps, ...a11y }: CurrencyShellProps): React.ReactElement {
+  return (
+    <div className="relative">
+      {adornment && (
+        <span
+          data-currency-adornment
+          aria-hidden="true"
+          className={cn("pointer-events-none absolute inset-y-0 z-10 flex items-center text-sm text-muted-foreground", adornment.after ? "right-8" : "left-3")}
+        >
+          {adornment.symbol}
+        </span>
+      )}
+      <Input
+        {...inputProps}
+        {...a11y}
+        className={adornment ? (adornment.after ? "pr-12" : "pl-8") : undefined}
+      />
+    </div>
+  );
+}
+
 export const Form: React.FC<FormProps> = ({
   children,
   onSubmit,
@@ -919,6 +948,15 @@ export const Form: React.FC<FormProps> = ({
     );
     return Object.fromEntries(names.map((name, i) => [name, relationOptionsOf(values[i])]));
   }, [relationOptions, relationsData, evalContext]);
+
+  React.useEffect(() => {
+    for (const [name, options] of Object.entries(computedRelationOptions)) {
+      if (relationsLoading[name]) continue;
+      const current = formData[name];
+      if (current === undefined || current === null || current === '' || typeof current === 'object') continue;
+      if (!options.some((o) => String(o.value) === String(current))) handleChange(name, undefined);
+    }
+  }, [computedRelationOptions]);
 
   /**
    * Check if a field should be visible based on its condition
@@ -1418,36 +1456,19 @@ export const Form: React.FC<FormProps> = ({
         // stays a plain number (the `money` field type owns the semantics);
         // display formatting happens on read surfaces (DetailPanel/columns).
         return (
-          <div className="relative">
-            {currencyAdornment && (
-              <span
-                data-currency-adornment
-                aria-hidden="true"
-                className={cn("pointer-events-none absolute inset-y-0 z-10 flex items-center text-sm text-muted-foreground", currencyAdornment.after ? "right-8" : "left-3")}
-              >
-                {currencyAdornment.symbol}
-              </span>
-            )}
-          <Input
-            {...commonProps}
-            type="number"
-            step="0.01"
-            className={currencyAdornment ? (currencyAdornment.after ? "pr-12" : "pl-8") : undefined}
-            value={
-              currentValue !== undefined && currentValue !== ""
-                ? String(currentValue)
-                : ""
-            }
-            onChange={(e) =>
-              handleChange(
-                fieldName,
-                e.target.value ? Number(e.target.value) : undefined,
-              )
-            }
-            min={field.min}
-            max={field.max}
+          <CurrencyShell
+            adornment={currencyAdornment}
+            id={domId}
+            inputProps={{
+              ...commonProps,
+              type: "number",
+              step: "0.01",
+              value: currentValue !== undefined && currentValue !== "" ? String(currentValue) : "",
+              onChange: (e) => handleChange(fieldName, e.target.value ? Number(e.target.value) : undefined),
+              min: field.min,
+              max: field.max,
+            }}
           />
-          </div>
         );
 
       case "file":

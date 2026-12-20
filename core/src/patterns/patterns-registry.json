@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-17T00:35:44.665Z",
+  "exportedAt": "2026-12-18T01:57:31.505Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -39900,6 +39900,905 @@
           "description": "Additional CSS classes",
           "kind": "class-string"
         },
+        "mapScene": {
+          "types": [
+            "object"
+          ],
+          "description": "A prepared std-map-interaction scene to draw instead of a force layout.",
+          "properties": {
+            "nodes": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "id": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "kind": {
+                    "types": [
+                      "string"
+                    ],
+                    "enumValues": [
+                      "group",
+                      "node"
+                    ]
+                  },
+                  "group": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "label": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "tone": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "badges": {
+                    "types": [
+                      "array"
+                    ],
+                    "items": {
+                      "types": [
+                        "object"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "types": [
+                            "string"
+                          ]
+                        },
+                        "value": {
+                          "types": [
+                            "number"
+                          ]
+                        },
+                        "tone": {
+                          "types": [
+                            "string"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ]
+                    }
+                  },
+                  "x": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "y": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "r": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "selected": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "hovered": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "focused": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "dragging": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "dropTarget": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "linkTarget": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "dim": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "entering": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "leaving": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "from": {
+                    "types": [
+                      "object"
+                    ],
+                    "properties": {
+                      "x": {
+                        "types": [
+                          "number"
+                        ]
+                      },
+                      "y": {
+                        "types": [
+                          "number"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ]
+                  },
+                  "at": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "into": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "icon": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "iconTone": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "group",
+                  "label",
+                  "tone",
+                  "badges",
+                  "x",
+                  "y",
+                  "r",
+                  "selected",
+                  "hovered",
+                  "focused",
+                  "dragging",
+                  "dropTarget",
+                  "linkTarget",
+                  "dim",
+                  "entering",
+                  "leaving"
+                ]
+              }
+            },
+            "edges": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "id": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "from": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "to": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "kind": {
+                    "types": [
+                      "string"
+                    ],
+                    "enumValues": [
+                      "prerequisite",
+                      "related",
+                      "shared",
+                      "proposed",
+                      "builds"
+                    ]
+                  },
+                  "weight": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "points": {
+                    "types": [
+                      "array"
+                    ],
+                    "items": {
+                      "types": [
+                        "object"
+                      ],
+                      "properties": {
+                        "x": {
+                          "types": [
+                            "number"
+                          ]
+                        },
+                        "y": {
+                          "types": [
+                            "number"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  },
+                  "highlighted": {
+                    "types": [
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "from",
+                  "to",
+                  "kind",
+                  "weight",
+                  "highlighted"
+                ]
+              }
+            },
+            "regions": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "group": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "x": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "y": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "w": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "h": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "label": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "tone": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "closing": {
+                    "types": [
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "group",
+                  "x",
+                  "y",
+                  "w",
+                  "h",
+                  "label",
+                  "tone"
+                ]
+              }
+            },
+            "thread": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "from": {
+                  "types": [
+                    "string"
+                  ]
+                },
+                "x": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "over": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "x",
+                "y",
+                "over"
+              ]
+            },
+            "lasso": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "x0": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y0": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "x1": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y1": {
+                  "types": [
+                    "number"
+                  ]
+                }
+              },
+              "required": [
+                "x0",
+                "y0",
+                "x1",
+                "y1"
+              ]
+            },
+            "menu": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "id": {
+                  "types": [
+                    "string"
+                  ]
+                },
+                "x": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "items": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "object"
+                    ],
+                    "properties": {
+                      "action": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "labelKey": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "icon": {
+                        "types": [
+                          "string"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "labelKey"
+                    ]
+                  }
+                },
+                "active": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "x",
+                "y",
+                "items",
+                "active"
+              ]
+            },
+            "peek": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "id": {
+                  "types": [
+                    "string"
+                  ]
+                },
+                "detail": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "object"
+                    ],
+                    "properties": {
+                      "key": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "text": {
+                        "types": [
+                          "string"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "text"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "detail"
+              ]
+            },
+            "viewport": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "x": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "zoom": {
+                  "types": [
+                    "number"
+                  ]
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "zoom"
+              ]
+            },
+            "motions": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "kind": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "ids": {
+                    "types": [
+                      "array"
+                    ],
+                    "items": {
+                      "types": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "at": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "into": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "by": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ids",
+                  "at"
+                ]
+              }
+            },
+            "playing": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "kind": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "ids": {
+                    "types": [
+                      "array"
+                    ],
+                    "items": {
+                      "types": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "at": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "into": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "by": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ids",
+                  "at"
+                ]
+              }
+            }
+          },
+          "propertyRequired": [
+            "nodes",
+            "edges",
+            "regions",
+            "viewport",
+            "motions"
+          ]
+        },
+        "mapPointerEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Fires UI:{mapPointerEvent} with a MapInteraction MAP_POINTER payload.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "phase",
+              "type": "string",
+              "required": true,
+              "enumValues": [
+                "down",
+                "move",
+                "up",
+                "cancel",
+                "hold",
+                "context",
+                "double"
+              ]
+            },
+            {
+              "name": "target",
+              "type": "object",
+              "required": true,
+              "schema": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "type": {
+                    "types": [
+                      "string"
+                    ],
+                    "enumValues": [
+                      "node",
+                      "group",
+                      "handle",
+                      "edge",
+                      "ground",
+                      "menu",
+                      "peek"
+                    ]
+                  },
+                  "id": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ]
+              }
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "view",
+              "type": "object",
+              "required": true,
+              "schema": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "x": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "y": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "zoom": {
+                    "types": [
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "zoom"
+                ]
+              }
+            },
+            {
+              "name": "shift",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "alt",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "ctrl",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "meta",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "touch",
+              "type": "boolean",
+              "required": false
+            }
+          ]
+        },
+        "mapKeyEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Fires UI:{mapKeyEvent} with a MapInteraction MAP_KEY payload while the map has focus.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "key",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "shift",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "alt",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "ctrl",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "meta",
+              "type": "boolean",
+              "required": false
+            }
+          ]
+        },
+        "mapZoomEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Fires UI:{mapZoomEvent} with a MapInteraction MAP_ZOOM payload.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "factor",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "view",
+              "type": "object",
+              "required": true,
+              "schema": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "x": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "y": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "zoom": {
+                    "types": [
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "zoom"
+                ]
+              }
+            }
+          ]
+        },
+        "mapPanEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Fires UI:{mapPanEvent} with a MapInteraction MAP_PAN payload.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "dx",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "dy",
+              "type": "number",
+              "required": true
+            }
+          ]
+        },
+        "mapResizeEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Fires UI:{mapResizeEvent} with a MapInteraction MAP_RESIZE payload.",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "w",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "h",
+              "type": "number",
+              "required": true
+            }
+          ]
+        },
         "enter": {
           "types": [
             "string"
@@ -40181,206 +41080,6 @@
           "numericEnumValues": [
             -1,
             0
-          ]
-        },
-        "mapScene": {
-          "types": [
-            "object"
-          ],
-          "description": "A prepared map scene from std-map-interaction MAP_SCENE: positioned nodes with badges, curved edges, group regions, the thread, lasso, radial menu, peek card, viewport and motion cues. When set, graph-canvas draws this scene instead of a force layout and ignores nodes/edges/similarity."
-        },
-        "mapPointerEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "Emits UI:{mapPointerEvent} with a MapInteraction MAP_POINTER payload: phase, target {type,id}, world x/y, and shift/alt/ctrl/meta/touch.",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "phase",
-              "type": "string",
-              "required": true,
-              "schema": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "down",
-                  "move",
-                  "up",
-                  "cancel",
-                  "hold",
-                  "context",
-                  "double"
-                ]
-              }
-            },
-            {
-              "name": "target",
-              "type": "object",
-              "required": true,
-              "schema": {
-                "types": [
-                  "object"
-                ],
-                "properties": {
-                  "type": {
-                    "types": [
-                      "string"
-                    ],
-                    "enumValues": [
-                      "node",
-                      "group",
-                      "handle",
-                      "edge",
-                      "ground",
-                      "menu",
-                      "peek"
-                    ]
-                  },
-                  "id": {
-                    "types": [
-                      "string"
-                    ]
-                  }
-                },
-                "required": [
-                  "type",
-                  "id"
-                ]
-              }
-            },
-            {
-              "name": "x",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "y",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "shift",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "touch",
-              "type": "boolean",
-              "required": false
-            }
-          ]
-        },
-        "mapKeyEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "Emits UI:{mapKeyEvent} with a MapInteraction MAP_KEY payload when a key is pressed with the map focused.",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "key",
-              "type": "string",
-              "required": true
-            },
-            {
-              "name": "shift",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "alt",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "ctrl",
-              "type": "boolean",
-              "required": false
-            },
-            {
-              "name": "meta",
-              "type": "boolean",
-              "required": false
-            }
-          ]
-        },
-        "mapZoomEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "Emits UI:{mapZoomEvent} with a MapInteraction MAP_ZOOM payload: factor and the world point x,y to zoom about.",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "factor",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "x",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "y",
-              "type": "number",
-              "required": true
-            }
-          ]
-        },
-        "mapPanEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "Emits UI:{mapPanEvent} with a MapInteraction MAP_PAN payload in world units.",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "dx",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "dy",
-              "type": "number",
-              "required": true
-            }
-          ]
-        },
-        "mapResizeEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "Emits UI:{mapResizeEvent} with a MapInteraction MAP_RESIZE payload: the view size in world units at zoom 1.",
-          "kind": "event-ref",
-          "emitPayloadSchema": [
-            {
-              "name": "w",
-              "type": "number",
-              "required": true
-            },
-            {
-              "name": "h",
-              "type": "number",
-              "required": true
-            }
           ]
         }
       }
@@ -144411,6 +145110,832 @@
       },
       "drawable": true,
       "drawHost": true
+    },
+    "map-scene-canvas": {
+      "type": "map-scene-canvas",
+      "category": "game",
+      "sourceFile": "components/core/molecules/MapSceneCanvas.tsx",
+      "tier": "molecules",
+      "family": "core",
+      "description": "MapSceneCanvas component",
+      "suggestedFor": [
+        "map",
+        "scene",
+        "canvas",
+        "map scene canvas"
+      ],
+      "typicalSize": "medium",
+      "propsSchema": {
+        "scene": {
+          "types": [
+            "object"
+          ],
+          "description": "scene prop",
+          "required": true,
+          "properties": {
+            "nodes": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "id": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "kind": {
+                    "types": [
+                      "string"
+                    ],
+                    "enumValues": [
+                      "group",
+                      "node"
+                    ]
+                  },
+                  "group": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "label": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "tone": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "badges": {
+                    "types": [
+                      "array"
+                    ],
+                    "items": {
+                      "types": [
+                        "object"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "types": [
+                            "string"
+                          ]
+                        },
+                        "value": {
+                          "types": [
+                            "number"
+                          ]
+                        },
+                        "tone": {
+                          "types": [
+                            "string"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ]
+                    }
+                  },
+                  "x": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "y": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "r": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "selected": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "hovered": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "focused": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "dragging": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "dropTarget": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "linkTarget": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "dim": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "entering": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "leaving": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "from": {
+                    "types": [
+                      "object"
+                    ],
+                    "properties": {
+                      "x": {
+                        "types": [
+                          "number"
+                        ]
+                      },
+                      "y": {
+                        "types": [
+                          "number"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ]
+                  },
+                  "at": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "into": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "icon": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "iconTone": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "group",
+                  "label",
+                  "tone",
+                  "badges",
+                  "x",
+                  "y",
+                  "r",
+                  "selected",
+                  "hovered",
+                  "focused",
+                  "dragging",
+                  "dropTarget",
+                  "linkTarget",
+                  "dim",
+                  "entering",
+                  "leaving"
+                ]
+              }
+            },
+            "edges": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "id": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "from": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "to": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "kind": {
+                    "types": [
+                      "string"
+                    ],
+                    "enumValues": [
+                      "prerequisite",
+                      "related",
+                      "shared",
+                      "proposed",
+                      "builds"
+                    ]
+                  },
+                  "weight": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "points": {
+                    "types": [
+                      "array"
+                    ],
+                    "items": {
+                      "types": [
+                        "object"
+                      ],
+                      "properties": {
+                        "x": {
+                          "types": [
+                            "number"
+                          ]
+                        },
+                        "y": {
+                          "types": [
+                            "number"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    }
+                  },
+                  "highlighted": {
+                    "types": [
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "from",
+                  "to",
+                  "kind",
+                  "weight",
+                  "highlighted"
+                ]
+              }
+            },
+            "regions": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "group": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "x": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "y": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "w": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "h": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "label": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "tone": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "closing": {
+                    "types": [
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "group",
+                  "x",
+                  "y",
+                  "w",
+                  "h",
+                  "label",
+                  "tone"
+                ]
+              }
+            },
+            "thread": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "from": {
+                  "types": [
+                    "string"
+                  ]
+                },
+                "x": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "over": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "x",
+                "y",
+                "over"
+              ]
+            },
+            "lasso": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "x0": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y0": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "x1": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y1": {
+                  "types": [
+                    "number"
+                  ]
+                }
+              },
+              "required": [
+                "x0",
+                "y0",
+                "x1",
+                "y1"
+              ]
+            },
+            "menu": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "id": {
+                  "types": [
+                    "string"
+                  ]
+                },
+                "x": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "items": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "object"
+                    ],
+                    "properties": {
+                      "action": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "labelKey": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "icon": {
+                        "types": [
+                          "string"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "labelKey"
+                    ]
+                  }
+                },
+                "active": {
+                  "types": [
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "x",
+                "y",
+                "items",
+                "active"
+              ]
+            },
+            "peek": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "id": {
+                  "types": [
+                    "string"
+                  ]
+                },
+                "detail": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "object"
+                    ],
+                    "properties": {
+                      "key": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "text": {
+                        "types": [
+                          "string"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "text"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "detail"
+              ]
+            },
+            "viewport": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "x": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "y": {
+                  "types": [
+                    "number"
+                  ]
+                },
+                "zoom": {
+                  "types": [
+                    "number"
+                  ]
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "zoom"
+              ]
+            },
+            "motions": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "kind": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "ids": {
+                    "types": [
+                      "array"
+                    ],
+                    "items": {
+                      "types": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "at": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "into": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "by": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ids",
+                  "at"
+                ]
+              }
+            },
+            "playing": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "kind": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "ids": {
+                    "types": [
+                      "array"
+                    ],
+                    "items": {
+                      "types": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "at": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "into": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "by": {
+                    "types": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ids",
+                  "at"
+                ]
+              }
+            }
+          },
+          "propertyRequired": [
+            "nodes",
+            "edges",
+            "regions",
+            "viewport",
+            "motions"
+          ]
+        },
+        "height": {
+          "types": [
+            "number"
+          ],
+          "description": "height prop",
+          "default": 400
+        },
+        "interactive": {
+          "types": [
+            "boolean"
+          ],
+          "description": "interactive prop",
+          "default": true
+        },
+        "description": {
+          "types": [
+            "string"
+          ],
+          "description": "description prop"
+        },
+        "title": {
+          "types": [
+            "string"
+          ],
+          "description": "title prop"
+        },
+        "className": {
+          "types": [
+            "string"
+          ],
+          "description": "className prop"
+        },
+        "mapPointerEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "mapPointerEvent prop"
+        },
+        "mapKeyEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "mapKeyEvent prop"
+        },
+        "mapZoomEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "mapZoomEvent prop"
+        },
+        "mapPanEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "mapPanEvent prop"
+        },
+        "mapResizeEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "mapResizeEvent prop"
+        },
+        "aria-label": {
+          "types": [
+            "string"
+          ],
+          "description": "aria-label prop"
+        },
+        "aria-describedby": {
+          "types": [
+            "string"
+          ],
+          "description": "aria-describedby prop"
+        },
+        "enter": {
+          "types": [
+            "string"
+          ],
+          "description": "How this element animates in when it mounts (theme-styled); overrides the theme's default slot entry. `none` opts out.",
+          "enumValues": [
+            "none",
+            "fade",
+            "rise",
+            "scale",
+            "slide"
+          ],
+          "kind": "entry"
+        },
+        "enterDelay": {
+          "types": [
+            "number"
+          ],
+          "description": "Stagger step for the entry: waits this many `--motion-enter-stagger` steps before animating.",
+          "numericEnumValues": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "kind": "entry"
+        },
+        "skeleton": {
+          "types": [
+            "string",
+            "object"
+          ],
+          "description": "Skeleton shown while this element's server render is in flight: a shape (`table`, `list`, …), `{ variant, rows?, columns?, fields? }`, or `none`.",
+          "enumValues": [
+            "header",
+            "table",
+            "list",
+            "grid",
+            "detail",
+            "stats",
+            "form",
+            "card",
+            "text",
+            "none"
+          ],
+          "properties": {
+            "variant": {
+              "types": [
+                "string"
+              ],
+              "enumValues": [
+                "header",
+                "table",
+                "list",
+                "grid",
+                "detail",
+                "stats",
+                "form",
+                "card",
+                "text"
+              ]
+            },
+            "rows": {
+              "types": [
+                "number"
+              ]
+            },
+            "columns": {
+              "types": [
+                "number"
+              ]
+            },
+            "fields": {
+              "types": [
+                "number"
+              ]
+            }
+          },
+          "propertyRequired": [
+            "variant"
+          ],
+          "kind": "skeleton",
+          "tier": "presentation"
+        }
+      }
     }
   },
   "categories": [

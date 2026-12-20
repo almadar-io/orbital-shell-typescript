@@ -5,6 +5,7 @@ import { SlotContentRenderer } from '../UISlotRenderer';
 import { TraitFrame } from '../../atoms/TraitFrame';
 import { UISlotProvider, useUISlots } from '../../../../providers/UISlotContext';
 import type { SlotContent } from '../../../../hooks/useUISlots';
+import { convertFnFormLambdasInProps } from '../../../../lib/fn-form-lambda';
 
 function Seed({ traits }: { traits: Record<string, string> }): null {
   const slots = useUISlots();
@@ -73,5 +74,39 @@ describe('SlotContentRenderer: @trait.X references nested below the first childr
     expect(await screen.findByText('deep trait')).toBeTruthy();
     expect(screen.getByText('plain')).toBeTruthy();
     expect(screen.queryByText(/Unknown pattern:/)).toBeNull();
+  });
+});
+
+describe('embedded frames and render-item lambdas paint on the first commit', () => {
+  it('a trait frame paints its content without a suspense fallback', () => {
+    render(
+      <UISlotProvider>
+        <Seed traits={{ Board: 'board content' }} />
+        <TraitFrame traitName="Board" fallback={<span>frame fallback</span>} />
+      </UISlotProvider>,
+    );
+    expect(screen.getByText('board content')).toBeTruthy();
+    expect(screen.queryByText('frame fallback')).toBeNull();
+  });
+
+  it('a render-item lambda paints each row without a suspense fallback', () => {
+    const props = convertFnFormLambdasInProps({ entity: [{ id: 'c1', label: 'Monday' }, { id: 'c2', label: 'Tuesday' }], renderItem: ['fn', 'col', { type: 'typography', content: '@col.label' }] }, 'data-list');
+    if (typeof props !== 'object' || props === null || Array.isArray(props)) throw new Error('props expected');
+    render(
+      <UISlotProvider>
+        <SlotContentRenderer content={{ id: 'columns', pattern: 'data-list', props, priority: 0, sourceTrait: 'Board' }} onDismiss={() => {}} />
+      </UISlotProvider>,
+    );
+    expect(screen.getByText('Monday')).toBeTruthy();
+    expect(screen.getByText('Tuesday')).toBeTruthy();
+  });
+
+  it('control: a trait with no content yet shows the frame fallback', () => {
+    render(
+      <UISlotProvider>
+        <TraitFrame traitName="Unpainted" fallback={<span>frame fallback</span>} />
+      </UISlotProvider>,
+    );
+    expect(screen.getByText('frame fallback')).toBeTruthy();
   });
 });

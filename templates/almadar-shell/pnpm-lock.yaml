@@ -40,26 +40,26 @@ importers:
   packages/client:
     dependencies:
       '@almadar/core':
-        specifier: ^11.9.0
-        version: 11.9.0
+        specifier: ^11.10.0
+        version: 11.10.0
       '@almadar/kernel':
-        specifier: ^19.7.0
-        version: 19.7.0
+        specifier: ^19.8.0
+        version: 19.8.0
       '@almadar/logger':
-        specifier: ^2.9.0
-        version: 2.9.0
+        specifier: ^2.10.0
+        version: 2.10.0
       '@almadar/shell-browser':
-        specifier: ^1.7.0
-        version: 1.7.0
+        specifier: ^1.8.0
+        version: 1.8.0
       '@almadar/shell-runtime':
-        specifier: ^1.7.0
-        version: 1.7.0
+        specifier: ^1.8.0
+        version: 1.8.0
       '@almadar/shell-web':
-        specifier: ^1.7.0
-        version: 1.7.0(@tanstack/react-query@5.104.5(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(postcss@8.5.31)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@3.4.19(tsx@4.23.15))
+        specifier: ^1.8.0
+        version: 1.8.0(@tanstack/react-query@5.104.5(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(postcss@8.5.31)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@3.4.19(tsx@4.23.15))
       '@almadar/syntax':
-        specifier: ^2.7.0
-        version: 2.7.0
+        specifier: ^2.8.0
+        version: 2.8.0
       '@monaco-editor/react':
         specifier: ^4.7.0
         version: 4.7.0(monaco-editor@0.52.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -113,8 +113,8 @@ importers:
         version: 5.0.16(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
       '@almadar/eslint-plugin':
-        specifier: ^3.3.0
-        version: 3.3.0(eslint@10.0.0(jiti@1.21.7))
+        specifier: ^3.4.0
+        version: 3.4.0(eslint@10.0.0(jiti@1.21.7))
       '@tailwindcss/container-queries':
         specifier: ^0.1.1
         version: 0.1.1(tailwindcss@3.4.19(tsx@4.23.15))
@@ -167,21 +167,21 @@ importers:
   packages/server:
     dependencies:
       '@almadar/core':
-        specifier: ^11.9.0
-        version: 11.9.0
+        specifier: ^11.10.0
+        version: 11.10.0
       '@almadar/shell-node':
-        specifier: ^1.7.0
-        version: 1.7.0
+        specifier: ^1.8.0
+        version: 1.8.0
       '@almadar/std':
-        specifier: ^17.7.0
-        version: 17.7.0
+        specifier: ^17.9.0
+        version: 17.9.0
       dotenv:
         specifier: ^16.4.7
         version: 16.6.1
     devDependencies:
       '@almadar/eslint-plugin':
-        specifier: ^3.3.0
-        version: 3.3.0(eslint@10.0.0(jiti@1.21.7))
+        specifier: ^3.4.0
+        version: 3.4.0(eslint@10.0.0(jiti@1.21.7))
       '@types/node':
         specifier: ^20.17.19
         version: 20.19.43
@@ -207,8 +207,8 @@ importers:
   packages/shared:
     dependencies:
       '@almadar/core':
-        specifier: ^11.9.0
-        version: 11.9.0
+        specifier: ^11.10.0
+        version: 11.10.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -222,36 +222,36 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@almadar/core@11.9.0':
-    resolution: {integrity: sha512-ED3EVFQ9BY+SIP2rSAKGAQaax5kXbkfYeZa75pqpivr8qW/8h4dTy8tqSOh9TWK05jpGmcABqDqfp//Kn8feBA==}
+  '@almadar/core@11.10.0':
+    resolution: {integrity: sha512-oBQGvvdqXae7fGNpBSBqs6fM00PkFTZUnt2kcveOgW/2HthozIgUKBtB7JCWPvQc8ORbjLQvVr2RIwx+XxjArA==}
     engines: {node: '>=22'}
 
-  '@almadar/eslint-plugin@3.3.0':
-    resolution: {integrity: sha512-R2jDiOnNWDgFr+Uw4dfFi5z8KsRoiF94eSXWS/dCTyZN8e4mBCZPoMp1IFvaGtp4QIrcJ2Buj8Goz1nUEFR2Dw==}
+  '@almadar/eslint-plugin@3.4.0':
+    resolution: {integrity: sha512-Ckb5R22PR0gPnYKqeyHjI6UFsd2QjeslcAnEU4ABE2JMwI9prFrETgzTNbEvy9bEnXzF7ua/l4sB0lm2s6AqvA==}
     engines: {node: '>=22'}
     peerDependencies:
       eslint: '>=8.0.0'
 
-  '@almadar/kernel@19.7.0':
-    resolution: {integrity: sha512-Su4I8p9KC5FY75Ob1QpuuyeA9IzBBpy0p/1cWZS2YAzSvSreqcnXkY44QiBgS+g62pDez8aGvR4y6eIiEbQysQ==}
+  '@almadar/kernel@19.8.0':
+    resolution: {integrity: sha512-wY/znqqj989Gg5t4gMkC/eJqC3XNC/GOsiB0E+dV23/4DzAekoyEgE4a9Qhn6nbYNRR9gNuPWWreBA9XYX9Mpw==}
     engines: {node: '>=22'}
 
-  '@almadar/logger@2.9.0':
-    resolution: {integrity: sha512-GX9yBz7B9IcWA/uM08OGsjclcNoZrgEopAchBORsG1LRB9jji5VI7yatKxnhOh2BedA2sdzM0RIQaGD7OIxxSA==}
+  '@almadar/logger@2.10.0':
+    resolution: {integrity: sha512-xSImnP3sczwlPkvu3IcH8QM85lBC0hnhAhCk5DoYQ7+fjAlTOdeBOA9X3+TzQ9vq/NV21vaojFDDwt2m5rprkA==}
     engines: {node: '>=22'}
 
-  '@almadar/shell-browser@1.7.0':
-    resolution: {integrity: sha512-v1jUTBSM9tkRKGfm2dAJLqD9wh0uilKq22Op48s2hKDvsc4dBWtxFmFM1xjy/VYuaLqRgZ+KsVSh7kC4H8ffLQ==}
+  '@almadar/shell-browser@1.8.0':
+    resolution: {integrity: sha512-2+bsil5nWR/Agyiy0hzO6VAt4ltMCwtN5RffQK0RRAiffKWGePA0fY01KDAVzh5In4ur/ddFW4Yqfug3J/IJdA==}
 
-  '@almadar/shell-node@1.7.0':
-    resolution: {integrity: sha512-WimnFnp8p/9O88vckliZLBawzvUknyohfxZt+WP1whtn6zx2NFGmYh0yi0nyNlRuxp3wTZ5mtovPn24WjZ6ldw==}
+  '@almadar/shell-node@1.8.0':
+    resolution: {integrity: sha512-xyHOSnafl5KXY681SKOUZSVAScx3LX1cJ7d1wnqNw+5QuHh1v+h7oFYB/O6B0XkIsFbk+BlweX59PMZUX9aXFw==}
     engines: {node: '>=22.19.0'}
 
-  '@almadar/shell-runtime@1.7.0':
-    resolution: {integrity: sha512-7HEa3aOkQ2aJ7R3ffV070xAq8x0RIuEb8+/gqKChp13LU4s9VBhFQdeA1RUIlhew647BiwPN96E9EDaklxx2rA==}
+  '@almadar/shell-runtime@1.8.0':
+    resolution: {integrity: sha512-MHwDLMSBhBD6QEbRFqoamPrx6RSNLeBqrB5JFDJZhAUSOl6S5M+zk3agFQxSImrqXcQ6d/dHQyWe1CcKObK2og==}
 
-  '@almadar/shell-web@1.7.0':
-    resolution: {integrity: sha512-OT3IkLCgiJw16gE5vgO1ylIOnKk2MJmgu6L/96RxzIHp3QUfSokN8V3BZdj4FqSME9zfOd+SWpIgOFNtSq+8xw==}
+  '@almadar/shell-web@1.8.0':
+    resolution: {integrity: sha512-Sm5+A88BBcJ0RW+GC6nzF1SHpZLPIaLUO1a3jmy+sioVttMsc408i0ZIM5mQ1FG6Qgl/b+CC3QdYqThw5CCnDQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       '@tanstack/react-query': ^5.0.0
@@ -266,12 +266,12 @@ packages:
       tailwindcss:
         optional: true
 
-  '@almadar/std@17.7.0':
-    resolution: {integrity: sha512-WAUZiKqtJqrIx+zp/hfmMoE+vu1XMRh9yuDIMozZo/S3i4CunKnxcT5jh99fB8ff+mAIt38R3PFniCzL2bQcHQ==}
+  '@almadar/std@17.9.0':
+    resolution: {integrity: sha512-xasNG7/GxcVz4jOYgrYZCSBv+Ipatzp1Fchq1A3kfEo7g09rh5jZUaWPtl73RTEjIB7nAT29NsnLNIU9xbvFAw==}
     engines: {node: '>=22'}
 
-  '@almadar/syntax@2.7.0':
-    resolution: {integrity: sha512-PnN/1ePGp/3s43KA4RtBhAduXYxN8t2TzJN6QYR8Sji0GxrmQjg+dpzYpN60hWXKH2DNLXvbQIUmuuz18lKGLA==}
+  '@almadar/syntax@2.8.0':
+    resolution: {integrity: sha512-ggOOmLEW1bTzyhEidSjqt1NqdZo9m8ILLitVoXDOdKKF6nVzYkSRctV/ZC8KFNxROlRCGu1Jib1hvgFoEVlNkQ==}
     engines: {node: '>=22'}
 
   '@antfu/install-pkg@2.1.0':
@@ -3089,52 +3089,52 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@almadar/core@11.9.0':
+  '@almadar/core@11.10.0':
     dependencies:
       '@noble/hashes': 1.8.0
       zod: 4.6.7
 
-  '@almadar/eslint-plugin@3.3.0(eslint@10.0.0(jiti@1.21.7))':
+  '@almadar/eslint-plugin@3.4.0(eslint@10.0.0(jiti@1.21.7))':
     dependencies:
       eslint: 10.0.0(jiti@1.21.7)
       jsonc-eslint-parser: 3.1.0
 
-  '@almadar/kernel@19.7.0': {}
+  '@almadar/kernel@19.8.0': {}
 
-  '@almadar/logger@2.9.0':
+  '@almadar/logger@2.10.0':
     dependencies:
-      '@almadar/core': 11.9.0
+      '@almadar/core': 11.10.0
 
-  '@almadar/shell-browser@1.7.0':
+  '@almadar/shell-browser@1.8.0':
     dependencies:
-      '@almadar/core': 11.9.0
+      '@almadar/core': 11.10.0
       zod: 4.6.7
 
-  '@almadar/shell-node@1.7.0':
+  '@almadar/shell-node@1.8.0':
     dependencies:
-      '@almadar/core': 11.9.0
-      '@almadar/kernel': 19.7.0
-      '@almadar/logger': 2.9.0
-      '@almadar/shell-runtime': 1.7.0
-      '@almadar/std': 17.7.0
+      '@almadar/core': 11.10.0
+      '@almadar/kernel': 19.8.0
+      '@almadar/logger': 2.10.0
+      '@almadar/shell-runtime': 1.8.0
+      '@almadar/std': 17.9.0
       zod: 4.6.7
 
-  '@almadar/shell-runtime@1.7.0':
+  '@almadar/shell-runtime@1.8.0':
     dependencies:
-      '@almadar/core': 11.9.0
-      '@almadar/kernel': 19.7.0
-      '@almadar/logger': 2.9.0
-      '@almadar/std': 17.7.0
+      '@almadar/core': 11.10.0
+      '@almadar/kernel': 19.8.0
+      '@almadar/logger': 2.10.0
+      '@almadar/std': 17.9.0
 
-  '@almadar/shell-web@1.7.0(@tanstack/react-query@5.104.5(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(postcss@8.5.31)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@3.4.19(tsx@4.23.15))':
+  '@almadar/shell-web@1.8.0(@tanstack/react-query@5.104.5(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(postcss@8.5.31)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@3.4.19(tsx@4.23.15))':
     dependencies:
-      '@almadar/core': 11.9.0
-      '@almadar/kernel': 19.7.0
-      '@almadar/logger': 2.9.0
-      '@almadar/shell-browser': 1.7.0
-      '@almadar/shell-runtime': 1.7.0
-      '@almadar/std': 17.7.0
-      '@almadar/syntax': 2.7.0
+      '@almadar/core': 11.10.0
+      '@almadar/kernel': 19.8.0
+      '@almadar/logger': 2.10.0
+      '@almadar/shell-browser': 1.8.0
+      '@almadar/shell-runtime': 1.8.0
+      '@almadar/std': 17.9.0
+      '@almadar/syntax': 2.8.0
       '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@dnd-kit/sortable': 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@dnd-kit/utilities': 3.2.2(react@19.3.1)
@@ -3174,14 +3174,14 @@ snapshots:
       - immer
       - supports-color
 
-  '@almadar/std@17.7.0':
+  '@almadar/std@17.9.0':
     dependencies:
-      '@almadar/core': 11.9.0
+      '@almadar/core': 11.10.0
 
-  '@almadar/syntax@2.7.0':
+  '@almadar/syntax@2.8.0':
     dependencies:
-      '@almadar/core': 11.9.0
-      '@almadar/std': 17.7.0
+      '@almadar/core': 11.10.0
+      '@almadar/std': 17.9.0
 
   '@antfu/install-pkg@2.1.0':
     dependencies:

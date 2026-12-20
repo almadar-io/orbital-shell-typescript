@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-17T00:35:44.665Z",
+  "exportedAt": "2026-12-18T01:57:31.505Z",
   "mappings": {
     "page-header": {
       "component": "PageHeader",
@@ -1352,6 +1352,11 @@
     "draw-emitter": {
       "component": "DrawEmitter",
       "importPath": "@almadar/shell-web/components/game/atoms/DrawEmitter",
+      "category": "game"
+    },
+    "map-scene-canvas": {
+      "component": "MapSceneCanvas",
+      "importPath": "@almadar/shell-web/components/core/molecules/MapSceneCanvas",
       "category": "game"
     }
   }

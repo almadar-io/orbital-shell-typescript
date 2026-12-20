@@ -24,28 +24,15 @@
  * @see docs/Almadar_Std_Gaps.md §3.8 for the full language design.
  */
 
-import React, { Suspense, lazy, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useUISlots } from "../../../providers/UISlotContext";
 import type { SlotContent } from "../../../hooks/useUISlots";
 import { TraitScopeProvider } from '../../../core';
 import { useEntitySchemaOptional } from "../../../providers/EntitySchemaContext";
 import { useAwaitingSkeleton } from "../../../providers/AwaitingSkeletonContext";
 import { SkeletonTree } from "../molecules/Skeleton";
-
-// `UISlotRenderer.tsx` imports from this file via
-// `trait-binding-resolver`, which embeds `<TraitFrame>` — a static import
-// would close the cycle at module-init time. A lazy dynamic import defers
-// the module's execution until first render, which breaks the cycle by
-// construction, and stays loader-portable (the previous CJS `require`
-// resolved only inside the compiled bundle — under any source-native ESM
-// loader such as vitest, `require('../organisms/UISlotRenderer')` cannot
-// resolve the `.tsx` source and the embedded frame crashed to the error
-// boundary).
-const LazySlotContentRenderer = lazy(() =>
-  import("../organisms/UISlotRenderer").then((m) => ({
-    default: m.SlotContentRenderer,
-  })),
-);
+// A live ESM binding: SlotContentRenderer is read only at render, so the UISlotRenderer ↔ TraitFrame cycle never touches it during module init.
+import { SlotContentRenderer } from "../organisms/UISlotRenderer";
 
 export interface TraitFrameProps {
   /**
@@ -124,20 +111,16 @@ export function TraitFrame({
 
   // We lean on the existing slot-renderer machinery so children of
   // embedded patterns (including nested `@trait.*` references) go
-  // through the same recursive walker. The renderer is lazy-loaded
-  // (module-level `lazy()` above) to avoid the TraitFrame ↔
-  // UISlotRenderer module-graph cycle.
+  // through the same recursive walker.
   const rendered = (
-    <Suspense fallback={fallback}>
-      <LazySlotContentRenderer
-        content={content}
-        onDismiss={() => {
-          // Embedded frames are read-only lenses. Dismissals surface via
-          // the host trait's own state-machine transitions (its emits on
-          // the shared event bus), not through this component.
-        }}
-      />
-    </Suspense>
+    <SlotContentRenderer
+      content={content}
+      onDismiss={() => {
+        // Embedded frames are read-only lenses. Dismissals surface via
+        // the host trait's own state-machine transitions (its emits on
+        // the shared event bus), not through this component.
+      }}
+    />
   );
 
   if (!orbital) {
