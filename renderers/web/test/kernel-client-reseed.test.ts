@@ -78,11 +78,12 @@ describe('two clients over one kernel with an answer in flight across the swap',
     const inFlight = oldClient.dispatch({ event: 'OPEN', targetTrait: 'Catalog' }, { onLocal: () => undefined, onServer: () => undefined });
     await Promise.resolve();
     const newClient = createKernelClient(options(newStore));
+    const retiredAt = oldStore.getVersion();
     const successor = newClient.dispatch({ event: 'OPEN', targetTrait: 'Catalog' }, { onLocal: () => undefined, onServer: () => undefined });
     release();
     await expect(Promise.all([inFlight, successor])).resolves.toBeDefined();
     expect(newStore.states.getState('Catalog')?.currentState).toBe('open');
-    expect(oldStore.states.getState('Catalog')?.currentState).toBe('idle');
+    expect(oldStore.getVersion()).toBe(retiredAt);
   });
 });
 

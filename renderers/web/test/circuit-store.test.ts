@@ -20,7 +20,7 @@ describe('CircuitStore — subscribe/notify', () => {
     const unsubscribe = store.subscribe(listener);
 
     expect(store.getVersion()).toBe(0);
-    store.states.seedState('T', 'busy'); // a raw book write — no auto-notify
+    store.states.readFrom(() => 'busy'); // a raw book change — no auto-notify
     expect(listener).not.toHaveBeenCalled();
     expect(store.getVersion()).toBe(0);
 
@@ -35,24 +35,43 @@ describe('CircuitStore — subscribe/notify', () => {
   });
 });
 
-describe('StateBook — the states the kernel reports', () => {
-  it('reads the initial state until a state is recorded, then the recorded one', () => {
+// G-ORBITAL-SHELL-TYPESCRIPT-249: the kernel owns state; the book reads it, so a move no output names is never stale.
+describe('StateBook — reads the kernel', () => {
+  it('reads a state the kernel moved that no output named', () => {
+    const kernel: Record<string, string> = { T: 'idle' };
     const book = new StateBook([trait('T')]);
-    expect(book.getState('T')?.currentState).toBe('idle');
-    book.seedState('T', 'busy');
-    expect(book.getState('T')).toMatchObject({ currentState: 'busy', previousState: 'idle' });
+    book.readFrom((t) => kernel[t] ?? '');
+    kernel['T'] = 'busy';
+    expect(book.getState('T')?.currentState).toBe('busy');
+    expect(book.getAllStates().get('T')?.currentState).toBe('busy');
   });
 
-  it('control: a trait not on the page has no state and records nothing', () => {
+  it('control: a trait the kernel has no state for reads its initial state; one not on the page has none', () => {
     const book = new StateBook([trait('T')]);
-    book.seedState('Other', 'busy');
+    book.readFrom(() => '');
+    expect(book.getState('T')?.currentState).toBe('idle');
+    expect(book.getState('Other')).toBeUndefined();
+  });
+});
+
+describe('StateBook — the states the kernel reports', () => {
+  it('reads the initial state while the kernel holds none, then the kernel\'s', () => {
+    const book = new StateBook([trait('T')]);
+    expect(book.getState('T')?.currentState).toBe('idle');
+    book.readFrom(() => 'busy');
+    expect(book.getState('T')?.currentState).toBe('busy');
+  });
+
+  it('control: a trait not on the page has no state', () => {
+    const book = new StateBook([trait('T')]);
+    book.readFrom(() => 'busy');
     expect(book.getState('Other')).toBeUndefined();
     expect([...book.getAllStates().keys()]).toEqual(['T']);
   });
 
   it('keeps each entity scope apart from the singleton', () => {
     const book = new StateBook([trait('T')]);
-    book.seedState('T', 'busy', 'row-1');
+    book.readFrom((_trait, entity) => (entity === 'row-1' ? 'busy' : ''));
     expect(book.getState('T', 'row-1')?.currentState).toBe('busy');
     expect(book.getState('T')?.currentState).toBe('idle');
   });
