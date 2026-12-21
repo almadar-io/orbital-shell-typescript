@@ -48,7 +48,7 @@ const orbital = (index: number): OrbitalSchema['orbitals'][number] => ({
   ],
 });
 
-const program = (count: number): OrbitalSchema => ({ name: 'Big', orbitals: Array.from({ length: count }, (_, index) => orbital(index)) });
+const program = (count: number): OrbitalSchema => ({ name: 'Big', typeContractVersion: 1, orbitals: Array.from({ length: count }, (_, index) => orbital(index)) });
 
 const scaleOf = (container: HTMLElement): number => {
   const match = /scale\(([\d.]+)\)/.exec(container.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '');

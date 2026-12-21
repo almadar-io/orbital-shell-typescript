@@ -19,6 +19,8 @@ import { Button } from '../../../core';
 import { Accordion, type AccordionItem } from '../../core/molecules/Accordion';
 import { JsonTreeEditor } from '../../core/molecules/JsonTreeEditor';
 import { AvlCircuit } from './AvlCircuit';
+import { LoadingState } from '../../core/molecules/LoadingState';
+import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
 import { useTranslate } from '../../../core';
 import { effectZoneOf } from '../../../lib/avl-theme';
 import { parseTraitLevel, type TraitTransitionInfo } from '../../../lib/avl-schema-parser';
@@ -73,7 +75,7 @@ const EffectHeader: React.FC<{ type: string; failed: boolean; failedLabel: strin
 
 type ResolvedDetailProps = Omit<AvlTransitionDetailProps, 'transition' | 'schema' | 'transitionIndex' | 'scene' | 'cursor'> & { transition: TraitTransitionInfo };
 
-export const AvlTransitionDetail: React.FC<AvlTransitionDetailProps> = ({ schema, transitionIndex, scene, cursor, transition, playback, ...rest }) => {
+const TransitionDetailView: React.FC<AvlTransitionDetailProps> = ({ schema, transitionIndex, scene, cursor, transition, playback, ...rest }) => {
   const { t } = useTranslate();
   const resolved = useMemo(() => {
     if (transition) return { transition, playback };
@@ -196,5 +198,14 @@ const TransitionDetailBody: React.FC<ResolvedDetailProps> = ({ orbital, trait, t
     </Card>
   );
 };
+
+const LinkedTransitionDetail: React.FC<AvlTransitionDetailProps & { schema: OrbitalSchema | string }> = ({ schema, ...rest }) => {
+  const source = useMemo<OrbitalSchema>(() => (typeof schema === 'string' ? JSON.parse(schema) as OrbitalSchema : schema), [schema]);
+  const linked = useLinkedProgram(source);
+  return linked === null ? <LoadingState /> : <TransitionDetailView {...rest} schema={linked} />;
+};
+
+export const AvlTransitionDetail: React.FC<AvlTransitionDetailProps> = ({ schema, ...rest }) =>
+  schema === undefined || rest.transition !== undefined ? <TransitionDetailView {...rest} /> : <LinkedTransitionDetail {...rest} schema={schema} />;
 
 AvlTransitionDetail.displayName = 'AvlTransitionDetail';

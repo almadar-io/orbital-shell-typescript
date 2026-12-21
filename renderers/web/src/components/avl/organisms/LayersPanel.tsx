@@ -64,6 +64,8 @@
 import React, { useMemo } from 'react';
 import type { OrbitalSchema, SExpr, SExprObject } from '@almadar/core';
 import { FileTree, type FileTreeItem } from '../../core/molecules/FileTree';
+import { LoadingState } from '../../core/molecules/LoadingState';
+import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
 
 // ---------------------------------------------------------------------------
 // Pure mapper — unit-testable without rendering
@@ -280,7 +282,12 @@ export interface LayersPanelProps {
   onReorder?: (id: string, newParentId: string | null, index: number) => void;
 }
 
-export const LayersPanel: React.FC<LayersPanelProps> = ({ schema, selectedId, onSelect, onReorder }) => {
+export const LayersPanel: React.FC<LayersPanelProps> = ({ schema, ...rest }) => {
+  const linked = useLinkedProgram(schema);
+  return linked === null ? <LoadingState /> : <LinkedLayersPanel {...rest} schema={linked} />;
+};
+
+const LinkedLayersPanel: React.FC<LayersPanelProps> = ({ schema, selectedId, onSelect, onReorder }) => {
   const items = useMemo(() => schemaToLayerItems(schema), [schema]);
 
   return (

@@ -16,6 +16,8 @@ import { Button } from '../../../../../core';
 import { Typography } from '../../../../../core';
 import { Stack } from '../../../../../core';
 import { EmptyState } from '../../../molecules/EmptyState';
+import { LoadingState } from '../../../molecules/LoadingState';
+import { useLinkedProgram } from '../../../../../hooks/circuit/useLinkedProgram';
 import { useEventBus } from '../../../../../core';
 import { useTranslate } from '../../../../../core';
 
@@ -126,7 +128,7 @@ function getAllEvents(traits: TraitDebugInfo[]): Set<string> {
     return all;
 }
 
-export function EventDispatcherTab({ traits, schema }: EventDispatcherTabProps) {
+function EventDispatcherView({ traits, schema }: EventDispatcherTabProps) {
     const eventBus = useEventBus();
     const { t } = useTranslate();
     const [log, setLog] = React.useState<TransitionLogEntry[]>([]);
@@ -259,3 +261,12 @@ export function EventDispatcherTab({ traits, schema }: EventDispatcherTabProps) 
 }
 
 EventDispatcherTab.displayName = 'EventDispatcherTab';
+
+function LinkedEventDispatcherTab({ schema, traits }: EventDispatcherTabProps & { schema: OrbitalSchema }) {
+    const linked = useLinkedProgram(schema);
+    return linked === null ? <LoadingState /> : <EventDispatcherView traits={traits} schema={linked} />;
+}
+
+export function EventDispatcherTab({ traits, schema }: EventDispatcherTabProps) {
+    return schema === undefined ? <EventDispatcherView traits={traits} /> : <LinkedEventDispatcherTab traits={traits} schema={schema} />;
+}

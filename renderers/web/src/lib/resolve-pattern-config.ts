@@ -88,13 +88,7 @@ export function resolvePatternConfig(schema: OrbitalSchema, address: PatternSele
     });
     for (const traitRef of orderedTraits) {
       if (typeof traitRef === 'string') continue;
-      // Inline traits carry `stateMachine` directly; preprocessed ref
-      // traits (`{ref, _resolved}`) carry it on `_resolved`. Read both.
-      const inline = 'stateMachine' in traitRef ? traitRef.stateMachine : undefined;
-      const resolved = '_resolved' in traitRef
-        ? (traitRef as { _resolved?: Trait })._resolved?.stateMachine
-        : undefined;
-      const sm = inline ?? resolved;
+      const sm = 'stateMachine' in traitRef ? traitRef.stateMachine : undefined;
       const traitTransitions = sm?.transitions;
       if (!Array.isArray(traitTransitions)) continue;
       for (const tx of traitTransitions) {

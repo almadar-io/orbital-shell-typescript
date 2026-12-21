@@ -30,6 +30,7 @@ afterEach(() => {
 
 const schema: OrbitalSchema = {
   name: 'FixtureApp',
+  typeContractVersion: 1,
   orbitals: [
     {
       name: 'TaskBoard',
@@ -62,7 +63,7 @@ function stubMatchMedia(reduce: boolean) {
 
 async function pickSize() {
   render(<FlowCanvas schema={schema} initialOrbital="TaskBoard" />);
-  const btn = screen.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'false' && /view/i.test(b.getAttribute('aria-label') ?? ''));
+  const btn = (await screen.findAllByRole('button')).find((b) => b.getAttribute('aria-pressed') === 'false' && /view/i.test(b.getAttribute('aria-label') ?? ''));
   expect(btn).toBeDefined();
   fireEvent.click(btn as HTMLElement);
   await act(async () => { await new Promise((r) => requestAnimationFrame(() => r(null))); });

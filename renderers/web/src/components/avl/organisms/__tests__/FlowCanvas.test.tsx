@@ -25,6 +25,7 @@ beforeAll(() => {
 
 const schema: OrbitalSchema = {
   name: 'FixtureApp',
+  typeContractVersion: 1,
   orbitals: [
     {
       name: 'TaskBoard',
@@ -55,6 +56,13 @@ const schema: OrbitalSchema = {
   ],
 };
 
+/** Renders, then waits for the kernel-linked canvas to mount. */
+async function renderLinked(ui: React.ReactElement) {
+  const utils = render(ui);
+  await screen.findByTestId('flow-canvas');
+  return utils;
+}
+
 const preselectedNode: PreviewNodeData = {
   orbitalName: 'TaskBoard',
   traitName: 'TaskList',
@@ -67,8 +75,8 @@ const preselectedNode: PreviewNodeData = {
 };
 
 describe('FlowCanvas default (externalInspector absent)', () => {
-  it('renders the inline OrbInspector when a node is pre-selected', () => {
-    render(
+  it('renders the inline OrbInspector when a node is pre-selected', async () => {
+    await renderLinked(
       <FlowCanvas
         schema={schema}
         initialOrbital="TaskBoard"
@@ -76,12 +84,12 @@ describe('FlowCanvas default (externalInspector absent)', () => {
       />,
     );
     // OrbInspector's own tab bar (Design is always offered) — proves it mounted inline.
-    expect(screen.getByRole('button', { name: 'Design' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Design' })).toBeInTheDocument();
   });
 
-  it('clears the inline inspector on Escape and reports it via onSelectedNodeChange', () => {
+  it('clears the inline inspector on Escape and reports it via onSelectedNodeChange', async () => {
     const onSelectedNodeChange = vi.fn();
-    render(
+    await renderLinked(
       <FlowCanvas
         schema={schema}
         initialOrbital="TaskBoard"
@@ -89,7 +97,7 @@ describe('FlowCanvas default (externalInspector absent)', () => {
         onSelectedNodeChange={onSelectedNodeChange}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Design' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Design' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('button', { name: 'Design' })).not.toBeInTheDocument();
     expect(onSelectedNodeChange).toHaveBeenCalledWith(null);
@@ -100,10 +108,10 @@ describe('FlowCanvas default (externalInspector absent)', () => {
 // the canvas row only, never from the toolbar (which would re-wrap and push
 // every card down between the two clicks of a double-click).
 describe('FlowCanvas inline inspector leaves the toolbar alone', () => {
-  it('the toolbar spans above the canvas-and-inspector row', () => {
-    render(<FlowCanvas schema={schema} initialOrbital="TaskBoard" initialSelectedNode={preselectedNode} />);
+  it('the toolbar spans above the canvas-and-inspector row', async () => {
+    await renderLinked(<FlowCanvas schema={schema} initialOrbital="TaskBoard" initialSelectedNode={preselectedNode} />);
     const toolbar = screen.getByTestId('flow-canvas-toolbar');
-    const inspectorButton = screen.getByRole('button', { name: 'Design' });
+    const inspectorButton = await screen.findByRole('button', { name: 'Design' });
     const pane = screen.getByTestId('flow-canvas');
     expect(pane.contains(toolbar)).toBe(false);
     const row = toolbar.nextElementSibling;
@@ -111,16 +119,16 @@ describe('FlowCanvas inline inspector leaves the toolbar alone', () => {
     expect(row?.contains(inspectorButton)).toBe(true);
   });
 
-  it('control: without a selection the toolbar still sits directly above the canvas', () => {
-    render(<FlowCanvas schema={schema} initialOrbital="TaskBoard" />);
+  it('control: without a selection the toolbar still sits directly above the canvas', async () => {
+    await renderLinked(<FlowCanvas schema={schema} initialOrbital="TaskBoard" />);
     const toolbar = screen.getByTestId('flow-canvas-toolbar');
     expect(toolbar.nextElementSibling?.contains(screen.getByTestId('flow-canvas'))).toBe(true);
   });
 });
 
 describe('FlowCanvas externalInspector=true', () => {
-  it('suppresses the inline OrbInspector even with a node pre-selected', () => {
-    render(
+  it('suppresses the inline OrbInspector even with a node pre-selected', async () => {
+    await renderLinked(
       <FlowCanvas
         schema={schema}
         initialOrbital="TaskBoard"
@@ -131,9 +139,9 @@ describe('FlowCanvas externalInspector=true', () => {
     expect(screen.queryByRole('button', { name: 'Design' })).not.toBeInTheDocument();
   });
 
-  it('still fires onSelectedNodeChange on clear-on-escape with the inspector suppressed', () => {
+  it('still fires onSelectedNodeChange on clear-on-escape with the inspector suppressed', async () => {
     const onSelectedNodeChange = vi.fn();
-    render(
+    await renderLinked(
       <FlowCanvas
         schema={schema}
         initialOrbital="TaskBoard"
@@ -149,7 +157,7 @@ describe('FlowCanvas externalInspector=true', () => {
 
   it('fires onSelectedNodeChange with the node on click-select of a card showing a state', async () => {
     const onSelectedNodeChange = vi.fn();
-    const { container } = render(
+    const { container } = await renderLinked(
       <FlowCanvas
         schema={schema}
         initialOrbital="TaskBoard"
@@ -170,6 +178,7 @@ describe('FlowCanvas externalInspector=true', () => {
 
 const twoOrbitals: OrbitalSchema = {
   name: 'TwoApp',
+  typeContractVersion: 1,
   orbitals: [
     schema.orbitals[0],
     { ...schema.orbitals[0], name: 'Notes', pages: [{ name: 'NotesPage', path: '/notes' }] },
@@ -199,15 +208,15 @@ function OpenSpy({ heard }: { heard: Array<EventPayload | undefined> }): null {
 }
 
 describe('FlowCanvas focus (local / world)', () => {
-  it('opens on one card — the first orbital — in local view', () => {
-    const { container } = render(<FlowCanvas schema={twoOrbitals} />);
+  it('opens on one card — the first orbital — in local view', async () => {
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     expect(cardIds(container)).toEqual(['TaskBoard']);
     expect(screen.getByTestId('canvas-scope-local').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('Tab and Shift+Tab move the focus between orbitals, wrapping around', () => {
+  it('Tab and Shift+Tab move the focus between orbitals, wrapping around', async () => {
     const onFocusChange = vi.fn();
-    const { container } = render(<FlowCanvas schema={twoOrbitals} onFocusChange={onFocusChange} />);
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} onFocusChange={onFocusChange} />);
     const canvas = screen.getByTestId('flow-canvas');
     fireEvent.keyDown(canvas, { key: 'Tab' });
     expect(cardIds(container)).toEqual(['Notes']);
@@ -217,77 +226,77 @@ describe('FlowCanvas focus (local / world)', () => {
     expect(onFocusChange).toHaveBeenLastCalledWith({ orbital: 'Files', scope: 'local', state: 'TaskList:LOAD:idle:loaded' });
   });
 
-  it('Tab inside an input is left alone', () => {
-    const { container } = render(<FlowCanvas schema={twoOrbitals} />);
+  it('Tab inside an input is left alone', async () => {
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     const input = document.createElement('input');
     screen.getByTestId('flow-canvas').appendChild(input);
     fireEvent.keyDown(input, { key: 'Tab' });
     expect(cardIds(container)).toEqual(['TaskBoard']);
   });
 
-  it('the orbital picker and the arrows focus an orbital', () => {
-    const { container } = render(<FlowCanvas schema={twoOrbitals} />);
+  it('the orbital picker and the arrows focus an orbital', async () => {
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     fireEvent.change(screen.getByTestId('canvas-orbital-picker'), { target: { value: 'Files' } });
     expect(cardIds(container)).toEqual(['Files']);
     fireEvent.click(screen.getByTestId('canvas-orbital-next'));
     expect(cardIds(container)).toEqual(['TaskBoard']);
   });
 
-  it('a focusedOrbital prop change moves the focus without remounting', () => {
-    const { container, rerender } = render(<FlowCanvas schema={twoOrbitals} />);
+  it('a focusedOrbital prop change moves the focus without remounting', async () => {
+    const { container, rerender } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     rerender(<FlowCanvas schema={twoOrbitals} focusedOrbital="Notes" />);
     expect(cardIds(container)).toEqual(['Notes']);
   });
 
-  it('world view shows every orbital', () => {
-    const { container } = render(<FlowCanvas schema={twoOrbitals} />);
+  it('world view shows every orbital', async () => {
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     fireEvent.click(screen.getByTestId('canvas-scope-world'));
     expect(cardIds(container)).toEqual(['TaskBoard', 'Notes', 'Files']);
   });
 
-  it('initialScope="world" opens on every orbital, with no toolbar to switch', () => {
-    const { container } = render(<FlowCanvas schema={twoOrbitals} initialScope="world" toolbar={false} />);
+  it('initialScope="world" opens on every orbital, with no toolbar to switch', async () => {
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} initialScope="world" toolbar={false} />);
     expect(cardIds(container)).toEqual(['TaskBoard', 'Notes', 'Files']);
     expect(screen.queryByTestId('flow-canvas-toolbar')).toBeNull();
   });
 
-  it('control: initialScope="local" opens on the focused card only', () => {
-    const { container } = render(<FlowCanvas schema={twoOrbitals} initialScope="local" />);
+  it('control: initialScope="local" opens on the focused card only', async () => {
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} initialScope="local" />);
     expect(cardIds(container)).toEqual(['TaskBoard']);
     expect(screen.getByTestId('canvas-scope-local').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('edge: initialScope="world" still lets the toolbar switch to one card', () => {
-    const { container } = render(<FlowCanvas schema={twoOrbitals} initialScope="world" />);
+  it('edge: initialScope="world" still lets the toolbar switch to one card', async () => {
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} initialScope="world" />);
     expect(screen.getByTestId('canvas-scope-world').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByTestId('canvas-scope-local'));
     expect(cardIds(container)).toEqual(['TaskBoard']);
   });
 
-  it('a double-click on a card emits openOrbitalEvent with its orbital', () => {
+  it('a double-click on a card emits openOrbitalEvent with its orbital', async () => {
     const heard: Array<EventPayload | undefined> = [];
-    const { container } = render(<><OpenSpy heard={heard} /><FlowCanvas schema={twoOrbitals} openOrbitalEvent="OPEN_STEP" /></>);
+    const { container } = await renderLinked(<><OpenSpy heard={heard} /><FlowCanvas schema={twoOrbitals} openOrbitalEvent="OPEN_STEP" /></>);
     fireEvent.doubleClick(container.querySelector('.react-flow__node') as Element);
     expect(heard).toEqual([{ orbital: 'TaskBoard' }]);
   });
 
-  it('edge: in world view the double-clicked card names its own orbital', () => {
+  it('edge: in world view the double-clicked card names its own orbital', async () => {
     const heard: Array<EventPayload | undefined> = [];
-    const { container } = render(<><OpenSpy heard={heard} /><FlowCanvas schema={twoOrbitals} initialScope="world" openOrbitalEvent="OPEN_STEP" /></>);
+    const { container } = await renderLinked(<><OpenSpy heard={heard} /><FlowCanvas schema={twoOrbitals} initialScope="world" openOrbitalEvent="OPEN_STEP" /></>);
     fireEvent.doubleClick(container.querySelector('.react-flow__node[data-id="Notes"]') as Element);
     expect(heard).toEqual([{ orbital: 'Notes' }]);
   });
 
-  it('a double-click on a card changes nothing', () => {
-    const { container } = render(<FlowCanvas schema={twoOrbitals} />);
+  it('a double-click on a card changes nothing', async () => {
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     fireEvent.doubleClick(container.querySelector('.react-flow__node') as Element);
     expect(cardIds(container)).toEqual(['TaskBoard']);
     expect(screen.getByTestId('canvas-state-TaskBoard')).toHaveValue('TaskList:LOAD:idle:loaded');
   });
 
-  it('a card opens on its first state; the dropdown also offers the live orbital, and swaps the card', () => {
+  it('a card opens on its first state; the dropdown also offers the live orbital, and swaps the card', async () => {
     const onFocusChange = vi.fn();
-    render(<FlowCanvas schema={twoOrbitals} onFocusChange={onFocusChange} />);
+    await renderLinked(<FlowCanvas schema={twoOrbitals} onFocusChange={onFocusChange} />);
     const picker = screen.getByTestId('canvas-state-TaskBoard') as HTMLSelectElement;
     expect(picker.value).toBe('TaskList:LOAD:idle:loaded');
     expect(Array.from(picker.options).map((o) => o.value)).toEqual(['live', 'TaskList:LOAD:idle:loaded']);
@@ -295,9 +304,9 @@ describe('FlowCanvas focus (local / world)', () => {
     expect(onFocusChange).toHaveBeenLastCalledWith({ orbital: 'TaskBoard', scope: 'local', state: 'live' });
   });
 
-  it('a resize in local view keeps the other cards\' saved placements', () => {
+  it('a resize in local view keeps the other cards\' saved placements', async () => {
     const onPositionsChange = vi.fn();
-    render(
+    await renderLinked(
       <>
         <FlowCanvas
           schema={twoOrbitals}
@@ -313,9 +322,9 @@ describe('FlowCanvas focus (local / world)', () => {
 });
 
 describe('FlowCanvas has one mode', () => {
-  it('a composition of behaviors is shown as their orbital cards, never as behavior glyphs', () => {
+  it('a composition of behaviors is shown as their orbital cards, never as behavior glyphs', async () => {
     const glyphs = [{ behaviorName: 'std-notes', level: 'atom', entityName: 'Note', stateCount: 1, fieldCount: 1, connectableEvents: [], orbitalNames: ['TaskBoard'] }];
-    const { container } = render(
+    const { container } = await renderLinked(
       // @ts-expect-error — the behavior compose level is gone; a composition is ordinary orbitals.
       <FlowCanvas schema={twoOrbitals} composeLevel="behavior" behaviorEntries={glyphs} />,
     );
@@ -325,8 +334,8 @@ describe('FlowCanvas has one mode', () => {
 });
 
 describe('FlowCanvas toolbar on small screens', () => {
-  it('wraps instead of overflowing, and sits above the canvas rather than over its cards', () => {
-    render(<FlowCanvas schema={twoOrbitals} />);
+  it('wraps instead of overflowing, and sits above the canvas rather than over its cards', async () => {
+    await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     const toolbar = screen.getByTestId('flow-canvas-toolbar');
     expect(toolbar.className).toContain('flex-wrap');
     expect(toolbar.className).not.toMatch(/(^|\s)absolute(\s|$)/);
@@ -336,8 +345,8 @@ describe('FlowCanvas toolbar on small screens', () => {
   });
 
 
-  it('folds the screen-size presets into one dropdown below sm, the buttons above', () => {
-    render(<FlowCanvas schema={twoOrbitals} />);
+  it('folds the screen-size presets into one dropdown below sm, the buttons above', async () => {
+    await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     const picker = screen.getByTestId('canvas-screen-size-picker') as HTMLSelectElement;
     expect(picker.closest('.sm\\:hidden')).not.toBeNull();
     expect(screen.getByTestId("canvas-screen-size-buttons").className).toMatch(/hidden sm:flex/);
@@ -346,8 +355,8 @@ describe('FlowCanvas toolbar on small screens', () => {
     expect(screen.getByRole('button', { name: /mobile/i }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('gives the focus controls a 40px tap target at phone width', () => {
-    render(<FlowCanvas schema={twoOrbitals} />);
+  it('gives the focus controls a 40px tap target at phone width', async () => {
+    await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     for (const id of ['canvas-orbital-prev', 'canvas-orbital-next', 'canvas-scope-local', 'canvas-scope-world']) {
       expect(screen.getByTestId(id).className).toMatch(/(^|\s)h-10(\s|$)/);
     }
@@ -359,18 +368,18 @@ describe('FlowCanvas in the compact (mobile) variant', () => {
   // Put back only matchMedia — unstubbing everything would drop the file's ResizeObserver stub.
   afterEach(() => { vi.stubGlobal('matchMedia', undefined); });
 
-  it('has no zoom buttons (pinch zooms), and keeps the orbital picker on one row', () => {
+  it('has no zoom buttons (pinch zooms), and keeps the orbital picker on one row', async () => {
     stubWidth(true);
-    const { container } = render(<FlowCanvas schema={twoOrbitals} />);
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     expect(container.querySelector('.react-flow__controls')).toBeNull();
     const picker = screen.getByTestId('canvas-orbital-picker');
     expect(screen.getByTestId('canvas-orbital-nav').className).toMatch(/flex-nowrap/);
     expect(screen.getByTestId('canvas-orbital-nav').contains(picker)).toBe(true);
   });
 
-  it('desktop keeps the zoom buttons', () => {
+  it('desktop keeps the zoom buttons', async () => {
     stubWidth(false);
-    const { container } = render(<FlowCanvas schema={twoOrbitals} />);
+    const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
     expect(container.querySelector('.react-flow__controls')).not.toBeNull();
   });
 });
@@ -378,6 +387,7 @@ describe('FlowCanvas in the compact (mobile) variant', () => {
 describe('FlowCanvas flow lens driven from outside (the runtime debugger)', () => {
   const flowSchema: OrbitalSchema = {
     name: 'FlowApp',
+    typeContractVersion: 1,
     orbitals: [{
       name: 'Shop',
       entity: { name: 'Order', fields: [] },

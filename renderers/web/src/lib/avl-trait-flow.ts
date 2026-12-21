@@ -40,7 +40,7 @@ export const flowUnitOf = (t: Pick<Trait, 'name' | 'sourceBehavior'>): string =>
 
 function traitsOf(schema: OrbitalSchema, orbital: string): Trait[] {
   const found = schema.orbitals?.find((o) => o.name === orbital);
-  return (found?.traits ?? []).flatMap((ref: TraitRef) => (isInlineTrait(ref) ? [ref] : typeof ref === 'object' && ref._resolved ? [ref._resolved] : []));
+  return (found?.traits ?? []).flatMap((ref: TraitRef) => (isInlineTrait(ref) ? [ref] : []));
 }
 
 export function traitFlowGraph(

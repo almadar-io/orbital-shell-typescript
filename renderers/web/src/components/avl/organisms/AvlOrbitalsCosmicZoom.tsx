@@ -25,6 +25,8 @@ import { FlowCanvas, type TraitView } from './FlowCanvas';
 import type { SystemMapContextValue } from '../molecules/SystemNode';
 import type { SystemDependencies } from '../../../lib/avl-dependency-graph';
 import { useTranslate } from '../../../core';
+import { LoadingState } from '../../core/molecules/LoadingState';
+import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
 import { type ViewLevel } from '../../../lib/avl-preview-converter';
 
 export interface AvlOrbitalsCosmicZoomProps {
@@ -68,7 +70,7 @@ export interface AvlOrbitalsCosmicZoomProps {
 
 const LEVEL_BOX = { inset: 0, paddingTop: 56, paddingBottom: 24, paddingLeft: 24, paddingRight: 24 };
 
-export const AvlOrbitalsCosmicZoom: React.FC<AvlOrbitalsCosmicZoomProps> = ({
+const CosmicZoomView: React.FC<AvlOrbitalsCosmicZoomProps> = ({
   schema: schemaProp,
   className,
   color = 'var(--color-primary)',
@@ -364,6 +366,12 @@ export const AvlOrbitalsCosmicZoom: React.FC<AvlOrbitalsCosmicZoomProps> = ({
 
     </Box>
   );
+};
+
+export const AvlOrbitalsCosmicZoom: React.FC<AvlOrbitalsCosmicZoomProps> = ({ schema, ...rest }) => {
+  const source = useMemo<OrbitalSchema>(() => (typeof schema === 'string' ? JSON.parse(schema) as OrbitalSchema : schema), [schema]);
+  const linked = useLinkedProgram(source);
+  return linked === null ? <LoadingState /> : <CosmicZoomView {...rest} schema={linked} />;
 };
 
 AvlOrbitalsCosmicZoom.displayName = 'AvlOrbitalsCosmicZoom';

@@ -20,6 +20,7 @@ beforeAll(() => {
 
 const schema: OrbitalSchema = {
   name: 'FixtureApp',
+  typeContractVersion: 1,
   orbitals: [
     {
       name: 'TaskBoard',

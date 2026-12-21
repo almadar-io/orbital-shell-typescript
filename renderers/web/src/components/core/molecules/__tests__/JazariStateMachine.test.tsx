@@ -23,6 +23,7 @@ const trait: Trait = {
 
 const schema: OrbitalSchema = {
   name: 'Doors',
+  typeContractVersion: 1,
   orbitals: [{ name: 'DoorOrbital', entity: { name: 'Door', fields: [{ name: 'power', type: 'number' }] }, traits: [trait], pages: [] }],
 };
 

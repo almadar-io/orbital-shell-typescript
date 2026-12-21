@@ -19,6 +19,7 @@ beforeAll(() => {
 
 const schema: OrbitalSchema = {
   name: 'EditorApp',
+  typeContractVersion: 1,
   orbitals: [
     {
       name: 'Editor',
@@ -149,6 +150,7 @@ describe('AvlOrbitalsCosmicZoom — the Dependencies lens', () => {
 describe('AvlOrbitalsCosmicZoom — the orbital flow (L2)', () => {
   const flowSchema: OrbitalSchema = {
     name: 'FlowApp',
+    typeContractVersion: 1,
     orbitals: [{
       name: 'Shop',
       entity: { name: 'Order', fields: [] },

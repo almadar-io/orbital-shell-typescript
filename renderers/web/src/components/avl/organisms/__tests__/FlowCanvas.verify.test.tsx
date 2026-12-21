@@ -22,6 +22,7 @@ beforeAll(() => {
 
 const schema: OrbitalSchema = {
   name: 'FixtureApp',
+  typeContractVersion: 1,
   orbitals: [{
     name: 'TaskBoard',
     entity: { name: 'Task', fields: [{ name: 'title', type: 'string', required: true }] },
@@ -64,15 +65,16 @@ const verify: CanvasVerify = {
 };
 
 describe('canvas card verification', () => {
-  it('control: without a verify host the card shows no verify controls', () => {
+  it('control: without a verify host the card shows no verify controls', async () => {
     render(<FlowCanvas schema={schema} initialOrbital="TaskBoard" />);
+    await screen.findByTestId('canvas-state-TaskBoard');
     expect(screen.queryByTestId('card-verify-transition-TaskBoard')).toBeNull();
   });
 
-  it('verifies the transition the card shows, and the trait it belongs to', () => {
+  it('verifies the transition the card shows, and the trait it belongs to', async () => {
     heard.length = 0;
     render(<><Bus /><FlowCanvas schema={schema} initialOrbital="TaskBoard" verify={verify} /></>);
-    fireEvent.click(screen.getByTestId('card-verify-transition-TaskBoard'));
+    fireEvent.click(await screen.findByTestId('card-verify-transition-TaskBoard'));
     fireEvent.click(screen.getByTestId('card-verify-trait-TaskBoard'));
     expect(heard).toEqual([
       { type: 'UI:CARD_VERIFY_STEP', payload: { orbital: 'TaskBoard', trait: 'TaskList', from: 'idle', event: 'INIT', payload: {} } },
@@ -80,21 +82,21 @@ describe('canvas card verification', () => {
     ]);
   });
 
-  it("shows the trait's verdict on the card", () => {
+  it("shows the trait's verdict on the card", async () => {
     render(<FlowCanvas schema={schema} initialOrbital="TaskBoard" verify={verify} />);
-    expect(screen.getByTestId('card-verdict-TaskBoard').getAttribute('data-status')).toBe('fail');
+    expect((await screen.findByTestId('card-verdict-TaskBoard')).getAttribute('data-status')).toBe('fail');
   });
 
-  it('flips the card to the state a played step reached', () => {
+  it('flips the card to the state a played step reached', async () => {
     render(<><Bus /><FlowCanvas schema={schema} initialOrbital="TaskBoard" verify={verify} /></>);
-    const select = screen.getByTestId('canvas-state-TaskBoard');
+    const select = await screen.findByTestId('canvas-state-TaskBoard');
     act(() => { reach({ orbital: 'TaskBoard', trait: 'TaskList', event: 'EDIT', from: 'loaded', to: 'editing' }); });
     expect(select).toHaveValue('TaskList:EDIT:loaded:editing');
   });
 
-  it('control: a state with no screen leaves the card as it is', () => {
+  it('control: a state with no screen leaves the card as it is', async () => {
     render(<><Bus /><FlowCanvas schema={schema} initialOrbital="TaskBoard" verify={verify} /></>);
-    const select = screen.getByTestId('canvas-state-TaskBoard');
+    const select = await screen.findByTestId('canvas-state-TaskBoard');
     const before = (select as HTMLSelectElement).value;
     act(() => { reach({ orbital: 'TaskBoard', trait: 'TaskList', event: 'SAVE', from: 'editing', to: 'saving' }); });
     expect(select).toHaveValue(before);

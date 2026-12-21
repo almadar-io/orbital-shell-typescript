@@ -50,6 +50,8 @@ import { useTranslate } from '../../../core';
 import { DESIGN_COLOR_TOKENS, DESIGN_RADIUS_TOKENS, DESIGN_SPACING_SCALE, isArbitraryClass, positionOf, sizeLimitOf, sizingOf, spacingOf, withPosition, withSizeLimit, withSizing, withSpacing, tokenOfDesignClass, type DesignColorUtility, type DesignClassToken, type DesignConstraint, type DesignSizeLimit } from '../../../lib/design-classes';
 import { getStateRole, type StateRole, EFFECT_CATEGORY_COLORS, effectCategoryOf } from '../../../lib/avl-theme';
 import { type PreviewNodeData } from '../../../lib/avl-preview-converter';
+import { LoadingState } from '../../core/molecules/LoadingState';
+import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
 
 const inspectorLog = createLogger('almadar:ui:inspector');
 
@@ -157,7 +159,12 @@ function propAccessText(access: Exclude<ElementPropAccess, { editable: true }>, 
 
 type InspectorTab = 'inspector' | 'design' | 'prototype' | 'code';
 
-export function OrbInspector({ node, schema, editable = false, userType = 'builder', themeManifest, defaultTab, onTabChange, onSchemaChange, onClose, selectedPattern: selectedPatternProp, elementAccess: elementAccessProp }: OrbInspectorProps): React.ReactElement {
+export function OrbInspector({ schema, ...rest }: OrbInspectorProps): React.ReactElement {
+  const linked = useLinkedProgram(schema);
+  return linked === null ? <LoadingState /> : <LinkedOrbInspector {...rest} schema={linked} />;
+}
+
+function LinkedOrbInspector({ node, schema, editable = false, userType = 'builder', themeManifest, defaultTab, onTabChange, onSchemaChange, onClose, selectedPattern: selectedPatternProp, elementAccess: elementAccessProp }: OrbInspectorProps): React.ReactElement {
   const { selected: contextSelectedPattern } = useContext(PatternSelectionContext);
   // A caller-supplied `selectedPattern` (external-inspector usage) always
   // wins over context — `undefined` (the prop omitted entirely) falls back

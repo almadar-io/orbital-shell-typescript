@@ -18,6 +18,7 @@ beforeAll(() => {
 
 const schema: OrbitalSchema = {
   name: 'Shop',
+  typeContractVersion: 1,
   orbitals: [
     {
       name: 'Catalog',

@@ -12,6 +12,7 @@ import { LoadingState } from './LoadingState';
 import { ErrorState } from './ErrorState';
 import { AvlStateMachine } from '../../avl/molecules/AvlStateMachine';
 import { traitLevelFromTrait } from '../../../lib/avl-schema-parser';
+import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
 import { useTranslate } from '../../../core';
 import { cn } from '../../../core';
 import type { OrbitalSchema, Trait, A11yProps, ClassString } from '@almadar/core';
@@ -58,7 +59,7 @@ function firstEntity(schema: OrbitalSchema | undefined): { name: string; fields:
   return { name: entity.name, fields };
 }
 
-export const JazariStateMachine: React.FC<JazariStateMachineProps> = ({
+const JazariView: React.FC<JazariStateMachineProps> = ({
   schema,
   trait: traitProp,
   traitIndex = 0,
@@ -107,5 +108,13 @@ export const JazariStateMachine: React.FC<JazariStateMachineProps> = ({
     />
   );
 };
+
+const LinkedJazari: React.FC<JazariStateMachineProps & { schema: OrbitalSchema }> = ({ schema, ...rest }) => {
+  const linked = useLinkedProgram(schema);
+  return linked === null ? <LoadingState /> : <JazariView {...rest} schema={linked} />;
+};
+
+export const JazariStateMachine: React.FC<JazariStateMachineProps> = ({ schema, ...rest }) =>
+  schema === undefined ? <JazariView {...rest} /> : <LinkedJazari {...rest} schema={schema} />;
 
 JazariStateMachine.displayName = 'JazariStateMachine';
