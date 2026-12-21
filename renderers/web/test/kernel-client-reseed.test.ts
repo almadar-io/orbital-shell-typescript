@@ -31,6 +31,7 @@ function heldKernel() {
     },
     answerFramed: () => 1,
     installGpu: () => undefined,
+    installIslands: () => undefined,
     registerLazy: () => undefined,
     heldReleased: () => '[]',
     blobsReleased: () => '[]',

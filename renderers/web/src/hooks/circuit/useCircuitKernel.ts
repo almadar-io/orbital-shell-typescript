@@ -159,19 +159,26 @@ export interface KernelOpening<I extends { openedDigest(): string }> {
     fromHeld(digest: string, clientId: string): I;
     holdsProgram(digest: string): boolean;
   };
+  islands?: { installOn(kernel: NoInfer<I>): void };
 }
 
 export function openKernel<I extends { openedDigest(): string } = KernelInstance>(mod: KernelOpening<I>, text: string, clientId: string): I {
   const known = openedPrograms.get(mod);
   if (known !== undefined && known.text === text && mod.Kernel.holdsProgram(known.digest)) {
+    let revived: I | undefined;
     try {
-      return mod.Kernel.fromHeld(known.digest, clientId);
+      revived = mod.Kernel.fromHeld(known.digest, clientId);
     } catch (err) {
       if (!String(err).includes('program-not-held')) throw err;
+    }
+    if (revived !== undefined) {
+      mod.islands?.installOn(revived);
+      return revived;
     }
   }
   const bytes = new TextEncoder().encode(text);
   const kernel = new mod.Kernel(bytes, clientId);
+  mod.islands?.installOn(kernel);
   openedPrograms.set(mod, { text, digest: kernel.openedDigest() });
   return kernel;
 }

@@ -32,6 +32,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
     },
     answerFramed: () => 1,
     installGpu: () => undefined,
+    installIslands: () => undefined,
     registerLazy: () => undefined,
     heldReleased: () => '[]',
     blobsReleased: () => '[]',

@@ -51,6 +51,7 @@ function fakeKernel(seen: Seen, heldFails = false): KernelInstance {
     },
     answerFramed: () => 1,
     installGpu: (gpu: KernelGpuHost, completed: (json: string) => void) => { seen.installed.push(gpu); seen.completed.push(completed); },
+    installIslands: () => undefined,
     registerLazy: () => undefined,
     heldReleased: () => '[]',
     blobsReleased: () => '[]',

@@ -6,6 +6,7 @@
  */
 
 import type { KernelModule as RuntimeKernelModule } from '../index';
+import type { IslandLearn, IslandRun, KernelIslands } from '@almadar/shell-browser/kernel-loader';
 import type { KernelGpuHost, KernelGpuServerClass } from '@almadar/shell-runtime/kernel/wire';
 
 /** The `Kernel` class `@almadar/kernel` exports: JSON strings in, JSON strings out. */
@@ -75,6 +76,8 @@ export interface KernelInstance {
   /** One question about the registered program (a `ContractQuery` as JSON): its answer as JSON. */
   contractQuery(queryJson: string): string;
   seed(entityType: string, rowsJson: string): void;
+  /** Adds a program's compiled islands (its `islands` asset) to this kernel, run by `run`; learns later ones with `learn`. */
+  installIslands(specsJson: string, run: IslandRun, learn: IslandLearn): void;
   free(): void;
 }
 
@@ -86,6 +89,8 @@ export interface KernelInstance {
 export interface KernelModule extends RuntimeKernelModule {
   /** The wasm `Server`, which holds `gpu/` asks for an installed answerer. */
   Server: KernelGpuServerClass;
+  /** Absent when the program has no compiled islands; else every kernel built from this module takes them in once, right after it is built. */
+  islands?: KernelIslands;
   /** The resolved program's JSON as UTF-8 bytes, which the kernel copies at their size (a string is reserved at three times its length). */
   Kernel: (new (resolvedSchemaJson: Uint8Array, clientId: string) => KernelInstance) & {
     /** A kernel for a program this module already holds, named by its hash; a hash it does not hold throws `program-not-held`. */

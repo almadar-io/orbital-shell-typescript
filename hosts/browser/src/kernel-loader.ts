@@ -12,10 +12,20 @@ import { islandRunner, type IslandCallGlue, type IslandLearn, type IslandRun } f
 export interface BrowserKernelGlue extends IslandCallGlue {
   /** Installs the language data (`LanguageBundle` as JSON) for a host with no `node_modules`; the first install wins. */
   installLanguage(bundleJson: string): void;
-  /** Adds a program's compiled islands (its `islands` asset) to this instance, run by `run`. */
-  installIslands(islandsJson: string, run: IslandRun, learn: IslandLearn): void;
   /** The power an island imports as `kernel.pow`. */
   islandPow(base: number, exp: number): number;
+}
+
+export type { IslandLearn, IslandRun };
+
+/** A kernel that takes in a program's compiled islands (its `islands` asset), run by `run`. */
+export interface IslandHost {
+  installIslands(islandsJson: string, run: IslandRun, learn: IslandLearn): void;
+}
+
+/** The islands a loader fetched and the runner that runs them: each kernel built from the loaded module takes them in once, right after it is built. */
+export interface KernelIslands {
+  installOn(kernel: IslandHost): void;
 }
 
 export interface BrowserKernelSource<Glue extends BrowserKernelGlue, Instance extends BrowserKernelGlue> {
@@ -35,6 +45,7 @@ export interface BrowserKernelSource<Glue extends BrowserKernelGlue, Instance ex
 
 /** A loaded kernel module that can make another instance of itself: its own memory, freed once nothing references it (G-ORBITAL-WASM-009). */
 export type IsolatingKernel<Module extends BrowserKernelGlue, Instance extends BrowserKernelGlue> = Module & {
+  readonly islands?: KernelIslands;
   isolate(): Promise<IsolatingKernel<Instance, Instance>>;
 };
 
@@ -57,12 +68,12 @@ export async function loadBrowserKernel<Glue extends BrowserKernelGlue, Instance
   await source.init({ module_or_path: module });
   source.glue.installLanguage(language);
   const runner = islands === undefined ? undefined : await islandRunner(islands, (base, exp) => source.glue.islandPow(base, exp), source.glue);
-  const withIslands = <M extends BrowserKernelGlue>(loaded: M): M => {
-    if (islands !== undefined && runner !== undefined) loaded.installIslands(islands, runner.run, runner.learn);
-    return loaded;
-  };
+  const offered: { readonly islands?: KernelIslands } = islands !== undefined && runner !== undefined
+    ? { islands: { installOn: (kernel) => kernel.installIslands(islands, runner.run, runner.learn) } }
+    : {};
   const isolating = <M extends BrowserKernelGlue>(loaded: M): IsolatingKernel<M, Instance> => ({
-    ...withIslands(loaded),
+    ...loaded,
+    ...offered,
     isolate: () => source.createInstance(module, language).then(isolating),
   });
   return isolating(source.glue);

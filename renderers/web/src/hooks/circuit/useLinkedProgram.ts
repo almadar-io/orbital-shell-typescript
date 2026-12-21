@@ -34,6 +34,7 @@ export function useLinkedProgram(schema: OrbitalSchema): OrbitalSchema | null {
         ...(schema._metadata !== undefined ? { _metadata: schema._metadata } : {}),
       });
       const kernel = new mod.Kernel(new TextEncoder().encode(text), mintUlid());
+      mod.islands?.installOn(kernel);
       if (live) setHeld({ source: schema, state: { status: 'ready', linked: linkedProgram(kernel, name) } });
     }).catch((error: Error) => {
       if (live) setHeld({ source: schema, state: { status: 'failed', error } });
