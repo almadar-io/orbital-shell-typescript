@@ -40,6 +40,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
     sessionIdentity: () => undefined,
     dispatchMode: () => '"hybridClientOnly"',
     traitConfig: () => '{}',
+    registeredSchema: () => '{}',
     getState: () => '',
     setViewerLocale: () => undefined,
     setRecordEntityAfter: () => undefined,

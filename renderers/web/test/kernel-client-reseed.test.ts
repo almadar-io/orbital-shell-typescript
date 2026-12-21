@@ -39,6 +39,7 @@ function heldKernel() {
     sessionIdentity: () => undefined,
     dispatchMode: () => '"hybridClientOnly"',
     traitConfig: () => '{}',
+    registeredSchema: () => '{}',
     getState: () => 'open',
     setViewerLocale: () => undefined,
     setRecordEntityAfter: () => undefined,

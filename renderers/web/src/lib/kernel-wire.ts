@@ -40,6 +40,8 @@ export interface KernelInstance {
   dispatchMode(traitName: string): string;
   /** The config the kernel binds as `@config` for a registered trait (JSON text); throws for an unregistered one. */
   traitConfig(traitName: string): string;
+  /** The linked schema the kernel registered under `name` (JSON text); throws for an unregistered program. */
+  registeredSchema(name: string): string;
   getState(traitName: string, entityId?: string): string;
   /** The page's locale `i18n/t` paints in when a dispatch names none; the program carries its own messages. */
   setViewerLocale(locale: string | undefined): void;
