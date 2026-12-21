@@ -166,7 +166,7 @@ function TraitInitializer({ pageName, locales, routePath, routeParams, opened, o
     return () => clearTimeout(timer);
   }, [hasBridge, bridge.connected, onLocalFallback, localFallbackTimeoutMs]);
 
-  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer } = useTraitStateMachine(uiSlots, {
+  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, linked } = useTraitStateMachine(uiSlots, {
     orbitals,
     ...(programName !== undefined ? { programName } : {}),
     ...(pageName !== undefined ? { page: pageName } : {}),
@@ -212,13 +212,13 @@ function TraitInitializer({ pageName, locales, routePath, routeParams, opened, o
     return { locale, direction: localeDirection(locale), messages: catalog, t: createTranslate(catalog, locale), formatLocale: inherited.formatLocale, currency: inherited.currency };
   }, [sessionLocale, inherited, messages, locales, routePath]);
 
-  if (circuit.status === 'pending') return <PageOpening />;
+  if (circuit.status === 'pending' || linked === null) return <PageOpening />;
   if (circuit.status === 'failed') return <ErrorState data-testid="page-circuit-error" message={circuit.error.message} />;
 
   const page = (
     <EntityBindingContext.Provider value={entityBindingSource}>
       <AwaitingSkeletonContext.Provider value={awaitingSkeletonSource}>
-        <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait}>{children}</EntitySchemaProvider>
+        <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait} schema={linked}>{children}</EntitySchemaProvider>
       </AwaitingSkeletonContext.Provider>
     </EntityBindingContext.Provider>
   );

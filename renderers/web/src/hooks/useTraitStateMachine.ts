@@ -38,6 +38,7 @@ import type { LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '../index';
 import type { ClientKernelOutcome, TraitState } from '../index';
 import { createLogger } from '@almadar/logger';
+import type { OrbitalSchema } from '@almadar/core';
 import { useEventBus } from '../core';
 import { useTranslate } from '../core';
 import { useKernelEngine } from '../providers/KernelEngineContext';
@@ -82,6 +83,8 @@ export interface TraitStateMachineResult {
   sessionLocale: string | undefined;
   /** The signed-in viewer the kernel mirrors, `@user` for every expression the page evaluates in the browser. */
   sessionViewer: UserContext | undefined;
+  /** The program as the kernel linked it; null until the kernel is open. */
+  linked: OrbitalSchema | null;
 }
 
 export interface UseTraitStateMachineOptions {
@@ -146,7 +149,7 @@ export function useTraitStateMachine(
   }, []);
 
   const engine = useKernelEngine();
-  const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, engineSettled, circuit } = useCircuitKernel({
+  const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, engineSettled, circuit, linked } = useCircuitKernel({
     orbitals: options.orbitals,
     ...(options.programName !== undefined ? { programName: options.programName } : {}),
     ...(options.page !== undefined ? { page: options.page } : {}),
@@ -515,5 +518,5 @@ export function useTraitStateMachine(
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
   const sessionViewer = useSyncExternalStore(store.subscribe, () => kernelClient.sessionViewer(), () => undefined);
 
-  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer };
+  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, linked };
 }

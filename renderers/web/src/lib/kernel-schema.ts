@@ -5,8 +5,19 @@
  *
  * @packageDocumentation
  */
-import { inlineTraitRefs, type OrbitalDefinition } from '@almadar/core';
+import { inlineTraitRefs, type OrbitalDefinition, type OrbitalSchema } from '@almadar/core';
+import type { KernelInstance } from './kernel-wire';
 
 export function kernelOrbitals(orbitals: readonly OrbitalDefinition[]): OrbitalDefinition[] {
   return inlineTraitRefs(orbitals);
+}
+
+const linkedByKernel = new WeakMap<KernelInstance, OrbitalSchema>();
+
+export function linkedProgram(kernel: KernelInstance, name: string): OrbitalSchema {
+  const held = linkedByKernel.get(kernel);
+  if (held !== undefined) return held;
+  const linked: OrbitalSchema = JSON.parse(kernel.registeredSchema(name));
+  linkedByKernel.set(kernel, linked);
+  return linked;
 }
