@@ -30,6 +30,7 @@ function fakeKernel(seen: Seen, heldFails = false): KernelInstance {
   let outs: string[] = [];
   return {
     keepScenes: () => undefined,
+    openedDigest: () => "",
     post: (message) => {
       const posted: Posted = JSON.parse(message);
       seen.posted.push(posted);

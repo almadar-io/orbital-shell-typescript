@@ -3,6 +3,8 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { KernelProgram, resolveProgramFile, type KernelProgramOptions } from '../src/index.js';
+import { OrbitalServerRuntime } from '../src/runtime/OrbitalServerRuntime.js';
+import { describeWithMemoryKernel, memoryKernel, nativeMemory } from './runtime-parity/helpers/native-memory.js';
 
 const program = fileURLToPath(new URL('./fixtures/tick-answer/tick-answer.lolo', import.meta.url));
 const options: KernelProgramOptions = { languageFrom: fileURLToPath(new URL('..', import.meta.url)) };
@@ -15,6 +17,29 @@ describe('the Node host and a hook answered by a background tick', () => {
     } finally {
       p.close();
     }
+  }, 20_000);
+});
+
+describe('the Node host and two hooks open on the one wake timer', () => {
+  it('answers both concurrent deliveries from the kernel-held settle, the host sleeping on no timer of its own', async () => {
+    const p = await KernelProgram.open(await resolveProgramFile(program, process.cwd()), options);
+    try {
+      const answers = await Promise.all([
+        p.deliverInbound('tick-echo', { headers: {}, rawBody: '{}' }),
+        p.deliverInbound('tick-echo', { headers: {}, rawBody: '{}' }),
+      ]);
+      expect(answers).toEqual([{ status: 200, body: '{"ticked":true}' }, { status: 200, body: '{"ticked":true}' }]);
+    } finally {
+      p.close();
+    }
+  }, 20_000);
+});
+
+describeWithMemoryKernel('OrbitalServerRuntime.deliverInbound with a state-scoped background tick', () => {
+  it('answers like KernelProgram: the same kernel path holds the delivery open and the one wake timer settles it', async () => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(await resolveProgramFile(program, process.cwd()));
+    expect(await runtime.deliverInbound('tick-echo', { headers: {}, rawBody: '{}' })).toEqual({ status: 200, body: '{"ticked":true}' });
   }, 20_000);
 });
 

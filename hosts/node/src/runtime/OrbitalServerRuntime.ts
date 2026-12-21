@@ -17,6 +17,7 @@ import { toPayloadValue } from "@almadar/core";
 import { createLogger } from '@almadar/logger';
 import type { createProgramHandlers as CreateProgramHandlersFn } from "../program/createProgramHandlers.js";
 import { refusalOf } from "./kernelRefusal.js";
+import { WakeClock } from "../wake-clock.js";
 
 
 const effectLog = createLogger("almadar:runtime:effects");
@@ -53,7 +54,7 @@ import type {
   DispatchRequestOutcome,
   EventStreamItem,
 } from "@almadar/core";
-import { RowSetRefSchema, type RowQueryPage } from "@almadar/core";
+import { RowSetRefSchema, type EmittedEvent, type RowQueryPage } from "@almadar/core";
 
 // Single upstream owner (`@almadar/core`'s `types/bus.ts`) — both execution
 // paths (this runtime and orbital-shell-typescript's generated handlers,
@@ -80,7 +81,7 @@ import type {
   InboundDelivery,
 } from "@almadar/core";
 import type { LiveBroadcastItem, ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
-import { dispatchInbound } from "@almadar/shell-runtime";
+import { dispatchInbound, InboundWaits } from "@almadar/shell-runtime";
 import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
 import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelReleased, type KernelRequestCaller } from "@almadar/shell-runtime";
@@ -305,8 +306,15 @@ export class OrbitalServerRuntime {
   private programSurface: ProgramSurface | undefined;
   /** The `os` handles of the program the kernel runs; closed when that program is replaced, reset or dropped. */
   private kernelOs: OsHostPort | undefined;
+  /** The inbound deliveries the kernel keeps open; the one wake timer settles them. */
+  private readonly inboundWaits = new InboundWaits(() => this.armWake());
   /** Wakes the kernel's clock at the instant it last named (`KernelEngine.nextWakeInMs`); the host keeps no tick or relay cadence of its own. */
-  private wakeTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly wakeClock = new WakeClock(
+    () => this.kernelEngine,
+    (orbital, request) => this.executeTick(orbital, request),
+    (items) => { for (const item of items) this.publishLiveItem({ ...item, target: 'peers' }); },
+    this.inboundWaits,
+  );
   private programHandlersPromise: Promise<void> | null = null;
   private resolvedSchema: OrbitalSchema | null = null;
 
@@ -636,41 +644,23 @@ export class OrbitalServerRuntime {
     return this.kernelEngine;
   }
 
-  /** Wake the kernel's clock: start each tick due as a `runTick` request to the orbital it names, relay the items whose window closed, and sleep until the next instant the kernel names. */
-  private wakeClock(): void {
-    this.wakeTimer = null;
-    const engine = this.kernelEngine;
-    if (engine === null) return;
-    const woke = engine.driveDue(performance.now());
-    for (const [orbital, requests] of Object.entries(woke.requests)) {
-      for (const request of requests) void this.executeTick(orbital, request);
-    }
-    for (const item of woke.relayed) this.publishLiveItem({ ...item, target: 'peers' });
-    this.armWake();
-  }
-
   /** Sleep until the next instant the kernel's clock names: asked again after every request, which may arm a deadline or open a relay window. */
   private armWake(): void {
-    this.cleanupTicks();
-    const engine = this.kernelEngine;
-    if (engine === null) return;
-    const inMs = engine.nextWakeInMs(performance.now());
-    if (inMs === undefined) return;
-    this.wakeTimer = setTimeout(() => this.wakeClock(), inMs);
+    this.wakeClock.arm();
   }
 
-  /** A tick: the host owns the timer, the kernel decides whether and over which rows it fires. */
-  private async executeTick(orbitalName: string, request: EventRequest): Promise<void> {
+  /** A tick: the host owns the timer, the kernel decides whether and over which rows it fires; what it emitted goes back to the kernel to settle the deliveries it holds. */
+  private async executeTick(orbitalName: string, request: EventRequest): Promise<EmittedEvent[]> {
     const response = await this.processOrbitalEvent(orbitalName, request);
     if (!response.success) {
       effectLog.error('tick:execute-error', { tick: request.tick, error: response.error ?? 'the kernel refused the tick' });
     }
+    return response.emittedEvents;
   }
 
   /** Stop the host's wake timer. */
   private cleanupTicks(): void {
-    if (this.wakeTimer !== null) clearTimeout(this.wakeTimer);
-    this.wakeTimer = null;
+    this.wakeClock.stop();
   }
 
   /**
@@ -1062,7 +1052,7 @@ export class OrbitalServerRuntime {
    * the handler through `processOrbitalEvent` and answers; the host only carries the bytes.
    */
   async deliverInbound(name: string, delivery: InboundDelivery, onPush?: (item: PushItem) => void): Promise<InboundAnswer> {
-    return dispatchInbound(await this.contractEngine(), name, delivery, (orbital, req) => this.processOrbitalEvent(orbital, req, onPush), (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined));
+    return dispatchInbound(await this.contractEngine(), this.inboundWaits, name, delivery, (orbital, req) => this.processOrbitalEvent(orbital, req, onPush), (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined), () => performance.now());
   }
 
   async processOrbitalEvent(

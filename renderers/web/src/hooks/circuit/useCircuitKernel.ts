@@ -150,11 +150,20 @@ export function getTabClientId(): string {
 const log = createLogger('almadar:ui:circuit-kernel');
 
 /** The last program text each kernel module opened whole, with its hash once known: the next open of that text names it by the hash. */
-const openedPrograms = new WeakMap<object, { text: string; digest: string | undefined }>();
+const openedPrograms = new WeakMap<object, { text: string; digest: string }>();
 
-function openKernel(mod: KernelModule, text: string, clientId: string): KernelInstance {
+/** What [`openKernel`] reads of a kernel module: its kernel class, and of each kernel only the program it opened. */
+export interface KernelOpening<I extends { openedDigest(): string }> {
+  Kernel: {
+    new (resolvedSchemaJson: Uint8Array, clientId: string): I;
+    fromHeld(digest: string, clientId: string): I;
+    holdsProgram(digest: string): boolean;
+  };
+}
+
+export function openKernel<I extends { openedDigest(): string } = KernelInstance>(mod: KernelOpening<I>, text: string, clientId: string): I {
   const known = openedPrograms.get(mod);
-  if (known !== undefined && known.text === text && known.digest !== undefined && mod.Kernel.holdsProgram(known.digest)) {
+  if (known !== undefined && known.text === text && mod.Kernel.holdsProgram(known.digest)) {
     try {
       return mod.Kernel.fromHeld(known.digest, clientId);
     } catch (err) {
@@ -163,9 +172,7 @@ function openKernel(mod: KernelModule, text: string, clientId: string): KernelIn
   }
   const bytes = new TextEncoder().encode(text);
   const kernel = new mod.Kernel(bytes, clientId);
-  const record = { text, digest: undefined as string | undefined };
-  openedPrograms.set(mod, record);
-  setTimeout(() => { record.digest = mod.Kernel.programDigest(bytes); }, 0);
+  openedPrograms.set(mod, { text, digest: kernel.openedDigest() });
   return kernel;
 }
 

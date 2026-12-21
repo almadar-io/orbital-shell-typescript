@@ -3,7 +3,7 @@
  * (`@almadar/kernel`, WebAssembly) decides every execution step; this host answers the I/O it asks for
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
-import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, orbitalInlineEntities, storesRowsInBrowser, isJsonObject, MountSeedSchema, EntityRowSchema, EventPayloadSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
+import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundBegunSchema, InboundHeldSchema, InboundSettledSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, orbitalInlineEntities, storesRowsInBrowser, isJsonObject, MountSeedSchema, EntityRowSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
 import { decodeEventRequest, decodeEventResponse, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
 
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
@@ -128,15 +128,9 @@ function contractAnswers(ask: ContractAsk) {
     findInbound(name: string): { route: InboundRoute } | { answer: InboundAnswer } {
       return ask(InboundFoundSchema, { kind: 'findInbound', name });
     },
-    inboundPayload(route: InboundRoute, delivery: InboundDelivery, credential: string | null | undefined): EventPayload {
+    inboundBegin(route: InboundRoute, delivery: InboundDelivery, credential: string | null | undefined): { answer: InboundAnswer } | { payload: EventPayload } {
       const headers = Object.fromEntries(Object.entries(delivery.headers).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
-      return ask(EventPayloadSchema, { kind: 'inboundPayload', route, headers, rawBody: delivery.rawBody, ...(typeof credential === 'string' ? { credential } : {}) });
-    },
-    inboundAnswer(route: InboundRoute, emitted: readonly { event: string; payload?: EventPayload }[], error: string | undefined): InboundAnswer {
-      return ask(InboundAnswerSchema, { kind: 'inboundAnswer', route, emitted, ...(error !== undefined ? { error } : {}) });
-    },
-    credentialUnset(credential: string): InboundAnswer {
-      return ask(InboundAnswerSchema, { kind: 'credentialUnset', credential });
+      return ask(InboundBegunSchema, { kind: 'inboundBegin', route, headers, rawBody: delivery.rawBody, ...(typeof credential === 'string' ? { credential } : {}) });
     },
     dispatchFailed(message: string): InboundAnswer {
       return ask(InboundAnswerSchema, { kind: 'dispatchFailed', message });
@@ -363,14 +357,14 @@ export class KernelEngine {
     return drive;
   }
 
-  /** Where an inbound delivery stands once the host evaluated what the kernel handed it: the kernel's answer, or how long to wait before driving the clock again. */
-  inboundStep(route: InboundRoute, emitted: readonly { event: string; payload?: EventPayload }[], error: string | undefined, nowMs: number): { answer: InboundAnswer } | { wakeInMs: number } {
-    const step: JsonValue = JSON.parse(this.handle.inboundStep(JSON.stringify({ route, emitted, ...(error !== undefined ? { error } : {}) }), nowMs));
-    if (step !== null && typeof step === 'object' && !Array.isArray(step)) {
-      if (typeof step['wakeInMs'] === 'number') return { wakeInMs: step['wakeInMs'] };
-      if (step['answer'] !== undefined) return { answer: InboundAnswerSchema.parse(step['answer']) };
-    }
-    throw new Error(`inboundStep: the kernel answered neither answer nor wakeInMs: ${JSON.stringify(step)}`);
+  /** An inbound delivery whose handler event the host evaluated: the kernel's answer, or the id it keeps the delivery open under until a wake settles it. */
+  inboundHold(route: InboundRoute, emitted: readonly { event: string; payload?: EventPayload }[], error: string | undefined, nowMs: number): { answer: InboundAnswer } | { pending: number } {
+    return InboundHeldSchema.parse(JSON.parse(this.handle.inboundHold(JSON.stringify({ route, emitted, ...(error !== undefined ? { error } : {}) }), nowMs)));
+  }
+
+  /** The events a wake evaluated, added to every open inbound delivery: the deliveries the kernel closed, each with its answer. */
+  inboundSettle(emitted: readonly { event: string; payload?: EventPayload }[], nowMs: number): { id: number; answer: InboundAnswer }[] {
+    return InboundSettledSchema.array().parse(JSON.parse(this.handle.inboundSettle(JSON.stringify({ emitted }), nowMs)));
   }
 
   /** How long after monotonic `nowMs` the host wakes the clock next; `undefined` while nothing is ever due. */
@@ -545,19 +539,9 @@ export class KernelEngine {
     return this.contract(InboundOnlySchema, { kind: 'inboundOnly', orbital, ...(trait !== undefined ? { trait } : {}), event }) ?? undefined;
   }
 
-  /** The payload an inbound event is delivered with. */
-  inboundPayload(route: InboundRoute, delivery: InboundDelivery, credential: string | null | undefined): EventPayload {
-    return this.answers.inboundPayload(route, delivery, credential);
-  }
-
-  /** The HTTP answer a finished dispatch produced for `route`. */
-  inboundAnswer(route: InboundRoute, emitted: readonly { event: string; payload?: EventPayload }[], error: string | undefined): InboundAnswer {
-    return this.answers.inboundAnswer(route, emitted, error);
-  }
-
-  /** The answer for a route whose credential the host holds no value for. */
-  credentialUnset(credential: string): InboundAnswer {
-    return this.answers.credentialUnset(credential);
+  /** The refusal for a verifying route whose credential the host holds no value for, else the payload an inbound event is delivered with: the host passes the raw secret it read and decides nothing. */
+  inboundBegin(route: InboundRoute, delivery: InboundDelivery, credential: string | null | undefined): { answer: InboundAnswer } | { payload: EventPayload } {
+    return this.answers.inboundBegin(route, delivery, credential);
   }
 
   /** The answer for a delivery whose dispatch failed. */

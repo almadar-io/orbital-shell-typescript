@@ -14,9 +14,6 @@ export const AUDIO_BUFFER_LIMIT = 32;
 export const AUDIO_ENDED_VOICE_LIMIT = 64;
 const buffers = new BoundedCache<string, Promise<AudioBuffer>>(AUDIO_BUFFER_LIMIT);
 const voices = new Map<string, Voice>();
-let declared = new Set<string>();
-let inflight = 0;
-let tail: Promise<void> = Promise.resolve();
 
 function audioContext(): AudioContext | undefined {
   if (context !== undefined) return context;
@@ -30,9 +27,6 @@ export function resetAudioScheduler(): void {
   context = undefined;
   buffers.clear();
   voices.clear();
-  declared = new Set<string>();
-  inflight = 0;
-  tail = Promise.resolve();
 }
 
 function load(ctx: AudioContext, source: string): Promise<AudioBuffer> {
@@ -90,7 +84,7 @@ async function execute(ctx: AudioContext, commands: readonly AudioScheduleComman
       }
       const key = 'stop' in command ? command.stop.key : command.ramp.key;
       const voice = voices.get(key);
-      if (voice === undefined) throw new HostAskError('invalid', `audio/schedule: no voice named ${key} was started`);
+      if (voice === undefined) continue;
       if ('stop' in command) {
         if (!voice.ended) voice.source.stop(command.stop.at);
         voices.delete(key);
@@ -111,30 +105,11 @@ async function execute(ctx: AudioContext, commands: readonly AudioScheduleComman
   }
 }
 
-/**
- * `audio/schedule`: plays exactly the declared commands on the audio-clock timeline; any command it cannot honour fails the ask before anything plays.
- * A command is checked against the voices the asks accepted before it will have started (their buffers may still be loading), and the asks run one after another in the order they were accepted.
- */
+/** `audio/schedule`: plays exactly the declared commands on the audio-clock timeline; a stop or ramp for a key with no voice is a no-op, and the program issues asks in the order it wants them played. */
 export async function scheduleAudio(commands: readonly AudioScheduleCommand[]): Promise<void> {
   const ctx = audioContext();
   if (ctx === undefined) throw new HostAskError('unavailable', 'audio/schedule: this environment has no AudioContext');
-  const known = inflight === 0 ? new Set(voices.keys()) : new Set(declared);
-  for (const command of commands) {
-    if ('start' in command) known.add(command.start.key);
-    else if ('stop' in command) {
-      if (!known.has(command.stop.key)) throw new HostAskError('invalid', `audio/schedule: no voice named ${command.stop.key} was started`);
-      known.delete(command.stop.key);
-    } else if (!known.has(command.ramp.key)) throw new HostAskError('invalid', `audio/schedule: no voice named ${command.ramp.key} was started`);
-  }
-  declared = known;
-  inflight += 1;
-  const run = tail.then(() => execute(ctx, commands));
-  tail = run.then(() => undefined, () => undefined);
-  try {
-    await run;
-  } finally {
-    inflight -= 1;
-  }
+  await execute(ctx, commands);
 }
 
 /** `audio/clock`: the audio clock and the wall clock (epoch ms on `performance.timeOrigin + performance.now()`, the canvas clock), read at one instant. */

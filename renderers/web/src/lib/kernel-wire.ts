@@ -12,6 +12,8 @@ import type { KernelGpuHost, KernelGpuServerClass } from '@almadar/shell-runtime
 export interface KernelInstance {
   /** Post one `ClientIn` (JSON) into the client port; answers the input number every `ClientOut` it causes carries. */
   post(messageJson: string): number;
+  /** The content hash of the program this kernel opened. */
+  openedDigest(): string;
   /** Run what was posted, at the host's monotonic `nowMs`, until every job waits on an answer. */
   run(nowMs: number): void;
   /** Everything the port asks of the host now: a JSON array of `ClientOut`, held values by reference. */

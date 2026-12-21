@@ -84,28 +84,17 @@ describe('audio/schedule and audio/clock host asks', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('a stop of a key the previous ask is still loading is accepted and runs after that ask', async () => {
+  it('the host orders nothing: a stop that arrives while the start is still loading is a no-op and the start then plays', async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => { release = resolve; });
     vi.stubGlobal('fetch', vi.fn(async () => { await gate; return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) }; }));
     const first = scheduleAudio([start('a')]);
-    const second = scheduleAudio([{ stop: { key: 'a', at: 9 } }]);
-    release();
-    await Promise.all([first, second]);
-    const [source] = FakeContext.made[0].sources;
-    expect(source.starts).toEqual([[2, 1.5]]);
-    expect(source.stops).toEqual([9]);
-  });
-
-  it('control: a stop of a key no accepted ask starts still fails the ask while another loads', async () => {
-    let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    vi.stubGlobal('fetch', vi.fn(async () => { await gate; return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) }; }));
-    const first = scheduleAudio([start('a')]);
-    const refused = await failure(scheduleAudio([{ stop: { key: 'b', at: 9 } }]));
+    await scheduleAudio([{ stop: { key: 'a', at: 9 } }]);
     release();
     await first;
-    expect(refused?.kind).toBe('invalid');
+    const [source] = FakeContext.made[0].sources;
+    expect(source.starts).toEqual([[2, 1.5]]);
+    expect(source.stops).toEqual([]);
   });
 
   it('starting a playing key stops the old voice at the new at', async () => {
@@ -116,11 +105,12 @@ describe('audio/schedule and audio/clock host asks', () => {
     expect(second.starts).toEqual([[7, 1.5]]);
   });
 
-  it('stop schedules the stop, and stop of an unknown key fails the ask', async () => {
+  it('stop schedules the stop, and stop of an unknown key is a no-op', async () => {
     await scheduleAudio([start('a')]);
     await scheduleAudio([{ stop: { key: 'a', at: 9 } }]);
     expect(FakeContext.made[0].sources[0].stops).toEqual([9]);
-    expect(await failure(scheduleAudio([{ stop: { key: 'nope', at: 9 } }]))).toMatchObject({ kind: 'invalid' });
+    await scheduleAudio([{ stop: { key: 'nope', at: 9 } }]);
+    expect(FakeContext.made[0].sources[0].stops).toEqual([9]);
   });
 
   it('ramp anchors the current value then ramps the named param, linear or exponential', async () => {
@@ -135,9 +125,10 @@ describe('audio/schedule and audio/clock host asks', () => {
     expect(ctx.sources[0].playbackRate.calls).toEqual([['set', 0.5, 3], ['exp', 2, 5]]);
   });
 
-  it('ramp of an unknown key fails and plays nothing', async () => {
-    expect(await failure(scheduleAudio([start('a'), { ramp: { key: 'x', param: 'gain', value: 0, at: 1, endAt: 2, curve: 'linear' } }]))).toMatchObject({ kind: 'invalid' });
-    expect(FakeContext.made[0].sources).toHaveLength(0);
+  it('ramp of an unknown key is a no-op and the rest of the ask plays', async () => {
+    await scheduleAudio([start('a'), { ramp: { key: 'x', param: 'gain', value: 0, at: 1, endAt: 2, curve: 'linear' } }]);
+    expect(FakeContext.made[0].sources).toHaveLength(1);
+    expect(FakeContext.made[0].gains[0].gain.calls).toEqual([]);
   });
 
   it('a source that fails to decode fails the ask', async () => {
@@ -145,13 +136,14 @@ describe('audio/schedule and audio/clock host asks', () => {
     expect(await failure(scheduleAudio([start('a')]))).toEqual({ kind: 'unavailable', message: 'bad audio' });
   });
 
-  it('stop of a voice that ended on its own answers ok, then the key is forgotten', async () => {
+  it('stop of a voice that ended on its own is not sent to the source, then the key is forgotten', async () => {
     await scheduleAudio([start('a')]);
     const source = FakeContext.made[0].sources[0];
     source.onended?.();
     await scheduleAudio([{ stop: { key: 'a', at: 30 } }]);
     expect(source.stops).toEqual([]);
-    expect(await failure(scheduleAudio([{ stop: { key: 'a', at: 31 } }]))).toMatchObject({ kind: 'invalid' });
+    await scheduleAudio([{ stop: { key: 'a', at: 31 } }]);
+    expect(source.stops).toEqual([]);
   });
 
   it('ramp of an ended voice is a no-op ok', async () => {
@@ -161,11 +153,12 @@ describe('audio/schedule and audio/clock host asks', () => {
     expect(FakeContext.made[0].gains[0].gain.calls).toEqual([]);
   });
 
-  it('stop of a never-started key fails, and stopping twice fails the second', async () => {
-    expect(await failure(scheduleAudio([{ stop: { key: 'never', at: 1 } }]))).toMatchObject({ kind: 'invalid' });
+  it('stop of a never-started key and a second stop of a stopped key are no-ops', async () => {
+    await scheduleAudio([{ stop: { key: 'never', at: 1 } }]);
     await scheduleAudio([start('a')]);
     await scheduleAudio([{ stop: { key: 'a', at: 5 } }]);
-    expect(await failure(scheduleAudio([{ stop: { key: 'a', at: 6 } }]))).toMatchObject({ kind: 'invalid' });
+    await scheduleAudio([{ stop: { key: 'a', at: 6 } }]);
+    expect(FakeContext.made[0].sources[0].stops).toEqual([5]);
   });
 
   it('clock reads both clocks at one instant from getOutputTimestamp on the canvas clock', async () => {
@@ -196,13 +189,13 @@ describe('audio/schedule and audio/clock host asks', () => {
     expect(vi.mocked(fetch).mock.calls.length).toBe(before + 1);
   });
 
-  it('releases the oldest ended voices past AUDIO_ENDED_VOICE_LIMIT and never one still playing', async () => {
+  it('never drops a voice still playing past AUDIO_ENDED_VOICE_LIMIT', async () => {
     const total = AUDIO_ENDED_VOICE_LIMIT + 5;
     for (let i = 0; i < total; i += 1) await scheduleAudio([start(`v${i}`)]);
     for (const source of FakeContext.made[0].sources) source.onended?.();
-    expect(await failure(scheduleAudio([{ stop: { key: 'v0', at: 9 } }]))).toMatchObject({ kind: 'invalid' });
     await scheduleAudio([{ stop: { key: `v${total - 1}`, at: 9 } }]);
     await scheduleAudio([start('live')]);
     await scheduleAudio([{ stop: { key: 'live', at: 9 } }]);
+    expect(FakeContext.made[0].sources[total].stops).toEqual([9]);
   });
 });

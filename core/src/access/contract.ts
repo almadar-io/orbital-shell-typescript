@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import type { JsonSchema } from '../factory/types.js';
 import { InboundVerificationSchema, PayloadFieldSchema } from '../types/state-machine.js';
+import { EventPayloadSchema } from '../types/expression.js';
 
 export type { InboundDeclaration, InboundVerification } from '../types/state-machine.js';
 
@@ -57,6 +58,15 @@ export type InboundAnswer = z.infer<typeof InboundAnswerSchema>;
 
 /** The kernel's answer to "which handler does this hook name": the route, or the answer to write for a hook it does not serve. */
 export const InboundFoundSchema = z.union([z.object({ route: InboundRouteSchema }), z.object({ answer: InboundAnswerSchema })]);
+
+/** The kernel's answer to "may this delivery run": the refusal to write, or the payload the handler event is delivered with. */
+export const InboundBegunSchema = z.union([z.object({ answer: InboundAnswerSchema }), z.object({ payload: EventPayloadSchema })]);
+
+/** The kernel's answer to a delivery whose handler the host evaluated: its answer, or the id the kernel keeps it open under. */
+export const InboundHeldSchema = z.union([z.object({ answer: InboundAnswerSchema }), z.object({ pending: z.number() })]);
+
+/** An open inbound delivery the kernel closed at a wake, with its answer. */
+export const InboundSettledSchema = z.object({ id: z.number(), answer: InboundAnswerSchema });
 
 /** An inbound hook event named on a client-facing route: the trait that handles it and the refusal message. */
 export const InboundOnlySchema = z.object({ trait: z.string(), message: z.string() }).nullable();

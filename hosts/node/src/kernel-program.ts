@@ -6,12 +6,13 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import type { KernelMemoryStoreExports, EmittedEvent, EventRequest, EntityRow, EventPayload, InboundAnswer, InboundDelivery, OrbitalSchema, TransitionRejection, UserContext } from '@almadar/core';
-import { KernelEngine, NativeMemoryPersistenceAdapter, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort } from '@almadar/shell-runtime';
+import { KernelEngine, NativeMemoryPersistenceAdapter, InboundWaits, dispatchInbound, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort } from '@almadar/shell-runtime';
 import { resolveOrbBinary } from '@almadar/core/behavior-package';
 import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import { installNodeHostPorts } from './host-ports.js';
 import { nativeOsHost } from './os-native.js';
 import { createNodeTokenPost } from './token-post.js';
+import { WakeClock } from './wake-clock.js';
 import { loadKernelModule, loadNativeKernelModule, resolveNativeAddon, type LoadedKernel } from './kernel-loader.js';
 
 export interface KernelProgramOptions {
@@ -82,6 +83,15 @@ export async function resolveProgramText(path: string, cwd: string = dirname(res
 }
 
 export class KernelProgram {
+  private readonly inboundWaits = new InboundWaits(() => this.clock.arm());
+  /** The one wake timer: it settles the inbound deliveries the kernel keeps open. */
+  private readonly clock = new WakeClock(
+    () => this.engine,
+    async (orbital, request) => (await this.runDue(orbital, request)).emits,
+    () => undefined,
+    this.inboundWaits,
+  );
+
   private constructor(
     private readonly engine: KernelEngine,
     private readonly schema: OrbitalSchema,
@@ -160,35 +170,17 @@ export class KernelProgram {
     };
   }
 
-  /** Deliver an `/api/hooks/<name>` request to the program and return the answer it gave (EXEC-INBOUND-1). */
+  /** Deliver an `/api/hooks/<name>` request to the program and return the answer it gave (EXEC-INBOUND-1): the kernel decides, keeps the delivery open while a state-scoped tick is pending and settles it from the one wake timer. */
   async deliverInbound(name: string, delivery: InboundDelivery): Promise<InboundAnswer> {
-    const found = this.engine.findInbound(name);
-    if (!('route' in found)) return found.answer;
-    const { route } = found;
-    const emitted: EmittedEvent[] = [];
-    try {
-      const held = route.verifies !== undefined ? await this.secretPorts.secrets.get(route.verifies.credential, undefined) : undefined;
-      if (route.verifies !== undefined && (held === undefined || held === null || held === '')) return this.engine.credentialUnset(route.verifies.credential);
-      const first = await this.engine.evaluate(
-        route.orbital,
-        { event: route.event, payload: this.engine.inboundPayload(route, delivery, held), targetTrait: route.trait },
-        { orbital: route.orbital },
-      );
-      emitted.push(...first.emittedEvents);
-      // The kernel says whether the hook is answered or when its clock next has a tick due; this host only sleeps until that instant and evaluates the requests the kernel hands back (EXEC-INBOUND, EXEC-TICK-1).
-      let step = this.engine.inboundStep(route, emitted, first.error, performance.now());
-      while ('wakeInMs' in step) {
-        const waitMs = step.wakeInMs;
-        await new Promise<void>((done) => setTimeout(done, waitMs));
-        for (const [orbital, requests] of Object.entries(this.engine.driveDue(performance.now()).requests)) {
-          for (const request of requests) emitted.push(...(await this.runDue(orbital, request)).emits);
-        }
-        step = this.engine.inboundStep(route, emitted, first.error, performance.now());
-      }
-      return step.answer;
-    } catch (failure) {
-      return this.engine.dispatchFailed(failure instanceof Error ? failure.message : String(failure));
-    }
+    return dispatchInbound(
+      this.engine,
+      this.inboundWaits,
+      name,
+      delivery,
+      async (orbital, request) => this.engine.evaluate(orbital, request, { orbital }),
+      (credential) => this.secretPorts.secrets.get(credential, undefined),
+      () => performance.now(),
+    );
   }
 
   /** The rows the host's in-memory store holds for `entity` (empty when the native kernel keeps its own `store`). */
@@ -197,6 +189,7 @@ export class KernelProgram {
   }
 
   close(): void {
+    this.clock.stop();
     this.os?.close();
     this.engine.dispose();
   }

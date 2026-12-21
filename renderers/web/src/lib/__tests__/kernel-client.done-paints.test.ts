@@ -18,6 +18,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
   let ready = false;
   return {
     keepScenes: () => undefined,
+    openedDigest: () => "",
     post: (message) => {
       if (message.includes('"dispatch"')) ready = true;
       return 1;

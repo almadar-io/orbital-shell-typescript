@@ -584,8 +584,13 @@ impl Server {
     }
 
     #[napi]
-    pub fn inbound_step(&self, step_json: String, now_ms: f64) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().inbound_step(&step_json, now_ms.max(0.0) as u64).map_err(js)
+    pub fn inbound_hold(&self, hold_json: String, now_ms: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().inbound_hold(&hold_json, now_ms.max(0.0) as u64).map_err(js)
+    }
+
+    #[napi]
+    pub fn inbound_settle(&self, settle_json: String, now_ms: f64) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().inbound_settle(&settle_json, now_ms.max(0.0) as u64).map_err(js)
     }
 
     #[napi]
