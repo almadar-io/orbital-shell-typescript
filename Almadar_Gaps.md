@@ -9,6 +9,11 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 
 
 
+- **G-ORBITAL-SHELL-TYPESCRIPT-249** [mechanical] — On the review page the web client's paint store and the kernel disagree on the reviewed app's state after a drain: `store-diverged-from-kernel` "TukajLejSurface: store=ready kernel=dirty" (`renderers/web/src/lib/kernel-client.ts` `drained`), logged on opening the page and on every change the agent makes. Seen 2026-12-21 in review e2e round eleven on the erlang box (it fails each scenario's "no page errors" check) and reproduced by opening `/review/tukaj-lej/test` and pinning once. Owner: orbital-shell-typescript (the paint store's fold of a guest's state). Prevention rung: (3) the e2e error check already catches it; a renderer test of a guest opened inside a page should hold store and kernel equal.
+  Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
 - **G-ORBITAL-SHELL-TYPESCRIPT-232** [mechanical] — While its server is down, a page's live feed retries `GET /api/events?clientId=…&ticket=…` with no backoff: on 2026-12-14 the erlang launchpad tab (:4795, server killed by orb-guard) made over 5,800 refused requests in a few minutes (about one every 50 ms), each logging a console error. Owner: shell-typescript `runtime/kernel/src/client/EventTransport.ts` `openFeed` and the feed's reopen after `sink.closed` (a ticket is single-use, so a browser's own EventSource retry of the old URL can never succeed either). Reproduce: open a page on a served program, stop the server, read the tab's network log. Prevention rung: (3) the verifiers: a twin that stops the server under an open feed and counts the reconnects in a fixed window. Severity: medium. Root cause: one-off. Evidence: observed. Validate-preventable: no.
 - **G-ORBITAL-SHELL-TYPESCRIPT-223** [mechanical] — The browser's `[runtime]` entity row leaves out fields' declared defaults: kflow-path's PathView had no `selectedIds`/`values`/`expandSteps` in the browser, so `array/includes` got null and the page crashed, while goldens (which fill defaults) passed. Workaround in .lolo: INIT sets the lists. Host drift from the kernel. Seen 2026-12-12 (P-078). Prevention: verifier twin (a [runtime] entity's first frame holds every declared default).
   Severity: medium.
@@ -90,7 +95,12 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-248`
+- **G-ORBITAL-SHELL-TYPESCRIPT-248** [architectural] — The audio host has no audio-node loop start/end, so battle-boss music cannot loop a 20 to 80 second window of a track; it can only loop the whole buffer (found 2026-12-21, Trait Wars). Owner: orbital-shell-typescript audio renderer (shell, frozen on main until v20, so the change lands on the erlang branch). Reproduce: declare a boss music cue with a window; playback restarts from 0 instead of the window start. Prevention rung: none of the language rungs (a missing host capability). Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-250`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-238** [mechanical] — renderers/web `test/runtime/persisted-memory.test.ts` is stale against the browser store names: 3 of its tests fail at run time (`IndexedDbPersistence: not opened with entity type "invoices"`; a second visit re-seeds the `ar` instances), because the stores are now named by collection while the tests open IndexedDB by entity name (`entityTypes: ['Invoice', 'Ticket']`). Three calls also missed the `stores` argument `persistedMemory` gained (typed 2026-12-18, P-086; the run-time failures were there before). Owner: orbital-shell-typescript renderers/web tests. Reproduce: `npx vitest run test/runtime/persisted-memory.test.ts` in renderers/web. Prevention rung: none for the stale names (non-structural); the type errors are caught by `pnpm typecheck`, which no gate runs on renderers/web tests. Severity: medium. Root cause: one-off. Evidence: observed. Validate-preventable: no.
 - **G-ORBITAL-SHELL-TYPESCRIPT-239** [mechanical] — renderers/web `pnpm typecheck` fails on `test/css-imports-reachable.test.ts`: it types tsup's esbuild through `typeof import('esbuild')`, but esbuild is not a dependency of @almadar/shell-web, so the module has no types (`TS2307` at :9, then implicit `any` at :46-47 and `unknown` at :61). Fix: declare esbuild as a devDependency at the version tsup pins, or read the types through tsup. Owner: orbital-shell-typescript renderers/web. Reproduce: `pnpm typecheck` in renderers/web. Prevention rung: none (tooling). Severity: low. Root cause: one-off. Evidence: observed. Validate-preventable: no.
