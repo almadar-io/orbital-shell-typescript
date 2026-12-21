@@ -72,7 +72,7 @@ describe('MachinePanel — the debugger shows the followed trait\'s code beside 
   it('follows the latest hop: draws that trait, lights the state it entered and the printed lines of the transition', async () => {
     const { describe: describeTrait, asked } = recordingDescribe(async () => doorSource);
     render(<MachinePanel schema={schema} transitions={[hop('Lamp', 'off', 'TOGGLE', 'on'), hop('HouseDoor', 'closed', 'OPEN', 'opened')]} describe={describeTrait} />);
-    expect(screen.getByTestId('machine-panel').dataset.trait).toBe('HouseDoor');
+    expect((await screen.findByTestId('machine-panel')).dataset.trait).toBe('HouseDoor');
     await waitFor(() => expect(screen.getAllByTestId('avl-sm-state')).toHaveLength(2));
     expect(screen.getAllByTestId('avl-sm-state').find((n) => n.dataset.state === 'opened')?.dataset.active).toBe('true');
     expect(asked).toEqual([{ behavior: 'std/std-door', trait: 'DoorLife' }]);
@@ -132,21 +132,21 @@ describe('MachinePanel — the debugger shows the followed trait\'s code beside 
     expect(panel.dataset.replayStep).toBe('0');
   });
 
-  it('a dispatch verdict entry (`server:<Orbital>`) is no hop: it is not followed', () => {
+  it('a dispatch verdict entry (`server:<Orbital>`) is no hop: it is not followed', async () => {
     render(<MachinePanel schema={schema} transitions={[hop('Lamp', 'off', 'TOGGLE', 'on'), hop('server:HouseOrbital', 'idle', 'INIT', 'idle')]} />);
-    expect(screen.getByTestId('machine-panel').dataset.trait).toBe('Lamp');
+    expect((await screen.findByTestId('machine-panel')).dataset.trait).toBe('Lamp');
   });
 
-  it('control: following the run replays nothing and shows the latest hop', () => {
+  it('control: following the run replays nothing and shows the latest hop', async () => {
     render(<MachinePanel schema={schema} transitions={[hop('HouseDoor', 'closed', 'OPEN', 'opened'), hop('HouseDoor', 'opened', 'CLOSE', 'closed')]} />);
-    const panel = screen.getByTestId('machine-panel');
+    const panel = await screen.findByTestId('machine-panel');
     expect([panel.dataset.following, panel.dataset.replayStep, panel.dataset.replaying]).toEqual(['true', undefined, undefined]);
     expect(screen.queryByTestId('machine-panel-replay-toggle')).toBeNull();
   });
 
   it('control: before any hop the first machine is drawn and no unit is lit', async () => {
     render(<MachinePanel schema={schema} transitions={[]} />);
-    expect(screen.getByTestId('machine-panel').dataset.trait).toBe('HouseDoor');
+    expect((await screen.findByTestId('machine-panel')).dataset.trait).toBe('HouseDoor');
     await unit('trait:Lamp');
     expect(screen.getAllByTestId('avl-dependency-node').map((n) => n.getAttribute('data-role'))).not.toContain('selected');
   });
@@ -164,8 +164,8 @@ describe('MachinePanel — the debugger shows the followed trait\'s code beside 
     await waitFor(() => expect(screen.getAllByTestId('avl-sm-state')).toHaveLength(2));
   });
 
-  it('control: a program with no state machines shows the empty note', () => {
+  it('control: a program with no state machines shows the empty note', async () => {
     render(<MachinePanel schema={{ name: 'Empty', typeContractVersion: 1, orbitals: [] }} transitions={[]} />);
-    expect(screen.getByTestId('machine-panel-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('machine-panel-empty')).toBeInTheDocument();
   });
 });

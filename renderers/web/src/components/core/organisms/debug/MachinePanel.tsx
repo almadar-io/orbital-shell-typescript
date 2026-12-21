@@ -19,6 +19,7 @@ import { Typography } from '../../../../core';
 import { IconButton } from '../../molecules/IconButton';
 import { CodeBlock } from '../../molecules/markdown/CodeBlock';
 import { LoadingState } from '../../molecules/LoadingState';
+import { useLinkedProgram } from '../../../../hooks/circuit/useLinkedProgram';
 import { ErrorState } from '../../molecules/ErrorState';
 import { StateMachineView } from '../StateMachineView';
 import { FlowCanvas, type TraitView } from '../../../avl/organisms/FlowCanvas';
@@ -64,7 +65,12 @@ interface Replay {
 
 const FLOW_ONLY: TraitView = { lens: 'flow', filter: null };
 
-export function MachinePanel({ schema, transitions, describe, descriptions, behavior, replayStepMs = 800, dependencies }: MachinePanelProps): React.ReactElement {
+export function MachinePanel({ schema: source, ...rest }: MachinePanelProps): React.ReactElement {
+  const schema = useLinkedProgram(source);
+  return schema === null ? <LoadingState message="" /> : <LinkedMachinePanel {...rest} schema={schema} />;
+}
+
+function LinkedMachinePanel({ schema, transitions, describe, descriptions, behavior, replayStepMs = 800, dependencies }: MachinePanelProps): React.ReactElement {
   const { t } = useTranslate();
   const entries = React.useMemo(() => programTraits(schema), [schema]);
   // The registry also holds `server:<Orbital>` dispatch verdicts; only the program's traits hop.

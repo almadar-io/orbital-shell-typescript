@@ -95,7 +95,7 @@ function PageOpening(): React.ReactElement {
  * its own `sendEvent`/mount-time dispatch resolves — this component only
  * decides WHICH transport (or none) the kernel dispatches through.
  */
-function TraitInitializer({ pageName, locales, routePath, routeParams, opened, onClient, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
+function TraitInitializer({ pageName, locales, routePath, routeParams, opened, onClient, onLinked, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
   /** The page the kernel answers the circuit of; absent: the initial page. */
   pageName?: string;
   /** The locales of a program running inside another app: it reads in the one its own path names, not its host's. */
@@ -108,6 +108,8 @@ function TraitInitializer({ pageName, locales, routePath, routeParams, opened, o
   opened?: Opened;
   /** Hears the kernel client of each page (the host posts navigation through it). */
   onClient?: (client: KernelClient) => void;
+  /** Hears the program as the kernel linked it once the kernel is open. */
+  onLinked?: (linked: OrbitalSchema) => void;
   /** Reads a lazy page's program file when the kernel asks for it. */
   readLazy?: (file: string) => Promise<LazyAnswer>;
   /** The resolved schema's full orbital set — `useCircuitKernel`'s one input. */
@@ -183,6 +185,10 @@ function TraitInitializer({ pageName, locales, routePath, routeParams, opened, o
     ...(browserStore !== undefined ? { browserStore } : {}),
     ...(onMountSettled !== undefined ? { onMountSettled } : {}),
   });
+
+  useEffect(() => {
+    if (linked !== null) onLinked?.(linked);
+  }, [linked, onLinked]);
 
   const orbitalsByTrait = useMemo<ReadonlyMap<string, string>>(() => {
     if (circuit.status !== 'ready') return new Map();
@@ -317,7 +323,7 @@ function FitToBox({ children, mode = 'box' }: { children: React.ReactNode; mode?
  * When `serverUrl` is provided, wraps with ServerBridgeProvider and
  * forwards events to the server after local processing.
  */
-function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, pageName, routePath, routeParams, opened, onClient, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
+function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, pageName, routePath, routeParams, opened, onClient, onLinked, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
   schema: OrbitalSchema;
   /** See OrbPreviewProps.frame. */
   frame: 'contained' | 'page';
@@ -334,6 +340,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   /** The navigation that opened the page, forwarded to TraitInitializer. */
   opened?: Opened;
   onClient?: (client: KernelClient) => void;
+  onLinked?: (linked: OrbitalSchema) => void;
   readLazy?: (file: string) => Promise<LazyAnswer>;
   onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   /** navigate-back effect handler: pop the orbital's navigation stack. */
@@ -390,6 +397,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
           {...(routeParams !== undefined ? { routeParams } : {})}
           {...(opened !== undefined ? { opened } : {})}
           {...(onClient !== undefined ? { onClient } : {})}
+          {...(onLinked !== undefined ? { onLinked } : {})}
           {...(readLazy !== undefined ? { readLazy } : {})}
           orbitals={schema.orbitals}
           {...(schema.name !== undefined ? { programName: schema.name } : {})}
@@ -678,7 +686,7 @@ function OrbPreviewRouted({
   }, [localFallback]);
   // Parse the schema string or object: string | OrbitalSchema  →  { schema: OrbitalSchema, mockData: EntityData }
   type ParsedResult =
-    | { ok: true; schema: OrbitalSchema; mockData: EntityData; pages: ReturnType<typeof getAllPages> }
+    | { ok: true; schema: OrbitalSchema; mockData: EntityData }
     | { ok: false; error: string };
 
   const parseResult = useMemo<ParsedResult>(() => {
@@ -693,12 +701,14 @@ function OrbPreviewRouted({
       parsed = schema;
     }
 
-    try {
-      return { ok: true, schema: parsed, mockData: mockData ?? {}, pages: getAllPages(parsed) };
-    } catch (e) {
-      return { ok: false, error: String(e) };
-    }
+    return { ok: true, schema: parsed, mockData: mockData ?? {} };
   }, [schema, mockData]);
+
+  // The program as the kernel linked it: pages are read from it, never from the raw schema.
+  const [linkedFor, setLinkedFor] = useState<{ schema: OrbitalSchema; linked: OrbitalSchema } | null>(null);
+  const setLinked = useCallback((linked: OrbitalSchema) => {
+    setLinkedFor((held) => (held?.linked === linked || !parseResult.ok ? held : { schema: parseResult.schema, linked }));
+  }, [parseResult]);
 
   const parsedSchema = parseResult.ok ? parseResult.schema : null;
   // Arbitrary-value classes exist only in the schema; the host compiles them.
@@ -706,7 +716,10 @@ function OrbPreviewRouted({
   const effectiveMockData: EntityData = parseResult.ok ? parseResult.mockData : {};
 
   // Discover pages from schema for effect-driven navigation
-  const pages = parseResult.ok ? parseResult.pages : [];
+  const pages = useMemo(
+    () => (linkedFor !== null && linkedFor.schema === parsedSchema ? getAllPages(linkedFor.linked) : []),
+    [linkedFor, parsedSchema],
+  );
 
   // The host's address follows the step the kernel answered; a sandboxed preview keeps the host page's own history.
   const announcing = useRef(false);
@@ -831,6 +844,7 @@ function OrbPreviewRouted({
       {...(routeParams !== undefined ? { routeParams } : {})}
       {...(shown !== null ? { opened: shown.opened } : {})}
       onClient={onClient}
+      onLinked={setLinked}
       {...(readLazy !== undefined ? { readLazy } : {})}
       onNavigate={handleNavigate}
       onNavigateBack={handleNavigateBack}

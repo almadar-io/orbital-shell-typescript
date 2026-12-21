@@ -57,6 +57,8 @@ import { isEditableTarget } from '../../../lib/keyMapEvent';
 import { useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core';
 import { createLogger } from '@almadar/logger';
+import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
+import { LoadingState } from '../../core/molecules/LoadingState';
 import { perfStart, perfEnd, profilerOnRender } from '../../../lib/perf';
 import { type ViewLevel, type PreviewNodeData, type EventEdgeData, type ScreenSize, SCREEN_SIZE_PRESETS, detectScreenSize, pictureEdges } from '../../../lib/avl-preview-converter';
 
@@ -311,6 +313,7 @@ export interface FlowCanvasProps {
 
 function FlowCanvasInner({
   schema: schemaProp,
+  source,
   mockData,
   className,
   width = '100%',
@@ -356,7 +359,7 @@ function FlowCanvasInner({
   flowSelectEvent,
   toolbar = true,
   fitOnResize = false,
-}: FlowCanvasProps) {
+}: FlowCanvasProps & { source: OrbitalSchema }) {
   const { t } = useTranslate();
   // Render-time NODE_TYPES / EDGE_TYPES — not module-level. When vite's
   // dep-optimizer splits @almadar/ui/avl across multiple pre-bundle
@@ -910,11 +913,11 @@ function FlowCanvasInner({
     const map = systemMap ?? NO_SYSTEM_MAP;
     const livePreview = map.preview === true && map.renderPreview === undefined
       ? (orbital: string): React.ReactNode => {
-          const found = parsedSchema.orbitals.find((o) => o.name === orbital);
+          const found = source.orbitals.find((o) => o.name === orbital);
           if (!found) return null;
           return (
             <Box data-testid="avl-system-preview-screen" className="w-80 h-48 overflow-hidden rounded-container border border-border">
-              <OrbPreview schema={{ ...parsedSchema, orbitals: [found] }} isolated height="100%" fit />
+              <OrbPreview schema={{ ...source, orbitals: [found] }} isolated height="100%" fit />
             </Box>
           );
         }
@@ -935,7 +938,7 @@ function FlowCanvasInner({
         setDependencySelection((current) => (current === id ? null : id));
       },
     };
-  }, [systemMap, parsedSchema, openTraitsEvent, flowLens, flow, onFlowSelect, flowSelectEvent, eventBus]);
+  }, [systemMap, parsedSchema, source, openTraitsEvent, flowLens, flow, onFlowSelect, flowSelectEvent, eventBus]);
   const openTraits = useOpenTraits(systemMapValue);
   useKeyMapEvents(keyMap, undefined);
   const selectedDependency = dependencyGraph?.nodes.find((n) => n.id === dependencySelection)?.data;
@@ -1273,10 +1276,13 @@ function FlowCanvasInner({
 // ---------------------------------------------------------------------------
 
 export const FlowCanvas: React.FC<FlowCanvasProps> = (props) => {
+  const source = useMemo<OrbitalSchema>(() => (typeof props.schema === 'string' ? JSON.parse(props.schema) as OrbitalSchema : props.schema), [props.schema]);
+  const linked = useLinkedProgram(source);
+  if (linked === null) return <LoadingState />;
   return (
     <Profiler id="flow-canvas" onRender={profilerOnRender}>
       <ReactFlowProvider>
-        <FlowCanvasInner {...props} />
+        <FlowCanvasInner {...props} schema={linked} source={source} />
       </ReactFlowProvider>
     </Profiler>
   );
