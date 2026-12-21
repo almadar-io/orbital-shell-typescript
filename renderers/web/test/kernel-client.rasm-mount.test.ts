@@ -1,6 +1,6 @@
 /**
  * orb-erlang: a rasm canvas program's first page mount must leave the client's store in the kernel's states
- * (`divergedTraits` empty). The real wasm kernel, a memory store over the page's traits, no transport (as a program with
+ * (each store state equals the kernel's). The real wasm kernel, a memory store over the page's traits, no transport (as a program with
  * no host). RASM_MOUNT_PROGRAM is a resolved `.orb` JSON; skipped without it or the kernel files.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { installKernelEvaluator, type KernelMemoryStoreExports, type OrbitalSche
 import { readLanguageBundle } from '@almadar/core/language-data';
 import { readDefsJson, writeDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import { createMemoryCircuitStore } from '../src/index';
-import { createKernelClient, divergedTraits } from '../src/lib/kernel-client';
+import { createKernelClient } from '../src/lib/kernel-client';
 import { memoryTraitDefinitions, programFacts, resolveCircuit } from '../src/lib/circuit-surface';
 import { kernelOrbitals } from '../src/lib/kernel-schema';
 import type { KernelInstance, KernelModule } from '../src/lib/kernel-wire';
@@ -73,7 +73,10 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
   });
 
   it('leaves no trait of the store apart from the kernel', () => {
-    expect(divergedTraits(store, (trait) => kernel.getState(trait))).toEqual([]);
+    for (const [trait, state] of store.states.getAllStates()) {
+      const held = kernel.getState(trait);
+      if (held !== '') expect(state.currentState).toBe(held);
+    }
   });
 
   it('holds the canvas surface in the kernel state', () => {

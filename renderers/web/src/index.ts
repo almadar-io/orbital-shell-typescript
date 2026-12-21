@@ -24,7 +24,7 @@ export { type TraitState, type TransitionObserver } from '@almadar/shell-runtime
 export { findInitialState, createInitialTraitState, StateBook } from '@almadar/shell-runtime/client/state-book';
 export { type CircuitStore, type FrameOutcome, createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 export { type ClientKernelOutcome, type ClientDispatchHooks, type ClientMountHooks, type ClientMountOutcome, type ClientKernel } from '@almadar/shell-runtime/client/client-kernel';
-export { paintStates, paintFrames, paintResponse, traceResponse, type FramesSince } from '@almadar/shell-runtime/client/local-fold';
+export { paintFrames, paintResponse, traceResponse, type FramesSince } from '@almadar/shell-runtime/client/local-fold';
 export { kernelRefusalOf } from './lib/kernel-refusal';
 export { type EventTransportRegisterResult, type PushTarget, type EventTransport, type LegReply, type AccessTokenProvider, type HttpTransportOptions, COMPRESSED_BODY_MIN_BYTES, encodeJsonBody, createHttpTransport, type OrbitalEvaluator, type InProcessTransportOptions, createInProcessTransport, registeredInProcess, replyOf, type FeedSink } from '@almadar/shell-runtime/client/EventTransport';
 export { type ChannelMessage, type TransportChannel, type ChannelTransportOptions, createChannelTransport, type ServedChannel, serveChannel, holdUntilServed } from '@almadar/shell-runtime/client/channel-transport';

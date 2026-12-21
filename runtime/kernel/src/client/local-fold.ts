@@ -1,6 +1,6 @@
 /**
  * The view's side of a dispatch the in-process kernel already ran: report its executed hops to the observer,
- * paint its states, frame delta and sticky callsite payloads into the `CircuitStore`, then notify subscribers.
+ * paint its frame delta and sticky callsite payloads into the `CircuitStore`, then notify subscribers.
  * One implementation for every response the kernel produces (a dispatch, a mount seed, a posted leg's fold,
  * a tick frame).
  */
@@ -12,22 +12,14 @@ import type { TransitionObserver } from './trait-types.js';
 /** A snapshot of the kernel's frames for a painter at `since` (the kernel's `framesSince`). */
 export type FramesSince = (since: number) => FrameDelta;
 
-/** Paint a response's states. Rows are the kernel's frame delta, painted by [`paintFrames`]. */
-export function paintStates(store: CircuitStore, response: EventResponse): void {
-  for (const [trait, state] of Object.entries(response.states)) {
-    if (store.states.getState(trait)?.currentState !== state) store.states.seedState(trait, state);
-  }
-}
-
 /** Paint the kernel's frame delta; on a version gap, ask the kernel for the snapshot and paint that. */
 export function paintFrames(store: CircuitStore, delta: FrameDelta | undefined, framesSince: FramesSince): void {
   if (delta === undefined) return;
   if (store.applyFrames(delta) === 'gap') store.applyFrames(framesSince(store.frameVersion));
 }
 
-/** Paint a response the in-process kernel produced: its states, payloads and frames. */
+/** Paint a response the in-process kernel produced: its frames (the states stay in the kernel). */
 export function paintResponse(store: CircuitStore, framesSince: FramesSince, response: EventResponse): void {
-  paintStates(store, response);
   paintFrames(store, response.frames, framesSince);
 }
 

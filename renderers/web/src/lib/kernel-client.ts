@@ -41,16 +41,6 @@ const log = createLogger('almadar:ui:kernel-client');
 const paintsOf = (r: EventResponse): string => (r.clientEffectsByTrait ?? []).map((e) => `${e.traitName ?? ''}.${e.event ?? ''}`).join(',');
 const statesOf = (r: EventResponse): string => Object.entries(r.states).map(([t, st]) => `${t}=${st}`).join(',');
 
-/** The traits whose state in the store differs from the kernel's, once an input has settled (a settled store mirrors the kernel). */
-export function divergedTraits(store: CircuitStore, kernelState: (trait: string) => string): Array<{ trait: string; store: string; kernel: string }> {
-  const out: Array<{ trait: string; store: string; kernel: string }> = [];
-  for (const [trait, held] of store.states.getAllStates()) {
-    const kernel = kernelState(trait);
-    if (kernel !== '' && held.currentState !== kernel) out.push({ trait, store: held.currentState, kernel });
-  }
-  return out;
-}
-
 /** Reports every rejection a dispatch response carried, so a cascade the kernel cut is never silent. */
 export function reportRejections(rejections: readonly TransitionRejection[]): void {
   for (const rejection of rejections) {
@@ -316,7 +306,7 @@ interface KernelShared {
   /** The newest client's store: a route change gives the page a new store over the same kernel. */
   store: CircuitStore;
   /** Move to a successor client's store, seeded with what the kernel holds now, so a trait that stays mounted keeps its state and rows. */
-  adopt(store: CircuitStore, traits: Iterable<string>): void;
+  adopt(store: CircuitStore): void;
   paint(response: EventResponse): void;
   hidden: boolean;
   ticking: boolean;
@@ -410,7 +400,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const known = sharedByKernel.get(k);
     if (known !== undefined) {
       known.driver.host = host();
-      known.adopt(opts.store, traitIndex.byName.keys());
+      known.adopt(opts.store);
       return known;
     }
     const presence: PushPresence | undefined = typeof document === 'undefined' ? undefined : pagePresence(document);
@@ -424,23 +414,16 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       openedListeners: new Set(),
       trailListeners: new Set(),
       store: opts.store,
-      adopt: (store, traits) => {
+      adopt: (store) => {
         if (shared.store === store) return;
         shared.store = store;
-        for (const trait of traits) {
-          const state = k.getState(trait);
-          if (state !== '' && store.states.getState(trait)?.currentState !== state) store.states.seedState(trait, state);
-        }
+        store.states.readFrom((trait, entity) => k.getState(trait, entity));
         store.applyFrames(framesSince(0));
         store.notify();
       },
       paint: (response) => {
         traceResponse(opts.observer, response);
         paintResponse(shared.store, framesSince, response);
-        for (const trait of Object.keys(response.states)) {
-          const state = k.getState(trait);
-          if (state !== '' && shared.store.states.getState(trait)?.currentState !== state) shared.store.states.seedState(trait, state);
-        }
         shared.store.notify();
       },
       hidden: presence?.away() ?? false,
@@ -482,13 +465,10 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           if (out.kind === 'folded' || out.kind === 'done') log.error('port-output-unclaimed', { kind: out.kind, input: out.input });
           if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
         },
-        drained: () => {
-          const diverged = divergedTraits(shared.store, (trait) => k.getState(trait));
-          if (diverged.length > 0) log.error('store-diverged-from-kernel', { traits: diverged.map((d) => `${d.trait}: store=${d.store} kernel=${d.kernel}`).join('; ') });
-          publishTrace(k);
-        },
+        drained: () => publishTrace(k),
       }),
     };
+    opts.store.states.readFrom((trait, entity) => k.getState(trait, entity));
     presence?.onChange(() => {
       shared.hidden = presence.away();
       shared.driver.send({ kind: 'presence', away: shared.hidden });
@@ -625,7 +605,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const known = sharedByInstance.get(opts.instance);
     if (known !== undefined) {
       known.driver.host = host();
-      known.adopt(opts.store, traitIndex.byName.keys());
+      known.adopt(opts.store);
       join(known);
       return;
     }
