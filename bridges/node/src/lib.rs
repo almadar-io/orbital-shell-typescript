@@ -985,26 +985,6 @@ pub fn os_stream_ops() -> napi::Result<String> {
 }
 
 #[napi]
-pub fn expand_fx_layer(
-    layer_json: String,
-    epoch_now_ms: f64,
-    dimension: String,
-    tile_width: f64,
-) -> napi::Result<String> {
-    api::expand_fx_layer(&layer_json, epoch_now_ms, &dimension, tile_width).map_err(js)
-}
-
-#[napi]
-pub fn resolve_fx_view(item_json: String, presets_json: Option<String>) -> napi::Result<String> {
-    api::resolve_fx_view(&item_json, presets_json.as_deref()).map_err(js)
-}
-
-#[napi]
-pub fn fx_lifecycle(view_json: String, epoch_now_ms: f64, tick_ms: f64) -> napi::Result<String> {
-    api::fx_lifecycle(&view_json, epoch_now_ms, tick_ms).map_err(js)
-}
-
-#[napi]
 pub fn fx_hash01(seed: String, salt: u32) -> f64 {
     api::fx_hash01(&seed, salt)
 }

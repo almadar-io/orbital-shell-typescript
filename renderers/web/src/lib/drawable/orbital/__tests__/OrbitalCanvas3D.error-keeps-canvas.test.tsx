@@ -23,7 +23,7 @@ function fakeView(failFirst: boolean): KernelCanvas3D & { scenes: string[] } {
         scenes,
         setScene(nodeJson: string): void {
             calls += 1;
-            if (failFirst && calls === 1) throw new Error('draw-fx-layer item `fx-1`: `gravity` is missing or not a number');
+            if (failFirst && calls === 1) throw new Error('draw-shape item `shape-1`: `size` is missing or not a number');
             scenes.push(nodeJson);
         },
         resize: () => undefined,
@@ -72,13 +72,13 @@ describe('OrbitalCanvas3D through a scene error', () => {
         const view = fakeView(true);
         const made: HTMLCanvasElement[] = [];
         const { container, rerenderWith } = await mount(view, made, 2);
-        expect(screen.getByText(/gravity/)).toBeTruthy();
+        expect(screen.getByText(/`size`/)).toBeTruthy();
         const canvas = container.querySelector('canvas');
         expect(canvas).toBe(made[0]);
         await act(async () => {
             rerenderWith(3);
         });
-        expect(screen.queryByText(/gravity/)).toBeNull();
+        expect(screen.queryByText(/`size`/)).toBeNull();
         expect(container.querySelector('canvas')).toBe(made[0]);
         expect(made).toHaveLength(1);
         expect(view.scenes).toHaveLength(1);

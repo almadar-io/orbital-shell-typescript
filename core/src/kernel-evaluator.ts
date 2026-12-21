@@ -68,9 +68,6 @@ export interface KernelEvaluatorExports {
   eventWires(schemaJson: string): string;
   validatePacks(packsJson: string): void;
   refusalOfAnswer(status: number, body: string): string;
-  expandFxLayer(layerJson: string, epochNowMs: number, dimension: string, tileWidth: number): string;
-  resolveFxView(itemJson: string, presetsJson?: string): string;
-  fxLifecycle(viewJson: string, epochNowMs: number, tickMs: number): string;
   fxHash01(seed: string, salt: number): number;
   skinWorldMatrices(bonesJson: string, poseJson: string): string;
   skinVertices(meshJson: string, bindJson: string, currentJson: string): string;
@@ -176,10 +173,6 @@ export interface KernelEvaluator {
   validatePacks(packs: readonly LanguagePackWire[]): void;
   /** A host's refused answer as the kernel reads it (EXEC-DIST-9): whether it ends the session, and the host's text. */
   refusalOfAnswer(status: number, body: string): RefusalWire;
-  /** Pure world FX paint descriptors at the host's epoch paint clock. */
-  expandFxLayer(layerJson: string, epochNowMs: number, dimension: '2d' | '3d', tileWidth: number): string;
-  resolveFxView(itemJson: string, presetsJson?: string): string;
-  fxLifecycle(viewJson: string, epochNowMs: number, tickMs: number): string;
   fxHash01(seed: string, salt: number): number;
   skinWorldMatrices(bonesJson: string, poseJson: string): string;
   skinVertices(meshJson: string, bindJson: string, currentJson: string): string;
@@ -287,15 +280,6 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     refusalOfAnswer(status, body) {
       return decodeRefusalWire(JSON.parse(kernel.refusalOfAnswer(status, body)));
     },
-    expandFxLayer(layerJson, epochNowMs, dimension, tileWidth) {
-      return kernel.expandFxLayer(layerJson, epochNowMs, dimension, tileWidth);
-    },
-    resolveFxView(itemJson, presetsJson) {
-      return kernel.resolveFxView(itemJson, presetsJson);
-    },
-    fxLifecycle(viewJson, epochNowMs, tickMs) {
-      return kernel.fxLifecycle(viewJson, epochNowMs, tickMs);
-    },
     fxHash01(seed, salt) {
       return kernel.fxHash01(seed, salt);
     },
@@ -396,9 +380,6 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     eventWires: (schemaJson) => kernel().eventWires(schemaJson),
     validatePacks: (packsJson) => kernel().validatePacks(packsJson),
     refusalOfAnswer: (status, body) => kernel().refusalOfAnswer(status, body),
-    expandFxLayer: (layer, epoch, dimension, tileWidth) => kernel().expandFxLayer(layer, epoch, dimension, tileWidth),
-    resolveFxView: (item, presets) => kernel().resolveFxView(item, presets),
-    fxLifecycle: (view, epoch, tickMs) => kernel().fxLifecycle(view, epoch, tickMs),
     fxHash01: (seed, salt) => kernel().fxHash01(seed, salt),
     skinWorldMatrices: (bones, pose) => kernel().skinWorldMatrices(bones, pose),
     skinVertices: (mesh, bind, current) => kernel().skinVertices(mesh, bind, current),

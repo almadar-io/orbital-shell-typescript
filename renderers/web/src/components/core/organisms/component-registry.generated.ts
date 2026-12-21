@@ -62,7 +62,6 @@ import { DockLayout } from './layout/DockLayout';
 import { DocumentDetails } from '../molecules/DocumentDetails';
 import { DocumentPanel } from '../molecules/DocumentPanel';
 import { DocumentViewer } from '../molecules/DocumentViewer';
-import { DrawFxLayer } from '../../game/molecules/DrawFxLayer';
 import { DrawEmitter } from '../../game/atoms/DrawEmitter';
 import { DrawGroup } from '../../game/atoms/DrawGroup';
 import { DrawMesh } from '../../game/atoms/DrawMesh';
@@ -323,7 +322,6 @@ export const COMPONENT_REGISTRY: Record<string, React.ComponentType<any>> = {
   get 'DocumentDetails'() { return DocumentDetails; },
   get 'DocumentPanel'() { return DocumentPanel; },
   get 'DocumentViewer'() { return DocumentViewer; },
-  get 'DrawFxLayer'() { return DrawFxLayer; },
   get 'DrawEmitter'() { return DrawEmitter; },
   get 'DrawGroup'() { return DrawGroup; },
   get 'DrawMesh'() { return DrawMesh; },

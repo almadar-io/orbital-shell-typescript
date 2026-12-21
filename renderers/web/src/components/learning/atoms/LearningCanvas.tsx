@@ -180,7 +180,7 @@ export interface LearningCanvasProps extends A11yProps {
   /** Packed particles drawn under the shapes in one pass ({@link LearningParticles}). */
   particles?: LearningParticles;
   /**
-   * Neutral game-canvas drawables (e.g. `draw-sprite`, `draw-fx-layer`) painted
+   * Neutral game-canvas drawables (e.g. `draw-sprite`, `draw-shape`) painted
    * in world coordinates via the supplied `projector`. This lets the learning
    * canvas reuse the game drawable vocabulary without reimplementing sprites/FX.
    */

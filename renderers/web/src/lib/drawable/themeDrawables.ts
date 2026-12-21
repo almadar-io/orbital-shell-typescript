@@ -70,20 +70,6 @@ export function resolveDrawableColors(nodes: readonly DrawableNode[], resolve: C
         return { ...node, items: node.items.map((item) => themeShape(item, resolve)) };
       case 'draw-text-layer':
         return { ...node, items: node.items.map((item) => themeText(item, resolve)) };
-      case 'draw-fx-layer':
-        return {
-          ...node,
-          ...(node.textColor !== undefined ? { textColor: resolve(node.textColor) } : {}),
-          ...(node.presets
-            ? {
-                presets: node.presets.map((p) => ({
-                  ...p,
-                  ...(p.color !== undefined ? { color: resolve(p.color) } : {}),
-                  ...(p.color2 !== undefined ? { color2: resolve(p.color2) } : {}),
-                })),
-              }
-            : {}),
-        };
       case 'draw-mesh':
         return {
           ...node,

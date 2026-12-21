@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-18T01:57:31.505Z",
+  "exportedAt": "2026-12-20T20:08:45.526Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -14347,7 +14347,7 @@
           ],
           "description": "The running program: the dispatcher's payloads, and the machines the verify panel draws.",
           "decoder": {
-            "name": "parseOrbitalSchema",
+            "name": "readValidatedProgramValue",
             "from": "@almadar/core"
           }
         },
@@ -44509,7 +44509,7 @@
           ],
           "description": "Full schema — extracts first trait's state machine",
           "decoder": {
-            "name": "parseOrbitalSchema",
+            "name": "readValidatedProgramValue",
             "from": "@almadar/core"
           }
         },
@@ -78081,7 +78081,8 @@
               "enumValues": [
                 "persistent",
                 "runtime"
-              ]
+              ],
+              "nullable": true
             },
             "fields": {
               "types": [
@@ -78412,7 +78413,6 @@
           "propertyRequired": [
             "orbitalName",
             "entityName",
-            "persistence",
             "fields",
             "traits",
             "pages",
@@ -78837,7 +78837,8 @@
               "enumValues": [
                 "persistent",
                 "runtime"
-              ]
+              ],
+              "nullable": true
             },
             "fields": {
               "types": [
@@ -79168,7 +79169,6 @@
           "propertyRequired": [
             "orbitalName",
             "entityName",
-            "persistence",
             "fields",
             "traits",
             "pages",
@@ -99909,7 +99909,7 @@
           "types": [
             "array"
           ],
-          "description": "Neutral game-canvas drawables (e.g. `draw-sprite`, `draw-fx-layer`) painted in world coordinates via the supplied `projector`. This lets the learning canvas reuse the game drawable vocabulary without reimplementing sprites/FX.",
+          "description": "Neutral game-canvas drawables (e.g. `draw-sprite`, `draw-shape`) painted in world coordinates via the supplied `projector`. This lets the learning canvas reuse the game drawable vocabulary without reimplementing sprites/FX.",
           "items": {
             "types": [
               "object"
@@ -111005,6 +111005,15 @@
                   "string"
                 ]
               }
+            },
+            "wrap": {
+              "types": [
+                "string"
+              ],
+              "enumValues": [
+                "clamp",
+                "repeat"
+              ]
             }
           },
           "propertyRequired": [
@@ -111434,6 +111443,35 @@
             "number"
           ],
           "description": "0..1 opacity."
+        },
+        "blendMode": {
+          "types": [
+            "string"
+          ],
+          "description": "Composite mode for this sprite, spelled and parsed as on `draw-shape` (the orbital painter draws `source-over` and `lighter`; the TypeScript painter ignores it).",
+          "enumValues": [
+            "source-over",
+            "lighter",
+            "multiply",
+            "screen",
+            "overlay",
+            "darken",
+            "lighten",
+            "color-dodge",
+            "color-burn",
+            "hard-light",
+            "soft-light",
+            "difference",
+            "exclusion",
+            "hue",
+            "saturation",
+            "color",
+            "luminosity",
+            "source-atop",
+            "destination-over",
+            "destination-out",
+            "xor"
+          ]
         },
         "shadow": {
           "types": [
@@ -112961,6 +112999,15 @@
                         "string"
                       ]
                     }
+                  },
+                  "wrap": {
+                    "types": [
+                      "string"
+                    ],
+                    "enumValues": [
+                      "clamp",
+                      "repeat"
+                    ]
                   }
                 },
                 "required": [
@@ -113527,6 +113574,34 @@
               "opacity": {
                 "types": [
                   "number"
+                ]
+              },
+              "blendMode": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "source-over",
+                  "lighter",
+                  "multiply",
+                  "screen",
+                  "overlay",
+                  "darken",
+                  "lighten",
+                  "color-dodge",
+                  "color-burn",
+                  "hard-light",
+                  "soft-light",
+                  "difference",
+                  "exclusion",
+                  "hue",
+                  "saturation",
+                  "color",
+                  "luminosity",
+                  "source-atop",
+                  "destination-over",
+                  "destination-out",
+                  "xor"
                 ]
               },
               "shadow": {
@@ -118333,6 +118408,35 @@
           ],
           "description": "0..1 opacity."
         },
+        "blendMode": {
+          "types": [
+            "string"
+          ],
+          "description": "Composite mode for the whole group, spelled and parsed as on `draw-shape` (the orbital painter draws `source-over` and `lighter`; a render-target group takes none).",
+          "enumValues": [
+            "source-over",
+            "lighter",
+            "multiply",
+            "screen",
+            "overlay",
+            "darken",
+            "lighten",
+            "color-dodge",
+            "color-burn",
+            "hard-light",
+            "soft-light",
+            "difference",
+            "exclusion",
+            "hue",
+            "saturation",
+            "color",
+            "luminosity",
+            "source-atop",
+            "destination-over",
+            "destination-out",
+            "xor"
+          ]
+        },
         "clip": {
           "types": [
             "string"
@@ -120842,567 +120946,6 @@
           ]
         }
       }
-    },
-    "draw-fx-layer": {
-      "type": "draw-fx-layer",
-      "category": "game",
-      "sourceFile": "components/game/molecules/DrawFxLayer.tsx",
-      "tier": "molecules",
-      "family": "game",
-      "description": "DrawFxLayer component",
-      "suggestedFor": [
-        "draw",
-        "layer",
-        "draw fx layer"
-      ],
-      "typicalSize": "medium",
-      "propsSchema": {
-        "type": {
-          "types": [
-            "string"
-          ],
-          "description": "type prop",
-          "required": true,
-          "enumValues": [
-            "draw-fx-layer"
-          ]
-        },
-        "id": {
-          "types": [
-            "string"
-          ],
-          "description": "Optional hit-test handle. When a board authors a per-entity id here (e.g. `id: (object/get @u id)` on a unit sprite), the canvas host indexes the descriptor's `ScenePos → id` and resolves a pointer/raycast at that cell to this id — the source of `unitClickEvent {unitId}`. A source-tagged handle, NOT a heuristic: no id → the host emits only the coordinate (tile click)."
-        },
-        "hit": {
-          "types": [
-            "boolean"
-          ],
-          "description": "With an `id`, the drawable is a pointer region (its painted bounds, rotation applied); the orbital canvas emits the pointer events for it."
-        },
-        "hitText": {
-          "types": [
-            "string"
-          ],
-          "description": "With `hit`, the text a press on the region reports: every pointer event for it carries this as `text` (a Rasm surface resolves it from a catalog key while painting)."
-        },
-        "wheel": {
-          "types": [
-            "boolean"
-          ],
-          "description": "With `hit`, the region takes the wheel: the canvas sends `wheelEvent` for it and keeps the wheel from the page. Over anything else the page scrolls."
-        },
-        "semantic": {
-          "types": [
-            "object"
-          ],
-          "description": "Accessibility node for this drawable.",
-          "properties": {
-            "role": {
-              "types": [
-                "string"
-              ]
-            },
-            "name": {
-              "types": [
-                "string"
-              ]
-            },
-            "labelledBy": {
-              "types": [
-                "string"
-              ]
-            },
-            "value": {
-              "types": [
-                "string"
-              ]
-            },
-            "valueFrom": {
-              "types": [
-                "string"
-              ]
-            },
-            "checked": {
-              "types": [
-                "boolean"
-              ]
-            },
-            "disabled": {
-              "types": [
-                "boolean"
-              ]
-            },
-            "order": {
-              "types": [
-                "number"
-              ]
-            },
-            "focused": {
-              "types": [
-                "boolean"
-              ]
-            },
-            "caret": {
-              "types": [
-                "number"
-              ]
-            },
-            "selectionStart": {
-              "types": [
-                "number"
-              ]
-            },
-            "selectionEnd": {
-              "types": [
-                "number"
-              ]
-            },
-            "multiline": {
-              "types": [
-                "boolean"
-              ]
-            }
-          },
-          "propertyRequired": [
-            "role"
-          ]
-        },
-        "spring": {
-          "types": [
-            "object"
-          ],
-          "description": "With an `id`: when a repaint changes this drawable's animatable fields, the canvas moves them to the new values by this spring.",
-          "properties": {
-            "stiffness": {
-              "types": [
-                "number"
-              ]
-            },
-            "damping": {
-              "types": [
-                "number"
-              ]
-            }
-          },
-          "propertyRequired": [
-            "stiffness",
-            "damping"
-          ]
-        },
-        "fixed": {
-          "types": [
-            "boolean"
-          ],
-          "description": "On a canvas that declares `scroll`, the drawable (and everything a group holds) stays where it is drawn while the page scrolls: a header, a rail, a backdrop."
-        },
-        "drag": {
-          "types": [
-            "boolean"
-          ],
-          "description": "With `hit`, a press on the region keeps the pointer's travel: on a canvas that declares `scroll` the page does not take a touch that starts here (a slider, a draggable)."
-        },
-        "items": {
-          "types": [
-            "array"
-          ],
-          "description": "The live fx entries — the mechanic's `@entity.fx` list passed whole; `space: \"screen\"` entries are skipped (the overlay owns those).",
-          "required": true,
-          "items": {
-            "types": [
-              "object"
-            ],
-            "properties": {
-              "id": {
-                "types": [
-                  "string"
-                ]
-              },
-              "type": {
-                "types": [
-                  "string"
-                ]
-              },
-              "position": {
-                "types": [
-                  "object"
-                ],
-                "scenePos": true,
-                "properties": {
-                  "x": {
-                    "types": [
-                      "number"
-                    ]
-                  },
-                  "y": {
-                    "types": [
-                      "number"
-                    ]
-                  },
-                  "z": {
-                    "types": [
-                      "number"
-                    ]
-                  }
-                },
-                "required": [
-                  "x",
-                  "y"
-                ]
-              },
-              "x": {
-                "types": [
-                  "number"
-                ]
-              },
-              "z": {
-                "types": [
-                  "number"
-                ]
-              },
-              "y": {
-                "types": [
-                  "number"
-                ]
-              },
-              "message": {
-                "types": [
-                  "string"
-                ]
-              },
-              "ttl": {
-                "types": [
-                  "number"
-                ]
-              },
-              "maxTtl": {
-                "types": [
-                  "number"
-                ]
-              },
-              "bornAt": {
-                "types": [
-                  "number"
-                ]
-              },
-              "space": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "world",
-                  "screen"
-                ]
-              },
-              "effect": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "confetti",
-                  "flash",
-                  "shake",
-                  "sparkle",
-                  "float-text",
-                  "streak-glow"
-                ]
-              },
-              "color": {
-                "types": [
-                  "string"
-                ]
-              },
-              "size": {
-                "types": [
-                  "number"
-                ]
-              },
-              "vx": {
-                "types": [
-                  "number"
-                ]
-              },
-              "vy": {
-                "types": [
-                  "number"
-                ]
-              },
-              "vz": {
-                "types": [
-                  "number"
-                ]
-              },
-              "particleCount": {
-                "types": [
-                  "number"
-                ]
-              },
-              "animation": {
-                "types": [
-                  "string"
-                ]
-              }
-            },
-            "required": [
-              "id",
-              "type",
-              "x",
-              "ttl"
-            ]
-          }
-        },
-        "presets": {
-          "types": [
-            "array"
-          ],
-          "description": "Consumer-declared effect vocabulary — one row per fx `type` (look, recipe and motion). An item whose `type` has no row draws only from its own fields, and a missing required field is a typed error.",
-          "items": {
-            "types": [
-              "object"
-            ],
-            "properties": {
-              "type": {
-                "types": [
-                  "string"
-                ]
-              },
-              "color": {
-                "types": [
-                  "string"
-                ]
-              },
-              "color2": {
-                "types": [
-                  "string"
-                ]
-              },
-              "size": {
-                "types": [
-                  "number"
-                ]
-              },
-              "shape": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "spark",
-                  "ring",
-                  "puff",
-                  "streak"
-                ]
-              },
-              "count": {
-                "types": [
-                  "number"
-                ]
-              },
-              "glow": {
-                "types": [
-                  "number"
-                ]
-              },
-              "gravity": {
-                "types": [
-                  "number"
-                ]
-              },
-              "vx": {
-                "types": [
-                  "number"
-                ]
-              },
-              "vy": {
-                "types": [
-                  "number"
-                ]
-              },
-              "vz": {
-                "types": [
-                  "number"
-                ]
-              },
-              "space": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "world",
-                  "screen"
-                ]
-              },
-              "effect": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "confetti",
-                  "flash",
-                  "shake",
-                  "sparkle",
-                  "float-text",
-                  "streak-glow"
-                ]
-              },
-              "particleCount": {
-                "types": [
-                  "number"
-                ]
-              },
-              "animation": {
-                "types": [
-                  "string"
-                ]
-              }
-            },
-            "required": [
-              "type",
-              "gravity",
-              "vx",
-              "vy",
-              "vz"
-            ]
-          }
-        },
-        "art": {
-          "types": [
-            "object"
-          ],
-          "description": "Vector art per fx type (an asset-art map: type → anim-state → drawables); a type's `idle` state wins over sprites/procedural.",
-          "mapValue": {
-            "types": [
-              "object"
-            ],
-            "mapValue": {
-              "types": [
-                "array"
-              ],
-              "items": {
-                "types": [
-                  "object"
-                ],
-                "drawableSlot": true
-              }
-            }
-          }
-        },
-        "sprites": {
-          "types": [
-            "object"
-          ],
-          "description": "Sprite asset per fx type (an asset-manifest effects map) — used when no vector art matches.",
-          "mapValue": {
-            "types": [
-              "object"
-            ],
-            "properties": {
-              "url": {
-                "types": [
-                  "asset"
-                ]
-              },
-              "role": {
-                "types": [
-                  "string"
-                ]
-              },
-              "category": {
-                "types": [
-                  "string"
-                ]
-              },
-              "animations": {
-                "types": [
-                  "array"
-                ],
-                "items": {
-                  "types": [
-                    "string"
-                  ]
-                }
-              },
-              "style": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "pixel",
-                  "vector",
-                  "hd",
-                  "1-bit",
-                  "isometric"
-                ]
-              },
-              "variant": {
-                "types": [
-                  "string"
-                ]
-              },
-              "dimension": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "2d",
-                  "3d"
-                ]
-              },
-              "aspect": {
-                "types": [
-                  "string"
-                ],
-                "enumValues": [
-                  "1:1",
-                  "16:9",
-                  "5:7",
-                  "8:1",
-                  "4:1",
-                  "5:3",
-                  "1:2"
-                ]
-              },
-              "atlas": {
-                "types": [
-                  "asset"
-                ]
-              },
-              "sprite": {
-                "types": [
-                  "string"
-                ]
-              },
-              "name": {
-                "types": [
-                  "string"
-                ]
-              },
-              "thumbnailUrl": {
-                "types": [
-                  "string"
-                ]
-              }
-            },
-            "required": [
-              "url",
-              "role",
-              "category"
-            ]
-          }
-        },
-        "tickMs": {
-          "types": [
-            "number"
-          ],
-          "description": "The fx mechanic's decay tick period in ms; lifetime = maxTtl × tickMs. Default 500."
-        },
-        "textColor": {
-          "types": [
-            "string"
-          ],
-          "description": "Floating-message text color when an item declares none. Default `#ffe066`."
-        }
-      },
-      "drawable": true,
-      "drawHost": true
     },
     "rich-text-editor": {
       "type": "rich-text-editor",
@@ -133240,7 +132783,7 @@
           "description": "schema prop",
           "required": true,
           "decoder": {
-            "name": "parseOrbitalSchema",
+            "name": "readValidatedProgramValue",
             "from": "@almadar/core",
             "acceptsString": true
           }
@@ -136797,7 +136340,7 @@
           "description": "schema prop",
           "required": true,
           "decoder": {
-            "name": "parseOrbitalSchema",
+            "name": "readValidatedProgramValue",
             "from": "@almadar/core"
           }
         },
@@ -137282,7 +136825,7 @@
           "description": "schema prop",
           "required": true,
           "decoder": {
-            "name": "parseOrbitalSchema",
+            "name": "readValidatedProgramValue",
             "from": "@almadar/core"
           }
         },
@@ -138268,7 +137811,7 @@
           ],
           "description": "The program the transition belongs to (object or JSON text), when it is given by position instead of `transition`.",
           "decoder": {
-            "name": "parseOrbitalSchema",
+            "name": "readValidatedProgramValue",
             "from": "@almadar/core",
             "acceptsString": true
           }
@@ -140216,7 +139759,7 @@
           "description": "schema prop",
           "required": true,
           "decoder": {
-            "name": "parseOrbitalSchema",
+            "name": "readValidatedProgramValue",
             "from": "@almadar/core"
           }
         },
@@ -141754,6 +141297,58 @@
                     "awaitingSkeleton": {
                       "types": [
                         "boolean"
+                      ]
+                    }
+                  }
+                },
+                "interaction": {
+                  "types": [
+                    "object"
+                  ],
+                  "properties": {
+                    "hoverScale": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "hoverTranslateX": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "hoverTranslateY": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "activeScale": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "activeTranslateY": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "focusRingWidth": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "focusRingOffset": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "focusRingColor": {
+                      "types": [
+                        "string"
+                      ]
+                    },
+                    "iconColor": {
+                      "types": [
+                        "string"
                       ]
                     }
                   }
@@ -143552,6 +143147,58 @@
                       }
                     }
                   },
+                  "interaction": {
+                    "types": [
+                      "object"
+                    ],
+                    "properties": {
+                      "hoverScale": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "hoverTranslateX": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "hoverTranslateY": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "activeScale": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "activeTranslateY": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "focusRingWidth": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "focusRingOffset": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "focusRingColor": {
+                        "types": [
+                          "string"
+                        ]
+                      },
+                      "iconColor": {
+                        "types": [
+                          "string"
+                        ]
+                      }
+                    }
+                  },
                   "iconography": {
                     "types": [
                       "object"
@@ -144108,6 +143755,16 @@
                   "sexpr",
                   "object"
                 ]
+              },
+              "islands": {
+                "types": [
+                  "array"
+                ],
+                "items": {
+                  "types": [
+                    "object"
+                  ]
+                }
               },
               "error": {
                 "types": [
@@ -144969,6 +144626,63 @@
           ],
           "scenePos": true
         },
+        "area": {
+          "types": [
+            "object"
+          ],
+          "description": "Spawn area around `position`, seeded per particle; omitted, particles are born at the point. A sprite in the template plays its animation from frame 0 at birth.",
+          "properties": {
+            "radius": {
+              "types": [
+                "number"
+              ]
+            },
+            "w": {
+              "types": [
+                "number"
+              ]
+            },
+            "h": {
+              "types": [
+                "number"
+              ]
+            }
+          }
+        },
+        "ease": {
+          "types": [
+            "string"
+          ],
+          "description": "Easing of the particle's travel over its life (\"linear\" default, \"out\", \"in-out\"); the end distance is unchanged.",
+          "enumValues": [
+            "linear",
+            "out",
+            "in-out"
+          ]
+        },
+        "sizeJitter": {
+          "types": [
+            "array"
+          ],
+          "description": "[min, max] per-particle multiplier on the template size, seeded like the spread.",
+          "tupleItems": [
+            {
+              "types": [
+                "number"
+              ]
+            },
+            {
+              "types": [
+                "number"
+              ]
+            }
+          ],
+          "items": {
+            "types": [
+              "number"
+            ]
+          }
+        },
         "template": {
           "types": [
             "array"
@@ -145104,6 +144818,37 @@
                   "number"
                 ]
               }
+            },
+            "color": {
+              "types": [
+                "array"
+              ],
+              "items": {
+                "types": [
+                  "string"
+                ]
+              }
+            },
+            "ease": {
+              "types": [
+                "object"
+              ],
+              "mapValue": {
+                "types": [
+                  "string"
+                ],
+                "enumValues": [
+                  "linear",
+                  "out",
+                  "in-out"
+                ]
+              },
+              "mapKeyEnum": [
+                "opacity",
+                "scale",
+                "rotate",
+                "color"
+              ]
             }
           }
         }

@@ -23,7 +23,7 @@ function fakeView(failFirst: boolean): KernelCanvas3D & { scenes: string[] } {
         scenes,
         setScene(nodeJson: string): void {
             calls += 1;
-            if (failFirst && calls === 1) throw new Error('draw-fx-layer item `fx-1`: `gravity` is missing or not a number');
+            if (failFirst && calls === 1) throw new Error('draw-shape item `shape-1`: `size` is missing or not a number');
             scenes.push(nodeJson);
         },
         resize: () => undefined,

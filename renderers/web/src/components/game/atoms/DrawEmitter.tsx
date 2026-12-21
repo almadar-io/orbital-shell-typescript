@@ -46,6 +46,10 @@ export interface DrawEmitterProps extends DrawableBase {
     ease?: 'linear' | 'out' | 'in-out';
     /** [min, max] per-particle multiplier on the template size, seeded like the spread. */
     sizeJitter?: [number, number];
+    /** Turn each particle to its current travel direction (gravity included), added to `over.rotate`; a template then points along +x. */
+    align?: boolean;
+    /** Lengthen the template along its x by `1 + stretch * speed` (px per second), capped at 8x. */
+    stretch?: number;
     /** The drawables each particle paints, positions local to the particle. */
     template: DrawableNode[];
     /** Particles born per second. */

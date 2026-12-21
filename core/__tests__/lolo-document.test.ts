@@ -107,19 +107,19 @@ describe('mutations', () => {
   const doc = (): ReturnType<typeof parseLoloDocument> => parseLoloDocument(SAMPLE);
   const run = (edits: ReturnType<typeof addUses>): string => applyEdits(SAMPLE, edits);
   it('addUses appends after the last uses line and dedups', () => {
-    const out = run(addUses(doc(), 'Particles', 'std/behaviors/std-fx-particles'));
-    expect(out).toContain('  uses Gate from "std/behaviors/std-objective-flow"\n  uses Particles from "std/behaviors/std-fx-particles"\n');
+    const out = run(addUses(doc(), 'Fx', 'std/behaviors/std-rasm-fx-presets'));
+    expect(out).toContain('  uses Gate from "std/behaviors/std-objective-flow"\n  uses Fx from "std/behaviors/std-rasm-fx-presets"\n');
     expect(addUses(doc(), 'Body', 'std/behaviors/std-platformer-body')).toEqual([]);
   });
 
   it('addTraitRef inserts before the page and appendPageTrait binds it', () => {
     const d = doc();
     const edits = [
-      ...addTraitRef(d, { name: 'Fx', alias: 'Particles', trait: 'FxParticles', entity: 'LevelState', config: { running: true } }),
+      ...addTraitRef(d, { name: 'Fx', alias: 'Presets', trait: 'RasmFxPresets', entity: 'LevelState', config: { running: true } }),
       ...appendPageTrait(d, '/my-level', 'Fx'),
     ];
     const out = run(edits);
-    expect(out).toContain('  trait Fx = Particles.traits.FxParticles -> LevelState {\n    config {\n      running: true\n    }\n  }\n\n  page "/my-level"');
+    expect(out).toContain('  trait Fx = Presets.traits.RasmFxPresets -> LevelState {\n    config {\n      running: true\n    }\n  }\n\n  page "/my-level"');
     expect(out).toContain('-> Physics, Flow, LevelPlay, Fx\n');
   });
 
@@ -235,7 +235,7 @@ describe('aliasForBehavior', () => {
   it('turns a kebab behavior name into the identifier form USES_RE indexes', () => {
     expect(aliasForBehavior('std-arcade-flow')).toBe('StdArcadeFlow');
     expect(aliasForBehavior('ui-canvas-2d')).toBe('UiCanvas2d');
-    expect(aliasForBehavior('std-fx-particles')).toBe('StdFxParticles');
+    expect(aliasForBehavior('std-rasm-fx-presets')).toBe('StdRasmFxPresets');
   });
 });
 

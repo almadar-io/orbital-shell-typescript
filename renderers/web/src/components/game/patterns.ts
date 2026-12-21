@@ -22,4 +22,3 @@ export { DrawSkinnedMesh } from './atoms/DrawSkinnedMesh';
 export { DrawSpriteLayer } from './molecules/DrawSpriteLayer';
 export { DrawShapeLayer } from './molecules/DrawShapeLayer';
 export { DrawTextLayer } from './molecules/DrawTextLayer';
-export { DrawFxLayer } from './molecules/DrawFxLayer';
