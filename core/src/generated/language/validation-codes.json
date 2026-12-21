@@ -160,6 +160,11 @@
     "description": "Multiple render_ui effects targeting same slot"
   },
   {
+    "code": "ORB_LOAD_LINK_REFUSED",
+    "category": "effect",
+    "description": "A shared trait use whose binding its body refuses; the kernel's registration refuses the same program with `LinkFailed`"
+  },
+  {
     "code": "ORB_EFF_NOTIFY_RETIRED",
     "category": "effect",
     "description": "`notify` is sugar for `render-ui toast { type: alert, … }`, desugared at `.lolo` lowering (owner ruling 2026-09-11) — the `.orb` IR never carries a `notify` effect kind. A `notify` tuple reaching L2 means a hand-authored `.orb` or a registry not yet re-emitted."
