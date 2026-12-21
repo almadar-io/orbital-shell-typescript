@@ -425,7 +425,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                         </Box>
     </>
   ) : null;
-  const showHeader = layoutMode !== "minimal";
   const showBottomNav = layoutMode === "bottomnav";
   const isTopNav = layoutMode === "topnav";
 
@@ -581,303 +580,301 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
       {/* `min-w-0` so the column shrinks below its intrinsic content width. */}
       <VStack gap="none" className={cn("flex-1 min-w-0", fullBleed ? "h-full min-h-0" : "min-h-screen")}>
-        {/* Header — hidden only in minimal mode. */}
-        {showHeader && (
-          <Box
-            as="header"
-            className={cn(stickyHeader && "sticky top-0", "z-20 pt-[env(safe-area-inset-top)] bg-card surface-material border-b-[length:var(--border-width)] border-border")}
+        {/* Header — every mode draws it; minimal draws no navigation in it. */}
+        <Box
+          as="header"
+          className={cn(stickyHeader && "sticky top-0", "z-20 pt-[env(safe-area-inset-top)] bg-card surface-material border-b-[length:var(--border-width)] border-border")}
+        >
+          <HStack
+            align="center"
+            justify="between"
+            className="h-16 px-3 @sm/dashboard:px-4 gap-2 @sm/dashboard:gap-4"
           >
-            <HStack
-              align="center"
-              justify="between"
-              className="h-16 px-3 @sm/dashboard:px-4 gap-2 @sm/dashboard:gap-4"
-            >
-              {/* Mobile menu button — only in sidebar mode. */}
-              {showSidebar && offCanvas && (
-                <Button
-                  variant="ghost"
-                  className="p-2 rounded-interactive hover:bg-muted text-muted-foreground touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
-                  onClick={() => setSidebarOpen(true)}
-                  aria-label={t('aria.openSidebar')}
-                  aria-expanded={sidebarOpen}
-                  aria-controls={sidebarId}
-                >
-                  <AlmadarIcon name="menu" className="h-5 w-5" />
-                </Button>
-              )}
+            {/* Mobile menu button — only in sidebar mode. */}
+            {showSidebar && offCanvas && (
+              <Button
+                variant="ghost"
+                className="p-2 rounded-interactive hover:bg-muted text-muted-foreground touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
+                onClick={() => setSidebarOpen(true)}
+                aria-label={t('aria.openSidebar')}
+                aria-expanded={sidebarOpen}
+                aria-controls={sidebarId}
+              >
+                <AlmadarIcon name="menu" className="h-5 w-5" />
+              </Button>
+            )}
 
-              {isTopNav && isMobile && (
-                <Button
-                  variant="ghost"
-                  className="p-2 rounded-interactive hover:bg-muted text-muted-foreground touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
-                  onClick={() => setTopNavMenuOpen(true)}
-                  aria-label={t('aria.openMenu')}
-                  aria-expanded={topNavMenuOpen}
-                >
-                  <AlmadarIcon name="menu" className="h-5 w-5" />
-                </Button>
-              )}
+            {isTopNav && isMobile && (
+              <Button
+                variant="ghost"
+                className="p-2 rounded-interactive hover:bg-muted text-muted-foreground touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
+                onClick={() => setTopNavMenuOpen(true)}
+                aria-label={t('aria.openMenu')}
+                aria-expanded={topNavMenuOpen}
+              >
+                <AlmadarIcon name="menu" className="h-5 w-5" />
+              </Button>
+            )}
 
-              {/* Phone app bar names the app; it gives way to an open search. */}
-              {isMobile && !searchOpen && (
-                <Link to={homeHref} className="flex flex-1 min-w-0 items-center gap-2">
-                  {logo}
-                  <Typography variant="label" weight="medium" truncate className="min-w-0 text-foreground" as="span">
-                    {appName}
-                  </Typography>
-                </Link>
-              )}
+            {/* Phone app bar names the app; it gives way to an open search. */}
+            {isMobile && !searchOpen && (
+              <Link to={homeHref} className="flex flex-1 min-w-0 items-center gap-2">
+                {logo}
+                <Typography variant="label" weight="medium" truncate className="min-w-0 text-foreground" as="span">
+                  {appName}
+                </Typography>
+              </Link>
+            )}
 
-              {/* Drawer mode on a wide screen: the brand sits beside the menu button. */}
-              {isDrawer && !isMobile && (
-                <Link to={homeHref} className="flex items-center gap-2 shrink-0">
-                  {logo}
-                  <Typography variant="label" className="heading-voice text-foreground" as="span">
-                    {appName}
-                  </Typography>
-                </Link>
-              )}
+            {/* Drawer mode on a wide screen: the brand sits beside the menu button. */}
+            {isDrawer && !isMobile && (
+              <Link to={homeHref} className="flex items-center gap-2 shrink-0">
+                {logo}
+                <Typography variant="label" className="heading-voice text-foreground" as="span">
+                  {appName}
+                </Typography>
+              </Link>
+            )}
 
-              {/* Topnav horizontal nav — replaces sidebar. */}
-              {isTopNav && !isMobile && (
-                <HStack
-                  as="nav"
-                  aria-label={t('aria.mainNavigation')}
-                  align="center"
-                  gap="none"
-                  className="flex items-center gap-1 overflow-x-auto"
-                >
-                  <Link to={homeHref} className="flex items-center gap-2 mr-3 shrink-0">
-                    {logo || (
-                      <Box className="w-7 h-7 bg-primary rounded-interactive flex items-center justify-center">
-                        <Typography
-                          variant="small"
-                          className="text-primary-foreground font-bold text-xs"
-                          as="span"
-                        >
-                          {appName.charAt(0).toUpperCase()}
-                        </Typography>
-                      </Box>
-                    )}
-                    <Typography
-                      variant="label"
-                      className="heading-voice text-foreground"
-                      as="span"
-                    >
-                      {appName}
-                    </Typography>
-                  </Link>
-                  {navItems.map((item, itemIndex) => (
-                    <TopNavItem
-                      key={`${itemIndex}:${item.href}`}
-                      item={item}
-                      activeHref={activeHref}
-                      tone="solid"
-                    />
-                  ))}
-                </HStack>
-              )}
-
-              {/* On phones search collapses to an icon that expands the field; capped width on `xl+`. */}
-              {searchEnabled && (
-                <Box
-                  data-dashboard-search
-                  className={cn(
-                    "flex-1 min-w-0",
-                    isMobile && !searchOpen ? "hidden" : "block",
-                  )}
-                >
-                  <Input
-                    type="search"
-                    icon="search"
-                    placeholder={t('common.search')}
-                    className="w-full"
-                    autoFocus={isMobile && searchOpen}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleSearchSubmit((e.target as HTMLInputElement).value);
-                      } else if (e.key === 'Escape' && isMobile) {
-                        setSearchOpen(false);
-                      }
-                    }}
-                  />
-                </Box>
-              )}
-              {searchEnabled && isMobile && (
-                <Button
-                  variant="ghost"
-                  icon={searchOpen ? "x" : "search"}
-                  onClick={() => setSearchOpen((open) => !open)}
-                  aria-label={t('aria.search')}
-                  aria-expanded={searchOpen}
-                  className="shrink-0 min-h-[44px] min-w-[44px]"
-                />
-              )}
-              {/* Without the built-in search, the header slot (an app's own search box) takes the free width; on a phone it gets its own row below. */}
-              {!searchEnabled && !isMobile && (
-                <Box
-                  data-dashboard-header-slot
-                  className="flex-1 min-w-0 overflow-hidden flex items-center gap-2 [&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0"
-                >
-                  {headerActions}
-                </Box>
-              )}
-
-              {/* Right side */}
-              <HStack data-dashboard-controls align="center" gap="xs" className="shrink-0">
-                {searchEnabled && headerActions}
-
-                {/* Theme Toggle — opt-out via showThemeToggle={false}. */}
-                {showThemeToggle && <ThemeToggle className={HEADER_ICON_BUTTON} />}
-
-                {/* Generic top-bar actions — consumer-supplied. */}
-                {topBarActions.map((action, idx) => action.options && action.options.length > 0 ? (
-                  <Menu
-                    key={`${action.event ?? 'options'}-${idx}`}
-                    position="bottom-end"
-                    trigger={
-                      <Button variant="ghost" className={HEADER_ICON_BUTTON} aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}>
-                        <AlmadarIcon icon={action.icon} className={HEADER_ICON} />
-                      </Button>
-                    }
-                    items={action.options.map((option) => ({
-                      id: option.id,
-                      label: option.label,
-                      icon: option.selected ? 'check' : undefined,
-                      onClick: () => { if (action.event) eventBus.emit(`UI:${action.event}`, { id: option.id }); },
-                    }))}
-                  />
-                ) : (
-                  <Button
-                    key={`${action.event ?? action.navigatesTo ?? 'action'}-${idx}`}
-                    variant="ghost"
-                    className={HEADER_ICON_BUTTON}
-                    onClick={() => handleTopBarActionClick(action)}
-                    aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}
-                  >
-                    <AlmadarIcon icon={action.icon} className={HEADER_ICON} />
-                    {action.badge !== undefined && action.badge !== null && action.badge !== 0 && action.badge !== '' && (
-                      <Box
+            {/* Topnav horizontal nav — replaces sidebar. */}
+            {isTopNav && !isMobile && (
+              <HStack
+                as="nav"
+                aria-label={t('aria.mainNavigation')}
+                align="center"
+                gap="none"
+                className="flex items-center gap-1 overflow-x-auto"
+              >
+                <Link to={homeHref} className="flex items-center gap-2 mr-3 shrink-0">
+                  {logo || (
+                    <Box className="w-7 h-7 bg-primary rounded-interactive flex items-center justify-center">
+                      <Typography
+                        variant="small"
+                        className="text-primary-foreground font-bold text-xs"
                         as="span"
-                        className={cn(
-                          "absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-xs font-semibold flex items-center justify-center",
-                          action.variant === "danger" ? "bg-error text-error-foreground" : action.variant === "primary" ? "bg-primary text-primary-foreground" : "bg-foreground text-background"
-                        )}
                       >
-                        {action.badge}
-                      </Box>
-                    )}
-                  </Button>
-                ))}
-
-                {/* Notifications */}
-                {notificationsEnabled && (
-                  notificationPopover && notificationDisplay === 'popover' ? (
-                  <Popover
-                    position="bottom"
-                    showArrow={false}
-                    open={bellOpen}
-                    onOpenChange={setBellOpen}
-                    className="w-80 !p-0"
-                    aria-label={t('common.notifications')}
-                    content={
-                      <VStack gap="none" className="w-full">
-                        <Box className="px-4 py-3 border-b border-border">
-                          <Typography variant="small" weight="medium" as="p">{t('common.notifications')}</Typography>
-                        </Box>
-                        {bellBody}
-                      </VStack>
-                    }
+                        {appName.charAt(0).toUpperCase()}
+                      </Typography>
+                    </Box>
+                  )}
+                  <Typography
+                    variant="label"
+                    className="heading-voice text-foreground"
+                    as="span"
                   >
-                    <Button
-                      variant="ghost"
-                      className={HEADER_ICON_BUTTON}
-                      aria-label={t('common.notifications')}
-                    >
-                      <AlmadarIcon name="bell" className={HEADER_ICON} />
-                      {unreadCount > 0 && (
-                        <Box
-                          as="span"
-                          className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-error rounded-full text-xs font-semibold text-error-foreground flex items-center justify-center"
-                        >
-                          {unreadCount > 99 ? '99+' : unreadCount}
-                        </Box>
-                      )}
-                    </Button>
-                  </Popover>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      className={HEADER_ICON_BUTTON}
-                      aria-label={t('common.notifications')}
-                      onClick={notificationPopover && notificationDisplay === 'drawer' ? () => setBellOpen(true) : handleNotificationClick}
-                    >
-                      <AlmadarIcon name="bell" className={HEADER_ICON} />
-                      {unreadCount > 0 && (
-                        <Box
-                          as="span"
-                          className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-error rounded-full text-xs font-semibold text-error-foreground flex items-center justify-center"
-                        >
-                          {unreadCount > 99 ? '99+' : unreadCount}
-                        </Box>
-                      )}
-                    </Button>
-                  )
-                )}
-
-                {/* User menu — `user.name` is read unguarded below, so a
-                    partial user object must not open this branch. */}
-                {user?.name && (
-                  <Menu
-                    position="bottom-end"
-                    header={
-                      <VStack gap="none">
-                        <Typography variant="small" weight="medium" as="p">{user.name}</Typography>
-                        {user.email && <Typography variant="caption" color="muted" as="p">{user.email}</Typography>}
-                      </VStack>
-                    }
-                    trigger={
-                      <Button variant="ghost" className={cn(HEADER_ICON_BUTTON, "w-auto gap-2 px-1.5")}>
-                        <Avatar
-                          src={user.avatar}
-                          alt={user.name}
-                          initials={user.name
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")
-                            .substring(0, 2)}
-                          size="sm"
-                        />
-                        <Typography variant="small" weight="medium" as="span" className="hidden @sm/dashboard:block text-foreground">
-                          {user.name}
-                        </Typography>
-                        <AlmadarIcon name="chevron-down" className="hidden @sm/dashboard:block h-4 w-4 text-muted-foreground" />
-                      </Button>
-                    }
-                    items={[
-                      ...userMenuItems.map((action, idx) => ({
-                        id: `${action.event ?? action.navigatesTo ?? 'entry'}-${idx}`,
-                        label: action.label ?? '',
-                        icon: action.icon,
-                        variant: action.variant === 'danger' ? 'danger' as const : undefined,
-                        onClick: () => handleTopBarActionClick(action),
-                      })),
-                      { id: 'sign-out', label: t('auth.signOut'), icon: 'log-out', variant: 'danger', onClick: () => handleSignOut?.() },
-                    ]}
+                    {appName}
+                  </Typography>
+                </Link>
+                {navItems.map((item, itemIndex) => (
+                  <TopNavItem
+                    key={`${itemIndex}:${item.href}`}
+                    item={item}
+                    activeHref={activeHref}
+                    tone="solid"
                   />
-                )}
+                ))}
               </HStack>
-            </HStack>
-            {!searchEnabled && isMobile && headerActions && (
+            )}
+
+            {/* On phones search collapses to an icon that expands the field; capped width on `xl+`. */}
+            {searchEnabled && (
+              <Box
+                data-dashboard-search
+                className={cn(
+                  "flex-1 min-w-0",
+                  isMobile && !searchOpen ? "hidden" : "block",
+                )}
+              >
+                <Input
+                  type="search"
+                  icon="search"
+                  placeholder={t('common.search')}
+                  className="w-full"
+                  autoFocus={isMobile && searchOpen}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleSearchSubmit((e.target as HTMLInputElement).value);
+                    } else if (e.key === 'Escape' && isMobile) {
+                      setSearchOpen(false);
+                    }
+                  }}
+                />
+              </Box>
+            )}
+            {searchEnabled && isMobile && (
+              <Button
+                variant="ghost"
+                icon={searchOpen ? "x" : "search"}
+                onClick={() => setSearchOpen((open) => !open)}
+                aria-label={t('aria.search')}
+                aria-expanded={searchOpen}
+                className="shrink-0 min-h-[44px] min-w-[44px]"
+              />
+            )}
+            {/* Without the built-in search, the header slot (an app's own search box) takes the free width; on a phone it gets its own row below. */}
+            {!searchEnabled && !isMobile && (
               <Box
                 data-dashboard-header-slot
-                className="px-3 pb-2 min-w-0 overflow-hidden flex items-center justify-end gap-2"
+                className="flex-1 min-w-0 overflow-hidden flex items-center gap-2 [&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>.slot-content:first-child>*]:flex-1 [&>.slot-content:first-child>*]:min-w-0"
               >
                 {headerActions}
               </Box>
             )}
-          </Box>
-        )}
+
+            {/* Right side */}
+            <HStack data-dashboard-controls align="center" gap="xs" className="shrink-0">
+              {searchEnabled && headerActions}
+
+              {/* Theme Toggle — opt-out via showThemeToggle={false}. */}
+              {showThemeToggle && <ThemeToggle className={HEADER_ICON_BUTTON} />}
+
+              {/* Generic top-bar actions — consumer-supplied. */}
+              {topBarActions.map((action, idx) => action.options && action.options.length > 0 ? (
+                <Menu
+                  key={`${action.event ?? 'options'}-${idx}`}
+                  position="bottom-end"
+                  trigger={
+                    <Button variant="ghost" className={HEADER_ICON_BUTTON} aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}>
+                      <AlmadarIcon icon={action.icon} className={HEADER_ICON} />
+                    </Button>
+                  }
+                  items={action.options.map((option) => ({
+                    id: option.id,
+                    label: option.label,
+                    icon: option.selected ? 'check' : undefined,
+                    onClick: () => { if (action.event) eventBus.emit(`UI:${action.event}`, { id: option.id }); },
+                  }))}
+                />
+              ) : (
+                <Button
+                  key={`${action.event ?? action.navigatesTo ?? 'action'}-${idx}`}
+                  variant="ghost"
+                  className={HEADER_ICON_BUTTON}
+                  onClick={() => handleTopBarActionClick(action)}
+                  aria-label={action.label ?? (typeof action.icon === 'string' ? action.icon : undefined)}
+                >
+                  <AlmadarIcon icon={action.icon} className={HEADER_ICON} />
+                  {action.badge !== undefined && action.badge !== null && action.badge !== 0 && action.badge !== '' && (
+                    <Box
+                      as="span"
+                      className={cn(
+                        "absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-xs font-semibold flex items-center justify-center",
+                        action.variant === "danger" ? "bg-error text-error-foreground" : action.variant === "primary" ? "bg-primary text-primary-foreground" : "bg-foreground text-background"
+                      )}
+                    >
+                      {action.badge}
+                    </Box>
+                  )}
+                </Button>
+              ))}
+
+              {/* Notifications */}
+              {notificationsEnabled && (
+                notificationPopover && notificationDisplay === 'popover' ? (
+                <Popover
+                  position="bottom"
+                  showArrow={false}
+                  open={bellOpen}
+                  onOpenChange={setBellOpen}
+                  className="w-80 !p-0"
+                  aria-label={t('common.notifications')}
+                  content={
+                    <VStack gap="none" className="w-full">
+                      <Box className="px-4 py-3 border-b border-border">
+                        <Typography variant="small" weight="medium" as="p">{t('common.notifications')}</Typography>
+                      </Box>
+                      {bellBody}
+                    </VStack>
+                  }
+                >
+                  <Button
+                    variant="ghost"
+                    className={HEADER_ICON_BUTTON}
+                    aria-label={t('common.notifications')}
+                  >
+                    <AlmadarIcon name="bell" className={HEADER_ICON} />
+                    {unreadCount > 0 && (
+                      <Box
+                        as="span"
+                        className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-error rounded-full text-xs font-semibold text-error-foreground flex items-center justify-center"
+                      >
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </Box>
+                    )}
+                  </Button>
+                </Popover>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    className={HEADER_ICON_BUTTON}
+                    aria-label={t('common.notifications')}
+                    onClick={notificationPopover && notificationDisplay === 'drawer' ? () => setBellOpen(true) : handleNotificationClick}
+                  >
+                    <AlmadarIcon name="bell" className={HEADER_ICON} />
+                    {unreadCount > 0 && (
+                      <Box
+                        as="span"
+                        className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-error rounded-full text-xs font-semibold text-error-foreground flex items-center justify-center"
+                      >
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </Box>
+                    )}
+                  </Button>
+                )
+              )}
+
+              {/* User menu — `user.name` is read unguarded below, so a
+                  partial user object must not open this branch. */}
+              {user?.name && (
+                <Menu
+                  position="bottom-end"
+                  header={
+                    <VStack gap="none">
+                      <Typography variant="small" weight="medium" as="p">{user.name}</Typography>
+                      {user.email && <Typography variant="caption" color="muted" as="p">{user.email}</Typography>}
+                    </VStack>
+                  }
+                  trigger={
+                    <Button variant="ghost" className={cn(HEADER_ICON_BUTTON, "w-auto gap-2 px-1.5")}>
+                      <Avatar
+                        src={user.avatar}
+                        alt={user.name}
+                        initials={user.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .join("")
+                          .substring(0, 2)}
+                        size="sm"
+                      />
+                      <Typography variant="small" weight="medium" as="span" className="hidden @sm/dashboard:block text-foreground">
+                        {user.name}
+                      </Typography>
+                      <AlmadarIcon name="chevron-down" className="hidden @sm/dashboard:block h-4 w-4 text-muted-foreground" />
+                    </Button>
+                  }
+                  items={[
+                    ...userMenuItems.map((action, idx) => ({
+                      id: `${action.event ?? action.navigatesTo ?? 'entry'}-${idx}`,
+                      label: action.label ?? '',
+                      icon: action.icon,
+                      variant: action.variant === 'danger' ? 'danger' as const : undefined,
+                      onClick: () => handleTopBarActionClick(action),
+                    })),
+                    { id: 'sign-out', label: t('auth.signOut'), icon: 'log-out', variant: 'danger', onClick: () => handleSignOut?.() },
+                  ]}
+                />
+              )}
+            </HStack>
+          </HStack>
+          {!searchEnabled && isMobile && headerActions && (
+            <Box
+              data-dashboard-header-slot
+              className="px-3 pb-2 min-w-0 overflow-hidden flex items-center justify-end gap-2"
+            >
+              {headerActions}
+            </Box>
+          )}
+        </Box>
 
         {notificationsEnabled && notificationPopover && notificationDisplay === 'drawer' && (
           <Drawer
