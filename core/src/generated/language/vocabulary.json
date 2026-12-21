@@ -299,6 +299,7 @@
     "auxiliaryEntities": "auxiliaryEntities",
     "awaitRender": "awaitRender",
     "backgroundTicks": "backgroundTicks",
+    "bake": "bake",
     "bakedName": "bakedName",
     "baseUrl": "baseUrl",
     "behavior": "behavior",
