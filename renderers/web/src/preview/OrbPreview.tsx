@@ -29,7 +29,8 @@ import { UISlotProvider, useUISlots } from '../providers/UISlotContext';
 import { UISlotRenderer } from '../components/core/organisms/UISlotRenderer';
 import { useTranslate } from '../core';
 import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTranslate';
-import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, ViewerAuthority, SchemaMetadata, EventPayload, ClassString } from '@almadar/core';
+import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, ViewerAuthority, SchemaMetadata, EventPayload, ClassString, JsonValue } from '@almadar/core';
+import { readValidatedProgramValue } from '@almadar/core';
 import type { LazyAnswer } from '@almadar/core/kernel-wire';
 import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
 import { usePortNavigation } from '../hooks/usePortNavigation';
@@ -364,7 +365,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   const hostKeepsBrowserRows = transport?.hostsBrowserStore === true;
   const storeApp = useContext(BrowserStoreApp);
   const storeSchema = useMemo<OrbitalSchema>(() => (hostKeepsBrowserRows ? { ...schema, orbitals: [] } : schema), [hostKeepsBrowserRows, schema]);
-  const browserStore = useBrowserStore(storeApp ?? schema.name ?? 'app', storeSchema, locale, storeApp !== undefined && schema.name !== undefined && schema.name !== storeApp ? schema.name : undefined);
+  const browserStore = useBrowserStore(storeApp ?? schema.name ?? 'app', storeSchema, locale);
 
   const bridge = useServerBridge();
   const kernelEngine = useKernelEngine();
@@ -693,7 +694,8 @@ function OrbPreviewRouted({
     let parsed: OrbitalSchema;
     if (typeof schema === 'string') {
       try {
-        parsed = JSON.parse(schema) as OrbitalSchema;
+        const value: JsonValue = JSON.parse(schema);
+        parsed = readValidatedProgramValue(value);
       } catch (e) {
         return { ok: false, error: String(e) };
       }

@@ -9,6 +9,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createLogger } from '@almadar/logger';
 import type { EventKey, PatternConfig, ClassString } from '@almadar/core';
+import { decodePointerAnswer } from '@almadar/core/kernel-wire';
 import type { KernelCanvas3D } from '@almadar/shell-runtime/kernel/wire';
 import { useEventBus, cn, useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core/hooks/usePrefersReducedMotion';
@@ -50,15 +51,6 @@ export interface OrbitalCanvas3DProps<P extends Pattern3D> {
     onMove?: (id: string, x: number, y: number) => void;
     selectEvent?: string;
     moveEvent?: string;
-}
-
-/** A release as the view resolves it: a click (`unit`/`tile`), or in edit mode a selection or a move (scene cells). */
-interface PickJson {
-    unit?: { id: string; x: number; z: number };
-    tile?: { x: number; z: number };
-    select?: { id: string | null };
-    move?: { id: string; x: number; y: number };
-    shape?: { id: string; index: number };
 }
 
 const log = createLogger('almadar:ui:orbital-canvas3d');
@@ -285,23 +277,23 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
                     const { x, y } = point(e);
                     const view = viewRef.current;
                     if (!view) return;
-                    const raw = guardRef.current.call(() => view.pointerUp(e.pointerId, x, y, unitClickEvent !== undefined || onShapeClick !== undefined, tileClickEvent !== undefined), setError);
-                    if (raw === undefined) return;
-                    const pick = JSON.parse(raw) as PickJson | null;
+                    const pick = guardRef.current.call(() => decodePointerAnswer(JSON.parse(view.pointerUp(e.pointerId, x, y, unitClickEvent !== undefined || onShapeClick !== undefined, tileClickEvent !== undefined))), setError);
+                    if (pick === undefined) return;
                     const start = touch.current?.id === e.pointerId ? touch.current : null;
                     if (start) touch.current = null;
                     const swipe = start && !start.taken ? swipeGesture(x - start.x, y - start.y, e.timeStamp - start.at) : undefined;
                     const swipeEvent = swipe && gestures?.[swipe];
                     if (swipeEvent) eventBus.emit(`UI:${swipeEvent}`, {});
-                    else if (pick?.select) {
-                        onSelect?.(pick.select.id);
-                        if (selectEvent) eventBus.emit(`UI:${selectEvent}`, { id: pick.select.id });
-                    } else if (pick?.move) {
+                    else if (pick && 'select' in pick) {
+                        const id = pick.select.id ?? null;
+                        onSelect?.(id);
+                        if (selectEvent) eventBus.emit(`UI:${selectEvent}`, { id });
+                    } else if (pick && 'move' in pick) {
                         onMove?.(pick.move.id, pick.move.x, pick.move.y);
                         if (moveEvent) eventBus.emit(`UI:${moveEvent}`, { id: pick.move.id, x: pick.move.x, y: pick.move.y });
-                    } else if (pick?.shape) onShapeClick?.(pick.shape);
-                    else if (pick?.unit && unitClickEvent) eventBus.emit(`UI:${unitClickEvent}`, { unitId: pick.unit.id, x: pick.unit.x, z: pick.unit.z });
-                    else if (pick?.tile && tileClickEvent) eventBus.emit(`UI:${tileClickEvent}`, { x: pick.tile.x, z: pick.tile.z });
+                    } else if (pick && 'shape' in pick) onShapeClick?.(pick.shape);
+                    else if (pick && 'unit' in pick && unitClickEvent) eventBus.emit(`UI:${unitClickEvent}`, { unitId: pick.unit.id, x: pick.unit.x, z: pick.unit.z });
+                    else if (pick && 'tile' in pick && tileClickEvent) eventBus.emit(`UI:${tileClickEvent}`, { x: pick.tile.x, z: pick.tile.z });
                     drawRef.current();
                 }}
             />

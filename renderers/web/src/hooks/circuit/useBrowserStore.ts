@@ -18,10 +18,7 @@ export type BrowserStoreState =
   | { status: 'ready'; store: PersistenceAdapter }
   | { status: 'failed'; error: Error };
 
-export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?: string,
-  /** The name this program's rows were filed under before it shared its app's database; they are moved once. */
-  formerAppName?: string,
-): BrowserStoreState {
+export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?: string): BrowserStoreState {
   const entities = useMemo(() => schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser), [schema]);
   const engine = useKernelEngine();
   const [state, setState] = useState<BrowserStoreState>(() => (entities.length === 0 ? { status: 'none' } : { status: 'opening' }));
@@ -38,7 +35,7 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
       try {
         if (engine === null) throw new KernelLoaderMissingError();
         const kernel = await engine.loadModule();
-        const database = await openBrowserStore(browserStoreName(appName, locale), schema, kernel, undefined, formerAppName !== undefined ? browserStoreName(formerAppName, locale) : undefined);
+        const database = await openBrowserStore(browserStoreName(appName, locale), schema, kernel);
         if (database === null) return;
         opened = database;
         const store = await persistedMemory(kernel, database, entities, database.stores, locale);
@@ -52,7 +49,7 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
       cancelled = true;
       opened?.close();
     };
-  }, [appName, formerAppName, locale, entities, schema, engine]);
+  }, [appName, locale, entities, schema, engine]);
 
   return state;
 }

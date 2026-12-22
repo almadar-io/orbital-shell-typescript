@@ -6,7 +6,7 @@
  */
 
 import React from 'react';
-import { Menu, MenuItem } from './Menu';
+import { Menu, type MenuItem } from './Menu';
 import { LoadingState } from './LoadingState';
 import { ErrorState } from './ErrorState';
 import { Button } from '../../../core';

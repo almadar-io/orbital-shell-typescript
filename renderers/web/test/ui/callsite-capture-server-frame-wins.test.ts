@@ -69,7 +69,7 @@ const loaded: EventResponse = {
   emittedEvents: [{ event: 'LOADED', payload: { data: rows }, source: { trait: 'Feed' } }],
   clientEffectsByTrait: [
     { traitName: 'Feed', event: 'LOADED', fromState: 'loading', effect: ['render-ui', 'main', { type: 'stack', children: ['@trait.Body'] }] },
-    { traitName: 'Body', effect: ['render-ui', 'main', { type: 'timeline', entity: rows, fields: ['title'] }], callsitePayload: { data: rows } },
+    { traitName: 'Body', effect: ['render-ui', 'main', { type: 'timeline', entity: rows }], callsitePayload: { data: rows } },
   ],
 };
 

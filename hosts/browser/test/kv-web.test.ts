@@ -236,6 +236,20 @@ describe('legacy per-locale databases (G-CROSS-890)', () => {
     expect(await names()).toEqual(['kv:LandingEN:device', 'kv:Other:en']);
   });
 
+  it('a_blocked_delete_rejects', async () => {
+    const old = open('en', 'LandingEN');
+    await ok(old, 'kv/put', ['paths', 'a', 1]);
+    old.close();
+    const holder = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = factory.open(kvDatabaseName('LandingEN', 'en'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const settled = await open('device', 'LandingEN').answer('kv/put', ['paths', 'a', 2]);
+    holder.close();
+    expect(settled).toEqual({ error: { kind: 'io', message: expect.stringContaining('held open') } });
+  }, 2000);
+
   it('edge: a host with no databases() lists nothing and still answers', async () => {
     const bare = { open: factory.open.bind(factory), deleteDatabase: factory.deleteDatabase.bind(factory) } as unknown as IDBFactory;
     const port = createKvWebPort({ app: 'LandingEN', locale: 'device', factory: bare });

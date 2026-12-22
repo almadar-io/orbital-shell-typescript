@@ -9,26 +9,22 @@
  *
  * The kernel decides each one (`client::helpers::row_action_*`, through `kernelEvaluator()`); this module only
  * marshals the viewer and the row. A failing or non-boolean `when` hides the action, a payload or destination the
- * kernel refuses throws, so a click never sends a payload or route the program did not declare. A `when` or
- * `payload` delivered as a compiled closure is the compiled shell's own lowering of the same lambda and is called.
+ * kernel refuses throws, so a click never sends a payload or route the program did not declare.
  *
  * @packageDocumentation
  */
 
 import type { EntityRow, EventPayload, JsonValue, RowActionBindingsWire, SExpr, TraitConfig, UserContext } from '@almadar/core';
 import { kernelEvaluator, toWireValue } from '@almadar/core';
-import { createLogger } from '@almadar/logger';
-
-const whenLog = createLogger('almadar:ui:row-action-when');
 
 /** The declared action-item member that carries the row condition. */
 export const ACTION_WHEN_KEY = 'when';
 
-/** What an action item's `when` holds: the authored `(fn row …)` S-expression, or the compiled shell's closure. */
-export type RowActionCondition = SExpr | ((row: EntityRow) => boolean);
+/** What an action item's `when` holds: the authored `(fn row …)` S-expression. */
+export type RowActionCondition = SExpr;
 
-/** What an action item's `payload` holds: the authored `(fn row { key: <expr> })` S-expression, or the compiled shell's closure. */
-export type RowActionPayload = SExpr | ((row: EntityRow) => EventPayload);
+/** What an action item's `payload` holds: the authored `(fn row { key: <expr> })` S-expression. */
+export type RowActionPayload = SExpr;
 
 /** A literal route or an authored `(fn row <string>)` expression. */
 export type RowActionRoute = SExpr;
@@ -57,7 +53,7 @@ function wireBindings(bindings: RowActionBindings): RowActionBindingsWire {
 
 function authored(action: RowConditionalAction, key: 'when' | 'payload'): JsonValue {
   const value = action[key];
-  return value === undefined || typeof value === 'function' ? {} : { [key]: value };
+  return value === undefined ? {} : { [key]: value };
 }
 
 /** A declared payload the kernel refused: the click sends nothing, and says why. */
@@ -77,10 +73,6 @@ export function rowActionPayload<A extends RowConditionalAction>(
   row: EntityRow,
   bindings: RowActionBindings,
 ): EventPayload {
-  const declared = action.payload;
-  if (typeof declared === 'function') {
-    return { ...(row.id !== undefined ? { id: row.id } : {}), row, ...declared(row) };
-  }
   const outcome = kernelEvaluator().rowActionPayload(authored(action, 'payload'), toWireValue(row), wireBindings(bindings));
   if (outcome.kind === 'error') throw new RowActionPayloadError(outcome.message);
   return outcome.value;
@@ -110,15 +102,6 @@ export function rowActionRoute(
   return outcome.value;
 }
 
-function closureShows(when: (row: EntityRow) => boolean, row: EntityRow): boolean {
-  try {
-    return when(row) === true;
-  } catch (error) {
-    whenLog.warn('when-threw', { message: error instanceof Error ? error.message : String(error) });
-    return false;
-  }
-}
-
 /** Is `action` drawn for `row`? The kernel's verdict on its `when`; an action with none is always drawn. */
 export function isActionShownForRow(
   action: RowConditionalAction,
@@ -140,5 +123,5 @@ export function actionsShownForRow<A extends RowConditionalAction>(
   if (!actions.some((a) => a.when !== undefined)) return actions;
   const authoredWhens = actions.map((a) => authored(a, 'when'));
   const verdicts = kernelEvaluator().rowActionsShown(authoredWhens, toWireValue(row), wireBindings(bindings));
-  return actions.filter((a, i) => (typeof a.when === 'function' ? closureShows(a.when, row) : verdicts[i] === true));
+  return actions.filter((_, i) => verdicts[i] === true);
 }

@@ -3,14 +3,16 @@
 /**
  * SortableList — drag-to-reorder list (distinct from DataList).
  * DataList is a read/action list with no drag. SortableList owns drag
- * handles and emits a REORDER event with fromIndex/toIndex/item — use it
- * when item ordering is user-controlled.
+ * handles and emits a REORDER event with the drop fact { id, sourceGroup, targetGroup, overId } — use it
+ * when item ordering is user-controlled. The program orders the rows.
  */
 import React, { useCallback } from 'react';
 import type { A11yProps, EntityRow, EventEmit, EventPayload, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useDragReorder } from '../../../hooks/useDragReorder';
+import { createLogger } from '@almadar/logger';
+import { dropFact } from './useDataDnd';
 import { Box } from '../../../core';
 import { domPassthrough } from '../../../core';
 import { HStack } from '../../../core';
@@ -18,6 +20,7 @@ import { VStack } from '../../../core';
 import { Icon } from '../../../core';
 
 const EMPTY_ITEMS: readonly EntityRow[] = [];
+const sortableListLog = createLogger('almadar:ui:sortable-list');
 
 /**
  * SortableList — a drag-and-drop reorderable list of items.
@@ -28,8 +31,7 @@ export interface SortableListProps extends A11yProps {
   items: readonly EntityRow[];
   /** Render function for each item. In .lolo: renderItem: (fn item <Component …={@item.field}/>), binding per-item fields via @item.field. */
   renderItem: (item: EntityRow, index: number) => React.ReactNode;
-  /** @entityRow item */
-  reorderEvent: EventEmit<{ fromIndex: number; toIndex: number; item: EntityRow }>;
+  reorderEvent: EventEmit<{ id: string; sourceGroup: string; targetGroup: string; overId?: string }>;
   /** @payloadFor reorderEvent */
   reorderPayload?: EventPayload;
   dragHandlePosition?: 'left' | 'right';
@@ -55,28 +57,30 @@ function SortableListInner({
 }: SortableListProps) {
   const eventBus = useSafeEventBus();
 
-  const initialItems = Array.isArray(initialItemsProp) ? initialItemsProp : initialItemsProp ? [initialItemsProp] : [];
+  const items = Array.isArray(initialItemsProp) ? initialItemsProp : initialItemsProp ? [initialItemsProp] : [];
+  const zoneId = React.useId();
 
-  const handleReorder = useCallback(
-    (fromIndex: number, toIndex: number, item: EntityRow) => {
+  const handleDrop = useCallback(
+    (item: EntityRow, over: EntityRow) => {
+      if (item.id === undefined || over.id === undefined) {
+        sortableListLog.warn('drop:row-without-id', { hasId: item.id !== undefined, hasOverId: over.id !== undefined });
+        return;
+      }
       eventBus.emit(`UI:${reorderEvent}`, {
-        fromIndex,
-        toIndex,
-        item,
+        ...dropFact(item.id, zoneId, zoneId, over.id),
         ...reorderPayload,
       });
     },
-    [eventBus, reorderEvent, reorderPayload],
+    [eventBus, reorderEvent, reorderPayload, zoneId],
   );
 
   const {
-    items,
     dragIndex,
     dragOverIndex,
     isDragging,
     getDragHandleProps,
     getItemProps,
-  } = useDragReorder<EntityRow>(initialItems, handleReorder);
+  } = useDragReorder<EntityRow>(items, handleDrop);
 
   return (
     <VStack {...domPassthrough(rest)} gap="none" className={cn('w-full', className)}>

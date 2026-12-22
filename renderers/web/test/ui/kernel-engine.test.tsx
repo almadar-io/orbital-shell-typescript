@@ -525,7 +525,7 @@ describe('useEntityBindingSource kernel state', () => {
 describe('resolveRenderBindingMarkers on kernel-resolved content', () => {
   it('passes the kernel\'s already-resolved render through untouched', () => {
     const resolved = { type: 'typography', content: 'Score: 7' };
-    expect(resolveRenderBindingMarkers(resolved, 'Driver', { score: 7 }, undefined, 'idle')).toBe(resolved);
+    expect(resolveRenderBindingMarkers(resolved, 'typography', 'Driver', { score: 7 }, undefined, 'idle')).toBe(resolved);
   });
 });
 

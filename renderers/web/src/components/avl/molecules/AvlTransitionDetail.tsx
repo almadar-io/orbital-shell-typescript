@@ -21,6 +21,7 @@ import { JsonTreeEditor } from '../../core/molecules/JsonTreeEditor';
 import { AvlCircuit } from './AvlCircuit';
 import { LoadingState } from '../../core/molecules/LoadingState';
 import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
+import { schemaOfProp } from '../../../lib/kernel-schema';
 import { useTranslate } from '../../../core';
 import { effectZoneOf } from '../../../lib/avl-theme';
 import { parseTraitLevel, type TraitTransitionInfo } from '../../../lib/avl-schema-parser';
@@ -80,7 +81,7 @@ const TransitionDetailView: React.FC<AvlTransitionDetailProps> = ({ schema, tran
   const resolved = useMemo(() => {
     if (transition) return { transition, playback };
     if (schema === undefined || transitionIndex === undefined) return null;
-    const program: OrbitalSchema = typeof schema === 'string' ? JSON.parse(schema) : schema;
+    const program = schemaOfProp(schema);
     const level = parseTraitLevel(program, rest.orbital, rest.trait);
     const found = level?.transitions[transitionIndex];
     if (!level || !found) return null;
@@ -200,7 +201,7 @@ const TransitionDetailBody: React.FC<ResolvedDetailProps> = ({ orbital, trait, t
 };
 
 const LinkedTransitionDetail: React.FC<AvlTransitionDetailProps & { schema: OrbitalSchema | string }> = ({ schema, ...rest }) => {
-  const source = useMemo<OrbitalSchema>(() => (typeof schema === 'string' ? JSON.parse(schema) as OrbitalSchema : schema), [schema]);
+  const source = useMemo(() => schemaOfProp(schema), [schema]);
   const linked = useLinkedProgram(source);
   return linked === null ? <LoadingState /> : <TransitionDetailView {...rest} schema={linked} />;
 };

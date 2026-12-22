@@ -24,8 +24,8 @@ import { SlotContentRenderer } from "../components/core/organisms/UISlotRenderer
 
 const lambdaLog = createLogger("almadar:ui:fn-form-lambda");
 
-type PropSchemaNode = PatternPropDef | PatternPropTypeSchema;
-type PropSchemaMap = Record<string, PropSchemaNode | undefined>;
+export type PropSchemaNode = PatternPropDef | PatternPropTypeSchema;
+export type PropSchemaMap = Record<string, PropSchemaNode | undefined>;
 
 // The lambda's evaluation context has no entity, locale or messages, so these expressions resolve at render time instead.
 function readsI18n(value: SlotPropValue): boolean {
@@ -44,7 +44,7 @@ function needsRenderContext(value: SlotPropValue): boolean {
   return readsI18n(value) || ((typeof value === "string" || Array.isArray(value)) && containsEntityBinding(value as SExpr));
 }
 
-function patternPropsSchema(patternType: SlotPropValue): PropSchemaMap | undefined {
+export function patternPropsSchema(patternType: SlotPropValue): PropSchemaMap | undefined {
   return typeof patternType === "string" ? getPatternRuntimeDefinition(patternType)?.propsSchema : undefined;
 }
 
@@ -380,8 +380,8 @@ function convertObjectProps(props: SlotProps, inherited?: PropSchemaMap): SlotPr
 }
 
 /** Compile the fn-form lambdas inside one evaluated value (a marker's resolved output) the way the dispatch-site pass compiles authored props. */
-export function convertFnFormLambdasInValue(value: SlotPropValue, callerKey: string): SlotPropValue {
-  return convertNode(value, callerKey);
+export function convertFnFormLambdasInValue(value: SlotPropValue, def: PropSchemaNode | undefined, callerKey: string): SlotPropValue {
+  return isDeclaredSExpr(def) ? value : convertNode(value, callerKey, def);
 }
 
 /**

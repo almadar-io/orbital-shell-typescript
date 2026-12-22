@@ -9,7 +9,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { EntityRow, SExpr } from '@almadar/core';
+import type { SExpr } from '@almadar/core';
 import { EventBusProvider, useEventBus } from '../../src/core';
 import { UserProvider } from '../../src/providers/UserContext';
 import { DataList } from '../../src/components/core/molecules/DataList';
@@ -104,23 +104,6 @@ describe('DataList', () => {
     const rowEls = container.querySelectorAll('[data-entity-row]');
     expect(rowEls[0].className).toContain('cursor-pointer');
     expect(rowEls[1].className).toContain('cursor-pointer');
-  });
-});
-
-describe('DataList with a compiled closure `when`', () => {
-  const closureActions = [
-    { event: 'EDIT', label: 'Edit', when: (row: EntityRow): boolean => row.ownerId === 'u-alice' },
-  ];
-  const fields = [{ name: 'title', variant: 'h4' as const }];
-
-  it('draws Edit only on the row the closure admits', () => {
-    as(alice, <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={closureActions} />);
-    expect(editIds()).toEqual(['r1']);
-  });
-
-  it('control: the closure is viewer-independent, the S-expression form is not', () => {
-    as(bob, <DataList itemClickEvent="ROW_OPENED" entity={rows} fields={fields} itemActions={closureActions} />);
-    expect(editIds()).toEqual(['r1']);
   });
 });
 

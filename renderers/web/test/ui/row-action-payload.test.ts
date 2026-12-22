@@ -4,7 +4,7 @@
  * `{ id, row }` plus whatever its payload declares; one resolver owns it.
  */
 import { describe, it, expect } from 'vitest';
-import type { EntityRow, EventPayload, SExpr } from '@almadar/core';
+import type { SExpr } from '@almadar/core';
 import { rowActionPayload, RowActionPayloadError, type RowConditionalAction } from '../../src/lib/row-action-when';
 
 type Act = RowConditionalAction & { readonly event: string };
@@ -32,11 +32,6 @@ describe('rowActionPayload', () => {
   it('payload expressions can read the viewer', () => {
     const payload: SExpr = ['fn', 'row', { by: '@user.id' }];
     expect(rowActionPayload(act({ event: 'ASSIGN', payload }), row, viewer).by).toBe('u-1');
-  });
-
-  it('a compiled payload function is called with the row', () => {
-    const payload = (r: EntityRow): EventPayload => (r.id === undefined ? {} : { entryId: r.id });
-    expect(rowActionPayload(act({ event: 'PROMOTE', payload }), row, viewer)).toEqual({ id: 't-7', row, entryId: 't-7' });
   });
 
   it('a malformed payload is refused with the kernel\'s reason, never sent as an undeclared { id, row }', () => {

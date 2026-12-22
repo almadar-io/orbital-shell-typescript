@@ -84,7 +84,7 @@ import type { LiveBroadcastItem, ProgramSurface, TraitSurface } from "@almadar/c
 import { dispatchInbound, InboundWaits } from "@almadar/shell-runtime";
 import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
-import { KernelEngine, type InboundContract, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelReleased, type KernelRequestCaller } from "@almadar/shell-runtime";
+import { KernelEngine, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelReleased, type KernelRequestCaller } from "@almadar/shell-runtime";
 import { nativeOsHost } from "../os-native.js";
 import { kernelEventRequestParser, kernelOsCompletions, kernelOsGrants, kernelOsTls, type OsGrantPort, type OsHostPort } from "@almadar/shell-runtime";
 import { createSecretPorts, createSecretStore, InFlightCalls, type SecretPorts, type SecretPortsOptions, type KernelModule } from "@almadar/shell-runtime";
@@ -635,7 +635,7 @@ export class OrbitalServerRuntime {
   }
 
   /** What answers the declared contract: the registered program's kernel, else the kernel's own program-less answers, which refuse every input and hook. */
-  private async contractEngine(): Promise<Pick<KernelEngine, 'admitInput' | 'dispatchRefusal'> & InboundContract> {
+  private async contractEngine(): Promise<Pick<KernelEngine, 'admitInput' | 'dispatchRefusal' | 'findInbound'>> {
     return this.kernelEngine ?? KernelEngine.withoutProgram(await this.kernelModule());
   }
 
@@ -824,7 +824,7 @@ export class OrbitalServerRuntime {
     const message = this.liveStreams.get(stream);
     if (message === undefined) return;
     for (let frame = engine.liveStreamNext(stream); frame !== undefined; frame = engine.liveStreamNext(stream)) {
-      if (frame !== null && typeof frame === 'object' && !Array.isArray(frame)) message(toPayloadValue(frame));
+      message(toPayloadValue(frame));
     }
   }
 
@@ -1052,7 +1052,12 @@ export class OrbitalServerRuntime {
    * the handler through `processOrbitalEvent` and answers; the host only carries the bytes.
    */
   async deliverInbound(name: string, delivery: InboundDelivery, onPush?: (item: PushItem) => void): Promise<InboundAnswer> {
-    return dispatchInbound(await this.contractEngine(), this.inboundWaits, name, delivery, (orbital, req) => this.processOrbitalEvent(orbital, req, onPush), (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined), () => performance.now());
+    if (this.kernelEngine === null) {
+      const found = (await this.contractEngine()).findInbound(name);
+      if ('route' in found) throw new Error(`OrbitalServerRuntime: a kernel with no program served the inbound name "${name}"`);
+      return found.answer;
+    }
+    return dispatchInbound(this.kernelEngine, this.inboundWaits, name, delivery, (orbital, req) => this.processOrbitalEvent(orbital, req, onPush), (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined), () => performance.now());
   }
 
   async processOrbitalEvent(

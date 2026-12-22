@@ -58,13 +58,18 @@ export function emitPayload<T>(run: ProgramRun, event: string, read: (payload: E
  * by default the one `resolveOrbBinary` picks.
  */
 export async function resolveProgramFile(path: string, cwd: string = dirname(resolve(path)), orb: string = resolveOrbBinary(cwd)): Promise<OrbitalSchema> {
-  return readDefsJson<OrbitalSchema>(await resolveProgramText(path, cwd, orb));
+  return (await resolveProgram(path, cwd, orb)).schema;
 }
 
 /** The program document text `orb resolve` writes, as written. */
 export async function resolveProgramText(path: string, cwd: string = dirname(resolve(path)), orb: string = resolveOrbBinary(cwd)): Promise<string> {
+  return (await resolveProgram(path, cwd, orb)).text;
+}
+
+/** `orb resolve`'s whole stdout, which is the program document. */
+function resolveProgram(path: string, cwd: string, orb: string): Promise<{ text: string; schema: OrbitalSchema }> {
   const absolute = resolve(path);
-  return new Promise<string>((done, fail) => {
+  return new Promise((done, fail) => {
     const child = spawn(orb, ['resolve', absolute], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
@@ -77,7 +82,11 @@ export async function resolveProgramText(path: string, cwd: string = dirname(res
         return;
       }
       const text = Buffer.concat(out).toString('utf8');
-      done(text.slice(text.indexOf('{')));
+      try {
+        done({ text, schema: readDefsJson<OrbitalSchema>(text) });
+      } catch (cause) {
+        fail(new Error(`orb resolve ${absolute} wrote no program document: ${cause instanceof Error ? cause.message : String(cause)}`));
+      }
     });
   });
 }

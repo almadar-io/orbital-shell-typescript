@@ -2,7 +2,7 @@
  * The browser store of a program's `[persistent: x, browser]` entities, opened once, and the in-process transport its legs run through. The runtime
  * host (`useBrowserStore`) and compiled static clients both open it here.
  */
-import type { BrowserTabPort, EntityRow, MountSeed, OnDeviceModelPorts, OrbitalEntity, OrbitalDefinition, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
+import type { BrowserTabPort, MountSeed, OnDeviceModelPorts, OrbitalEntity, OrbitalDefinition, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
 import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
@@ -33,124 +33,35 @@ export interface BrowserStore extends BrowserDatabase {
 /** Each browser-stored entity and the store its rows live in, as the kernel names them (`KernelEngine.browserStores`). */
 export type StoreNames = Readonly<Record<string, string>>;
 
-/**
- * One-off migration of browser data stored before the kernel named stores. Rows once filed under an entity's type name
- * move into the entity's collection store. A type-named store that is also some entity's collection already holds
- * collection rows and stays. A row already in the collection store wins over its old copy.
- */
-async function moveTypeStores(factory: IDBFactory, databaseName: string, stores: StoreNames): Promise<void> {
-  const collections = new Set(Object.values(stores));
-  const current = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = factory.open(databaseName);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-  const stale = Object.entries(stores).filter(([entity, store]) => store !== entity && !collections.has(entity) && current.objectStoreNames.contains(entity));
-  const next = current.version + 1;
-  current.close();
-  if (stale.length === 0) return;
-  await new Promise<void>((resolve, reject) => {
-    const req = factory.open(databaseName, next);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      const tx = req.transaction;
-      if (tx === null) return;
-      const moveOne = (index: number): void => {
-        const move = stale[index];
-        if (move === undefined) return;
-        const [entity, target] = move;
-        if (!db.objectStoreNames.contains(target)) db.createObjectStore(target, { keyPath: 'id' });
-        const old = tx.objectStore(entity);
-        const destination = tx.objectStore(target);
-        const rows = old.getAll();
-        rows.onsuccess = () => {
-          const keys = destination.getAllKeys();
-          keys.onsuccess = () => {
-            const present = new Set(keys.result);
-            for (const row of rows.result) if (!present.has(row.id)) destination.put(row);
-            db.deleteObjectStore(entity);
-            moveOne(index + 1);
-          };
-        };
-      };
-      moveOne(0);
-    };
-    req.onsuccess = () => {
-      req.result.close();
-      resolve();
-    };
-    req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error(`browser store "${databaseName}" is open in another context and cannot be upgraded`));
-  });
-}
-
-/** One-off migration of browser data stored before the kernel named stores: rows a lazily loaded page once kept in a database of its own move into its app's database; a row the app's database already holds wins. */
-async function adoptDatabase(
-  factory: IDBFactory,
-  formerName: string,
-  stores: StoreNames,
-  target: { list(table: string): Promise<EntityRow[]>; create(table: string, row: EntityRow): Promise<{ id: string }> },
-): Promise<void> {
-  await moveTypeStores(factory, formerName, stores);
-  const tables = [...new Set(Object.values(stores))];
-  const former = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = factory.open(formerName);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-  const held = new Map<string, EntityRow[]>();
-  try {
-    for (const table of tables) {
-      if (!former.objectStoreNames.contains(table)) continue;
-      const rows = await new Promise<EntityRow[]>((resolve, reject) => {
-        const req = former.transaction(table, 'readonly').objectStore(table).getAll();
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      held.set(table, rows);
-    }
-  } finally {
-    former.close();
-  }
-  for (const [table, rows] of held) {
-    const present = new Set((await target.list(table)).map((row) => row.id));
-    for (const row of rows) if (!present.has(row.id)) await target.create(table, row);
-  }
-  await new Promise<void>((resolve, reject) => {
-    const req = factory.deleteDatabase(formerName);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error(`browser store "${formerName}" is open in another context and cannot be removed`));
-  });
-}
-
-/** Open the store, its object stores the kernel's own list; `null` when no entity is browser-stored. Every entity bound to one collection shares its rows. A program once filed under `formerDatabaseName` has its rows moved in. */
+/** Open the store, its object stores the kernel's own list; `null` when no entity is browser-stored. Every entity bound to one collection shares its rows. */
 export async function openBrowserStore(
   databaseName: string,
   schema: OrbitalSchema,
   kernel: KernelModule,
   factory?: IDBFactory,
-  formerDatabaseName?: string,
 ): Promise<BrowserStore | null> {
   const stores = KernelEngine.browserStores(kernel, schema);
   if (Object.keys(stores).length === 0) return null;
   const idb = factory ?? globalThis.indexedDB;
   if (!idb) throw new Error('IndexedDbPersistence: this environment has no IndexedDB');
-  await moveTypeStores(idb, databaseName, stores);
-  const table = (entityType: string): string => stores[entityType] ?? entityType;
+  const listed = new Set(Object.values(stores));
+  // A row is asked for by its entity, or by the store the kernel names for it (the kernel's own writes).
+  const table = (name: string): string => {
+    const store = stores[name];
+    if (store !== undefined) return store;
+    if (listed.has(name)) return name;
+    throw new Error(`browser store "${databaseName}": no browser-stored entity or store is named "${name}"`);
+  };
   const database = await IndexedDbPersistence.open({
     databaseName,
-    entityTypes: [...new Set(Object.values(stores))],
+    entityTypes: [...listed],
     factory: idb,
   });
-  if (formerDatabaseName !== undefined && formerDatabaseName !== databaseName) {
-    await adoptDatabase(idb, formerDatabaseName, stores, database);
-  }
   return {
-    create: (entityType, data) => database.create(table(entityType), data),
-    delete: (entityType, id) => database.delete(table(entityType), id),
-    list: (entityType) => database.list(table(entityType)),
-    written: (entityType) => database.written(table(entityType)),
+    create: async (entityType, data) => database.create(table(entityType), data),
+    delete: async (entityType, id) => database.delete(table(entityType), id),
+    list: async (entityType) => database.list(table(entityType)),
+    written: async (entityType) => database.written(table(entityType)),
     stores,
     close: () => database.close(),
   };

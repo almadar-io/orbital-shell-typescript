@@ -6,7 +6,11 @@
  * and marks them for JazariStateMachine rendering.
  */
 
-import type { FieldValue, OrbitalSchema } from '@almadar/core';
+import { isJsonObject, type JsonValue, type OrbitalSchema } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
+import { readValidatedProgramValue } from '@almadar/core';
+
+const log = createLogger('almadar:ui:content-segments');
 
 /** Segment types for content rendering */
 export type ContentSegment =
@@ -15,25 +19,41 @@ export type ContentSegment =
   | { type: 'orbital'; language: string; content: string; schema: OrbitalSchema }
   | { type: 'quiz'; question: string; answer: string };
 
+/** The program a bare state machine is shown as. */
+function machineProgram(stateMachine: JsonValue): JsonValue {
+  return {
+    name: 'inline',
+    orbitals: [{
+      name: 'inline',
+      entity: { name: 'inline', fields: [] },
+      traits: [{ name: 'inline', stateMachine }],
+      pages: [],
+    }],
+  };
+}
+
 /**
  * Attempt to detect if a JSON code block contains an orbital schema.
- * Returns the parsed object if it looks like a trait (has states+transitions)
- * or a full schema (has orbitals array), otherwise null.
+ * Returns the program for a full schema (has an orbitals array) or a bare
+ * state machine (has states+transitions), otherwise null.
  */
 function tryParseOrbitalSchema(code: string): OrbitalSchema | null {
+  let value: JsonValue;
   try {
-    const parsed = JSON.parse(code) as OrbitalSchema & { states?: FieldValue; transitions?: FieldValue };
-    if (typeof parsed !== 'object' || parsed === null) return null;
-    if (
-      ('states' in parsed && 'transitions' in parsed) ||
-      Array.isArray(parsed.orbitals)
-    ) {
-      return parsed;
-    }
+    value = JSON.parse(code);
   } catch {
     // Not valid JSON — not orbital
+    return null;
   }
-  return null;
+  if (!isJsonObject(value)) return null;
+  const isMachine = Array.isArray(value.states) && Array.isArray(value.transitions);
+  if (!isMachine && !Array.isArray(value.orbitals)) return null;
+  try {
+    return readValidatedProgramValue(isMachine && !Array.isArray(value.orbitals) ? machineProgram(value) : value);
+  } catch (err) {
+    log.warn('orbital-block-not-a-program', { error: String(err) });
+    return null;
+  }
 }
 
 /**

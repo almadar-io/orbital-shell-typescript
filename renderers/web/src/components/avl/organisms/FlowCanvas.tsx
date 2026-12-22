@@ -58,6 +58,7 @@ import { useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core';
 import { createLogger } from '@almadar/logger';
 import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
+import { schemaOfProp } from '../../../lib/kernel-schema';
 import { LoadingState } from '../../core/molecules/LoadingState';
 import { perfStart, perfEnd, profilerOnRender } from '../../../lib/perf';
 import { type ViewLevel, type PreviewNodeData, type EventEdgeData, type ScreenSize, SCREEN_SIZE_PRESETS, detectScreenSize, pictureEdges } from '../../../lib/avl-preview-converter';
@@ -389,10 +390,7 @@ function FlowCanvasInner({
     previewIsValid: typeof OrbPreviewNode === 'function' || (typeof OrbPreviewNode === 'object' && OrbPreviewNode !== null),
   }));
 
-  const parsedSchema = useMemo<OrbitalSchema>(() => {
-    if (typeof schemaProp === 'string') return JSON.parse(schemaProp) as OrbitalSchema;
-    return schemaProp;
-  }, [schemaProp]);
+  const parsedSchema = useMemo(() => schemaOfProp(schemaProp), [schemaProp]);
 
   const traitLevel = initialLevel === 'trait-expanded';
   const systemLevel = initialLevel === 'system';
@@ -1276,7 +1274,7 @@ function FlowCanvasInner({
 // ---------------------------------------------------------------------------
 
 export const FlowCanvas: React.FC<FlowCanvasProps> = (props) => {
-  const source = useMemo<OrbitalSchema>(() => (typeof props.schema === 'string' ? JSON.parse(props.schema) as OrbitalSchema : props.schema), [props.schema]);
+  const source = useMemo(() => schemaOfProp(props.schema), [props.schema]);
   const linked = useLinkedProgram(source);
   if (linked === null) return <LoadingState />;
   return (

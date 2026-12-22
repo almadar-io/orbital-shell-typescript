@@ -34,7 +34,7 @@ const settle = () => new Promise<void>((r) => setTimeout(r, 0));
 
 const rows = (n: number): EntityRow[] => Array.from({ length: n }, (_, i) => ({ id: `t${i + 1}`, title: `T${i + 1}`, open: true }));
 const walk = (props: SlotProps, resolver: ReturnType<typeof createRowSetResolver>) => {
-  const out = resolveRenderBindingMarkers(props, 'Board', {}, undefined, 'idle', undefined, resolver);
+  const out = resolveRenderBindingMarkers(props, 'stack', 'Board', {}, undefined, 'idle', undefined, resolver);
   if (typeof out === 'string') throw new Error('expected props');
   return out;
 };
@@ -150,6 +150,6 @@ describe('RowSetMarker resolution', () => {
   it('control: props without a marker keep their identity', () => {
     const resolver = createRowSetResolver({ resolve: kernelRows([]).resolve });
     const props: SlotProps = { entity: [{ id: 'a' }], title: 'x' };
-    expect(resolveRenderBindingMarkers(props, 'Board', {}, undefined, 'idle', undefined, resolver)).toBe(props);
+    expect(resolveRenderBindingMarkers(props, 'stack', 'Board', {}, undefined, 'idle', undefined, resolver)).toBe(props);
   });
 });

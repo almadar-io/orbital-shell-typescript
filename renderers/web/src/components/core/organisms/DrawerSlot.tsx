@@ -13,7 +13,7 @@
  */
 
 import React from 'react';
-import { Drawer, DrawerPosition, DrawerSize } from '../molecules/Drawer';
+import { Drawer, type DrawerPosition, type DrawerSize } from '../molecules/Drawer';
 import { useEventBus } from '../../../core';
 import { useEntitySchemaOptional } from '../../../providers/EntitySchemaContext';
 import { RenderSlotProvider } from '../../../providers/RenderSlotContext';

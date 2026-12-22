@@ -20,7 +20,8 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import type { A11yProps, Asset, EventEmit, ClassString } from '@almadar/core';
+import { AssetSchema, isJsonObject, type A11yProps, type Asset, type EventEmit, type ClassString, type JsonValue } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
 import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
@@ -28,8 +29,10 @@ import { useTranslate } from '../../../core';
 import { useEventBus } from '../../../core';
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
-import { TraitStateViewer, type TraitStateMachineDefinition } from './TraitStateViewer';
+import { TraitStateViewer, readTraitStateMachine, type TraitStateMachineDefinition } from './TraitStateViewer';
 import type { UiError } from '../../../core';
+
+const log = createLogger('almadar:ui:trait-slot');
 
 // =============================================================================
 // Types
@@ -48,6 +51,26 @@ export type SlotItemData = {
     /** Optional state machine for tooltip display */
     stateMachine?: TraitStateMachineDefinition;
 };
+
+/** A parsed document as a slot item; throws when it is not one. */
+export function readSlotItem(value: JsonValue): SlotItemData {
+    if (!isJsonObject(value)) throw new Error('slot item: not an object');
+    const { id, name, category, description, iconEmoji, iconUrl, stateMachine } = value;
+    if (typeof id !== 'string' || typeof name !== 'string' || typeof category !== 'string'
+        || (description !== undefined && typeof description !== 'string')
+        || (iconEmoji !== undefined && typeof iconEmoji !== 'string')) {
+        throw new Error('slot item: needs `id`, `name` and `category` text');
+    }
+    return {
+        id,
+        name,
+        category,
+        description,
+        iconEmoji,
+        iconUrl: iconUrl === undefined ? undefined : AssetSchema.parse(iconUrl),
+        stateMachine: stateMachine === undefined ? undefined : readTraitStateMachine(stateMachine),
+    };
+}
 
 /** Event Contract:
  *  Emits: UI:CLICK
@@ -215,13 +238,16 @@ export function TraitSlot({
         if (locked || (!onItemDrop && !dropEvent)) return;
         const raw = e.dataTransfer.getData(DRAG_MIME);
         if (!raw) return;
+        let item: SlotItemData;
         try {
-            const item = JSON.parse(raw) as SlotItemData;
-            if (dropEvent) emit(`UI:${dropEvent}`, { slotNumber, itemId: item.id });
-            onItemDrop?.(item);
-        } catch {
-            // ignore malformed data
+            const value: JsonValue = JSON.parse(raw);
+            item = readSlotItem(value);
+        } catch (err) {
+            log.warn('drop-rejected', { error: String(err) });
+            return;
         }
+        if (dropEvent) emit(`UI:${dropEvent}`, { slotNumber, itemId: item.id });
+        onItemDrop?.(item);
     }, [locked, onItemDrop, dropEvent, emit, slotNumber]);
 
     // -- Tooltip position -----------------------------------------------------

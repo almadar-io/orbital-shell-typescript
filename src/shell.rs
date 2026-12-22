@@ -1,6 +1,6 @@
 //! The TypeScript shell: the Express web template as a `BaseShell`, and the prebuilt web client beside it.
 
-use orbital_core_base::shell::BaseShell;
+use orbital_core_base::shell::{BaseShell, ShellCommands};
 use std::path::PathBuf;
 
 const EXTENSIONS: &[&str] = &["ts", "tsx", "js", "jsx"];
@@ -22,9 +22,7 @@ pub fn express_shell() -> BaseShell {
         EXTENSIONS,
         template("almadar-shell"),
         ".",
-        "npm run build",
-        "npm run dev",
-        "npm test",
+        ShellCommands { build: "npm run build", dev: "npm run dev", test: "npm test" },
     )
     .with_kernel_add_on("kernel.node")
 }

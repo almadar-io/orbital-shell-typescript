@@ -51,6 +51,11 @@ fn flight_id(flight: f64) -> napi::Result<u64> {
     }
 }
 
+fn millis(ms: f64) -> u64 {
+    // saturating: a negative or NaN instant is 0
+    ms as u64
+}
+
 /// Lazy orbital files read from the folder the program was registered from: raw file reads, no decisions.
 struct DirLazySource {
     dir: std::path::PathBuf,
@@ -549,7 +554,7 @@ impl Server {
             .get()
             .map_err(js)?
             .api()
-            .relay_tick(&orbital, &request_json, now_ms.max(0.0) as u64)
+            .relay_tick(&orbital, &request_json, millis(now_ms))
             .map_err(js)
     }
 
@@ -559,7 +564,7 @@ impl Server {
             .get()
             .map_err(js)?
             .api()
-            .set_unconnected_session_expiry(expiry_ms.map(|ms| ms.max(0.0) as u64));
+            .set_unconnected_session_expiry(expiry_ms.map(millis));
         Ok(())
     }
 
@@ -569,33 +574,33 @@ impl Server {
             .get()
             .map_err(js)?
             .api()
-            .set_tick_relay_interval(interval_ms.max(0.0) as u64);
+            .set_tick_relay_interval(millis(interval_ms));
         Ok(())
     }
 
     #[napi]
     pub fn wake(&self, now_ms: f64) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().wake(now_ms.max(0.0) as u64).map_err(js)
+        self.api.get().map_err(js)?.api().wake(millis(now_ms)).map_err(js)
     }
 
     #[napi]
     pub fn drive_due(&self, now_ms: f64) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().drive_due(now_ms.max(0.0) as u64).map_err(js)
+        self.api.get().map_err(js)?.api().drive_due(millis(now_ms)).map_err(js)
     }
 
     #[napi]
     pub fn inbound_hold(&self, hold_json: String, now_ms: f64) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().inbound_hold(&hold_json, now_ms.max(0.0) as u64).map_err(js)
+        self.api.get().map_err(js)?.api().inbound_hold(&hold_json, millis(now_ms)).map_err(js)
     }
 
     #[napi]
     pub fn inbound_settle(&self, settle_json: String, now_ms: f64) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().inbound_settle(&settle_json, now_ms.max(0.0) as u64).map_err(js)
+        self.api.get().map_err(js)?.api().inbound_settle(&settle_json, millis(now_ms)).map_err(js)
     }
 
     #[napi]
     pub fn next_wake_in_ms(&self, now_ms: f64) -> napi::Result<Option<f64>> {
-        Ok(self.api.get().map_err(js)?.api().next_wake_in_ms(now_ms.max(0.0) as u64).map(|ms| ms as f64))
+        Ok(self.api.get().map_err(js)?.api().next_wake_in_ms(millis(now_ms)).map(|ms| ms as f64))
     }
 
     #[napi]

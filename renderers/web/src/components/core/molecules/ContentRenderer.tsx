@@ -23,10 +23,9 @@ import {
 import { useTranslate } from '../../../core';
 import { cn } from '../../../core';
 import type { DisplayStateProps } from '../organisms/types';
-import type { OrbitalSchema, StateMachine, Trait, A11yProps } from '@almadar/core';
+import type { A11yProps } from '@almadar/core';
 
 import { domPassthrough } from '../../../core';
-type OrbitalOrMachine = OrbitalSchema | StateMachine;
 
 export interface ContentRendererProps extends Omit<DisplayStateProps, keyof A11yProps>, A11yProps {
   /** Raw content string — auto-parsed into segments */
@@ -77,28 +76,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
               />
             );
 
-          case 'orbital': {
-            // Normalize both bare traits ({states, transitions}) and full
-            // schemas ({orbitals}) into a schema object so JazariStateMachine
-            // always receives the same prop shape (the `schema` prop path).
-            const parsed = segment.schema as OrbitalOrMachine;
-            const isFullSchema = (v: OrbitalOrMachine): v is OrbitalSchema =>
-              Array.isArray((v as OrbitalSchema).orbitals);
-            const inlineTrait: Trait = {
-              name: 'inline',
-              stateMachine: parsed as StateMachine,
-            };
-            const schema: OrbitalSchema = isFullSchema(parsed)
-              ? parsed
-              : {
-                  name: 'inline',
-                  orbitals: [{
-                    name: 'inline',
-                    entity: { name: 'inline', fields: [] },
-                    traits: [inlineTrait],
-                    pages: [],
-                  }],
-                };
+          case 'orbital':
             return (
               <VStack key={key} gap="sm">
                 <CodeBlock
@@ -106,12 +84,11 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                   language={toCodeLanguage(segment.language)}
                 />
                 <JazariStateMachine
-                  schema={schema}
+                  schema={segment.schema}
                   direction={direction}
                 />
               </VStack>
             );
-          }
 
           case 'quiz':
             return (

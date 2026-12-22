@@ -8,16 +8,29 @@
  */
 
 import { useState, useCallback, useMemo } from 'react';
-import type { EventPayload } from '@almadar/core';
+import { isJsonObject, type EventPayload, type JsonValue } from '@almadar/core';
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
+const DRAGGABLE_KINDS = ['pattern', 'behavior', 'tree-node', 'event-wire'] as const;
+
 /** Discriminated payload carried by every drag operation. */
 export interface DraggablePayload {
-  kind: 'pattern' | 'behavior' | 'tree-node' | 'event-wire';
+  kind: (typeof DRAGGABLE_KINDS)[number];
   data: EventPayload;
+}
+
+/** The parsed drag data as a payload; throws when it is not one. */
+export function readDraggablePayload(value: JsonValue): DraggablePayload {
+  if (!isJsonObject(value)) throw new Error('drag payload: not an object');
+  const kind = DRAGGABLE_KINDS.find((known) => known === value.kind);
+  const { data } = value;
+  if (kind === undefined || data === undefined || !isJsonObject(data)) {
+    throw new Error('drag payload: needs a known `kind` and a `data` object');
+  }
+  return { kind, data };
 }
 
 export interface UseDraggableOptions {

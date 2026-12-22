@@ -40,6 +40,24 @@ describe('persistedMemory', () => {
     second.close();
   });
 
+  it('a bounded raw read answers at most its limit of rows', { timeout: 10_000 }, async () => {
+    const kernel = await loadTestKernel();
+    const database = await open(`pm-${Math.random()}`);
+    const store = await persistedMemory(kernel, database, [invoice], storesOf(kernel, invoice));
+    for (const id of ['a', 'b', 'c']) await store.create('invoices', { id });
+    expect(await store.list('invoices', 2)).toHaveLength(2);
+    database.close();
+  });
+
+  it('control: a read with no limit answers every row', { timeout: 10_000 }, async () => {
+    const kernel = await loadTestKernel();
+    const database = await open(`pm-${Math.random()}`);
+    const store = await persistedMemory(kernel, database, [invoice], storesOf(kernel, invoice));
+    for (const id of ['a', 'b', 'c']) await store.create('invoices', { id });
+    expect(await store.list('invoices')).toHaveLength(3);
+    database.close();
+  });
+
   it('control: a write the kernel refuses is not persisted', async () => {
     const kernel = await loadTestKernel();
     const database = await open(`pm-${Math.random()}`);
@@ -71,15 +89,15 @@ describe('persistedMemory', () => {
     const kernel = await loadTestKernel();
     const name = `pm-${Math.random()}`;
     const ticket: OrbitalEntity = { name: 'Ticket', persistence: 'persistent', collection: 'tickets', browser: true, fields: [{ name: 'id', type: 'string', required: true }], instances: [{ id: 't-1' }] };
-    const both = () => IndexedDbPersistence.open({ databaseName: name, entityTypes: ['Invoice', 'Ticket'] });
+    const both = () => IndexedDbPersistence.open({ databaseName: name, entityTypes: ['invoices', 'tickets'] });
     const first = await both();
     const store = await persistedMemory(kernel, first, [{ ...invoice, instances: [{ id: 'i-1' }] }], storesOf(kernel, invoice));
-    expect((await store.list('Invoice')).map((row) => row.id)).toEqual(['i-1']);
+    expect((await store.list('invoices')).map((row) => row.id)).toEqual(['i-1']);
     first.close();
 
     const second = await both();
     const later = await persistedMemory(kernel, second, [ticket], storesOf(kernel, ticket));
-    expect((await later.list('Ticket')).map((row) => row.id)).toEqual(['t-1']);
+    expect((await later.list('tickets')).map((row) => row.id)).toEqual(['t-1']);
     second.close();
   });
 
@@ -88,10 +106,10 @@ describe('persistedMemory', () => {
     const name = `pm-${Math.random()}`;
     const seeded: OrbitalEntity = { ...invoice, instances: [{ id: 'i-1' }] };
     const first = await open(name);
-    await first.create('Invoice', { id: 'own' });
-    await first.delete('Invoice', 'own');
+    await first.create('invoices', { id: 'own' });
+    await first.delete('invoices', 'own');
     const store = await persistedMemory(kernel, first, [seeded], storesOf(kernel, seeded));
-    expect(await store.list('Invoice')).toEqual([]);
+    expect(await store.list('invoices')).toEqual([]);
     first.close();
   });
 });

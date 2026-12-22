@@ -21,7 +21,7 @@ import { isEntityCall, isEntityReference, parseEntityRef } from './types/orbital
 import type { OrbitalSchema } from './types/schema.js';
 import type { TraitEventContract, TraitEventListener, Trait, TraitRef, TraitReference, CallSiteConfig, DeclaredTraitConfig } from './types/trait.js';
 import type { SExpr } from './types/expression.js';
-import { type OrbitalValue } from './types/behavior-value.js';
+import type { OrbitalValue } from './types/behavior-value.js';
 import { mergeCallSiteConfigOverrides } from './types/trait.js';
 import type { EntityId } from './types/identity.js';
 

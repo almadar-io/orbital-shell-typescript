@@ -6,12 +6,10 @@
  * Uses pointer events (not HTML5 drag API) for mobile compatibility.
  * Components route the result through useEventBus().emit('UI:EVENT_NAME', payload).
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type React from 'react';
 
-export interface DragReorderResult<T> {
-  /** The reordered items array */
-  items: T[];
+export interface DragReorderResult {
   /** Index of the item currently being dragged (-1 if not dragging) */
   dragIndex: number;
   /** Index of the drop target (-1 if not over any target) */
@@ -29,26 +27,19 @@ export interface DragReorderResult<T> {
   getItemProps: (index: number) => {
     onPointerMove: (e: React.PointerEvent) => void;
     onPointerUp: () => void;
-    'aria-dropeffect': string;
+    'aria-dropeffect': 'move';
+    'data-drag-index': string;
     style: React.CSSProperties;
   };
 }
 
+/** Reports the item dropped and the one it landed on; the list keeps the order it was given. */
 export function useDragReorder<T>(
-  initialItems: T[],
-  onReorder: (fromIndex: number, toIndex: number, item: T) => void,
-): DragReorderResult<T> {
-  const [items, setItems] = useState<T[]>(initialItems);
+  items: readonly T[],
+  onDrop: (item: T, over: T) => void,
+): DragReorderResult {
   const [dragIndex, setDragIndex] = useState(-1);
   const [dragOverIndex, setDragOverIndex] = useState(-1);
-
-  const itemsRef = useRef(initialItems);
-
-  // Sync if external items change
-  if (initialItems !== itemsRef.current) {
-    itemsRef.current = initialItems;
-    setItems(initialItems);
-  }
 
   const isDragging = dragIndex >= 0;
 
@@ -70,25 +61,19 @@ export function useDragReorder<T>(
     while (el && !el.dataset.dragIndex) {
       el = el.parentElement;
     }
-    if (el?.dataset.dragIndex) {
-      const overIndex = parseInt(el.dataset.dragIndex, 10);
-      if (!isNaN(overIndex) && overIndex !== dragOverIndex) {
-        setDragOverIndex(overIndex);
-      }
+    const overIndex = el?.dataset.dragIndex ? parseInt(el.dataset.dragIndex, 10) : -1;
+    if (!isNaN(overIndex) && overIndex !== dragOverIndex) {
+      setDragOverIndex(overIndex);
     }
   }, [dragIndex, dragOverIndex]);
 
   const handleDragEnd = useCallback(() => {
     if (dragIndex >= 0 && dragOverIndex >= 0 && dragIndex !== dragOverIndex) {
-      const newItems = [...items];
-      const [movedItem] = newItems.splice(dragIndex, 1);
-      newItems.splice(dragOverIndex, 0, movedItem);
-      setItems(newItems);
-      onReorder(dragIndex, dragOverIndex, items[dragIndex]);
+      onDrop(items[dragIndex], items[dragOverIndex]);
     }
     setDragIndex(-1);
     setDragOverIndex(-1);
-  }, [dragIndex, dragOverIndex, items, onReorder]);
+  }, [dragIndex, dragOverIndex, items, onDrop]);
 
   const getDragHandleProps = useCallback((index: number) => ({
     onPointerDown: handleDragStart(index),
@@ -118,7 +103,6 @@ export function useDragReorder<T>(
   }), [handleDragMove, handleDragEnd, dragIndex, dragOverIndex, isDragging]);
 
   return {
-    items,
     dragIndex,
     dragOverIndex,
     isDragging,

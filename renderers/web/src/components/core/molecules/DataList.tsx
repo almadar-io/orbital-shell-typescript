@@ -29,7 +29,7 @@ import type { RelationOption } from './RelationSelect';
 import { createLogger } from '@almadar/logger';
 
 const dataListLog = createLogger('almadar:ui:data-list');
-import { orderGroups, pageGroups, type RowGroup } from '../../../lib/pageGroups';
+import type { RowGroup } from '../../../lib/rowGroup';
 import { getNestedValue } from '../../../lib/getNestedValue';
 import { useEventBus, useNavStack } from '../../../core';
 import { enterClassName } from '../../../lib/enter';
@@ -172,7 +172,7 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   error?: UiError | null;
   /** Enable drag-to-reorder with grip handles */
   reorderable?: boolean;
-  /** Event emitted on reorder: UI:{reorderEvent} with { fromIndex, toIndex } */
+  /** Event emitted on reorder: UI:{reorderEvent} with { id, sourceGroup, targetGroup, overId? } */
   reorderEvent?: EventKey;
   /** Event emitted on left swipe: UI:{swipeLeftEvent} with { row } */
   swipeLeftEvent?: EventKey;
@@ -204,8 +204,6 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
    * @deprecated Use children render prop in React code. This prop exists for pattern registry sync.
    */
   renderItem?: (item: EntityRow, index: number) => React.ReactNode;
-  /** Items shown before one "Show all (N)" button that reveals the rest. Defaults to 5. Set to 0 to show all. */
-  pageSize?: number;
   /**
    * Layer 2 visual treatment — mirrors the `entity-table` look enum so
    * data-grid / data-list / entity-table share one knob name from authors.
@@ -308,7 +306,6 @@ export function DataList({
   loadMoreEvent,
   hasMore,
   children,
-  pageSize = 5,
   renderItem: schemaRenderItem,
   dragGroup,
   accepts,
@@ -316,7 +313,6 @@ export function DataList({
   dropEvent,
   dropTarget,
   reorderEvent: dndReorderEvent,
-  positionEvent,
   dndItemIdField,
   dndRoot,
   look = 'dense',
@@ -335,7 +331,6 @@ export function DataList({
   const fmt = useFormatContext();
   // card-rows makes every row its own surface, so the list itself stays flat.
   const contentSurface = useContentSurface(look === 'card-rows' ? 'none' : surface);
-  const [visibleCount, setVisibleCount] = React.useState(pageSize || Infinity);
   const selectedRowRef = React.useRef<HTMLDivElement>(null);
   const scrolledToId = React.useRef<string | undefined>(undefined);
 
@@ -354,14 +349,10 @@ export function DataList({
     dropEvent,
     dropTarget,
     reorderEvent: dndReorderEvent,
-    positionEvent,
     dndItemIdField,
     dndRoot,
   });
-  const allData = dnd.orderedItems as readonly EntityRow[];
-  const dragOrder: readonly EntityRow[] = [];
-  const data = pageSize > 0 ? allData.slice(0, visibleCount) : allData;
-  const hasMoreLocal = pageSize > 0 && visibleCount < allData.length;
+  const data = dnd.orderedItems as readonly EntityRow[];
   // `groups: []` is the program building no sections (the std knob default): the rows paint ungrouped.
   const sections = groupsProp !== undefined && groupsProp.length > 0 ? groupsProp : undefined;
   // The compiled (orbital-rust) codegen path passes the per-item renderer
@@ -555,7 +546,7 @@ export function DataList({
   // ── Feed variant: every row left-aligned under its author, as a team chat reads ──
   if (variant === 'feed') {
     const items = [...data];
-    const groups = sections ? pageGroups(orderGroups(sections, dragOrder, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+    const groups = sections ?? [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     const timestampField = fieldDefs.find((f) => f.format === 'date' || f.format === 'datetime' || f.format === 'time');
     const metaFields = fieldDefs.filter(
@@ -754,14 +745,6 @@ export function DataList({
             })}
           </React.Fragment>
         ))}
-        {hasMoreLocal && (
-          <Box className="flex justify-center py-3">
-            <Button variant="ghost" size="sm" onClick={() => setVisibleCount(Infinity)}>
-              <Icon name="chevron-down" size="xs" className="mr-1" />
-              {t('common.showAll', { count: allData.length })}
-            </Button>
-          </Box>
-        )}
       </VStack>
     );
   }
@@ -769,7 +752,7 @@ export function DataList({
   // ── Message variant ──────────────────────────────────────────────
   if (isMessage) {
     const items = [...data];
-    const groups = sections ? pageGroups(orderGroups(sections, dragOrder, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+    const groups = sections ?? [{ label: '', items }];
     const contentField = (fieldDefs.find((f) => f.variant === 'body') ?? titleField)?.name ?? '';
     // The bubble label. Falls back to the raw sender cell so existing callers
     // are unchanged; with `senderLabelField` an id-keyed thread shows the name.
@@ -878,25 +861,13 @@ export function DataList({
             })}
           </React.Fragment>
         ))}
-        {hasMoreLocal && (
-          <Box className="flex justify-center py-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setVisibleCount(Infinity)}
-            >
-              <Icon name="chevron-down" size="xs" className="mr-1" />
-              {t('common.showAll', { count: allData.length })}
-            </Button>
-          </Box>
-        )}
       </VStack>
     );
   }
 
   // ── Grouped rendering (non-message variants) ─────────────────────
   const items = [...data];
-  const groups = sections ? pageGroups(orderGroups(sections, dragOrder, dndItemIdField ?? 'id'), data.length) : [{ label: '', items }];
+  const groups = sections ?? [{ label: '', items }];
 
   const idFieldName = dndItemIdField ?? 'id';
   const renderItem = (itemData: EntityRow, index: number, isLast: boolean) => {
@@ -1161,18 +1132,6 @@ export function DataList({
           )}
         </React.Fragment>
       ))}
-      {hasMoreLocal && (
-        <Box className="flex justify-center py-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setVisibleCount(Infinity)}
-          >
-            <Icon name="chevron-down" size="xs" className="mr-1" />
-            {t('common.showAll', { count: allData.length })}
-          </Button>
-        </Box>
-      )}
       {infiniteScroll && loadMoreEvent && (
         <InfiniteScrollSentinel
           loadMoreEvent={loadMoreEvent}

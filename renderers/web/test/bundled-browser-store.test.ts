@@ -30,23 +30,6 @@ async function openBrowserStore(name: string, orbitals: OrbitalDefinition[]) {
 }
 const dbName = () => `bs-${Math.random()}`;
 
-function rawStore(name: string, stores: Record<string, { id: string }[]>, version = 1): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(name, version);
-    req.onupgradeneeded = () => {
-      for (const [store, rows] of Object.entries(stores)) {
-        const created = req.result.createObjectStore(store, { keyPath: 'id' });
-        for (const row of rows) created.put(row);
-      }
-    };
-    req.onsuccess = () => {
-      req.result.close();
-      resolve();
-    };
-    req.onerror = () => reject(req.error);
-  });
-}
-
 function storeNames(name: string): Promise<string[]> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(name);
@@ -84,45 +67,5 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserStore files rows by collection', 
     await store?.create('Loose', { id: 'one' });
     store?.close();
     expect(await storeNames(name)).toContain('Loose');
-  });
-
-  it('rows kept under the old per-type stores move into the collection store and the old store is removed', async () => {
-    const name = dbName();
-    await rawStore(name, { HomeOsamaTypePick: [{ id: 'old' }], BlogOsamaTypePick: [{ id: 'blog' }, { id: 'old' }], osama_type_picks: [{ id: 'old', kept: true } as { id: string }] });
-    const store = await openBrowserStore(name, [
-      orbital('Home', stored('HomeOsamaTypePick', 'osama_type_picks')),
-      orbital('Blog', stored('BlogOsamaTypePick', 'osama_type_picks')),
-    ]);
-    const rows = await store?.list('HomeOsamaTypePick');
-    expect(rows?.map((row) => row.id).sort()).toEqual(['blog', 'old']);
-    expect(rows?.find((row) => row.id === 'old')).toMatchObject({ kept: true });
-    store?.close();
-    expect(await storeNames(name)).not.toContain('HomeOsamaTypePick');
-    expect(await storeNames(name)).not.toContain('BlogOsamaTypePick');
-  });
-
-  it('control: a database with no old per-type store is not upgraded', async () => {
-    const name = dbName();
-    const first = await openBrowserStore(name, [orbital('A', stored('Pick', 'picks'))]);
-    first?.close();
-    const before = await new Promise<number>((resolve) => {
-      const req = indexedDB.open(name);
-      req.onsuccess = () => {
-        const version = req.result.version;
-        req.result.close();
-        resolve(version);
-      };
-    });
-    const second = await openBrowserStore(name, [orbital('A', stored('Pick', 'picks'))]);
-    second?.close();
-    const after = await new Promise<number>((resolve) => {
-      const req = indexedDB.open(name);
-      req.onsuccess = () => {
-        const version = req.result.version;
-        req.result.close();
-        resolve(version);
-      };
-    });
-    expect(after).toBe(before);
   });
 });

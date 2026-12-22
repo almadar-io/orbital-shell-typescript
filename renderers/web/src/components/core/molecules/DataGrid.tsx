@@ -36,6 +36,7 @@ const dataGridLog = createLogger('almadar:ui:data-grid');
 import { getNestedValue, resolveImageUrl } from '../../../lib/getNestedValue';
 import { useEventBus, useNavStack } from '../../../core';
 import { useRowActions, useRowActionPayload, useRowActionFire, useRowActionRoute } from '../../../hooks/useRowActions';
+import { useNonListProps } from '../../../hooks/useNonListProps';
 import type { RowActionCondition, RowActionPayload, RowActionRoute } from '../../../lib/row-action-when';
 import { useTranslate, useFormatContext } from '../../../core';
 import { Box } from '../../../core';
@@ -161,8 +162,6 @@ export interface DataGridProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   renderItem?: (item: EntityRow, index: number) => React.ReactNode;
   /** Entrance animation each card plays when it mounts; a card that changes place glides there. Lists rendered inside the grid share its movement, so a card moved between them glides across */
   itemEnter?: 'none' | 'fade' | 'rise' | 'scale' | 'slide';
-  /** Items shown before one "Show all (N)" button that reveals the rest. Defaults to 0 (show all). */
-  pageSize?: number;
   /**
    * Layer 2 visual treatment — mirrors the `entity-table` look enum so
    * data-grid / data-list / entity-table share one knob name from authors.
@@ -238,7 +237,6 @@ export function DataGrid({
   loadMoreEvent,
   hasMore,
   children,
-  pageSize = 0,
   renderItem: schemaRenderItem,
   dragGroup,
   accepts,
@@ -246,7 +244,6 @@ export function DataGrid({
   dropEvent,
   dropTarget,
   reorderEvent,
-  positionEvent,
   dndItemIdField,
   dndRoot,
   look = 'dense',
@@ -269,20 +266,11 @@ export function DataGrid({
   const fmt = useFormatContext();
   const boolLabels: BooleanLabels = { yes: t('common.yes'), no: t('common.no') };
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [visibleCount, setVisibleCount] = useState(pageSize || Infinity);
 
   // Honor the pattern-types alias: compiler emits `columns`, the React API
   // accepts `fields`. A present but non-list value is an unresolved binding:
   // it is reported below, never rendered as an empty grid.
-  const notLists = [
-    ['fields', fields],
-    ['columns', columns],
-    ['itemActions', itemActions],
-  ].filter(([, v]) => v !== undefined && v !== null && !Array.isArray(v)).map(([k]) => String(k));
-  const notListsKey = notLists.join(',');
-  useEffect(() => {
-    if (notListsKey) dataGridLog.error('prop-not-a-list', { props: notListsKey });
-  }, [notListsKey]);
+  const notLists = useNonListProps(dataGridLog, { fields, columns, itemActions });
   const fieldDefs: readonly DataGridField[] = (Array.isArray(fields) ? fields : undefined) ?? (Array.isArray(columns) ? columns : undefined) ?? [];
   const actionDefs: readonly DataGridItemAction[] = Array.isArray(itemActions) ? itemActions : [];
 
@@ -296,13 +284,10 @@ export function DataGrid({
     dropEvent,
     dropTarget,
     reorderEvent,
-    positionEvent,
     dndItemIdField,
     dndRoot,
   });
-  const allData = dnd.orderedItems;
-  const data = pageSize > 0 ? allData.slice(0, visibleCount) : allData;
-  const hasMoreLocal = pageSize > 0 && visibleCount < allData.length;
+  const data = dnd.orderedItems;
 
   const toggleSelection = useCallback((id: string) => {
     setSelectedIds((prev) => {
@@ -855,18 +840,6 @@ export function DataGrid({
         );
         })}
       </Box>
-      {hasMoreLocal && (
-        <Box className="flex justify-center py-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setVisibleCount(Infinity)}
-          >
-            <Icon name="chevron-down" size="xs" className="mr-1" />
-            {t('common.showAll', { count: allData.length })}
-          </Button>
-        </Box>
-      )}
       {infiniteScroll && loadMoreEvent && (
         <InfiniteScrollSentinel
           loadMoreEvent={loadMoreEvent}

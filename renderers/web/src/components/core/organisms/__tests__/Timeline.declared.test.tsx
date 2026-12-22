@@ -13,7 +13,6 @@ describe('Timeline declared slots', () => {
     const { container } = render(
       <Timeline
         entity={rows}
-        fields={['headline', 'summary', 'happenedAt', 'phase']}
         titleField="headline"
         descriptionField="summary"
         dateField="happenedAt"
@@ -27,19 +26,30 @@ describe('Timeline declared slots', () => {
     expect(container.querySelector('.text-success')).toBeTruthy();
   });
 
-  it('does not treat the first field as the title when none is declared: a listed field with no slot is a tag', () => {
-    const { container } = render(<Timeline entity={rows} fields={['headline', 'summary']} />);
-    const badges = [...container.querySelectorAll('.rounded-pill')].map((el) => el.textContent);
-    expect(badges).toEqual(expect.arrayContaining(['Deploy shipped', 'All regions']));
+  it('does not treat the first field as the title when none is declared', () => {
+    const { container } = render(<Timeline entity={rows} />);
     expect(container.querySelector('.font-semibold')?.textContent ?? '').toBe('');
   });
 
   it('does not pick a date or status column by its name', () => {
     const named = [{ id: 'n', title: 'T', date: '2026-01-02', status: 'complete' }];
     const { container } = render(
-      <Timeline entity={named} fields={['title', 'date', 'status']} titleField="title" />,
+      <Timeline entity={named} tagFields={['date']} titleField="title" />,
     );
     expect(screen.getByText('2026-01-02').closest('.rounded-pill')).toBeTruthy();
     expect(container.querySelector('.text-success')).toBeNull();
+  });
+
+  it('tags_are_only_the_declared_fields', () => {
+    const { container } = render(
+      <Timeline entity={rows} tagFields={['summary']} />,
+    );
+    const badges = [...container.querySelectorAll('.rounded-pill')].map((el) => el.textContent);
+    expect(badges).toEqual(['All regions']);
+  });
+
+  it('control_no_tag_fields_shows_no_tags', () => {
+    const { container } = render(<Timeline entity={rows} />);
+    expect(container.querySelectorAll('.rounded-pill')).toHaveLength(0);
   });
 });

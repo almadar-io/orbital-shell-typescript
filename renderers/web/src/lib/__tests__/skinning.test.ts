@@ -7,12 +7,16 @@
  * the rigid world transform of the bone for full weights, the blend for
  * partial ones.
  */
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
     applyAffine,
     composeAffine,
     computeWorldMatrices,
+    getRigBundle,
+    getSkinMesh,
     invertAffine,
+    rigBundleFailed,
+    skinMeshFailed,
     skinVertices,
     triangleAffine,
     vertexBounds,
@@ -136,6 +140,52 @@ describe('triangleAffine', () => {
             [0, 1],
         ];
         expect(triangleAffine(src, dst)).toBeNull();
+    });
+});
+
+describe('getSkinMesh / getRigBundle fetching', () => {
+    const mesh: SkinMesh = { vertices: [], triangles: [] };
+
+    const serve = (status: number, body: object) => {
+        const fetchSpy = vi.fn(async () => new Response(JSON.stringify(body), { status }));
+        vi.stubGlobal('fetch', fetchSpy);
+        return fetchSpy;
+    };
+
+    const settle = (load: (onReady: () => void) => void): Promise<void> => new Promise((resolve) => load(resolve));
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('does not cache a non-OK answer as a mesh, and does not refetch it', async () => {
+        const fetchSpy = serve(404, mesh);
+        await settle((done) => getSkinMesh('mesh-404.json', done));
+        expect(getSkinMesh('mesh-404.json', () => {})).toBeUndefined();
+        expect(skinMeshFailed('mesh-404.json')).toBe(true);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not cache a wrong-shaped OK answer as a mesh', async () => {
+        serve(200, { error: 'not found' });
+        await settle((done) => getSkinMesh('mesh-shape.json', done));
+        expect(getSkinMesh('mesh-shape.json', () => {})).toBeUndefined();
+        expect(skinMeshFailed('mesh-shape.json')).toBe(true);
+    });
+
+    it('control: caches a well-shaped mesh', async () => {
+        serve(200, mesh);
+        await settle((done) => getSkinMesh('mesh-ok.json', done));
+        expect(getSkinMesh('mesh-ok.json', () => {})).toEqual(mesh);
+        expect(skinMeshFailed('mesh-ok.json')).toBe(false);
+    });
+
+    it('keeps the mesh cache separate from the rig bundle cache', async () => {
+        serve(200, { bones: [] });
+        await settle((done) => getRigBundle('shared.json', done));
+        expect(getRigBundle('shared.json', () => {})).toEqual({ bones: [] });
+        await settle((done) => getSkinMesh('shared.json', done));
+        expect(getSkinMesh('shared.json', () => {})).toBeUndefined();
+        expect(skinMeshFailed('shared.json')).toBe(true);
+        expect(rigBundleFailed('shared.json')).toBe(false);
     });
 });
 

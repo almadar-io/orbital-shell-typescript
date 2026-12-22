@@ -1,11 +1,6 @@
 /**
- * DataList same-column reorder — what a sortable drop puts on the bus.
- *
- * A trait persists a reorder through `positionEvent` (one `{ id, position }`
- * per item, the whole column renumbered); `reorderEvent` is a notification
- * of the moved card only. std-board relies on this split: its REORDER_CARD
- * arm is bodiless and REORDER_POSITION persists. `DndContext` is mocked to
- * capture its handlers, as in `useCanvasDnd.test.tsx`.
+ * DataList drag — a drop puts only the drop fact on the bus; the program orders the rows.
+ * `DndContext` is mocked to capture its handlers, as in `useCanvasDnd.test.tsx`.
  */
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
@@ -44,7 +39,7 @@ const rows = [
 function Listener({ events }: { events: BusEvent[] }): null {
   const { on } = useEventBus();
   React.useEffect(() => {
-    const offs = ['UI:REORDER_CARD', 'UI:REORDER_POSITION', 'UI:MOVE_CARD'].map((t) =>
+    const offs = ['UI:REORDER_CARD', 'UI:MOVE_CARD'].map((t) =>
       on(t, (e) => events.push(e)),
     );
     return () => offs.forEach((off) => off());
@@ -56,16 +51,16 @@ function active(id: string): Active {
   return { id, data: { current: { dndGroup: 'todo' } }, rect: { current: { initial: null, translated: null } } };
 }
 
-function over(id: string): Over {
+function over(id: string, data: { dndGroup: string; zone?: true }): Over {
   return {
     id,
     rect: { width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 },
     disabled: false,
-    data: { current: { dndGroup: 'todo' } },
+    data: { current: data },
   };
 }
 
-function mount(props: { positionEvent?: string }): BusEvent[] {
+function mount(): BusEvent[] {
   const events: BusEvent[] = [];
   render(
     <EventBusProvider>
@@ -78,46 +73,41 @@ function mount(props: { positionEvent?: string }): BusEvent[] {
         accepts="*"
         dropEvent="MOVE_CARD"
         reorderEvent="REORDER_CARD"
-        {...props}
       />
     </EventBusProvider>,
   );
   return events;
 }
 
-function dragCOntoA(): void {
+function drop(target: Over | null): void {
   const activatorEvent = new MouseEvent('pointerdown');
-  const base = { active: active('c'), over: over('a'), collisions: null, delta: { x: 0, y: -80 }, activatorEvent };
+  const base = { active: active('c'), over: target, collisions: null, delta: { x: 0, y: -80 }, activatorEvent };
   act(() => onDragOver?.(base));
   act(() => onDragEnd?.(base));
 }
 
-describe('DataList same-column reorder', () => {
+describe('DataList drag', () => {
   afterEach(() => {
     onDragOver = undefined;
     onDragEnd = undefined;
     cleanup();
   });
 
-  it('emits reorderEvent for the moved card and positionEvent for every card in the new order', () => {
-    const events = mount({ positionEvent: 'REORDER_POSITION' });
-    dragCOntoA();
+  it('drop_emits_only_facts', () => {
+    const events = mount();
+    drop(over('a', { dndGroup: 'todo' }));
+    drop(over('dnd-zone-x', { dndGroup: 'todo', zone: true }));
 
-    expect(events.filter((e) => e.type === 'UI:REORDER_CARD').map((e) => e.payload)).toEqual([
-      { id: 'c', oldIndex: 2, newIndex: 0 },
+    expect(events.map((e) => [e.type, e.payload])).toEqual([
+      ['UI:REORDER_CARD', { id: 'c', sourceGroup: 'todo', targetGroup: 'todo', overId: 'a' }],
+      ['UI:REORDER_CARD', { id: 'c', sourceGroup: 'todo', targetGroup: 'todo' }],
     ]);
-    expect(events.filter((e) => e.type === 'UI:REORDER_POSITION').map((e) => e.payload)).toEqual([
-      { id: 'c', position: 0 },
-      { id: 'a', position: 1000 },
-      { id: 'b', position: 2000 },
-    ]);
-    expect(events.some((e) => e.type === 'UI:MOVE_CARD')).toBe(false);
   });
 
-  it('control: without positionEvent only the reorder notification is emitted', () => {
-    const events = mount({});
-    dragCOntoA();
+  it('control_a_drop_outside_any_zone_emits_nothing', () => {
+    const events = mount();
+    drop(null);
 
-    expect(events.map((e) => e.type)).toEqual(['UI:REORDER_CARD']);
+    expect(events).toEqual([]);
   });
 });

@@ -3,8 +3,8 @@
  * `.lolo` as `when: (fn row <bool>)`. One evaluator owns it for every list
  * component; an action with no `when` is always shown.
  */
-import { describe, it, expect } from 'vitest';
-import type { EntityRow, SExpr } from '@almadar/core';
+import { describe, it, expect, vi } from 'vitest';
+import { kernelEvaluator, type EntityRow, type SExpr } from '@almadar/core';
 import {
   type RowActionCondition,
   isActionShownForRow,
@@ -96,22 +96,19 @@ describe('isActionShownForRow', () => {
   });
 });
 
-describe('a `when` delivered as a compiled closure', () => {
-  const closure = (row: EntityRow): boolean => row.ownerId === 'u-alice';
-
-  it('is called with the row and its boolean true shows the action', () => {
-    expect(isActionShownForRow(act({ event: 'EDIT', when: closure }), { ownerId: 'u-alice' }, {})).toBe(true);
+describe('a row action `when` is data for the kernel', () => {
+  it('a_closure_when_is_refused_by_type', () => {
+    // @ts-expect-error a `when` is the authored S-expression, never a function
+    const refused: Act = { event: 'EDIT', when: (row: EntityRow): boolean => row.ownerId === 'u-alice' };
+    expect(refused.event).toBe('EDIT');
   });
 
-  it('control: the same closure hides the action on another row', () => {
-    expect(isActionShownForRow(act({ event: 'EDIT', when: closure }), { ownerId: 'u-bob' }, {})).toBe(false);
-  });
-
-  it('a closure that throws hides the action', () => {
-    const boom = (): boolean => {
-      throw new Error('bad rule');
-    };
-    expect(isActionShownForRow(act({ event: 'EDIT', when: boom }), { id: '1' }, {})).toBe(false);
+  it('control_an_sexpr_when_asks_the_kernel_once_per_row_set', () => {
+    const asked = vi.spyOn(kernelEvaluator(), 'rowActionsShown');
+    const actions: readonly Act[] = [{ event: 'EDIT', when: ownerOnly }, { event: 'DELETE', when: ownerOrManager }];
+    expect(actionsShownForRow(actions, { ownerId: 'u-alice' }, { user: alice })).toHaveLength(2);
+    expect(asked).toHaveBeenCalledTimes(1);
+    asked.mockRestore();
   });
 });
 

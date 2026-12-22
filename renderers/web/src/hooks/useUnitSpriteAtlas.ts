@@ -20,6 +20,9 @@ import {
     frameRect,
     resolveSheetDirection,
 } from '../lib/spriteAnimation';
+import { createLogger } from '@almadar/logger';
+
+const log = createLogger('almadar:ui:unit-sprite-atlas');
 
 /**
  * Resolve the sprite-sheet atlas-JSON URL for a unit.
@@ -89,8 +92,9 @@ export function useUnitSpriteAtlas(units: IsometricUnit[]): UseUnitSpriteAtlasRe
                     if (cancelled) return;
                     cache.set(url, atlas);
                 })
-                .catch(() => {
-                    /* leave unloaded → unit keeps its static fallback */
+                .catch((error: Error) => {
+                    // Left unloaded: the unit keeps its static fallback.
+                    log.warn('unit-atlas-load-failed', { url, error: error.message });
                 })
                 .finally(() => {
                     if (cancelled) return;

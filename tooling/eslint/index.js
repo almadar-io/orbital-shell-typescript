@@ -10,6 +10,7 @@ const noTypeProp = require("./rules/no-type-prop");
 const noAsAny = require("./rules/no-as-any");
 const noAsUnknownAs = require("./rules/no-as-unknown-as");
 const noJsonRoundtrip = require("./rules/no-json-roundtrip");
+const noRowReordering = require("./rules/no-row-reordering");
 const noUnknownType = require("./rules/no-unknown-type");
 const noRecordStringUnknown = require("./rules/no-record-string-unknown");
 const noEntityStringType = require("./rules/no-entity-string-type");
@@ -75,6 +76,7 @@ const plugin = {
     "no-as-any": noAsAny,
     "no-as-unknown-as": noAsUnknownAs,
     "no-json-roundtrip": noJsonRoundtrip,
+    "no-row-reordering": noRowReordering,
     "no-unknown-type": noUnknownType,
     "no-record-string-unknown": noRecordStringUnknown,
     "no-entity-string-type": noEntityStringType,
@@ -187,7 +189,10 @@ plugin.configs.strict = {
     almadar: plugin,
   },
   rules: Object.fromEntries(
-    Object.keys(plugin.rules).map((name) => [`almadar/${name}`, "error"])
+    Object.entries(plugin.rules)
+      // Typed rules need parserOptions this preset cannot supply; a package enables them itself.
+      .filter(([, rule]) => !rule.meta.docs?.requiresTypeChecking)
+      .map(([name]) => [`almadar/${name}`, "error"])
   ),
 };
 

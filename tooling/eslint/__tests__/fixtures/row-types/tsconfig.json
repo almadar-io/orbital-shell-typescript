@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "paths": {
+      "@almadar/core": ["./core.d.ts"],
+      "@almadar/core/kernel-wire": ["./core-kernel-wire.d.ts"]
+    }
+  },
+  "files": ["file.ts", "core.d.ts", "core-kernel-wire.d.ts"]
+}

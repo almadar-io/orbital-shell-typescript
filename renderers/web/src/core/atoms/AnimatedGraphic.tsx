@@ -2,7 +2,10 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import type { A11yProps, AssetUrl, ClassString } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
 import { cn } from '../lib/cn';
+
+const log = createLogger('almadar:ui:animated-graphic');
 
 export type GraphicAnimation = 'draw' | 'fill' | 'pulse' | 'morph';
 
@@ -55,7 +58,8 @@ function useFetchedSvg(src: AssetUrl | undefined): string | null {
         cache.current[src] = text;
         setSvg(text);
       })
-      .catch(() => {
+      .catch((error: Error) => {
+        log.warn('svg-load-failed', { src, error: error.message });
         if (!cancelled) setSvg(null);
       });
 

@@ -9,6 +9,7 @@
  */
 import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection, type UserContext } from '@almadar/core';
 import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, LazyAnswer, LegAnswer, MountedSeed, PageCircuit, TrailEntry, TraitSurface, Crumb, NavItem } from '@almadar/core/kernel-wire';
+import { decodeClientOut, decodeDispatchMode, decodeFrameDelta, decodeMountSeed, decodePageCircuit, decodeTraitSurface } from '@almadar/core/kernel-wire';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import {
   paintResponse,
@@ -242,9 +243,18 @@ export interface KernelClientOptions {
   onTrap?: (error: Error) => void;
 }
 
-function parse<T>(text: string): T {
-  return JSON.parse(text);
+function parse<T>(text: string, decode: (value: JsonValue) => T): T {
+  return decode(JSON.parse(text));
 }
+
+function listOf<T>(decode: (value: JsonValue) => T): (value: JsonValue) => T[] {
+  return (value) => {
+    if (!Array.isArray(value)) throw new Error('kernel wire: expected a list');
+    return value.map(decode);
+  };
+}
+
+const anyJson = (value: JsonValue): JsonValue => value;
 
 const heldByKernel = new WeakMap<KernelInstance, HeldValues>();
 
@@ -258,12 +268,12 @@ function heldOf(k: KernelInstance): HeldValues {
 }
 
 /** A kernel answer, its held render values (EXEC-DIST-16) read from this kernel's table; released ids go first. */
-function readAnswer<T>(k: KernelInstance, text: string): T {
+function readAnswer<T>(k: KernelInstance, text: string, decode: (value: JsonValue) => T): T {
   return perfTime('kernel.decode', () => {
     const held = heldOf(k);
     held.release(k.heldReleased());
     blobs.release(k.blobsReleased());
-    return held.read<T>(text);
+    return decode(held.read<JsonValue>(text));
   }, { bytes: text.length });
 }
 
@@ -338,7 +348,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   };
   const publishTrace = (k: KernelInstance): void => {
     if (traceStreams.size === 0) return;
-    const views = parse<JsonValue>(k.takeTraceViews());
+    const views = parse(k.takeTraceViews(), anyJson);
     if (!Array.isArray(views)) return;
     for (const view of views) {
       if (view === null || !isJsonObject(view)) continue;
@@ -406,7 +416,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const presence: PushPresence | undefined = typeof document === 'undefined' ? undefined : pagePresence(document);
     const framePainters = new Set<(outcomes: ClientKernelOutcome[]) => void>();
     const feedListeners = new Set<(outcome: FeedOutcome) => void>();
-    const framesSince = (since: number): FrameDelta => readAnswer<FrameDelta>(k, k.framesSince(since));
+    const framesSince = (since: number): FrameDelta => readAnswer(k, k.framesSince(since), decodeFrameDelta);
     const shared: KernelShared = {
       framePainters,
       recorders: [],
@@ -459,7 +469,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           });
         }
       },
-      driver: new PortDriver(opts.onTrap === undefined ? k : trapGuarded(k, opts.onTrap), host(), (text) => readAnswer<ClientOut[]>(k, text), {
+      driver: new PortDriver(opts.onTrap === undefined ? k : trapGuarded(k, opts.onTrap), host(), (text) => readAnswer(k, text, listOf(decodeClientOut)), {
         unclaimed: (out) => {
           log.debug('port:unclaimed', { kind: out.kind, input: out.input, ...(out.kind === 'folded' ? { paints: paintsOf(out.response), states: statesOf(out.response) } : {}) });
           if (out.kind === 'folded' || out.kind === 'done') log.error('port-output-unclaimed', { kind: out.kind, input: out.input });
@@ -680,7 +690,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       const traitName = request.targetTrait;
       if (traitName === undefined) throw new Error('dispatch requires request.targetTrait (the seed trait)');
       const { k, shared } = await ready;
-      const mode = parse<DispatchMode>(k.dispatchMode(traitName));
+      const mode = parse(k.dispatchMode(traitName), decodeDispatchMode);
       const painted: EventResponse[] = [];
       const served: EventResponse[] = [];
       let awaiting: AwaitingTrait[] = [];
@@ -788,8 +798,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         joined?.trailListeners.delete(listener);
       };
     },
-    routeMounts: async (routePath) => parse<MountSeed[]>((await ready).k.routeMounts(routePath)),
-    pageCircuit: async (page, route) => parse<PageCircuit>((await ready).k.pageCircuit(page, route)),
+    routeMounts: async (routePath) => parse((await ready).k.routeMounts(routePath), listOf(decodeMountSeed)),
+    pageCircuit: async (page, route) => parse((await ready).k.pageCircuit(page, route), decodePageCircuit),
     enter: async (routePath, mountKey, traits) => {
       const key = `${clientSerial}\u0000${mountKey}`;
       enteredKey = key;
@@ -902,11 +912,11 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       if (loaded === undefined) return undefined;
       const held = configs.get(traitName);
       if (held !== undefined) return held;
-      const config = parse<TraitConfig>(loaded.traitConfig(traitName));
+      const config: TraitConfig = JSON.parse(loaded.traitConfig(traitName));
       configs.set(traitName, config);
       return config;
     },
-    traitSurface: (traitName) => (loaded === undefined ? undefined : parse<TraitSurface>(loaded.contractQuery(JSON.stringify({ kind: 'traitSurface', trait: traitName })))),
+    traitSurface: (traitName) => (loaded === undefined ? undefined : parse(loaded.contractQuery(JSON.stringify({ kind: 'traitSurface', trait: traitName })), decodeTraitSurface)),
   };
   return client;
 }

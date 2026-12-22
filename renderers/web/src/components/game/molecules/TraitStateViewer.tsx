@@ -12,7 +12,7 @@
  */
 
 import React from 'react';
-import type { A11yProps, ClassString } from '@almadar/core';
+import { isJsonObject, type A11yProps, type ClassString, type JsonValue } from '@almadar/core';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
 import { domPassthrough, type DomPassthrough } from '../../../core';
@@ -41,6 +41,36 @@ export type TraitStateMachineDefinition = {
     transitions: TraitTransition[];
     description?: string;
 };
+
+function readTransition(value: JsonValue): TraitTransition {
+    if (!isJsonObject(value)) throw new Error('state machine: a transition is not an object');
+    const { from, to, event, guardHint } = value;
+    if (typeof from !== 'string' || typeof to !== 'string' || typeof event !== 'string'
+        || (guardHint !== undefined && typeof guardHint !== 'string')) {
+        throw new Error('state machine: a transition needs `from`, `to` and `event` text');
+    }
+    return { from, to, event, guardHint };
+}
+
+/** A parsed document as a state machine definition; throws when it is not one. */
+export function readTraitStateMachine(value: JsonValue): TraitStateMachineDefinition {
+    if (!isJsonObject(value)) throw new Error('state machine: not an object');
+    const { name, states, currentState, transitions, description } = value;
+    if (typeof name !== 'string' || typeof currentState !== 'string' || !Array.isArray(states) || !Array.isArray(transitions)
+        || (description !== undefined && typeof description !== 'string')) {
+        throw new Error('state machine: needs `name`, `currentState`, `states` and `transitions`');
+    }
+    return {
+        name,
+        currentState,
+        description,
+        states: states.map((state) => {
+            if (typeof state !== 'string') throw new Error('state machine: a state is not text');
+            return state;
+        }),
+        transitions: transitions.map(readTransition),
+    };
+}
 
 export interface TraitStateViewerProps extends A11yProps {
     /** The trait / state machine to visualize */

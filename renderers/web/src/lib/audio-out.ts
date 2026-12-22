@@ -1,5 +1,9 @@
 import type { AudioPlay } from '@almadar/core';
 import type { HostAudioAsk } from '@almadar/shell-runtime/kernel/host';
+import { createLogger } from '@almadar/logger';
+
+const log = createLogger('almadar:ui:audio-out');
+const playRefused = (error: Error): void => log.warn('play-failed', { error: error.message });
 
 const FADE_STEP_MS = 50;
 
@@ -81,7 +85,7 @@ export class AudioOut {
         if (!audio) return;
         audio.volume = Math.min(1, plan.volume * this.volumeValue);
         if (!plan.loop) audio.currentTime = 0;
-        audio.play()?.catch(() => undefined);
+        audio.play()?.catch(playRefused);
     }
 
     stop(key: string): void {
@@ -118,7 +122,8 @@ export class AudioOut {
         this.musicEl = incoming;
 
         if (!this.mutedValue) {
-            incoming.play().catch(() => {
+            incoming.play().catch((error: Error) => {
+                playRefused(error);
                 this.musicKey = outgoingKey;
                 this.musicPlan = outgoingPlan;
                 this.musicEl = outgoing;
@@ -187,11 +192,11 @@ export class AudioOut {
             if (!this.poolPlans.get(key)?.loop) continue;
             for (const audio of pool) {
                 if (value && !audio.paused) audio.pause();
-                else if (!value && audio.paused && autostartKeys.has(key)) audio.play().catch(() => undefined);
+                else if (!value && audio.paused && autostartKeys.has(key)) audio.play().catch(playRefused);
             }
         }
         if (value) this.musicEl?.pause();
-        else this.musicEl?.play().catch(() => undefined);
+        else this.musicEl?.play().catch(playRefused);
         this.changed();
     }
 

@@ -14,7 +14,7 @@ const settle = () => new Promise<void>((r) => setTimeout(r, 0));
 const ref = (ids: string[], total: number): RowSetRef => ({ entityType: 'Task', ids, total, query: {} });
 const marker = (r: RowSetRef): RowSetMarker => ({ [ROW_SET_MARKER]: true, ref: r });
 const walk = (props: SlotProps, resolver: ReturnType<typeof createRowSetResolver> | undefined) => {
-  const out = resolveRenderBindingMarkers(props, 'Board', {}, undefined, 'idle', undefined, resolver);
+  const out = resolveRenderBindingMarkers(props, 'stack', 'Board', {}, undefined, 'idle', undefined, resolver);
   if (typeof out === 'string') throw new Error('expected props');
   return out;
 };

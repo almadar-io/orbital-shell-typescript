@@ -21,7 +21,7 @@ import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
 import type { SurfaceMode } from '@almadar/core';
 import { entityRows } from '../../../lib/entityRows';
-import { pageGroups, type RowGroup } from '../../../lib/pageGroups';
+import type { RowGroup } from '../../../lib/rowGroup';
 import { formatValue, type FormatContext } from '../../../core';
 import { resolveRelationCellDisplay } from '../../../lib/relationLabel';
 import type { RelationOption } from './RelationSelect';
@@ -31,6 +31,7 @@ const tableViewLog = createLogger('almadar:ui:table-view');
 import { getNestedValue } from '../../../lib/getNestedValue';
 import { useEventBus } from '../../../core';
 import { useRowActions, useRowActionFire } from '../../../hooks/useRowActions';
+import { useNonListProps } from '../../../hooks/useNonListProps';
 import type { RowActionCondition, RowActionPayload } from '../../../lib/row-action-when';
 import { useTranslate, useFormatContext } from '../../../core';
 import { Box } from '../../../core';
@@ -194,8 +195,6 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   error?: UiError | null;
   /** Sections the program built: `[{ label, items }]` in first-seen order; each label heads its rows. */
   groups?: readonly RowGroup[];
-  /** Rows shown before one "Show all (N)" button that reveals the rest. Defaults to 0 (show all). */
-  pageSize?: number;
   /**
    * Custom per-row render. When provided, the whole row content is delegated
    * to this function (columns are ignored for the body; the header still
@@ -374,7 +373,6 @@ export function TableView({
   skeleton = 'table',
   error = null,
   groups: groupsProp,
-  pageSize = 0,
   children,
   renderItem: _schemaRenderItem,
   look = 'dense',
@@ -386,7 +384,6 @@ export function TableView({
   sortable,
   dropEvent,
   reorderEvent,
-  positionEvent,
   dndItemIdField,
   dndRoot,
   relationsData,
@@ -397,7 +394,6 @@ export function TableView({
   const rowActions = useRowActions();
   const { t } = useTranslate();
   const fmt = useFormatContext();
-  const [visibleCount, setVisibleCount] = React.useState(pageSize > 0 ? pageSize : Infinity);
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [narrow, setNarrow] = React.useState(false);
   React.useLayoutEffect(() => {
@@ -418,15 +414,7 @@ export function TableView({
   // truthiness check then throws on `.map`. Mirrors DataGrid.tsx, but keeps
   // TableView's `columns`-first precedence (DataGrid is `fields`-first);
   // do not "harmonize" the two.
-  const notLists = [
-    ['columns', columns],
-    ['fields', fields],
-    ['itemActions', itemActions],
-  ].filter(([, v]) => v !== undefined && v !== null && !Array.isArray(v)).map(([k]) => String(k));
-  const notListsKey = notLists.join(',');
-  React.useEffect(() => {
-    if (notListsKey) tableViewLog.error('prop-not-a-list', { props: notListsKey });
-  }, [notListsKey]);
+  const notLists = useNonListProps(tableViewLog, { columns, fields, itemActions });
   const colDefs: readonly TableViewColumn[] =
     (Array.isArray(columns) ? columns : undefined) ?? (Array.isArray(fields) ? fields : undefined) ?? [];
   const actionDefs: readonly TableViewItemAction[] = Array.isArray(itemActions) ? itemActions : [];
@@ -446,13 +434,10 @@ export function TableView({
     sortable,
     dropEvent,
     reorderEvent,
-    positionEvent,
     dndItemIdField,
     dndRoot,
   });
-  const ordered = dnd.orderedItems;
-  const data = pageSize > 0 ? ordered.slice(0, visibleCount) : ordered;
-  const hasMore = pageSize > 0 && visibleCount < ordered.length;
+  const data = dnd.orderedItems;
   const hasRenderProp = typeof children === 'function';
   const wide = layout === 'columns';
   const cardMode = mobileCard !== undefined && narrow && !hasRenderProp;
@@ -824,7 +809,7 @@ export function TableView({
   };
 
   const items = Array.from(data);
-  const groups = groupsProp ? pageGroups(groupsProp, items.length) : [{ label: '', items }];
+  const groups = groupsProp ?? [{ label: '', items }];
 
   let runningIndex = 0;
   const body = (
@@ -856,14 +841,6 @@ export function TableView({
           <Box role="row"><Box role="cell" className="w-full">{statusNode}</Box></Box>
         </Box>
       ) : body)}
-      {!statusNode && hasMore && (
-        <Box className="flex justify-center py-3">
-          <Button variant="ghost" size="sm" onClick={() => setVisibleCount(Infinity)}>
-            <Icon name="chevron-down" size="xs" className="mr-1" />
-            {t('common.showAll', { count: ordered.length })}
-          </Button>
-        </Box>
-      )}
     </Box>
   );
 }

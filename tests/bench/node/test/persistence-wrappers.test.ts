@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EntityRow, PersistenceAdapter } from '@almadar/core';
-import { captureFallbackNotices, LatencyPersistence, PlainPersistence } from '../src/persistence-wrappers.js';
+import { captureFallbackNotices, CountingPersistence, LatencyPersistence, PlainPersistence } from '../src/persistence-wrappers.js';
 
 /** An adapter that declares the optional members, with no store behind them. */
 function capableAdapter(): PersistenceAdapter {
@@ -33,6 +33,20 @@ describe('persistence wrappers', () => {
     const wrapped = new LatencyPersistence(plain, 0);
     expect(wrapped.writeWhere).toBeUndefined();
     expect(wrapped.queryPage).toBeUndefined();
+  });
+
+  it('every wrapper hands the limit of a bounded read to the inner adapter', { timeout: 10_000 }, async () => {
+    const asked: Array<number | undefined> = [];
+    const inner: PersistenceAdapter = { ...capableAdapter(), list: async (_t: string, limit?: number) => { asked.push(limit); return []; } };
+    for (const wrapped of [new LatencyPersistence(inner, 0), new CountingPersistence(inner), new PlainPersistence(inner)]) await wrapped.list('Task', 2);
+    expect(asked).toEqual([2, 2, 2]);
+  });
+
+  it('control: a read with no limit reaches the inner adapter with none', { timeout: 10_000 }, async () => {
+    const asked: Array<number | undefined> = [];
+    const inner: PersistenceAdapter = { ...capableAdapter(), list: async (_t: string, limit?: number) => { asked.push(limit); return []; } };
+    for (const wrapped of [new LatencyPersistence(inner, 0), new CountingPersistence(inner), new PlainPersistence(inner)]) await wrapped.list('Task');
+    expect(asked).toEqual([undefined, undefined, undefined]);
   });
 
   it('counts fallback notices by kind and reason, console and JSON forms, and passes other output through', async () => {

@@ -132,7 +132,7 @@ impl TypeScriptBackend {
 
     /// Generate the kernel-hosted TypeScript app from an OIR module (internal): the host glue around
     /// `@almadar/kernel`, the shared types and the resolved program.
-    fn generate_internal(&self, module: &OirModule) -> Vec<InternalFile> {
+    fn generate_internal(&self, module: &OirModule, warnings: &mut Vec<String>) -> Vec<InternalFile> {
         let mut files = Vec::new();
 
         // Dedup entities by name: `[runtime]` entities may share a name across orbitals (they are
@@ -150,7 +150,7 @@ impl TypeScriptBackend {
         files.push(self.generate_shared_package_json());
 
         if self.target == "client" || self.target == "full" {
-            files.extend(self.generate_kernel_client(module));
+            files.extend(self.generate_kernel_client(module, warnings));
         }
 
         if self.target == "server" || self.target == "full" {
@@ -177,13 +177,14 @@ impl TypeScriptBackend {
 /// Implement the compiler's Backend trait
 impl Backend for TypeScriptBackend {
     fn generate(&self, module: &OirModule) -> GeneratedOutput {
-        let internal_files = self.generate_internal(module);
+        let mut warnings = self.kernel_host_warnings();
+        let internal_files = self.generate_internal(module, &mut warnings);
         GeneratedOutput {
             files: internal_files
                 .into_iter()
                 .map(|f| f.into_generated_file())
                 .collect(),
-            warnings: self.kernel_host_warnings(),
+            warnings,
         }
     }
 

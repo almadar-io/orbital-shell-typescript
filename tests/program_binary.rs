@@ -41,7 +41,9 @@ fn emit_returns_files_and_writes_nothing() {
 fn generate_writes_the_files_it_reports() {
     let out = std::env::temp_dir().join(format!("orb-shell-ts-bin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
-    let response = invoke(Path::new(BINARY), &request(IR_VERSION), &out).unwrap();
+    let mut painted = request(IR_VERSION);
+    painted.options.insert("themeSheet".to_string(), serde_json::to_value(orbital_core_base::theme::ThemeSheet::painted(&[])).unwrap());
+    let response = invoke(Path::new(BINARY), &painted, &out).unwrap();
     assert!(!response.files.is_empty());
     let missing: Vec<&String> = response.files.iter().filter(|f| !out.join(f).is_file()).collect();
     std::fs::remove_dir_all(&out).unwrap();

@@ -59,7 +59,6 @@ function mount(sections = groups): HTMLElement {
         itemClickEvent="ROW_OPENED"
         entity={rows}
         groups={sections}
-        pageSize={0}
         sortable
         dragGroup="todo"
         accepts="*"

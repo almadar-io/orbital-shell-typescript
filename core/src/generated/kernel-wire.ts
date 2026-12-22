@@ -166,7 +166,7 @@ cause?: FailedCause, item?: FeedFolded, } | { "kind": "nextWake", inMs: number |
 
 export type ClockGrant = { target: string, kinds: Array<ClockKind>, };
 
-export type ClockKind = "read" | "arm" | "cancel";
+export type ClockKind = "read" | "arm" | "cancel" | "take";
 
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
@@ -395,6 +395,12 @@ cascadeTruncated?: Array<string>,
  */
 transitions?: Array<TransitionHop>, error?: string, };
 
+export type EventWire = { emitterOrbital: string, emitterTrait: string, listenerOrbital: string, listenerTrait: string, event: string, 
+/**
+ * The listener's event this delivery steps (`listens[].triggers`); none when the listen names none.
+ */
+triggers: string | null, };
+
 export type FailedCause = { "kind": "refused", status: number, body: string, } | { "kind": "unreachable", message: string, };
 
 export type FailureKind = "unavailable" | "io" | "crashed" | "failed" | "denied" | "cancelled" | "invalid" | "not-found" | "timeout" | "ended";
@@ -492,12 +498,14 @@ export type HopEffectStatus = "executed" | "failed" | "skipped";
 
 export type HopObservation = { payload: JsonValue, entityBefore: JsonValue, entityAfter: JsonValue, };
 
-export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, onMessage?: string, 
+export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, cancelled?: string, onMessage?: string, 
 /**
  * A generic `host/ask`'s declared reply shape (the `HOST_REPLY` fields, as JSON text), which the kernel checks the
  * host's `{ ok }` against before the route fires (EXEC-DIST-13b).
  */
 reply?: string, };
+
+export type HostAskRouteWire = { trait: string, entityId?: string, event: string, payload: JsonObject, };
 
 export type HostCredential = "restoring" | "held" | "absent";
 
@@ -521,13 +529,27 @@ export type IslandSpec = { key: string, head: string, arity: number, inputs: Arr
 /**
  * The operators the island calls through `kernel.call`, by the index it passes.
  */
-calls?: Array<IslandCall>, };
+calls?: Array<IslandCall>, 
+/**
+ * The identity of the operator table the island's `op_id`s were assigned from; a kernel with another table refuses it.
+ */
+table: string, };
 
 export type JsonTokenSpec = { clientIdField: string, clientSecretField: string, accessField: string, refreshField?: string | null, expiresInField?: string | null, refreshEndpoint?: string | null, refreshBodyField?: string | null, };
 
 export type KernelGrant = { target: string, kinds: Array<KernelKind>, };
 
 export type KernelKind = "call" | "reorder" | "read" | "spawn" | "declared" | "program" | "step";
+
+export type KvActionWire = { "kind": "get", key: string, } | { "kind": "put", key: string, value: JsonValue, } | { "kind": "delete", key: string, } | { "kind": "scan", prefix: string, limit: number | null, } | { "kind": "batch", ops: Array<KvBatchOpWire>, };
+
+export type KvBatchOpWire = { "kind": "put", key: string, value: JsonValue, } | { "kind": "delete", key: string, };
+
+export type KvCheckWire = { "ok": KvCheckedWire } | { "error": OsError };
+
+export type KvCheckedWire = { store: string, mode: KvMode, action: KvActionWire, };
+
+export type KvEntryWire = { key: string, value: JsonValue, };
 
 export type KvMode = "read" | "write";
 
@@ -558,6 +580,26 @@ originClientId?: string, target?: LiveTarget,
 dispatch?: HostDispatch, };
 
 export type LiveTarget = "peers" | "origin";
+
+export type LoloToken = { kind: LoloTokenKind, 
+/**
+ * Byte offset into the source.
+ */
+start: number, 
+/**
+ * Exclusive end byte offset.
+ */
+end: number, 
+/**
+ * The word for an identifier or literal, the name without `@`/`?` for a sigil, the raw slice otherwise.
+ */
+text: string, 
+/**
+ * Byte offset at which `text` starts (differs from `start` for sigils).
+ */
+textStart: number, };
+
+export type LoloTokenKind = "comment" | "string" | "number" | "identifier" | "literal" | "sigil" | "payload-sigil" | "punct";
 
 export type Machine = { "machine": "float" } | { "machine": "num" } | { "machine": "bool" } | { "machine": "record", fields: Array<[string, Machine]>, } | { "machine": "list", of: Machine, } | { "machine": "optional", inner: Machine, } | { "machine": "text" };
 
@@ -1455,12 +1497,16 @@ function checkClientEffectByTrait(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["traitName"] === 'string' && checkClientEffect(v["effect"]) && (v["event"] === undefined || typeof v["event"] === 'string') && (v["fromState"] === undefined || typeof v["fromState"] === 'string') && (v["callsitePayload"] === undefined || accepts((x, q) => rec(x, q), v["callsitePayload"])) && (v["repaint"] === undefined || checkRepaintReason(v["repaint"])));
 }
 
+function checkClientOut(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "register") || (isRecord(v) && v["kind"] === "readLazy" && typeof v["ask"] === 'number' && typeof v["file"] === 'string') || (isRecord(v) && v["kind"] === "post" && typeof v["ask"] === 'number' && typeof v["orbital"] === 'string' && checkEventRequest(v["leg"])) || (isRecord(v) && v["kind"] === "local" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "mounted" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountedSeed(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "awaiting" && typeof v["input"] === 'number' && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "entered" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountSeed(e))) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "page" && typeof v["input"] === 'number' && typeof v["path"] === 'string' && (v["page"] === undefined || typeof v["page"] === 'string') && (v["label"] === undefined || typeof v["label"] === 'string') && accepts((x, q) => rec(x, q), v["params"]) && typeof v["notFound"] === 'boolean' && typeof v["hostSignIn"] === 'boolean' && checkPageAccessVerdict(v["access"]) && (Array.isArray(v["ancestors"]) && v["ancestors"].every((e) => checkPageAncestor(e))) && checkHistoryStep(v["history"]) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string')) && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "folded" && typeof v["input"] === 'number' && checkEventResponse(v["response"])) || (isRecord(v) && v["kind"] === "done" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["rejections"]) && v["rejections"].every((e) => checkTransitionRejection(e))) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "failed" && typeof v["input"] === 'number' && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["trait"] === undefined || typeof v["trait"] === 'string') && (v["event"] === undefined || typeof v["event"] === 'string') && typeof v["message"] === 'string' && (v["cause"] === undefined || checkFailedCause(v["cause"])) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "nextWake" && (typeof v["inMs"] === 'number' || v["inMs"] === null)) || (isRecord(v) && v["kind"] === "openFeed" && (v["since"] === undefined || typeof v["since"] === 'string')) || (isRecord(v) && v["kind"] === "closeFeed") || (isRecord(v) && v["kind"] === "keepIdentity" && (v["identity"] === undefined || checkFrameIdentity(v["identity"]))) || (isRecord(v) && v["kind"] === "keepTrails" && (isRecord(v["trails"]) && Object.values(v["trails"]).every((e) => (Array.isArray(e) && e.every((e) => checkTrailEntry(e)))))) || (isRecord(v) && v["kind"] === "trail" && typeof v["input"] === 'number' && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "keepLocale" && (v["locale"] === undefined || typeof v["locale"] === 'string')));
+}
+
 function checkClockGrant(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["target"] === 'string' && (Array.isArray(v["kinds"]) && v["kinds"].every((e) => checkClockKind(e))));
 }
 
 function checkClockKind(v: JsonValue | undefined): boolean {
-  return (v === "read" || v === "arm" || v === "cancel");
+  return (v === "read" || v === "arm" || v === "cancel" || v === "take");
 }
 
 function checkConnectFailure(v: JsonValue | undefined): boolean {
@@ -1481,6 +1527,10 @@ function checkCredentialKind(v: JsonValue | undefined): boolean {
 
 function checkCredentialStanding(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["connected"] === 'boolean' && (v["label"] === undefined || (typeof v["label"] === 'string' || v["label"] === null)));
+}
+
+function checkCrumb(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["href"] === 'string' && typeof v["label"] === 'string');
 }
 
 function checkDeliverRefusal(v: JsonValue | undefined): boolean {
@@ -1555,6 +1605,10 @@ function checkEnvelopeListen(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["event"] === 'string' && accepts((x, q) => any(x, q), v["payload"]));
 }
 
+function checkEvalOutcomeWire(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "value" && accepts((x, q) => any(x, q), v["value"])) || (isRecord(v) && v["kind"] === "error" && typeof v["message"] === 'string'));
+}
+
 function checkEvalStepKind(v: JsonValue | undefined): boolean {
   return (v === "enter" || v === "exit" || v === "iter" || v === "skip");
 }
@@ -1563,12 +1617,28 @@ function checkEvalStepWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && checkEvalStepKind(v["kind"]) && (Array.isArray(v["path"]) && v["path"].every((e) => (typeof e === 'number' || typeof e === 'string'))) && (v["value"] === undefined || accepts((x, q) => any(x, q), v["value"])) && (v["error"] === undefined || typeof v["error"] === 'string'));
 }
 
+function checkEvalTracedWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && checkEvalOutcomeWire(v["outcome"]) && (Array.isArray(v["trace"]) && v["trace"].every((e) => checkEvalStepWire(e))));
+}
+
 function checkEventRequest(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["event"] === 'string' && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["targetTrait"] === undefined || typeof v["targetTrait"] === 'string') && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["sourceTrait"] === undefined || typeof v["sourceTrait"] === 'string') && (v["runTick"] === undefined || checkRunTick(v["runTick"])) && (v["traits"] === undefined || (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitFrom(e)))) && (v["entityByTrait"] === undefined || (isRecord(v["entityByTrait"]) && Object.values(v["entityByTrait"]).every((e) => accepts((x, q) => entityRow(x, q), e)))) && (v["behavior"] === undefined || typeof v["behavior"] === 'string') && (v["delivery"] === undefined || checkDeliveryRecord(v["delivery"])) && (v["dispatchLog"] === undefined || checkDispatchLog(v["dispatchLog"])) && (v["mount"] === undefined || (Array.isArray(v["mount"]) && v["mount"].every((e) => checkMountSeed(e)))) && (v["unmount"] === undefined || (Array.isArray(v["unmount"]) && v["unmount"].every((e) => typeof e === 'string'))) && (v["route"] === undefined || typeof v["route"] === 'string') && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["residence"] === undefined || checkLegResidence(v["residence"])) && (v["framesSince"] === undefined || typeof v["framesSince"] === 'number') && (v["framesProtocol"] === undefined || typeof v["framesProtocol"] === 'number') && (v["heldPayload"] === undefined || typeof v["heldPayload"] === 'number') && (v["askedUnder"] === undefined || typeof v["askedUnder"] === 'number'));
 }
 
 function checkEventResponse(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["success"] === 'boolean' && typeof v["transitioned"] === 'boolean' && (isRecord(v["states"]) && Object.values(v["states"]).every((e) => typeof e === 'string')) && (Array.isArray(v["emittedEvents"]) && v["emittedEvents"].every((e) => checkEmittedEvent(e))) && (v["data"] === undefined || (isRecord(v["data"]) && Object.values(v["data"]).every((e) => (Array.isArray(e) && e.every((e) => accepts((x, q) => entityRow(x, q), e)))))) && (v["dataRefs"] === undefined || (isRecord(v["dataRefs"]) && Object.values(v["dataRefs"]).every((e) => checkRowSetRef(e)))) && (v["frames"] === undefined || checkFrameDelta(v["frames"])) && (v["clientEffectsByTrait"] === undefined || (Array.isArray(v["clientEffectsByTrait"]) && v["clientEffectsByTrait"].every((e) => checkClientEffectByTrait(e)))) && (v["effectResults"] === undefined || (Array.isArray(v["effectResults"]) && v["effectResults"].every((e) => checkServerEffectResult(e)))) && (v["guardFailed"] === undefined || typeof v["guardFailed"] === 'string') && (v["rejections"] === undefined || (Array.isArray(v["rejections"]) && v["rejections"].every((e) => checkTransitionRejection(e)))) && (v["cascadeTruncated"] === undefined || (Array.isArray(v["cascadeTruncated"]) && v["cascadeTruncated"].every((e) => typeof e === 'string'))) && (v["transitions"] === undefined || (Array.isArray(v["transitions"]) && v["transitions"].every((e) => checkTransitionHop(e)))) && (v["error"] === undefined || typeof v["error"] === 'string'));
+}
+
+function checkEventWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["emitterOrbital"] === 'string' && typeof v["emitterTrait"] === 'string' && typeof v["listenerOrbital"] === 'string' && typeof v["listenerTrait"] === 'string' && typeof v["event"] === 'string' && (typeof v["triggers"] === 'string' || v["triggers"] === null));
+}
+
+function checkFailedCause(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "refused" && typeof v["status"] === 'number' && typeof v["body"] === 'string') || (isRecord(v) && v["kind"] === "unreachable" && typeof v["message"] === 'string'));
+}
+
+function checkFeedFolded(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "dispatch" && typeof v["orbital"] === 'string' && (v["trait"] === undefined || typeof v["trait"] === 'string') && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"]))) || (isRecord(v) && v["kind"] === "peer" && typeof v["event"] === 'string' && checkLiveTarget(v["target"]) && (v["trait"] === undefined || typeof v["trait"] === 'string')));
 }
 
 function checkFfiGrant(v: JsonValue | undefined): boolean {
@@ -1635,6 +1705,10 @@ function checkGrantAnchor(v: JsonValue | undefined): boolean {
   return (v === "exe" || v === "exe-dir" || v === "cwd" || (isRecord(v) && typeof v["env"] === 'string'));
 }
 
+function checkGuardOutcomeWire(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "value" && typeof v["value"] === 'boolean') || (isRecord(v) && v["kind"] === "error" && typeof v["message"] === 'string'));
+}
+
 function checkGuardVerdict(v: JsonValue | undefined): boolean {
   return (v === "pass" || v === "fail" || v === "none");
 }
@@ -1645,6 +1719,10 @@ function checkGuestReply(v: JsonValue | undefined): boolean {
 
 function checkHeldGpuCompletion(v: JsonValue | undefined): boolean {
   return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["traitName"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && typeof v["event"] === 'string' && typeof v["heldPayload"] === 'number');
+}
+
+function checkHistoryStep(v: JsonValue | undefined): boolean {
+  return (v === "push" || v === "replace" || v === "back" || v === "keep");
 }
 
 function checkHopEffect(v: JsonValue | undefined): boolean {
@@ -1660,7 +1738,11 @@ function checkHopObservation(v: JsonValue | undefined): boolean {
 }
 
 function checkHostAskCompletion(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["key"] === undefined || typeof v["key"] === 'string') && (v["success"] === undefined || typeof v["success"] === 'string') && (v["failure"] === undefined || typeof v["failure"] === 'string') && (v["onMessage"] === undefined || typeof v["onMessage"] === 'string') && (v["reply"] === undefined || typeof v["reply"] === 'string'));
+  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["key"] === undefined || typeof v["key"] === 'string') && (v["success"] === undefined || typeof v["success"] === 'string') && (v["failure"] === undefined || typeof v["failure"] === 'string') && (v["cancelled"] === undefined || typeof v["cancelled"] === 'string') && (v["onMessage"] === undefined || typeof v["onMessage"] === 'string') && (v["reply"] === undefined || typeof v["reply"] === 'string'));
+}
+
+function checkHostAskRouteWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && typeof v["event"] === 'string' && accepts((x, q) => rec(x, q), v["payload"]));
 }
 
 function checkHostDispatch(v: JsonValue | undefined): boolean {
@@ -1695,6 +1777,26 @@ function checkKernelKind(v: JsonValue | undefined): boolean {
   return (v === "call" || v === "reorder" || v === "read" || v === "spawn" || v === "declared" || v === "program" || v === "step");
 }
 
+function checkKvActionWire(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "get" && typeof v["key"] === 'string') || (isRecord(v) && v["kind"] === "put" && typeof v["key"] === 'string' && accepts((x, q) => any(x, q), v["value"])) || (isRecord(v) && v["kind"] === "delete" && typeof v["key"] === 'string') || (isRecord(v) && v["kind"] === "scan" && typeof v["prefix"] === 'string' && (typeof v["limit"] === 'number' || v["limit"] === null)) || (isRecord(v) && v["kind"] === "batch" && (Array.isArray(v["ops"]) && v["ops"].every((e) => checkKvBatchOpWire(e)))));
+}
+
+function checkKvBatchOpWire(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "put" && typeof v["key"] === 'string' && accepts((x, q) => any(x, q), v["value"])) || (isRecord(v) && v["kind"] === "delete" && typeof v["key"] === 'string'));
+}
+
+function checkKvCheckWire(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && checkKvCheckedWire(v["ok"])) || (isRecord(v) && checkOsError(v["error"])));
+}
+
+function checkKvCheckedWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["store"] === 'string' && checkKvMode(v["mode"]) && checkKvActionWire(v["action"]));
+}
+
+function checkKvEntryWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["key"] === 'string' && accepts((x, q) => any(x, q), v["value"]));
+}
+
 function checkKvMode(v: JsonValue | undefined): boolean {
   return (v === "read" || v === "write");
 }
@@ -1717,6 +1819,14 @@ function checkLiveBroadcastItem(v: JsonValue | undefined): boolean {
 
 function checkLiveTarget(v: JsonValue | undefined): boolean {
   return (v === "peers" || v === "origin");
+}
+
+function checkLoloToken(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && checkLoloTokenKind(v["kind"]) && typeof v["start"] === 'number' && typeof v["end"] === 'number' && typeof v["text"] === 'string' && typeof v["textStart"] === 'number');
+}
+
+function checkLoloTokenKind(v: JsonValue | undefined): boolean {
+  return (v === "comment" || v === "string" || v === "number" || v === "identifier" || v === "literal" || v === "sigil" || v === "payload-sigil" || v === "punct");
 }
 
 function checkMemGrant(v: JsonValue | undefined): boolean {
@@ -1749,6 +1859,10 @@ function checkMountSeed(v: JsonValue | undefined): boolean {
 
 function checkMountWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && (checkDispatchWire(v["announced"]) || v["announced"] === null) && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkDispatchWire(e))) && (Array.isArray(v["legs"]) && v["legs"].every((e) => checkMountLegWire(e))) && (Array.isArray(v["statefulLegs"]) && v["statefulLegs"].every((e) => checkMountLegWire(e))) && (Array.isArray(v["hops"]) && v["hops"].every((e) => checkRoutedLeg(e))) && (checkMountFailure(v["failed"]) || v["failed"] === null));
+}
+
+function checkMountedSeed(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && checkDispatchMode(v["mode"]) && checkEventResponse(v["response"]));
 }
 
 function checkNavigateOptions(v: JsonValue | undefined): boolean {
@@ -1801,6 +1915,18 @@ function checkOsGrantsReport(v: JsonValue | undefined): boolean {
 
 function checkOsOp(v: JsonValue | undefined): boolean {
   return (v === "os/read-file" || v === "os/write-file" || v === "os/append-file" || v === "os/open" || v === "os/close" || v === "os/read" || v === "os/write" || v === "os/seek" || v === "os/truncate" || v === "os/fsync" || v === "os/copy" || v === "os/rename" || v === "os/remove" || v === "os/link" || v === "os/symlink" || v === "os/readlink" || v === "os/watch-files" || v === "os/mkdir" || v === "os/rmdir" || v === "os/list-dir" || v === "os/glob" || v === "os/mktemp" || v === "os/realpath" || v === "os/cwd" || v === "os/chdir" || v === "os/stat" || v === "os/lstat" || v === "os/access" || v === "os/exists" || v === "os/chmod" || v === "os/chown" || v === "os/utimes" || v === "os/spawn" || v === "os/wait" || v === "os/kill" || v === "os/pid" || v === "os/ppid" || v === "os/current-exe" || v === "os/watch-process" || v === "os/watch-signal" || v === "os/getenv" || v === "os/setenv" || v === "os/unsetenv" || v === "os/environ" || v === "os/watch-env" || v === "os/stdin-read" || v === "os/stdout-write" || v === "os/stderr-write" || v === "os/isatty" || v === "os/tty-size" || v === "os/tcp-connect" || v === "os/tcp-listen" || v === "os/tls-upgrade" || v === "os/send" || v === "os/recv" || v === "os/udp-bind" || v === "os/sendto" || v === "os/recvfrom" || v === "os/dns-resolve" || v === "os/shutdown" || v === "os/watch-port" || v === "os/fetch" || v === "os/clock-monotonic" || v === "os/uid" || v === "os/gid" || v === "os/username" || v === "os/group-of" || v === "os/watch-cron" || v === "os/cpu-usage" || v === "os/memory-info" || v === "os/process-list" || v === "os/uptime" || v === "os/load-avg" || v === "os/hostname" || v === "os/uname" || v === "os/disk-usage" || v === "os/mounts" || v === "os/disk-io" || v === "os/network-interfaces" || v === "os/network-stats" || v === "os/network-connected" || v === "os/default-gateway" || v === "os/battery-status" || v === "os/ac-power" || v === "os/thermal-zones" || v === "os/notify" || v === "os/speak" || v === "os/brightness-get" || v === "os/brightness-set" || v === "os/volume-get" || v === "os/volume-set" || v === "os/volume-mute" || v === "os/suspend" || v === "os/hibernate" || v === "os/mmio-read" || v === "os/mmio-write" || v === "os/irq-wait" || v === "os/irq-ack" || v === "kv/get" || v === "kv/put" || v === "kv/delete" || v === "kv/scan" || v === "kv/batch" || v === "mem/submit" || v === "audio/decode" || v === "kernel/submit" || v === "proc/submit" || v === "sched/submit" || v === "clock/submit" || v === "ffi/call" || v === "gpu/device-open" || v === "gpu/device-close" || v === "gpu/buffer-create" || v === "gpu/texture-create" || v === "gpu/sampler-create" || v === "gpu/query-create" || v === "gpu/shader-create" || v === "gpu/pipeline-create" || v === "gpu/bind-group-create" || v === "gpu/submit" || v === "gpu/release");
+}
+
+function checkPageAccessVerdict(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["verdict"] === "admitted" && (v["viewer"] === undefined || typeof v["viewer"] === 'string')) || (isRecord(v) && v["verdict"] === "denied" && (v["signIn"] === undefined || typeof v["signIn"] === 'string') && typeof v["returnTo"] === 'string') || (isRecord(v) && v["verdict"] === "pending"));
+}
+
+function checkPageAncestor(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["path"] === 'string' && typeof v["page"] === 'string' && (v["label"] === undefined || typeof v["label"] === 'string'));
+}
+
+function checkPageCircuit(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && (v["route"] === undefined || typeof v["route"] === 'string') && (v["page"] === undefined || typeof v["page"] === 'string') && (v["pattern"] === undefined || typeof v["pattern"] === 'string') && (v["label"] === undefined || typeof v["label"] === 'string') && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["notFound"] === 'boolean' && (Array.isArray(v["mounts"]) && v["mounts"].every((e) => checkMountSeed(e))) && (Array.isArray(v["embedded"]) && v["embedded"].every((e) => typeof e === 'string')) && (Array.isArray(v["embeddedBy"]) && v["embeddedBy"].every((e) => typeof e === 'string')) && (isRecord(v["orbitalByTrait"]) && Object.values(v["orbitalByTrait"]).every((e) => typeof e === 'string')) && (isRecord(v["linkedEntityByTrait"]) && Object.values(v["linkedEntityByTrait"]).every((e) => typeof e === 'string')) && (Array.isArray(v["traits"]) && v["traits"].every((e) => typeof e === 'string')) && (Array.isArray(v["entities"]) && v["entities"].every((e) => typeof e === 'string')) && (Array.isArray(v["ancestors"]) && v["ancestors"].every((e) => checkPageAncestor(e))) && checkPageAccessVerdict(v["access"]));
 }
 
 function checkPageFactFieldWire(v: JsonValue | undefined): boolean {
@@ -2079,6 +2205,26 @@ function checkSubstrateFailureWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["message"] === 'string' && (Array.isArray(v["errors"]) && v["errors"].every((e) => accepts((x, q) => any(x, q), e))));
 }
 
+function checkSurfaceEmit(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["eventId"] === undefined || typeof v["eventId"] === 'string'));
+}
+
+function checkSurfaceListen(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["source"] === undefined || checkSurfaceListenSource(v["source"])));
+}
+
+function checkSurfaceListenSource(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["orbital"] === 'string' && typeof v["trait"] === 'string');
+}
+
+function checkSurfaceTick(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["name"] === 'string' && typeof v["whileVisible"] === 'boolean' && typeof v["runsInBackground"] === 'boolean');
+}
+
+function checkSurfaceTransition(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["from"] === 'string' && typeof v["to"] === 'string' && typeof v["event"] === 'string' && (v["guard"] === undefined || accepts((x, q) => any(x, q), v["guard"])) && (v["awaitRender"] === undefined || accepts((x, q) => any(x, q), v["awaitRender"])));
+}
+
 function checkSysKind(v: JsonValue | undefined): boolean {
   return (v === "cpu" || v === "memory" || v === "disk" || v === "network" || v === "power-state" || v === "identity" || v === "processes" || v === "self-signal" || v === "process-signal");
 }
@@ -2127,12 +2273,20 @@ function checkTokenParam(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["name"] === 'string' && typeof v["value"] === 'string');
 }
 
+function checkTrailEntry(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["href"] === 'string' && typeof v["page"] === 'string' && (v["label"] === undefined || typeof v["label"] === 'string') && (v["pageLabel"] === undefined || typeof v["pageLabel"] === 'string'));
+}
+
 function checkTraitFrom(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && (v["event"] === undefined || typeof v["event"] === 'string'));
 }
 
 function checkTraitRef(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["name"] === 'string' && typeof v["resolved"] === 'boolean' && typeof v["overlayOnly"] === 'boolean');
+}
+
+function checkTraitSurface(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["name"] === 'string' && typeof v["orbital"] === 'string' && (v["orbitalId"] === undefined || typeof v["orbitalId"] === 'string') && (v["traitId"] === undefined || typeof v["traitId"] === 'string') && (v["entity"] === undefined || typeof v["entity"] === 'string') && typeof v["shared"] === 'boolean' && typeof v["browser"] === 'boolean' && typeof v["frameKey"] === 'string' && (Array.isArray(v["ticks"]) && v["ticks"].every((e) => checkSurfaceTick(e))) && (Array.isArray(v["states"]) && v["states"].every((e) => typeof e === 'string')) && (v["initial"] === undefined || typeof v["initial"] === 'string') && (Array.isArray(v["events"]) && v["events"].every((e) => typeof e === 'string')) && (Array.isArray(v["emits"]) && v["emits"].every((e) => checkSurfaceEmit(e))) && (Array.isArray(v["listens"]) && v["listens"].every((e) => checkSurfaceListen(e))) && (Array.isArray(v["transitions"]) && v["transitions"].every((e) => checkSurfaceTransition(e))) && typeof v["paintsGuestViews"] === 'boolean');
 }
 
 function checkTransitionHop(v: JsonValue | undefined): boolean {
@@ -2239,12 +2393,16 @@ function buildClientEffectByTrait(v: JsonValue | undefined, p: string): ClientEf
   return obj(v, p, null, (r0) => ({ "traitName": str(r0["traitName"], p + '.traitName'), "effect": buildClientEffect(r0["effect"], p + '.effect'), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }), ...(r0["fromState"] === undefined || r0["fromState"] === null ? {} : { "fromState": str(r0["fromState"], p + '.fromState') }), ...(r0["callsitePayload"] === undefined || r0["callsitePayload"] === null ? {} : { "callsitePayload": rec(r0["callsitePayload"], p + '.callsitePayload') }), ...(r0["repaint"] === undefined || r0["repaint"] === null ? {} : { "repaint": buildRepaintReason(r0["repaint"], p + '.repaint') }) }));
 }
 
+function buildClientOut(v: JsonValue | undefined, p: string): ClientOut {
+  return (rec(v, p)["kind"] === "register" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "register") })) : rec(v, p)["kind"] === "readLazy" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "readLazy"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "file": str(r0["file"], p + '.file') })) : rec(v, p)["kind"] === "post" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "post"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "orbital": str(r0["orbital"], p + '.orbital'), "leg": buildEventRequest(r0["leg"], p + '.leg') })) : rec(v, p)["kind"] === "local" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "local"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "mounted" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "mounted"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountedSeed(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "awaiting" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "awaiting"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "entered" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "entered"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountSeed(e1, q1)), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "page" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "page"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "path": str(r0["path"], p + '.path'), ...(r0["page"] === undefined || r0["page"] === null ? {} : { "page": str(r0["page"], p + '.page') }), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }), "params": rec(r0["params"], p + '.params'), "notFound": bool(r0["notFound"], p + '.notFound'), "hostSignIn": bool(r0["hostSignIn"], p + '.hostSignIn'), "access": buildPageAccessVerdict(r0["access"], p + '.access'), "ancestors": list(r0["ancestors"], p + '.ancestors', (e1, q1) => buildPageAncestor(e1, q1)), "history": buildHistoryStep(r0["history"], p + '.history'), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "folded" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "folded"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "response": buildEventResponse(r0["response"], p + '.response') })) : rec(v, p)["kind"] === "done" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "done"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "rejections": list(r0["rejections"], p + '.rejections', (e1, q1) => buildTransitionRejection(e1, q1)), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "failed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "failed"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }), "message": str(r0["message"], p + '.message'), ...(r0["cause"] === undefined || r0["cause"] === null ? {} : { "cause": buildFailedCause(r0["cause"], p + '.cause') }), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "nextWake" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "nextWake"), "inMs": r0["inMs"] === undefined ? null : (r0["inMs"] === null ? null : int(r0["inMs"], p + '.inMs', 0, Number.MAX_SAFE_INTEGER, "u64")) })) : rec(v, p)["kind"] === "openFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "openFeed"), ...(r0["since"] === undefined || r0["since"] === null ? {} : { "since": str(r0["since"], p + '.since') }) })) : rec(v, p)["kind"] === "closeFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "closeFeed") })) : rec(v, p)["kind"] === "keepIdentity" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepIdentity"), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }) })) : rec(v, p)["kind"] === "keepTrails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepTrails"), "trails": dict(r0["trails"], p + '.trails', (e1, q1) => list(e1, q1, (e2, q2) => buildTrailEntry(e2, q2))) })) : rec(v, p)["kind"] === "trail" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "trail"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "keepLocale" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepLocale"), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
 function buildClockGrant(v: JsonValue | undefined, p: string): ClockGrant {
   return obj(v, p, ["target", "kinds"], (r0) => ({ "target": str(r0["target"], p + '.target'), "kinds": list(r0["kinds"], p + '.kinds', (e1, q1) => buildClockKind(e1, q1)) }));
 }
 
 function buildClockKind(v: JsonValue | undefined, p: string): ClockKind {
-  return oneOf(v, p, ["read", "arm", "cancel"]);
+  return oneOf(v, p, ["read", "arm", "cancel", "take"]);
 }
 
 function buildConnectFailure(v: JsonValue | undefined, p: string): ConnectFailure {
@@ -2265,6 +2423,10 @@ function buildCredentialKind(v: JsonValue | undefined, p: string): CredentialKin
 
 function buildCredentialStanding(v: JsonValue | undefined, p: string): CredentialStanding {
   return obj(v, p, null, (r0) => ({ "connected": bool(r0["connected"], p + '.connected'), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": (r0["label"] === null ? null : str(r0["label"], p + '.label')) }) }));
+}
+
+function buildCrumb(v: JsonValue | undefined, p: string): Crumb {
+  return obj(v, p, null, (r0) => ({ "href": str(r0["href"], p + '.href'), "label": str(r0["label"], p + '.label') }));
 }
 
 function buildDeliverRefusal(v: JsonValue | undefined, p: string): DeliverRefusal {
@@ -2339,6 +2501,10 @@ function buildEnvelopeListen(v: JsonValue | undefined, p: string): EnvelopeListe
   return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), "payload": any(r0["payload"], p + '.payload') }));
 }
 
+function buildEvalOutcomeWire(v: JsonValue | undefined, p: string): EvalOutcomeWire {
+  return (rec(v, p)["kind"] === "value" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "value"), "value": any(r0["value"], p + '.value') })) : rec(v, p)["kind"] === "error" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "error"), "message": str(r0["message"], p + '.message') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
 function buildEvalStepKind(v: JsonValue | undefined, p: string): EvalStepKind {
   return oneOf(v, p, ["enter", "exit", "iter", "skip"]);
 }
@@ -2347,12 +2513,28 @@ function buildEvalStepWire(v: JsonValue | undefined, p: string): EvalStepWire {
   return obj(v, p, null, (r0) => ({ "kind": buildEvalStepKind(r0["kind"], p + '.kind'), "path": list(r0["path"], p + '.path', (e1, q1) => (typeof e1 === 'number' ? num(e1, q1) : typeof e1 === 'string' ? str(e1, q1) : fail(miss(q1, "a number | a string")))), ...(r0["value"] === undefined || r0["value"] === null ? {} : { "value": any(r0["value"], p + '.value') }), ...(r0["error"] === undefined || r0["error"] === null ? {} : { "error": str(r0["error"], p + '.error') }) }));
 }
 
+function buildEvalTracedWire(v: JsonValue | undefined, p: string): EvalTracedWire {
+  return obj(v, p, null, (r0) => ({ "outcome": buildEvalOutcomeWire(r0["outcome"], p + '.outcome'), "trace": list(r0["trace"], p + '.trace', (e1, q1) => buildEvalStepWire(e1, q1)) }));
+}
+
 function buildEventRequest(v: JsonValue | undefined, p: string): EventRequest {
   return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["targetTrait"] === undefined || r0["targetTrait"] === null ? {} : { "targetTrait": str(r0["targetTrait"], p + '.targetTrait') }), ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["sourceTrait"] === undefined || r0["sourceTrait"] === null ? {} : { "sourceTrait": str(r0["sourceTrait"], p + '.sourceTrait') }), ...(r0["runTick"] === undefined || r0["runTick"] === null ? {} : { "runTick": buildRunTick(r0["runTick"], p + '.runTick') }), ...(r0["traits"] === undefined || r0["traits"] === null ? {} : { "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitFrom(e1, q1)) }), ...(r0["entityByTrait"] === undefined || r0["entityByTrait"] === null ? {} : { "entityByTrait": dict(r0["entityByTrait"], p + '.entityByTrait', (e1, q1) => entityRow(e1, q1)) }), ...(r0["behavior"] === undefined || r0["behavior"] === null ? {} : { "behavior": str(r0["behavior"], p + '.behavior') }), ...(r0["delivery"] === undefined || r0["delivery"] === null ? {} : { "delivery": buildDeliveryRecord(r0["delivery"], p + '.delivery') }), ...(r0["dispatchLog"] === undefined || r0["dispatchLog"] === null ? {} : { "dispatchLog": buildDispatchLog(r0["dispatchLog"], p + '.dispatchLog') }), ...(r0["mount"] === undefined || r0["mount"] === null ? {} : { "mount": list(r0["mount"], p + '.mount', (e1, q1) => buildMountSeed(e1, q1)) }), ...(r0["unmount"] === undefined || r0["unmount"] === null ? {} : { "unmount": list(r0["unmount"], p + '.unmount', (e1, q1) => str(e1, q1)) }), ...(r0["route"] === undefined || r0["route"] === null ? {} : { "route": str(r0["route"], p + '.route') }), ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["residence"] === undefined || r0["residence"] === null ? {} : { "residence": buildLegResidence(r0["residence"], p + '.residence') }), ...(r0["framesSince"] === undefined || r0["framesSince"] === null ? {} : { "framesSince": int(r0["framesSince"], p + '.framesSince', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["framesProtocol"] === undefined || r0["framesProtocol"] === null ? {} : { "framesProtocol": int(r0["framesProtocol"], p + '.framesProtocol', 0, 255, "u8") }), ...(r0["heldPayload"] === undefined || r0["heldPayload"] === null ? {} : { "heldPayload": int(r0["heldPayload"], p + '.heldPayload', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["askedUnder"] === undefined || r0["askedUnder"] === null ? {} : { "askedUnder": int(r0["askedUnder"], p + '.askedUnder', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
 }
 
 function buildEventResponse(v: JsonValue | undefined, p: string): EventResponse {
   return obj(v, p, null, (r0) => ({ "success": r0["success"] === undefined ? false : bool(r0["success"], p + '.success'), "transitioned": r0["transitioned"] === undefined ? false : bool(r0["transitioned"], p + '.transitioned'), "states": r0["states"] === undefined ? {} : dict(r0["states"], p + '.states', (e1, q1) => str(e1, q1)), "emittedEvents": r0["emittedEvents"] === undefined ? [] : list(r0["emittedEvents"], p + '.emittedEvents', (e1, q1) => buildEmittedEvent(e1, q1)), ...(r0["data"] === undefined || r0["data"] === null ? {} : { "data": dict(r0["data"], p + '.data', (e1, q1) => list(e1, q1, (e2, q2) => entityRow(e2, q2))) }), ...(r0["dataRefs"] === undefined || r0["dataRefs"] === null ? {} : { "dataRefs": dict(r0["dataRefs"], p + '.dataRefs', (e1, q1) => buildRowSetRef(e1, q1)) }), ...(r0["frames"] === undefined || r0["frames"] === null ? {} : { "frames": buildFrameDelta(r0["frames"], p + '.frames') }), ...(r0["clientEffectsByTrait"] === undefined || r0["clientEffectsByTrait"] === null ? {} : { "clientEffectsByTrait": list(r0["clientEffectsByTrait"], p + '.clientEffectsByTrait', (e1, q1) => buildClientEffectByTrait(e1, q1)) }), ...(r0["effectResults"] === undefined || r0["effectResults"] === null ? {} : { "effectResults": list(r0["effectResults"], p + '.effectResults', (e1, q1) => buildServerEffectResult(e1, q1)) }), ...(r0["guardFailed"] === undefined || r0["guardFailed"] === null ? {} : { "guardFailed": str(r0["guardFailed"], p + '.guardFailed') }), ...(r0["rejections"] === undefined || r0["rejections"] === null ? {} : { "rejections": list(r0["rejections"], p + '.rejections', (e1, q1) => buildTransitionRejection(e1, q1)) }), ...(r0["cascadeTruncated"] === undefined || r0["cascadeTruncated"] === null ? {} : { "cascadeTruncated": list(r0["cascadeTruncated"], p + '.cascadeTruncated', (e1, q1) => str(e1, q1)) }), ...(r0["transitions"] === undefined || r0["transitions"] === null ? {} : { "transitions": list(r0["transitions"], p + '.transitions', (e1, q1) => buildTransitionHop(e1, q1)) }), ...(r0["error"] === undefined || r0["error"] === null ? {} : { "error": str(r0["error"], p + '.error') }) }));
+}
+
+function buildEventWire(v: JsonValue | undefined, p: string): EventWire {
+  return obj(v, p, null, (r0) => ({ "emitterOrbital": str(r0["emitterOrbital"], p + '.emitterOrbital'), "emitterTrait": str(r0["emitterTrait"], p + '.emitterTrait'), "listenerOrbital": str(r0["listenerOrbital"], p + '.listenerOrbital'), "listenerTrait": str(r0["listenerTrait"], p + '.listenerTrait'), "event": str(r0["event"], p + '.event'), "triggers": r0["triggers"] === undefined ? null : (r0["triggers"] === null ? null : str(r0["triggers"], p + '.triggers')) }));
+}
+
+function buildFailedCause(v: JsonValue | undefined, p: string): FailedCause {
+  return (rec(v, p)["kind"] === "refused" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "refused"), "status": int(r0["status"], p + '.status', 0, 65535, "u16"), "body": str(r0["body"], p + '.body') })) : rec(v, p)["kind"] === "unreachable" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "unreachable"), "message": str(r0["message"], p + '.message') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
+function buildFeedFolded(v: JsonValue | undefined, p: string): FeedFolded {
+  return (rec(v, p)["kind"] === "dispatch" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "dispatch"), "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }) })) : rec(v, p)["kind"] === "peer" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "peer"), "event": str(r0["event"], p + '.event'), "target": buildLiveTarget(r0["target"], p + '.target'), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
 }
 
 function buildFfiGrant(v: JsonValue | undefined, p: string): FfiGrant {
@@ -2419,6 +2601,10 @@ function buildGrantAnchor(v: JsonValue | undefined, p: string): GrantAnchor {
   return (v === "exe" ? lit(v, p, "exe") : v === "exe-dir" ? lit(v, p, "exe-dir") : v === "cwd" ? lit(v, p, "cwd") : (isRecord(v) && typeof v["env"] === 'string') ? obj(v, p, null, (r0) => ({ "env": str(r0["env"], p + '.env') })) : fail(miss(p, "\"exe\" | \"exe-dir\" | \"cwd\" | an object")));
 }
 
+function buildGuardOutcomeWire(v: JsonValue | undefined, p: string): GuardOutcomeWire {
+  return (rec(v, p)["kind"] === "value" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "value"), "value": bool(r0["value"], p + '.value') })) : rec(v, p)["kind"] === "error" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "error"), "message": str(r0["message"], p + '.message') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
 function buildGuardVerdict(v: JsonValue | undefined, p: string): GuardVerdict {
   return oneOf(v, p, ["pass", "fail", "none"]);
 }
@@ -2429,6 +2615,10 @@ function buildGuestReply(v: JsonValue | undefined, p: string): GuestReply {
 
 function buildHeldGpuCompletion(v: JsonValue | undefined, p: string): HeldGpuCompletion {
   return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "traitName": str(r0["traitName"], p + '.traitName'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "event": str(r0["event"], p + '.event'), "heldPayload": int(r0["heldPayload"], p + '.heldPayload', 0, Number.MAX_SAFE_INTEGER, "u64") }));
+}
+
+function buildHistoryStep(v: JsonValue | undefined, p: string): HistoryStep {
+  return oneOf(v, p, ["push", "replace", "back", "keep"]);
 }
 
 function buildHopEffect(v: JsonValue | undefined, p: string): HopEffect {
@@ -2444,7 +2634,11 @@ function buildHopObservation(v: JsonValue | undefined, p: string): HopObservatio
 }
 
 function buildHostAskCompletion(v: JsonValue | undefined, p: string): HostAskCompletion {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }), ...(r0["reply"] === undefined || r0["reply"] === null ? {} : { "reply": str(r0["reply"], p + '.reply') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["cancelled"] === undefined || r0["cancelled"] === null ? {} : { "cancelled": str(r0["cancelled"], p + '.cancelled') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }), ...(r0["reply"] === undefined || r0["reply"] === null ? {} : { "reply": str(r0["reply"], p + '.reply') }) }));
+}
+
+function buildHostAskRouteWire(v: JsonValue | undefined, p: string): HostAskRouteWire {
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "event": str(r0["event"], p + '.event'), "payload": rec(r0["payload"], p + '.payload') }));
 }
 
 function buildHostDispatch(v: JsonValue | undefined, p: string): HostDispatch {
@@ -2479,6 +2673,26 @@ function buildKernelKind(v: JsonValue | undefined, p: string): KernelKind {
   return oneOf(v, p, ["call", "reorder", "read", "spawn", "declared", "program", "step"]);
 }
 
+function buildKvActionWire(v: JsonValue | undefined, p: string): KvActionWire {
+  return (rec(v, p)["kind"] === "get" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "get"), "key": str(r0["key"], p + '.key') })) : rec(v, p)["kind"] === "put" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "put"), "key": str(r0["key"], p + '.key'), "value": any(r0["value"], p + '.value') })) : rec(v, p)["kind"] === "delete" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "delete"), "key": str(r0["key"], p + '.key') })) : rec(v, p)["kind"] === "scan" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "scan"), "prefix": str(r0["prefix"], p + '.prefix'), "limit": r0["limit"] === undefined ? null : (r0["limit"] === null ? null : int(r0["limit"], p + '.limit', 0, Number.MAX_SAFE_INTEGER, "usize")) })) : rec(v, p)["kind"] === "batch" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "batch"), "ops": list(r0["ops"], p + '.ops', (e1, q1) => buildKvBatchOpWire(e1, q1)) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
+function buildKvBatchOpWire(v: JsonValue | undefined, p: string): KvBatchOpWire {
+  return (rec(v, p)["kind"] === "put" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "put"), "key": str(r0["key"], p + '.key'), "value": any(r0["value"], p + '.value') })) : rec(v, p)["kind"] === "delete" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "delete"), "key": str(r0["key"], p + '.key') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
+function buildKvCheckWire(v: JsonValue | undefined, p: string): KvCheckWire {
+  return ((isRecord(v) && checkKvCheckedWire(v["ok"])) ? obj(v, p, null, (r0) => ({ "ok": buildKvCheckedWire(r0["ok"], p + '.ok') })) : (isRecord(v) && checkOsError(v["error"])) ? obj(v, p, null, (r0) => ({ "error": buildOsError(r0["error"], p + '.error') })) : fail(miss(p, "an object | an object")));
+}
+
+function buildKvCheckedWire(v: JsonValue | undefined, p: string): KvCheckedWire {
+  return obj(v, p, null, (r0) => ({ "store": str(r0["store"], p + '.store'), "mode": buildKvMode(r0["mode"], p + '.mode'), "action": buildKvActionWire(r0["action"], p + '.action') }));
+}
+
+function buildKvEntryWire(v: JsonValue | undefined, p: string): KvEntryWire {
+  return obj(v, p, null, (r0) => ({ "key": str(r0["key"], p + '.key'), "value": any(r0["value"], p + '.value') }));
+}
+
 function buildKvMode(v: JsonValue | undefined, p: string): KvMode {
   return oneOf(v, p, ["read", "write"]);
 }
@@ -2501,6 +2715,14 @@ function buildLiveBroadcastItem(v: JsonValue | undefined, p: string): LiveBroadc
 
 function buildLiveTarget(v: JsonValue | undefined, p: string): LiveTarget {
   return oneOf(v, p, ["peers", "origin"]);
+}
+
+function buildLoloToken(v: JsonValue | undefined, p: string): LoloToken {
+  return obj(v, p, null, (r0) => ({ "kind": buildLoloTokenKind(r0["kind"], p + '.kind'), "start": int(r0["start"], p + '.start', 0, Number.MAX_SAFE_INTEGER, "usize"), "end": int(r0["end"], p + '.end', 0, Number.MAX_SAFE_INTEGER, "usize"), "text": str(r0["text"], p + '.text'), "textStart": int(r0["textStart"], p + '.textStart', 0, Number.MAX_SAFE_INTEGER, "usize") }));
+}
+
+function buildLoloTokenKind(v: JsonValue | undefined, p: string): LoloTokenKind {
+  return oneOf(v, p, ["comment", "string", "number", "identifier", "literal", "sigil", "payload-sigil", "punct"]);
 }
 
 function buildMemGrant(v: JsonValue | undefined, p: string): MemGrant {
@@ -2533,6 +2755,10 @@ function buildMountSeed(v: JsonValue | undefined, p: string): MountSeed {
 
 function buildMountWire(v: JsonValue | undefined, p: string): MountWire {
   return obj(v, p, null, (r0) => ({ "announced": r0["announced"] === undefined ? null : (r0["announced"] === null ? null : buildDispatchWire(r0["announced"], p + '.announced')), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildDispatchWire(e1, q1)), "legs": list(r0["legs"], p + '.legs', (e1, q1) => buildMountLegWire(e1, q1)), "statefulLegs": list(r0["statefulLegs"], p + '.statefulLegs', (e1, q1) => buildMountLegWire(e1, q1)), "hops": list(r0["hops"], p + '.hops', (e1, q1) => buildRoutedLeg(e1, q1)), "failed": r0["failed"] === undefined ? null : (r0["failed"] === null ? null : buildMountFailure(r0["failed"], p + '.failed')) }));
+}
+
+function buildMountedSeed(v: JsonValue | undefined, p: string): MountedSeed {
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "mode": buildDispatchMode(r0["mode"], p + '.mode'), "response": buildEventResponse(r0["response"], p + '.response') }));
 }
 
 function buildNavigateOptions(v: JsonValue | undefined, p: string): NavigateOptions {
@@ -2585,6 +2811,18 @@ function buildOsGrantsReport(v: JsonValue | undefined, p: string): OsGrantsRepor
 
 function buildOsOp(v: JsonValue | undefined, p: string): OsOp {
   return oneOf(v, p, ["os/read-file", "os/write-file", "os/append-file", "os/open", "os/close", "os/read", "os/write", "os/seek", "os/truncate", "os/fsync", "os/copy", "os/rename", "os/remove", "os/link", "os/symlink", "os/readlink", "os/watch-files", "os/mkdir", "os/rmdir", "os/list-dir", "os/glob", "os/mktemp", "os/realpath", "os/cwd", "os/chdir", "os/stat", "os/lstat", "os/access", "os/exists", "os/chmod", "os/chown", "os/utimes", "os/spawn", "os/wait", "os/kill", "os/pid", "os/ppid", "os/current-exe", "os/watch-process", "os/watch-signal", "os/getenv", "os/setenv", "os/unsetenv", "os/environ", "os/watch-env", "os/stdin-read", "os/stdout-write", "os/stderr-write", "os/isatty", "os/tty-size", "os/tcp-connect", "os/tcp-listen", "os/tls-upgrade", "os/send", "os/recv", "os/udp-bind", "os/sendto", "os/recvfrom", "os/dns-resolve", "os/shutdown", "os/watch-port", "os/fetch", "os/clock-monotonic", "os/uid", "os/gid", "os/username", "os/group-of", "os/watch-cron", "os/cpu-usage", "os/memory-info", "os/process-list", "os/uptime", "os/load-avg", "os/hostname", "os/uname", "os/disk-usage", "os/mounts", "os/disk-io", "os/network-interfaces", "os/network-stats", "os/network-connected", "os/default-gateway", "os/battery-status", "os/ac-power", "os/thermal-zones", "os/notify", "os/speak", "os/brightness-get", "os/brightness-set", "os/volume-get", "os/volume-set", "os/volume-mute", "os/suspend", "os/hibernate", "os/mmio-read", "os/mmio-write", "os/irq-wait", "os/irq-ack", "kv/get", "kv/put", "kv/delete", "kv/scan", "kv/batch", "mem/submit", "audio/decode", "kernel/submit", "proc/submit", "sched/submit", "clock/submit", "ffi/call", "gpu/device-open", "gpu/device-close", "gpu/buffer-create", "gpu/texture-create", "gpu/sampler-create", "gpu/query-create", "gpu/shader-create", "gpu/pipeline-create", "gpu/bind-group-create", "gpu/submit", "gpu/release"]);
+}
+
+function buildPageAccessVerdict(v: JsonValue | undefined, p: string): PageAccessVerdict {
+  return (rec(v, p)["verdict"] === "admitted" ? obj(v, p, null, (r0) => ({ "verdict": lit(r0["verdict"], p + '.verdict', "admitted"), ...(r0["viewer"] === undefined || r0["viewer"] === null ? {} : { "viewer": str(r0["viewer"], p + '.viewer') }) })) : rec(v, p)["verdict"] === "denied" ? obj(v, p, null, (r0) => ({ "verdict": lit(r0["verdict"], p + '.verdict', "denied"), ...(r0["signIn"] === undefined || r0["signIn"] === null ? {} : { "signIn": str(r0["signIn"], p + '.signIn') }), "returnTo": str(r0["returnTo"], p + '.returnTo') })) : rec(v, p)["verdict"] === "pending" ? obj(v, p, null, (r0) => ({ "verdict": lit(r0["verdict"], p + '.verdict', "pending") })) : fail(unknownTag(p, "verdict", rec(v, p)["verdict"])));
+}
+
+function buildPageAncestor(v: JsonValue | undefined, p: string): PageAncestor {
+  return obj(v, p, null, (r0) => ({ "path": str(r0["path"], p + '.path'), "page": str(r0["page"], p + '.page'), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }) }));
+}
+
+function buildPageCircuit(v: JsonValue | undefined, p: string): PageCircuit {
+  return obj(v, p, null, (r0) => ({ ...(r0["route"] === undefined || r0["route"] === null ? {} : { "route": str(r0["route"], p + '.route') }), ...(r0["page"] === undefined || r0["page"] === null ? {} : { "page": str(r0["page"], p + '.page') }), ...(r0["pattern"] === undefined || r0["pattern"] === null ? {} : { "pattern": str(r0["pattern"], p + '.pattern') }), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "notFound": bool(r0["notFound"], p + '.notFound'), "mounts": list(r0["mounts"], p + '.mounts', (e1, q1) => buildMountSeed(e1, q1)), "embedded": list(r0["embedded"], p + '.embedded', (e1, q1) => str(e1, q1)), "embeddedBy": list(r0["embeddedBy"], p + '.embeddedBy', (e1, q1) => str(e1, q1)), "orbitalByTrait": dict(r0["orbitalByTrait"], p + '.orbitalByTrait', (e1, q1) => str(e1, q1)), "linkedEntityByTrait": dict(r0["linkedEntityByTrait"], p + '.linkedEntityByTrait', (e1, q1) => str(e1, q1)), "traits": list(r0["traits"], p + '.traits', (e1, q1) => str(e1, q1)), "entities": list(r0["entities"], p + '.entities', (e1, q1) => str(e1, q1)), "ancestors": list(r0["ancestors"], p + '.ancestors', (e1, q1) => buildPageAncestor(e1, q1)), "access": buildPageAccessVerdict(r0["access"], p + '.access') }));
 }
 
 function buildPageFactFieldWire(v: JsonValue | undefined, p: string): PageFactFieldWire {
@@ -2863,6 +3101,26 @@ function buildSubstrateFailureWire(v: JsonValue | undefined, p: string): Substra
   return obj(v, p, null, (r0) => ({ "message": str(r0["message"], p + '.message'), "errors": list(r0["errors"], p + '.errors', (e1, q1) => any(e1, q1)) }));
 }
 
+function buildSurfaceEmit(v: JsonValue | undefined, p: string): SurfaceEmit {
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": str(r0["eventId"], p + '.eventId') }) }));
+}
+
+function buildSurfaceListen(v: JsonValue | undefined, p: string): SurfaceListen {
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["source"] === undefined || r0["source"] === null ? {} : { "source": buildSurfaceListenSource(r0["source"], p + '.source') }) }));
+}
+
+function buildSurfaceListenSource(v: JsonValue | undefined, p: string): SurfaceListenSource {
+  return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "trait": str(r0["trait"], p + '.trait') }));
+}
+
+function buildSurfaceTick(v: JsonValue | undefined, p: string): SurfaceTick {
+  return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "whileVisible": bool(r0["whileVisible"], p + '.whileVisible'), "runsInBackground": bool(r0["runsInBackground"], p + '.runsInBackground') }));
+}
+
+function buildSurfaceTransition(v: JsonValue | undefined, p: string): SurfaceTransition {
+  return obj(v, p, null, (r0) => ({ "from": str(r0["from"], p + '.from'), "to": str(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), ...(r0["guard"] === undefined || r0["guard"] === null ? {} : { "guard": any(r0["guard"], p + '.guard') }), ...(r0["awaitRender"] === undefined || r0["awaitRender"] === null ? {} : { "awaitRender": any(r0["awaitRender"], p + '.awaitRender') }) }));
+}
+
 function buildSysKind(v: JsonValue | undefined, p: string): SysKind {
   return oneOf(v, p, ["cpu", "memory", "disk", "network", "power-state", "identity", "processes", "self-signal", "process-signal"]);
 }
@@ -2911,12 +3169,20 @@ function buildTokenParam(v: JsonValue | undefined, p: string): TokenParam {
   return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "value": str(r0["value"], p + '.value') }));
 }
 
+function buildTrailEntry(v: JsonValue | undefined, p: string): TrailEntry {
+  return obj(v, p, null, (r0) => ({ "href": str(r0["href"], p + '.href'), "page": str(r0["page"], p + '.page'), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }), ...(r0["pageLabel"] === undefined || r0["pageLabel"] === null ? {} : { "pageLabel": str(r0["pageLabel"], p + '.pageLabel') }) }));
+}
+
 function buildTraitFrom(v: JsonValue | undefined, p: string): TraitFrom {
   return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }) }));
 }
 
 function buildTraitRef(v: JsonValue | undefined, p: string): TraitRef {
   return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "resolved": bool(r0["resolved"], p + '.resolved'), "overlayOnly": bool(r0["overlayOnly"], p + '.overlayOnly') }));
+}
+
+function buildTraitSurface(v: JsonValue | undefined, p: string): TraitSurface {
+  return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "orbital": str(r0["orbital"], p + '.orbital'), ...(r0["orbitalId"] === undefined || r0["orbitalId"] === null ? {} : { "orbitalId": str(r0["orbitalId"], p + '.orbitalId') }), ...(r0["traitId"] === undefined || r0["traitId"] === null ? {} : { "traitId": str(r0["traitId"], p + '.traitId') }), ...(r0["entity"] === undefined || r0["entity"] === null ? {} : { "entity": str(r0["entity"], p + '.entity') }), "shared": bool(r0["shared"], p + '.shared'), "browser": bool(r0["browser"], p + '.browser'), "frameKey": str(r0["frameKey"], p + '.frameKey'), "ticks": list(r0["ticks"], p + '.ticks', (e1, q1) => buildSurfaceTick(e1, q1)), "states": list(r0["states"], p + '.states', (e1, q1) => str(e1, q1)), ...(r0["initial"] === undefined || r0["initial"] === null ? {} : { "initial": str(r0["initial"], p + '.initial') }), "events": list(r0["events"], p + '.events', (e1, q1) => str(e1, q1)), "emits": list(r0["emits"], p + '.emits', (e1, q1) => buildSurfaceEmit(e1, q1)), "listens": list(r0["listens"], p + '.listens', (e1, q1) => buildSurfaceListen(e1, q1)), "transitions": list(r0["transitions"], p + '.transitions', (e1, q1) => buildSurfaceTransition(e1, q1)), "paintsGuestViews": bool(r0["paintsGuestViews"], p + '.paintsGuestViews') }));
 }
 
 function buildTransitionHop(v: JsonValue | undefined, p: string): TransitionHop {
@@ -2957,6 +3223,26 @@ export function decodeAppliedWire(value: JsonValue): AppliedWire {
   return buildAppliedWire(value, 'AppliedWire');
 }
 
+/** The check of a kernel `ClientOut` at the host boundary: every field, and every wire type nested in it. */
+export function isClientOut(value: JsonValue): value is JsonValue & ClientOut {
+  return checkClientOut(value);
+}
+
+/** The `ClientOut` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeClientOut(value: JsonValue): ClientOut {
+  return buildClientOut(value, 'ClientOut');
+}
+
+/** The check of a kernel `DispatchMode` at the host boundary: every field, and every wire type nested in it. */
+export function isDispatchMode(value: JsonValue): value is JsonValue & DispatchMode {
+  return checkDispatchMode(value);
+}
+
+/** The `DispatchMode` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeDispatchMode(value: JsonValue): DispatchMode {
+  return buildDispatchMode(value, 'DispatchMode');
+}
+
 /** The check of a kernel `DispatchWire` at the host boundary: every field, and every wire type nested in it. */
 export function isDispatchWire(value: JsonValue): value is JsonValue & DispatchWire {
   return checkDispatchWire(value);
@@ -2975,6 +3261,26 @@ export function isEntered(value: JsonValue): value is JsonValue & Entered {
 /** The `Entered` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeEntered(value: JsonValue): Entered {
   return buildEntered(value, 'Entered');
+}
+
+/** The check of a kernel `EvalOutcomeWire` at the host boundary: every field, and every wire type nested in it. */
+export function isEvalOutcomeWire(value: JsonValue): value is JsonValue & EvalOutcomeWire {
+  return checkEvalOutcomeWire(value);
+}
+
+/** The `EvalOutcomeWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeEvalOutcomeWire(value: JsonValue): EvalOutcomeWire {
+  return buildEvalOutcomeWire(value, 'EvalOutcomeWire');
+}
+
+/** The check of a kernel `EvalTracedWire` at the host boundary: every field, and every wire type nested in it. */
+export function isEvalTracedWire(value: JsonValue): value is JsonValue & EvalTracedWire {
+  return checkEvalTracedWire(value);
+}
+
+/** The `EvalTracedWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeEvalTracedWire(value: JsonValue): EvalTracedWire {
+  return buildEvalTracedWire(value, 'EvalTracedWire');
 }
 
 /** The check of a kernel `EventRequest` at the host boundary: every field, and every wire type nested in it. */
@@ -2997,6 +3303,16 @@ export function decodeEventResponse(value: JsonValue): EventResponse {
   return buildEventResponse(value, 'EventResponse');
 }
 
+/** The check of a kernel `EventWire` at the host boundary: every field, and every wire type nested in it. */
+export function isEventWire(value: JsonValue): value is JsonValue & EventWire {
+  return checkEventWire(value);
+}
+
+/** The `EventWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeEventWire(value: JsonValue): EventWire {
+  return buildEventWire(value, 'EventWire');
+}
+
 /** The check of a kernel `FiredTick` at the host boundary: every field, and every wire type nested in it. */
 export function isFiredTick(value: JsonValue): value is JsonValue & FiredTick {
   return checkFiredTick(value);
@@ -3005,6 +3321,16 @@ export function isFiredTick(value: JsonValue): value is JsonValue & FiredTick {
 /** The `FiredTick` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeFiredTick(value: JsonValue): FiredTick {
   return buildFiredTick(value, 'FiredTick');
+}
+
+/** The check of a kernel `FrameDelta` at the host boundary: every field, and every wire type nested in it. */
+export function isFrameDelta(value: JsonValue): value is JsonValue & FrameDelta {
+  return checkFrameDelta(value);
+}
+
+/** The `FrameDelta` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeFrameDelta(value: JsonValue): FrameDelta {
+  return buildFrameDelta(value, 'FrameDelta');
 }
 
 /** The check of a kernel `FrameWire` at the host boundary: every field, and every wire type nested in it. */
@@ -3017,6 +3343,16 @@ export function decodeFrameWire(value: JsonValue): FrameWire {
   return buildFrameWire(value, 'FrameWire');
 }
 
+/** The check of a kernel `GuardOutcomeWire` at the host boundary: every field, and every wire type nested in it. */
+export function isGuardOutcomeWire(value: JsonValue): value is JsonValue & GuardOutcomeWire {
+  return checkGuardOutcomeWire(value);
+}
+
+/** The `GuardOutcomeWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeGuardOutcomeWire(value: JsonValue): GuardOutcomeWire {
+  return buildGuardOutcomeWire(value, 'GuardOutcomeWire');
+}
+
 /** The check of a kernel `HeldGpuCompletion` at the host boundary: every field, and every wire type nested in it. */
 export function isHeldGpuCompletion(value: JsonValue): value is JsonValue & HeldGpuCompletion {
   return checkHeldGpuCompletion(value);
@@ -3025,6 +3361,16 @@ export function isHeldGpuCompletion(value: JsonValue): value is JsonValue & Held
 /** The `HeldGpuCompletion` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeHeldGpuCompletion(value: JsonValue): HeldGpuCompletion {
   return buildHeldGpuCompletion(value, 'HeldGpuCompletion');
+}
+
+/** The check of a kernel `HostAskRouteWire` at the host boundary: every field, and every wire type nested in it. */
+export function isHostAskRouteWire(value: JsonValue): value is JsonValue & HostAskRouteWire {
+  return checkHostAskRouteWire(value);
+}
+
+/** The `HostAskRouteWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeHostAskRouteWire(value: JsonValue): HostAskRouteWire {
+  return buildHostAskRouteWire(value, 'HostAskRouteWire');
 }
 
 /** The check of a kernel `IoAnswerWire` at the host boundary: every field, and every wire type nested in it. */
@@ -3057,6 +3403,26 @@ export function decodeIoRequestWire(value: JsonValue): IoRequestWire {
   return buildIoRequestWire(value, 'IoRequestWire');
 }
 
+/** The check of a kernel `KvCheckWire` at the host boundary: every field, and every wire type nested in it. */
+export function isKvCheckWire(value: JsonValue): value is JsonValue & KvCheckWire {
+  return checkKvCheckWire(value);
+}
+
+/** The `KvCheckWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeKvCheckWire(value: JsonValue): KvCheckWire {
+  return buildKvCheckWire(value, 'KvCheckWire');
+}
+
+/** The check of a kernel `KvEntryWire` at the host boundary: every field, and every wire type nested in it. */
+export function isKvEntryWire(value: JsonValue): value is JsonValue & KvEntryWire {
+  return checkKvEntryWire(value);
+}
+
+/** The `KvEntryWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeKvEntryWire(value: JsonValue): KvEntryWire {
+  return buildKvEntryWire(value, 'KvEntryWire');
+}
+
 /** The check of a kernel `LiveBroadcastItem` at the host boundary: every field, and every wire type nested in it. */
 export function isLiveBroadcastItem(value: JsonValue): value is JsonValue & LiveBroadcastItem {
   return checkLiveBroadcastItem(value);
@@ -3065,6 +3431,26 @@ export function isLiveBroadcastItem(value: JsonValue): value is JsonValue & Live
 /** The `LiveBroadcastItem` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeLiveBroadcastItem(value: JsonValue): LiveBroadcastItem {
   return buildLiveBroadcastItem(value, 'LiveBroadcastItem');
+}
+
+/** The check of a kernel `LoloToken` at the host boundary: every field, and every wire type nested in it. */
+export function isLoloToken(value: JsonValue): value is JsonValue & LoloToken {
+  return checkLoloToken(value);
+}
+
+/** The `LoloToken` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeLoloToken(value: JsonValue): LoloToken {
+  return buildLoloToken(value, 'LoloToken');
+}
+
+/** The check of a kernel `MountSeed` at the host boundary: every field, and every wire type nested in it. */
+export function isMountSeed(value: JsonValue): value is JsonValue & MountSeed {
+  return checkMountSeed(value);
+}
+
+/** The `MountSeed` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeMountSeed(value: JsonValue): MountSeed {
+  return buildMountSeed(value, 'MountSeed');
 }
 
 /** The check of a kernel `MountWire` at the host boundary: every field, and every wire type nested in it. */
@@ -3095,6 +3481,16 @@ export function isOsGrantsReport(value: JsonValue): value is JsonValue & OsGrant
 /** The `OsGrantsReport` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeOsGrantsReport(value: JsonValue): OsGrantsReport {
   return buildOsGrantsReport(value, 'OsGrantsReport');
+}
+
+/** The check of a kernel `PageCircuit` at the host boundary: every field, and every wire type nested in it. */
+export function isPageCircuit(value: JsonValue): value is JsonValue & PageCircuit {
+  return checkPageCircuit(value);
+}
+
+/** The `PageCircuit` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodePageCircuit(value: JsonValue): PageCircuit {
+  return buildPageCircuit(value, 'PageCircuit');
 }
 
 /** The check of a kernel `PlayedStep` at the host boundary: every field, and every wire type nested in it. */
@@ -3175,6 +3571,16 @@ export function isStepReport(value: JsonValue): value is JsonValue & StepReport 
 /** The `StepReport` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeStepReport(value: JsonValue): StepReport {
   return buildStepReport(value, 'StepReport');
+}
+
+/** The check of a kernel `TraitSurface` at the host boundary: every field, and every wire type nested in it. */
+export function isTraitSurface(value: JsonValue): value is JsonValue & TraitSurface {
+  return checkTraitSurface(value);
+}
+
+/** The `TraitSurface` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeTraitSurface(value: JsonValue): TraitSurface {
+  return buildTraitSurface(value, 'TraitSurface');
 }
 
 /** The check of a kernel `ValidationJsonOutput` at the host boundary: every field, and every wire type nested in it. */

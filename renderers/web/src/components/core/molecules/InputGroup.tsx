@@ -8,7 +8,7 @@
 import React from "react";
 import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import type { LucideIcon } from "lucide-react";
-import { Input, InputProps } from '../../../core';
+import { Input, type InputProps } from '../../../core';
 import { Icon } from '../../../core';
 import { Typography } from '../../../core';
 import { cn } from '../../../core';

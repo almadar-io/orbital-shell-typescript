@@ -11,7 +11,7 @@ import {
   decodeResolveProgressWire,
   decodeServerProgressWire,
 } from '@almadar/core/kernel-wire';
-import type { EventRequest, EventResponse, JsonValue } from '@almadar/core';
+import type { EventRequest, EventResponse, JsonObject, JsonValue } from '@almadar/core';
 import type { DeferredCallOutcome } from './host.js';
 import type { FiredByOrbital, IoAnswerWire, NextWire, ResolveProgressWire, ServerProgressWire } from './wire.js';
 import type { HeldGpuCompletion, LiveBroadcastItem } from '@almadar/core/kernel-wire';
@@ -62,6 +62,16 @@ export interface KernelWake {
   nextWakeInMs: number | undefined;
 }
 
+function decodeWakeTail(value: JsonObject, what: string): Pick<KernelWake, 'relayed' | 'completions' | 'nextWakeInMs'> {
+  const relayed = value['relayed'];
+  if (!Array.isArray(relayed)) throw new Error(`${what}.relayed: the kernel answered a non-list`);
+  const completions = value['completions'];
+  if (!Array.isArray(completions)) throw new Error(`${what}.completions: the kernel answered a non-list`);
+  const next = value['nextWakeInMs'];
+  if (next !== null && typeof next !== 'number') throw new Error(`${what}.nextWakeInMs: the kernel answered a non-number`);
+  return { relayed: relayed.map(decodeLiveBroadcastItem), completions: completions.map((item) => decodeOrbitalRequest(item, `${what}.completions`)), nextWakeInMs: next ?? undefined };
+}
+
 export function decodeWake(json: string): KernelWake {
   const value: JsonValue = JSON.parse(json);
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('wake: the kernel answered a non-object');
@@ -72,13 +82,7 @@ export function decodeWake(json: string): KernelWake {
     if (!Array.isArray(fired)) throw new Error(`wake.ticks: the kernel answered a non-list for orbital ${orbital}`);
     byOrbital[orbital] = fired.map(decodeFiredTick);
   }
-  const relayed = value['relayed'];
-  if (!Array.isArray(relayed)) throw new Error('wake.relayed: the kernel answered a non-list');
-  const completions = value['completions'];
-  if (!Array.isArray(completions)) throw new Error('wake.completions: the kernel answered a non-list');
-  const next = value['nextWakeInMs'];
-  if (next !== null && typeof next !== 'number') throw new Error('wake.nextWakeInMs: the kernel answered a non-number');
-  return { ticks: byOrbital, relayed: relayed.map(decodeLiveBroadcastItem), completions: completions.map((item) => decodeOrbitalRequest(item, 'wake.completions')), nextWakeInMs: next ?? undefined };
+  return { ticks: byOrbital, ...decodeWakeTail(value, 'wake') };
 }
 
 /** One drive of the kernel's clock (`EmbeddedServer::drive_due`): what the host evaluates, and when to wake next. */
@@ -99,13 +103,7 @@ export function decodeDriveDue(json: string): KernelDrive {
     if (!Array.isArray(list)) throw new Error(`driveDue.requests: the kernel answered a non-list for orbital ${orbital}`);
     byOrbital[orbital] = list.map((item) => decodeEventRequest(item));
   }
-  const relayed = value['relayed'];
-  if (!Array.isArray(relayed)) throw new Error('driveDue.relayed: the kernel answered a non-list');
-  const completions = value['completions'];
-  if (!Array.isArray(completions)) throw new Error('driveDue.completions: the kernel answered a non-list');
-  const next = value['nextWakeInMs'];
-  if (next !== null && typeof next !== 'number') throw new Error('driveDue.nextWakeInMs: the kernel answered a non-number');
-  return { requests: byOrbital, relayed: relayed.map(decodeLiveBroadcastItem), completions: completions.map((item) => decodeOrbitalRequest(item, 'driveDue.completions')), nextWakeInMs: next ?? undefined };
+  return { requests: byOrbital, ...decodeWakeTail(value, 'driveDue') };
 }
 
 /** One `[background]` tick waiting on the state its trait is in. */
