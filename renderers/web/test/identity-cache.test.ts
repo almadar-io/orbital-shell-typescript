@@ -39,4 +39,9 @@ describe('identity cache', () => {
     await store.answer('kv/put', ['identity', 'last', 7]);
     await expect(readKept(store, port())).rejects.toThrow('kv: last holds no readable text');
   });
+
+  it('edge: a store that cannot be read says why, never that nothing was kept', async () => {
+    const broken: KvHostPort = { answer: async () => ({ error: { kind: 'unsupported', message: 'no IndexedDB' } }), close: () => undefined };
+    await expect(readKept(broken, broken)).rejects.toThrow('no IndexedDB');
+  });
 });

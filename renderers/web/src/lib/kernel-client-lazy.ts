@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { KernelClient, KernelClientOptions } from './kernel-client';
+import type { KernelClient, KernelClientOptions, Opened } from './kernel-client';
 
 type KernelClientModule = typeof import('./kernel-client');
 
@@ -48,8 +48,9 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     traitSurface: (traitName) => loaded?.traitSurface(traitName),
     traceStream: (traits, onItem, options) => hold((c) => c.traceStream(traits, onItem, options)),
     open: (message) => {
-      const inner = client.then((c) => c.open(message));
-      return { page: inner.then((opened) => opened.page), external: inner.then((opened) => opened.external), attach: (sink) => { void inner.then((opened) => opened.attach(sink)); }, release: () => { void inner.then((opened) => opened.release()); } };
+      let made: Opened | undefined;
+      const inner = client.then((c) => (made = c.open(message)));
+      return { page: inner.then((opened) => opened.page), external: inner.then((opened) => opened.external), failure: () => made?.failure(), attach: (sink) => { void inner.then((opened) => opened.attach(sink)); }, release: () => { void inner.then((opened) => opened.release()); } };
     },
     mountOpened: (opened, hooks) => client.then((c) => c.mountOpened(opened, hooks)),
     onOpened: (listener) => hold((c) => c.onOpened(listener)),

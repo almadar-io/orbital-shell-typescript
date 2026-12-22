@@ -36,4 +36,9 @@ describe('locale cache (G-CROSS-941)', () => {
     const broken: KvHostPort = { answer: async () => ({ error: { kind: 'unsupported', message: 'no IndexedDB' } }), close: () => undefined };
     await expect(readKept(port(), broken)).rejects.toThrow('kv: locale could not be read');
   });
+
+  it('edge: a store that cannot be read says why, never that nothing was kept', async () => {
+    const broken: KvHostPort = { answer: async () => ({ error: { kind: 'unsupported', message: 'no IndexedDB' } }), close: () => undefined };
+    await expect(readKept(broken, broken)).rejects.toThrow('no IndexedDB');
+  });
 });

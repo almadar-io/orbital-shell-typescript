@@ -19,6 +19,8 @@ export interface BrowserAuth {
   signInWithEmail(email: string, password: string): Promise<SignedInUser>;
   signUpWithEmail(email: string, password: string, displayName?: string): Promise<SignedInUser>;
   signInWithGoogle(): Promise<SignedInUser>;
+  /** Signs in as a development persona; an issuer with personas off refuses. */
+  signInAsPersona(id: string): Promise<SignedInUser>;
   /** A Google sign-in on a separate session, read once for its ID token: the page's own viewer never changes. */
   googleCredential(): Promise<{ user: SignedInUser; idToken: string }>;
   /**

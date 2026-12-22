@@ -38,6 +38,8 @@ export interface PortNavigationOptions {
 export interface PortNavigation {
   /** The page shown, with the navigation whose mount it paints; null until the first page opens. */
   shown: { page: PageOut; opened: Opened } | null;
+  /** Why the last page asked for did not open, as the kernel said it; absent once a page opens. */
+  failure: string | undefined;
   /** The open page's trail, root first. */
   trail: readonly Crumb[];
   /** Hand each page's kernel client here (`useTraitStateMachine`'s `onClient`). */
@@ -53,6 +55,7 @@ export interface PortNavigation {
 export function usePortNavigation(options: PortNavigationOptions): PortNavigation {
   const { program, path, credential, viewerId } = options;
   const [shown, setShown] = useState<{ page: PageOut; opened: Opened } | null>(null);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
   const [trail, setTrail] = useState<readonly Crumb[]>([]);
   const [client, setClient] = useState<KernelClient | null>(null);
   const clientRef = useRef<KernelClient | null>(null);
@@ -69,6 +72,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
     setStartedFor(program);
     setClient(null);
     setShown(null);
+    setFailure(undefined);
     setTrail([]);
     startedOn.current = null;
   }
@@ -81,7 +85,15 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
     void opened.page.then((page) => {
       log.debug('follow:page', { path: page?.path ?? null, page: page?.page ?? null });
       if (page === undefined || page.hostSignIn || page.page === undefined) opened.release();
-      if (page === undefined) return;
+      if (page === undefined) {
+        const reason = opened.failure();
+        if (reason !== undefined) {
+          log.error('page-open-failed', { error: reason });
+          setFailure(reason);
+        }
+        return;
+      }
+      setFailure(undefined);
       if (page.hostSignIn) {
         const returnTo = page.params.returnTo;
         // The host's address follows to here: it is told once, not posted back as a new location.
@@ -149,5 +161,5 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   const navItems = useCallback((items: readonly Crumb[]) => clientRef.current?.navItems(items), []);
   const prefetch = useCallback((to: string) => clientRef.current?.prefetch(to), []);
 
-  return { shown, trail, onClient, navigate, navigateBack, navLabel, navItems, prefetch };
+  return { shown, failure, trail, onClient, navigate, navigateBack, navLabel, navItems, prefetch };
 }

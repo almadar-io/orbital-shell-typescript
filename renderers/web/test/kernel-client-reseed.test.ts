@@ -12,21 +12,22 @@ const trait: TraitDefinition = {
 };
 
 function heldKernel() {
-  let late = false;
+  const waiting: number[] = [];
+  let posted = 0;
   let release = false;
   const kernel: KernelInstance = {
     keepScenes: () => undefined,
     openedDigest: () => "",
     post: (message) => {
-      if (message.includes('"dispatch"')) late = true;
-      return 1;
+      posted += 1;
+      if (message.includes('"dispatch"')) waiting.push(posted);
+      return posted;
     },
     run: () => undefined,
     dispatchStages: () => undefined,
     take: () => {
-      if (!late || !release) return '[]';
-      late = false;
-      return JSON.stringify([{ kind: 'done', input: 1, responses: [{ success: true, transitioned: true, states: { Catalog: 'open' }, emittedEvents: [] }], rejections: [] }]);
+      if (!release) return '[]';
+      return JSON.stringify(waiting.splice(0).map((input) => ({ kind: 'done', input, responses: [{ success: true, transitioned: true, states: { Catalog: 'open' }, emittedEvents: [] }], rejections: [] })));
     },
     answerFramed: () => 1,
     installGpu: () => undefined,
@@ -78,6 +79,7 @@ describe('two clients over one kernel with an answer in flight across the swap',
     const inFlight = oldClient.dispatch({ event: 'OPEN', targetTrait: 'Catalog' }, { onLocal: () => undefined, onServer: () => undefined });
     await Promise.resolve();
     const newClient = createKernelClient(options(newStore));
+    await newClient.routeMounts('/');
     const retiredAt = oldStore.getVersion();
     const successor = newClient.dispatch({ event: 'OPEN', targetTrait: 'Catalog' }, { onLocal: () => undefined, onServer: () => undefined });
     release();

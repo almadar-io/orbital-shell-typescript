@@ -330,6 +330,9 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
     async signUpWithEmail(email, password, displayName) {
       return adopt(await sessionAnswer('/v1/password/sign-up', { app: config.app, email, password, ...(displayName !== undefined ? { name: displayName } : {}) }));
     },
+    async signInAsPersona(id) {
+      return adopt(await sessionAnswer('/v1/persona-sign-in', { app: config.app, id }));
+    },
     async signInWithGoogle() {
       return adopt(await googleAnswer());
     },

@@ -101,6 +101,12 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
+- **G-ORBITAL-SHELL-TYPESCRIPT-251** [mechanical] — A saved sign-in the server no longer accepts leaves the viewer stuck on "The server refused this page", with no way to the sign-in page. The web client keeps the issuer session in `localStorage` (`almadar-auth:<app>`, `hosts/browser/src/auth/issuer.ts`) and treats the viewer as signed in while it is there; when the server refuses the token, the first page shows the refusal (`Unauthorized`, or 403 `not-client-sendable` for the page's frame trait `INIT`) and `/login` redirects back to `/` because the client still holds the session. Only clearing the site's storage gets out. Observed 2026-12-22 on the erlang launchpad (:4795) after its issuer moved from the main box (:8088) to the erlang box (:8098): the owner's browser kept the earlier session. Owner: orbital-shell-typescript (`hosts/browser/src/auth`, the web renderer's refusal page); the decision that a refused viewer goes to sign-in belongs to the kernel, so the fix carries the kernel's answer and does not decide in the shell. Reproduce: sign in on :4795, change the last 8 characters of `idToken` in `localStorage["almadar-auth:almadar-erlang-launchpad"]`, reload: the refusal page; open `/login`: back to `/` and the same page. Prevention rung: (3) the verifiers (a client test that a refused stored session ends on the sign-in page).
+  Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
 Next code: `G-ORBITAL-SHELL-TYPESCRIPT-253`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-238** [mechanical] — renderers/web `test/runtime/persisted-memory.test.ts` is stale against the browser store names: 3 of its tests fail at run time (`IndexedDbPersistence: not opened with entity type "invoices"`; a second visit re-seeds the `ar` instances), because the stores are now named by collection while the tests open IndexedDB by entity name (`entityTypes: ['Invoice', 'Ticket']`). Three calls also missed the `stores` argument `persistedMemory` gained (typed 2026-12-18, P-086; the run-time failures were there before). Owner: orbital-shell-typescript renderers/web tests. Reproduce: `npx vitest run test/runtime/persisted-memory.test.ts` in renderers/web. Prevention rung: none for the stale names (non-structural); the type errors are caught by `pnpm typecheck`, which no gate runs on renderers/web tests. Severity: medium. Root cause: one-off. Evidence: observed. Validate-preventable: no.
