@@ -63,6 +63,12 @@ function expressionEqual(a: SExpr, b: SExpr): boolean {
 /** The marker key is excluded from the plain-object shape: a `RowSetMarker` is a leaf, never merged key by key. */
 type PlainSlotObject = { readonly [key: string]: SlotPropValue; readonly [ROW_SET_MARKER]?: undefined };
 
+/** Whether two objects hold the same own values under the same string and symbol keys. */
+function sameOwnData(a: object, b: object): boolean {
+  const keys = Reflect.ownKeys(a);
+  return keys.length === Reflect.ownKeys(b).length && keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && Object.is(Reflect.get(a, key), Reflect.get(b, key)));
+}
+
 function isPlainSlotObject(value: SlotPropValue): value is PlainSlotObject {
   if (value === null || value === undefined || typeof value !== 'object') return false;
   if (Array.isArray(value)) return false;
@@ -119,6 +125,12 @@ function shareValue(prev: SlotPropValue, next: SlotPropValue): ReconcileResult<S
       if (!child.equal) equal = false;
     }
     return equal ? { value: prev, equal: true } : { value: out, equal: false };
+  }
+
+  // A value with symbol-keyed data (a kept-drawables marker names its kernel that way) is one unit: a copy built
+  // from its string keys would drop that data, so it is kept whole.
+  if (isPlainSlotObject(next) && Object.getOwnPropertySymbols(next).length > 0) {
+    return isPlainSlotObject(prev) && sameOwnData(prev, next) ? { value: prev, equal: true } : { value: next, equal: false };
   }
 
   if (isPlainSlotObject(prev) && isPlainSlotObject(next)) {

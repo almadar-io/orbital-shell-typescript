@@ -118,3 +118,31 @@ describe('reconcileSlotProps', () => {
         expect(reconcileSlotProps({ v: 'x' }, { v: marker('@entity.x') }).equal).toBe(false);
     });
 });
+
+describe('a value with symbol-keyed data (G-ORBITAL-SHELL-TYPESCRIPT-253)', () => {
+  const KERNEL = Symbol('kept-kernel');
+  const marker = (kept: number, kernel: object) => Object.assign({ $kept: kept }, { [KERNEL]: kernel });
+
+  it('a_repainted_kept_marker_keeps_the_kernel_it_names', () => {
+    const kernel = {};
+    const next = marker(5, kernel);
+    const result = reconcileSlotProps({ type: 'canvas', drawables: marker(4, kernel) }, { type: 'canvas', drawables: next });
+    expect(result.equal).toBe(false);
+    const drawables = Reflect.get(result.value as object, 'drawables');
+    expect(drawables).toBe(next);
+    expect(Reflect.get(drawables, KERNEL)).toBe(kernel);
+  });
+
+  it('control_an_unchanged_kept_marker_keeps_the_previous_object', () => {
+    const kernel = {};
+    const prev = { type: 'canvas', drawables: marker(5, kernel) };
+    const result = reconcileSlotProps(prev, { type: 'canvas', drawables: marker(5, kernel) });
+    expect(result.equal).toBe(true);
+    expect(result.value).toBe(prev);
+  });
+
+  it('a_marker_naming_another_kernel_is_not_the_same_marker', () => {
+    const result = reconcileSlotProps({ type: 'canvas', drawables: marker(5, {}) }, { type: 'canvas', drawables: marker(5, {}) });
+    expect(result.equal).toBe(false);
+  });
+});

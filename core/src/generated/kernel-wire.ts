@@ -146,9 +146,13 @@ unread?: string, } | { "kind": "shown", trait: string, output: TraitOutput, } | 
  * Rewrite the address in place (EXEC-ENDPOINT-7): on the open page it keeps the page mounted. A `path` starting
  * with `?` is the open page's own path with that query.
  */
-replace?: boolean, } | { "kind": "start" } | { "kind": "openOrbital", orbital: string, } | { "kind": "viewerChanged" } | { "kind": "credential", credential: HostCredential, } | { "kind": "back" } | { "kind": "navigateBack" } | { "kind": "navLabel", label: string, } | { "kind": "navItems", items: Array<NavItem>, } | { "kind": "location", path: string, } | { "kind": "lazyRead", ask: number, answer: LazyAnswer, } | { "kind": "hostAsked", op: string, succeeded: boolean, } | { "kind": "prefetch", path: string, } | { "kind": "emit", event: string, payload?: EventPayload, source?: BusEventSource, };
+replace?: boolean, } | { "kind": "start" } | { "kind": "openOrbital", orbital: string, } | { "kind": "viewerChanged" } | { "kind": "credential", credential: HostCredential, 
+/**
+ * The auth provider's user id, read only with `held`: another one while held is another viewer.
+ */
+subject?: string, } | { "kind": "back" } | { "kind": "navigateBack" } | { "kind": "navLabel", label: string, } | { "kind": "navItems", items: Array<NavItem>, } | { "kind": "location", path: string, } | { "kind": "lazyRead", ask: number, answer: LazyAnswer, } | { "kind": "hostAsked", op: string, succeeded: boolean, } | { "kind": "prefetch", path: string, } | { "kind": "emit", event: string, payload?: EventPayload, source?: BusEventSource, };
 
-export type ClientOut = { "kind": "register" } | { "kind": "readLazy", ask: number, file: string, } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, } | { "kind": "awaiting", input: number, awaiting: Array<AwaitingTrait>, } | { "kind": "entered", input: number, seeds: Array<MountSeed>, left: Array<string>, } | { "kind": "page", input: number, path: string, page?: string, label?: string, params: EventPayload, notFound: boolean, 
+export type ClientOut = { "kind": "register" } | { "kind": "readLazy", ask: number, file: string, } | { "kind": "post", ask: number, orbital: string, leg: EventRequest, } | { "kind": "local", input: number, responses: Array<EventResponse>, awaiting: Array<AwaitingTrait>, } | { "kind": "mounted", input: number, seeds: Array<MountedSeed>, awaiting: Array<AwaitingTrait>, embedded: Array<string>, } | { "kind": "awaiting", input: number, awaiting: Array<AwaitingTrait>, } | { "kind": "entered", input: number, seeds: Array<MountSeed>, left: Array<string>, } | { "kind": "page", input: number, path: string, page?: string, label?: string, params: EventPayload, notFound: boolean, 
 /**
  * The host's own sign-in screen (`HOST_SIGN_IN_ROUTE`): no program page, nothing mounts.
  */
@@ -160,7 +164,25 @@ left: Array<string>,
 /**
  * The open page's orbital trail, root first, the open page last; empty for a page no orbital owns.
  */
-trail: Array<Crumb>, } | { "kind": "viewerChanged", input: number, path?: string, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
+trail: Array<Crumb>, 
+/**
+ * The locale the page reads in: the session's, else the one the address names, else the viewer's or the first
+ * declared; absent when the program declares none.
+ */
+locale?: string, 
+/**
+ * The open page's address was rewritten in place: it stays mounted, and only its path and params change.
+ */
+rewritten: boolean, } | { "kind": "viewerChanged", input: number, path?: string, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, 
+/**
+ * The outside address a [`ClientIn::Navigate`] named, for the host to open outside the app.
+ */
+external?: string, 
+/**
+ * [`ClientOut::Mounted`]'s `embedded`, on the answer to a [`ClientIn::Start`] that opens no page and so
+ * mounts nothing; absent on every other input.
+ */
+embedded?: Array<string>, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
 /**
  * Why a post failed, when one did: the host refused it, or no answer came.
  */
@@ -1104,6 +1126,8 @@ export type SessionHeld = {
  */
 orbital: string, entityId?: string, locale?: string, };
 
+export type SessionViewerWire = { user: JsonObject, signedIn: boolean, };
+
 export type Settled<T, E> = { "ok": T } | { "error": E };
 
 export type ShapeClick = { id: string, index: number, };
@@ -1199,6 +1223,8 @@ label?: string,
  * The page's declared nav `@label`.
  */
 pageLabel?: string, };
+
+export type TraitConfigWire = JsonObject;
 
 export type TraitFrom = { trait: string, from: string, event?: string, };
 
@@ -1540,7 +1566,7 @@ function checkClientEffectByTrait(v: JsonValue | undefined): boolean {
 }
 
 function checkClientOut(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["kind"] === "register") || (isRecord(v) && v["kind"] === "readLazy" && typeof v["ask"] === 'number' && typeof v["file"] === 'string') || (isRecord(v) && v["kind"] === "post" && typeof v["ask"] === 'number' && typeof v["orbital"] === 'string' && checkEventRequest(v["leg"])) || (isRecord(v) && v["kind"] === "local" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "mounted" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountedSeed(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "awaiting" && typeof v["input"] === 'number' && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "entered" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountSeed(e))) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "page" && typeof v["input"] === 'number' && typeof v["path"] === 'string' && (v["page"] === undefined || typeof v["page"] === 'string') && (v["label"] === undefined || typeof v["label"] === 'string') && accepts((x, q) => rec(x, q), v["params"]) && typeof v["notFound"] === 'boolean' && typeof v["hostSignIn"] === 'boolean' && checkPageAccessVerdict(v["access"]) && (Array.isArray(v["ancestors"]) && v["ancestors"].every((e) => checkPageAncestor(e))) && checkHistoryStep(v["history"]) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string')) && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "viewerChanged" && typeof v["input"] === 'number' && (v["path"] === undefined || typeof v["path"] === 'string')) || (isRecord(v) && v["kind"] === "folded" && typeof v["input"] === 'number' && checkEventResponse(v["response"])) || (isRecord(v) && v["kind"] === "done" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["rejections"]) && v["rejections"].every((e) => checkTransitionRejection(e))) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "failed" && typeof v["input"] === 'number' && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["trait"] === undefined || typeof v["trait"] === 'string') && (v["event"] === undefined || typeof v["event"] === 'string') && typeof v["message"] === 'string' && (v["cause"] === undefined || checkFailedCause(v["cause"])) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "nextWake" && (typeof v["inMs"] === 'number' || v["inMs"] === null)) || (isRecord(v) && v["kind"] === "openFeed" && (v["since"] === undefined || typeof v["since"] === 'string')) || (isRecord(v) && v["kind"] === "closeFeed") || (isRecord(v) && v["kind"] === "watch" && (Array.isArray(v["traits"]) && v["traits"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "keepIdentity" && (v["identity"] === undefined || checkFrameIdentity(v["identity"]))) || (isRecord(v) && v["kind"] === "keepTrails" && (isRecord(v["trails"]) && Object.values(v["trails"]).every((e) => (Array.isArray(e) && e.every((e) => checkTrailEntry(e)))))) || (isRecord(v) && v["kind"] === "trail" && typeof v["input"] === 'number' && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "keepLocale" && (v["locale"] === undefined || typeof v["locale"] === 'string')));
+  return ((isRecord(v) && v["kind"] === "register") || (isRecord(v) && v["kind"] === "readLazy" && typeof v["ask"] === 'number' && typeof v["file"] === 'string') || (isRecord(v) && v["kind"] === "post" && typeof v["ask"] === 'number' && typeof v["orbital"] === 'string' && checkEventRequest(v["leg"])) || (isRecord(v) && v["kind"] === "local" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "mounted" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountedSeed(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e))) && (Array.isArray(v["embedded"]) && v["embedded"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "awaiting" && typeof v["input"] === 'number' && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "entered" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountSeed(e))) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "page" && typeof v["input"] === 'number' && typeof v["path"] === 'string' && (v["page"] === undefined || typeof v["page"] === 'string') && (v["label"] === undefined || typeof v["label"] === 'string') && accepts((x, q) => rec(x, q), v["params"]) && typeof v["notFound"] === 'boolean' && typeof v["hostSignIn"] === 'boolean' && checkPageAccessVerdict(v["access"]) && (Array.isArray(v["ancestors"]) && v["ancestors"].every((e) => checkPageAncestor(e))) && checkHistoryStep(v["history"]) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string')) && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e))) && (v["locale"] === undefined || typeof v["locale"] === 'string') && typeof v["rewritten"] === 'boolean') || (isRecord(v) && v["kind"] === "viewerChanged" && typeof v["input"] === 'number' && (v["path"] === undefined || typeof v["path"] === 'string')) || (isRecord(v) && v["kind"] === "folded" && typeof v["input"] === 'number' && checkEventResponse(v["response"])) || (isRecord(v) && v["kind"] === "done" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["rejections"]) && v["rejections"].every((e) => checkTransitionRejection(e))) && (v["item"] === undefined || checkFeedFolded(v["item"])) && (v["external"] === undefined || typeof v["external"] === 'string') && (v["embedded"] === undefined || (Array.isArray(v["embedded"]) && v["embedded"].every((e) => typeof e === 'string')))) || (isRecord(v) && v["kind"] === "failed" && typeof v["input"] === 'number' && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["trait"] === undefined || typeof v["trait"] === 'string') && (v["event"] === undefined || typeof v["event"] === 'string') && typeof v["message"] === 'string' && (v["cause"] === undefined || checkFailedCause(v["cause"])) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "nextWake" && (typeof v["inMs"] === 'number' || v["inMs"] === null)) || (isRecord(v) && v["kind"] === "openFeed" && (v["since"] === undefined || typeof v["since"] === 'string')) || (isRecord(v) && v["kind"] === "closeFeed") || (isRecord(v) && v["kind"] === "watch" && (Array.isArray(v["traits"]) && v["traits"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "keepIdentity" && (v["identity"] === undefined || checkFrameIdentity(v["identity"]))) || (isRecord(v) && v["kind"] === "keepTrails" && (isRecord(v["trails"]) && Object.values(v["trails"]).every((e) => (Array.isArray(e) && e.every((e) => checkTrailEntry(e)))))) || (isRecord(v) && v["kind"] === "trail" && typeof v["input"] === 'number' && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "keepLocale" && (v["locale"] === undefined || typeof v["locale"] === 'string')));
 }
 
 function checkClockGrant(v: JsonValue | undefined): boolean {
@@ -2055,6 +2081,10 @@ function checkProcKind(v: JsonValue | undefined): boolean {
   return (v === "read" || v === "create" || v === "drop" || v === "post" || v === "take" || v === "hold" || v === "release" || v === "monitor");
 }
 
+function checkProgramSurface(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitSurface(e))) && (Array.isArray(v["browserEntities"]) && v["browserEntities"].every((e) => typeof e === 'string')));
+}
+
 function checkPropositionBindings(v: JsonValue | undefined): boolean {
   return (isRecord(v) && accepts((x, q) => any(x, q), v["entity"]) && accepts((x, q) => any(x, q), v["fromEntity"]) && accepts((x, q) => any(x, q), v["payload"]));
 }
@@ -2235,6 +2265,10 @@ function checkServerProgressWire(v: JsonValue | undefined): boolean {
   return ((isRecord(v) && v["status"] === "done" && checkEventResponse(v["response"])) || (isRecord(v) && v["status"] === "await" && typeof v["flight"] === 'number' && (Array.isArray(v["requests"]) && v["requests"].every((e) => checkPendingRequestWire(e)))) || (isRecord(v) && v["status"] === "queued" && typeof v["ticket"] === 'number'));
 }
 
+function checkSessionViewerWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && accepts((x, q) => rec(x, q), v["user"]) && typeof v["signedIn"] === 'boolean');
+}
+
 function checkShapeClick(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["id"] === 'string' && typeof v["index"] === 'number');
 }
@@ -2369,6 +2403,10 @@ function checkTokenParam(v: JsonValue | undefined): boolean {
 
 function checkTrailEntry(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["href"] === 'string' && typeof v["page"] === 'string' && (v["label"] === undefined || typeof v["label"] === 'string') && (v["pageLabel"] === undefined || typeof v["pageLabel"] === 'string'));
+}
+
+function checkTraitConfigWire(v: JsonValue | undefined): boolean {
+  return accepts((x, q) => rec(x, q), v);
 }
 
 function checkTraitFrom(v: JsonValue | undefined): boolean {
@@ -2508,7 +2546,7 @@ function buildClientEffectByTrait(v: JsonValue | undefined, p: string): ClientEf
 }
 
 function buildClientOut(v: JsonValue | undefined, p: string): ClientOut {
-  return (rec(v, p)["kind"] === "register" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "register") })) : rec(v, p)["kind"] === "readLazy" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "readLazy"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "file": str(r0["file"], p + '.file') })) : rec(v, p)["kind"] === "post" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "post"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "orbital": str(r0["orbital"], p + '.orbital'), "leg": buildEventRequest(r0["leg"], p + '.leg') })) : rec(v, p)["kind"] === "local" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "local"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "mounted" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "mounted"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountedSeed(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "awaiting" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "awaiting"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "entered" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "entered"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountSeed(e1, q1)), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "page" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "page"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "path": str(r0["path"], p + '.path'), ...(r0["page"] === undefined || r0["page"] === null ? {} : { "page": str(r0["page"], p + '.page') }), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }), "params": rec(r0["params"], p + '.params'), "notFound": bool(r0["notFound"], p + '.notFound'), "hostSignIn": bool(r0["hostSignIn"], p + '.hostSignIn'), "access": buildPageAccessVerdict(r0["access"], p + '.access'), "ancestors": list(r0["ancestors"], p + '.ancestors', (e1, q1) => buildPageAncestor(e1, q1)), "history": buildHistoryStep(r0["history"], p + '.history'), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "viewerChanged" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "viewerChanged"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["path"] === undefined || r0["path"] === null ? {} : { "path": str(r0["path"], p + '.path') }) })) : rec(v, p)["kind"] === "folded" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "folded"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "response": buildEventResponse(r0["response"], p + '.response') })) : rec(v, p)["kind"] === "done" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "done"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "rejections": list(r0["rejections"], p + '.rejections', (e1, q1) => buildTransitionRejection(e1, q1)), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "failed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "failed"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }), "message": str(r0["message"], p + '.message'), ...(r0["cause"] === undefined || r0["cause"] === null ? {} : { "cause": buildFailedCause(r0["cause"], p + '.cause') }), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "nextWake" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "nextWake"), "inMs": r0["inMs"] === undefined ? null : (r0["inMs"] === null ? null : int(r0["inMs"], p + '.inMs', 0, Number.MAX_SAFE_INTEGER, "u64")) })) : rec(v, p)["kind"] === "openFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "openFeed"), ...(r0["since"] === undefined || r0["since"] === null ? {} : { "since": str(r0["since"], p + '.since') }) })) : rec(v, p)["kind"] === "closeFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "closeFeed") })) : rec(v, p)["kind"] === "watch" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "watch"), "traits": list(r0["traits"], p + '.traits', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "keepIdentity" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepIdentity"), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }) })) : rec(v, p)["kind"] === "keepTrails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepTrails"), "trails": dict(r0["trails"], p + '.trails', (e1, q1) => list(e1, q1, (e2, q2) => buildTrailEntry(e2, q2))) })) : rec(v, p)["kind"] === "trail" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "trail"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "keepLocale" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepLocale"), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+  return (rec(v, p)["kind"] === "register" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "register") })) : rec(v, p)["kind"] === "readLazy" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "readLazy"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "file": str(r0["file"], p + '.file') })) : rec(v, p)["kind"] === "post" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "post"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "orbital": str(r0["orbital"], p + '.orbital'), "leg": buildEventRequest(r0["leg"], p + '.leg') })) : rec(v, p)["kind"] === "local" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "local"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "mounted" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "mounted"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountedSeed(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)), "embedded": list(r0["embedded"], p + '.embedded', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "awaiting" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "awaiting"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "entered" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "entered"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountSeed(e1, q1)), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "page" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "page"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "path": str(r0["path"], p + '.path'), ...(r0["page"] === undefined || r0["page"] === null ? {} : { "page": str(r0["page"], p + '.page') }), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }), "params": rec(r0["params"], p + '.params'), "notFound": bool(r0["notFound"], p + '.notFound'), "hostSignIn": bool(r0["hostSignIn"], p + '.hostSignIn'), "access": buildPageAccessVerdict(r0["access"], p + '.access'), "ancestors": list(r0["ancestors"], p + '.ancestors', (e1, q1) => buildPageAncestor(e1, q1)), "history": buildHistoryStep(r0["history"], p + '.history'), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }), "rewritten": bool(r0["rewritten"], p + '.rewritten') })) : rec(v, p)["kind"] === "viewerChanged" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "viewerChanged"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["path"] === undefined || r0["path"] === null ? {} : { "path": str(r0["path"], p + '.path') }) })) : rec(v, p)["kind"] === "folded" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "folded"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "response": buildEventResponse(r0["response"], p + '.response') })) : rec(v, p)["kind"] === "done" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "done"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "rejections": list(r0["rejections"], p + '.rejections', (e1, q1) => buildTransitionRejection(e1, q1)), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }), ...(r0["external"] === undefined || r0["external"] === null ? {} : { "external": str(r0["external"], p + '.external') }), ...(r0["embedded"] === undefined || r0["embedded"] === null ? {} : { "embedded": list(r0["embedded"], p + '.embedded', (e1, q1) => str(e1, q1)) }) })) : rec(v, p)["kind"] === "failed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "failed"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }), "message": str(r0["message"], p + '.message'), ...(r0["cause"] === undefined || r0["cause"] === null ? {} : { "cause": buildFailedCause(r0["cause"], p + '.cause') }), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "nextWake" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "nextWake"), "inMs": r0["inMs"] === undefined ? null : (r0["inMs"] === null ? null : int(r0["inMs"], p + '.inMs', 0, Number.MAX_SAFE_INTEGER, "u64")) })) : rec(v, p)["kind"] === "openFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "openFeed"), ...(r0["since"] === undefined || r0["since"] === null ? {} : { "since": str(r0["since"], p + '.since') }) })) : rec(v, p)["kind"] === "closeFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "closeFeed") })) : rec(v, p)["kind"] === "watch" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "watch"), "traits": list(r0["traits"], p + '.traits', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "keepIdentity" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepIdentity"), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }) })) : rec(v, p)["kind"] === "keepTrails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepTrails"), "trails": dict(r0["trails"], p + '.trails', (e1, q1) => list(e1, q1, (e2, q2) => buildTrailEntry(e2, q2))) })) : rec(v, p)["kind"] === "trail" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "trail"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "keepLocale" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepLocale"), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
 }
 
 function buildClockGrant(v: JsonValue | undefined, p: string): ClockGrant {
@@ -3023,6 +3061,10 @@ function buildProcKind(v: JsonValue | undefined, p: string): ProcKind {
   return oneOf(v, p, ["read", "create", "drop", "post", "take", "hold", "release", "monitor"]);
 }
 
+function buildProgramSurface(v: JsonValue | undefined, p: string): ProgramSurface {
+  return obj(v, p, null, (r0) => ({ "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitSurface(e1, q1)), "browserEntities": list(r0["browserEntities"], p + '.browserEntities', (e1, q1) => str(e1, q1)) }));
+}
+
 function buildPropositionBindings(v: JsonValue | undefined, p: string): PropositionBindings {
   return obj(v, p, null, (r0) => ({ "entity": any(r0["entity"], p + '.entity'), "fromEntity": any(r0["fromEntity"], p + '.fromEntity'), "payload": any(r0["payload"], p + '.payload') }));
 }
@@ -3203,6 +3245,10 @@ function buildServerProgressWire(v: JsonValue | undefined, p: string): ServerPro
   return (rec(v, p)["status"] === "done" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "done"), "response": buildEventResponse(r0["response"], p + '.response') })) : rec(v, p)["status"] === "await" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "await"), "flight": int(r0["flight"], p + '.flight', 0, Number.MAX_SAFE_INTEGER, "u64"), "requests": list(r0["requests"], p + '.requests', (e1, q1) => buildPendingRequestWire(e1, q1)) })) : rec(v, p)["status"] === "queued" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "queued"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64") })) : fail(unknownTag(p, "status", rec(v, p)["status"])));
 }
 
+function buildSessionViewerWire(v: JsonValue | undefined, p: string): SessionViewerWire {
+  return obj(v, p, null, (r0) => ({ "user": rec(r0["user"], p + '.user'), "signedIn": bool(r0["signedIn"], p + '.signedIn') }));
+}
+
 function buildShapeClick(v: JsonValue | undefined, p: string): ShapeClick {
   return obj(v, p, null, (r0) => ({ "id": str(r0["id"], p + '.id'), "index": int(r0["index"], p + '.index', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, "i64") }));
 }
@@ -3337,6 +3383,10 @@ function buildTokenParam(v: JsonValue | undefined, p: string): TokenParam {
 
 function buildTrailEntry(v: JsonValue | undefined, p: string): TrailEntry {
   return obj(v, p, null, (r0) => ({ "href": str(r0["href"], p + '.href'), "page": str(r0["page"], p + '.page'), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }), ...(r0["pageLabel"] === undefined || r0["pageLabel"] === null ? {} : { "pageLabel": str(r0["pageLabel"], p + '.pageLabel') }) }));
+}
+
+function buildTraitConfigWire(v: JsonValue | undefined, p: string): TraitConfigWire {
+  return rec(v, p);
 }
 
 function buildTraitFrom(v: JsonValue | undefined, p: string): TraitFrom {
@@ -3725,6 +3775,16 @@ export function decodePointerAnswer(value: JsonValue): PointerAnswer {
   return buildPointerAnswer(value, 'PointerAnswer');
 }
 
+/** The check of a kernel `ProgramSurface` at the host boundary: every field, and every wire type nested in it. */
+export function isProgramSurface(value: JsonValue): value is JsonValue & ProgramSurface {
+  return checkProgramSurface(value);
+}
+
+/** The `ProgramSurface` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeProgramSurface(value: JsonValue): ProgramSurface {
+  return buildProgramSurface(value, 'ProgramSurface');
+}
+
 /** The check of a kernel `ProveReport` at the host boundary: every field, and every wire type nested in it. */
 export function isProveReport(value: JsonValue): value is JsonValue & ProveReport {
   return checkProveReport(value);
@@ -3795,6 +3855,16 @@ export function decodeServerProgressWire(value: JsonValue): ServerProgressWire {
   return buildServerProgressWire(value, 'ServerProgressWire');
 }
 
+/** The check of a kernel `SessionViewerWire` at the host boundary: every field, and every wire type nested in it. */
+export function isSessionViewerWire(value: JsonValue): value is JsonValue & SessionViewerWire {
+  return checkSessionViewerWire(value);
+}
+
+/** The `SessionViewerWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeSessionViewerWire(value: JsonValue): SessionViewerWire {
+  return buildSessionViewerWire(value, 'SessionViewerWire');
+}
+
 /** The check of a kernel `SkinnedVertices` at the host boundary: every field, and every wire type nested in it. */
 export function isSkinnedVertices(value: JsonValue): value is JsonValue & SkinnedVertices {
   return checkSkinnedVertices(value);
@@ -3833,6 +3903,16 @@ export function isStepReport(value: JsonValue): value is JsonValue & StepReport 
 /** The `StepReport` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeStepReport(value: JsonValue): StepReport {
   return buildStepReport(value, 'StepReport');
+}
+
+/** The check of a kernel `TraitConfigWire` at the host boundary: every field, and every wire type nested in it. */
+export function isTraitConfigWire(value: JsonValue): value is JsonValue & TraitConfigWire {
+  return checkTraitConfigWire(value);
+}
+
+/** The `TraitConfigWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeTraitConfigWire(value: JsonValue): TraitConfigWire {
+  return buildTraitConfigWire(value, 'TraitConfigWire');
 }
 
 /** The check of a kernel `TraitSurface` at the host boundary: every field, and every wire type nested in it. */

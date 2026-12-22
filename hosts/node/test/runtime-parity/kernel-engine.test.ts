@@ -7,7 +7,7 @@ import './helpers/kernel-evaluator.setup.js';
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
-import type { EntityRow, EventPayload, JsonValue, OrbitalSchema, PersistenceAdapter, ServiceHostPorts } from '@almadar/core';
+import type { EntityRow, EventPayload, JsonObject, JsonValue, OrbitalSchema, PersistenceAdapter, ServiceHostPorts } from '@almadar/core';
 import { OrbitalServerRuntime, type LiveBroadcastItem } from '../../src/runtime/OrbitalServerRuntime.js';
 import { InFlightCalls, type NativeMemoryPersistenceAdapter } from '@almadar/shell-runtime';
 import { answerRequest, decodeCompletionRequest, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from '@almadar/shell-runtime';
@@ -269,6 +269,44 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(failures).toEqual([]);
     expect(heard).toHaveLength(2);
     expect(response.success).toBe(true);
+  });
+
+  const drainedOnOpen = async (frames: JsonObject[]) => {
+    const runtime = await open(notes(), { persistence: await nativeMemory() });
+    await mount(runtime, 'Main', 'tab-1');
+    const next = vi.spyOn(runtime['requireKernelEngine'](), 'liveStreamNext').mockReturnValue(undefined);
+    for (const frame of frames) next.mockReturnValueOnce(frame);
+    const heard: unknown[] = [];
+    runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId: 'tab-1' }])?.subscribe((frame) => heard.push(frame));
+    return { heard, reads: next.mock.calls.length };
+  };
+
+  it('drain_live_hands_on_every_item_the_kernel_gave_in_order', async () => {
+    const frames: JsonObject[] = [{ id: '2', event: 'SAVED' }, {}, { id: '1', event: 'SAVED' }, { id: '1', event: 'SAVED' }];
+    const { heard, reads } = await drainedOnOpen(frames);
+    expect(heard).toEqual(frames);
+    expect(reads).toBe(frames.length + 1);
+  });
+
+  it('control_an_empty_drain_hands_on_nothing', async () => {
+    const { heard, reads } = await drainedOnOpen([]);
+    expect(heard).toEqual([]);
+    expect(reads).toBe(1);
+  });
+
+  it('a_malformed_live_frame_fails_its_stream_instead_of_being_dropped', async () => {
+    const runtime = await open(notes(), { persistence: await nativeMemory() });
+    await mount(runtime, 'Main', 'tab-1');
+    vi.spyOn(runtime['requireKernelEngine']()['handle'], 'liveStreamNext').mockReturnValueOnce('7');
+    const heard: unknown[] = [];
+    const failures: string[] = [];
+    runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId: 'tab-1' }])?.subscribe(
+      (frame) => heard.push(frame),
+      () => undefined,
+      (error) => { failures.push(error.message); },
+    );
+    expect(heard).toEqual([]);
+    expect(failures).toEqual(['kernel wire: liveStreamNext answered 7']);
   });
 
   // G-ORBITAL-SHELL-RUST-052: the kernel orders a session's pushes by frame version; a direct answer to the tab moves the order on, so a push after it is not held.

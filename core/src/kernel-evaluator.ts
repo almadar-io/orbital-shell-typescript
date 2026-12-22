@@ -393,11 +393,12 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
 }
 
 // A value JSON cannot carry (a non-finite number, undefined) would be rewritten by JSON.stringify; it is refused instead.
-function unencodablePath(value: unknown, path: string): string | null {
+function unencodablePath(value: JsonValue | readonly JsonValue[], path: string): string | null {
   if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) return path === '' ? 'value' : path;
   if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i++) {
-      const found = unencodablePath(value[i], `${path}[${i}]`);
+    const items: readonly JsonValue[] = value;
+    for (let i = 0; i < items.length; i++) {
+      const found = unencodablePath(items[i], `${path}[${i}]`);
       if (found !== null) return found;
     }
     return null;
