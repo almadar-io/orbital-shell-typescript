@@ -16,7 +16,7 @@ function schema(): OrbitalSchema {
     orbitals: [
       {
         name: 'TaskOrbital',
-        pages: [],
+        pages: [{ name: 'Tasks', path: '/', traits: [{ ref: 'TaskPersistor' }] }],
         entity: {
           name: 'Task',
           persistence: 'persistent',
@@ -230,7 +230,7 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest sends a brow
     version: '1.0.0',
     orbitals: [{
       name: 'Main',
-      pages: [],
+      pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Holder' }] }],
       entity: { name: 'Box', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }, { name: 'blob', type: 'string' }, { name: 'label', type: 'string' }] },
       traits: [
         { name: 'Holder', linkedEntity: 'Box',

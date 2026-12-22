@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { TraitConfigValueSchema, type DeclaredTraitConfig, type TraitConfigValue, type TraitEventListener, type TraitReference } from './trait.js';
 import type { ExpectDeclaration, OrbitalRefListen, OrbitalRefObject } from './orbital.js';
 import type { EntityField } from './field.js';
+import type { OsGrants } from './os-grants.js';
 import type { PageModifiers } from './page.js';
 import { ThemeRefSchema } from './domain.js';
 import type { StateMachine } from './state-machine.js';
@@ -317,6 +318,8 @@ export type BehaviorRef = z.infer<typeof BehaviorRefSchema>;
 export const CatalogEntrySchema = z.object({
   /** `<prefix>/<name>`. */
   behavior: z.string(),
+  /** The path an import names it by (`std/behaviors/<name>`). */
+  importPath: z.string(),
   package: z.string(),
   topic: z.string(),
   level: z.enum(['atom', 'molecule', 'organism']),
@@ -476,6 +479,8 @@ export interface KnobField {
   readonly properties?: readonly KnobField[];
   /** The knob's current value: what a caller keeps when it does not change it. */
   readonly default?: TraitConfigValue;
+  /** The default as the source writes it. */
+  readonly defaultText?: string;
   readonly label?: string;
   readonly description?: string;
   readonly synonyms?: string;
@@ -491,6 +496,7 @@ export const KnobFieldSchema: z.ZodType<KnobField> = z.lazy(() =>
     values: z.array(z.string()).optional(),
     properties: z.array(KnobFieldSchema).optional(),
     default: TraitConfigValueSchema.optional(),
+    defaultText: z.string().optional(),
     label: z.string().optional(),
     description: z.string().optional(),
     synonyms: z.string().optional(),
@@ -536,11 +542,14 @@ export const BehaviorDescriptionSchema = z.object({
   orbitals: z.array(OrbitalDescriptionSchema),
   /** The behaviors this one imports (`uses … from`): what it already contains. */
   uses: z.array(z.string()).optional(),
-  /** The look and languages the behavior's app header declares; absent when it declares none. Reach is not here: composition unions it. */
+  /** The look, languages and reach the behavior's app header declares; absent when it declares none. */
   header: z.object({
     theme: ThemeRefSchema.optional(),
     themes: z.array(ThemeRefSchema).optional(),
     locales: z.array(z.string().min(1)).optional(),
+    inbound: z.array(z.string()).optional(),
+    egress: z.array(z.string()).optional(),
+    osGrants: fragment<OsGrants>().optional(),
   }).strict().optional(),
 }).strict();
 export type BehaviorDescription = z.infer<typeof BehaviorDescriptionSchema>;

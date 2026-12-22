@@ -364,8 +364,13 @@ describe('BehaviorDescriptionSchema header', () => {
     expect(parsed.header).toEqual({ theme: 'linear-clean-light', locales: ['en', 'ar'] });
   });
 
+  it('carries the reach the behavior header declares, as orb prints it', () => {
+    const header = { inbound: ['personas'], egress: ['https://api.openai.com'], osGrants: { net: [{ target: 'api.openai.com:443', kinds: ['tcp'] }] } };
+    expect(BehaviorDescriptionSchema.parse({ ...described, header }).header).toEqual(header);
+  });
+
   it('control: a description with no header parses, and an undeclared header key is refused', () => {
     expect(BehaviorDescriptionSchema.safeParse(described).success).toBe(true);
-    expect(BehaviorDescriptionSchema.safeParse({ ...described, header: { egress: ['https://x'] } }).success).toBe(false);
+    expect(BehaviorDescriptionSchema.safeParse({ ...described, header: { reach: ['https://x'] } }).success).toBe(false);
   });
 });
