@@ -137,7 +137,8 @@ async function loadPrismLanguage(lang: string): Promise<void> {
     const { prism } = await loadPrismModule();
     prism.SyntaxHighlighter.registerLanguage(lang, grammar ?? prism.clike);
     dynamicallyLoaded.add(lang);
-  } catch {
+  } catch (error) {
+    log.warn('language-load-failed', { lang, error: error instanceof Error ? error.message : String(error) });
     dynamicallyLoaded.add(lang);
   }
 }

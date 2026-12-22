@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen }from '@testing-library/react';
 import type { KernelCanvas3D } from '@almadar/shell-runtime/kernel/wire';
 import type { KernelEngineValue } from '../../../../providers/KernelEngineContext';
 
@@ -94,5 +94,37 @@ describe('OrbitalCanvas3D through a scene error', () => {
         expect(container.querySelector('.game-canvas-3d__error')).toBeNull();
         expect(view.scenes).toHaveLength(1);
         vi.unstubAllGlobals();
+    });
+});
+
+async function release(answer: string) {
+    vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
+    const view: KernelCanvas3D = { ...fakeView(false), pointerUp: () => answer };
+    current = engine(view, []);
+    const onShapeClick = vi.fn<(payload: { id: string; index: number }) => void>();
+    const { container } = render(<OrbitalCanvas3D pattern="canvas" config={{ type: 'canvas', mode: '3d', unitScale: 2 }} onShapeClick={onShapeClick} />);
+    await act(async () => {
+        await Promise.resolve();
+    });
+    const canvas = container.querySelector('canvas');
+    if (!canvas) throw new Error('no canvas');
+    await act(async () => {
+        fireEvent.pointerUp(canvas);
+    });
+    vi.unstubAllGlobals();
+    return { container, onShapeClick };
+}
+
+describe('OrbitalCanvas3D pointer answer', () => {
+    it('refuses a drifted answer and shows why', async () => {
+        const { container, onShapeClick } = await release('{"shape":{"id":"a"}}');
+        expect(container.querySelector('.game-canvas-3d__error')).not.toBeNull();
+        expect(onShapeClick).not.toHaveBeenCalled();
+    });
+
+    it('control: a good answer decodes and reaches the click', async () => {
+        const { container, onShapeClick } = await release('{"shape":{"id":"a","index":1}}');
+        expect(container.querySelector('.game-canvas-3d__error')).toBeNull();
+        expect(onShapeClick).toHaveBeenCalledWith({ id: 'a', index: 1 });
     });
 });

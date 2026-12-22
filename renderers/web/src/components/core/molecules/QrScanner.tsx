@@ -99,7 +99,14 @@ export const QrScanner: React.FC<QrScannerProps> = ({
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
+        try {
+          await videoRef.current.play();
+        } catch (e) {
+          // Stopping or replacing the stream rejects the pending play; only the live stream's refusal is a failure.
+          if (streamRef.current !== stream) return;
+          stopStream();
+          throw e;
+        }
       }
       setCameraError(null);
       setIsReady(true);
@@ -109,7 +116,7 @@ export const QrScanner: React.FC<QrScannerProps> = ({
       onError?.(err);
       setIsReady(false);
     }
-  }, [currentFacing, onError]);
+  }, [currentFacing, onError, stopStream]);
 
   useEffect(() => {
     if (isPaused) {

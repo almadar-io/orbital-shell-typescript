@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createLogger } from '@almadar/logger';
 import type { EventKey, EventPayload, PatternConfig, PatternType, ClassString } from '@almadar/core';
+import { decodeFailedAssets, decodeQueuedEvents, decodeSemanticTree, type SemanticEntry } from '@almadar/core/kernel-wire';
 import type { KernelSceneCanvas } from '@almadar/shell-runtime/kernel/wire';
 import { HeldTextWriter } from '@almadar/shell-runtime/kernel/held-values';
 import { useEventBus, cn, useTranslate } from '../../../core';
@@ -45,32 +46,6 @@ export interface OrbitalSceneCanvasProps<P extends PatternType> {
     maxPixelRatio?: number;
 }
 
-interface QueuedEvent {
-    event: string;
-    payload: EventPayload;
-}
-
-/** One node of the semantic tree the canvas exports; `rect` is in CSS pixels, `caret` and the selection in characters. */
-interface SemanticView {
-    id: string;
-    role: string;
-    name: string;
-    value?: string;
-    checked?: boolean;
-    disabled: boolean;
-    focused: boolean;
-    caret?: number;
-    selectionStart?: number;
-    selectionEnd?: number;
-    multiline: boolean;
-    level?: number;
-    href?: string;
-    expanded?: boolean;
-    owner?: string;
-    order: number;
-    rect: { x: number; y: number; w: number; h: number };
-}
-
 type AccessActionName = 'focus' | 'activate' | 'increment' | 'decrement';
 
 interface KeyModifiers {
@@ -94,7 +69,7 @@ const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
 const headingTag = (level: number | undefined): (typeof HEADING_TAGS)[number] => (level !== undefined && Number.isInteger(level) && level >= 1 && level <= 6 ? HEADING_TAGS[level - 1] : 'h2');
 
 /** Present to assistive technology and focusable, yet unseen and never the target of the pointer (the canvas is). */
-const hiddenStyle = (node: SemanticView): React.CSSProperties => ({
+const hiddenStyle = (node: SemanticEntry): React.CSSProperties => ({
     position: 'absolute',
     left: node.rect.x,
     top: node.rect.y,
@@ -119,7 +94,7 @@ interface MirrorShift {
 const hundredths = (value: number): number => Math.round(value * 100);
 
 /** The one offset that turns `from` into `to` when nothing else differs (a page scroll; none moved when equal), else null. */
-function scrollShift(from: SemanticView[], to: SemanticView[]): MirrorShift | null {
+function scrollShift(from: SemanticEntry[], to: SemanticEntry[]): MirrorShift | null {
     if (from.length === 0 || from.length !== to.length) return null;
     let dx = 0;
     let dy = 0;
@@ -168,11 +143,11 @@ interface MirrorHandlers {
     onText: (id: string, text: string, composing: boolean) => void;
     onKey: (id: string, key: string, mods: KeyModifiers) => void;
     /** The latest tree, read when an event arrives. */
-    latest: (id: string) => SemanticView | undefined;
+    latest: (id: string) => SemanticEntry | undefined;
 }
 
 /** Sets the field's value and selection from the node: the program's buffer is the truth. */
-const syncField = (field: HTMLInputElement | HTMLTextAreaElement, node: SemanticView): void => {
+const syncField = (field: HTMLInputElement | HTMLTextAreaElement, node: SemanticEntry): void => {
     const value = node.value ?? '';
     if (field.value !== value) field.value = value;
     const start = utf16Offset(value, node.selectionStart ?? node.caret ?? value.length);
@@ -180,7 +155,7 @@ const syncField = (field: HTMLInputElement | HTMLTextAreaElement, node: Semantic
     if (field.selectionStart !== start || field.selectionEnd !== end) field.setSelectionRange(start, end);
 };
 
-function TextMirror({ node, handlers }: { node: SemanticView; handlers: MirrorHandlers }): React.ReactElement {
+function TextMirror({ node, handlers }: { node: SemanticEntry; handlers: MirrorHandlers }): React.ReactElement {
     const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
     const composing = useRef(false);
     const { id } = node;
@@ -247,7 +222,7 @@ function TextMirror({ node, handlers }: { node: SemanticView; handlers: MirrorHa
     return node.multiline ? <textarea {...shared} /> : <input type="text" {...shared} />;
 }
 
-function SemanticMirror({ nodes, handlers, shiftRef }: { nodes: SemanticView[]; handlers: MirrorHandlers; shiftRef: React.MutableRefObject<((shift: MirrorShift | null) => void) | null> }): React.ReactElement {
+function SemanticMirror({ nodes, handlers, shiftRef }: { nodes: SemanticEntry[]; handlers: MirrorHandlers; shiftRef: React.MutableRefObject<((shift: MirrorShift | null) => void) | null> }): React.ReactElement {
     const elements = useRef(new Map<string, HTMLElement>());
 
     useLayoutEffect(() => {
@@ -278,12 +253,12 @@ function SemanticMirror({ nodes, handlers, shiftRef }: { nodes: SemanticView[]; 
 
     const listBase = useId();
     const listId = (owner: string): string => `${listBase}-${owner}-list`;
-    const owned = new Map<string, SemanticView[]>();
+    const owned = new Map<string, SemanticEntry[]>();
     for (const node of nodes) {
         if (node.role === 'option' && node.owner !== undefined) owned.set(node.owner, [...(owned.get(node.owner) ?? []), node]);
     }
 
-    const renderNode = (node: SemanticView): React.ReactElement => {
+    const renderNode = (node: SemanticEntry): React.ReactElement => {
                 if (node.role === 'textbox' && node.focused) {
                     return (
                         <div key={node.id} ref={bind(node.id)} style={{ display: 'contents' }}>
@@ -425,12 +400,12 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
     const drawRef = useRef<() => void>(() => undefined);
     const { theme } = useCanvasTheme(containerRef);
     const [ready, setReady] = useState(false);
-    const [semantics, setSemantics] = useState<SemanticView[]>([]);
+    const [semantics, setSemantics] = useState<SemanticEntry[]>([]);
     const treeJson = useRef('[]');
     const treeRevision = useRef<number | null>(null);
     const failedAssetsJson = useRef('[]');
-    const semanticsRef = useRef<SemanticView[]>([]);
-    const renderedRef = useRef<SemanticView[]>([]);
+    const semanticsRef = useRef<SemanticEntry[]>([]);
+    const renderedRef = useRef<SemanticEntry[]>([]);
     const shiftRef = useRef<((shift: MirrorShift | null) => void) | null>(null);
     const [error, setError] = useState<string | null>(factory ? null : 'no scene renderer: the host supplies no sceneCanvas factory to KernelEngineProvider');
 
@@ -470,10 +445,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
     const flush = (): void => {
         const view = viewRef.current;
         if (!view) return;
-        const raw = guardRef.current.call(() => view.takeEvents(), setError);
-        if (raw === undefined) return;
-        const queuedEvents = JSON.parse(raw) as QueuedEvent[];
-        if (queuedEvents.length === 0) return;
+        const queuedEvents = guardRef.current.call(() => decodeQueuedEvents(JSON.parse(view.takeEvents())), setError);
+        if (queuedEvents === undefined || queuedEvents.length === 0) return;
         perfTime('canvas.flush', () => {
             for (const queued of queuedEvents) {
                 const callback = callbacks?.[queued.event];
@@ -492,7 +465,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
         const json = perfTime('canvas.tree', () => guardRef.current.call(() => view.semanticTree(), setError));
         if (json === undefined || json === treeJson.current) return;
         treeJson.current = json;
-        const next = JSON.parse(json) as SemanticView[];
+        const next = guardRef.current.call(() => decodeSemanticTree(JSON.parse(json)), setError);
+        if (next === undefined) return;
         semanticsRef.current = next;
         const shift = shiftRef.current === null ? null : scrollShift(renderedRef.current, next);
         if (shift !== null && shiftRef.current !== null) {
@@ -541,7 +515,8 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
                     const failed = guard.call(() => view.failedAssets(), setError);
                     if (failed !== undefined && failed !== failedAssetsJson.current) {
                         failedAssetsJson.current = failed;
-                        for (const asset of JSON.parse(failed) as Array<{ url: string; reason: string }>) log.warn('canvas asset failed to load', asset);
+                        const assets = guard.call(() => decodeFailedAssets(JSON.parse(failed)), setError);
+                        if (assets !== undefined) for (const asset of assets) log.warn('canvas asset failed to load', asset);
                     }
                     refreshTreeRef.current();
                     if (readyRef.current) setDrawnReady(true);

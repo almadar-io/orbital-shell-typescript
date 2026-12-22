@@ -14,7 +14,10 @@
  */
 
 import type { SpriteSheetAtlas, TextureAtlas, Tilesheet } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
 import { BoundedCache } from './boundedCache';
+
+const log = createLogger('almadar:ui:atlas');
 
 /** The minimal draw-relevant projection of an `Asset` — a sheet URL plus an optional atlas
  *  sub-texture reference. A full `@almadar/core` `Asset` is structurally assignable. */
@@ -48,9 +51,16 @@ export function getAtlas(url: string, onReady: () => void): ParsedAtlas | undefi
     if (atlasCache.has(url)) return atlasCache.get(url) ?? undefined;
     atlasCache.set(url, undefined); // mark in-flight so we fetch once
     fetch(url)
-        .then((r) => r.json())
+        .then((r) => {
+            if (!r.ok) throw new Error(`atlas request answered ${r.status}`);
+            return r.json();
+        })
         .then((json: ParsedAtlas) => { atlasCache.set(url, json); onReady(); })
-        .catch(() => { atlasCache.set(url, null); onReady(); }); // failed → repaint so fallback art shows
+        .catch((error: Error) => {
+            log.warn('atlas-load-failed', { url, error: error.message });
+            atlasCache.set(url, null);
+            onReady(); // repaint so fallback art shows
+        });
     return undefined;
 }
 

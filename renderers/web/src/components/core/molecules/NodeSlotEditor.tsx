@@ -43,7 +43,7 @@ export const NodeSlotEditor: React.FC<NodeSlotEditorProps> = ({ value, onChange,
   const { t } = useTranslate();
   const { type, props, wasArray } = normalize(value);
   const patterns = React.useMemo<string[]>(() => {
-    try { return [...getKnownPatterns()].sort(); } catch { return []; }
+    return [...getKnownPatterns()].sort();
   }, []);
   const options = React.useMemo(
     () => [{ value: '', label: t('nodeSlot.none') }, ...patterns.map((p) => ({ value: p, label: p }))],
