@@ -109,7 +109,7 @@ export type ClientAuth = "body" | "basic" | "none";
 
 export type ClientCredentialsSpec = { grantType: string, params: Array<TokenParam>, paramsIn: ParamsIn, };
 
-export type ClientEffect = ["render-ui", string, JsonObject | null] | ["navigate", string] | ["navigate", string, { [key in string]: string } | null] | ["navigate", string, { [key in string]: string } | null, NavigateOptions] | ["navigate-back"] | ["host-ask", string, Array<JsonValue>] | ["host-ask", string, Array<JsonValue>, HostAskCompletion]
+export type ClientEffect = ["render-ui", string, JsonObject | string | null] | ["navigate", string] | ["navigate", string, { [key in string]: string } | null] | ["navigate", string, { [key in string]: string } | null, NavigateOptions] | ["navigate-back"] | ["host-ask", string, Array<JsonValue>] | ["host-ask", string, Array<JsonValue>, HostAskCompletion]
 
 export type ClientEffectByTrait = { traitName: string, effect: ClientEffect, 
 /**
@@ -166,7 +166,7 @@ cause?: FailedCause, item?: FeedFolded, } | { "kind": "nextWake", inMs: number |
 
 export type ClockGrant = { target: string, kinds: Array<ClockKind>, };
 
-export type ClockKind = "read" | "arm" | "cancel";
+export type ClockKind = "read" | "arm" | "cancel" | "take";
 
 export type ConnectFailure = { kind: ConnectFailureKind, message: string, };
 
@@ -492,7 +492,7 @@ export type HopEffectStatus = "executed" | "failed" | "skipped";
 
 export type HopObservation = { payload: JsonValue, entityBefore: JsonValue, entityAfter: JsonValue, };
 
-export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, onMessage?: string, 
+export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, cancelled?: string, onMessage?: string, 
 /**
  * A generic `host/ask`'s declared reply shape (the `HOST_REPLY` fields, as JSON text), which the kernel checks the
  * host's `{ ok }` against before the route fires (EXEC-DIST-13b).
@@ -521,7 +521,11 @@ export type IslandSpec = { key: string, head: string, arity: number, inputs: Arr
 /**
  * The operators the island calls through `kernel.call`, by the index it passes.
  */
-calls?: Array<IslandCall>, };
+calls?: Array<IslandCall>, 
+/**
+ * The identity of the operator table the island's `op_id`s were assigned from; a kernel with another table refuses it.
+ */
+table: string, };
 
 export type JsonTokenSpec = { clientIdField: string, clientSecretField: string, accessField: string, refreshField?: string | null, expiresInField?: string | null, refreshEndpoint?: string | null, refreshBodyField?: string | null, };
 
@@ -1448,7 +1452,7 @@ function checkClientCredentialsSpec(v: JsonValue | undefined): boolean {
 }
 
 function checkClientEffect(v: JsonValue | undefined): boolean {
-  return ((Array.isArray(v) && v.length === 3 && v[0] === "render-ui" && typeof v[1] === 'string' && (accepts((x, q) => rec(x, q), v[2]) || v[2] === null)) || (Array.isArray(v) && v.length === 2 && v[0] === "navigate" && typeof v[1] === 'string') || (Array.isArray(v) && v.length === 3 && v[0] === "navigate" && typeof v[1] === 'string' && ((isRecord(v[2]) && Object.values(v[2]).every((e) => typeof e === 'string')) || v[2] === null)) || (Array.isArray(v) && v.length === 4 && v[0] === "navigate" && typeof v[1] === 'string' && ((isRecord(v[2]) && Object.values(v[2]).every((e) => typeof e === 'string')) || v[2] === null) && checkNavigateOptions(v[3])) || (Array.isArray(v) && v.length === 1 && v[0] === "navigate-back") || (Array.isArray(v) && v.length === 3 && v[0] === "host-ask" && typeof v[1] === 'string' && (Array.isArray(v[2]) && v[2].every((e) => accepts((x, q) => any(x, q), e)))) || (Array.isArray(v) && v.length === 4 && v[0] === "host-ask" && typeof v[1] === 'string' && (Array.isArray(v[2]) && v[2].every((e) => accepts((x, q) => any(x, q), e))) && checkHostAskCompletion(v[3])));
+  return ((Array.isArray(v) && v.length === 3 && v[0] === "render-ui" && typeof v[1] === 'string' && (accepts((x, q) => rec(x, q), v[2]) || typeof v[2] === 'string' || v[2] === null)) || (Array.isArray(v) && v.length === 2 && v[0] === "navigate" && typeof v[1] === 'string') || (Array.isArray(v) && v.length === 3 && v[0] === "navigate" && typeof v[1] === 'string' && ((isRecord(v[2]) && Object.values(v[2]).every((e) => typeof e === 'string')) || v[2] === null)) || (Array.isArray(v) && v.length === 4 && v[0] === "navigate" && typeof v[1] === 'string' && ((isRecord(v[2]) && Object.values(v[2]).every((e) => typeof e === 'string')) || v[2] === null) && checkNavigateOptions(v[3])) || (Array.isArray(v) && v.length === 1 && v[0] === "navigate-back") || (Array.isArray(v) && v.length === 3 && v[0] === "host-ask" && typeof v[1] === 'string' && (Array.isArray(v[2]) && v[2].every((e) => accepts((x, q) => any(x, q), e)))) || (Array.isArray(v) && v.length === 4 && v[0] === "host-ask" && typeof v[1] === 'string' && (Array.isArray(v[2]) && v[2].every((e) => accepts((x, q) => any(x, q), e))) && checkHostAskCompletion(v[3])));
 }
 
 function checkClientEffectByTrait(v: JsonValue | undefined): boolean {
@@ -1460,7 +1464,7 @@ function checkClockGrant(v: JsonValue | undefined): boolean {
 }
 
 function checkClockKind(v: JsonValue | undefined): boolean {
-  return (v === "read" || v === "arm" || v === "cancel");
+  return (v === "read" || v === "arm" || v === "cancel" || v === "take");
 }
 
 function checkConnectFailure(v: JsonValue | undefined): boolean {
@@ -1660,7 +1664,7 @@ function checkHopObservation(v: JsonValue | undefined): boolean {
 }
 
 function checkHostAskCompletion(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["key"] === undefined || typeof v["key"] === 'string') && (v["success"] === undefined || typeof v["success"] === 'string') && (v["failure"] === undefined || typeof v["failure"] === 'string') && (v["onMessage"] === undefined || typeof v["onMessage"] === 'string') && (v["reply"] === undefined || typeof v["reply"] === 'string'));
+  return (isRecord(v) && typeof v["trait"] === 'string' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["key"] === undefined || typeof v["key"] === 'string') && (v["success"] === undefined || typeof v["success"] === 'string') && (v["failure"] === undefined || typeof v["failure"] === 'string') && (v["cancelled"] === undefined || typeof v["cancelled"] === 'string') && (v["onMessage"] === undefined || typeof v["onMessage"] === 'string') && (v["reply"] === undefined || typeof v["reply"] === 'string'));
 }
 
 function checkHostDispatch(v: JsonValue | undefined): boolean {
@@ -2232,7 +2236,7 @@ function buildClientCredentialsSpec(v: JsonValue | undefined, p: string): Client
 }
 
 function buildClientEffect(v: JsonValue | undefined, p: string): ClientEffect {
-  return ((Array.isArray(v) && v.length === 3 && v[0] === "render-ui" && typeof v[1] === 'string' && (accepts((x, q) => rec(x, q), v[2]) || v[2] === null)) ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "render-ui"), str(t0[1], p + '[1]'), (t0[2] === null ? null : rec(t0[2], p + '[2]'))]) : (Array.isArray(v) && v.length === 2 && v[0] === "navigate" && typeof v[1] === 'string') ? tuple(v, p, 2, (t0) => [lit(t0[0], p + '[0]', "navigate"), str(t0[1], p + '[1]')]) : (Array.isArray(v) && v.length === 3 && v[0] === "navigate" && typeof v[1] === 'string' && ((isRecord(v[2]) && Object.values(v[2]).every((e) => typeof e === 'string')) || v[2] === null)) ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "navigate"), str(t0[1], p + '[1]'), (t0[2] === null ? null : dict(t0[2], p + '[2]', (e1, q1) => str(e1, q1)))]) : (Array.isArray(v) && v.length === 4 && v[0] === "navigate" && typeof v[1] === 'string' && ((isRecord(v[2]) && Object.values(v[2]).every((e) => typeof e === 'string')) || v[2] === null) && checkNavigateOptions(v[3])) ? tuple(v, p, 4, (t0) => [lit(t0[0], p + '[0]', "navigate"), str(t0[1], p + '[1]'), (t0[2] === null ? null : dict(t0[2], p + '[2]', (e1, q1) => str(e1, q1))), buildNavigateOptions(t0[3], p + '[3]')]) : (Array.isArray(v) && v.length === 1 && v[0] === "navigate-back") ? tuple(v, p, 1, (t0) => [lit(t0[0], p + '[0]', "navigate-back")]) : (Array.isArray(v) && v.length === 3 && v[0] === "host-ask" && typeof v[1] === 'string' && (Array.isArray(v[2]) && v[2].every((e) => accepts((x, q) => any(x, q), e)))) ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "host-ask"), str(t0[1], p + '[1]'), list(t0[2], p + '[2]', (e1, q1) => any(e1, q1))]) : (Array.isArray(v) && v.length === 4 && v[0] === "host-ask" && typeof v[1] === 'string' && (Array.isArray(v[2]) && v[2].every((e) => accepts((x, q) => any(x, q), e))) && checkHostAskCompletion(v[3])) ? tuple(v, p, 4, (t0) => [lit(t0[0], p + '[0]', "host-ask"), str(t0[1], p + '[1]'), list(t0[2], p + '[2]', (e1, q1) => any(e1, q1)), buildHostAskCompletion(t0[3], p + '[3]')]) : fail(miss(p, "a list of 3 | a list of 2 | a list of 3 | a list of 4 | a list of 1 | a list of 3 | a list of 4")));
+  return ((Array.isArray(v) && v.length === 3 && v[0] === "render-ui" && typeof v[1] === 'string' && (accepts((x, q) => rec(x, q), v[2]) || typeof v[2] === 'string' || v[2] === null)) ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "render-ui"), str(t0[1], p + '[1]'), (t0[2] === null ? null : (accepts((x, q) => rec(x, q), t0[2]) ? rec(t0[2], p + '[2]') : typeof t0[2] === 'string' ? str(t0[2], p + '[2]') : fail(miss(p + '[2]', "JsonObject | a string"))))]) : (Array.isArray(v) && v.length === 2 && v[0] === "navigate" && typeof v[1] === 'string') ? tuple(v, p, 2, (t0) => [lit(t0[0], p + '[0]', "navigate"), str(t0[1], p + '[1]')]) : (Array.isArray(v) && v.length === 3 && v[0] === "navigate" && typeof v[1] === 'string' && ((isRecord(v[2]) && Object.values(v[2]).every((e) => typeof e === 'string')) || v[2] === null)) ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "navigate"), str(t0[1], p + '[1]'), (t0[2] === null ? null : dict(t0[2], p + '[2]', (e1, q1) => str(e1, q1)))]) : (Array.isArray(v) && v.length === 4 && v[0] === "navigate" && typeof v[1] === 'string' && ((isRecord(v[2]) && Object.values(v[2]).every((e) => typeof e === 'string')) || v[2] === null) && checkNavigateOptions(v[3])) ? tuple(v, p, 4, (t0) => [lit(t0[0], p + '[0]', "navigate"), str(t0[1], p + '[1]'), (t0[2] === null ? null : dict(t0[2], p + '[2]', (e1, q1) => str(e1, q1))), buildNavigateOptions(t0[3], p + '[3]')]) : (Array.isArray(v) && v.length === 1 && v[0] === "navigate-back") ? tuple(v, p, 1, (t0) => [lit(t0[0], p + '[0]', "navigate-back")]) : (Array.isArray(v) && v.length === 3 && v[0] === "host-ask" && typeof v[1] === 'string' && (Array.isArray(v[2]) && v[2].every((e) => accepts((x, q) => any(x, q), e)))) ? tuple(v, p, 3, (t0) => [lit(t0[0], p + '[0]', "host-ask"), str(t0[1], p + '[1]'), list(t0[2], p + '[2]', (e1, q1) => any(e1, q1))]) : (Array.isArray(v) && v.length === 4 && v[0] === "host-ask" && typeof v[1] === 'string' && (Array.isArray(v[2]) && v[2].every((e) => accepts((x, q) => any(x, q), e))) && checkHostAskCompletion(v[3])) ? tuple(v, p, 4, (t0) => [lit(t0[0], p + '[0]', "host-ask"), str(t0[1], p + '[1]'), list(t0[2], p + '[2]', (e1, q1) => any(e1, q1)), buildHostAskCompletion(t0[3], p + '[3]')]) : fail(miss(p, "a list of 3 | a list of 2 | a list of 3 | a list of 4 | a list of 1 | a list of 3 | a list of 4")));
 }
 
 function buildClientEffectByTrait(v: JsonValue | undefined, p: string): ClientEffectByTrait {
@@ -2244,7 +2248,7 @@ function buildClockGrant(v: JsonValue | undefined, p: string): ClockGrant {
 }
 
 function buildClockKind(v: JsonValue | undefined, p: string): ClockKind {
-  return oneOf(v, p, ["read", "arm", "cancel"]);
+  return oneOf(v, p, ["read", "arm", "cancel", "take"]);
 }
 
 function buildConnectFailure(v: JsonValue | undefined, p: string): ConnectFailure {
@@ -2444,7 +2448,7 @@ function buildHopObservation(v: JsonValue | undefined, p: string): HopObservatio
 }
 
 function buildHostAskCompletion(v: JsonValue | undefined, p: string): HostAskCompletion {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }), ...(r0["reply"] === undefined || r0["reply"] === null ? {} : { "reply": str(r0["reply"], p + '.reply') }) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["key"] === undefined || r0["key"] === null ? {} : { "key": str(r0["key"], p + '.key') }), ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["cancelled"] === undefined || r0["cancelled"] === null ? {} : { "cancelled": str(r0["cancelled"], p + '.cancelled') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }), ...(r0["reply"] === undefined || r0["reply"] === null ? {} : { "reply": str(r0["reply"], p + '.reply') }) }));
 }
 
 function buildHostDispatch(v: JsonValue | undefined, p: string): HostDispatch {

@@ -108,6 +108,13 @@ describe('ClientEffectTupleSchema — exact tuple arities', () => {
     expect(ClientEffectTupleSchema.parse(['render-ui', 'main', { patternType: 'box' }])).toBeTruthy();
   });
 
+  it('accepts a render-ui whose whole slot is one embedded trait (G-CROSS-1297)', () => {
+    const wire = { success: true, transitioned: true, states: {}, clientEffectsByTrait: [{ traitName: 'List', effect: ['render-ui', 'main', '@trait.ListKeptView1'] }] };
+    expect(decodeEventResponse(wire).clientEffectsByTrait).toEqual(wire.clientEffectsByTrait);
+    const list = { ...wire, clientEffectsByTrait: [{ traitName: 'List', effect: ['render-ui', 'main', ['@trait.ListKeptView1']] }] };
+    expect(() => decodeEventResponse(list)).toThrow();
+  });
+
   it('control: a render-ui tuple carrying props or a priority is refused', () => {
     expect(() => ClientEffectTupleSchema.parse(['render-ui', 'main', { patternType: 'box' }, { className: 'x' }])).toThrow();
     expect(() => ClientEffectTupleSchema.parse(['render-ui', 'main', { patternType: 'box' }, null, 2])).toThrow();
