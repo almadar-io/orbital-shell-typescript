@@ -6,9 +6,9 @@
  *   - dragGroup?:      string   items in this container announce this group when picked up
  *   - accepts?:        string   this container accepts drops whose dragGroup matches (or "*" for any)
  *   - sortable?:       boolean  enable in-container reorder
- *   - dropEvent?:      EventKey bus event on cross-container drop: { id, sourceGroup, targetGroup, newIndex, target? }
+ *   - dropEvent?:      EventKey bus event on cross-container drop: { id, sourceGroup, targetGroup, overId?, target? }
  *   - dropTarget?:     EntityRow what this zone stands for (e.g. a person and a day), handed back as `target` on a drop into it
- *   - reorderEvent?:   EventKey bus event on in-container reorder: { id, oldIndex, newIndex }
+ *   - reorderEvent?:   EventKey bus event on in-container reorder: { id, sourceGroup, targetGroup, overId? }
  *   - dndItemIdField?: string   row field used as the @dnd-kit draggable id (default "id")
  *
  * Architecture
@@ -34,7 +34,6 @@ const dndLog = createLogger('almadar:ui:dnd');
 import {
   SortableContext,
   useSortable,
-  arrayMove,
   verticalListSortingStrategy,
   rectSortingStrategy,
 } from '@dnd-kit/sortable';
@@ -48,14 +47,6 @@ type SortableHandle = Pick<ReturnType<typeof useSortable>, 'attributes' | 'liste
 const DragHandleCtx = React.createContext<SortableHandle | null>(null);
 
 export interface DataDndProps {
-  /**
-   * Event emitted N times per drop (one per item in each affected zone) so
-   * the trait can persist new positions for every item — not just the moved
-   * one. Required for stable sort-by-position because setting only the
-   * dragged item's position creates collisions with the (unchanged) others.
-   * Payload: { id : string, position : number }.
-   */
-  positionEvent?: EventKey;
   dragGroup?: string;
   accepts?: string;
   sortable?: boolean;
@@ -79,35 +70,44 @@ interface ZoneMeta {
   dropEvent?: EventKey;
   dropTarget?: EntityRow;
   reorderEvent?: EventKey;
-  /** Per-item position-update event. Emitted once per item in this zone after
-   *  every drop so the trait can persist new positions for the WHOLE zone. */
-  positionEvent?: EventKey;
   itemIds: UniqueIdentifier[];
-  /** Raw items as provided by the consumer's `items` prop. The root reads this
-   *  during cross-zone splice to find the dragged item's data when moving it
-   *  out of its source zone. */
+  /** Raw items as provided by the consumer's `items` prop; the root finds the dragged item's zone in them. */
   rawItems: readonly EntityRow[];
   /** Field name to use for item id lookups (same as dndItemIdField on the consumer). */
   idField: string;
 }
 
-export type CrossDropPayload = {
+/** What a drop reports. `overId` is the row it landed on; absent when it landed on the zone itself. */
+export type DropFact = {
   id: string;
   sourceGroup: string;
   targetGroup: string;
-  newIndex: number;
-  target?: EntityRow;
+  overId?: string;
 };
+
+export type CrossDropPayload = DropFact & { target?: EntityRow };
+
+export function dropFact(id: string, sourceGroup: string, targetGroup: string, overId: string | undefined): DropFact {
+  const base = { id, sourceGroup, targetGroup };
+  return overId === undefined ? base : { ...base, overId };
+}
 
 export function crossDropPayload(
   id: string,
   sourceGroup: string,
   target: Pick<ZoneMeta, 'group' | 'dropTarget'>,
-  newIndex: number,
+  overId: string | undefined,
 ): CrossDropPayload {
-  const base = { id, sourceGroup, targetGroup: target.group, newIndex };
+  const base = dropFact(id, sourceGroup, target.group, overId);
   return target.dropTarget ? { ...base, target: target.dropTarget } : base;
 }
+
+/** What every sortable item and drop zone registers with dnd-kit. */
+type DndData = {
+  dndGroup: string;
+  /** Set on the zone's own droppable, not on its items. */
+  zone?: true;
+};
 
 interface ActiveDrag {
   /** Source zone's group key — used by other zones to decide whether to show a Trello-style placeholder slot when hovering. */
@@ -153,7 +153,6 @@ export function useDataDnd(
     dropEvent,
     dropTarget,
     reorderEvent,
-    positionEvent,
     dndItemIdField = 'id',
     dndRoot,
     items,
@@ -203,8 +202,8 @@ export function useDataDnd(
   const [overZoneGroup, setOverZoneGroup] = React.useState<string | null>(null);
 
   const meta: ZoneMeta = React.useMemo(
-    () => ({ group: ownGroup, dropEvent, dropTarget, reorderEvent, positionEvent, itemIds, rawItems: items as readonly EntityRow[], idField: dndItemIdField }),
-    [ownGroup, dropEvent, dropTarget, reorderEvent, positionEvent, itemIds, items, dndItemIdField],
+    () => ({ group: ownGroup, dropEvent, dropTarget, reorderEvent, itemIds, rawItems: items as readonly EntityRow[], idField: dndItemIdField }),
+    [ownGroup, dropEvent, dropTarget, reorderEvent, itemIds, items, dndItemIdField],
   );
 
   React.useEffect(() => {
@@ -260,69 +259,18 @@ export function useDataDnd(
         overData: over?.data?.current,
       });
 
-      // Order is the kernel's: derive the post-drop indices from the raw rows and the drop target.
-      const overData = over?.data?.current as { dndGroup?: string } | undefined;
-      const overGroup = overData?.dndGroup;
+      const overData: Partial<DndData> | undefined = over?.data.current;
       let sourceMeta: ZoneMeta | undefined;
-      let oldIndex = -1;
       let targetMeta: ZoneMeta | undefined;
-      let newIndex = -1;
       for (const m of zonesRef.current.values()) {
-        const rawIdx = m.rawItems.findIndex((it) => String(it[m.idField]) === activeIdStr);
-        if (rawIdx >= 0) {
-          sourceMeta = m;
-          oldIndex = rawIdx;
-        }
+        if (m.rawItems.some((it) => String(it[m.idField]) === activeIdStr)) sourceMeta = m;
+        if (m.group === overData?.dndGroup) targetMeta = m;
       }
-      if (sourceMeta && over) {
-        const overIdStr = String(over.id);
-        for (const m of zonesRef.current.values()) {
-          if (m.group === (overGroup ?? sourceMeta.group)) targetMeta = m;
-        }
-        if (targetMeta) {
-          const overIdx = targetMeta.rawItems.findIndex((it) => String(it[targetMeta!.idField]) === overIdStr);
-          newIndex = targetMeta === sourceMeta
-            ? (overIdx >= 0 ? overIdx : oldIndex)
-            : (overIdx >= 0 ? overIdx : targetMeta.rawItems.length);
-        }
-      }
-      const resultOrders = new Map<string, readonly EntityRow[]>();
-      if (sourceMeta && targetMeta) {
-        const src = sourceMeta;
-        const tgt = targetMeta;
-        if (src === tgt) {
-          resultOrders.set(src.group, arrayMove([...src.rawItems] as EntityRow[], oldIndex, newIndex));
-        } else {
-          const moved = src.rawItems[oldIndex] as EntityRow;
-          resultOrders.set(src.group, src.rawItems.filter((_, i) => i !== oldIndex));
-          const withMoved = [...tgt.rawItems] as EntityRow[];
-          withMoved.splice(newIndex, 0, moved);
-          resultOrders.set(tgt.group, withMoved);
-        }
-      }
-      if (!sourceMeta || !targetMeta) {
+      if (!over || !sourceMeta || !targetMeta) {
         dndLog.warn('dragEnd:abort:no-zone-resolved', { activeId: active.id, hasSource: !!sourceMeta, hasTarget: !!targetMeta });
         return;
       }
-
-      // Helper: emit positionEvent for each item in a zone's resulting order
-      // so the trait can persist a fully-renumbered position for the WHOLE
-      // zone. Without this, setting only the dragged item's position causes
-      // ties with the unchanged ones and sort-by-position becomes unstable.
-      const emitPositions = (zoneMeta: ZoneMeta) => {
-        if (!zoneMeta.positionEvent) {
-          dndLog.debug('dragEnd:positions:no-event', { group: zoneMeta.group });
-          return;
-        }
-        const evt = `UI:${zoneMeta.positionEvent}`;
-        const order = resultOrders.get(zoneMeta.group) ?? zoneMeta.rawItems;
-        order.forEach((it, idx) => {
-          const id = String(it[zoneMeta.idField]);
-          const position = idx * 1000;
-          eventBus.emit(evt, { id, position });
-        });
-        dndLog.info('dragEnd:positions:emitted', { event: evt, group: zoneMeta.group, count: order.length });
-      };
+      const overId = overData?.zone ? undefined : String(over.id);
 
       if (sourceMeta.group !== targetMeta.group) {
         if (targetMeta.dropEvent) {
@@ -332,46 +280,33 @@ export function useDataDnd(
             id: activeIdStr,
             sourceGroup: sourceMeta.group,
             targetGroup: targetMeta.group,
-            newIndex,
+            overId,
           });
-          eventBus.emit(evt, crossDropPayload(activeIdStr, sourceMeta.group, targetMeta, newIndex));
+          eventBus.emit(evt, crossDropPayload(activeIdStr, sourceMeta.group, targetMeta, overId));
         } else {
           dndLog.warn('dragEnd:cross-container:no-dropEvent-on-target', { targetGroup: targetMeta.group });
         }
-        // Renumber positions for BOTH zones — source items shifted up to fill
-        // the gap, target items shifted down to make room.
-        emitPositions(sourceMeta);
-        emitPositions(targetMeta);
         return;
       }
 
       // Same-zone reorder
-      if (oldIndex === newIndex) {
-        dndLog.debug('dragEnd:reorder:no-op', { sourceGroup: sourceMeta.group, oldIndex });
+      if (overId === activeIdStr) {
+        dndLog.debug('dragEnd:reorder:no-op', { sourceGroup: sourceMeta.group });
         return;
       }
       if (sourceMeta.reorderEvent) {
         const evt = `UI:${sourceMeta.reorderEvent}`;
-        dndLog.info('dragEnd:reorder:emit', {
-          event: evt,
-          id: activeIdStr,
-          oldIndex,
-          newIndex,
-        });
-        eventBus.emit(evt, {
-          id: activeIdStr,
-          oldIndex,
-          newIndex,
-        });
+        dndLog.info('dragEnd:reorder:emit', { event: evt, id: activeIdStr, overId });
+        eventBus.emit(evt, dropFact(activeIdStr, sourceMeta.group, targetMeta.group, overId));
       } else {
         dndLog.debug('dragEnd:reorder:no-reorderEvent', { sourceGroup: sourceMeta.group });
       }
-      emitPositions(sourceMeta);
     },
     [eventBus],
   );
 
-  const sortableData = React.useMemo(() => ({ dndGroup: ownGroup }), [ownGroup]);
+  const sortableData = React.useMemo((): DndData => ({ dndGroup: ownGroup }), [ownGroup]);
+  const zoneData = React.useMemo((): DndData => ({ dndGroup: ownGroup, zone: true }), [ownGroup]);
   const SortableItem: React.FC<{ id: UniqueIdentifier; children: React.ReactNode }> = React.useCallback(
     ({ id, children }) => {
       const {
@@ -436,7 +371,7 @@ export function useDataDnd(
     const droppableId = `dnd-zone-${zoneId}`;
     const { setNodeRef, isOver } = useDroppable({
       id: droppableId,
-      data: sortableData,
+      data: zoneData,
     });
     // Read the root's activeDrag so we know when to show a Trello-style
     // placeholder slot. The slot only appears when a card from a DIFFERENT
@@ -480,7 +415,7 @@ export function useDataDnd(
         {children}
       </Box>
     );
-  }, [zoneId, ownGroup, sortableData]);
+  }, [zoneId, ownGroup, zoneData]);
 
   const rootContextValue: RootContext = React.useMemo(
     () => ({ registerZone, unregisterZone, activeDrag, overZoneGroup }),
@@ -511,7 +446,7 @@ export function useDataDnd(
   }, [findZoneByItem, isRoot, zoneId]);
 
   const handleDragOver = React.useCallback((event: DragOverEvent) => {
-    const overData = event.over?.data?.current as { dndGroup?: string } | undefined;
+    const overData: Partial<DndData> | undefined = event.over?.data.current;
     setOverZoneGroup(overData?.dndGroup ?? null);
   }, []);
 

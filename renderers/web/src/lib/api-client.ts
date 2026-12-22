@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import type { FieldValue } from '@almadar/core';
+import type { FieldValue, JsonValue } from '@almadar/core';
 
 const API_BASE_URL = (typeof process !== 'undefined' && process.env?.VITE_API_URL)
   ? process.env.VITE_API_URL
@@ -30,7 +30,7 @@ export class ApiError extends Error {
 /**
  * Handle response and parse JSON
  */
-async function handleResponse<T>(response: Response): Promise<T> {
+async function handleResponse(response: Response): Promise<JsonValue | undefined> {
   if (!response.ok) {
     let message: string | undefined;
     try {
@@ -45,10 +45,11 @@ async function handleResponse<T>(response: Response): Promise<T> {
   // Handle empty responses (e.g., 204 No Content)
   const text = await response.text();
   if (!text) {
-    return undefined as T;
+    return undefined;
   }
 
-  return JSON.parse(text) as T;
+  const body: JsonValue = JSON.parse(text);
+  return body;
 }
 
 /**
@@ -77,59 +78,59 @@ export const apiClient = {
   /**
    * GET request
    */
-  async get<T>(endpoint: string): Promise<T> {
+  async get(endpoint: string): Promise<JsonValue | undefined> {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'GET',
       headers: getHeaders(),
     });
-    return handleResponse<T>(response);
+    return handleResponse(response);
   },
 
   /**
    * POST request
    */
-  async post<T>(endpoint: string, data?: Record<string, FieldValue>): Promise<T> {
+  async post(endpoint: string, data?: Record<string, FieldValue>): Promise<JsonValue | undefined> {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
       headers: getHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     });
-    return handleResponse<T>(response);
+    return handleResponse(response);
   },
 
   /**
    * PUT request
    */
-  async put<T>(endpoint: string, data?: Record<string, FieldValue>): Promise<T> {
+  async put(endpoint: string, data?: Record<string, FieldValue>): Promise<JsonValue | undefined> {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     });
-    return handleResponse<T>(response);
+    return handleResponse(response);
   },
 
   /**
    * PATCH request
    */
-  async patch<T>(endpoint: string, data?: Record<string, FieldValue>): Promise<T> {
+  async patch(endpoint: string, data?: Record<string, FieldValue>): Promise<JsonValue | undefined> {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'PATCH',
       headers: getHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     });
-    return handleResponse<T>(response);
+    return handleResponse(response);
   },
 
   /**
    * DELETE request
    */
-  async delete<T = void>(endpoint: string): Promise<T> {
+  async delete(endpoint: string): Promise<JsonValue | undefined> {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
-    return handleResponse<T>(response);
+    return handleResponse(response);
   },
 };
 

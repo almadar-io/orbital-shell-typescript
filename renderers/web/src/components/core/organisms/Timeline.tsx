@@ -97,8 +97,8 @@ export interface TimelineProps extends Omit<React.AriaAttributes, keyof A11yProp
     title?: string;
     /** Timeline items */
     items?: readonly TimelineItem[];
-    /** Entity fields the timeline draws: those no `*Field` slot names show as tags under the description. */
-    fields?: readonly string[];
+    /** Entity fields shown as tags under the description, in this order. */
+    tagFields?: readonly string[];
     /** Entity field holding each item's title. */
     titleField?: string;
     /** Entity field holding each item's description. */
@@ -154,7 +154,7 @@ const STATUS_STYLES: Record<
 export const Timeline: React.FC<TimelineProps> = ({
     title,
     items: propItems,
-    fields,
+    tagFields,
     titleField,
     descriptionField,
     dateField,
@@ -179,10 +179,8 @@ export const Timeline: React.FC<TimelineProps> = ({
         if (propItems && propItems.length > 0) return propItems;
         if (entityData.length === 0) return [];
 
-        const slotFields = [titleField, descriptionField, dateField, statusField, "id"];
-        const extraFields = (fields ?? []).filter((name) => !slotFields.includes(name));
         return entityData.map((record, idx) => {
-            const extras = extraFields
+            const extras = (tagFields ?? [])
                 .filter((name) => record[name] !== undefined && record[name] !== null && record[name] !== "")
                 .map((name) => String(record[name]));
             return {
@@ -194,7 +192,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                 status: statusField ? (record[statusField] as TimelineItemStatus) || "pending" : "pending",
             };
         });
-    }, [propItems, entityData, fields, titleField, descriptionField, dateField, statusField]);
+    }, [propItems, entityData, tagFields, titleField, descriptionField, dateField, statusField]);
     // An event added on top pushes the others down with a glide.
     const moves = useItemMoves(true);
 

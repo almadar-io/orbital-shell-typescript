@@ -1,11 +1,11 @@
-import { instancesForLocale, type EntityRow, type OrbitalEntity, type PersistenceAdapter, RowWriteBatch, RowWriteOp, RowWriteOutcome } from '@almadar/core';
+import { instancesForLocale, type EntityRow, type OrbitalEntity, type PersistenceAdapter, type RowWriteBatch, type RowWriteOp, type RowWriteOutcome } from '@almadar/core';
 import type { KernelModule } from '../../lib/kernel-wire.js';
 import { nativeMemoryPersistence } from './native-memory.js';
 
 /** Where a browser keeps rows between visits: it stores and returns whole rows, and answers no query. */
 export interface BrowserDatabase extends Pick<PersistenceAdapter, 'create' | 'delete' | 'list'> {
-  /** Whether any visit wrote a row of this entity: its declared `instances` are written only on its first visit. */
-  written(entityType: string): Promise<boolean>;
+  /** Whether any visit wrote a row of this store: an entity's declared `instances` are written only on its first visit. */
+  written(store: string): Promise<boolean>;
 }
 
 /**
@@ -14,12 +14,16 @@ export interface BrowserDatabase extends Pick<PersistenceAdapter, 'create' | 'de
  */
 export async function persistedMemory(kernel: KernelModule, database: BrowserDatabase, entities: readonly OrbitalEntity[], stores: Readonly<Record<string, string>>, locale?: string): Promise<PersistenceAdapter> {
   const memory = nativeMemoryPersistence(kernel);
-  const fresh = new Set<string>();
-  for (const entity of entities) if (!(await database.written(entity.name))) fresh.add(entity.name);
-  for (const entity of entities) {
+  const storeOf = (entity: OrbitalEntity): string => {
     const store = stores[entity.name];
     if (store === undefined) throw new Error(`persistedMemory: the kernel names no browser store for ${entity.name}`);
-    if (fresh.has(entity.name)) {
+    return store;
+  };
+  const fresh = new Set<string>();
+  for (const entity of entities) if (!(await database.written(storeOf(entity)))) fresh.add(storeOf(entity));
+  for (const entity of entities) {
+    const store = storeOf(entity);
+    if (fresh.has(store)) {
       for (const row of instancesForLocale(entity, locale)) {
         const { id } = await memory.create(store, row);
         const kept = await memory.getById(store, id);
@@ -45,7 +49,7 @@ export async function persistedMemory(kernel: KernelModule, database: BrowserDat
 
   return {
     getById: (entityType, id) => memory.getById(entityType, id),
-    list: (entityType) => memory.list(entityType),
+    list: (entityType, limit) => memory.list(entityType, limit),
     queryPage: (entityType, query) => memory.queryPage(entityType, query),
     queryIds: (entityType, query) => memory.queryIds(entityType, query),
     queryCapabilities: (entityType) => memory.queryCapabilities(entityType),

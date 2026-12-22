@@ -156,7 +156,7 @@ const openedPrograms = new WeakMap<object, { text: string; digest: string }>();
 export interface KernelOpening<I extends { openedDigest(): string }> {
   Kernel: {
     new (resolvedSchemaJson: Uint8Array, clientId: string): I;
-    fromHeld(digest: string, clientId: string): I;
+    fromHeld(digest: string, clientId: string): I | undefined;
     holdsProgram(digest: string): boolean;
   };
   islands?: { installOn(kernel: NoInfer<I>): void };
@@ -165,12 +165,7 @@ export interface KernelOpening<I extends { openedDigest(): string }> {
 export function openKernel<I extends { openedDigest(): string } = KernelInstance>(mod: KernelOpening<I>, text: string, clientId: string): I {
   const known = openedPrograms.get(mod);
   if (known !== undefined && known.text === text && mod.Kernel.holdsProgram(known.digest)) {
-    let revived: I | undefined;
-    try {
-      revived = mod.Kernel.fromHeld(known.digest, clientId);
-    } catch (err) {
-      if (!String(err).includes('program-not-held')) throw err;
-    }
+    const revived = mod.Kernel.fromHeld(known.digest, clientId);
     if (revived !== undefined) {
       mod.islands?.installOn(revived);
       return revived;

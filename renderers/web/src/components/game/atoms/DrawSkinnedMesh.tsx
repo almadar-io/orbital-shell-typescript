@@ -25,7 +25,7 @@ import type { DrawableBase, DrawContext, PaintFn } from '../../../lib/drawable/c
 import { isValidScenePos } from '../../../lib/drawable/contract';
 import { DrawableRegistryContext } from '../../../lib/drawable/registry';
 import type { BoneDef, Pose, RigBundle, SkinMesh, SkinVertex } from '../../../lib/skinning';
-import { computeWorldMatrices, getRigBundle, isRigBundle, skinMeshFailed, skinVertices, triangleAffine } from '../../../lib/skinning';
+import { computeWorldMatrices, getRigBundle, isRigBundle, rigBundleFailed, skinVertices, triangleAffine } from '../../../lib/skinning';
 
 const skinnedLog = createLogger('almadar:ui:draw-skinned-mesh');
 const loggedMissing = new Set<string>();
@@ -192,7 +192,7 @@ export const paintSkinnedMesh: PaintFn<DrawSkinnedMeshProps> = (painter, node, d
     if (!isValidScenePos(node.position)) return;
     const rig = resolveRig(node, dctx);
     if (!rig) {
-        if (node.meshUrl && skinMeshFailed(node.meshUrl)) warnMissingOnce('mesh-failed', node);
+        if (node.meshUrl && rigBundleFailed(node.meshUrl)) warnMissingOnce('mesh-failed', node);
         else if (!node.mesh && !node.meshUrl) warnMissingOnce('mesh-missing', node);
         return; // mesh in-flight or absent
     }

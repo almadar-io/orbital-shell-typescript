@@ -31,4 +31,9 @@ describe('linkedProgram', () => {
     expect(getAllPages(linked).map((p) => `${p.orbitalName}:${p.page.name}`)).toEqual(['TaskOrbital:Tasks']);
     expect(buildOrbitalsByTrait(linked)).toEqual({ TaskList: 'TaskOrbital' });
   });
+
+  it('refuses a kernel answer that is not a program', () => {
+    const kernel = { registeredSchema: () => '{}' } as Partial<KernelInstance> as KernelInstance;
+    expect(() => linkedProgram(kernel, 'App')).toThrow('not a program');
+  });
 });

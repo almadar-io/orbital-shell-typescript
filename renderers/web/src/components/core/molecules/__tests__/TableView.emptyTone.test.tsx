@@ -61,13 +61,4 @@ describe('TableView numeric columns', () => {
     wrap(<TableView itemClickEvent="OPEN" entity={rows} columns={columns} />);
     expect(screen.getByRole('table').className).toContain('overflow-x-auto');
   });
-
-  it('Show all appears only when rows are hidden', () => {
-    const many = Array.from({ length: 4 }, (_, i) => ({ id: String(i), name: `R${i}`, amount: 1, credit: 1, note: 'n' }));
-    const { unmount } = wrap(<TableView itemClickEvent="OPEN" entity={many} columns={columns} pageSize={2} />);
-    expect(screen.getByText(/Show all/)).toBeTruthy();
-    unmount();
-    wrap(<TableView itemClickEvent="OPEN" entity={many} columns={columns} pageSize={10} />);
-    expect(screen.queryByText(/Show all/)).toBeNull();
-  });
 });

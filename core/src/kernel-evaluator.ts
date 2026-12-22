@@ -18,32 +18,34 @@ import type {
   EvalOutcomeWire,
   EvalTracedWire,
   GuardOutcomeWire,
+  EventWire,
+  HostAskRouteWire,
+  KvCheckWire,
+  KvEntryWire,
+  LoloToken,
+  LoloTokenKind,
   RefusalWire,
 } from './generated/kernel-wire';
-import { decodeRefusalWire } from './generated/kernel-wire';
+import {
+  decodeEvalOutcomeWire,
+  decodeEvalTracedWire,
+  decodeEventWire,
+  decodeGuardOutcomeWire,
+  decodeHostAskRouteWire,
+  decodeKvCheckWire,
+  decodeKvEntryWire,
+  decodeLoloToken,
+  decodeRefusalWire,
+} from './generated/kernel-wire';
 import type { VocabularyPack } from './i18n/index';
+import { isJsonArray, isJsonObject } from './types/json';
 import { setOwn } from './types/own-key';
 import type { EntityRow, EventPayload, HostAskCompletion, JsonObject, JsonValue, OrbitalSchema, SExpr } from './types/index';
 
+export type { EventWire, HostAskRouteWire, KvCheckWire, KvEntryWire, LoloToken, LoloTokenKind };
+
 /** A client host's raw answer to a kernel ask: the success payload, the error and its kind, the op the host has no action for, or a dismissal of an op that declares cancelled. */
 export type HostAskOutcomeWire = { ok: JsonObject } | { error: string; kind: string } | { unprovided: string } | { cancelled: true };
-
-/** The event a host's answer fires: to `trait` (on `entityId` when the frame is a row), carrying `payload`. */
-export interface HostAskRouteWire {
-  trait: string;
-  entityId?: string;
-  event: string;
-  payload: JsonObject;
-}
-
-/** One delivery the program makes between two different traits: `emitterTrait` emits `event` and `listenerTrait` listens to it. */
-export interface EventWire {
-  emitterOrbital: string;
-  emitterTrait: string;
-  listenerOrbital: string;
-  listenerTrait: string;
-  event: string;
-}
 
 /** The evaluation functions `@almadar/kernel` (wasm) and the native add-on export, over JSON strings. */
 export interface KernelEvaluatorExports {
@@ -93,39 +95,6 @@ export class KernelEvaluatorNotInstalledError extends Error {
     this.name = 'KernelEvaluatorNotInstalledError';
   }
 }
-
-export type LoloTokenKind = 'comment' | 'string' | 'number' | 'identifier' | 'literal' | 'sigil' | 'payload-sigil' | 'punct';
-
-/** One `.lolo` token: `start`/`end`/`textStart` are byte offsets into the source. */
-export interface LoloToken {
-  kind: LoloTokenKind;
-  start: number;
-  end: number;
-  text: string;
-  textStart: number;
-}
-
-/** One kv row on the wire. */
-export interface KvEntryWire {
-  key: string;
-  value: JsonValue;
-}
-
-/** A `kv/` ask after the kernel checked it (`invalid` when its arguments are wrong). */
-export type KvCheckWire =
-  | {
-      ok: {
-        store: string;
-        mode: 'read' | 'write';
-        action:
-          | { kind: 'get'; key: string }
-          | { kind: 'put'; key: string; value: JsonValue }
-          | { kind: 'delete'; key: string }
-          | { kind: 'scan'; prefix: string; limit: number | null }
-          | { kind: 'batch'; ops: Array<{ kind: 'put'; key: string; value: JsonValue } | { kind: 'delete'; key: string }> };
-      };
-    }
-  | { error: { kind: string; message: string } };
 
 export interface KernelEvaluator {
   /** Every expression of one render against one context, in one crossing; a failing expression is its own outcome. */
@@ -199,20 +168,44 @@ export interface LanguagePackWire {
   definition: VocabularyPack;
 }
 
+function wireMiss(at: string, want: string): never {
+  throw new Error(`kernel wire: ${at}: expected ${want}`);
+}
+
+function answerList<T>(json: string, at: string, decode: (value: JsonValue, at: string) => T): T[] {
+  const answer: JsonValue = JSON.parse(json);
+  if (!isJsonArray(answer)) return wireMiss(at, 'an array');
+  return answer.map((item, index) => decode(item, `${at}[${index}]`));
+}
+
+function answerObject(value: JsonValue, at: string): JsonObject {
+  return isJsonObject(value) ? value : wireMiss(at, 'an object');
+}
+
+function answerBoolean(value: JsonValue, at: string): boolean {
+  return typeof value === 'boolean' ? value : wireMiss(at, 'a boolean');
+}
+
+function answerStrings(value: JsonValue, at: string): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(answerObject(value, at)).map(([key, item]) => [key, typeof item === 'string' ? item : wireMiss(`${at}.${key}`, 'a string')]),
+  );
+}
+
 export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEvaluator {
   const evaluateMany = (context: EvalContextWire, expressions: readonly SExpr[]): EvalOutcomeWire[] => {
     if (expressions.length === 0) return [];
-    return JSON.parse(kernel.evaluateMany(JSON.stringify(context), JSON.stringify(expressions))) as EvalOutcomeWire[];
+    return answerList(kernel.evaluateMany(JSON.stringify(context), JSON.stringify(expressions)), 'evaluateMany', (item) => decodeEvalOutcomeWire(item));
   };
   const evaluateGuards = (context: EvalContextWire, guards: readonly SExpr[]): GuardOutcomeWire[] => {
     if (guards.length === 0) return [];
-    return JSON.parse(kernel.evaluateGuards(JSON.stringify(context), JSON.stringify(guards))) as GuardOutcomeWire[];
+    return answerList(kernel.evaluateGuards(JSON.stringify(context), JSON.stringify(guards)), 'evaluateGuards', (item) => decodeGuardOutcomeWire(item));
   };
   return {
     evaluateMany,
     resolveValues(context, values) {
       if (values.length === 0) return [];
-      return JSON.parse(kernel.resolveValues(JSON.stringify(context), JSON.stringify(values))) as EvalOutcomeWire[];
+      return answerList(kernel.resolveValues(JSON.stringify(context), JSON.stringify(values)), 'resolveValues', (item) => decodeEvalOutcomeWire(item));
     },
     evaluate(context, expression) {
       const outcome = evaluateMany(context, [expression])[0];
@@ -224,46 +217,47 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
       return evaluateGuards(context, [guard])[0];
     },
     evaluateTraced(context, expression) {
-      return JSON.parse(kernel.evaluateTraced(JSON.stringify(context), JSON.stringify(expression))) as EvalTracedWire;
+      return decodeEvalTracedWire(JSON.parse(kernel.evaluateTraced(JSON.stringify(context), JSON.stringify(expression))));
     },
     mapListenPayload(mapping, payload) {
-      return JSON.parse(kernel.mapListenPayload(JSON.stringify(mapping), JSON.stringify(payload))) as EventPayload;
+      return answerObject(JSON.parse(kernel.mapListenPayload(JSON.stringify(mapping), JSON.stringify(payload))), 'mapListenPayload');
     },
     bestPathMatch(route, patterns) {
       return kernel.bestPathMatch(route, JSON.stringify(patterns)) ?? null;
     },
     routeParams(pattern, route) {
-      return JSON.parse(kernel.routeParams(pattern, route)) as Record<string, string> | null;
+      const params: JsonValue = JSON.parse(kernel.routeParams(pattern, route));
+      return params === null ? null : answerStrings(params, 'routeParams');
     },
     hostAskRoute(completion, outcome) {
       const route = kernel.hostAskRoute(JSON.stringify(completion), JSON.stringify(outcome));
-      return route === undefined ? null : (JSON.parse(route) as HostAskRouteWire);
+      return route === undefined ? null : decodeHostAskRouteWire(JSON.parse(route));
     },
     localeOfPath(path, locales, viewer) {
       return kernel.localeOfPath(path, JSON.stringify(locales), viewer) ?? null;
     },
     lexLolo(source) {
-      return JSON.parse(kernel.lexLolo(source)) as LoloToken[];
+      return answerList(kernel.lexLolo(source), 'lexLolo', (item) => decodeLoloToken(item));
     },
     localizeLolo(source, lang) {
       return kernel.localizeLolo(source, lang);
     },
     localizeMap(lang) {
-      return new Map(Object.entries(JSON.parse(kernel.localizeMap(lang)) as Record<string, string>));
+      return new Map(Object.entries(answerStrings(JSON.parse(kernel.localizeMap(lang)), 'localizeMap')));
     },
     localizeOrb(value, lang) {
-      return JSON.parse(kernel.localizeOrb(JSON.stringify(value), lang)) as JsonValue;
+      return JSON.parse(kernel.localizeOrb(JSON.stringify(value), lang));
     },
     kvCheckRequest(op, args) {
       const unencodable = unencodablePath(args, '');
       if (unencodable !== null) return { error: { kind: 'invalid', message: `kv value at ${unencodable} is not JSON` } };
-      return JSON.parse(kernel.kvCheckRequest(op, JSON.stringify(args))) as KvCheckWire;
+      return decodeKvCheckWire(JSON.parse(kernel.kvCheckRequest(op, JSON.stringify(args))));
     },
     kvOrderScan(entries, prefix, limit) {
-      return JSON.parse(kernel.kvOrderScan(JSON.stringify(entries), prefix, limit ?? undefined)) as KvEntryWire[];
+      return answerList(kernel.kvOrderScan(JSON.stringify(entries), prefix, limit ?? undefined), 'kvOrderScan', (item) => decodeKvEntryWire(item));
     },
     rowActionsShown(actions, row, bindings) {
-      return JSON.parse(kernel.rowActionsShown(JSON.stringify(actions), JSON.stringify(row), JSON.stringify(bindings))) as boolean[];
+      return answerList(kernel.rowActionsShown(JSON.stringify(actions), JSON.stringify(row), JSON.stringify(bindings)), 'rowActionsShown', answerBoolean);
     },
     rowActionPayload(action, row, bindings) {
       return JSON.parse(kernel.rowActionPayload(JSON.stringify(action), JSON.stringify(row), JSON.stringify(bindings))) as RowActionOutcomeWire<EventPayload>;
@@ -272,7 +266,7 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
       return JSON.parse(kernel.rowActionRoute(JSON.stringify(destination), JSON.stringify(row), JSON.stringify(bindings))) as RowActionOutcomeWire<string>;
     },
     eventWires(schema) {
-      return JSON.parse(kernel.eventWires(JSON.stringify(schema))) as EventWire[];
+      return answerList(kernel.eventWires(JSON.stringify(schema)), 'eventWires', (item) => decodeEventWire(item));
     },
     validatePacks(packs) {
       kernel.validatePacks(JSON.stringify(packs));

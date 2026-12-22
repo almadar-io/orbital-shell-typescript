@@ -65,7 +65,11 @@ function orbResolve(path: string, orb: string): Promise<OrbitalSchema> {
         return;
       }
       const text = Buffer.concat(out).toString('utf8');
-      done(readDefsJson<OrbitalSchema>(text.slice(text.indexOf('{'))));
+      try {
+        done(readDefsJson<OrbitalSchema>(text));
+      } catch (cause) {
+        fail(new Error(`orb resolve ${path} wrote no program document: ${cause instanceof Error ? cause.message : String(cause)}`));
+      }
     });
   });
 }

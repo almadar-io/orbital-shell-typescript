@@ -22,7 +22,7 @@ describe('Timeline item actions', () => {
     render(
       <EventBusProvider debug={false}>
         <Listener />
-        <Timeline items={items} fields={['title']} itemActions={[{ label: 'Restore', event: 'RESTORE' }]} />
+        <Timeline items={items} itemActions={[{ label: 'Restore', event: 'RESTORE' }]} />
       </EventBusProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
@@ -37,7 +37,7 @@ describe('Timeline item actions', () => {
     render(
       <EventBusProvider debug={false}>
         <Listener />
-        <Timeline items={items} fields={['title']} itemActions={[{ label: 'Restore', event: 'RESTORE' }]} />
+        <Timeline items={items} itemActions={[{ label: 'Restore', event: 'RESTORE' }]} />
       </EventBusProvider>,
     );
     const button = screen.getByRole('button', { name: 'Restore' });
@@ -50,7 +50,7 @@ describe('Timeline item actions', () => {
   it('control: no itemActions renders no action buttons', () => {
     render(
       <EventBusProvider debug={false}>
-        <Timeline items={items} fields={['title']} />
+        <Timeline items={items} />
       </EventBusProvider>,
     );
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();

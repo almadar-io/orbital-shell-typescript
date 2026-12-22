@@ -15,6 +15,7 @@
     "outDir": "./dist",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "verbatimModuleSyntax": true,
     "noFallthroughCasesInSwitch": true,
     "useDefineForClassFields": true
   },

@@ -93,8 +93,8 @@ export interface KernelModule extends RuntimeKernelModule {
   islands?: KernelIslands;
   /** The resolved program's JSON as UTF-8 bytes, which the kernel copies at their size (a string is reserved at three times its length). */
   Kernel: (new (resolvedSchemaJson: Uint8Array, clientId: string) => KernelInstance) & {
-    /** A kernel for a program this module already holds, named by its hash; a hash it does not hold throws `program-not-held`. */
-    fromHeld(digest: string, clientId: string): KernelInstance;
+    /** A kernel for a program this module already holds, named by its hash; `undefined` for a hash it does not hold. */
+    fromHeld(digest: string, clientId: string): KernelInstance | undefined;
     /** The content hash of a program document. */
     programDigest(resolvedSchemaJson: Uint8Array): string;
     /** Whether this module holds the program with this hash. */

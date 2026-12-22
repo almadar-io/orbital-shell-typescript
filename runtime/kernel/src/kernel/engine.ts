@@ -415,9 +415,11 @@ export class KernelEngine {
   }
 
   /** The next frame live stream `id` sends (with its `id`), if any. */
-  liveStreamNext(id: number): JsonValue | undefined {
+  liveStreamNext(id: number): JsonObject | undefined {
     const frame: JsonValue = JSON.parse(this.handle.liveStreamNext(id));
-    return frame ?? undefined;
+    if (frame === null) return undefined;
+    if (!isJsonObject(frame)) throw new Error(`kernel wire: liveStreamNext answered ${JSON.stringify(frame)}`);
+    return frame;
   }
 
   closeLiveStream(id: number): boolean {

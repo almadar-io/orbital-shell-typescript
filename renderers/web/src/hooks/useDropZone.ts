@@ -13,9 +13,12 @@
  */
 
 import { useState, useCallback, useMemo } from 'react';
-import type { FieldValue } from '@almadar/core';
+import type { JsonValue } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
 import { useEventBus } from '../core';
-import { ALMADAR_DND_MIME, type DraggablePayload } from './useDraggable';
+import { ALMADAR_DND_MIME, readDraggablePayload, type DraggablePayload } from './useDraggable';
+
+const log = createLogger('almadar:ui:drop-zone');
 
 // ---------------------------------------------------------------------------
 // Types
@@ -46,13 +49,13 @@ export interface UseDropZoneResult {
 // ---------------------------------------------------------------------------
 
 function parsePayload(e: React.DragEvent): DraggablePayload | null {
+  const raw = e.dataTransfer.getData(ALMADAR_DND_MIME);
+  if (!raw) return null;
   try {
-    const raw = e.dataTransfer.getData(ALMADAR_DND_MIME);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { kind?: string; data?: FieldValue };
-    if (typeof parsed.kind !== 'string' || !parsed.data) return null;
-    return parsed as DraggablePayload;
-  } catch {
+    const value: JsonValue = JSON.parse(raw);
+    return readDraggablePayload(value);
+  } catch (err) {
+    log.warn('drop-rejected', { error: String(err) });
     return null;
   }
 }

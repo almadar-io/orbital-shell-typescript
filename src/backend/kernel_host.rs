@@ -220,23 +220,7 @@ impl TypeScriptBackend {
 mod client_theme_tests {
     use super::client_runtime_files;
     use crate::backend::OirModule;
-    use orbital_core_base::schema::ThemeDefinition;
-    use orbital_core_base::theme::{ThemeBlock, ThemeSheet};
-
-    /// The sheet Rust's own generator paints for `declared`: the oracle the compile-time `std-theme-boot` sheet equals.
-    pub(crate) fn oracle(declared: &[ThemeDefinition]) -> ThemeSheet {
-        let definitions = orbital_core_base::theme::program_themes(declared);
-        ThemeSheet {
-            css: orbital_core_base::theme::program_themes_css(declared),
-            files: orbital_core_base::theme::theme_font_files(&definitions),
-            blocks: definitions
-                .iter()
-                .map(|t| ThemeBlock { name: t.name.to_string(), css: orbital_core_base::theme::generate_theme_css(t) })
-                .collect(),
-            themes: definitions.iter().map(|t| t.name.to_string()).collect(),
-            definitions,
-        }
-    }
+    use orbital_core_base::theme::ThemeSheet;
 
     fn file(files: &[(String, String)], name: &str) -> String {
         files.iter().find(|(path, _)| path == name).map(|(_, body)| body.clone()).expect(name)
@@ -244,7 +228,7 @@ mod client_theme_tests {
 
     #[test]
     fn client_json_names_the_program_and_language_under_content_hashed_asset_paths() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some("{\"name\":\"a\"}"), None, true, &oracle(&[]));
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some("{\"name\":\"a\"}"), None, true, &ThemeSheet::painted(&[]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         let program = manifest["program"].as_str().expect("a program path");
         let language = manifest["language"].as_str().expect("a language path");
@@ -257,14 +241,14 @@ mod client_theme_tests {
 
     #[test]
     fn a_client_with_no_server_declares_it_in_client_json() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, false, &oracle(&[]));
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, false, &ThemeSheet::painted(&[]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert_eq!(manifest["server"], false);
     }
 
     #[test]
     fn control_a_client_with_a_server_declares_that_too() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true, &oracle(&[]));
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true, &ThemeSheet::painted(&[]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert_eq!(manifest["server"], true);
     }
@@ -272,7 +256,7 @@ mod client_theme_tests {
     #[test]
     fn control_the_program_name_follows_its_content() {
         let name = |text: &str| {
-            let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some(text), None, true, &oracle(&[]));
+            let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", Some(text), None, true, &ThemeSheet::painted(&[]));
             let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
             manifest["program"].as_str().expect("a program path").to_string()
         };
@@ -282,7 +266,7 @@ mod client_theme_tests {
 
     #[test]
     fn edge_with_no_program_client_json_names_none() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true, &oracle(&[]));
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true, &ThemeSheet::painted(&[]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert!(manifest.get("program").is_none());
         assert!(manifest["language"].as_str().is_some());
@@ -290,7 +274,7 @@ mod client_theme_tests {
 
     #[test]
     fn a_program_without_themes_names_the_preset_its_themes_css_defines() {
-        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true, &oracle(&[]));
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true, &ThemeSheet::painted(&[]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         let theme = manifest["defaultTheme"].as_str().expect("a default theme");
         assert_eq!(manifest["themes"][0]["name"], theme);
@@ -302,7 +286,7 @@ mod client_theme_tests {
         let mut module = OirModule::new("app", "1.0.0");
         let clay = orbital_core_base::theme::ThemePresets::installed().get("clay").cloned().expect("clay");
         module.themes = vec![clay.clone()];
-        let files = client_runtime_files(&module, "en", None, None, true, &oracle(&[clay]));
+        let files = client_runtime_files(&module, "en", None, None, true, &ThemeSheet::painted(&[clay]));
         let manifest: serde_json::Value = serde_json::from_str(&file(&files, "client.json")).unwrap();
         assert_eq!(manifest["defaultTheme"], "clay");
         assert!(file(&files, "themes.css").contains("[data-theme=\"clay-light\"]"));
@@ -336,7 +320,7 @@ mod lazy_client_tests {
                 LazyProgram { orb_ref: "lazy/Doc.orb".to_string(), program: schema("Doc") },
                 LazyProgram { orb_ref: "lazy/lazy/Nested.orb".to_string(), program: schema("Nested") },
             ],
-            theme_sheet: Some(super::client_theme_tests::oracle(&[])),
+            theme_sheet: Some(orbital_core_base::theme::ThemeSheet::painted(&[])),
             ..TypeScriptBackend::default()
         };
         let files = program_paths(&backend);
@@ -378,7 +362,7 @@ mod lazy_client_tests {
 
     #[test]
     fn the_islands_are_written_as_one_asset_named_by_their_content_and_listed_in_client_json() {
-        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), browser_islands: vec![island()], theme_sheet: Some(super::client_theme_tests::oracle(&[])), ..TypeScriptBackend::default() };
+        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), browser_islands: vec![island()], theme_sheet: Some(orbital_core_base::theme::ThemeSheet::painted(&[])), ..TypeScriptBackend::default() };
         let manifest: serde_json::Value = serde_json::from_str(&public(&backend, "client.json").expect("client.json")).expect("json");
         let path = manifest["islands"].as_str().expect("an islands path");
         assert!(path.starts_with("assets/islands.") && path.ends_with(".json"), "{path}");
@@ -389,14 +373,14 @@ mod lazy_client_tests {
 
     #[test]
     fn control_a_program_with_no_islands_lists_none() {
-        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), theme_sheet: Some(super::client_theme_tests::oracle(&[])), ..TypeScriptBackend::default() };
+        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), theme_sheet: Some(orbital_core_base::theme::ThemeSheet::painted(&[])), ..TypeScriptBackend::default() };
         let manifest: serde_json::Value = serde_json::from_str(&public(&backend, "client.json").expect("client.json")).expect("json");
         assert!(manifest.get("islands").is_none(), "{manifest}");
     }
 
     #[test]
     fn control_a_program_with_no_lazy_behaviors_writes_the_client_program_alone() {
-        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), theme_sheet: Some(super::client_theme_tests::oracle(&[])), ..TypeScriptBackend::default() };
+        let backend = TypeScriptBackend { browser_schema: Some(schema("App")), theme_sheet: Some(orbital_core_base::theme::ThemeSheet::painted(&[])), ..TypeScriptBackend::default() };
         let files = program_paths(&backend);
         assert_eq!(files.len(), 1, "{files:?}");
         assert!(files[0].starts_with("packages/client/public/assets/program."), "{files:?}");

@@ -23,17 +23,6 @@ fn request(ir_version: u32) -> GenerateRequest {
     }
 }
 
-fn sheet() -> orbital_core_base::theme::ThemeSheet {
-    let definitions = orbital_core_base::theme::program_themes(&[]);
-    orbital_core_base::theme::ThemeSheet {
-        css: orbital_core_base::theme::program_themes_css(&[]),
-        files: orbital_core_base::theme::theme_font_files(&definitions),
-        blocks: Vec::new(),
-        themes: definitions.iter().map(|t| t.name.to_string()).collect(),
-        definitions,
-    }
-}
-
 #[test]
 fn describe_names_the_shell_and_its_ir_range() {
     let description = describe(Path::new(BINARY)).unwrap();
@@ -53,7 +42,7 @@ fn generate_writes_the_files_it_reports() {
     let out = std::env::temp_dir().join(format!("orb-shell-ts-bin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
     let mut painted = request(IR_VERSION);
-    painted.options.insert("themeSheet".to_string(), serde_json::to_value(sheet()).unwrap());
+    painted.options.insert("themeSheet".to_string(), serde_json::to_value(orbital_core_base::theme::ThemeSheet::painted(&[])).unwrap());
     let response = invoke(Path::new(BINARY), &painted, &out).unwrap();
     assert!(!response.files.is_empty());
     let missing: Vec<&String> = response.files.iter().filter(|f| !out.join(f).is_file()).collect();

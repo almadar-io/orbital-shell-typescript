@@ -12,7 +12,7 @@ const marker = (expression: RenderBindingMarker['expression']): RenderBindingMar
 });
 
 function body(expression: RenderBindingMarker['expression'], config: Record<string, RenderBindingMarker['expression']>): string {
-  const out = resolveRenderBindingMarkers({ body: marker(expression) }, 'Hero', {}, { mediaContent: config.mediaContent }, 'idle');
+  const out = resolveRenderBindingMarkers({ body: marker(expression) }, 'stack', 'Hero', {}, { mediaContent: config.mediaContent }, 'idle');
   if (typeof out === 'string') throw new Error('expected props');
   return JSON.stringify(out.body);
 }

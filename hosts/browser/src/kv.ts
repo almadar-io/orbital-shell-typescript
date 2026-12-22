@@ -93,11 +93,11 @@ export const KV_DEVICE_PARTITION = 'device';
 const KV_SESSION_PARTITION = 'session';
 
 function deleteDatabase(factory: IDBFactory, name: string): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const req = factory.deleteDatabase(name);
     req.onsuccess = () => resolve();
-    req.onerror = () => resolve();
-    req.onblocked = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error(`kv: database "${name}" is held open and cannot be deleted`));
   });
 }
 
@@ -143,8 +143,8 @@ export class KvWebPort implements KvHostPort {
     }
     this.db = db;
     if (locale === KV_DEVICE_PARTITION && !this.legacySwept) {
-      this.legacySwept = true;
       await this.dropLegacy(factory);
+      this.legacySwept = true;
     }
     return db;
   }
@@ -172,7 +172,7 @@ export class KvWebPort implements KvHostPort {
     if (this.closed) throw new KvFailure('closed', 'kv: the host is closed');
     const kernel = this.options.kernel ?? kernelEvaluator();
     const checked = kernel.kvCheckRequest(op, args);
-    if ('error' in checked) throw new KvFailure(checked.error.kind as OsErrorKind, checked.error.message);
+    if ('error' in checked) throw new KvFailure(checked.error.kind, checked.error.message);
     const { store, mode, action } = checked.ok;
     if (this.options.allows && !this.options.allows({ need: 'kv', store, mode })) {
       throw new KvFailure('denied', `kv: no ${mode} grant for store "${store}"`);

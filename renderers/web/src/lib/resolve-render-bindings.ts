@@ -24,7 +24,7 @@ import type { RowSetResolver } from './row-set-resolver';
 import { getComponentForPattern } from '@almadar/core/patterns';
 import type { SlotProps, SlotPropValue } from '../providers/UISlotContext';
 import type { RenderI18n } from '../core';
-import { convertFnFormLambdasInValue } from './fn-form-lambda';
+import { convertFnFormLambdasInValue, patternPropsSchema, type PropSchemaMap, type PropSchemaNode } from './fn-form-lambda';
 
 /** Resolve one marker on the kernel against the trait's live bindings. */
 function resolveMarkerExpression(
@@ -61,7 +61,7 @@ function isPlainObject(value: SlotPropValue): value is { readonly [key: string]:
 const markerPresenceCache = new WeakMap<object, boolean>();
 
 // Marker resolution is pure in (marker expression, entity snapshot, config,
-// state), and the flush sink's structural sharing keeps marker object
+// state, declared schema), and the flush sink's structural sharing keeps marker object
 // identity stable across re-flushes — so memoize per marker object keyed on
 // the input identities: the slot-level walk and the nested
 // SlotContentRenderer walk resolve the same marker ONCE per entity commit.
@@ -73,6 +73,8 @@ interface MarkerResolution {
   config: TraitConfig | undefined;
   state: string;
   i18n: RenderI18n | undefined;
+  def: PropSchemaNode | undefined;
+  inList: boolean;
   resolved: SlotPropValue;
 }
 const markerResolutionCache = new WeakMap<object, MarkerResolution>();
@@ -88,12 +90,14 @@ interface ContainerResolution {
   scopeTrait: string | undefined;
   rowSets: RowSetResolver | undefined;
   rowSetEpoch: number;
+  schema: PropSchemaNode | PropSchemaMap | undefined;
   resolved: SlotPropValue;
 }
 const containerResolutionCache = new WeakMap<object, ContainerResolution>();
 
 function cachedContainer(
   value: object,
+  schema: PropSchemaNode | PropSchemaMap | undefined,
   scopeTrait: string | undefined,
   entity: EntityRow,
   config: TraitConfig | undefined,
@@ -103,7 +107,7 @@ function cachedContainer(
 ): SlotPropValue | undefined {
   const hit = containerResolutionCache.get(value);
   return hit !== undefined && hit.entity === entity && hit.config === config && hit.state === state && hit.i18n === i18n && hit.scopeTrait === scopeTrait
-    && hit.rowSets === rowSets && hit.rowSetEpoch === (rowSets?.epoch() ?? 0)
+    && hit.rowSets === rowSets && hit.rowSetEpoch === (rowSets?.epoch() ?? 0) && hit.schema === schema
     ? hit.resolved
     : undefined;
 }
@@ -173,8 +177,11 @@ function subtreeHasMarker(value: object): boolean {
   return found;
 }
 
+// `def` is the value's declared schema; `inList` marks a marker in array position, whose list result splices into `def` itself.
 function walkValue(
   value: SlotPropValue,
+  def: PropSchemaNode | undefined,
+  inList: boolean,
   scopeTrait: string | undefined,
   entity: EntityRow,
   config: TraitConfig | undefined,
@@ -191,11 +198,12 @@ function walkValue(
   }
   if (isRenderBindingMarker(value)) {
     const cached = markerResolutionCache.get(value);
-    if (cached !== undefined && cached.entity === entity && cached.config === config && cached.state === state && cached.i18n === i18n) {
+    if (cached !== undefined && cached.entity === entity && cached.config === config && cached.state === state && cached.i18n === i18n && cached.def === def && cached.inList === inList) {
       return { resolved: cached.resolved, changed: true };
     }
-    const resolved = convertFnFormLambdasInValue(resolveMarkerExpression(value.expression, entity, config, state, i18n), 'marker');
-    markerResolutionCache.set(value, { entity, config, state, i18n, resolved });
+    const evaluated = resolveMarkerExpression(value.expression, entity, config, state, i18n);
+    const resolved = convertFnFormLambdasInValue(evaluated, inList && !Array.isArray(evaluated) ? def?.items : def, 'marker');
+    markerResolutionCache.set(value, { entity, config, state, i18n, def, inList, resolved });
     // Evaluator output is data: brand it so both the marker scan and the
     // trait-ref scan skip it (see the WeakSet notes above).
     if (resolved !== null && typeof resolved === 'object' && !React.isValidElement(resolved) && !(resolved instanceof Date)) {
@@ -209,7 +217,7 @@ function walkValue(
       brandResolved(value);
       return { resolved: value as SlotPropValue, changed: false };
     }
-    const cachedArray = cachedContainer(value, scopeTrait, entity, config, state, i18n, rowSets);
+    const cachedArray = cachedContainer(value, def, scopeTrait, entity, config, state, i18n, rowSets);
     if (cachedArray !== undefined) return { resolved: cachedArray, changed: true };
     // A marker in array position may evaluate to an array itself (an
     // `array/map` children expression) — splice it flat so consumers keep
@@ -219,7 +227,7 @@ function walkValue(
     for (const item of value) {
       const element = item as SlotPropValue;
       const wasMarker = isRenderBindingMarker(element);
-      const { resolved, changed: itemChanged } = walkValue(element, scopeTrait, entity, config, state, i18n, rowSets);
+      const { resolved, changed: itemChanged } = walkValue(element, wasMarker ? def : def?.items, wasMarker, scopeTrait, entity, config, state, i18n, rowSets);
       if (wasMarker && Array.isArray(resolved)) {
         out.push(...(resolved as SlotPropValue[]));
         changed = true;
@@ -230,7 +238,7 @@ function walkValue(
     }
     brandResolved(out);
     if (!changed) return { resolved: value as SlotPropValue, changed: false };
-    containerResolutionCache.set(value, { entity, config, state, i18n, scopeTrait, rowSets, rowSetEpoch: rowSets?.epoch() ?? 0, resolved: out as SlotPropValue });
+    containerResolutionCache.set(value, { entity, config, state, i18n, scopeTrait, rowSets, rowSetEpoch: rowSets?.epoch() ?? 0, schema: def, resolved: out as SlotPropValue });
     return { resolved: out as SlotPropValue, changed: true };
   }
   if (isPlainObject(value)) {
@@ -245,12 +253,13 @@ function walkValue(
     if (typeof sourceTrait === 'string' && sourceTrait !== scopeTrait) {
       return { resolved: value as SlotPropValue, changed: false };
     }
-    const cachedObject = cachedContainer(value, scopeTrait, entity, config, state, i18n, rowSets);
+    const cachedObject = cachedContainer(value, def, scopeTrait, entity, config, state, i18n, rowSets);
     if (cachedObject !== undefined) return { resolved: cachedObject, changed: true };
     const out: Record<string, SlotPropValue> = {};
     let changed = false;
+    const schema = patternPropsSchema(value.type) ?? def?.properties;
     for (const [key, item] of Object.entries(value)) {
-      const { resolved, changed: itemChanged } = walkValue(item as SlotPropValue, scopeTrait, entity, config, state, i18n, rowSets);
+      const { resolved, changed: itemChanged } = walkValue(item as SlotPropValue, schema?.[key] ?? def?.mapValue, false, scopeTrait, entity, config, state, i18n, rowSets);
       out[key] = resolved;
       if (itemChanged) changed = true;
     }
@@ -261,7 +270,7 @@ function walkValue(
     }
     brandResolved(out as SlotPropValue);
     if (!changed) return { resolved: value as SlotPropValue, changed: false };
-    containerResolutionCache.set(value, { entity, config, state, i18n, scopeTrait, rowSets, rowSetEpoch: rowSets?.epoch() ?? 0, resolved: out as SlotPropValue });
+    containerResolutionCache.set(value, { entity, config, state, i18n, scopeTrait, rowSets, rowSetEpoch: rowSets?.epoch() ?? 0, schema: def, resolved: out as SlotPropValue });
     return { resolved: out as SlotPropValue, changed: true };
   }
   return { resolved: value, changed: false };
@@ -276,6 +285,7 @@ function walkValue(
  */
 export function resolveRenderBindingMarkers(
   props: SlotProps | string,
+  patternType: string,
   scopeTrait: string | undefined,
   entity: EntityRow,
   config: TraitConfig | undefined,
@@ -293,12 +303,13 @@ export function resolveRenderBindingMarkers(
   // the whole tree; nested SlotContentRenderers re-enter per pattern) — the
   // brand certifies marker-free, so re-walking would only re-scan.
   if (resolvedMarkerFree.has(props)) return props;
-  const cached = cachedContainer(props, scopeTrait, entity, config, state, i18n, rowSets);
+  const schema = patternPropsSchema(props.type) ?? patternPropsSchema(patternType);
+  const cached = cachedContainer(props, schema, scopeTrait, entity, config, state, i18n, rowSets);
   if (cached !== undefined) return cached as SlotProps;
   const out: Record<string, SlotPropValue> = {};
   let changed = false;
   for (const [key, value] of Object.entries(props)) {
-    const { resolved, changed: propChanged } = walkValue(value, scopeTrait, entity, config, state, i18n, rowSets);
+    const { resolved, changed: propChanged } = walkValue(value, schema?.[key], false, scopeTrait, entity, config, state, i18n, rowSets);
     out[key] = resolved;
     if (propChanged) changed = true;
   }
@@ -308,6 +319,6 @@ export function resolveRenderBindingMarkers(
   }
   brandResolved(out as SlotProps);
   if (!changed) return props;
-  containerResolutionCache.set(props, { entity, config, state, i18n, scopeTrait, rowSets, rowSetEpoch: rowSets?.epoch() ?? 0, resolved: out as SlotPropValue });
+  containerResolutionCache.set(props, { entity, config, state, i18n, scopeTrait, rowSets, rowSetEpoch: rowSets?.epoch() ?? 0, schema, resolved: out as SlotPropValue });
   return out as SlotProps;
 }

@@ -67,59 +67,23 @@ fn digest(backend: &TypeScriptBackend) -> u64 {
         })
 }
 
-/// The digest of the default (kernel-hosted) output for `module()` and `schema()`, recorded when the server became the
-/// template's native host (2026-10-20: no server TypeScript is generated), re-recorded 2026-10-24 when the programs became
-/// `.orb` files and the unread shared copy was retired, and re-recorded 2026-10-26 for the `_metadata` (dispatch facts and
-/// protocol table) the client program carries since 2026-10-25: without that key the output is the 2026-10-24 digest
-/// exactly. The client source is the template's, and the compile emits only the program's runtime files
-/// (`public/client.json`, `public/themes.css`, `public/program.client.orb`). Re-recorded 2026-10-31 when every client
-/// ships `public/language.json` (G-CROSS-357) and the manifest lost its `language` flag; the bundle is the installed
-/// language, checked whole by `every_client_ships_the_language_its_browser_kernel_installs`, so the digest leaves it out.
-/// Re-recorded 2026-11-21 after the committed compile changes since 2026-10-31, among them `client.json` naming the
-/// default preset a program without themes paints (24afce0). Re-recorded 2026-11-25 when `program.client.orb` began writing
-/// each repeated part once (`$def`). Re-recorded 2026-11-28 when the client program and the language moved to content-named
-/// files under `public/assets/`, named by `client.json` (`program`, `language`), so a host caches them as immutable.
-/// Re-recorded 2026-12-06 after the compile changes of 2026-12-02 to 2026-12-05 (the manifest's `signUp`, the drawer-first
-/// navigation facts), read from this test's own failure output. Re-recorded 2026-12-07 after the erlang batch's compile
-/// changes (spacing tokens, client theme helpers moved into core, kernel-wire types), read from this test's failure output,
-/// and again the same day after the output diff against main was inspected (the http transport takes the kernel's
-/// refusal, register answers the in-process flag, the locale is read from the kernel evaluator). Re-recorded 2026-12-09
-/// after the freeze wave (whole numbers lower as ints, host-ask contracts, the fetch `entityName` option), read from this
-/// test's failure output.
-/// Re-recorded 2026-12-10 after main's second sync into erlang (client programs carry `serverInputs`, the emit scope's
-/// own arm, wired config defaults), read from this test's failure output. Re-recorded 2026-12-11 after the freeze run
-/// (the `store/sample` operator, `row/fits` `changed`, the regenerated language reference), read from this test's failure output.
+/// Pins the default kernel-hosted compile output for `module()` and `schema()`, minus the client's language asset (checked whole by its own test).
 const KERNEL_OUTPUT_DIGEST: u64 = 5_808_335_887_776_951_682;
 
 #[test]
 fn control_the_default_output_is_the_recorded_kernel_output() {
     let backend = TypeScriptBackend {
         browser_schema: Some(schema()),
-        theme_sheet: Some(oracle(&[])),
+        theme_sheet: Some(orbital_core_base::theme::ThemeSheet::painted(&[])),
         ..TypeScriptBackend::default()
     };
     assert_eq!(digest(&backend), KERNEL_OUTPUT_DIGEST);
 }
 
-/// The sheet Rust's own generator paints for `declared`: the oracle the compile-time `std-theme-boot` sheet equals.
-fn oracle(declared: &[orbital_core_base::schema::ThemeDefinition]) -> orbital_core_base::theme::ThemeSheet {
-    let definitions = orbital_core_base::theme::program_themes(declared);
-    orbital_core_base::theme::ThemeSheet {
-        css: orbital_core_base::theme::program_themes_css(declared),
-        files: orbital_core_base::theme::theme_font_files(&definitions),
-        blocks: definitions
-            .iter()
-            .map(|t| orbital_core_base::theme::ThemeBlock { name: t.name.to_string(), css: orbital_core_base::theme::generate_theme_css(t) })
-            .collect(),
-        themes: definitions.iter().map(|t| t.name.to_string()).collect(),
-        definitions,
-    }
-}
-
 fn kernel_backend() -> TypeScriptBackend {
     TypeScriptBackend {
         browser_schema: Some(schema()),
-        theme_sheet: Some(oracle(&[])),
+        theme_sheet: Some(orbital_core_base::theme::ThemeSheet::painted(&[])),
         ..TypeScriptBackend::default()
     }
 }
@@ -222,7 +186,7 @@ fn two_programs_compile_to_the_same_client_source_and_differ_only_in_their_runti
     other_module.name = "Other".to_string();
     other_module.themes = vec![serde_json::from_value(serde_json::json!({ "name": "clay", "displayName": "Clay", "tokens": { "colors": { "primary": "#c96" } }, "variants": { "dark": { "colors": { "primary": "#963" } } } })).unwrap()];
     other_module.default_theme = Some("clay-dark".to_string());
-    let backend = TypeScriptBackend { schema_language: "ar".to_string(), theme_sheet: Some(oracle(&other_module.themes)), ..kernel_backend() };
+    let backend = TypeScriptBackend { schema_language: "ar".to_string(), theme_sheet: Some(orbital_core_base::theme::ThemeSheet::painted(&other_module.themes)), ..kernel_backend() };
     let other: Vec<(String, String)> = backend.generate(&other_module).files.into_iter().map(|f| (f.path, f.content)).collect();
     for files in [&books, &other] {
         for (path, _) in files.iter() {

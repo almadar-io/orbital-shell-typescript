@@ -6,7 +6,7 @@
 import React, { type ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { FilterGroup, FilterDefinition } from '../FilterGroup';
+import { FilterGroup, type FilterDefinition } from '../FilterGroup';
 import { EventBusProvider } from '../../../../core';
 
 // Wrapper to provide EventBusProvider context

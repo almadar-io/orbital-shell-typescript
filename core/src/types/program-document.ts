@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from './json.js';
+import { isJsonObject, type JsonObject, type JsonValue } from './json.js';
 import type { ResolvedOrbitalSchema } from './schema.js';
 
 /**
@@ -13,20 +13,31 @@ export function readProgramDocument(text: string): JsonValue {
 
 /** A program as orb printed or validated it, read with `$def` resolved: accepts only text orb produced or validated. */
 export function readValidatedProgram(text: string): ResolvedOrbitalSchema {
-  return readDocument(text);
+  return validatedProgram(readDocument(text));
 }
 
 /** [`readValidatedProgram`] for a program orb produced that already arrived parsed (an effect answer, an envelope field). */
 export function readValidatedProgramValue(value: JsonValue): ResolvedOrbitalSchema {
-  return resolveValidated(value);
+  return validatedProgram(resolveValidated(value));
 }
 
-function readDocument(text: string): ReturnType<typeof JSON.parse> {
-  return resolveValidated(JSON.parse(text));
+function readDocument(text: string): JsonValue {
+  const parsed: JsonValue = JSON.parse(text);
+  return resolveValidated(parsed);
 }
 
-function resolveValidated(parsed: JsonValue): ReturnType<typeof JSON.parse> {
+function resolveValidated(parsed: JsonValue): JsonValue {
   return resolve(parsed, new Map());
+}
+
+function isProgram(value: JsonValue): value is JsonObject & ResolvedOrbitalSchema {
+  return isJsonObject(value) && typeof value.name === 'string' && Array.isArray(value.orbitals) && value.orbitals.every(isJsonObject);
+}
+
+/** orb validated the inside of the program; its outline is checked here, the one place a document takes the program type. */
+function validatedProgram(value: JsonValue): ResolvedOrbitalSchema {
+  if (!isProgram(value)) throw new Error('not a program: it needs a `name` and a list of `orbitals`');
+  return value;
 }
 
 const DEF_MARKER = '$def';

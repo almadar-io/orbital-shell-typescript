@@ -27,6 +27,7 @@ import type { SystemDependencies } from '../../../lib/avl-dependency-graph';
 import { useTranslate } from '../../../core';
 import { LoadingState } from '../../core/molecules/LoadingState';
 import { useLinkedProgram } from '../../../hooks/circuit/useLinkedProgram';
+import { schemaOfProp } from '../../../lib/kernel-schema';
 import { type ViewLevel } from '../../../lib/avl-preview-converter';
 
 export interface AvlOrbitalsCosmicZoomProps {
@@ -91,10 +92,7 @@ const CosmicZoomView: React.FC<AvlOrbitalsCosmicZoomProps> = ({
   playing = false,
 }) => {
   const { t } = useTranslate();
-  const parsedSchema = useMemo<OrbitalSchema>(() => {
-    if (typeof schemaProp === 'string') return JSON.parse(schemaProp) as OrbitalSchema;
-    return schemaProp;
-  }, [schemaProp]);
+  const parsedSchema = useMemo(() => schemaOfProp(schemaProp), [schemaProp]);
 
   const [state, dispatch] = useReducer(zoomReducer, initialZoomState);
   // The orbital level's lens outlives a visit to a transition (Esc lands back where the user was).
@@ -369,7 +367,7 @@ const CosmicZoomView: React.FC<AvlOrbitalsCosmicZoomProps> = ({
 };
 
 export const AvlOrbitalsCosmicZoom: React.FC<AvlOrbitalsCosmicZoomProps> = ({ schema, ...rest }) => {
-  const source = useMemo<OrbitalSchema>(() => (typeof schema === 'string' ? JSON.parse(schema) as OrbitalSchema : schema), [schema]);
+  const source = useMemo(() => schemaOfProp(schema), [schema]);
   const linked = useLinkedProgram(source);
   return linked === null ? <LoadingState /> : <CosmicZoomView {...rest} schema={linked} />;
 };

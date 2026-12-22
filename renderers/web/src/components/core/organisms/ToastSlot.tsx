@@ -12,7 +12,7 @@
  */
 
 import React, { useContext } from 'react';
-import { Toast, ToastVariant } from '../molecules/Toast';
+import { Toast, type ToastVariant } from '../molecules/Toast';
 import { Box } from '../../../core';
 import { ThemedPortal } from '../../../lib/ThemedPortal';
 import { SlotContainedContext } from '../../../lib/slotContained';

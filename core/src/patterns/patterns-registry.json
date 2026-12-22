@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-20T20:08:45.526Z",
+  "exportedAt": "2026-12-22T02:09:10.949Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -366,14 +366,12 @@
               },
               "when": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               },
               "payload": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               }
             },
@@ -435,14 +433,12 @@
             },
             "when": {
               "types": [
-                "sexpr",
-                "function"
+                "sexpr"
               ]
             },
             "payload": {
               "types": [
-                "sexpr",
-                "function"
+                "sexpr"
               ]
             }
           },
@@ -37028,11 +37024,11 @@
             ]
           }
         },
-        "fields": {
+        "tagFields": {
           "types": [
             "array"
           ],
-          "description": "Entity fields the timeline draws: those no `*Field` slot names show as tags under the description.",
+          "description": "Entity fields shown as tags under the description, in this order.",
           "items": {
             "types": [
               "string"
@@ -50142,19 +50138,13 @@
           "types": [
             "string"
           ],
-          "description": "Bus event fired on cross-container drop. Payload: { id, sourceGroup, targetGroup, newIndex }"
+          "description": "Bus event fired on cross-container drop. Payload: { id, sourceGroup, targetGroup, overId? }"
         },
         "reorderEvent": {
           "types": [
             "string"
           ],
-          "description": "Bus event fired on in-container reorder. Payload: { id, oldIndex, newIndex }"
-        },
-        "positionEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "Bus event fired N times per drop (one per item in affected zones) so the trait can persist new positions for the WHOLE zone, not just the moved item. Payload: { id, position }"
+          "description": "Bus event fired on in-container reorder. Payload: { id, sourceGroup, targetGroup, overId? }"
         },
         "dndItemIdField": {
           "types": [
@@ -50523,14 +50513,12 @@
               },
               "when": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               },
               "payload": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               }
             },
@@ -50834,13 +50822,6 @@
             "scale",
             "slide"
           ]
-        },
-        "pageSize": {
-          "types": [
-            "number"
-          ],
-          "description": "Items shown before one \"Show all (N)\" button that reveals the rest. Defaults to 0 (show all).",
-          "default": 0
         },
         "look": {
           "types": [
@@ -51180,20 +51161,14 @@
           "types": [
             "string"
           ],
-          "description": "Bus event fired on cross-container drop. Payload: { id, sourceGroup, targetGroup, newIndex }"
+          "description": "Bus event fired on cross-container drop. Payload: { id, sourceGroup, targetGroup, overId? }"
         },
         "reorderEvent": {
           "types": [
             "string"
           ],
-          "description": "Event emitted on reorder: UI:{reorderEvent} with { fromIndex, toIndex }",
+          "description": "Event emitted on reorder: UI:{reorderEvent} with { id, sourceGroup, targetGroup, overId? }",
           "kind": "event"
-        },
-        "positionEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "Bus event fired N times per drop (one per item in affected zones) so the trait can persist new positions for the WHOLE zone, not just the moved item. Payload: { id, position }"
         },
         "dndItemIdField": {
           "types": [
@@ -51572,14 +51547,12 @@
               },
               "when": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               },
               "payload": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               },
               "navigatesTo": {
@@ -52031,13 +52004,6 @@
           ],
           "renderCallback": true,
           "nonAuthorable": true
-        },
-        "pageSize": {
-          "types": [
-            "number"
-          ],
-          "description": "Items shown before one \"Show all (N)\" button that reveals the rest. Defaults to 5. Set to 0 to show all.",
-          "default": 5
         },
         "look": {
           "types": [
@@ -57947,22 +57913,26 @@
           "description": "reorderEvent prop",
           "required": true,
           "kind": "event-ref",
-          "entityRowField": "item",
           "emitPayloadSchema": [
             {
-              "name": "fromIndex",
-              "type": "number",
+              "name": "id",
+              "type": "string",
               "required": true
             },
             {
-              "name": "toIndex",
-              "type": "number",
+              "name": "sourceGroup",
+              "type": "string",
               "required": true
             },
             {
-              "name": "item",
-              "type": "@entity",
+              "name": "targetGroup",
+              "type": "string",
               "required": true
+            },
+            {
+              "name": "overId",
+              "type": "string",
+              "required": false
             }
           ]
         },
@@ -58340,8 +58310,7 @@
               },
               "when": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               }
             },
@@ -58400,8 +58369,7 @@
               },
               "when": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               }
             },
@@ -89236,19 +89204,13 @@
           "types": [
             "string"
           ],
-          "description": "Bus event fired on cross-container drop. Payload: { id, sourceGroup, targetGroup, newIndex }"
+          "description": "Bus event fired on cross-container drop. Payload: { id, sourceGroup, targetGroup, overId? }"
         },
         "reorderEvent": {
           "types": [
             "string"
           ],
-          "description": "Bus event fired on in-container reorder. Payload: { id, oldIndex, newIndex }"
-        },
-        "positionEvent": {
-          "types": [
-            "string"
-          ],
-          "description": "Bus event fired N times per drop (one per item in affected zones) so the trait can persist new positions for the WHOLE zone, not just the moved item. Payload: { id, position }"
+          "description": "Bus event fired on in-container reorder. Payload: { id, sourceGroup, targetGroup, overId? }"
         },
         "dndItemIdField": {
           "types": [
@@ -89746,14 +89708,12 @@
               },
               "when": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               },
               "payload": {
                 "types": [
-                  "sexpr",
-                  "function"
+                  "sexpr"
                 ]
               }
             },
@@ -90007,13 +89967,6 @@
               "items"
             ]
           }
-        },
-        "pageSize": {
-          "types": [
-            "number"
-          ],
-          "description": "Rows shown before one \"Show all (N)\" button that reveals the rest. Defaults to 0 (show all).",
-          "default": 0
         },
         "children": {
           "types": [
@@ -144682,6 +144635,18 @@
               "number"
             ]
           }
+        },
+        "align": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Turn each particle to its current travel direction (gravity included), added to `over.rotate`; a template then points along +x."
+        },
+        "stretch": {
+          "types": [
+            "number"
+          ],
+          "description": "Lengthen the template along its x by `1 + stretch * speed` (px per second), capped at 8x."
         },
         "template": {
           "types": [

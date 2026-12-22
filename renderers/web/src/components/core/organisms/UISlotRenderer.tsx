@@ -582,6 +582,7 @@ function ResolvedSlotContent({
     if (!rawContent) return rawContent;
     const resolvedProps = resolveRenderBindingMarkers(
       rawContent.props,
+      rawContent.pattern,
       rawContent.sourceTrait,
       binding.entity,
       binding.config,
@@ -1825,8 +1826,8 @@ function SlotContentRenderer({
   const i18n = useRenderI18n();
   const { resolver: rowSets, epoch: rowSetEpoch } = useRowSetResolver();
   const liveProps = useMemo(
-    () => resolveRenderBindingMarkers(content.props, bindingTrait, binding.entity, binding.config, binding.state, i18n, rowSets),
-    [content.props, bindingTrait, binding.entity, binding.config, binding.state, i18n, rowSets, rowSetEpoch],
+    () => resolveRenderBindingMarkers(content.props, content.pattern, bindingTrait, binding.entity, binding.config, binding.state, i18n, rowSets),
+    [content.props, content.pattern, bindingTrait, binding.entity, binding.config, binding.state, i18n, rowSets, rowSetEpoch],
   );
   // V2 (post-Phase-6): entity data arrives pre-resolved in `content.props.entity`
   // as a value (array or record). String-entity bindings — the EntityStore

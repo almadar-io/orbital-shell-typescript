@@ -14,6 +14,14 @@ describe('BoundedCache', () => {
         expect(cache.size).toBe(2);
     });
 
+    it('keeps a stored undefined as an entry a read makes most recent', () => {
+        const cache = new BoundedCache<string, number | undefined>(2);
+        cache.set('a', undefined).set('b', 2);
+        expect(cache.get('a')).toBeUndefined();
+        cache.set('c', 3);
+        expect([...cache.keys()]).toEqual(['a', 'c']);
+    });
+
     it('refuses a limit that is not a positive integer', () => {
         expect(() => new BoundedCache<string, number>(0)).toThrow();
     });

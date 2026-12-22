@@ -88,6 +88,26 @@ describe('a dispatch whose server leg settles past its folds', () => {
   });
 });
 
+describe('the client door decodes what the kernel answers', () => {
+  const routeMounts = (answer: string) =>
+    createKernelClient({
+      instance: Promise.resolve({ ...fakeKernel([]), routeMounts: () => answer }),
+      store: createMemoryCircuitStore([]),
+      traitIndex: NO_CIRCUIT,
+      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      clientId: 'test',
+    }).routeMounts('/');
+
+  it('a_decoder_rejects_a_drifted_shape', { timeout: 1000 }, async () => {
+    await expect(routeMounts('[{"trait":"T","event":"BOOT"}]')).rejects.toThrow('kernel wire');
+    await expect(routeMounts('{}')).rejects.toThrow('kernel wire');
+  });
+
+  it('control: the declared shape is read', { timeout: 1000 }, async () => {
+    await expect(routeMounts('[{"trait":"T","event":"INIT"}]')).resolves.toEqual([{ trait: 'T', event: 'INIT' }]);
+  });
+});
+
 describe('declaring transition observation at boot', () => {
   const watching: TransitionObserver = { onTransition: () => undefined };
   const declared = async (observer?: TransitionObserver): Promise<boolean[]> => {

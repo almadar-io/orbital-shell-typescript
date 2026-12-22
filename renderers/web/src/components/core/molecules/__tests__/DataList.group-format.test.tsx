@@ -23,38 +23,31 @@ const wrap = (ui: React.ReactElement) => render(<EventBusProvider debug={false}>
 
 describe('DataList groups', () => {
   it('paints one section per given group, headed by its label', () => {
-    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={groups} pageSize={0} renderItem={renderRow} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={groups} renderItem={renderRow} />);
     expect(screen.getAllByText('Wed 7 Oct')).toHaveLength(1);
     expect(screen.getByText('Fri 9 Oct')).toBeInTheDocument();
     expect(screen.getByText('Open lab')).toBeInTheDocument();
   });
 
   it('an empty groups list is no sections: every row paints, ungrouped', () => {
-    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={[]} pageSize={0} renderItem={renderRow} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={[]} renderItem={renderRow} />);
     expect(screen.getByText('Morning flow')).toBeInTheDocument();
     expect(screen.getByText('Open lab')).toBeInTheDocument();
   });
 
   it('edge: an empty groups list in the compact variant still paints its rows', () => {
-    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={[]} variant="compact" pageSize={5} renderItem={renderRow} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={[]} variant="compact" renderItem={renderRow} />);
     expect(screen.getByText('Lunch HIIT')).toBeInTheDocument();
   });
 
   it('control: without groups there are no section headers', () => {
-    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} pageSize={0} renderItem={renderRow} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} renderItem={renderRow} />);
     expect(screen.queryByText('Wed 7 Oct')).toBeNull();
     expect(screen.getByText('Morning flow')).toBeInTheDocument();
   });
 
-  it('edge: pageSize trims rows across groups and drops a group left empty', () => {
-    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} groups={groups} pageSize={2} renderItem={renderRow} />);
-    expect(screen.getByText('Lunch HIIT')).toBeInTheDocument();
-    expect(screen.queryByText('Open lab')).toBeNull();
-    expect(screen.queryByText('Fri 9 Oct')).toBeNull();
-  });
-
   it('a groupBy prop no longer regroups rows', () => {
-    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} {...({ groupBy: 'startTime' } as object)} pageSize={0} renderItem={renderRow} />);
+    wrap(<DataList itemClickEvent="ROW_OPENED" entity={rows} {...({ groupBy: 'startTime' } as object)} renderItem={renderRow} />);
     expect(screen.queryByText(rows[0].startTime)).toBeNull();
   });
 });

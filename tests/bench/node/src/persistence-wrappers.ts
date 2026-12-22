@@ -52,8 +52,8 @@ export class LatencyPersistence implements PersistenceAdapter {
     return this.after(() => this.inner.getById(entityType, id));
   }
 
-  list(entityType: string): Promise<EntityRow[]> {
-    return this.after(() => this.inner.list(entityType));
+  list(entityType: string, limit?: number): Promise<EntityRow[]> {
+    return this.after(() => this.inner.list(entityType, limit));
   }
 }
 
@@ -119,8 +119,8 @@ export class CountingPersistence implements PersistenceAdapter {
     return this.counted('getById', () => this.inner.getById(entityType, id));
   }
 
-  list(entityType: string): Promise<EntityRow[]> {
-    return this.counted('list', () => this.inner.list(entityType));
+  list(entityType: string, limit?: number): Promise<EntityRow[]> {
+    return this.counted('list', () => this.inner.list(entityType, limit));
   }
 }
 
@@ -148,8 +148,8 @@ export class PlainPersistence implements PersistenceAdapter {
     return this.inner.getById(entityType, id);
   }
 
-  list(entityType: string): Promise<EntityRow[]> {
-    return this.inner.list(entityType);
+  list(entityType: string, limit?: number): Promise<EntityRow[]> {
+    return this.inner.list(entityType, limit);
   }
 }
 

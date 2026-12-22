@@ -15,7 +15,7 @@ const marker = (expression: RenderBindingMarker['expression']): RenderBindingMar
 });
 
 function evaluated(expression: RenderBindingMarker['expression']): object {
-  const out = resolveRenderBindingMarkers({ body: marker(expression) }, 'Tour', { flag: true }, undefined, 'idle');
+  const out = resolveRenderBindingMarkers({ body: marker(expression) }, 'stack', 'Tour', { flag: true }, undefined, 'idle');
   if (typeof out === 'string' || out.body === null || typeof out.body !== 'object') throw new Error('expected an object');
   return out.body;
 }
