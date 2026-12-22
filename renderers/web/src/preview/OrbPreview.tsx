@@ -524,6 +524,16 @@ export interface OrbPreviewProps {
    */
   authority?: ViewerAuthority;
   /**
+   * The auth provider's id of the signed-in user. A change while `authenticated` is told to the kernel as a sign-out
+   * and a sign-in, so nothing of the last user's stays.
+   */
+  viewerId?: string;
+  /**
+   * The settled viewer changed: the host starts this preview afresh (remounts it) at `path`, the first page when none.
+   * Omitted → the preview remounts itself there, on a new kernel.
+   */
+  onViewerChanged?: (path?: string) => void;
+  /**
    * Sandbox mode, for previews embedded in a host app (e.g. the studio
    * canvas): the event bus stays context-local, navigation stays in memory
    * (the host URL/history are never touched), in-app links are always
@@ -570,10 +580,11 @@ export interface OrbPreviewProps {
   /**
    * The host's own sign-in (`HOST_SIGN_IN_ROUTE`, `/login`): navigating there —
    * including an `access: authenticated` page sending its viewer to
-   * `signIn: "/login"` — calls this with the return path instead of routing to a
-   * page. Omitted → the host offers no sign-in and nothing happens.
+   * `signIn: "/login"` — calls this with the return path and the sign-in
+   * screen's own path instead of routing to a page. Omitted → the host offers
+   * no sign-in and nothing happens.
    */
-  onSignIn?: (returnTo?: string) => void;
+  onSignIn?: (returnTo?: string, path?: string) => void;
   /**
    * The host's session sign-out, run when the circuit asks `(auth/sign-out)`
    * (a `host-ask` client effect). Omitted → the host offers no sign-out and the ask is refused by name.
@@ -642,6 +653,19 @@ function ConsentHost({ onConsentAsk }: { onConsentAsk: (request: HostConsentRequ
   return null;
 }
 
+/** `OrbPreviewRouted` for a host that hears no viewer change: the preview remounts itself, so nothing of the last viewer's stays. */
+function OrbPreviewStarted(props: OrbPreviewProps): React.ReactElement {
+  const { onViewerChanged, initialPagePath, ...rest } = props;
+  const [start, setStart] = useState<{ run: number; hostPath?: string; path?: string }>({ run: 0 });
+  const restart = useCallback(
+    (path?: string) => setStart((last) => ({ run: last.run + 1, ...(initialPagePath !== undefined ? { hostPath: initialPagePath } : {}), ...(path !== undefined ? { path } : {}) })),
+    [initialPagePath],
+  );
+  // The host's address wins again once it moves.
+  const path = start.run > 0 && start.hostPath === initialPagePath ? start.path : initialPagePath;
+  return <OrbPreviewRouted key={start.run} {...rest} {...(path !== undefined ? { initialPagePath: path } : {})} onViewerChanged={onViewerChanged ?? restart} />;
+}
+
 function OrbPreviewRouted({
   schema,
   mockData,
@@ -657,6 +681,8 @@ function OrbPreviewRouted({
   onPageChange,
   onTransition,
   authority = 'unavailable',
+  viewerId,
+  onViewerChanged,
   localFallbackTimeoutMs,
   themeOverride,
   paused = false,
@@ -667,7 +693,7 @@ function OrbPreviewRouted({
   onSignOut,
   onSignInAsk,
   onConsentAsk,
-}: OrbPreviewProps): React.ReactElement {
+}: OrbPreviewProps & Required<Pick<OrbPreviewProps, 'onViewerChanged'>>): React.ReactElement {
   if (serverUrl && transport) {
     throw new Error('OrbPreview accepts serverUrl OR transport, not both');
   }
@@ -756,6 +782,8 @@ function OrbPreviewRouted({
     program: parsedSchema,
     ...(initialPagePath !== undefined ? { path: initialPagePath } : {}),
     credential: authority === 'pending' ? 'restoring' : authority === 'authenticated' ? 'held' : 'absent',
+    ...(viewerId !== undefined ? { viewerId } : {}),
+    onViewerChanged,
     onPage: announce,
     ...(ownsAddress ? { readAddress } : {}),
     ...(onSignIn !== undefined ? { onSignIn } : {}),
@@ -905,9 +933,9 @@ function kernelFailed(error: Error): React.ReactElement {
 /** A program preview: routes resolve in the kernel (EXEC-ENDPOINT-3), so nothing routes before its module has loaded; with no loader, the host's provider holds it back. */
 export function OrbPreview(props: OrbPreviewProps): React.ReactElement {
   const { kernelLoader, canvas3d, sceneCanvas } = props;
-  return kernelLoader === undefined ? <OrbPreviewRouted {...props} /> : (
+  return kernelLoader === undefined ? <OrbPreviewStarted {...props} /> : (
     <KernelEngineProvider loader={kernelLoader} canvas3d={canvas3d} sceneCanvas={sceneCanvas} opening={<PageOpening />} failed={kernelFailed}>
-      <OrbPreviewRouted {...props} />
+      <OrbPreviewStarted {...props} />
     </KernelEngineProvider>
   );
 }

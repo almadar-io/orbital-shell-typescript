@@ -128,11 +128,11 @@ describe('the port driver', () => {
   });
 
   it('control: an out of an input nobody waits on reaches unclaimed', () => {
-    const kernel = new ScriptedKernel((message, input) => [{ kind: 'failed', input, message: 'boom' }]);
+    const kernel = new ScriptedKernel((_message, input) => [{ kind: 'failed', input: input + 7, message: 'boom' }]);
     const unclaimed: InputOut[] = [];
     const driver = new PortDriver(kernel, host(), read, { unclaimed: (out) => unclaimed.push(out), drained: () => undefined });
     driver.send({ kind: 'wake' });
-    expect(unclaimed).toEqual([{ kind: 'failed', input: 0, message: 'boom' }]);
+    expect(unclaimed).toEqual([{ kind: 'failed', input: 7, message: 'boom' }]);
   });
 
   it('answers a post with the raw reply, a framed one through answerFramed, and a thrown one as unreachable', async () => {
@@ -160,17 +160,16 @@ describe('the port driver', () => {
 
   it('keeps one wake: a new nextWake cancels the earlier one, null cancels it, and the wake posts wake', () => {
     const kernel = new ScriptedKernel((message) => {
-      if (message.kind === 'pause') return [{ kind: 'nextWake', inMs: 1000 }, { kind: 'nextWake', inMs: 250 }];
-      if (message.kind === 'resume') return [{ kind: 'nextWake', inMs: null }];
+      if (message.kind === 'views') return message.frames ? [{ kind: 'nextWake', inMs: null }] : [{ kind: 'nextWake', inMs: 1000 }, { kind: 'nextWake', inMs: 250 }];
       return [];
     });
     const page = host();
     const driver = new PortDriver(kernel, page, read, quiet);
-    driver.send({ kind: 'pause' });
+    driver.send({ kind: 'views', frames: false, feed: false });
     expect(page.wakes.map((w) => [w.inMs, w.cancelled])).toEqual([[1000, true], [250, false]]);
     page.wakes[1]!.fire();
     expect(kernel.posted.at(-1)).toEqual({ kind: 'wake' });
-    driver.send({ kind: 'resume' });
+    driver.send({ kind: 'views', frames: true, feed: false });
     expect(page.wakes.every((w) => w.inMs === 1000 || !w.cancelled || w.inMs === 250)).toBe(true);
   });
 
@@ -178,8 +177,7 @@ describe('the port driver', () => {
     let sink: FeedSink | undefined;
     let closed = 0;
     const kernel = new ScriptedKernel((message) => {
-      if (message.kind === 'feedStart') return [{ kind: 'openFeed', since: 'b-3' }];
-      if (message.kind === 'feedStop') return [{ kind: 'closeFeed' }];
+      if (message.kind === 'views') return message.feed ? [{ kind: 'openFeed', since: 'b-3' }] : [{ kind: 'closeFeed' }];
       return [];
     });
     const opened: Array<string | undefined> = [];
@@ -190,7 +188,7 @@ describe('the port driver', () => {
         return () => { closed += 1; };
       },
     }), read, quiet);
-    driver.send({ kind: 'feedStart' });
+    driver.send({ kind: 'views', frames: true, feed: true });
     expect(opened).toEqual(['b-3']);
     sink!.opened();
     sink!.frame('b-4', '{"type":"bus"}');
@@ -200,7 +198,7 @@ describe('the port driver', () => {
       { kind: 'feedFrame', id: 'b-4', data: '{"type":"bus"}' },
       { kind: 'feedClosed', refused: false },
     ]);
-    driver.send({ kind: 'feedStop' });
+    driver.send({ kind: 'views', frames: true, feed: false });
     expect(closed).toBe(1);
   });
 

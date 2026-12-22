@@ -37,6 +37,19 @@ for (const implementation of implementations) {
       expect(await store.list('Task', 10)).toHaveLength(3);
     });
 
+    it('a_limited_list_reads_that_many_rows_from_the_store', () => {
+      const raw = adapter().store;
+      for (const id of ['a', 'b', 'c']) raw.create('Task', JSON.stringify({ id }));
+      expect(JSON.parse(raw.list('Task', 2))).toHaveLength(2);
+      expect(JSON.parse(raw.list('Task', 0))).toEqual([]);
+    });
+
+    it('no_limit_reads_all', () => {
+      const raw = adapter().store;
+      for (const id of ['a', 'b', 'c']) raw.create('Task', JSON.stringify({ id }));
+      expect(JSON.parse(raw.list('Task'))).toHaveLength(3);
+    });
+
     it('retains explicit strict-create and replacement-upsert outcomes', async () => {
       const store = adapter();
       await store.create('Task', { id: 'a', old: true });

@@ -1,8 +1,7 @@
 /**
  * H1, G-ORBITAL-SHELL-TYPESCRIPT-106, -107: the kernel's page circuit decides the route, the not-found page, the nav
  * trail and the access verdict; the web host only maps URL to it and paints. Routing is green (the router reads the
- * kernel's `bestPathMatch`/`routeParams`); each remaining `it.fails` passes while its TS copy exists and turns red
- * when it is deleted (then remove the marker).
+ * kernel's `bestPathMatch`/`routeParams`). The template and core are held by `workspace_grepwall`'s SHELL_DECISIONS.
  */
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';

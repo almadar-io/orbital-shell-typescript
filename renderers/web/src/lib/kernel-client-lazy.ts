@@ -58,5 +58,6 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     hostAsked: (op, succeeded) => { void client.then((c) => c.hostAsked(op, succeeded)); },
     navItems: (items) => { void client.then((c) => c.navItems(items)); },
     onTrail: (listener) => hold((c) => c.onTrail(listener)),
+    onViewerChanged: (listener) => hold((c) => c.onViewerChanged(listener)),
   };
 }

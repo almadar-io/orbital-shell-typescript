@@ -75,8 +75,8 @@ export interface FeedOutcome {
 
 export interface KernelClient extends ClientKernel {
   /**
-   * Paint the tick clock's outcomes: while a view holds this, the kernel's ticks run (paused while the document is hidden)
-   * and each tick's cascade reaches `onFrame`, its server work's paint as it lands. Returns the stop.
+   * Paint the tick clock's outcomes: while a view holds this, the kernel's ticks run and each tick's cascade reaches
+   * `onFrame`, its server work's paint as it lands. Returns the stop.
    */
   startFrames(onFrame: (outcomes: ClientKernelOutcome[]) => void): () => void;
   /**
@@ -129,6 +129,8 @@ export interface KernelClient extends ClientKernel {
   /** The host finished answering the host ask `op`; the kernel decides what that means (EXEC-IDENTITY-4). */
   hostAsked(op: string, succeeded: boolean): void;
   onTrail(listener: (trail: Crumb[]) => void): () => void;
+  /** Hear the kernel say the settled viewer changed, with the path to start the program at (none: its first page). */
+  onViewerChanged(listener: (path: string | undefined) => void): () => void;
 }
 
 /** The inputs that open a page. */
@@ -313,17 +315,17 @@ interface KernelShared {
   /** Who hears a page the kernel opens on its own, and each trail a label changes. */
   openedListeners: Set<(opened: Opened) => void>;
   trailListeners: Set<(trail: Crumb[]) => void>;
+  viewerListeners: Set<(path: string | undefined) => void>;
   /** The newest client's store: a route change gives the page a new store over the same kernel. */
   store: CircuitStore;
   /** Move to a successor client's store, seeded with what the kernel holds now, so a trait that stays mounted keeps its state and rows. */
   adopt(store: CircuitStore): void;
   paint(response: EventResponse): void;
-  hidden: boolean;
-  ticking: boolean;
-  feeding: boolean;
+  /** What the kernel was last told the views hold. */
+  sent: { frames: boolean; feed: boolean };
   /** A stop is checked once the commit that may hand the views to a successor client is over. */
   stopCheck: boolean;
-  /** Post `pause`/`resume` and `feedStart`/`feedStop` for what the views now hold. */
+  /** Report what the views now hold. */
   reconcile(): void;
 }
 
@@ -417,12 +419,19 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const framePainters = new Set<(outcomes: ClientKernelOutcome[]) => void>();
     const feedListeners = new Set<(outcome: FeedOutcome) => void>();
     const framesSince = (since: number): FrameDelta => readAnswer(k, k.framesSince(since), decodeFrameDelta);
+    const holding = () => ({ frames: framePainters.size > 0, feed: feedListeners.size > 0 && shared.driver.host.feeds });
+    const report = (next: { frames: boolean; feed: boolean }): void => {
+      if (next.frames === shared.sent.frames && next.feed === shared.sent.feed) return;
+      shared.sent = next;
+      shared.driver.send({ kind: 'views', ...next });
+    };
     const shared: KernelShared = {
       framePainters,
       recorders: [],
       feedListeners,
       openedListeners: new Set(),
       trailListeners: new Set(),
+      viewerListeners: new Set(),
       store: opts.store,
       adopt: (store) => {
         if (shared.store === store) return;
@@ -436,54 +445,34 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         paintResponse(shared.store, framesSince, response);
         shared.store.notify();
       },
-      hidden: presence?.away() ?? false,
-      ticking: true,
-      feeding: false,
+      sent: { frames: true, feed: false },
       stopCheck: false,
       reconcile: () => {
-        const tick = framePainters.size > 0 && !shared.hidden;
-        const feed = feedListeners.size > 0 && shared.driver.host.feeds;
-        if (tick && !shared.ticking) {
-          shared.ticking = true;
-          shared.driver.send({ kind: 'resume' });
-        }
-        if (feed && !shared.feeding) {
-          shared.feeding = true;
-          shared.driver.send({ kind: 'feedStart' });
-        }
+        const held = holding();
+        const rising = { frames: shared.sent.frames || held.frames, feed: shared.sent.feed || held.feed };
+        report(rising);
+        if (rising.frames === held.frames && rising.feed === held.feed) return;
         // A page change replaces its client in one commit: the old client lets go before the new one holds on, so a
         // stop waits for the commit to end and the stream and the ticks run on through the hand-over (EXEC-DIST-9).
-        if ((shared.ticking && !tick) || (shared.feeding && !feed)) {
-          if (shared.stopCheck) return;
-          shared.stopCheck = true;
-          queueMicrotask(() => {
-            shared.stopCheck = false;
-            if (shared.ticking && !(framePainters.size > 0 && !shared.hidden)) {
-              shared.ticking = false;
-              shared.driver.send({ kind: 'pause' });
-            }
-            if (shared.feeding && !(feedListeners.size > 0 && shared.driver.host.feeds)) {
-              shared.feeding = false;
-              shared.driver.send({ kind: 'feedStop' });
-            }
-          });
-        }
+        if (shared.stopCheck) return;
+        shared.stopCheck = true;
+        queueMicrotask(() => {
+          shared.stopCheck = false;
+          report(holding());
+        });
       },
       driver: new PortDriver(opts.onTrap === undefined ? k : trapGuarded(k, opts.onTrap), host(), (text) => readAnswer(k, text, listOf(decodeClientOut)), {
         unclaimed: (out) => {
           log.debug('port:unclaimed', { kind: out.kind, input: out.input, ...(out.kind === 'folded' ? { paints: paintsOf(out.response), states: statesOf(out.response) } : {}) });
           if (out.kind === 'folded' || out.kind === 'done') log.error('port-output-unclaimed', { kind: out.kind, input: out.input });
           if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
+          if (out.kind === 'viewerChanged') publishViewer(shared, out.path);
         },
         drained: () => publishTrace(k),
       }),
     };
     opts.store.states.readFrom((trait, entity) => k.getState(trait, entity));
-    presence?.onChange(() => {
-      shared.hidden = presence.away();
-      shared.driver.send({ kind: 'presence', away: shared.hidden });
-      shared.reconcile();
-    });
+    presence?.onChange(() => shared.driver.send({ kind: 'presence', away: presence.away() }));
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly');
     shared.driver.feedSink = () => feedSink(shared);
     shared.driver.pageSink = () => {
@@ -493,9 +482,19 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       return recorder.sink;
     };
     sharedByKernel.set(k, shared);
-    if (shared.hidden) shared.driver.send({ kind: 'presence', away: true });
+    if (presence?.away()) shared.driver.send({ kind: 'presence', away: true });
     shared.reconcile();
     return shared;
+  };
+
+  const publishViewer = (shared: KernelShared, path: string | undefined): void => {
+    for (const listener of shared.viewerListeners) listener(path);
+  };
+
+  /** A navigation's sink, its viewer changes told to whoever hears them, never held for a page. */
+  const viewerSink = (shared: KernelShared, next: InputSink): InputSink => (out) => {
+    if (out.kind === 'viewerChanged') publishViewer(shared, out.path);
+    else next(out);
   };
 
   /** Frames wait behind `recorder` until a page attaches it; attaching it ends the wait behind every older one. */
@@ -752,7 +751,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       const { sink } = recorder;
       ready.then(({ shared }) => {
         track(shared, recorder);
-        shared.driver.send(message, sink);
+        shared.driver.send(message, viewerSink(shared, sink));
       }).catch((error: Error) => sink({ kind: 'failed', input: -1, message: error.message }));
       return recorder.opened;
     },
@@ -796,6 +795,19 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       return () => {
         stopped = true;
         joined?.trailListeners.delete(listener);
+      };
+    },
+    onViewerChanged: (listener) => {
+      let stopped = false;
+      let joined: KernelShared | undefined;
+      whenShared((shared) => {
+        if (stopped) return;
+        joined = shared;
+        shared.viewerListeners.add(listener);
+      }, 'viewer-listen-failed');
+      return () => {
+        stopped = true;
+        joined?.viewerListeners.delete(listener);
       };
     },
     routeMounts: async (routePath) => parse((await ready).k.routeMounts(routePath), listOf(decodeMountSeed)),
@@ -866,7 +878,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           report();
         }
         shared.reconcile();
-        shared.driver.send({ kind: 'wake' }, frameSink(shared, 'hybridClientOnly'));
       }, 'kernel-frame-failed');
       return () => {
         stopped = true;

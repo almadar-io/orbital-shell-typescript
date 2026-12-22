@@ -4,10 +4,6 @@ use orbital_core_base::ir::{
 };
 use std::collections::HashMap;
 
-/// A `'a' | 'b' | 'c'` string-literal union from a non-empty enum value list,
-/// or `None` when there are no values. The one place enum values become a TS
-/// union, shared by the `String`/`Enum`/struct-field arms of `map_type_ts`.
-
 /// Whether an `OirType` reaches the `SExpr` brand anywhere (its emitted TS needs the `SExpr` type).
 pub(crate) fn oir_type_uses_sexpr(oir_type: &OirType) -> bool {
     match oir_type {
@@ -35,7 +31,7 @@ pub(crate) fn nonempty_enum_union(values: Option<&[String]>) -> Option<String> {
 }
 
 /// One inline-struct-literal walker shared by every `OirType::Struct` emitter
-/// (`map_type_ts`, `payload_struct_ts`). Owns the
+/// (`map_type_ts_with_projection`, `payload_struct_ts`). Owns the
 /// common skeleton: presence comes from `required`, nullability from the value type.
 pub(crate) fn struct_fields_ts(
     fields: &[OirField],
@@ -304,14 +300,6 @@ pub fn classify_oir_type(ty: &OirType, enum_values: Option<&[String]>) -> TypeMa
 /// The single canonical `OirType → TypeScript type string` mapper, over the shared
 /// `orbital_core` walker via [`TsRenderer`]; `entity_catalog` decides whether a `Row`
 /// names a known entity or widens to `EntityRow`.
-pub(crate) fn map_type_ts(
-    ty: &OirType,
-    enum_values: Option<&Vec<String>>,
-    entity_catalog: Option<&HashMap<String, OirEntity>>,
-) -> String {
-    map_type_ts_with_projection(ty, enum_values, entity_catalog, TypeProjection::Wire, None)
-}
-
 pub(crate) fn map_type_ts_with_projection(
     ty: &OirType,
     enum_values: Option<&Vec<String>>,
@@ -436,7 +424,7 @@ impl TypeScriptBackend {
     /// Recursively collect every named struct type this `OirType` reaches
     /// via `OirType::TypeRef` — the interface `generate_shared_entities`
     /// hoists into `types/entities.ts`. Any file that renders a `TypeRef` as
-    /// a bare name (via `map_type_ts` / `TsRenderer::type_ref`) without
+    /// a bare name (via `map_type_ts_with_projection` / `TsRenderer::type_ref`) without
     /// importing it hits TS2304; this is the one walker both
     /// `generate_shared_schemas` (imports every declared struct's own
     /// interface) and `generate_shared_trait_configs` (imports only the
@@ -473,7 +461,7 @@ impl TypeScriptBackend {
     }
 
     /// Map OIR type to TypeScript type with enum values (DECLARED position).
-    /// Thin wrapper over the canonical `map_type_ts`.
+    /// Thin wrapper over the canonical `map_type_ts_with_projection`.
     pub(crate) fn map_type_with_enum(
         &self,
         oir_type: &OirType,
@@ -505,7 +493,7 @@ mod array_of_union_tests {
                 variants: vec![tagged("A"), tagged("B")].into(),
             }),
         };
-        let declared = map_type_ts(&ty, None, None);
+        let declared = map_type_ts_with_projection(&ty, None, None, TypeProjection::Wire, None);
         assert!(
             declared.starts_with('(') && declared.ends_with(")[]"),
             "{declared}"
@@ -519,7 +507,7 @@ mod array_of_union_tests {
             inner: Box::new(OirType::String),
         };
         assert_eq!(
-            map_type_ts(&ty, None, None),
+            map_type_ts_with_projection(&ty, None, None, TypeProjection::Wire, None),
             "string[]"
         );
     }
@@ -537,7 +525,7 @@ mod map_of_named_type_tests {
     #[test]
     fn a_string_map_of_a_named_type_renders_an_index_signature() {
         let ty = map_of(OirType::TypeRef { name: "JsonValue".into() });
-        assert_eq!(map_type_ts(&ty, None, None), "{ [key: string]: JsonValue }");
+        assert_eq!(map_type_ts_with_projection(&ty, None, None, TypeProjection::Wire, None), "{ [key: string]: JsonValue }");
         assert_eq!(
             map_type_ts_with_projection(&ty, None, None, TypeProjection::HostInput, None),
             "{ [key: string]: JsonValue | undefined }"
@@ -581,7 +569,7 @@ mod tuple_type_tests {
             items: vec![OirType::Number, OirType::Number, OirType::Number],
         };
         assert_eq!(
-            map_type_ts(&ty, None, None),
+            map_type_ts_with_projection(&ty, None, None, TypeProjection::Wire, None),
             "[number, number, number]"
         );
     }

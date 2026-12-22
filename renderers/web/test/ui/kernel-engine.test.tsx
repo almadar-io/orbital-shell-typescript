@@ -382,7 +382,7 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
     expect(result.current.entityBindingSource.getEntitySnapshot('Driver').score).toBeUndefined();
   });
 
-  it('pauses the frame clock while the document is hidden', async () => {
+  it('an untagged tick keeps running while the document is hidden', async () => {
     const frames = clock();
     const { result } = mountWith(frames);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -391,14 +391,8 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
     visibility.mockReturnValue('hidden');
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
     await frames.step(5000);
-    expect(result.current.entityBindingSource.getEntitySnapshot('Driver').score).toBeUndefined();
-    visibility.mockReturnValue('visible');
-    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
-    await frames.step(6000);
-    expect(result.current.entityBindingSource.getEntitySnapshot('Driver').score).toBeUndefined();
-    visibility.mockRestore();
-    await frames.step(7000);
     expect(result.current.entityBindingSource.getEntitySnapshot('Driver').score).toBe(1);
+    visibility.mockRestore();
   });
 
   // Driver is mounted by the page; Rival is in the schema only, and its tick emits SURGE, which adds 100 to Driver's row.
@@ -447,7 +441,7 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
     const orbs = rivalOrbitals();
     let address = '/';
     const { result } = renderHook(() => {
-      const nav = usePortNavigation({ program: orbs, path: '/', credential: 'absent', readAddress: () => address });
+      const nav = usePortNavigation({ program: orbs, path: '/', credential: 'absent', onViewerChanged: () => undefined, readAddress: () => address });
       const machine = useTraitStateMachine(stubSlots(), {
         stamp: TEST_STAMP, orbitals: orbs, onClient: nav.onClient,
         ...(nav.shown !== null ? { page: nav.shown.page.page, routePath: nav.shown.page.path, initPayload: nav.shown.page.params, opened: nav.shown.opened } : { routePath: '/' }),

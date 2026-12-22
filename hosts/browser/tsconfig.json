@@ -8,6 +8,7 @@
       "DOM"
     ],
     "strict": true,
+    "verbatimModuleSyntax": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "declaration": true,

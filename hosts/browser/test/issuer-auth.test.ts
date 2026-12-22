@@ -106,6 +106,19 @@ describe('issuer sign-in endpoints', () => {
     expect(replaced).toEqual(['https://app.test/p']);
   });
 
+  it('a refused email link is stripped from the page URL, its other parameters kept; one the issuer never answered stays', async () => {
+    const link = 'https://app.test/login?returnTo=%2Fvault&authCode=c1&email=a%40b.c';
+    const completing = async (status: number): Promise<string[]> => {
+      const h = harness([{ status, body: { error: 'spent' } }]);
+      const replaced: string[] = [];
+      const auth = connectIssuerAuth(h.config, { ...h.deps, location: { href: link }, replaceUrl: (u) => replaced.push(u) });
+      await expect(auth.signInWithEmailLink('a@b.c', link)).rejects.toThrow();
+      return replaced;
+    };
+    expect(await completing(400)).toEqual(['https://app.test/login?returnTo=%2Fvault']);
+    expect(await completing(503)).toEqual([]);
+  });
+
   it('control: a link without authCode is not a sign-in link; a set=1 link is a set-password link, not a sign-in one', () => {
     const auth = harness([]).make();
     expect(auth.isSignInWithEmailLink('https://app.test/p?email=a%40b.c')).toBe(false);

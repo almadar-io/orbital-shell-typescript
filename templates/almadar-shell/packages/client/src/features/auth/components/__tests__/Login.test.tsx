@@ -3,11 +3,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const declared = vi.hoisted(() => ({ offersGoogle: true }));
+const declared = vi.hoisted(() => ({ offersGoogle: true, signedIn: false }));
+const navigate = vi.hoisted(() => vi.fn());
+
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigate,
+}));
 
 vi.mock('../../AuthContext', () => ({
   useAuthContext: () => ({
-    user: null,
+    user: declared.signedIn ? { uid: 'u' } : null,
     offersGoogle: declared.offersGoogle,
     loading: false,
     error: null,
@@ -45,6 +51,22 @@ describe('Login Google declaration', () => {
     expect(screen.queryByText('Sign in with Google')).toBeNull();
     expect(screen.getByPlaceholderText('Email address')).toBeTruthy();
     declared.offersGoogle = true;
+    cleanup();
+  });
+});
+
+describe('Login leaves landing to the kernel', () => {
+  it('login_reports_only: a signed-in viewer is not navigated by the form and no return page is read or stored', () => {
+    declared.signedIn = true;
+    window.localStorage.setItem('returnToAfterSignIn', '/home');
+    const address = window.location.href;
+    renderLogin(false);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(window.location.href).toBe(address);
+    expect(window.localStorage.getItem('returnToAfterSignIn')).toBe('/home');
+    expect(window.localStorage.length).toBe(1);
+    window.localStorage.clear();
+    declared.signedIn = false;
     cleanup();
   });
 });

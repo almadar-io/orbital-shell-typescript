@@ -20,8 +20,8 @@ describe('sinklessInput', () => {
   it('settles the done of a send with no sink silently', () => {
     const unclaimed: string[] = [];
     const driver = new PortDriver(kernel, host, (text) => JSON.parse(text), { unclaimed: (o) => unclaimed.push(o.kind), drained: () => undefined });
-    driver.send({ kind: 'pause' });
-    driver.send({ kind: 'pause' }, sinklessInput);
+    driver.send({ kind: 'views', frames: false, feed: false });
+    driver.send({ kind: 'views', frames: false, feed: false }, sinklessInput);
     expect(unclaimed).toEqual([]);
   });
 
@@ -29,7 +29,7 @@ describe('sinklessInput', () => {
     const unclaimed: string[] = [];
     const strayKernel = { ...kernel, take: () => JSON.stringify([{ kind: 'done', input: 99 }]) };
     const driver = new PortDriver(strayKernel, host, (text) => JSON.parse(text), { unclaimed: (o) => unclaimed.push(o.kind), drained: () => undefined });
-    driver.send({ kind: 'pause' });
+    driver.send({ kind: 'views', frames: false, feed: false });
     expect(unclaimed).toEqual(['done']);
   });
 });

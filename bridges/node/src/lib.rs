@@ -1071,8 +1071,8 @@ impl MemoryStore {
         self.api.get_by_id(&entity_type, &id).map_err(js)
     }
     #[napi]
-    pub fn list(&self, entity_type: String) -> Result<String, Error> {
-        self.api.list(&entity_type).map_err(js)
+    pub fn list(&self, entity_type: String, limit: Option<u32>) -> Result<String, Error> {
+        self.api.list_limited(&entity_type, limit.map(|n| n as usize)).map_err(js)
     }
     #[napi]
     pub fn create(&self, entity_type: String, data_json: String) -> Result<String, Error> {

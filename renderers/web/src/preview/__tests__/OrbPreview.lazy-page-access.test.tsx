@@ -70,12 +70,12 @@ describe('OrbPreview lazy page access', () => {
   it('G-CROSS-732: an anonymous viewer opening an authenticated lazy page is handed to the host sign-in', async () => {
     const onSignIn = vi.fn();
     render(<OrbPreview schema={site} lazyLoader={loader} initialPagePath="/week" authority="anonymous" onSignIn={onSignIn} isolated />);
-    await waitFor(() => expect(onSignIn).toHaveBeenCalledWith('/week'));
+    await waitFor(() => expect(onSignIn).toHaveBeenCalledWith('/week', expect.stringMatching(/^\/login\?returnTo=.*week$/)));
   });
 
   it('control: an anonymous viewer opening an authenticated eager page is handed to the host sign-in', async () => {
     const onSignIn = vi.fn();
     render(<OrbPreview schema={site} lazyLoader={loader} initialPagePath="/tasks" authority="anonymous" onSignIn={onSignIn} isolated />);
-    await waitFor(() => expect(onSignIn).toHaveBeenCalledWith('/tasks'));
+    await waitFor(() => expect(onSignIn).toHaveBeenCalledWith('/tasks', expect.stringMatching(/^\/login\?returnTo=.*tasks$/)));
   });
 });
