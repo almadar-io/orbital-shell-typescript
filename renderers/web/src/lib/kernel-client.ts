@@ -20,12 +20,11 @@ import {
   type EventTransport,
   type TransitionObserver,
 } from '@almadar/shell-runtime';
-import type { CircuitSurface } from './circuit-surface';
 import { pagePresence, TransportStatusError, type PushPresence } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
 import { pageClock, type KernelClock } from './kernel-frames';
 import { perfTime } from '../runtime/ui/perf';
-import { getTraitPresence, type TraitPresenceState } from '../core';
+import { getTraitPresence, reportOutputs } from '../core';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { KernelInstance } from './kernel-wire';
 import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
@@ -229,7 +228,6 @@ let nextClientSerial = 0;
 export interface KernelClientOptions {
   instance: Promise<KernelInstance>;
   store: CircuitStore;
-  traitIndex: CircuitSurface;
   transport?: EventTransport;
   /** The transport's register reply, which the kernel reads for the host's topology. */
   registered: Promise<LegAnswer>;
@@ -342,7 +340,7 @@ const sharedByKernel = new WeakMap<KernelInstance, KernelShared>();
 const sharedByInstance = new WeakMap<Promise<KernelInstance>, KernelShared>();
 
 export function createKernelClient(opts: KernelClientOptions): KernelClient {
-  const { traitIndex, transport } = opts;
+  const { transport } = opts;
   const clock = opts.clock ?? pageClock;
   let loaded: KernelInstance | undefined;
   // No identity yet is pending; past that the kernel's `@user` is the viewer, and a failure to read it throws.
@@ -379,9 +377,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       }
     }
   };
-
-  // A `[visible]` tick may follow another trait's output (LOLO §11), which the kernel groups: every trait reports its own.
-  const presenceTraits = [...traitIndex.byName.values()].some((entry) => entry.ticks.some((tick) => tick.whileVisible)) ? [...traitIndex.byName.keys()] : [];
 
   const kvPorts = opts.kvStore === undefined ? undefined : {
     page: createKvWebPort({ app: opts.kvStore.app, locale: 'device' }),
@@ -426,9 +421,11 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const framePainters = new Set<(outcomes: ClientKernelOutcome[]) => void>();
     const feedListeners = new Set<(outcome: FeedOutcome) => void>();
     const framesSince = (since: number): FrameDelta => readAnswer(k, k.framesSince(since), decodeFrameDelta);
+    const outputs = reportOutputs(getTraitPresence(), (trait, output) => { shared.driver.send({ kind: 'shown', trait, output }); });
     const holding = () => ({ frames: framePainters.size > 0, feed: feedListeners.size > 0 && shared.driver.host.feeds });
     const report = (next: { frames: boolean; feed: boolean }): void => {
       if (next.frames === shared.sent.frames && next.feed === shared.sent.feed) return;
+      if (next.frames !== shared.sent.frames) outputs.report(next.frames);
       shared.sent = next;
       shared.driver.send({ kind: 'views', ...next });
     };
@@ -482,6 +479,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     presence?.onChange(() => shared.driver.send({ kind: 'presence', away: presence.away() }));
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly');
     shared.driver.feedSink = () => feedSink(shared);
+    shared.driver.watchSink = outputs.watch;
     shared.driver.pageSink = () => {
       const recorder = openedRecorder();
       if (shared.openedListeners.size > 0) track(shared, recorder);
@@ -862,34 +860,15 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     },
     startFrames: (onFrame) => {
       let stopped = false;
-      let release: (() => void) | undefined;
-      let stopPresence: (() => void) | undefined;
       let joined: KernelShared | undefined;
       whenShared((shared) => {
         if (stopped) return;
         joined = shared;
         shared.framePainters.add(onFrame);
-        const presence = getTraitPresence();
-        if (presenceTraits.length > 0) {
-          release = presence.watch(presenceTraits);
-          const told = new Map<string, TraitPresenceState>();
-          const report = (): void => {
-            for (const trait of presenceTraits) {
-              const now = presence.state([trait]);
-              if (told.get(trait) === now) continue;
-              told.set(trait, now);
-              shared.driver.send({ kind: 'onScreen', trait, ...(now === 'absent' ? {} : { onScreen: now === 'on-screen' }) });
-            }
-          };
-          stopPresence = presence.subscribe(report);
-          report();
-        }
         shared.reconcile();
       }, 'kernel-frame-failed');
       return () => {
         stopped = true;
-        stopPresence?.();
-        release?.();
         if (joined === undefined) return;
         joined.framePainters.delete(onFrame);
         joined.reconcile();

@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-22T02:09:10.949Z",
+  "exportedAt": "2026-12-22T08:13:34.120Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -2538,7 +2538,8 @@
           "types": [
             "boolean"
           ],
-          "description": "Loading state"
+          "description": "Loading state",
+          "default": false
         },
         "error": {
           "types": [
@@ -2770,7 +2771,8 @@
             "types": [
               "sexpr"
             ]
-          }
+          },
+          "default": {}
         },
         "hiddenCalculations": {
           "types": [
@@ -2809,7 +2811,8 @@
               "expression",
               "triggerFields"
             ]
-          }
+          },
+          "default": []
         },
         "violationTriggers": {
           "types": [
@@ -2875,7 +2878,8 @@
               "condition",
               "violation"
             ]
-          }
+          },
+          "default": []
         },
         "evaluationContext": {
           "types": [
@@ -3823,7 +3827,8 @@
           "types": [
             "boolean"
           ],
-          "description": "Loading state"
+          "description": "Loading state",
+          "default": false
         },
         "error": {
           "types": [
@@ -4055,7 +4060,8 @@
             "types": [
               "sexpr"
             ]
-          }
+          },
+          "default": {}
         },
         "hiddenCalculations": {
           "types": [
@@ -4094,7 +4100,8 @@
               "expression",
               "triggerFields"
             ]
-          }
+          },
+          "default": []
         },
         "violationTriggers": {
           "types": [
@@ -4160,7 +4167,8 @@
               "condition",
               "violation"
             ]
-          }
+          },
+          "default": []
         },
         "evaluationContext": {
           "types": [
@@ -12309,7 +12317,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "div"
         },
         "action": {
           "types": [
@@ -12948,7 +12957,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "div"
         },
         "enter": {
           "types": [
@@ -13322,7 +13332,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "div"
         },
         "enter": {
           "types": [
@@ -22211,7 +22222,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "div"
         },
         "enter": {
           "types": [
@@ -24289,7 +24301,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "div"
         },
         "onClick": {
           "types": [
@@ -26705,7 +26718,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "div"
         },
         "enter": {
           "types": [
@@ -31830,7 +31844,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "section"
         },
         "isLoading": {
           "types": [
@@ -58318,7 +58333,8 @@
               "label",
               "event"
             ]
-          }
+          },
+          "default": []
         },
         "rightActions": {
           "types": [
@@ -58377,7 +58393,8 @@
               "label",
               "event"
             ]
-          }
+          },
+          "default": []
         },
         "threshold": {
           "types": [
@@ -75631,7 +75648,8 @@
           "types": [
             "number"
           ],
-          "description": "layers prop"
+          "description": "layers prop",
+          "default": 3
         },
         "width": {
           "types": [
@@ -86191,7 +86209,8 @@
           "types": [
             "number"
           ],
-          "description": "Initial ratio (0-100, percentage of first pane)"
+          "description": "Initial ratio (0-100, percentage of first pane)",
+          "default": 50
         },
         "minSize": {
           "types": [
@@ -88432,6 +88451,103 @@
           ],
           "description": "Dialog contents"
         },
+        "role": {
+          "types": [
+            "string"
+          ],
+          "description": "WAI-ARIA role: `alertdialog` when the dialog interrupts and needs an answer.",
+          "enumValues": [
+            "alert",
+            "alertdialog",
+            "application",
+            "article",
+            "banner",
+            "blockquote",
+            "button",
+            "caption",
+            "cell",
+            "checkbox",
+            "code",
+            "columnheader",
+            "combobox",
+            "complementary",
+            "contentinfo",
+            "definition",
+            "deletion",
+            "dialog",
+            "document",
+            "emphasis",
+            "feed",
+            "figure",
+            "form",
+            "generic",
+            "grid",
+            "gridcell",
+            "group",
+            "heading",
+            "img",
+            "insertion",
+            "link",
+            "list",
+            "listbox",
+            "listitem",
+            "log",
+            "main",
+            "marquee",
+            "math",
+            "menu",
+            "menubar",
+            "menuitem",
+            "menuitemcheckbox",
+            "menuitemradio",
+            "meter",
+            "navigation",
+            "none",
+            "note",
+            "option",
+            "paragraph",
+            "presentation",
+            "progressbar",
+            "radio",
+            "radiogroup",
+            "region",
+            "row",
+            "rowgroup",
+            "rowheader",
+            "scrollbar",
+            "search",
+            "searchbox",
+            "separator",
+            "slider",
+            "spinbutton",
+            "status",
+            "strong",
+            "subscript",
+            "superscript",
+            "switch",
+            "tab",
+            "table",
+            "tablist",
+            "tabpanel",
+            "term",
+            "textbox",
+            "time",
+            "timer",
+            "toolbar",
+            "tooltip",
+            "tree",
+            "treegrid",
+            "treeitem"
+          ],
+          "default": "dialog"
+        },
+        "aria-modal": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Whether the page behind is inert to assistive technology",
+          "default": true
+        },
         "enter": {
           "types": [
             "string"
@@ -88598,95 +88714,6 @@
             "boolean"
           ],
           "description": "This region is updating; assistive technology waits before announcing it."
-        },
-        "role": {
-          "types": [
-            "string"
-          ],
-          "description": "WAI-ARIA role when the element's native semantics don't describe it.",
-          "enumValues": [
-            "alert",
-            "alertdialog",
-            "application",
-            "article",
-            "banner",
-            "blockquote",
-            "button",
-            "caption",
-            "cell",
-            "checkbox",
-            "code",
-            "columnheader",
-            "combobox",
-            "complementary",
-            "contentinfo",
-            "definition",
-            "deletion",
-            "dialog",
-            "document",
-            "emphasis",
-            "feed",
-            "figure",
-            "form",
-            "generic",
-            "grid",
-            "gridcell",
-            "group",
-            "heading",
-            "img",
-            "insertion",
-            "link",
-            "list",
-            "listbox",
-            "listitem",
-            "log",
-            "main",
-            "marquee",
-            "math",
-            "menu",
-            "menubar",
-            "menuitem",
-            "menuitemcheckbox",
-            "menuitemradio",
-            "meter",
-            "navigation",
-            "none",
-            "note",
-            "option",
-            "paragraph",
-            "presentation",
-            "progressbar",
-            "radio",
-            "radiogroup",
-            "region",
-            "row",
-            "rowgroup",
-            "rowheader",
-            "scrollbar",
-            "search",
-            "searchbox",
-            "separator",
-            "slider",
-            "spinbutton",
-            "status",
-            "strong",
-            "subscript",
-            "superscript",
-            "switch",
-            "tab",
-            "table",
-            "tablist",
-            "tabpanel",
-            "term",
-            "textbox",
-            "time",
-            "timer",
-            "toolbar",
-            "tooltip",
-            "tree",
-            "treegrid",
-            "treeitem"
-          ]
         },
         "lang": {
           "types": [
@@ -98173,7 +98200,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "div"
         },
         "onClick": {
           "types": [
@@ -98637,7 +98665,8 @@
           "types": [
             "component"
           ],
-          "description": "HTML element to render as"
+          "description": "HTML element to render as",
+          "default": "div"
         },
         "onClick": {
           "types": [

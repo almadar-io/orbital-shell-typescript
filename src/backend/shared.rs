@@ -17,7 +17,7 @@ fn split_nullable(ty: &OirType) -> (&OirType, bool) {
 /// that references it via `OirType::TypeRef`, so a genuinely recursive
 /// interface (`type MenuItem = { subMenu: [MenuItem] }` → `interface
 /// MenuItem { subMenu: MenuItem[] }`) resolves instead of leaving a dangling
-/// forward reference. Each field renders through the SAME `map_type_ts` walk
+/// forward reference. Each field renders through the SAME `map_type_ts_with_projection` walk
 /// every other declared position uses, so a `TypeRef` inside a named type's
 /// OWN fields (mutual recursion between two named types) renders as the bare
 /// name too — the same mechanism, no special-casing.
@@ -1156,7 +1156,7 @@ export type { UserContext } from '@almadar/core';
             // A closed string vocabulary is `OirType::String` PLUS
             // `enum_values` metadata (the same encoding `render_type`'s
             // canonical `r.string(enum_values)` call uses for every OTHER
-            // target — `map_type_ts`'s TS union included), never
+            // target — `map_type_ts_with_projection`'s TS union included), never
             // `OirType::Enum` — this arm previously ignored the parameter
             // and always emitted the wide `z.string()`, so a struct field
             // typed `'default' | 'danger'` in the TS interface got a zod
@@ -2249,10 +2249,10 @@ mod native_open_record_tests {
         let ty = OirType::Enum { name };
         let backend = TypeScriptBackend::new();
         let expected = values.iter().map(|value| format!("'{}'", escape_js_string(value))).collect::<Vec<_>>();
-        assert_eq!(map_type_ts(&ty, None, None), expected.join(" | "));
+        assert_eq!(map_type_ts_with_projection(&ty, None, None, TypeProjection::Wire, None), expected.join(" | "));
         assert_eq!(backend.map_type_to_zod(&ty, None), format!("z.enum([{}])", expected.join(", ")));
         assert_eq!(backend.map_type_to_zod(&OirType::String, Some(&values)), format!("z.enum([{}])", expected.join(", ")));
-        assert_eq!(map_type_ts(&OirType::enum_type("Legacy"), None, None), "string");
+        assert_eq!(map_type_ts_with_projection(&OirType::enum_type("Legacy"), None, None, TypeProjection::Wire, None), "string");
     }
 
 }

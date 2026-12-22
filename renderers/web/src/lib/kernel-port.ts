@@ -103,6 +103,8 @@ export class PortDriver {
   feedSink: (() => InputSink) | undefined;
   /** Makes the sink of a page the kernel opens on its own (the open page entering again). */
   pageSink: (() => InputSink) | undefined;
+  /** Hears the traits whose output the page reports (`shown`). */
+  watchSink: ((traits: readonly string[]) => void) | undefined;
 
   constructor(
     private readonly kernel: PortKernel,
@@ -190,6 +192,9 @@ export class PortDriver {
         return;
       case 'keepTrails':
         this.host.keepTrails(out.trails);
+        return;
+      case 'watch':
+        this.watchSink?.(out.traits);
         return;
       case 'readLazy':
         this.host.readLazy(out.file).then(

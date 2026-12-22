@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /**
- * Which traits have rendered output on screen. A `[visible]` tick asks this
- * before firing; a trait nothing renders for is `absent` (its tick keeps running).
+ * Where each trait's rendered output is, and what of it the page reports to the kernel.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createTraitPresence } from '../../core';
+import { createTraitPresence, reportOutputs } from '../../core';
 
 type Entry = { target: Element; isIntersecting: boolean };
 let ioCallbacks: Array<(entries: Entry[]) => void> = [];
@@ -33,7 +32,7 @@ function wrapper(...children: HTMLElement[]): HTMLElement {
 describe('trait presence', () => {
   it('a trait with no rendered output is absent', () => {
     stubIo();
-    expect(createTraitPresence().state(['Spin'])).toBe('absent');
+    expect(createTraitPresence().output('Spin')).toBe('absent');
   });
 
   it('rendered output in view is on screen; scrolled away it is off screen', () => {
@@ -42,9 +41,9 @@ describe('trait presence', () => {
     const box = document.createElement('div');
     presence.attach('Spin', wrapper(box));
     report(box, true);
-    expect(presence.state(['Spin'])).toBe('on-screen');
+    expect(presence.output('Spin')).toBe('onScreen');
     report(box, false);
-    expect(presence.state(['Spin'])).toBe('off-screen');
+    expect(presence.output('Spin')).toBe('offScreen');
   });
 
   it('observes the boxes inside nested contents wrappers, not the wrappers', () => {
@@ -60,18 +59,23 @@ describe('trait presence', () => {
     expect(observed.has(nested)).toBe(false);
   });
 
-  it('several watched traits are on screen when any is', () => {
+  it('reports each watched trait on its own, once per change', () => {
     stubIo();
     const presence = createTraitPresence();
+    const sent: string[] = [];
+    const reports = reportOutputs(presence, (trait, output) => sent.push(`${trait}:${output}`));
+    reports.watch(['Canvas', 'Hud']);
     const a = document.createElement('div');
-    const b = document.createElement('div');
     presence.attach('Canvas', wrapper(a));
-    presence.attach('Hud', wrapper(b));
-    report(a, false);
-    report(b, true);
-    expect(presence.state(['Art', 'Canvas', 'Hud'])).toBe('on-screen');
-    report(b, false);
-    expect(presence.state(['Art', 'Canvas', 'Hud'])).toBe('off-screen');
+    report(a, true);
+    report(a, true);
+    expect(sent).toEqual(['Canvas:offScreen', 'Canvas:onScreen']);
+    reports.watch(['Hud']);
+    expect(presence.isWatched('Canvas')).toBe(false);
+    reports.report(false);
+    expect(presence.isWatched('Hud')).toBe(false);
+    reports.report(true);
+    expect(presence.isWatched('Hud')).toBe(true);
   });
 
   it('detaching the last output makes the trait absent again', () => {
@@ -81,17 +85,7 @@ describe('trait presence', () => {
     const detach = presence.attach('Spin', wrapper(box));
     report(box, false);
     detach();
-    expect(presence.state(['Spin'])).toBe('absent');
-  });
-
-  it('a hidden tab is never on screen', () => {
-    stubIo();
-    const presence = createTraitPresence();
-    const box = document.createElement('div');
-    presence.attach('Spin', wrapper(box));
-    report(box, true);
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    expect(presence.state(['Spin'])).toBe('off-screen');
+    expect(presence.output('Spin')).toBe('absent');
   });
 
   it('watching is counted: a trait stays watched until every watcher lets go', () => {

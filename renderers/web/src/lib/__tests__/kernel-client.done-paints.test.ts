@@ -1,13 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { EventResponse } from '@almadar/core';
-import type { ClientIn, HostCredential, TraitSurface } from '@almadar/core/kernel-wire';
-import { getTraitPresence } from '../../core';
+import type { ClientIn, HostCredential } from '@almadar/core/kernel-wire';
 import { usePortNavigation } from '../../hooks/usePortNavigation';
 import { createMemoryCircuitStore } from '../../index';
 import { createKernelClient } from '../kernel-client';
 import type { TransitionObserver } from '../../index';
-import { NO_CIRCUIT } from '../circuit-surface';
 import type { KernelInstance } from '../kernel-wire';
 
 const render = (trait: string): EventResponse => ({
@@ -81,7 +79,6 @@ describe('a dispatch whose server leg settles past its folds', () => {
     const client = createKernelClient({
       instance: Promise.resolve(kernel),
       store: createMemoryCircuitStore([]),
-      traitIndex: NO_CIRCUIT,
       registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
     });
@@ -98,7 +95,6 @@ describe('the client door decodes what the kernel answers', () => {
     createKernelClient({
       instance: Promise.resolve({ ...fakeKernel([]), routeMounts: () => answer }),
       store: createMemoryCircuitStore([]),
-      traitIndex: NO_CIRCUIT,
       registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
     }).routeMounts('/');
@@ -121,7 +117,6 @@ describe('declaring transition observation at boot', () => {
     const client = createKernelClient({
       instance: Promise.resolve(kernel),
       store: createMemoryCircuitStore([]),
-      traitIndex: NO_CIRCUIT,
       registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
       ...(observer !== undefined ? { observer } : {}),
@@ -143,7 +138,6 @@ describe('declaring transition observation at boot', () => {
       createKernelClient({
         instance,
         store: createMemoryCircuitStore([]),
-        traitIndex: NO_CIRCUIT,
         registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
         clientId: 'test',
         ...(observer !== undefined ? { observer } : {}),
@@ -170,7 +164,6 @@ describe('the one outcome of several answered legs', () => {
         { kind: 'done', input: 1, responses: rest, rejections: [] },
       ])),
       store: createMemoryCircuitStore([]),
-      traitIndex: NO_CIRCUIT,
       registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
     });
@@ -195,7 +188,6 @@ describe('the one outcome of several answered legs', () => {
 const quietOptions = (instance: KernelInstance) => ({
   instance: Promise.resolve(instance),
   store: createMemoryCircuitStore([]),
-  traitIndex: NO_CIRCUIT,
   registered: Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
   clientId: 'test',
 });
@@ -226,56 +218,6 @@ describe('the credential a host posts', () => {
       { kind: 'credential', credential: 'restoring' },
       { kind: 'credential', credential: 'absent' },
     ]);
-  });
-});
-
-describe('the presence a host reports', () => {
-  const surface = (name: string, whileVisible: boolean): TraitSurface => ({
-    name,
-    orbital: 'Lab',
-    shared: true,
-    browser: false,
-    frameKey: '$shared::Board',
-    ticks: [{ name: 'tick', whileVisible, runsInBackground: false }],
-    states: ['idle'],
-    initial: 'idle',
-    events: [],
-    emits: [],
-    listens: [],
-    transitions: [],
-    paintsGuestViews: false,
-  });
-  const reported = async (whileVisible: boolean) => {
-    const messages: ClientIn[] = [];
-    const kernel: KernelInstance = { ...fakeKernel([]), post: (text) => { const message: ClientIn = JSON.parse(text); messages.push(message); return 1; } };
-    const client = createKernelClient({
-      ...quietOptions(kernel),
-      traitIndex: { byName: new Map([['View', surface('View', false)], ['Art', surface('Art', whileVisible)]]) },
-    });
-    const stop = client.startFrames(() => undefined);
-    await new Promise((done) => setTimeout(done, 0));
-    const box = document.createElement('div');
-    const wrapper = document.createElement('div');
-    wrapper.appendChild(box);
-    document.body.appendChild(wrapper);
-    const detach = getTraitPresence().attach('View', wrapper);
-    detach();
-    stop();
-    wrapper.remove();
-    return messages.filter((message) => message.kind === 'onScreen');
-  };
-
-  it('each trait reports its own fact once per change, with no onScreen while nothing of it is painted', async () => {
-    expect(await reported(true)).toEqual([
-      { kind: 'onScreen', trait: 'View' },
-      { kind: 'onScreen', trait: 'Art' },
-      { kind: 'onScreen', trait: 'View', onScreen: false },
-      { kind: 'onScreen', trait: 'View' },
-    ]);
-  });
-
-  it('control: a program with no [visible] tick reports no presence', async () => {
-    expect(await reported(false)).toEqual([]);
   });
 });
 

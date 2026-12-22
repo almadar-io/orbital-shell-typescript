@@ -2857,7 +2857,7 @@ function defaultTagValue(text: string): ExtractedDefaultValue | undefined {
   return literalExpressionToValue(expression.expression);
 }
 
-function literalExpressionToValue(node: ts.Expression): ExtractedDefaultValue | undefined {
+export function literalExpressionToValue(node: ts.Expression): ExtractedDefaultValue | undefined {
   if (ts.isStringLiteral(node)) return node.text;
   if (ts.isNumericLiteral(node)) return Number(node.text);
   if (ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
@@ -2919,12 +2919,10 @@ function collectBindingPatternDefaults(
 ): void {
   for (const element of bindingPattern.elements) {
     if (ts.isOmittedExpression(element)) continue;
-    // `propertyName` is set when the binding renames (e.g. `{ size: s = 'md' }`).
-    // Pattern-sync's contract maps registry props 1:1 with destructured names,
-    // so renames don't reach the registry — skip them.
-    if (element.propertyName) continue;
-    if (!ts.isIdentifier(element.name)) continue;
-    const propName = element.name.text;
+    // `propertyName` is the prop's own name when the binding renames it (`{ size: s = 'md' }`).
+    const named = element.propertyName ?? element.name;
+    if (!ts.isIdentifier(named) && !ts.isStringLiteral(named)) continue;
+    const propName = named.text;
     if (!element.initializer) continue;
     const value = literalExpressionToValue(element.initializer);
     if (value === undefined) continue;

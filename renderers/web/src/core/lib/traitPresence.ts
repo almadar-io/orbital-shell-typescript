@@ -1,14 +1,12 @@
 /**
- * Which traits have rendered output on screen — what a `[visible]` tick asks
- * before it fires (LOLO §11). A trait is `absent` when nothing it renders is
- * mounted, `on-screen` when any of its output is near the viewport in a
- * visible tab, and `off-screen` otherwise.
+ * Where each trait's rendered output is: `absent` when nothing it renders is mounted, `onScreen` when any of it is
+ * near the viewport, `offScreen` otherwise. The kernel decides which `[visible]` ticks that pauses (EXEC-TICK-4).
  *
  * Only watched traits are tracked: `TraitScopeProvider` wraps a trait's output
- * in a layout-neutral `display: contents` element only while some tick runner
- * watches that trait, so programs without `[visible]` ticks render unchanged.
+ * in a layout-neutral `display: contents` element only while the trait
+ * is watched, so programs without `[visible]` ticks render unchanged.
  */
-export type TraitPresenceState = 'absent' | 'on-screen' | 'off-screen';
+import type { TraitOutput } from '@almadar/core/kernel-wire';
 
 export interface TraitPresence {
   /** Ask for these traits' output to be tracked; returns the release. */
@@ -18,8 +16,8 @@ export interface TraitPresence {
   subscribe(listener: () => void): () => void;
   /** Track `wrapper`'s rendered boxes as `trait`'s output; returns the detach. */
   attach(trait: string, wrapper: Element): () => void;
-  /** The presence of these traits' output: on screen when any is, absent when none renders. */
-  state(traits: readonly string[]): TraitPresenceState;
+  /** Where the trait's own output is; the kernel decides what that pauses. */
+  output(trait: string): TraitOutput;
 }
 
 const NEAR_VIEWPORT = '200px';
@@ -103,16 +101,10 @@ export function createTraitPresence(): TraitPresence {
         notify();
       };
     },
-    state(traits) {
-      let rendered = false;
-      for (const t of traits) {
-        const els = outputs.get(t);
-        if (els === undefined || els.size === 0) continue;
-        rendered = true;
-        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') continue;
-        for (const el of els) if (intersecting.get(el) === true) return 'on-screen';
-      }
-      return rendered ? 'off-screen' : 'absent';
+    output(trait) {
+      const boxes = outputs.get(trait);
+      if (boxes === undefined || boxes.size === 0) return 'absent';
+      return [...boxes].some((el) => intersecting.get(el) === true) ? 'onScreen' : 'offScreen';
     },
   };
 }
@@ -123,4 +115,39 @@ let documentPresence: TraitPresence | null = null;
 export function getTraitPresence(): TraitPresence {
   documentPresence ??= createTraitPresence();
   return documentPresence;
+}
+
+/** What reports the outputs the kernel watches: each trait's own, when it changes. */
+export interface OutputReports {
+  /** Watch these traits' output, in place of the traits watched before. */
+  watch(traits: readonly string[]): void;
+  /** Whether the page paints ticks: nothing is tracked while it doesn't. */
+  report(on: boolean): void;
+}
+
+export function reportOutputs(presence: TraitPresence, send: (trait: string, output: TraitOutput) => void): OutputReports {
+  let watched: readonly string[] = [];
+  let reporting = true;
+  let stop = (): void => undefined;
+  const sent = new Map<string, TraitOutput>();
+  const start = (): void => {
+    if (!reporting || watched.length === 0) return;
+    const traits = watched;
+    const release = presence.watch(traits);
+    const changed = (): void => {
+      for (const trait of traits) {
+        const now = presence.output(trait);
+        if ((sent.get(trait) ?? 'absent') === now) continue;
+        sent.set(trait, now);
+        send(trait, now);
+      }
+    };
+    const unsubscribe = presence.subscribe(changed);
+    stop = () => { unsubscribe(); release(); stop = () => undefined; };
+    changed();
+  };
+  return {
+    watch: (traits) => { stop(); watched = traits; start(); },
+    report: (on) => { if (on === reporting) return; stop(); reporting = on; start(); },
+  };
 }

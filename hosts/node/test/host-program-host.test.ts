@@ -135,7 +135,7 @@ describe.skipIf(!hasOrb)('program host (real orb)', () => {
       }],
     });
     const fake = join(cwd, 'fake-orb.sh');
-    writeFileSync(fake, `#!/bin/sh\nif [ "$1" = stamp ]; then printf '%s' '${stampedText}' > "$4"; else echo '{"valid":true,"errors":[],"warnings":[]}'; fi\n`, { mode: 0o755 });
+    writeFileSync(fake, `#!/bin/sh\nif [ "$1" = stamp ]; then printf '%s' '${stampedText}' > "$4"; else echo '{"success":true,"valid":true,"errors":[],"warnings":[]}'; fi\n`, { mode: 0o755 });
     const out = await programEval(readValidatedProgram(stampedText), { cwd, orbBin: fake });
     expect(out).toMatchObject({ ok: true, result: { behavior: './orbitals/RawApp', traits: [{ behavior: './orbitals/RawApp', trait: 'Greet' }] } });
     expect(readFileSync(join(cwd, 'orbitals', 'RawApp.orb'), 'utf-8')).toBe(stampedText);
