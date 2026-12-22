@@ -80,6 +80,10 @@ persistSuccess?: boolean,
  */
 persistBefore?: boolean, 
 /**
+ * Set beside `persist_success`: which entity's rows the payload carries, so each recipient's `@read` judges them.
+ */
+rows?: RowTag, 
+/**
  * The row of the emitting trait's entity that made the emit, when the trait's rows are addressed by a `per`
  * listener (EXEC-STEP-1a). A listener with a `per` clause evaluates its own key; one without ignores this.
  */
@@ -438,6 +442,48 @@ export type FeedFolded = { "kind": "dispatch", orbital: string, trait?: string, 
 export type FfiGrant = { library: string, symbol: string, signature: string, };
 
 export type FiredTick = { trait: string, tick: string, };
+
+export type FormCalculationOutcomeWire = { variableName: string, value: JsonValue, };
+
+export type FormCalculationWire = { variableName: string, expression: JsonValue, triggerFields: Array<string>, };
+
+export type FormOptionWire = { value: string, label: string, scope?: string, };
+
+export type FormOutcomesWire = { hiddenFields: Array<string>, hiddenSections: Array<string>, options: { [key in string]: Array<FormOptionWire> }, 
+/**
+ * Fields whose picked value is no longer offered.
+ */
+cleared: Array<string>, calculations: Array<FormCalculationOutcomeWire>, violations: Array<FormViolationOutcomeWire>, 
+/**
+ * Keys of `conditions` that are not met, sorted.
+ */
+unmet: Array<string>, };
+
+export type FormRulesWire = { conditionalFields?: { [key in string]: JsonValue }, sections?: Array<FormSectionRuleWire>, hiddenCalculations?: Array<FormCalculationWire>, violationTriggers?: Array<FormViolationTriggerWire>, relationOptions?: { [key in string]: JsonValue }, 
+/**
+ * Plain conditions: each is met exactly when it is truthy, a literal `false` included.
+ */
+conditions?: { [key in string]: JsonValue }, };
+
+export type FormSectionRuleWire = { id: string, condition?: JsonValue, };
+
+export type FormValuesWire = { formValues?: JsonObject, globalVariables?: JsonObject, localVariables?: JsonObject, 
+/**
+ * The host's `evaluationContext.entity`.
+ */
+entity?: JsonObject, 
+/**
+ * The host's rows as handed; `relationOptions` reads them, and only what it answers must be an option.
+ */
+relationsData?: { [key in string]: Array<JsonObject> }, relationsLoading?: { [key in string]: boolean }, 
+/**
+ * The field this change wrote; absent for a paint.
+ */
+changed?: string, };
+
+export type FormViolationOutcomeWire = { fieldId: string, violation: JsonValue, };
+
+export type FormViolationTriggerWire = { condition: JsonValue, violation: JsonValue, fieldId?: string, };
 
 export type FrameDelta = { session?: string, 
 /**
@@ -1065,6 +1111,8 @@ nearest?: RowNearest, };
 
 export type RowSetRef = { entityType: string, ids: Array<string>, total: number, query: RowQuery, };
 
+export type RowTag = { "entity": string } | "batch";
+
 export type RowTotalMode = "exact" | "none";
 
 export type RowValueKind = "string" | "number" | "boolean" | "date" | "null";
@@ -1116,7 +1164,11 @@ target?: string,
 /**
  * The declared `emit.failure` event a failed effect was routed to (the kernel fired it, so the failure is handled); absent when it declares none.
  */
-routed?: string, };
+routed?: string, 
+/**
+ * `data` is a `before: true` persist's `{ data, before }`, not a row.
+ */
+persistBefore?: boolean, };
 
 export type ServerProgressWire = { "status": "done", response: EventResponse, } | { "status": "await", flight: number, requests: Array<PendingRequestWire>, } | { "status": "queued", ticket: number, };
 
@@ -1530,7 +1582,7 @@ function checkAwaitingTrait(v: JsonValue | undefined): boolean {
 }
 
 function checkBusEventSource(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["orbitalId"] === undefined || accepts((x, q) => asOrbitalId(str(x, q)), v["orbitalId"])) && (v["trait"] === undefined || typeof v["trait"] === 'string') && (v["traitId"] === undefined || accepts((x, q) => asTraitId(str(x, q)), v["traitId"])) && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["transition"] === undefined || typeof v["transition"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["fromBridge"] === undefined || typeof v["fromBridge"] === 'boolean') && (v["dispatched"] === undefined || typeof v["dispatched"] === 'boolean') && (v["originClientId"] === undefined || typeof v["originClientId"] === 'string') && (v["pendingKey"] === undefined || typeof v["pendingKey"] === 'string') && (v["persistSuccess"] === undefined || typeof v["persistSuccess"] === 'boolean') && (v["persistBefore"] === undefined || typeof v["persistBefore"] === 'boolean') && (v["instanceKey"] === undefined || typeof v["instanceKey"] === 'string'));
+  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["orbitalId"] === undefined || accepts((x, q) => asOrbitalId(str(x, q)), v["orbitalId"])) && (v["trait"] === undefined || typeof v["trait"] === 'string') && (v["traitId"] === undefined || accepts((x, q) => asTraitId(str(x, q)), v["traitId"])) && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["transition"] === undefined || typeof v["transition"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["fromBridge"] === undefined || typeof v["fromBridge"] === 'boolean') && (v["dispatched"] === undefined || typeof v["dispatched"] === 'boolean') && (v["originClientId"] === undefined || typeof v["originClientId"] === 'string') && (v["pendingKey"] === undefined || typeof v["pendingKey"] === 'string') && (v["persistSuccess"] === undefined || typeof v["persistSuccess"] === 'boolean') && (v["persistBefore"] === undefined || typeof v["persistBefore"] === 'boolean') && (v["rows"] === undefined || checkRowTag(v["rows"])) && (v["instanceKey"] === undefined || typeof v["instanceKey"] === 'string'));
 }
 
 function checkCallRoutesWire(v: JsonValue | undefined): boolean {
@@ -1723,6 +1775,22 @@ function checkFfiGrant(v: JsonValue | undefined): boolean {
 
 function checkFiredTick(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["tick"] === 'string');
+}
+
+function checkFormCalculationOutcomeWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["variableName"] === 'string' && accepts((x, q) => any(x, q), v["value"]));
+}
+
+function checkFormOptionWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["value"] === 'string' && typeof v["label"] === 'string' && (v["scope"] === undefined || typeof v["scope"] === 'string'));
+}
+
+function checkFormOutcomesWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && (Array.isArray(v["hiddenFields"]) && v["hiddenFields"].every((e) => typeof e === 'string')) && (Array.isArray(v["hiddenSections"]) && v["hiddenSections"].every((e) => typeof e === 'string')) && (isRecord(v["options"]) && Object.values(v["options"]).every((e) => (Array.isArray(e) && e.every((e) => checkFormOptionWire(e))))) && (Array.isArray(v["cleared"]) && v["cleared"].every((e) => typeof e === 'string')) && (Array.isArray(v["calculations"]) && v["calculations"].every((e) => checkFormCalculationOutcomeWire(e))) && (Array.isArray(v["violations"]) && v["violations"].every((e) => checkFormViolationOutcomeWire(e))) && (Array.isArray(v["unmet"]) && v["unmet"].every((e) => typeof e === 'string')));
+}
+
+function checkFormViolationOutcomeWire(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["fieldId"] === 'string' && accepts((x, q) => any(x, q), v["violation"]));
 }
 
 function checkFrameDelta(v: JsonValue | undefined): boolean {
@@ -2201,6 +2269,10 @@ function checkRowSetRef(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["entityType"] === 'string' && (Array.isArray(v["ids"]) && v["ids"].every((e) => typeof e === 'string')) && typeof v["total"] === 'number' && checkRowQuery(v["query"]));
 }
 
+function checkRowTag(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && typeof v["entity"] === 'string') || v === "batch");
+}
+
 function checkRowTotalMode(v: JsonValue | undefined): boolean {
   return (v === "exact" || v === "none");
 }
@@ -2258,7 +2330,7 @@ function checkServerEffectKind(v: JsonValue | undefined): boolean {
 }
 
 function checkServerEffectResult(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && checkServerEffectKind(v["effect"]) && (v["action"] === undefined || typeof v["action"] === 'string') && (v["entityType"] === undefined || typeof v["entityType"] === 'string') && (v["name"] === undefined || accepts((x, q) => namespacedEffectName(x, q), v["name"])) && (v["data"] === undefined || (accepts((x, q) => entityRow(x, q), v["data"]) || accepts((x, q) => serverBatchSummary(x, q), v["data"]) || accepts((x, q) => any(x, q), v["data"]))) && typeof v["success"] === 'boolean' && (v["denied"] === undefined || v["denied"] === true) && (v["error"] === undefined || typeof v["error"] === 'string') && (v["code"] === undefined || checkServerEffectCode(v["code"])) && (v["target"] === undefined || typeof v["target"] === 'string') && (v["routed"] === undefined || typeof v["routed"] === 'string'));
+  return (isRecord(v) && checkServerEffectKind(v["effect"]) && (v["action"] === undefined || typeof v["action"] === 'string') && (v["entityType"] === undefined || typeof v["entityType"] === 'string') && (v["name"] === undefined || accepts((x, q) => namespacedEffectName(x, q), v["name"])) && (v["data"] === undefined || (accepts((x, q) => entityRow(x, q), v["data"]) || accepts((x, q) => serverBatchSummary(x, q), v["data"]) || accepts((x, q) => any(x, q), v["data"]))) && typeof v["success"] === 'boolean' && (v["denied"] === undefined || v["denied"] === true) && (v["error"] === undefined || typeof v["error"] === 'string') && (v["code"] === undefined || checkServerEffectCode(v["code"])) && (v["target"] === undefined || typeof v["target"] === 'string') && (v["routed"] === undefined || typeof v["routed"] === 'string') && (v["persistBefore"] === undefined || typeof v["persistBefore"] === 'boolean'));
 }
 
 function checkServerProgressWire(v: JsonValue | undefined): boolean {
@@ -2510,7 +2582,7 @@ function buildAwaitingTrait(v: JsonValue | undefined, p: string): AwaitingTrait 
 }
 
 function buildBusEventSource(v: JsonValue | undefined, p: string): BusEventSource {
-  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["orbitalId"] === undefined || r0["orbitalId"] === null ? {} : { "orbitalId": asOrbitalId(str(r0["orbitalId"], p + '.orbitalId')) }), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), ...(r0["traitId"] === undefined || r0["traitId"] === null ? {} : { "traitId": asTraitId(str(r0["traitId"], p + '.traitId')) }), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["transition"] === undefined || r0["transition"] === null ? {} : { "transition": str(r0["transition"], p + '.transition') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["fromBridge"] === undefined || r0["fromBridge"] === null ? {} : { "fromBridge": bool(r0["fromBridge"], p + '.fromBridge') }), ...(r0["dispatched"] === undefined || r0["dispatched"] === null ? {} : { "dispatched": bool(r0["dispatched"], p + '.dispatched') }), ...(r0["originClientId"] === undefined || r0["originClientId"] === null ? {} : { "originClientId": str(r0["originClientId"], p + '.originClientId') }), ...(r0["pendingKey"] === undefined || r0["pendingKey"] === null ? {} : { "pendingKey": str(r0["pendingKey"], p + '.pendingKey') }), ...(r0["persistSuccess"] === undefined || r0["persistSuccess"] === null ? {} : { "persistSuccess": bool(r0["persistSuccess"], p + '.persistSuccess') }), ...(r0["persistBefore"] === undefined || r0["persistBefore"] === null ? {} : { "persistBefore": bool(r0["persistBefore"], p + '.persistBefore') }), ...(r0["instanceKey"] === undefined || r0["instanceKey"] === null ? {} : { "instanceKey": str(r0["instanceKey"], p + '.instanceKey') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["orbitalId"] === undefined || r0["orbitalId"] === null ? {} : { "orbitalId": asOrbitalId(str(r0["orbitalId"], p + '.orbitalId')) }), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), ...(r0["traitId"] === undefined || r0["traitId"] === null ? {} : { "traitId": asTraitId(str(r0["traitId"], p + '.traitId')) }), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["transition"] === undefined || r0["transition"] === null ? {} : { "transition": str(r0["transition"], p + '.transition') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["fromBridge"] === undefined || r0["fromBridge"] === null ? {} : { "fromBridge": bool(r0["fromBridge"], p + '.fromBridge') }), ...(r0["dispatched"] === undefined || r0["dispatched"] === null ? {} : { "dispatched": bool(r0["dispatched"], p + '.dispatched') }), ...(r0["originClientId"] === undefined || r0["originClientId"] === null ? {} : { "originClientId": str(r0["originClientId"], p + '.originClientId') }), ...(r0["pendingKey"] === undefined || r0["pendingKey"] === null ? {} : { "pendingKey": str(r0["pendingKey"], p + '.pendingKey') }), ...(r0["persistSuccess"] === undefined || r0["persistSuccess"] === null ? {} : { "persistSuccess": bool(r0["persistSuccess"], p + '.persistSuccess') }), ...(r0["persistBefore"] === undefined || r0["persistBefore"] === null ? {} : { "persistBefore": bool(r0["persistBefore"], p + '.persistBefore') }), ...(r0["rows"] === undefined || r0["rows"] === null ? {} : { "rows": buildRowTag(r0["rows"], p + '.rows') }), ...(r0["instanceKey"] === undefined || r0["instanceKey"] === null ? {} : { "instanceKey": str(r0["instanceKey"], p + '.instanceKey') }) }));
 }
 
 function buildCallRoutesWire(v: JsonValue | undefined, p: string): CallRoutesWire {
@@ -2703,6 +2775,22 @@ function buildFfiGrant(v: JsonValue | undefined, p: string): FfiGrant {
 
 function buildFiredTick(v: JsonValue | undefined, p: string): FiredTick {
   return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "tick": str(r0["tick"], p + '.tick') }));
+}
+
+function buildFormCalculationOutcomeWire(v: JsonValue | undefined, p: string): FormCalculationOutcomeWire {
+  return obj(v, p, null, (r0) => ({ "variableName": str(r0["variableName"], p + '.variableName'), "value": any(r0["value"], p + '.value') }));
+}
+
+function buildFormOptionWire(v: JsonValue | undefined, p: string): FormOptionWire {
+  return obj(v, p, null, (r0) => ({ "value": str(r0["value"], p + '.value'), "label": str(r0["label"], p + '.label'), ...(r0["scope"] === undefined || r0["scope"] === null ? {} : { "scope": str(r0["scope"], p + '.scope') }) }));
+}
+
+function buildFormOutcomesWire(v: JsonValue | undefined, p: string): FormOutcomesWire {
+  return obj(v, p, null, (r0) => ({ "hiddenFields": list(r0["hiddenFields"], p + '.hiddenFields', (e1, q1) => str(e1, q1)), "hiddenSections": list(r0["hiddenSections"], p + '.hiddenSections', (e1, q1) => str(e1, q1)), "options": dict(r0["options"], p + '.options', (e1, q1) => list(e1, q1, (e2, q2) => buildFormOptionWire(e2, q2))), "cleared": list(r0["cleared"], p + '.cleared', (e1, q1) => str(e1, q1)), "calculations": list(r0["calculations"], p + '.calculations', (e1, q1) => buildFormCalculationOutcomeWire(e1, q1)), "violations": list(r0["violations"], p + '.violations', (e1, q1) => buildFormViolationOutcomeWire(e1, q1)), "unmet": list(r0["unmet"], p + '.unmet', (e1, q1) => str(e1, q1)) }));
+}
+
+function buildFormViolationOutcomeWire(v: JsonValue | undefined, p: string): FormViolationOutcomeWire {
+  return obj(v, p, null, (r0) => ({ "fieldId": str(r0["fieldId"], p + '.fieldId'), "violation": any(r0["violation"], p + '.violation') }));
 }
 
 function buildFrameDelta(v: JsonValue | undefined, p: string): FrameDelta {
@@ -3181,6 +3269,10 @@ function buildRowSetRef(v: JsonValue | undefined, p: string): RowSetRef {
   return obj(v, p, null, (r0) => ({ "entityType": str(r0["entityType"], p + '.entityType'), "ids": list(r0["ids"], p + '.ids', (e1, q1) => str(e1, q1)), "total": int(r0["total"], p + '.total', 0, Number.MAX_SAFE_INTEGER, "usize"), "query": buildRowQuery(r0["query"], p + '.query') }));
 }
 
+function buildRowTag(v: JsonValue | undefined, p: string): RowTag {
+  return ((isRecord(v) && typeof v["entity"] === 'string') ? obj(v, p, null, (r0) => ({ "entity": str(r0["entity"], p + '.entity') })) : v === "batch" ? lit(v, p, "batch") : fail(miss(p, "an object | \"batch\"")));
+}
+
 function buildRowTotalMode(v: JsonValue | undefined, p: string): RowTotalMode {
   return oneOf(v, p, ["exact", "none"]);
 }
@@ -3238,7 +3330,7 @@ function buildServerEffectKind(v: JsonValue | undefined, p: string): ServerEffec
 }
 
 function buildServerEffectResult(v: JsonValue | undefined, p: string): ServerEffectResult {
-  return obj(v, p, null, (r0) => ({ "effect": buildServerEffectKind(r0["effect"], p + '.effect'), ...(r0["action"] === undefined || r0["action"] === null ? {} : { "action": str(r0["action"], p + '.action') }), ...(r0["entityType"] === undefined || r0["entityType"] === null ? {} : { "entityType": str(r0["entityType"], p + '.entityType') }), ...(r0["name"] === undefined || r0["name"] === null ? {} : { "name": namespacedEffectName(r0["name"], p + '.name') }), ...(r0["data"] === undefined || r0["data"] === null ? {} : { "data": (accepts((x, q) => entityRow(x, q), r0["data"]) ? entityRow(r0["data"], p + '.data') : accepts((x, q) => serverBatchSummary(x, q), r0["data"]) ? serverBatchSummary(r0["data"], p + '.data') : accepts((x, q) => any(x, q), r0["data"]) ? any(r0["data"], p + '.data') : fail(miss(p + '.data', "EntityRow | ServerBatchSummary | EventPayloadValue"))) }), "success": bool(r0["success"], p + '.success'), ...(r0["denied"] === undefined || r0["denied"] === null ? {} : { "denied": lit(r0["denied"], p + '.denied', true) }), ...(r0["error"] === undefined || r0["error"] === null ? {} : { "error": str(r0["error"], p + '.error') }), ...(r0["code"] === undefined || r0["code"] === null ? {} : { "code": buildServerEffectCode(r0["code"], p + '.code') }), ...(r0["target"] === undefined || r0["target"] === null ? {} : { "target": str(r0["target"], p + '.target') }), ...(r0["routed"] === undefined || r0["routed"] === null ? {} : { "routed": str(r0["routed"], p + '.routed') }) }));
+  return obj(v, p, null, (r0) => ({ "effect": buildServerEffectKind(r0["effect"], p + '.effect'), ...(r0["action"] === undefined || r0["action"] === null ? {} : { "action": str(r0["action"], p + '.action') }), ...(r0["entityType"] === undefined || r0["entityType"] === null ? {} : { "entityType": str(r0["entityType"], p + '.entityType') }), ...(r0["name"] === undefined || r0["name"] === null ? {} : { "name": namespacedEffectName(r0["name"], p + '.name') }), ...(r0["data"] === undefined || r0["data"] === null ? {} : { "data": (accepts((x, q) => entityRow(x, q), r0["data"]) ? entityRow(r0["data"], p + '.data') : accepts((x, q) => serverBatchSummary(x, q), r0["data"]) ? serverBatchSummary(r0["data"], p + '.data') : accepts((x, q) => any(x, q), r0["data"]) ? any(r0["data"], p + '.data') : fail(miss(p + '.data', "EntityRow | ServerBatchSummary | EventPayloadValue"))) }), "success": bool(r0["success"], p + '.success'), ...(r0["denied"] === undefined || r0["denied"] === null ? {} : { "denied": lit(r0["denied"], p + '.denied', true) }), ...(r0["error"] === undefined || r0["error"] === null ? {} : { "error": str(r0["error"], p + '.error') }), ...(r0["code"] === undefined || r0["code"] === null ? {} : { "code": buildServerEffectCode(r0["code"], p + '.code') }), ...(r0["target"] === undefined || r0["target"] === null ? {} : { "target": str(r0["target"], p + '.target') }), ...(r0["routed"] === undefined || r0["routed"] === null ? {} : { "routed": str(r0["routed"], p + '.routed') }), ...(r0["persistBefore"] === undefined || r0["persistBefore"] === null ? {} : { "persistBefore": bool(r0["persistBefore"], p + '.persistBefore') }) }));
 }
 
 function buildServerProgressWire(v: JsonValue | undefined, p: string): ServerProgressWire {
@@ -3573,6 +3665,16 @@ export function isFiredTick(value: JsonValue): value is JsonValue & FiredTick {
 /** The `FiredTick` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeFiredTick(value: JsonValue): FiredTick {
   return buildFiredTick(value, 'FiredTick');
+}
+
+/** The check of a kernel `FormOutcomesWire` at the host boundary: every field, and every wire type nested in it. */
+export function isFormOutcomesWire(value: JsonValue): value is JsonValue & FormOutcomesWire {
+  return checkFormOutcomesWire(value);
+}
+
+/** The `FormOutcomesWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeFormOutcomesWire(value: JsonValue): FormOutcomesWire {
+  return buildFormOutcomesWire(value, 'FormOutcomesWire');
 }
 
 /** The check of a kernel `FrameDelta` at the host boundary: every field, and every wire type nested in it. */
