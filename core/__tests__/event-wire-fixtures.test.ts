@@ -75,6 +75,7 @@ describe('every fixture file parses and validates', () => {
     expect(response?.transitioned).toBe(false);
     expect(response?.emittedEvents).toEqual([]);
     expect(response?.guardFailed).toBe('NoteCatalog.CREATE_DRAFT');
+    expect(response?.rejections).toEqual([{ code: 'guard-rejected', trait: 'NoteCatalog', from: 'browsing', event: 'CREATE_DRAFT' }]);
   });
 
   it('cascade-emitted-events carries two emittedEvents, each with a source', () => {

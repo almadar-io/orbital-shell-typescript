@@ -1,13 +1,14 @@
 /**
  * The browser's kv side of what the kernel keeps between visits (EXEC-IDENTITY-4, G-CROSS-941): the last identity frame
  * and the session's bound locale. The kernel decides what to keep and when (`ClientOut.keepIdentity` / `keepLocale`) and
- * takes the kept values at start (`ClientIn.kept`); this module only reads and writes them. A kv failure is a miss and
- * never blocks the boot.
+ * takes the kept values at start (`ClientIn.kept`); this module only reads and writes them. A failed read or a stored value
+ * of the wrong type throws (the client hands the kernel `unread`); only an absent key reads as nothing kept.
  */
 import { isJsonObject } from '@almadar/core';
+import { decodeSessionViewerWire } from '@almadar/core/kernel-wire';
 import type { FrameIdentity } from '@almadar/core/kernel-wire';
 import type { KvHostPort } from '@almadar/shell-browser/kv';
-import { normalizeUserContext, RawUserClaimsSchema, type JsonValue, type UserContext } from '@almadar/core';
+import { normalizeUserContext, RawUserClaimsSchema, type UserContext } from '@almadar/core';
 
 const STORE = 'identity';
 const KEY = 'last';
@@ -15,10 +16,13 @@ const LOCALE_KEY = 'locale';
 
 async function keptText(port: KvHostPort, key: string): Promise<string | undefined> {
   const read = await port.answer('kv/get', [STORE, key]);
-  if (!('ok' in read)) return undefined;
+  if (!('ok' in read)) throw new Error(`kv: ${key} could not be read`);
   const kept = read.ok;
-  if (kept === null || typeof kept !== 'object' || Array.isArray(kept) || kept.found !== true || typeof kept.value !== 'string') return undefined;
-  return kept.value;
+  if (kept !== null && typeof kept === 'object' && !Array.isArray(kept)) {
+    if (kept.found === false) return undefined;
+    if (kept.found === true && typeof kept.value === 'string') return kept.value;
+  }
+  throw new Error(`kv: ${key} holds no readable text`);
 }
 
 function identityOf(text: string): FrameIdentity {
@@ -48,23 +52,29 @@ export function keepLocale(port: KvHostPort, locale: string | undefined): Promis
   return written.then(() => undefined);
 }
 
-/** The `@user` a signed-in identity frame (`FrameIdentity` JSON) holds; `undefined` when signed out, absent or id-less. */
-export function viewerOfIdentity(identityJson: string | undefined): UserContext | undefined {
-  if (identityJson === undefined) return undefined;
-  const frame: { user?: JsonValue | null } = JSON.parse(identityJson);
-  const claims = RawUserClaimsSchema.safeParse(frame.user);
-  return claims.success ? normalizeUserContext(claims.data) : undefined;
+/** The kernel's viewer: its `@user`, and whether the kernel holds a subject bound to the session. */
+export interface SessionViewer {
+  user: UserContext;
+  signedIn: boolean;
 }
 
-/** A reader of the kernel's viewer that answers the same object while the identity text is unchanged (a React store snapshot). */
-export function viewerReader(identity: () => string | undefined): () => UserContext | undefined {
+/** The kernel's `SessionViewerWire` (JSON text); a text that holds no user throws. */
+function viewerOfText(viewerJson: string): SessionViewer {
+  const { user, signedIn } = decodeSessionViewerWire(JSON.parse(viewerJson));
+  const viewer = normalizeUserContext(RawUserClaimsSchema.parse(user));
+  if (viewer === undefined) throw new Error('the kernel viewer holds no id');
+  return { user: viewer, signedIn };
+}
+
+/** A reader of the kernel's viewer (no text while identity is pending) that answers the same object while the text is unchanged (a React store snapshot). */
+export function viewerReader(viewerJson: () => string | undefined): () => SessionViewer | undefined {
   let text: string | undefined;
-  let viewer: UserContext | undefined;
+  let viewer: SessionViewer | undefined;
   return () => {
-    const now = identity();
+    const now = viewerJson();
     if (now !== text) {
+      viewer = now === undefined ? undefined : viewerOfText(now);
       text = now;
-      viewer = viewerOfIdentity(now);
     }
     return viewer;
   };

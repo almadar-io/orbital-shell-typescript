@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
 import type { EventResponse } from '@almadar/core';
+import type { ClientIn, HostCredential, TraitSurface } from '@almadar/core/kernel-wire';
+import { getTraitPresence } from '../../core';
+import { usePortNavigation } from '../../hooks/usePortNavigation';
 import { createMemoryCircuitStore } from '../../index';
 import { createKernelClient } from '../kernel-client';
 import type { TransitionObserver } from '../../index';
@@ -40,6 +44,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
     sessionTheme: () => undefined,
     sessionLocale: () => undefined,
     sessionIdentity: () => undefined,
+    sessionViewer: () => '{"user":{"id":"anonymous"},"signedIn":false}',
     dispatchMode: () => '"hybridClientOnly"',
     traitConfig: () => '{}',
     registeredSchema: () => '{}',
@@ -147,5 +152,145 @@ describe('declaring transition observation at boot', () => {
     await client(watching).dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
     await client().dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
     expect(setObservesTransitions.mock.calls.map(([on]) => on)).toEqual([false, true]);
+  });
+});
+
+describe('the one outcome of several answered legs', () => {
+  const answer = (trait: string, state: string): EventResponse => ({
+    success: true,
+    transitioned: true,
+    states: { [trait]: state },
+    emittedEvents: [],
+  });
+  const dispatched = async (responses: EventResponse[]) => {
+    const [first, ...rest] = responses;
+    const client = createKernelClient({
+      instance: Promise.resolve(fakeKernel([
+        { kind: 'local', input: 1, responses: [first], awaiting: [] },
+        { kind: 'done', input: 1, responses: rest, rejections: [] },
+      ])),
+      store: createMemoryCircuitStore([]),
+      traitIndex: NO_CIRCUIT,
+      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      clientId: 'test',
+    });
+    return (await client.dispatch({ event: 'SAVE', targetTrait: 'Cart' }, { onLocal: () => undefined, onServer: () => undefined })).response;
+  };
+
+  it('keeps the rejections and states of every leg', async () => {
+    const response = await dispatched([
+      { ...answer('Cart', 'idle'), rejections: [{ code: 'cascade-capped', trait: 'Cart', event: 'ADD' }] },
+      { ...answer('Cart', 'saved'), rejections: [{ code: 'cascade-capped', trait: 'Stock', event: 'TAKE' }] },
+      answer('Stock', 'held'),
+    ]);
+    expect(response.rejections?.map((r) => r.trait)).toEqual(['Cart', 'Stock']);
+    expect(response.states).toEqual({ Cart: 'saved', Stock: 'held' });
+  });
+
+  it('control: a single answered leg is handed as it came', async () => {
+    expect(await dispatched([answer('Cart', 'idle')])).toEqual(answer('Cart', 'idle'));
+  });
+});
+
+const quietOptions = (instance: KernelInstance) => ({
+  instance: Promise.resolve(instance),
+  store: createMemoryCircuitStore([]),
+  traitIndex: NO_CIRCUIT,
+  registered: Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
+  clientId: 'test',
+});
+
+describe('the credential a host posts', () => {
+  const posted = (first: { credential: HostCredential; viewerId?: string }, next: { credential: HostCredential; viewerId?: string }) => {
+    const client = createKernelClient(quietOptions(fakeKernel([])));
+    const messages: ClientIn[] = [];
+    const hook = renderHook(
+      (props: { credential: HostCredential; viewerId?: string }) => usePortNavigation({ program: null, ...props, onViewerChanged: () => undefined }),
+      { initialProps: first },
+    );
+    act(() => hook.result.current.onClient({ ...client, open: (message) => { messages.push(message); return client.open(message); } }));
+    hook.rerender(next);
+    hook.unmount();
+    return messages.filter((message) => message.kind === 'credential');
+  };
+
+  it('a held user change posts the new raw subject and no sign-out', () => {
+    expect(posted({ credential: 'held', viewerId: 'u1' }, { credential: 'held', viewerId: 'u2' })).toEqual([
+      { kind: 'credential', credential: 'held', subject: 'u1' },
+      { kind: 'credential', credential: 'held', subject: 'u2' },
+    ]);
+  });
+
+  it('control: a credential that is not held names no subject', () => {
+    expect(posted({ credential: 'restoring', viewerId: 'u1' }, { credential: 'absent', viewerId: 'u1' })).toEqual([
+      { kind: 'credential', credential: 'restoring' },
+      { kind: 'credential', credential: 'absent' },
+    ]);
+  });
+});
+
+describe('the presence a host reports', () => {
+  const surface = (name: string, whileVisible: boolean): TraitSurface => ({
+    name,
+    orbital: 'Lab',
+    shared: true,
+    browser: false,
+    frameKey: '$shared::Board',
+    ticks: [{ name: 'tick', whileVisible, runsInBackground: false }],
+    states: ['idle'],
+    initial: 'idle',
+    events: [],
+    emits: [],
+    listens: [],
+    transitions: [],
+    paintsGuestViews: false,
+  });
+  const reported = async (whileVisible: boolean) => {
+    const messages: ClientIn[] = [];
+    const kernel: KernelInstance = { ...fakeKernel([]), post: (text) => { const message: ClientIn = JSON.parse(text); messages.push(message); return 1; } };
+    const client = createKernelClient({
+      ...quietOptions(kernel),
+      traitIndex: { byName: new Map([['View', surface('View', false)], ['Art', surface('Art', whileVisible)]]) },
+    });
+    const stop = client.startFrames(() => undefined);
+    await new Promise((done) => setTimeout(done, 0));
+    const box = document.createElement('div');
+    const wrapper = document.createElement('div');
+    wrapper.appendChild(box);
+    document.body.appendChild(wrapper);
+    const detach = getTraitPresence().attach('View', wrapper);
+    detach();
+    stop();
+    wrapper.remove();
+    return messages.filter((message) => message.kind === 'onScreen');
+  };
+
+  it('each trait reports its own fact once per change, with no onScreen while nothing of it is painted', async () => {
+    expect(await reported(true)).toEqual([
+      { kind: 'onScreen', trait: 'View' },
+      { kind: 'onScreen', trait: 'Art' },
+      { kind: 'onScreen', trait: 'View', onScreen: false },
+      { kind: 'onScreen', trait: 'View' },
+    ]);
+  });
+
+  it('control: a program with no [visible] tick reports no presence', async () => {
+    expect(await reported(false)).toEqual([]);
+  });
+});
+
+describe('the trait config a host reads', () => {
+  const config = async (answer: string) => {
+    const client = createKernelClient(quietOptions({ ...fakeKernel([{ kind: 'done', input: 1, responses: [], rejections: [] }]), traitConfig: () => answer }));
+    await client.dispatch({ event: 'GO', targetTrait: 'T' });
+    return () => client.traitConfig('T');
+  };
+
+  it('a config that is not the knob map is refused', async () => {
+    expect(await config('[1]')).toThrow('kernel wire');
+  });
+
+  it('control: the knob map is read', async () => {
+    expect((await config('{"hint":null,"rows":3}'))()).toEqual({ hint: null, rows: 3 });
   });
 });

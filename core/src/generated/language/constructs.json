@@ -150,7 +150,7 @@
       },
       {
         "name": "Inline",
-        "type": "Box<InlineTheme>",
+        "type": "InlineTheme",
         "doc": ""
       }
     ]

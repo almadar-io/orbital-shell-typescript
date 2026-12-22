@@ -12,9 +12,20 @@ type JsonObject = { [key: string]: JsonValue };
 
 export const HELD_MARKER = '$held';
 
-/** A scene's drawables a kernel of this page's wasm module kept (`{ "$kept": n }`, EXEC-DIST-16): the scene canvas of the same module reads them by `n` (`setSceneKept`), so they never cross as text. */
+export const KEPT_MARKER = '$kept';
+
+/** Keys the kernel on a kept marker: a symbol key, so it is never written as JSON. */
+export const KEPT_KERNEL: unique symbol = Symbol('almadar.kept-kernel');
+
+/** The wasm `Kernel` that holds a kept list, as `SceneCanvas.setSceneKept` takes it. */
+export interface KeptKernel {
+  keepScenes(keepJson: string): void;
+}
+
+/** A scene's drawables a kernel of this page's wasm module kept (`{ "$kept": n }`, EXEC-DIST-16): the scene canvas of the same module reads them from that kernel by `n` (`setSceneKept`), so they never cross as text. */
 export interface KeptDrawables {
   readonly $kept: number;
+  readonly [KEPT_KERNEL]: KeptKernel;
 }
 
 /** The shortest string a writer hands over by reference (core's `HELD_TEXT_MIN`, in bytes; here in UTF-16 units). */
@@ -33,6 +44,8 @@ function freezeDeep(value: JsonValue): void {
 export class HeldValues {
   private readonly values = new Map<number, JsonValue>();
 
+  constructor(private readonly kernel?: KeptKernel) {}
+
   /** How many values this host holds for its kernel. */
   get size(): number {
     return this.values.size;
@@ -41,7 +54,7 @@ export class HeldValues {
   /** One kernel answer: its JSON with every held leaf replaced by the value it names. */
   read<T>(text: string): T {
     const parsed = JSON.parse(text);
-    if (text.includes(`"${HELD_MARKER}"`)) this.resolveWithin(parsed);
+    if (text.includes(`"${HELD_MARKER}"`) || text.includes(`"${KEPT_MARKER}"`)) this.resolveWithin(parsed);
     return parsed;
   }
 
@@ -63,6 +76,10 @@ export class HeldValues {
     if (!isObject(node)) {
       this.resolveWithin(node);
       return node;
+    }
+    if (typeof node[KEPT_MARKER] === 'number' && Object.keys(node).length === 1) {
+      if (this.kernel === undefined) throw new Error('kernel wire: kept drawables read by a table with no kernel');
+      return Object.assign(node, { [KEPT_KERNEL]: this.kernel });
     }
     const id = node[HELD_MARKER];
     if (typeof id !== 'number') {

@@ -85,7 +85,7 @@ function KernelApp({ programPath, server, signUp }: { programPath: string; serve
               if (path) navigate(path, { replace: true });
               setEpoch((current) => current + 1);
             }}
-            onSignIn={(_returnTo, path) => navigate(path ?? '/login')}
+            onSignIn={(_returnTo, path) => navigate(path)}
             onSignOut={() => void signOut()}
             onSignInAsk={signInAsk}
           />

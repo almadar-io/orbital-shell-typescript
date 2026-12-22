@@ -24,4 +24,22 @@ describe('followHref', () => {
     expect(goTo).toHaveBeenCalledWith('/pricing');
     expect(assign).not.toHaveBeenCalled();
   });
+
+  it('hands an absolute URL to the nav stack: the kernel says whether it leaves the app', () => {
+    const assign = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign });
+    const goTo = vi.fn();
+    const api: NavStackApi = { entries: [], canGoBack: false, back: vi.fn(), goTo, setCurrentLabel: vi.fn(), registerNavItems: vi.fn() };
+    followHref('https://example.com/x', api);
+    expect(goTo).toHaveBeenCalledWith('https://example.com/x');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('control: an absolute URL with no nav stack is loaded by the browser', () => {
+    const assign = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign });
+    const { result } = renderHook(() => useNavStack());
+    followHref('https://example.com/x', result.current);
+    expect(assign).toHaveBeenCalledWith('https://example.com/x');
+  });
 });

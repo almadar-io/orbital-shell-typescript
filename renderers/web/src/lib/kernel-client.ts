@@ -7,9 +7,9 @@
  *
  * @packageDocumentation
  */
-import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection, type UserContext } from '@almadar/core';
+import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
 import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, LazyAnswer, LegAnswer, MountedSeed, PageCircuit, TrailEntry, TraitSurface, Crumb, NavItem } from '@almadar/core/kernel-wire';
-import { decodeClientOut, decodeDispatchMode, decodeFrameDelta, decodeMountSeed, decodePageCircuit, decodeTraitSurface } from '@almadar/core/kernel-wire';
+import { decodeClientOut, decodeDispatchMode, decodeFrameDelta, decodeMountSeed, decodePageCircuit, decodeTraitConfigWire, decodeTraitSurface } from '@almadar/core/kernel-wire';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import {
   paintResponse,
@@ -25,7 +25,7 @@ import { pagePresence, TransportStatusError, type PushPresence } from '@almadar/
 import { createLogger } from '@almadar/logger';
 import { pageClock, type KernelClock } from './kernel-frames';
 import { perfTime } from '../runtime/ui/perf';
-import { getTraitPresence, presenceGroup } from '../core';
+import { getTraitPresence, type TraitPresenceState } from '../core';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { KernelInstance } from './kernel-wire';
 import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
@@ -33,7 +33,7 @@ import { decodeHeldCompletion } from '@almadar/shell-runtime/kernel/decode';
 import { blobs } from '@almadar/shell-runtime/kernel/blobs';
 import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 import { createKvWebPort } from '@almadar/shell-browser/kv';
-import { keepIdentity, keepLocale, readKept, viewerReader } from './identity-cache';
+import { keepIdentity, keepLocale, readKept, viewerReader, type SessionViewer } from './identity-cache';
 import { kvHostAction, registerHostKv, type TraceStreamOptions } from './host-actions';
 import { PortDriver, trapGuarded, type InputOut, type InputSink, type PortHost } from './kernel-port';
 
@@ -103,8 +103,8 @@ export interface KernelClient extends ClientKernel {
   sessionTheme(): string | undefined;
   /** The locale bound to this session with `locale/set`; `undefined` when none is, or until the WebAssembly is loaded. */
   sessionLocale(): string | undefined;
-  /** The signed-in viewer the kernel mirrors from the server's identity frames (EXEC-IDENTITY-4), as `@user`; the same object while unchanged. */
-  sessionViewer(): UserContext | undefined;
+  /** The viewer the kernel mirrors from the server's identity frames (EXEC-IDENTITY-4): its `@user` and the kernel's signed-in fact; the same object while unchanged. */
+  sessionViewer(): SessionViewer | undefined;
   /** The config the kernel binds as `@config` for a trait (render markers resolve against it); `undefined` until the WebAssembly is loaded. */
   traitConfig(traitName: string): TraitConfig | undefined;
   /** One trait's whole surface, its transitions' guards included (the program surface leaves them out); `undefined` until the WebAssembly is loaded. */
@@ -141,6 +141,8 @@ export type PageOut = Extract<ClientOut, { kind: 'page' }>;
 export interface Opened {
   /** The page shown last, once its mount begins or the navigation ends; undefined when it opened none. */
   readonly page: Promise<PageOut | undefined>;
+  /** The outside address the navigation's `done` named, for the host to open. */
+  readonly external: Promise<string | undefined>;
   /** Hand the rest of the navigation to `sink`: what came already at once, then each out as it lands. */
   attach(sink: InputSink): void;
   /** No page will paint this navigation: frames stop waiting behind it. */
@@ -168,6 +170,8 @@ function openedRecorder(): OpenedRecorder {
   let settle: (page: PageOut | undefined) => void = () => undefined;
   let settled = false;
   const page = new Promise<PageOut | undefined>((resolve) => { settle = resolve; });
+  let settleExternal: (address: string | undefined) => void = () => undefined;
+  const external = new Promise<string | undefined>((resolve) => { settleExternal = resolve; });
   const sink: InputSink = (out) => {
     if (out.kind === 'page') {
       shown = out;
@@ -175,6 +179,7 @@ function openedRecorder(): OpenedRecorder {
       return;
     }
     log.debug('opened:out', { kind: out.kind, input: out.input, attached: live !== undefined, held: held.length });
+    if (out.kind === 'done') settleExternal(out.external);
     if (!settled && (out.kind === 'mounted' || out.kind === 'done' || out.kind === 'failed')) {
       settled = true;
       settle(shown);
@@ -199,6 +204,7 @@ function openedRecorder(): OpenedRecorder {
     onAttach: undefined,
     opened: {
       page,
+      external,
       attach: (next) => {
         log.debug('opened:attach', { held: held.length });
         recorder.onAttach?.();
@@ -263,7 +269,7 @@ const heldByKernel = new WeakMap<KernelInstance, HeldValues>();
 function heldOf(k: KernelInstance): HeldValues {
   let held = heldByKernel.get(k);
   if (held === undefined) {
-    held = new HeldValues();
+    held = new HeldValues(k);
     heldByKernel.set(k, held);
   }
   return held;
@@ -301,6 +307,8 @@ function merged(responses: readonly EventResponse[]): EventResponse {
       emittedEvents: [...out.emittedEvents, ...next.emittedEvents],
       clientEffectsByTrait: [...(out.clientEffectsByTrait ?? []), ...(next.clientEffectsByTrait ?? [])],
       effectResults: [...(out.effectResults ?? []), ...(next.effectResults ?? [])],
+      rejections: [...(out.rejections ?? []), ...(next.rejections ?? [])],
+      states: { ...out.states, ...next.states },
     };
   }
   return out;
@@ -337,7 +345,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   const { traitIndex, transport } = opts;
   const clock = opts.clock ?? pageClock;
   let loaded: KernelInstance | undefined;
-  const sessionViewer = viewerReader(() => loaded?.sessionIdentity());
+  // No identity yet is pending; past that the kernel's `@user` is the viewer, and a failure to read it throws.
+  const sessionViewer = viewerReader(() => (loaded?.sessionIdentity() === undefined ? undefined : loaded.sessionViewer()));
   const configs = new Map<string, TraitConfig>();
   const traceStreams = new Set<{ traits: ReadonlySet<string>; onItem: (item: JsonObject) => void; options: TraceStreamOptions }>();
   const costed = (): boolean => [...traceStreams].some((stream) => stream.options.cost);
@@ -371,10 +380,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     }
   };
 
-  // A `[visible]` tick's trait with the traits whose output it follows.
-  const visibleGroups: Array<[string, string[]]> = [...traitIndex.byName]
-    .filter(([, entry]) => entry.ticks.some((tick) => tick.whileVisible))
-    .map(([name]) => [name, presenceGroup(traitIndex, name)]);
+  // A `[visible]` tick may follow another trait's output (LOLO §11), which the kernel groups: every trait reports its own.
+  const presenceTraits = [...traitIndex.byName.values()].some((entry) => entry.ticks.some((tick) => tick.whileVisible)) ? [...traitIndex.byName.keys()] : [];
 
   const kvPorts = opts.kvStore === undefined ? undefined : {
     page: createKvWebPort({ app: opts.kvStore.app, locale: 'device' }),
@@ -855,7 +862,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     },
     startFrames: (onFrame) => {
       let stopped = false;
-      let releases: Array<() => void> = [];
+      let release: (() => void) | undefined;
       let stopPresence: (() => void) | undefined;
       let joined: KernelShared | undefined;
       whenShared((shared) => {
@@ -863,17 +870,17 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         joined = shared;
         shared.framePainters.add(onFrame);
         const presence = getTraitPresence();
-        releases = visibleGroups.map(([, group]) => presence.watch(group));
-        const onScreen = new Map<string, boolean>();
-        const report = (): void => {
-          for (const [trait, group] of visibleGroups) {
-            const now = presence.state(group) !== 'off-screen';
-            if (onScreen.get(trait) === now) continue;
-            onScreen.set(trait, now);
-            shared.driver.send({ kind: 'onScreen', trait, onScreen: now });
-          }
-        };
-        if (visibleGroups.length > 0) {
+        if (presenceTraits.length > 0) {
+          release = presence.watch(presenceTraits);
+          const told = new Map<string, TraitPresenceState>();
+          const report = (): void => {
+            for (const trait of presenceTraits) {
+              const now = presence.state([trait]);
+              if (told.get(trait) === now) continue;
+              told.set(trait, now);
+              shared.driver.send({ kind: 'onScreen', trait, ...(now === 'absent' ? {} : { onScreen: now === 'on-screen' }) });
+            }
+          };
           stopPresence = presence.subscribe(report);
           report();
         }
@@ -882,7 +889,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       return () => {
         stopped = true;
         stopPresence?.();
-        releases.forEach((release) => release());
+        release?.();
         if (joined === undefined) return;
         joined.framePainters.delete(onFrame);
         joined.reconcile();
@@ -923,7 +930,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       if (loaded === undefined) return undefined;
       const held = configs.get(traitName);
       if (held !== undefined) return held;
-      const config: TraitConfig = JSON.parse(loaded.traitConfig(traitName));
+      const config: TraitConfig = decodeTraitConfigWire(JSON.parse(loaded.traitConfig(traitName)));
       configs.set(traitName, config);
       return config;
     },

@@ -226,7 +226,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   // The kernel's one tick clock decides what is due and builds each `runTick` request; the host evaluates what it hands back.
   const fire = (orbitalName: string, request: EventRequest): void => {
     void local.send(orbitalName, request).then((response) => {
-      if (response.transitioned) for (const listener of listeners) listener(orbitalName, request, response);
+      for (const listener of listeners) listener(orbitalName, request, response);
     }).catch((error: Error) => {
       tickLog.error('tick:failed', { orbital: orbitalName, trait: request.targetTrait, tick: request.tick, error: error.message });
     }).finally(() => {

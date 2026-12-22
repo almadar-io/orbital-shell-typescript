@@ -36,6 +36,7 @@ import {
   decodeKvEntryWire,
   decodeLoloToken,
   decodeRefusalWire,
+  decodeRowActionOutcomeWire,
 } from './generated/kernel-wire';
 import type { VocabularyPack } from './i18n/index';
 import { isJsonArray, isJsonObject } from './types/json';
@@ -186,9 +187,13 @@ function answerBoolean(value: JsonValue, at: string): boolean {
   return typeof value === 'boolean' ? value : wireMiss(at, 'a boolean');
 }
 
+function answerString(value: JsonValue, at: string): string {
+  return typeof value === 'string' ? value : wireMiss(at, 'a string');
+}
+
 function answerStrings(value: JsonValue, at: string): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(answerObject(value, at)).map(([key, item]) => [key, typeof item === 'string' ? item : wireMiss(`${at}.${key}`, 'a string')]),
+    Object.entries(answerObject(value, at)).map(([key, item]) => [key, answerString(item, `${at}.${key}`)]),
   );
 }
 
@@ -260,10 +265,12 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
       return answerList(kernel.rowActionsShown(JSON.stringify(actions), JSON.stringify(row), JSON.stringify(bindings)), 'rowActionsShown', answerBoolean);
     },
     rowActionPayload(action, row, bindings) {
-      return JSON.parse(kernel.rowActionPayload(JSON.stringify(action), JSON.stringify(row), JSON.stringify(bindings))) as RowActionOutcomeWire<EventPayload>;
+      const outcome = decodeRowActionOutcomeWire(JSON.parse(kernel.rowActionPayload(JSON.stringify(action), JSON.stringify(row), JSON.stringify(bindings))));
+      return outcome.kind === 'error' ? outcome : { kind: 'value', value: answerObject(outcome.value, 'rowActionPayload.value') };
     },
     rowActionRoute(destination, row, bindings) {
-      return JSON.parse(kernel.rowActionRoute(JSON.stringify(destination), JSON.stringify(row), JSON.stringify(bindings))) as RowActionOutcomeWire<string>;
+      const outcome = decodeRowActionOutcomeWire(JSON.parse(kernel.rowActionRoute(JSON.stringify(destination), JSON.stringify(row), JSON.stringify(bindings))));
+      return outcome.kind === 'error' ? outcome : { kind: 'value', value: answerString(outcome.value, 'rowActionRoute.value') };
     },
     eventWires(schema) {
       return answerList(kernel.eventWires(JSON.stringify(schema)), 'eventWires', (item) => decodeEventWire(item));

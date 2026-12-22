@@ -497,8 +497,8 @@ export function useUISlotManager(): UISlotManager {
       lastWriteRef.current.set(writeKey, content);
       // The trait's index entry (what its TraitFrame shows) changes when the call is made, as `updateTraitContent` and
       // `clearBySource` change it, so writes land in call order (G-CROSS-1147). A portal-slot render (toast, modal, …) is an
-      // overlay and leaves it as it was; a lower-priority write the slot keeps out leaves it too.
-      if (content.sourceTrait && !isNotificationSlot(config.target) && !(last !== undefined && last.priority > content.priority)) {
+      // overlay and leaves it as it was.
+      if (content.sourceTrait && !isNotificationSlot(config.target)) {
         indexTraitRender(content.sourceTrait, content);
         notifyTraitSubscribers(content.sourceTrait, content);
       }
@@ -535,19 +535,6 @@ export function useUISlotManager(): UISlotManager {
       setSources((prev) => {
         const slotSources = prev[config.target] ?? {};
         const existing = slotSources[sourceKey];
-
-        // Priority-based conflict resolution within the same source.
-        // Cross-source renders coexist; within a single source, a higher-
-        // priority content wins over a newer lower-priority content.
-        if (existing && existing.priority > content.priority) {
-          log.warn('Slot already has higher priority content', {
-            slot: config.target,
-            sourceKey,
-            existingPriority: existing.priority,
-            newPriority: content.priority,
-          });
-          return prev;
-        }
 
         // Structural sharing (R-SLOT-FLUSH-IDENTITY-CHURN): a tick-rate
         // re-flush of the same descriptor rebuilds the whole props tree but

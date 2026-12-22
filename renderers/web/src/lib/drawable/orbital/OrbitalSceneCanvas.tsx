@@ -11,6 +11,7 @@ import { createLogger } from '@almadar/logger';
 import type { EventKey, EventPayload, PatternConfig, PatternType, ClassString } from '@almadar/core';
 import { decodeFailedAssets, decodeQueuedEvents, decodeSemanticTree, type SemanticEntry } from '@almadar/core/kernel-wire';
 import type { KernelSceneCanvas } from '@almadar/shell-runtime/kernel/wire';
+import type { KeptScene } from './kept-scenes';
 import { HeldTextWriter } from '@almadar/shell-runtime/kernel/held-values';
 import { useEventBus, cn, useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core/hooks/usePrefersReducedMotion';
@@ -23,8 +24,8 @@ import { perfCanvasFrame, perfEnabled, perfGauge, perfTime, type CanvasFrameSeen
 export interface OrbitalSceneCanvasProps<P extends PatternType> {
     pattern: P;
     config: PatternConfig<P>;
-    /** The drawables a kernel of this canvas's module kept for this scene (`{ "$kept": kept }`, EXEC-DIST-16): `config` is the node without them. */
-    kept?: number;
+    /** The drawables a kernel of this canvas's module kept for this scene (EXEC-DIST-16): `config` is the node without them. */
+    kept?: KeptScene;
     className?: ClassString;
     /** The scene's authored size: the surface fills its container's width at this aspect ratio, at most 70vh tall, centered. */
     width: number;
@@ -549,7 +550,7 @@ export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kep
         const guard = guardRef.current;
         const written = perfTime('canvas.write', () => writerRef.current.write(node));
         if (perfTime('canvas.setScene', () => guard.call(() => {
-            if (kept !== undefined) return view.setSceneKept(written.text, kept);
+            if (kept !== undefined) return view.setSceneKept(kept.kernel, written.text, kept.kept);
             view.setScene(written.text);
             return true;
         }, setError), { bytes: written.text.length }) === true) {

@@ -323,7 +323,7 @@ export class OrbitalServerRuntime {
   /** Wired by the hosting server (e.g. the playground SSE endpoint) via `setLiveBroadcastSink`. */
   private readonly liveSubscribers = new Set<(item: LiveBroadcastItem) => void>();
   /** The sockets of the kernel's open client live streams, by stream id. */
-  private readonly liveStreams = new Map<number, (frame: ReturnType<typeof toPayloadValue>) => void>();
+  private readonly liveStreams = new Map<number, { message: (frame: ReturnType<typeof toPayloadValue>) => void; failed: (error: Error) => void }>();
   /** The completions this host runs as their own dispatch, by the request that runs them. */
   private readonly completionRuns = new WeakMap<EventRequest, KernelHostRan>();
   private liveBroadcastSink: ((item: LiveBroadcastItem) => void) | null = null;
@@ -546,17 +546,24 @@ export class OrbitalServerRuntime {
         const clientId = typeof options['clientId'] === 'string' ? options['clientId'] : undefined;
         const since = typeof options['since'] === 'string' ? options['since'] : undefined;
         return {
-          subscribe: (message) => {
+          subscribe: (message, _ended, failed) => {
             const engine = this.requireKernelEngine();
             if (clientId === undefined) {
               const receive = (item: LiveBroadcastItem): void => {
-                if (engine.liveItemDelivered(item)) message(engine.liveFrame(item));
+                let delivered: boolean;
+                try {
+                  delivered = engine.liveItemDelivered(item);
+                } catch (error) {
+                  failed(error instanceof Error ? error : new Error(String(error)));
+                  return;
+                }
+                if (delivered) message(engine.liveFrame(item));
               };
               this.liveSubscribers.add(receive);
               return () => { this.liveSubscribers.delete(receive); };
             }
             const stream = engine.openLiveStream(clientId, since);
-            this.liveStreams.set(stream, message);
+            this.liveStreams.set(stream, { message, failed });
             this.drainLive(engine, stream);
             return () => {
               this.liveStreams.delete(stream);
@@ -819,12 +826,20 @@ export class OrbitalServerRuntime {
     this.sendReleased(engine, engine.liveDirectAnswered(response.frames));
   }
 
-  /** Write live stream `stream`'s frames the kernel has for it to its socket. */
+  /** Hand live stream `stream`'s reader the frames the kernel has for it. A failed read is that stream's failure alone. */
   private drainLive(engine: KernelEngine, stream: number): void {
-    const message = this.liveStreams.get(stream);
-    if (message === undefined) return;
-    for (let frame = engine.liveStreamNext(stream); frame !== undefined; frame = engine.liveStreamNext(stream)) {
-      message(toPayloadValue(frame));
+    const reader = this.liveStreams.get(stream);
+    if (reader === undefined) return;
+    for (;;) {
+      let frame: ReturnType<KernelEngine['liveStreamNext']>;
+      try {
+        frame = engine.liveStreamNext(stream);
+      } catch (error) {
+        reader.failed(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
+      if (frame === undefined) return;
+      reader.message(toPayloadValue(frame));
     }
   }
 

@@ -8,8 +8,6 @@
  * in a layout-neutral `display: contents` element only while some tick runner
  * watches that trait, so programs without `[visible]` ticks render unchanged.
  */
-import type { TraitSurface } from '@almadar/core/kernel-wire';
-
 export type TraitPresenceState = 'absent' | 'on-screen' | 'off-screen';
 
 export interface TraitPresence {
@@ -20,7 +18,7 @@ export interface TraitPresence {
   subscribe(listener: () => void): () => void;
   /** Track `wrapper`'s rendered boxes as `trait`'s output; returns the detach. */
   attach(trait: string, wrapper: Element): () => void;
-  /** The presence of a group: on screen when any member is, absent when no member renders. */
+  /** The presence of these traits' output: on screen when any is, absent when none renders. */
   state(traits: readonly string[]): TraitPresenceState;
 }
 
@@ -125,11 +123,4 @@ let documentPresence: TraitPresence | null = null;
 export function getTraitPresence(): TraitPresence {
   documentPresence ??= createTraitPresence();
   return documentPresence;
-}
-
-/** The traits whose output decides `traitName`'s presence: itself, or every trait sharing its `[shared]` entity's frame (LOLO §11). */
-export function presenceGroup(traitIndex: { byName: ReadonlyMap<string, Pick<TraitSurface, 'shared' | 'frameKey'>> }, traitName: string): string[] {
-  const entry = traitIndex.byName.get(traitName);
-  if (entry === undefined || !entry.shared) return [traitName];
-  return [...traitIndex.byName].filter(([, e]) => e.frameKey === entry.frameKey).map(([name]) => name);
 }

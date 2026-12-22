@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELD_TEXT_MIN, HeldTextWriter, HeldValues } from '../src/kernel/held-values.js';
+import { HELD_TEXT_MIN, HeldTextWriter, HeldValues, KEPT_KERNEL, type KeptDrawables } from '../src/kernel/held-values.js';
 
 const program = { name: 'crm', traits: [{ name: 'Deals' }] };
 const render = (leaf: object) => JSON.stringify({ clientEffectsByTrait: [{ traitName: 'Viewer', effect: ['render-ui', 'main', { type: 'guest-view', program: leaf }] }] });
@@ -31,6 +31,21 @@ describe('HeldValues (EXEC-DIST-16)', () => {
     const changed = programOf(held.read(render([{ $held: 1 }, { $held: 3, value: node('b') }]))) as object[];
     expect(changed).toEqual([node('rasm:in:top'), node('b')]);
     expect(changed[0]).toBe(first[0]);
+  });
+
+  const keptOf = (held: HeldValues, text: string) => held.read<{ drawables: KeptDrawables }>(text).drawables;
+
+  it("a kept marker reads its own kernel's list when two kernels share a number", () => {
+    const [a, b] = [{ keepScenes: () => undefined }, { keepScenes: () => undefined }];
+    const wire = JSON.stringify({ drawables: { $kept: 0 } });
+    expect(keptOf(new HeldValues(a), wire)[KEPT_KERNEL]).toBe(a);
+    expect(keptOf(new HeldValues(b), wire)[KEPT_KERNEL]).toBe(b);
+  });
+
+  it('control: the kernel on a kept marker is never written as JSON', () => {
+    const marker = keptOf(new HeldValues({ keepScenes: () => undefined }), JSON.stringify({ drawables: { $kept: 4 } }));
+    expect(JSON.stringify(marker)).toBe('{"$kept":4}');
+    expect(Object.keys(marker)).toEqual(['$kept']);
   });
 
   it('drops the ids the kernel released', () => {

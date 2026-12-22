@@ -48,7 +48,8 @@ import { ALL_SLOTS } from './useUISlots';
 import { registerTraitSource, type TraitDebugInfo } from '../lib/traitRegistry';
 import { bindTraitStateGetter, registerTraitSnapshot } from '../lib/verificationRegistry';
 import { createCircuitVerificationObserver, recordDispatchVerdict } from '../lib/circuitVerificationObserver';
-import { TRAIT_MOUNT_ERROR_TESTID, type TraitStateSnapshot, type PersistenceAdapter, type TransitionRejection, type UserContext } from '@almadar/core';
+import { TRAIT_MOUNT_ERROR_TESTID, type TraitStateSnapshot, type PersistenceAdapter, type TransitionRejection } from '@almadar/core';
+import type { SessionViewer } from '../lib/identity-cache';
 import type { useUISlots } from '../providers/UISlotContext';
 import { getTabClientId, useCircuitKernel, type ProgramStamp } from './circuit/useCircuitKernel';
 import type { CircuitState } from './circuit/useCircuitKernel';
@@ -82,7 +83,7 @@ export interface TraitStateMachineResult {
   /** The locale bound to this session with `locale/set`; `undefined` while the address's locale applies. */
   sessionLocale: string | undefined;
   /** The signed-in viewer the kernel mirrors, `@user` for every expression the page evaluates in the browser. */
-  sessionViewer: UserContext | undefined;
+  sessionViewer: SessionViewer | undefined;
   /** The program as the kernel linked it; null until the kernel is open. */
   linked: OrbitalSchema | null;
 }
@@ -189,16 +190,6 @@ export function useTraitStateMachine(
   const entityBindingSource = useEntityBindingSource(store, traitIndex, kernelClient);
   const awaitingSkeletonSource = useAwaitingSkeletonSource(store, traitIndex, embeddedTraits);
 
-  // Traits mounted on THIS page (`useSlotFlush.applyClientEffects`'s
-  // off-page filter, Gap #11). Ref-backed so a late-settling dispatch is
-  // judged against whichever page is ACTUALLY active when its response
-  // lands (same reasoning `OrbPreview`'s own `activeTraitNamesRef` used to
-  // apply, now generalized here since the composer owns every dispatch).
-  const activeTraitNamesRef = useRef<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    activeTraitNamesRef.current = new Set(traitIndex.byName.keys());
-  }, [traitIndex]);
-
   // Register/unregister the per-trait debug registry + verification
   // snapshot getters on every bindings change (page nav) — unchanged in
   // intent from the pre-adapter hook, now reading `store.states` instead
@@ -263,14 +254,13 @@ export function useTraitStateMachine(
         settledEffects.clientEffectsByTrait,
         options.navigate,
         options.navigateBack,
-        activeTraitNamesRef.current,
       );
     }
     // A tick lane posts without blocking the drain; what its fold adds (a
     // refetch's render) paints when the post lands.
     void outcome.tickSettled?.then((later) => {
       if (later === undefined) return;
-      slotFlush.applyClientEffects(later.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+      slotFlush.applyClientEffects(later.clientEffectsByTrait, options.navigate, options.navigateBack);
     });
     // The kernel already delivered these to its own listeners; republish for
     // bus subscribers outside it (providers, components, other hook instances).
@@ -300,11 +290,10 @@ export function useTraitStateMachine(
             local.clientEffectsByTrait,
             options.navigate,
             options.navigateBack,
-            activeTraitNamesRef.current,
           );
         },
         onServer: (effects) => {
-          slotFlush.applyClientEffects(effects, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+          slotFlush.applyClientEffects(effects, options.navigate, options.navigateBack);
         },
       });
     } catch (err: unknown) {
@@ -320,7 +309,7 @@ export function useTraitStateMachine(
   const deliverAndSettle = useCallback(async (emitted: EmittedEvent): Promise<void> => {
     const echoes: string[] = [];
     await kernelClient.emit(emitted, (response) => {
-      slotFlush.applyClientEffects(response.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+      slotFlush.applyClientEffects(response.clientEffectsByTrait, options.navigate, options.navigateBack);
       for (const echoed of response.emittedEvents) {
         echoes.push(echoed.event);
         eventBus.emit(`UI:${echoed.event}`, echoed.payload, { ...(echoed.source ?? {}), dispatched: true });
@@ -334,13 +323,13 @@ export function useTraitStateMachine(
   // listener cascade (its server legs settle on their own and paint when they land).
   const settleFrame = useCallback((outcomes: ClientKernelOutcome[]): void => {
     for (const outcome of outcomes) {
-      slotFlush.applyClientEffects(outcome.response.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+      slotFlush.applyClientEffects(outcome.response.clientEffectsByTrait, options.navigate, options.navigateBack);
       for (const emitted of outcome.response.emittedEvents) {
         eventBus.emit(`UI:${emitted.event}`, emitted.payload, { ...(emitted.source ?? {}), dispatched: true });
       }
       void outcome.tickSettled?.then((later) => {
         if (later === undefined) return;
-        slotFlush.applyClientEffects(later.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+        slotFlush.applyClientEffects(later.clientEffectsByTrait, options.navigate, options.navigateBack);
       });
     }
   }, [slotFlush, eventBus, options.navigate, options.navigateBack]);
@@ -359,7 +348,7 @@ export function useTraitStateMachine(
       recordDispatchVerdict(item.orbital, item.event, outcome.error !== undefined ? { error: outcome.error } : { response: outcome.response });
     }
     if (outcome.error !== undefined) return;
-    slotFlush.applyClientEffects(outcome.response.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+    slotFlush.applyClientEffects(outcome.response.clientEffectsByTrait, options.navigate, options.navigateBack);
     for (const emitted of outcome.response.emittedEvents) {
       eventBus.emit(`UI:${emitted.event}`, emitted.payload, { ...(emitted.source ?? {}), dispatched: true });
     }
@@ -380,10 +369,10 @@ export function useTraitStateMachine(
     try {
       outcome = await kernelClient.mountOpened(opened, {
         onLocal: (_trait, local) => {
-          slotFlush.applyClientEffects(local.clientEffectsByTrait, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+          slotFlush.applyClientEffects(local.clientEffectsByTrait, options.navigate, options.navigateBack);
         },
         onServer: (effects) => {
-          slotFlush.applyClientEffects(effects, options.navigate, options.navigateBack, activeTraitNamesRef.current);
+          slotFlush.applyClientEffects(effects, options.navigate, options.navigateBack);
         },
       } satisfies MountHooks);
     } catch (err: unknown) {
@@ -463,7 +452,7 @@ export function useTraitStateMachine(
       return;
     }
     paintedOpened.current = opened;
-    stateLog.debug('mount:start', { route: circuit.page.route ?? null, seeds: circuit.page.mounts.length, active: activeTraitNamesRef.current.size });
+    stateLog.debug('mount:start', { route: circuit.page.route ?? null, seeds: circuit.page.mounts.length });
     const route = circuit.page.route;
     const seeds = circuit.page.mounts;
     const settled = (): void => {

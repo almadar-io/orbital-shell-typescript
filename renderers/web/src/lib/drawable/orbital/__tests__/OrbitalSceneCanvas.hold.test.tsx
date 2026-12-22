@@ -6,6 +6,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import type { KernelSceneCanvas } from '@almadar/shell-runtime/kernel/wire';
+import type { KeptKernel } from '@almadar/shell-runtime/kernel/held-values';
 import type { KernelEngineValue } from '../../../../providers/KernelEngineContext';
 
 let current: KernelEngineValue | null = null;
@@ -18,7 +19,7 @@ import { OrbitalSceneCanvas, HOLD_MS, HOLD_SLOP_PX } from '../OrbitalSceneCanvas
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
-    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => boolean>>;
+    setSceneKept: ReturnType<typeof vi.fn<(kernel: KeptKernel, frameJson: string, kept: number) => boolean>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
     materialsMade: ReturnType<typeof vi.fn<() => number>>;
     setFrameProbe: ReturnType<typeof vi.fn<(on: boolean) => void>>;
@@ -51,7 +52,7 @@ function fakeView(): FakeView {
     let revision = 0;
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
-        setSceneKept: vi.fn<(frameJson: string, kept: number) => boolean>(() => true),
+        setSceneKept: vi.fn<(kernel: KeptKernel, frameJson: string, kept: number) => boolean>(() => true),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
         materialsMade: vi.fn<() => number>(() => 0),
         setFrameProbe: vi.fn<(on: boolean) => void>(),
@@ -206,13 +207,15 @@ describe('OrbitalSceneCanvas touch hold', () => {
 });
 
 describe('OrbitalSceneCanvas kept drawables (EXEC-DIST-16)', () => {
+    const kernel: KeptKernel = { keepScenes: () => undefined };
+
     async function painted(kept: number | undefined): Promise<FakeView> {
         install();
         const view = fakeView();
         current = { loadModule: () => Promise.reject(new Error('no module in this test')),
             keepsScenes: true,
             isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
-        render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', painter: 'orbital' }} {...(kept !== undefined ? { kept } : {})} width={400} height={300} />);
+        render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', painter: 'orbital' }} {...(kept !== undefined ? { kept: { kept, kernel } } : {})} width={400} height={300} />);
         await act(async () => {
             await Promise.resolve();
         });
@@ -223,7 +226,8 @@ describe('OrbitalSceneCanvas kept drawables (EXEC-DIST-16)', () => {
         const view = await painted(7);
         expect(view.setScene).not.toHaveBeenCalled();
         expect(view.setSceneKept).toHaveBeenCalledTimes(1);
-        const [frame, kept] = view.setSceneKept.mock.calls[0];
+        const [by, frame, kept] = view.setSceneKept.mock.calls[0];
+        expect(by).toBe(kernel);
         expect(kept).toBe(7);
         expect(JSON.parse(frame)).toMatchObject({ type: 'canvas', painter: 'orbital' });
         expect(JSON.parse(frame)).not.toHaveProperty('drawables');
@@ -236,7 +240,7 @@ describe('OrbitalSceneCanvas kept drawables (EXEC-DIST-16)', () => {
         current = { loadModule: () => Promise.reject(new Error('no module in this test')),
             keepsScenes: true,
             isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
-        const { container } = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', painter: 'orbital' }} kept={3} width={400} height={300} />);
+        const { container } = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', painter: 'orbital' }} kept={{ kept: 3, kernel }} width={400} height={300} />);
         await act(async () => {
             await Promise.resolve();
         });

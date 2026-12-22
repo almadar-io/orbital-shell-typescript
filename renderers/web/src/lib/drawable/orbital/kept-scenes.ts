@@ -6,13 +6,21 @@
  * @packageDocumentation
  */
 
-import type { KeptDrawables } from '@almadar/shell-runtime/kernel/held-values';
+import { KEPT_KERNEL, type KeptDrawables, type KeptKernel } from '@almadar/shell-runtime/kernel/held-values';
 
 export type { KeptDrawables };
 
+/** A kept list: its number and the kernel that holds it. */
+export interface KeptScene {
+  readonly kept: number;
+  readonly kernel: KeptKernel;
+}
+
 export const KEPT_SCENES = JSON.stringify([{ type: 'canvas', props: { painter: 'orbital', mode: '2d' } }]);
 
-/** The kept id `drawables` names, or `undefined` for drawables written out. */
-export function keptId(drawables: readonly object[] | KeptDrawables | undefined): number | undefined {
-  return drawables !== undefined && !Array.isArray(drawables) && '$kept' in drawables ? drawables.$kept : undefined;
+/** The kept list `drawables` names, or `undefined` for drawables written out. */
+export function keptScene(drawables: readonly object[] | KeptDrawables | undefined): KeptScene | undefined {
+  return drawables !== undefined && !Array.isArray(drawables) && '$kept' in drawables
+    ? { kept: drawables.$kept, kernel: drawables[KEPT_KERNEL] }
+    : undefined;
 }

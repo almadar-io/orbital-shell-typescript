@@ -55,3 +55,36 @@ describe('an embedded trait cleared and painted again in one batch', () => {
     expect(await screen.findByText('the record')).toBeTruthy();
   });
 });
+
+function Ranked({ first, second }: { first: number; second: number }): null {
+  const slots = useUISlots();
+  React.useEffect(() => {
+    slots.render({ target: 'main', pattern: 'typography', props: { content: 'earlier' }, sourceTrait: 'Detail', priority: first });
+    slots.render({ target: 'main', pattern: 'typography', props: { content: 'later' }, sourceTrait: 'Detail', priority: second });
+  }, []);
+  return null;
+}
+
+describe('a later write of one trait', () => {
+  it('is painted even when an earlier write carried a higher priority', async () => {
+    render(
+      <UISlotProvider>
+        <Ranked first={5} second={0} />
+        <TraitFrame traitName="Detail" />
+      </UISlotProvider>,
+    );
+    expect(await screen.findByText('later')).toBeTruthy();
+    expect(screen.queryByText('earlier')).toBeNull();
+  });
+
+  it('control: two writes of one priority paint the later one', async () => {
+    render(
+      <UISlotProvider>
+        <Ranked first={0} second={0} />
+        <TraitFrame traitName="Detail" />
+      </UISlotProvider>,
+    );
+    expect(await screen.findByText('later')).toBeTruthy();
+    expect(screen.queryByText('earlier')).toBeNull();
+  });
+});

@@ -60,7 +60,7 @@ describe('trait presence', () => {
     expect(observed.has(nested)).toBe(false);
   });
 
-  it('a group is on screen when any member is', () => {
+  it('several watched traits are on screen when any is', () => {
     stubIo();
     const presence = createTraitPresence();
     const a = document.createElement('div');

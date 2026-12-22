@@ -1,6 +1,6 @@
 /**
  * A Button with an `href` is a link: an in-app path goes through the nav
- * stack, an in-page `#anchor` scrolls, an absolute URL loads. Composed CTAs
+ * stack (an absolute URL too: the kernel decides), an in-page `#anchor` scrolls. Composed CTAs
  * (std-hero, std-cta-banner, …) rely on this instead of raw anchors.
  */
 import React from 'react';
@@ -52,13 +52,13 @@ describe('Button with href', () => {
     target.remove();
   });
 
-  it('an absolute URL loads the page instead of navigating in-app', () => {
+  it('an absolute URL goes to the nav stack, never loaded by the button itself', () => {
     const assign = vi.fn();
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign });
     const navigate = mount(<Button label="Studio" href="https://studio.almadar.io" />);
     fireEvent.click(screen.getByRole('link', { name: /studio/i }));
-    expect(assign).toHaveBeenCalledWith('https://studio.almadar.io');
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('https://studio.almadar.io');
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it('a modified click (new tab) is left to the browser', () => {

@@ -19,10 +19,12 @@ export interface PortNavigationOptions {
   path?: string;
   /** What the host's auth provider says of its credential. */
   credential: HostCredential;
-  /** The auth provider's id of the signed-in user: a change between two held users is told as signed out, then held. */
+  /** The auth provider's id of the signed-in user, told with a held credential as its raw `subject`. */
   viewerId?: string;
   /** A page opened: the host applies its history step to its address. */
   onPage?: (page: PageOut) => void;
+  /** The kernel answered a navigation with an address outside the app. */
+  onExternal?: (address: string) => void;
   /** The kernel opened the host's own sign-in screen, with the path to return to and the screen's own path. */
   onSignIn?: (returnTo: string | undefined, path: string) => void;
   /** The settled viewer changed: the host starts its program afresh at `path`, on a new kernel (EXEC-IDENTITY-4). */
@@ -62,7 +64,6 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   }, []);
 
   const startedOn = useRef<string | undefined | null>(null);
-  const heldViewer = useRef<string | undefined>(undefined);
   const [startedFor, setStartedFor] = useState(program);
   if (startedFor !== program) {
     setStartedFor(program);
@@ -70,13 +71,13 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
     setShown(null);
     setTrail([]);
     startedOn.current = null;
-    heldViewer.current = undefined;
   }
 
   const hooks = useRef(options);
   hooks.current = options;
   const shownPath = useRef<string | undefined>(undefined);
   const follow = useCallback((opened: Opened) => {
+    void opened.external.then((address) => { if (address !== undefined) hooks.current.onExternal?.(address); });
     void opened.page.then((page) => {
       log.debug('follow:page', { path: page?.path ?? null, page: page?.page ?? null });
       if (page === undefined || page.hostSignIn || page.page === undefined) opened.release();
@@ -105,15 +106,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   useEffect(() => client?.onViewerChanged((to) => hooks.current.onViewerChanged(to)), [client]);
   useEffect(() => {
     if (client === null) return;
-    const door = clientRef.current ?? client;
-    if (credential === 'absent') heldViewer.current = undefined;
-    if (credential === 'held' && viewerId !== undefined) {
-      const before = heldViewer.current;
-      heldViewer.current = viewerId;
-      // The kernel's credential names nobody (EXEC-IDENTITY-4): another user is the last one's sign-out, then a sign-in.
-      if (before !== undefined && before !== viewerId) follow(door.open({ kind: 'credential', credential: 'absent' }));
-    }
-    follow(door.open({ kind: 'credential', credential }));
+    follow((clientRef.current ?? client).open({ kind: 'credential', credential, ...(credential === 'held' && viewerId !== undefined ? { subject: viewerId } : {}) }));
   }, [client, credential, viewerId, follow]);
 
   // The first page opens once a client exists; afterwards the address is followed only when the host changes it.

@@ -146,6 +146,43 @@ it('frees a deferred os key at its completion at once, and after the parked TLS 
   expect(delivered).toHaveLength(2);
 });
 
+const closedStream = async (finish: 'failed' | 'ended') => {
+  const delivered: DeferredCallOutcome[] = [];
+  const calls = new InFlightCalls();
+  let close: () => void = () => undefined;
+  let unsubscribed = 0;
+  const host: KernelHostPorts = {
+    ...ports(), inFlightCalls: calls,
+    deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+    completionRequest: (completion) => completion.kind === 'substrate' && 'error' in completion.outcome
+      ? { orbital: 'Main', request: { event: 'FAILED', payload: { error: completion.outcome.error.message } } }
+      : null,
+    substrateStream: () => ({ subscribe: (_message, ended, failed) => {
+      close = finish === 'failed' ? () => failed(new Error('viewer unreadable')) : ended;
+      return () => { unsubscribed += 1; };
+    } }),
+  };
+  const live = decodeRequest({ kind: 'substrate', op: 'program/live', args: [], key: 'feed', site: { orbital: 'Main', trait: 'Worker', followOn: true, emit: { onMessage: 'MESSAGE', failure: 'FAILED' } } });
+  await answerRequest(host, live, { orbital: 'Main' });
+  close();
+  await flush();
+  return { delivered, unsubscribed, open: calls.inFlight('feed') };
+};
+
+it('a failed substrate stream reaches its asker as a failure and is closed', async () => {
+  const result = await closedStream('failed');
+  expect(result.delivered.map((call) => call.request.payload)).toEqual([{ error: 'viewer unreadable' }]);
+  expect(result.unsubscribed).toBe(1);
+  expect(result.open).toBe(false);
+});
+
+it('control: a substrate stream that ends is closed with no failure', async () => {
+  const result = await closedStream('ended');
+  expect(result.delivered).toEqual([]);
+  expect(result.unsubscribed).toBe(1);
+  expect(result.open).toBe(false);
+});
+
 const ports = (): KernelHostPorts => ({
   persistence: untouchedPersistence(), inFlightCalls: new InFlightCalls(),
   callService: async () => null,

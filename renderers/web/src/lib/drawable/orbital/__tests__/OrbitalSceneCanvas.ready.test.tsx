@@ -6,6 +6,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, render } from '@testing-library/react';
 import type { KernelSceneCanvas } from '@almadar/shell-runtime/kernel/wire';
+import type { KeptKernel } from '@almadar/shell-runtime/kernel/held-values';
 import type { KernelEngineValue } from '../../../../providers/KernelEngineContext';
 
 let current: KernelEngineValue | null = null;
@@ -18,7 +19,7 @@ import { OrbitalSceneCanvas } from '../OrbitalSceneCanvas';
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
-    setSceneKept: ReturnType<typeof vi.fn<(frameJson: string, kept: number) => boolean>>;
+    setSceneKept: ReturnType<typeof vi.fn<(kernel: KeptKernel, frameJson: string, kept: number) => boolean>>;
     releaseHeld: ReturnType<typeof vi.fn<(idsJson: string) => void>>;
     materialsMade: ReturnType<typeof vi.fn<() => number>>;
     setFrameProbe: ReturnType<typeof vi.fn<(on: boolean) => void>>;
@@ -51,7 +52,7 @@ function fakeView(): FakeView {
     let revision = 0;
     return {
         setScene: vi.fn<(nodeJson: string) => void>(),
-        setSceneKept: vi.fn<(frameJson: string, kept: number) => boolean>(() => true),
+        setSceneKept: vi.fn<(kernel: KeptKernel, frameJson: string, kept: number) => boolean>(() => true),
         releaseHeld: vi.fn<(idsJson: string) => void>(),
         materialsMade: vi.fn<() => number>(() => 0),
         setFrameProbe: vi.fn<(on: boolean) => void>(),

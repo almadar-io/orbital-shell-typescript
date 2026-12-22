@@ -29,8 +29,14 @@ describe('identity cache', () => {
     expect(await readKept(port(), port())).toEqual({});
   });
 
-  it('edge: a kv failure is a miss and never blocks the boot', async () => {
+  it('a failed read throws naming the key, never "nothing kept"', async () => {
     const broken: KvHostPort = { answer: async () => ({ error: { kind: 'unsupported', message: 'no IndexedDB' } }), close: () => undefined };
-    await expect(readKept(broken, broken)).resolves.toEqual({});
+    await expect(readKept(broken, broken)).rejects.toThrow('kv: last could not be read');
+  });
+
+  it('a stored value of the wrong type throws naming the key', async () => {
+    const store = port();
+    await store.answer('kv/put', ['identity', 'last', 7]);
+    await expect(readKept(store, port())).rejects.toThrow('kv: last holds no readable text');
   });
 });

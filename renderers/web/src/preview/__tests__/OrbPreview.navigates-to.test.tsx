@@ -111,6 +111,14 @@ describe('OrbPreview navigate effect to an address outside the app', () => {
     expect(screen.getByText('Home page')).toBeTruthy();
   });
 
+  it('an address the kernel does not call outside opens no window, whatever scheme it has', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    render(<OrbPreview schema={effectSchema('tel:+15550100')} isolated />);
+    fireEvent.click(await screen.findByText('Go'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('control: a path still opens the page inside the app', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<OrbPreview schema={effectSchema('/start')} isolated />);

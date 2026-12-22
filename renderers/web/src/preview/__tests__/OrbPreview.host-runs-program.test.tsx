@@ -191,6 +191,47 @@ describe('a view of a program its host runs entirely', () => {
     expect(hostPulses).toBeGreaterThan(2);
   }, 20_000);
 
+  it('tells its views a tick answer that took no transition', async () => {
+    const failing: OrbitalSchema = clientProgram(`app host-runs-failing-tick [
+  version: "1.0.0"
+]
+
+orbital Pulse {
+  entity Beat [runtime] {
+    id : string!
+    n : number
+  }
+
+  trait Beater -> Beat [client] {
+    initial: idle
+
+    state idle {
+      INIT -> idle
+        (render-ui main { type: "typography", variant: "body", content: "Beating" })
+    }
+
+    ticks {
+      pulse every 30ms
+        (persist update Beat { id: "missing", n: 1 })
+    }
+  }
+
+  page "/" as Home -> Beater
+}
+`);
+    const host = await openBrowserHost({ kernel: await loadTestKernel(), databaseName: 'almadar:host-runs-failing-tick', schema: failing, callService: async () => ({}) });
+    const [viewEnd, hostEnd] = pair();
+    const served = serveChannel(hostEnd, host, { schemaName: failing.name });
+    const heard: boolean[] = [];
+    host.onInputDispatched((orbital, request, response) => {
+      if (request.runTick?.tick === 'pulse') heard.push(response.transitioned);
+      served.pushDispatch(orbital, request, response);
+    });
+    render(<OrbPreview schema={failing} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true })} initialPagePath="/" />);
+    await waitFor(() => expect(heard).toContain(false));
+    host.close();
+  }, 20_000);
+
   it('control: a view whose host does not keep the browser store opens its own', async () => {
     const schema: OrbitalSchema = { ...program, name: 'view-keeps-store' };
     const host = await openBrowserHost({ kernel: await loadTestKernel(), databaseName: 'almadar:view-keeps-store:host', schema, callService: async () => ({ watchId: 'w-1' }) });

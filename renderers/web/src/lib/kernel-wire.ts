@@ -39,6 +39,8 @@ export interface KernelInstance {
   sessionLocale(): string | undefined;
   /** The identity frame (`FrameIdentity` JSON) the kernel mirrored from the server; `undefined` while none arrived. */
   sessionIdentity(): string | undefined;
+  /** `SessionViewerWire` JSON: the `@user` the kernel binds for this client's session (the anonymous one while identity is pending) and whether a subject is bound; throws when it cannot be read. */
+  sessionViewer(): string;
   /** The kernel's dispatch mode for a registered trait (`DispatchMode` as JSON text); throws for an unregistered one. */
   dispatchMode(traitName: string): string;
   /** The config the kernel binds as `@config` for a registered trait (JSON text); throws for an unregistered one. */

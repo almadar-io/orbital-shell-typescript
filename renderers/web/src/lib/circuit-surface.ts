@@ -5,7 +5,8 @@
  *
  * @packageDocumentation
  */
-import type { PageCircuit, ProgramSurface, TraitSurface } from '@almadar/core/kernel-wire';
+import type { PageCircuit, TraitSurface } from '@almadar/core/kernel-wire';
+import { decodePageCircuit, decodeProgramSurface } from '@almadar/core/kernel-wire';
 import type { TraitDefinition } from '@almadar/core';
 import type { KernelInstance } from './kernel-wire';
 
@@ -25,10 +26,6 @@ export interface ResolvedCircuit {
   program: ProgramFacts;
 }
 
-function parse<T>(text: string): T {
-  return JSON.parse(text);
-}
-
 /** What the kernel holds of the whole program: asked again only once a lazy page's program has loaded into it. */
 export interface ProgramFacts {
   traits: ReadonlyMap<string, TraitSurface>;
@@ -39,7 +36,7 @@ export interface ProgramFacts {
 }
 
 export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): ProgramFacts {
-  const program = parse<ProgramSurface>(kernel.contractQuery(JSON.stringify({ kind: 'programSurface' })));
+  const program = decodeProgramSurface(JSON.parse(kernel.contractQuery(JSON.stringify({ kind: 'programSurface' }))));
   return {
     traits: new Map(program.traits.map((trait) => [trait.name, trait])),
     appTraitNames: new Set(program.traits.map((trait) => trait.name)),
@@ -49,7 +46,7 @@ export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): Pro
 
 /** Ask the kernel which traits `page` (or `route`; neither: the initial page) mounts, with what `program` holds of each. */
 export function resolveCircuit(kernel: Pick<KernelInstance, 'pageCircuit' | 'contractQuery'>, held: ProgramFacts, page?: string, route?: string): ResolvedCircuit {
-  const circuit = parse<PageCircuit>(kernel.pageCircuit(page, route));
+  const circuit = decodePageCircuit(JSON.parse(kernel.pageCircuit(page, route)));
   // A lazy page's program loads into the kernel when it opens: its traits are new to the facts held before.
   const program = Object.keys(circuit.orbitalByTrait).every((name) => held.traits.has(name)) ? held : programFacts(kernel);
   const byName = new Map<string, TraitSurface>();
@@ -65,7 +62,7 @@ export function resolveCircuit(kernel: Pick<KernelInstance, 'pageCircuit' | 'con
 
 /** Every trait of the program with what the kernel holds of it: a host that mounts every page runs on this. */
 export function programCircuit(kernel: Pick<KernelInstance, 'contractQuery'>): CircuitSurface {
-  const program = parse<ProgramSurface>(kernel.contractQuery(JSON.stringify({ kind: 'programSurface' })));
+  const program = decodeProgramSurface(JSON.parse(kernel.contractQuery(JSON.stringify({ kind: 'programSurface' }))));
   return { byName: new Map(program.traits.map((trait) => [trait.name, trait])) };
 }
 

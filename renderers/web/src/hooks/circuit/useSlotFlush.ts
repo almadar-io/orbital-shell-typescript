@@ -43,7 +43,6 @@ export interface SlotFlushHandle {
     clientEffectsByTrait: ReadonlyArray<ClientEffectByTrait> | undefined,
     onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void,
     onNavigateBack?: () => void,
-    activeTraits?: ReadonlySet<string>,
   ) => void;
 }
 
@@ -127,27 +126,11 @@ export function useSlotFlush(
     clientEffectsByTrait: ReadonlyArray<ClientEffectByTrait> | undefined,
     onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void,
     onNavigateBack?: () => void,
-    /**
-     * Traits mounted on THIS page (`useCircuitKernel`'s page circuit,
-     * the kernel's answer). `applyOrbitalEventResponse`'s fold returns
-     * `clientEffectsByTrait` verbatim off the server's
-     * response with no page filter of its own (a REAL multi-page stateful
-     * server initializes every trait it holds, not just this page's) — this
-     * is the client-side half of that scoping (Gap #11's "orbital-granular
-     * over-execution": drop an off-page trait's render effect for parity
-     * with the local path, which never mounted it). A tagged effect with no
-     * `activeTraits` given (or no `traitName`) is never filtered.
-     */
-    activeTraits?: ReadonlySet<string>,
   ): void => {
     const slots = uiSlotsRef.current;
     const embedded = embeddedTraitsRef.current;
     const applyStart = perfStart('react.applyEffects');
     for (const { effect, traitName, event, fromState, repaint } of clientEffectsByTrait ?? []) {
-      if (traitName !== undefined && activeTraits !== undefined && !activeTraits.has(traitName)) {
-        flushLog.debug('apply:off-page', { trait: traitName, kind: effect[0] });
-        continue;
-      }
       const kind = effect[0];
       if (kind === 'render-ui') {
         const [, slot, pattern] = effect;

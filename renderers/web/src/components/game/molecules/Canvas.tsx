@@ -35,7 +35,7 @@ import { DrawableRegistryContext, type DrawableRegistrar } from '../../../lib/dr
 import { Canvas2D, type CameraMode as Canvas2DCameraMode, type Projection } from './Canvas2D';
 import type { CanvasLighting, CanvasPost } from '../../../lib/drawable/scene3dTypes';
 import { OrbitalSceneCanvas } from '../../../lib/drawable/orbital/OrbitalSceneCanvas';
-import { keptId, type KeptDrawables } from '../../../lib/drawable/orbital/kept-scenes';
+import { keptScene, type KeptDrawables } from '../../../lib/drawable/orbital/kept-scenes';
 import { OrbitalCanvas3D } from '../../../lib/drawable/orbital/OrbitalCanvas3D';
 import { cameraConfig } from '../../../lib/drawable/orbital/sceneConfig';
 
@@ -273,7 +273,7 @@ export function Canvas({
     description,
     ...rest
 }: CanvasProps): React.JSX.Element {
-    const kept = keptId(drawablesProp);
+    const kept = useMemo(() => keptScene(drawablesProp), [drawablesProp]);
     const drawables = Array.isArray(drawablesProp) ? drawablesProp : undefined;
     canvasLog.debug('Canvas render', { mode, drawablesCount: drawables?.length, projection, camera: camera ? JSON.stringify(camera) : undefined });
     const zoom = camera?.zoom;

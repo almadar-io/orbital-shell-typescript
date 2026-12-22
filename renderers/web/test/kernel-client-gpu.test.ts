@@ -59,6 +59,7 @@ function fakeKernel(seen: Seen, heldFails = false): KernelInstance {
     sessionTheme: () => undefined,
     sessionLocale: () => undefined,
     sessionIdentity: () => undefined,
+    sessionViewer: () => '{"user":{"id":"anonymous"},"signedIn":false}',
     dispatchMode: () => '"hybridClientOnly"',
     traitConfig: () => '{}',
     registeredSchema: () => '{}',

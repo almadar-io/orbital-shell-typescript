@@ -366,3 +366,51 @@ for (const implementation of implementations) {
     });
   });
 }
+
+const keyedSelfDispatch = {
+  name: 'own',
+  typeContractVersion: 1,
+  orbitals: [{
+    name: 'Desk',
+    entity: { name: 'Note', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+    traits: [
+      { name: 'Asker', linkedEntity: 'Note', stateMachine: { states: [{ name: 'idle', isInitial: true }], transitions: [
+        { from: 'idle', to: 'idle', event: 'GO', effects: [['program/dispatch', 'Desk.Target.HIT', {}, { key: 'k1', emit: { success: 'DONE', failure: 'REFUSED' } }]] },
+        { from: 'idle', to: 'idle', event: 'DONE' },
+        { from: 'idle', to: 'idle', event: 'REFUSED' },
+      ] } },
+      { name: 'Target', linkedEntity: 'Note', stateMachine: {
+        states: [{ name: 'idle', isInitial: true }, { name: 'asking' }, { name: 'done' }],
+        events: [{ key: 'HIT', input: true }],
+        transitions: [
+          { from: 'idle', to: 'asking', event: 'HIT', effects: [['random-bytes', 2, { emit: { success: 'OK', failure: 'BAD' } }]] },
+          { from: 'asking', to: 'done', event: 'OK' },
+          { from: 'asking', to: 'idle', event: 'BAD' },
+        ],
+      } },
+    ],
+    pages: [{ name: 'Back', path: '', protocol: 'boot', traits: [{ ref: 'Asker' }, { ref: 'Target' }] }],
+  }],
+};
+
+for (const implementation of implementations) {
+  describe.skipIf(!implementation.path)(`KernelEngine answers an Await it did not start (${implementation.name})`, () => {
+    it('answers the host ask of a keyed self dispatch target and resumes it', async () => {
+      if (!implementation.path) throw new Error('a real kernel module path is required');
+      const kernel = loadRealKernel(implementation.path);
+      let answered = (): void => {};
+      const resumed = new Promise<void>((resolve) => { answered = resolve; });
+      const engine = KernelEngine.openDocument(kernel, JSON.stringify(keyedSelfDispatch), {
+        ...ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())),
+        clockMoved: () => answered(),
+      });
+      try {
+        await engine.evaluate('Desk', { event: 'GO', targetTrait: 'Asker' }, { orbital: 'Desk' });
+        await resumed;
+        expect(engine.stateOf('Target')).toBe('done');
+      } finally {
+        engine.dispose();
+      }
+    });
+  });
+}

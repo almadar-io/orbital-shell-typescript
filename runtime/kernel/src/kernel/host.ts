@@ -76,7 +76,8 @@ export type KernelCompletion =
   | { kind: 'call'; site: CallSiteWire; key?: string; outcome: CallOutcomeWire };
 
 export interface SubstrateStreamSource {
-  subscribe(message: (value: JsonValue) => void, ended: () => void): () => void;
+  /** `ended` closes a stream that is over; `failed` closes one that could not be read, and its asker hears the failure. */
+  subscribe(message: (value: JsonValue) => void, ended: () => void, failed: (error: Error) => void): () => void;
 }
 
 /** The `audio/*` asks: the sound or track std-audio-cue resolved, the key of a playing sound (absent stops every sound), or the music fade-out length. */
@@ -475,15 +476,16 @@ async function substrate(
   };
   const failed = <T>(error: T): void => deliver(complete({ kind: 'substrate', site, key, op: request.op, args: request.args, outcome: { error: { message: failureMessage(error), errors: [] } } }));
   if (source !== undefined) {
-    void ports.inFlightCalls.run(key, (signal) => new Promise<void>((resolve) => {
+    void ports.inFlightCalls.run(key, (signal) => new Promise<void>((resolve, reject) => {
       let unsubscribe: (() => void) | undefined;
       let ended = false;
-      const end = (): void => { ended = true; unsubscribe?.(); signal.removeEventListener('abort', end); resolve(); };
+      const close = (): void => { ended = true; unsubscribe?.(); signal.removeEventListener('abort', end); };
+      const end = (): void => { close(); resolve(); };
       signal.addEventListener('abort', end, { once: true });
       unsubscribe = source.subscribe((value) => {
         if (signal.aborted) return;
         deliver(complete({ kind: 'message', site, key, value }));
-      }, end);
+      }, end, (error) => { close(); reject(error); });
       if (ended) unsubscribe();
     })).catch(failed);
     return { kind: 'serviceDeferred' };

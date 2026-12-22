@@ -155,3 +155,20 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     stop();
   });
 });
+
+describe('the page circuit is decoded', () => {
+  const held = { traits: new Map(), appTraitNames: new Set<string>(), browserEntities: new Set<string>() };
+  const resolve = (answer: string) => resolveCircuit({ pageCircuit: () => answer, contractQuery: () => '{}' }, held);
+
+  it('refuses a drifted shape', () => {
+    expect(() => resolve('{"orbitalByTrait":{}}')).toThrow('kernel wire');
+  });
+
+  it('control: the declared shape is read', () => {
+    const circuit = {
+      notFound: false, mounts: [], embedded: [], embeddedBy: [], orbitalByTrait: {}, linkedEntityByTrait: {},
+      traits: [], entities: [], ancestors: [], access: { verdict: 'pending' },
+    };
+    expect(resolve(JSON.stringify(circuit)).page).toEqual(circuit);
+  });
+});

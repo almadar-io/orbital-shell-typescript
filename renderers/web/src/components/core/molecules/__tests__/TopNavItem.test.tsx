@@ -86,16 +86,11 @@ describe('TopNavItem', () => {
     expect(screen.queryByRole('menuitem', { name: /orb/i })).toBeNull();
   });
 
-  it('a child with an absolute URL leaves the app instead of using the nav stack', () => {
-    const assign = vi.fn();
-    const original = window.location;
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, assign } });
+  it('a child with an absolute URL goes to the nav stack too: the kernel says whether it leaves', () => {
     const navigate = mount({ label: 'More', href: '#', children: [{ label: 'Docs', href: 'https://orb.almadar.io' }] });
     fireEvent.click(screen.getByRole('button', { name: /more/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /docs/i }));
-    expect(assign).toHaveBeenCalledWith('https://orb.almadar.io');
-    expect(navigate).not.toHaveBeenCalled();
-    Object.defineProperty(window, 'location', { configurable: true, value: original });
+    expect(navigate).toHaveBeenCalledWith('https://orb.almadar.io');
   });
 
   it('the parent reads as active when one of its children is the active page', () => {

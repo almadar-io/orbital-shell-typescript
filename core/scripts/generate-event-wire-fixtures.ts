@@ -158,6 +158,7 @@ const CASES: Record<string, EventWireFixture> = {
       states: IDLE_STATES,
       emittedEvents: [],
       guardFailed: 'NoteCatalog.CREATE_DRAFT',
+      rejections: [{ code: 'guard-rejected', trait: 'NoteCatalog', from: 'browsing', event: 'CREATE_DRAFT' }],
     },
   },
 

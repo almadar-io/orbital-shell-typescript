@@ -5,7 +5,7 @@ import './helpers/kernel-evaluator.setup.js';
  * `@almadar/kernel` (ALMADAR_KERNEL_DIR) and a kernel with a `MemoryStore` (ALMADAR_KERNEL_NODE or
  * ORBITAL_KERNEL_MEMORY_WASM); the suite is skipped without them.
  */
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { EntityRow, EventPayload, JsonValue, OrbitalSchema, PersistenceAdapter, ServiceHostPorts } from '@almadar/core';
 import { OrbitalServerRuntime, type LiveBroadcastItem } from '../../src/runtime/OrbitalServerRuntime.js';
@@ -235,6 +235,40 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
     expect(heard['tab-1']).toEqual([]);
     expect(heard['tab-2']).toEqual([expect.objectContaining({ event: 'SAVED' })]);
+  });
+
+  const twoPeerStreams = async (failFirstRead: boolean) => {
+    const persistence = await nativeMemory();
+    const runtime = await open(notes(), { persistence });
+    const heard: unknown[] = [];
+    const failures: string[] = [];
+    for (const tab of ['tab-1', 'tab-2', 'tab-3']) await mount(runtime, 'Main', tab);
+    for (const clientId of ['tab-2', 'tab-3']) {
+      const stop: (() => void) | undefined = runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId }])?.subscribe(
+        (frame) => heard.push(frame),
+        () => undefined,
+        (error) => { failures.push(error.message); stop?.(); },
+      );
+    }
+    if (failFirstRead) {
+      vi.spyOn(runtime['requireKernelEngine'](), 'liveStreamNext').mockImplementationOnce(() => { throw new Error('viewer unreadable'); });
+    }
+    const response = await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
+    return { response, heard, failures };
+  };
+
+  it('a_failed_stream_read_fails_that_stream_and_the_others_keep_draining', async () => {
+    const { response, heard, failures } = await twoPeerStreams(true);
+    expect(failures).toEqual(['viewer unreadable']);
+    expect(heard).toEqual([expect.objectContaining({ event: 'SAVED' })]);
+    expect(response.success).toBe(true);
+  });
+
+  it('control_with_every_stream_read_both_peers_hear_the_item_and_neither_fails', async () => {
+    const { response, heard, failures } = await twoPeerStreams(false);
+    expect(failures).toEqual([]);
+    expect(heard).toHaveLength(2);
+    expect(response.success).toBe(true);
   });
 
   // G-ORBITAL-SHELL-RUST-052: the kernel orders a session's pushes by frame version; a direct answer to the tab moves the order on, so a push after it is not held.

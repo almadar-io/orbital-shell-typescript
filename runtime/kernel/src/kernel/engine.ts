@@ -4,11 +4,12 @@
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
 import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundBegunSchema, InboundHeldSchema, InboundSettledSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, orbitalInlineEntities, storesRowsInBrowser, isJsonObject, MountSeedSchema, EntityRowSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
-import { decodeEventRequest, decodeEventResponse, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
+import { decodeEventRequest, decodeEventResponse, decodeProgramSurface, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
 
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
-import type { IoReplyWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, ResolveProgressWire, ServerProgressWire } from './wire.js';
+import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, PendingRequestWire, ResolveProgressWire, ServerProgressWire } from './wire.js';
+import { createLogger } from '@almadar/logger';
 import { readDefsJson } from './blobs.js';
 
 /** A server the engine runs on; `gpu` is the same server when it holds `gpu/` asks for an installed answerer. */
@@ -76,13 +77,6 @@ interface Turn {
   readonly ran: (running: Running) => void;
   readonly failed: (error: Error) => void;
 }
-
-/** The kernel's `programSurface` answer, typed by the generated wire type. */
-const PROGRAM_SURFACE = {
-  parse(input: ReturnType<typeof JSON.parse>): ProgramSurface {
-    return input;
-  },
-};
 
 function declaredEntityTypes(schema: OrbitalSchema): string[] {
   return schema.orbitals.flatMap((orbital) =>
@@ -158,6 +152,8 @@ export function decodeCompletionRequest(text: string): DeferredCallOutcome | nul
   const value: JsonValue = JSON.parse(text);
   return value === null ? null : decodeOrbitalRequest(value, 'completionRequest');
 }
+
+const log = createLogger('almadar:runtime:kernel-engine');
 
 export class KernelEngine {
   private handle: KernelServerHandle;
@@ -498,7 +494,7 @@ export class KernelEngine {
 
   /** What the kernel holds of every trait of the program, in name order, and the browser-stored entities. */
   programSurface(): ProgramSurface {
-    return this.contract(PROGRAM_SURFACE, { kind: 'programSurface' });
+    return this.contract({ parse: decodeProgramSurface }, { kind: 'programSurface' });
   }
 
   /** The entities a provider acting as the caller may read. */
@@ -699,6 +695,8 @@ export class KernelEngine {
     if (progress.status !== 'queued') return this.running(progress, streams);
     return new Promise<Running>((ran, failed) => {
       this.turns.set(progress.ticket, { streams, ran, failed });
+      // A flight the kernel started may be what holds the process: its asks are answered now, not after this call.
+      this.takeReady();
     });
   }
 
@@ -715,7 +713,12 @@ export class KernelEngine {
       const next = decodeNext(this.handle.next());
       if (next === null) return;
       const turn = this.turns.get(next.ticket);
-      if (turn === undefined) throw new Error(`kernel wire: the kernel ran ticket ${next.ticket}, which nothing waits on`);
+      if (turn === undefined) {
+        // Work the kernel started itself (a keyed self dispatch's target): its asks arrive here, under a ticket no call waits on.
+        if (next.outcome === 'failed' || next.progress.status !== 'await') throw new Error(`kernel wire: the kernel ran ticket ${next.ticket}, which nothing waits on`);
+        void this.answerUnstarted(next.progress.flight, next.progress.requests);
+        continue;
+      }
       this.turns.delete(next.ticket);
       if (next.outcome === 'failed') {
         turn.failed(Object.assign(new Error(next.error), { code: next.code, status: next.status }));
@@ -724,6 +727,37 @@ export class KernelEngine {
       if (next.progress.status === 'queued') throw new Error('kernel wire: the kernel queued work it was running');
       turn.ran(this.running(next.progress, turn.streams));
     }
+  }
+
+  /** Answer the asks of a flight no call of this host started; the kernel queues any further ones on `next` again. */
+  private async answerUnstarted(flight: number, requests: PendingRequestWire[]): Promise<void> {
+    const handle = this.handle;
+    try {
+      const replies: IoReplyWire[] = await Promise.all(
+        requests.map(async (pending) => ({ id: pending.id, answer: await this.answerUnstartedAsk(pending.request, flight) })),
+      );
+      decodeProgress(handle.resume(flight, JSON.stringify(replies)));
+    } catch (error) {
+      handle.abandon(flight);
+      log.error('a kernel-started flight could not be answered', { flight, error: error instanceof Error ? error.message : String(error) });
+    }
+    this.ports.clockMoved?.();
+    this.takeReady();
+  }
+
+  /** The scope is what the kernel stamped on the ask's call site; the deliveries that need an orbital are unprovided without one. */
+  private answerUnstartedAsk(request: IoRequestWire, flight: number): Promise<IoAnswerWire> {
+    const site = 'site' in request ? request.site : undefined;
+    if (site?.orbital === undefined && request.kind === 'substrate' && (request.op === 'program/dispatch' || request.op === 'program/inputs' || request.op === 'program/resolve-rows')) {
+      return Promise.resolve({ kind: 'unprovided' });
+    }
+    // An ask with no orbital on its site is one no port reads an orbital for (rows, clock, random).
+    return answerRequest(this.ports, request, {
+      orbital: site?.orbital ?? '',
+      ...(site?.asker?.clientId !== undefined ? { originClientId: site.asker.clientId } : {}),
+      ...(site?.asker?.locale !== undefined ? { locale: site.asker.locale } : {}),
+      flight,
+    });
   }
 }
 

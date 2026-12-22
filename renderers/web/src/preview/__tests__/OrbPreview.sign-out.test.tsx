@@ -10,6 +10,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { OrbitalSchema } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
+import { UserProvider } from '../../providers/UserContext';
 import { TEST_TYPE_CONTRACT_VERSION } from '../../test-support/kernel-engine';
 
 class ResizeObserverStub {
@@ -65,5 +66,56 @@ describe('sign-out on the interpreter', () => {
   it('control: a host with no sign-out offers none and nothing breaks', async () => {
     await signOutFrom();
     expect(screen.getAllByText('Maya Buyer').length).toBeGreaterThan(0);
+  });
+});
+
+const owned: OrbitalSchema = {
+  typeContractVersion: TEST_TYPE_CONTRACT_VERSION,
+  name: 'tasks',
+  orbitals: [{
+    name: 'Home',
+    entity: { name: 'HomeState', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+    traits: [{
+      name: 'HomeView',
+      linkedEntity: 'HomeState', dispatch: 'client',
+      stateMachine: {
+        states: [{ name: 'idle', isInitial: true }],
+        events: [],
+        transitions: [{
+          from: 'idle', to: 'idle', event: 'INIT',
+          effects: [['render-ui', 'main', {
+            type: 'data-list',
+            entity: [{ id: 'r1', title: 'Alice task', ownerId: 'u-alice' }],
+            fields: [{ name: 'title' }],
+            itemActions: [{ event: 'EDIT', label: 'Edit', when: ['fn', 'row', ['=', ['object/get', '@row', 'ownerId'], '@user.id']] }],
+          }]],
+        }],
+      },
+    }],
+    pages: [{ name: 'HomePage', path: '/', traits: [{ ref: 'HomeView' }] }],
+  }] as OrbitalSchema['orbitals'],
+};
+
+describe('a signed-out kernel viewer', () => {
+  it('leaves the embedding app\'s own UserProvider in effect', async () => {
+    render(
+      <MemoryRouter>
+        <UserProvider user={{ id: 'u-alice', role: 'member', permissions: [] }}>
+          <OrbPreview schema={owned} isolated />
+        </UserProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Alice task');
+    expect(screen.queryByTestId('action-EDIT')).not.toBeNull();
+  });
+
+  it('control: with no outer provider the owner-only action is not drawn', async () => {
+    render(
+      <MemoryRouter>
+        <OrbPreview schema={owned} isolated />
+      </MemoryRouter>,
+    );
+    await screen.findByText('Alice task');
+    expect(screen.queryByTestId('action-EDIT')).toBeNull();
   });
 });

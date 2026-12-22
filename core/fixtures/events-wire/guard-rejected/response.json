@@ -1,6 +1,14 @@
 {
   "emittedEvents": [],
   "guardFailed": "NoteCatalog.CREATE_DRAFT",
+  "rejections": [
+    {
+      "code": "guard-rejected",
+      "event": "CREATE_DRAFT",
+      "from": "browsing",
+      "trait": "NoteCatalog"
+    }
+  ],
   "states": {
     "InlineButtonRender3": "idle",
     "NoteCatalog": "browsing",
