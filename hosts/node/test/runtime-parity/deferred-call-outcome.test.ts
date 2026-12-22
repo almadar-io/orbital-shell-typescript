@@ -8,6 +8,7 @@ import './helpers/kernel-evaluator.setup.js';
 import { describe, expect, it } from 'vitest';
 import type { JsonValue, OrbitalSchema, Trait, TypedEffect } from '@almadar/core';
 import { OrbitalServerRuntime, type HostDispatchItem } from '../../src/runtime/OrbitalServerRuntime.js';
+import { MEMORY_KERNEL_PATH, memoryKernel, nativeMemory } from './helpers/native-memory.js';
 
 const render = (text: string): TypedEffect => ['render-ui', 'main', { type: 'typography', content: text }];
 const slowCall: TypedEffect = ['call-service', 'svc', 'work', {}, { emit: { success: 'ANSWERED', failure: 'ANSWER_FAILED' } }];
@@ -164,6 +165,57 @@ describe('a call in a follow-on step', () => {
     await arrived;
     expect(dispatched[0]?.response.states).toMatchObject({ Chain: 'built' });
   });
+
+  const rowsSchema = (ownerId: string): OrbitalSchema => {
+    const create: TypedEffect = ['persist', 'create', 'Note', { id: 'note-row', ownerId }, { emit: { success: 'SAVED' } }];
+    return {
+      name: 'sinkRows', typeContractVersion: 1, version: '1.0.0',
+      orbitals: [{
+        name: 'App', pages: [],
+        entity: {
+          name: 'Note', persistence: 'persistent', read_policy: ['=', '@entity.ownerId', '@user.id'], create_policy: true,
+          fields: [{ name: 'id', type: 'string', primaryKey: true }, { name: 'ownerId', type: 'string' }],
+        },
+        traits: [starter, {
+          name: 'Writer', linkedEntity: 'Note',
+          listens: [{ event: 'PING', source: { kind: 'trait', trait: 'Starter' }, triggers: 'ASK' }],
+          emits: [{ event: 'ANSWERED', scope: 'internal' }, { event: 'ANSWER_FAILED', scope: 'internal' }, { event: 'SAVED', scope: 'external' }],
+          stateMachine: {
+            states: [{ name: 'idle', isInitial: true }, { name: 'asking' }, { name: 'done' }],
+            events: [{ key: 'ASK', name: 'ASK' }, { key: 'ANSWERED', name: 'ANSWERED' }, { key: 'ANSWER_FAILED', name: 'ANSWER_FAILED' }],
+            transitions: [
+              { from: 'idle', to: 'asking', event: 'ASK', effects: [slowCall] },
+              { from: 'asking', to: 'done', event: 'ANSWERED', effects: [create] },
+            ],
+          },
+        }],
+      }],
+    };
+  };
+
+  const sunk = async (ownerId: string) => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false, effectHandlers: { callService: async () => { await gate; return { answer: 1 }; } } });
+    const dispatched: HostDispatchItem[] = [];
+    let notify: () => void = () => {};
+    const arrived = new Promise<void>((r) => { notify = r; });
+    runtime.setHostDispatchSink((item) => { dispatched.push(item); notify(); });
+    await runtime.register(rowsSchema(ownerId));
+    await mountTab(runtime, 'App');
+    await runtime.processOrbitalEvent('App', { event: 'SUBMIT', targetTrait: 'Starter', clientId: 'tab-1' });
+    release();
+    await arrived;
+    return JSON.stringify(dispatched);
+  };
+
+  it.skipIf(MEMORY_KERNEL_PATH === undefined)('the host-dispatch sink gets no row the asking tab may not read', async () => {
+    expect(await sunk('bob')).not.toContain('note-row');
+  }, 5000);
+
+  it.skipIf(MEMORY_KERNEL_PATH === undefined)('control: the host-dispatch sink gets a row the asking tab may read', async () => {
+    expect(await sunk('anonymous')).toContain('note-row');
+  }, 5000);
 
   it('control: a request\'s own call still answers in that request', async () => {
     const { runtime, release, dispatched } = gatedRuntime();

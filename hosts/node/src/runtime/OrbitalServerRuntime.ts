@@ -81,6 +81,7 @@ import type {
   InboundDelivery,
 } from "@almadar/core";
 import type { LiveBroadcastItem, ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
+import { decodeEventRequest, decodeEventResponse } from "@almadar/core/kernel-wire";
 import { dispatchInbound, InboundWaits } from "@almadar/shell-runtime";
 import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
@@ -833,9 +834,19 @@ export class OrbitalServerRuntime {
   /** One item the kernel made for a response: to the live sinks, and a dispatch it carries also to the host-dispatch sink. */
   private publishKernelItem(item: KernelLiveItem): void {
     this.publishLiveItem(item);
-    if (item.dispatch !== undefined) {
-      this.hostDispatchSink?.({ orbitalName: item.dispatch.orbitalName, request: item.dispatch.request, response: item.dispatch.response, ...(item.originClientId !== undefined ? { originClientId: item.originClientId } : {}) });
+    if (item.dispatch !== undefined) this.handDispatch(item, item.dispatch);
+  }
+
+  /** The sink gets the dispatch as the asking tab may receive it, judged by the kernel; an item that does not reach that tab sends nothing. */
+  private handDispatch(item: KernelLiveItem, dispatch: KernelLiveDispatch): void {
+    const sink = this.hostDispatchSink;
+    if (sink === null || item.originClientId === undefined) return;
+    const frame = this.requireKernelEngine().liveItemForClient(item, item.originClientId);
+    if (frame === undefined) return;
+    if (frame === null || typeof frame !== 'object' || Array.isArray(frame) || frame['type'] !== 'dispatch') {
+      throw new Error(`kernel wire: liveItemForClient answered no dispatch for ${dispatch.request.event}`);
     }
+    sink({ orbitalName: dispatch.orbitalName, request: decodeEventRequest(frame['request']), response: decodeEventResponse(frame['response']), originClientId: item.originClientId });
   }
 
   /** Wire where a host-run dispatch's result goes (see `HostDispatchItem`); a fresh call replaces the previous sink. */
