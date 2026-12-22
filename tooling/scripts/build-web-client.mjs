@@ -12,9 +12,12 @@
  *   ... --profiling --out <dir>                                       a production build left unminified, so a browser
  *                                                                      profile names its functions; never shipped
  *
- * With --workspace, `orb tailwind-content` first rewrites the template's tailwind-content.txt from the behaviors resolved
- * from <root>, so the bundled CSS carries their classes. A release build uses the committed list: the private behaviors
- * it is generated from are not installable there.
+ *   ... --workspace <root> --styles                                    also refresh the committed style list first
+ *
+ * The bundled CSS carries the classes the template's committed tailwind-content.txt lists. With --styles,
+ * `orb tailwind-content` first rewrites it from every behavior resolved from <root> (slow, G-STD-802): run it when a
+ * behavior uses a class no behavior used before; the release passes it (release.json). Without --workspace the committed
+ * list is used: the private behaviors it is generated from are not installable there.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -32,6 +35,8 @@ const flag = (name) => {
 const out = path.resolve(flag('--out') ?? path.join(repo, 'templates', 'almadar-web-client'));
 const workspace = flag('--workspace');
 const profiling = args.includes('--profiling');
+const styles = args.includes('--styles');
+if (styles && workspace === undefined) throw new Error('--styles reads the behaviors of a workspace: name it with --workspace <root>');
 if (profiling && flag('--out') === undefined) throw new Error('--profiling builds a client that is never shipped: name its --out');
 
 /** The monorepo folder of each @almadar package the client depends on. */
@@ -53,7 +58,7 @@ const run = (cmd, argv, cwd, env = {}) => execFileSync(cmd, argv, { cwd, stdio: 
 
 const tailwindContent = path.join(repo, 'templates', 'almadar-shell', 'packages', 'client', 'tailwind-content.txt');
 // A workspace build is a dev build, and the dev binary is orb-dev (orb is only the installed release).
-if (workspace !== undefined) run(process.env.ORB_BIN ?? 'orb-dev', ['tailwind-content', '--out', tailwindContent], path.resolve(workspace));
+if (styles) run(process.env.ORB_BIN ?? 'orb-dev', ['tailwind-content', '--out', tailwindContent], path.resolve(workspace));
 // Linked packages are bundled from their dist/, so a workspace build rebuilds the renderer and the workspace packages it re-exports first (G-ORB-694).
 if (workspace !== undefined) run('pnpm', ['--filter', '@almadar/shell-web...', 'build'], path.resolve(workspace));
 
