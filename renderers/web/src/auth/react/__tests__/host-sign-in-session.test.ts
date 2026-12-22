@@ -11,6 +11,7 @@ function fakeAuth(current: SignedInUser | null, token: string | undefined): Brow
     signInWithEmail: refuse,
     signUpWithEmail: refuse,
     signInWithGoogle: refuse,
+    signInAsPersona: refuse,
     googleCredential: refuse,
     googleDeviceCredential: refuse,
     offersGoogle: false,
@@ -38,5 +39,21 @@ describe('hostSignIn session', () => {
 
   it('refuses when nobody is signed in', async () => {
     await expect(hostSignIn(fakeAuth(null, undefined))({ method: 'session' })).rejects.toThrow('No viewer is signed in');
+  });
+});
+
+describe('hostSignIn persona', () => {
+  it('signs in as the named persona and answers like the email method', async () => {
+    const asked: string[] = [];
+    const auth: BrowserAuth = {
+      ...fakeAuth(null, 'tok'),
+      signInAsPersona: async (persona) => {
+        asked.push(persona);
+        return lena;
+      },
+    };
+    const answer = await hostSignIn(auth)({ method: 'persona', persona: 'Person Id 1' });
+    expect(asked).toEqual(['Person Id 1']);
+    expect(answer).toEqual({ uid: 'u1', email: 'lena@studio.test', displayName: 'Lena Kovač', idToken: 'tok' });
   });
 });

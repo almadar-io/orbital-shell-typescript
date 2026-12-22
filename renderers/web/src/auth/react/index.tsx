@@ -175,6 +175,7 @@ export function hostSignIn(auth: BrowserAuth): (request: HostSignInRequest) => P
       }
       if (request.method === 'google') return userAnswer(auth, await auth.signInWithGoogle());
       if (request.method === 'email') return userAnswer(auth, await auth.signInWithEmail(request.email, request.password));
+      if (request.method === 'persona') return userAnswer(auth, await auth.signInAsPersona(request.persona));
       if ('continueUrl' in request) {
         await auth.sendSignInLinkToEmail(request.email, request.continueUrl);
         return { sent: true };

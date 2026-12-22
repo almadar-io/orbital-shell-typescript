@@ -14,6 +14,7 @@ function fakeAuth(calls: string[]): BrowserAuth {
     signInWithEmail: refuse,
     signUpWithEmail: refuse,
     signInWithGoogle: refuse,
+    signInAsPersona: refuse,
     googleCredential: refuse,
     googleDeviceCredential: refuse,
     offersGoogle: false,

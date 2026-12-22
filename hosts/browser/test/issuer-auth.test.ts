@@ -73,6 +73,23 @@ describe('issuer sign-in endpoints', () => {
     expect(h.calls[1]).toEqual({ path: '/v1/password/sign-up', body: { app: 'kflow', email: 'a@b.c', password: 'pw', name: 'Ann' } });
   });
 
+  it('a persona sign-in posts the persona id and adopts the answered session', async () => {
+    const h = harness([{ status: 200, body: answer(1) }]);
+    const auth = h.make();
+    const signed = await auth.signInAsPersona('Person Id 1');
+    expect(h.calls[0]).toEqual({ path: '/v1/persona-sign-in', body: { app: 'kflow', id: 'Person Id 1' } });
+    expect(signed.uid).toBe('u1');
+    expect(await auth.idToken()).toBe(answer(1).idToken);
+    expect((await auth.currentUser())?.uid).toBe('u1');
+  });
+
+  it('a persona sign-in on an issuer with personas off is refused and signs nobody in', async () => {
+    const h = harness([{ status: 404, body: { error: 'not-found' } }]);
+    const auth = h.make();
+    await expect(auth.signInAsPersona('Person Id 1')).rejects.toMatchObject({ code: 'auth/not-found', message: '/v1/persona-sign-in answered 404: not-found' });
+    expect(await auth.currentUser()).toBeNull();
+  });
+
   it('wrong credentials and a reset-required account carry the codes hostSignIn maps', async () => {
     const h = harness([{ status: 401, body: { error: 'wrong-credentials' } }, { status: 403, body: { error: 'password-reset-required' } }]);
     const auth = h.make();

@@ -136,6 +136,24 @@ describe('auth/sign-in: the host ask whose answer returns to the asking trait (E
     expect(parseSignInRequest([{ method: 'email', email: 'a@b.c', password: 'pw', viewer: false }])).toEqual({ error: 'auth/sign-in: viewer is not a field of the email method' });
   });
 
+  it('a persona request names the persona id and nothing else', () => {
+    expect(parseSignInRequest([{ method: 'persona', persona: 'Person Id 1' }])).toEqual({ request: { method: 'persona', persona: 'Person Id 1' } });
+  });
+
+  it('a persona request without a persona id is refused', () => {
+    const refused = { error: "auth/sign-in: persona takes the persona's id" };
+    expect(parseSignInRequest([{ method: 'persona' }])).toEqual(refused);
+    expect(parseSignInRequest([{ method: 'persona', persona: '' }])).toEqual(refused);
+  });
+
+  it('control: a persona request takes no other field', () => {
+    expect(parseSignInRequest([{ method: 'persona', persona: 'p', email: 'a@b.c' }])).toEqual({ error: 'auth/sign-in: email is not a field of the persona method' });
+  });
+
+  it('an unknown method is refused by naming every method', () => {
+    expect(parseSignInRequest([{ method: 'sms' }])).toEqual({ error: 'auth/sign-in: method must be google, email, emailLink, session or persona' });
+  });
+
   it('parses each method to its one request and refuses every other shape by name', () => {
     expect(parseSignInRequest([{ method: 'google' }])).toEqual({ request: { method: 'google' } });
     expect(parseSignInRequest([{ method: 'email', email: 'a@b.c', password: 'pw' }])).toEqual({ request: { method: 'email', email: 'a@b.c', password: 'pw' } });
