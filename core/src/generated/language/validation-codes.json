@@ -1350,6 +1350,11 @@
     "description": "An orbital, trait or emit id without its kind's prefix (orb_, trt_, evt_)"
   },
   {
+    "code": "ORB_LOAD_NO_INITIAL_STATE",
+    "category": "load",
+    "description": "A trait whose state machine marks no initial state"
+  },
+  {
     "code": "ORB_LOAD_OPTION_SHAPE",
     "category": "load",
     "description": "A literal record handed to a closed record parameter with a field missing, undeclared or outside a closed set"
