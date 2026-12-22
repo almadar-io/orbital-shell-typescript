@@ -64,7 +64,6 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     const client = createKernelClient({
       instance: Promise.resolve(kernel),
       store,
-      traitIndex: surface,
       registered: Promise.resolve({ kind: 'noHost' }),
       clientId: 'rasm-mount-test',
     });
@@ -93,7 +92,6 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     const client = createKernelClient({
       instance: Promise.resolve(own),
       store: createMemoryCircuitStore(memoryTraitDefinitions(surface)),
-      traitIndex: surface,
       registered: Promise.resolve({ kind: 'noHost' }),
       clientId: 'rasm-mount-order-test',
     });
@@ -124,7 +122,6 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     const client = createKernelClient({
       instance: Promise.resolve(own),
       store: createMemoryCircuitStore(memoryTraitDefinitions(surface)),
-      traitIndex: surface,
       registered: Promise.resolve({ kind: 'noHost' }),
       clientId,
     });

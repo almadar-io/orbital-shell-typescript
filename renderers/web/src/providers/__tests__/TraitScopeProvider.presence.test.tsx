@@ -26,7 +26,7 @@ describe('TraitScopeProvider tracks a watched trait\'s output', () => {
     const { getByText } = render(<TraitScopeProvider orbital="O" trait="Spin"><span>out</span></TraitScopeProvider>);
     const wrapper = getByText('out').parentElement;
     expect(wrapper?.getAttribute('data-trait-presence')).toBe('Spin');
-    expect(getTraitPresence().state(['Spin'])).not.toBe('absent');
+    expect(getTraitPresence().output('Spin')).not.toBe('absent');
     release();
   });
 

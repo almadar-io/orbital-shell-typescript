@@ -354,7 +354,6 @@ export function useCircuitKernel(
   const kernelClient = useMemo<KernelClient>(() => createLazyKernelClient({
     instance: kernelInstance,
     store,
-    traitIndex,
     registered: registered.promise,
     clientId: getTabClientId(),
     onTrap: rebuildKernel,
@@ -365,7 +364,7 @@ export function useCircuitKernel(
     ...(readLazy !== undefined ? { readLazy } : {}),
     // The kv store is keyed by the program's name alone, so a locale switch keeps this client (and its local legs) open and its kept data in place.
     ...(programName !== '' ? { kvStore: { app: programName } } : {}),
-  }), [kernelInstance, store, traitIndex, registered, clock, effectiveTransport, options.observer, gpu, programName, readLazy, rebuildKernel]);
+  }), [kernelInstance, store, registered, clock, effectiveTransport, options.observer, gpu, programName, readLazy, rebuildKernel]);
   useEffect(() => {
     if (viewerLocale === undefined) return;
     kernelClient.viewerLocale(viewerLocale).catch((err: Error) => log.error('locale:refused', { locale: viewerLocale, error: err.message }));

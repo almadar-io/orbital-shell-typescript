@@ -5,7 +5,6 @@ import type { EventResponse } from '@almadar/core';
 import { createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
 import { createKernelClient } from '../src/lib/kernel-client';
-import { NO_CIRCUIT } from '../src/lib/circuit-surface';
 import type { KernelInstance } from '../src/lib/kernel-wire';
 
 const response = (): EventResponse => ({ success: true, transitioned: true, states: { Sim: 'idle' }, emittedEvents: [] });
@@ -87,7 +86,6 @@ const heldPosts = (seen: Seen): Posted[] => seen.posted.filter((p) => p.kind ===
 const clientOver = (k: KernelInstance, withGpu = true) => createKernelClient({
   instance: Promise.resolve(k),
   store: createMemoryCircuitStore(),
-  traitIndex: NO_CIRCUIT,
   registered: Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
   clientId: 'test',
   ...(withGpu ? { gpu: Promise.resolve(gpuHost) } : {}),

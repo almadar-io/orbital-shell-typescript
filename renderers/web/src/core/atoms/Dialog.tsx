@@ -9,7 +9,7 @@
  * for non-modal use cases.
  */
 
-import type { A11yProps, ClassString } from '@almadar/core';
+import type { A11yProps, AriaRole, ClassString } from '@almadar/core';
 import React from "react";
 import { cn } from "../lib/cn";
 
@@ -18,6 +18,10 @@ export interface DialogProps extends Omit<React.DialogHTMLAttributes<HTMLDialogE
   className?: ClassString;
   /** Dialog contents */
   children?: React.ReactNode;
+  /** WAI-ARIA role: `alertdialog` when the dialog interrupts and needs an answer. */
+  role?: AriaRole;
+  /** Whether the page behind is inert to assistive technology */
+  "aria-modal"?: boolean;
 }
 
 export const Dialog = React.forwardRef<HTMLDialogElement, DialogProps>(

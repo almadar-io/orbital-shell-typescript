@@ -3,7 +3,6 @@ import type { EventResponse } from '@almadar/core';
 import { createMemoryCircuitStore } from '../../index';
 import { createKernelClient } from '../kernel-client';
 import type { TransitionObserver } from '../../index';
-import { NO_CIRCUIT } from '../circuit-surface';
 import type { KernelInstance } from '../kernel-wire';
 
 const render = (trait: string): EventResponse => ({
@@ -76,7 +75,6 @@ describe('a dispatch whose server leg settles past its folds', () => {
     const client = createKernelClient({
       instance: Promise.resolve(kernel),
       store: createMemoryCircuitStore([]),
-      traitIndex: NO_CIRCUIT,
       registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
     });
@@ -93,7 +91,6 @@ describe('the client door decodes what the kernel answers', () => {
     createKernelClient({
       instance: Promise.resolve({ ...fakeKernel([]), routeMounts: () => answer }),
       store: createMemoryCircuitStore([]),
-      traitIndex: NO_CIRCUIT,
       registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
     }).routeMounts('/');
@@ -116,7 +113,6 @@ describe('declaring transition observation at boot', () => {
     const client = createKernelClient({
       instance: Promise.resolve(kernel),
       store: createMemoryCircuitStore([]),
-      traitIndex: NO_CIRCUIT,
       registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
       ...(observer !== undefined ? { observer } : {}),
@@ -138,7 +134,6 @@ describe('declaring transition observation at boot', () => {
       createKernelClient({
         instance,
         store: createMemoryCircuitStore([]),
-        traitIndex: NO_CIRCUIT,
         registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
         clientId: 'test',
         ...(observer !== undefined ? { observer } : {}),
