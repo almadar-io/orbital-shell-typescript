@@ -1,13 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuthContext } from '../AuthContext';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { z } from 'zod';
 
 const EMAIL_FOR_SIGN_IN_KEY = 'emailForSignIn';
-const RETURN_TO_KEY = 'returnToAfterSignIn';
-
-/** The navigation state an `access: authenticated` page's gate sends here. */
-const SignInNavState = z.object({ returnTo: z.string().regex(/^\/(?!\/)/) });
 
 /** `signUp` is the program's `signUp:` header: only then does the page offer creating an account. */
 interface LoginProps {
@@ -38,25 +32,6 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
     completePasswordSet,
     clearError,
   } = useAuthContext();
-  const navigate = useNavigate();
-  const { state: navState } = useLocation();
-
-  // Redirect on successful auth
-  const { user } = useAuthContext();
-  useEffect(() => {
-    const parsed = SignInNavState.safeParse(navState);
-    if (parsed.success) window.localStorage.setItem(RETURN_TO_KEY, parsed.data.returnTo);
-  }, [navState]);
-
-  useEffect(() => {
-    if (user) {
-      const parsed = SignInNavState.safeParse(navState);
-      const kept = SignInNavState.safeParse({ returnTo: window.localStorage.getItem(RETURN_TO_KEY) });
-      window.localStorage.removeItem(RETURN_TO_KEY);
-      const target = parsed.success ? parsed.data.returnTo : kept.success ? kept.data.returnTo : '/';
-      navigate(target, { replace: true });
-    }
-  }, [user, navigate, navState]);
 
   useEffect(() => {
     const linkEmail = settingPassword ? null : setPasswordLinkEmail(window.location.href);
@@ -76,7 +51,6 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
         signInWithEmailLink(emailForSignIn, window.location.href)
           .then(() => {
             window.localStorage.removeItem(EMAIL_FOR_SIGN_IN_KEY);
-            window.history.replaceState({}, document.title, '/login');
             setCompletingEmailLink(false);
           })
           .catch(() => {
@@ -111,7 +85,6 @@ const Login: React.FC<LoginProps> = ({ signUp }) => {
 
     await signInWithEmailLink(emailForLinkCompletion, window.location.href);
     window.localStorage.removeItem(EMAIL_FOR_SIGN_IN_KEY);
-    window.history.replaceState({}, document.title, '/login');
     setCompletingEmailLink(false);
     setEmailForLinkCompletion('');
   };

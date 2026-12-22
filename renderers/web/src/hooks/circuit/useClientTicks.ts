@@ -1,9 +1,8 @@
 /**
  * useClientTicks — runs the kernel's tick clock for a circuit.
  *
- * The kernel decides which declared ticks are due and when to wake (`KernelClient.startFrames`, paused while the
- * document is hidden); this hook only holds that clock while the view runs ticks and hands each tick's outcomes to the
- * painter.
+ * The kernel decides which declared ticks are due and when to wake (`KernelClient.startFrames`); this hook only holds
+ * that clock while the view runs ticks and hands each tick's outcomes to the painter.
  *
  * @packageDocumentation
  */

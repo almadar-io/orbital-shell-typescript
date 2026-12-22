@@ -92,9 +92,9 @@ export interface SiteMeta {
  */
 export const HOST_SIGN_IN_ROUTE = '/login';
 
-/** Whether `path` is {@link HOST_SIGN_IN_ROUTE}, ignoring a trailing slash. */
+/** Whether `path` is {@link HOST_SIGN_IN_ROUTE}, ignoring a query, a fragment and a trailing slash. */
 export function isHostSignInRoute(path: string): boolean {
-  return path.replace(/\/+$/, '') === HOST_SIGN_IN_ROUTE;
+  return path.replace(/[?#].*$/, '').replace(/\/+$/, '') === HOST_SIGN_IN_ROUTE;
 }
 
 /** A program's messages: locale → qualified key (`<behavior>:<key>`) → message. Resolution stores them in the program's `messages`. */

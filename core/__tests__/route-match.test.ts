@@ -5,9 +5,8 @@
  * comparator left `/appointments/:id` ahead of it.
  */
 import { beforeAll, describe, it, expect } from 'vitest';
-import { defaultPage, resolveRoute } from '../index';
+import { resolveRoute } from '../index';
 import { installTestKernel } from './kernel-glue';
-import type { ResolvedOrbital, ResolvedOrbitalSchema } from '../src/types/schema.js';
 
 const healthcare = ['/patients', '/patients/upload', '/patients/:id', '/appointments/waitlist', '/appointments',
   '/appointments/reminder', '/appointments/:id', '/my-appointments', '/intake', '/prescriptions/refill-requests',
@@ -62,61 +61,6 @@ describe('resolveRoute edges', () => {
 
   it('a candidate with no path is never a route', () => {
     expect(resolveRoute([{ path: undefined }, { path: '/a' }], '/a', (c) => c.path)?.candidate.path).toBe('/a');
-  });
-});
-
-describe('defaultPage — the page an app shows when no page matches its route', () => {
-  const page = (name: string, path: string) => ({ name, path, traits: [{ ref: `${name}View` }] });
-  const orbital = (name: string, pages: ResolvedOrbital['pages']): ResolvedOrbital => ({ name, entity: { name: `${name}Item`, persistence: 'persistent', fields: [] }, traits: [], pages });
-
-  it('is the first inline page of the first orbital that declares one', () => {
-    const schema: ResolvedOrbitalSchema = { name: 'shop', orbitals: [orbital('Shop', [page('Shop', '/shop'), page('Cart', '/cart')]), orbital('Orders', [page('Orders', '/orders')])] };
-    expect(defaultPage(schema)).toEqual({ page: page('Shop', '/shop'), orbitalName: 'Shop' });
-  });
-
-  it('skips page references and orbitals without pages', () => {
-    const schema: ResolvedOrbitalSchema = { name: 'app', orbitals: [orbital('Rules', []), orbital('Shell', ['Other.pages.Home', page('Desk', '/desk')])] };
-    expect(defaultPage(schema)?.page.name).toBe('Desk');
-  });
-
-  it('is the page the program declares initial, in any orbital', () => {
-    const home = { ...page('Home', '/'), isInitial: true };
-    const schema: ResolvedOrbitalSchema = { name: 'studio', orbitals: [orbital('Account', [page('Account', '/settings/account')]), orbital('Apps', [home])] };
-    expect(defaultPage(schema)).toEqual({ page: home, orbitalName: 'Apps' });
-  });
-
-  it('edge: several initial pages, the first in declaration order wins', () => {
-    const en = { ...page('HomeEN', '/'), isInitial: true };
-    const ar = { ...page('HomeAR', '/ar'), isInitial: true };
-    const schema: ResolvedOrbitalSchema = { name: 'studio', orbitals: [orbital('Account', [page('Account', '/settings/account')]), orbital('AppsEN', [en]), orbital('AppsAR', [ar])] };
-    expect(defaultPage(schema)?.page.name).toBe('HomeEN');
-  });
-
-  it('control: isInitial false is not a declaration', () => {
-    const schema: ResolvedOrbitalSchema = { name: 'app', orbitals: [orbital('A', [page('A', '/a')]), orbital('B', [{ ...page('B', '/b'), isInitial: false }])] };
-    expect(defaultPage(schema)?.page.name).toBe('A');
-  });
-
-  it('control: no inline page anywhere, no default', () => {
-    expect(defaultPage({ name: 'atom', orbitals: [orbital('Rules', [])] })).toBeNull();
-  });
-});
-
-describe('defaultPage — protocol pages are not routes', () => {
-  const orbital = (pages: ResolvedOrbital['pages']): ResolvedOrbital => ({ name: 'O', entity: { name: 'Item', persistence: 'persistent', fields: [] }, traits: [], pages });
-  const api = { name: 'Api', path: '', protocol: 'http', traits: [{ ref: 'Http1' }] };
-  const home = { name: 'Home', path: '/', traits: [{ ref: 'HomeView' }] };
-
-  it('skips a protocol page declared before the first route', () => {
-    expect(defaultPage({ name: 'app', orbitals: [orbital([api, home])] })?.page.name).toBe('Home');
-  });
-
-  it('a protocol page marked initial is still not a default route', () => {
-    expect(defaultPage({ name: 'app', orbitals: [orbital([{ ...api, isInitial: true }, home])] })?.page.name).toBe('Home');
-  });
-
-  it('control: a program of protocol pages only has no default route', () => {
-    expect(defaultPage({ name: 'app', orbitals: [orbital([api])] })).toBeNull();
   });
 });
 

@@ -6,7 +6,6 @@
 import { describe, it, expect } from 'vitest';
 import { HOST_SIGN_IN_ROUTE, isHostSignInRoute } from '../src/types/schema.js';
 import { readValidatedProgram } from '../src/types/program-document.js';
-import { notFoundPage } from '../src/route-match.js';
 import { resolvePageMeta } from '../src/types/page.js';
 
 const parseOrbitalSchema = (value: object) => readValidatedProgram(JSON.stringify(value));
@@ -37,17 +36,6 @@ describe('page modifiers', () => {
     expect(schema.site?.signIn).toBe('/login');
   });
 
-  it('a page declared notFound is found by notFoundPage', () => {
-    const base = app({});
-    const orbital = base.orbitals[0]!;
-    const schema = parseOrbitalSchema({
-      ...base,
-      orbitals: [{ ...orbital, pages: [{ name: 'HomePage', path: '/', traits: [] }, { name: 'Missing', path: '/missing', traits: [], isNotFound: true }] }],
-    });
-    expect(notFoundPage(schema)?.page.name).toBe('Missing');
-    expect(notFoundPage(parseOrbitalSchema(app({})))).toBeNull();
-  });
-
   it('resolvePageMeta reads a literal or looks a message up', () => {
     const catalog: Record<string, string> = { 'app:meta.home': 'Domov' };
     expect(resolvePageMeta('Home', (k) => catalog[k])).toBe('Home');
@@ -64,6 +52,10 @@ describe('host sign-in route', () => {
   });
   it('edge: a trailing slash is the same route', () => {
     expect(isHostSignInRoute('/login/')).toBe(true);
+  });
+  it('edge: a query or a fragment is the same route', () => {
+    expect(isHostSignInRoute('/login?returnTo=%2Fvault')).toBe(true);
+    expect(isHostSignInRoute('/login/#top')).toBe(true);
   });
   it('control: other routes, even prefixed ones, are not it', () => {
     for (const path of ['/', '/login-help', '/login/step', '/Login', '/signin']) {

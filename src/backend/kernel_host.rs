@@ -22,12 +22,6 @@ export interface DispatchPushItem {
 "#;
 
 
-
-/// Top-level keys the client never reads: `_metadata` and `ledger` are read only by the builders and
-/// behavior composition, never by `OrbPreview`, the client kernel or the wasm kernel (which is handed
-/// `{ name, orbitals }` only).
-
-
 /// `assets/<stem>.<hash>.<ext>`: a file named by its content, so a host may cache it as immutable.
 fn content_named(stem: &str, ext: &str, body: &str) -> String {
     let hash = orbital_core_base::sandbox_manifest::sha256_hex(body.as_bytes());

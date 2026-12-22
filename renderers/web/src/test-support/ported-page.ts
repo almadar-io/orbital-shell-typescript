@@ -19,7 +19,7 @@ export function usePortedTraitStateMachine(
   options: Omit<UseTraitStateMachineOptions, 'opened' | 'onClient' | 'page' | 'routePath' | 'initPayload' | 'onMountSettled'>,
   props: PortedPageProps,
 ): PortedPageResult {
-  const nav = usePortNavigation({ program: options.orbitals, ...(props.path !== undefined ? { path: props.path } : {}), credential: 'absent' });
+  const nav = usePortNavigation({ program: options.orbitals, ...(props.path !== undefined ? { path: props.path } : {}), credential: 'absent', onViewerChanged: () => undefined });
   const paramsKey = JSON.stringify(Object.entries(props.params ?? {}).sort(([a], [b]) => a.localeCompare(b)));
   const last = useRef({ path: props.path, paramsKey });
   const { navigate } = nav;

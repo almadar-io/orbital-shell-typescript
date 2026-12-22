@@ -109,10 +109,84 @@ describe('page access on the interpreter', () => {
         <OrbPreview schema={hosted} initialPagePath="/account" authority="anonymous" onSignIn={onSignIn} onPageChange={onPageChange} isolated />
       </MemoryRouter>,
     );
-    await vi.waitFor(() => expect(onSignIn).toHaveBeenCalledWith('/account'));
+    await vi.waitFor(() => expect(onSignIn).toHaveBeenCalledWith('/account', expect.stringMatching(/^\/login\?returnTo=.*account$/)));
     expect(onSignIn).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Private account')).toBeNull();
     expect(onPageChange).not.toHaveBeenCalledWith('/login');
+  });
+
+  const hostedApp: OrbitalSchema = { ...app, site: { signIn: '/login' }, orbitals: app.orbitals.slice(0, 2) };
+  const view = (authority: ViewerAuthority, onViewerChanged: (path?: string) => void, viewerId?: string) => (
+    <MemoryRouter>
+      <OrbPreview schema={hostedApp} initialPagePath="/account" authority={authority} onSignIn={() => undefined} onViewerChanged={onViewerChanged} {...(viewerId !== undefined ? { viewerId } : {})} isolated />
+    </MemoryRouter>
+  );
+  const quiet = () => new Promise((r) => setTimeout(r, 50));
+
+  it('tells the host once when an anonymous viewer signs in, with the return path', async () => {
+    const onViewerChanged = vi.fn();
+    const { rerender } = render(view('anonymous', onViewerChanged));
+    await quiet();
+    rerender(view('authenticated', onViewerChanged, 'maya'));
+    await vi.waitFor(() => expect(onViewerChanged).toHaveBeenCalledWith('/account'));
+    await quiet();
+    expect(onViewerChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('control: the first settle of a restored session is no viewer change', async () => {
+    const onViewerChanged = vi.fn();
+    const { rerender } = render(view('pending', onViewerChanged));
+    await quiet();
+    rerender(view('authenticated', onViewerChanged, 'maya'));
+    expect(await screen.findByText('Private account')).toBeTruthy();
+    await quiet();
+    expect(onViewerChanged).not.toHaveBeenCalled();
+  });
+
+  it('tells the host when another user replaces the signed-in one with no sign-out between', async () => {
+    const onViewerChanged = vi.fn();
+    const { rerender } = render(view('authenticated', onViewerChanged, 'maya'));
+    expect(await screen.findByText('Private account')).toBeTruthy();
+    expect(onViewerChanged).not.toHaveBeenCalled();
+    rerender(view('authenticated', onViewerChanged, 'omar'));
+    await vi.waitFor(() => expect(onViewerChanged).toHaveBeenCalledTimes(2));
+    expect(onViewerChanged.mock.calls).toEqual([['/account'], ['/account']]);
+  });
+
+  it('a host that hears no viewer change gets the next user on the same page, in a fresh mount', async () => {
+    const own = (viewerId: string) => (
+      <MemoryRouter>
+        <OrbPreview schema={hostedApp} initialPagePath="/account" authority="authenticated" onSignIn={() => undefined} viewerId={viewerId} isolated />
+      </MemoryRouter>
+    );
+    const { rerender } = render(own('maya'));
+    const first = await screen.findByText('Private account');
+    rerender(own('omar'));
+    await vi.waitFor(() => expect(first.isConnected).toBe(false));
+    expect(await screen.findByText('Private account')).toBeTruthy();
+  });
+
+  it('a host whose address follows to the sign-in screen is told of it once', async () => {
+    const onSignIn = vi.fn();
+    const at = (path: string) => (
+      <MemoryRouter>
+        <OrbPreview schema={hostedApp} initialPagePath={path} authority="anonymous" onSignIn={onSignIn} onPageChange={() => undefined} isolated />
+      </MemoryRouter>
+    );
+    const { rerender } = render(at('/account'));
+    await vi.waitFor(() => expect(onSignIn).toHaveBeenCalledTimes(1));
+    rerender(at(String(onSignIn.mock.calls[0]?.[1])));
+    await quiet();
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('control: the same user rendered again tells the host nothing', async () => {
+    const onViewerChanged = vi.fn();
+    const { rerender } = render(view('authenticated', onViewerChanged, 'maya'));
+    expect(await screen.findByText('Private account')).toBeTruthy();
+    rerender(view('authenticated', onViewerChanged, 'maya'));
+    await quiet();
+    expect(onViewerChanged).not.toHaveBeenCalled();
   });
 
   it('edge: a host offering no sign-in leaves the authenticated page unmounted', async () => {

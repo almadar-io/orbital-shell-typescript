@@ -150,6 +150,32 @@ describe('kernel client — a host GPU answerer', () => {
     expect(painted).toEqual([]);
   });
 
+  const viewsPosted = (seen: Seen): Posted[] => seen.posted.filter((p) => p.kind === 'views');
+
+  it('a_client_hand_over_reports_no_view_loss', async () => {
+    const seen = seenNow();
+    const client = clientOver(fakeKernel(seen), false);
+    const stop = client.startFrames(() => undefined);
+    await client.dispatch({ event: 'START', targetTrait: 'Sim' }, { onLocal: () => undefined, onServer: () => undefined });
+    await settle();
+    const before = viewsPosted(seen).length;
+    stop();
+    client.startFrames(() => undefined);
+    await settle();
+    expect(viewsPosted(seen)).toHaveLength(before);
+  });
+
+  it('control: the_last_view_leaving_reports_frames_false', async () => {
+    const seen = seenNow();
+    const client = clientOver(fakeKernel(seen), false);
+    const stop = client.startFrames(() => undefined);
+    await client.dispatch({ event: 'START', targetTrait: 'Sim' }, { onLocal: () => undefined, onServer: () => undefined });
+    await settle();
+    stop();
+    await settle();
+    expect(viewsPosted(seen).at(-1)).toEqual({ kind: 'views', frames: false, feed: false });
+  });
+
   it('control: with no answerer nothing is installed', async () => {
     const seen = seenNow();
     const client = clientOver(fakeKernel(seen), false);

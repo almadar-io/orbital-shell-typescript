@@ -1043,7 +1043,7 @@
       },
       {
         "name": "Array",
-        "type": "Box<TypeExpr>",
+        "type": "TypeExpr",
         "doc": "`[T]` array type."
       },
       {
@@ -1053,7 +1053,7 @@
       },
       {
         "name": "Map",
-        "type": "Box<TypeExpr>, Box<TypeExpr>",
+        "type": "TypeExpr, TypeExpr",
         "doc": "`Map K V` dynamic-key map type — a uniform-value dictionary with arbitrary keys (e.g. `Map string SimulationParameter`). Reserved built-in binary constructor applied by juxtaposition, mirroring Haskell's `Map k v`. Lowers to `Record<K, V>` in codegen. Distinct from the fixed-key `Object` struct: keys aren't known at author time."
       },
       {
@@ -1063,7 +1063,7 @@
       },
       {
         "name": "OpenObject",
-        "type": "Vec<(String, TypeExpr, bool)>, Box<TypeExpr>",
+        "type": "Vec<(String, TypeExpr, bool)>, TypeExpr",
         "doc": ""
       },
       {
@@ -1088,7 +1088,7 @@
       },
       {
         "name": "FieldRef",
-        "type": "Box<TypeExpr>, Option<Box<TypeExpr>>",
+        "type": "TypeExpr, Option<TypeExpr>",
         "doc": "`field R T` — the name of a field of the record `R` whose value is a `T`; `field R` names a field of any type. `R` is one type atom (`@entity`, a record alias, an entity name, a type variable, or a parenthesised sigil form). Config-only."
       },
       {
@@ -1098,12 +1098,12 @@
       },
       {
         "name": "Optional",
-        "type": "Box<TypeExpr>",
+        "type": "TypeExpr",
         "doc": "`T?` nullable."
       },
       {
         "name": "FieldOf",
-        "type": "String, String, Option<Box<TypeExpr>>",
+        "type": "String, String, Option<TypeExpr>",
         "doc": "`T.f` — the declared type of field `f` of the entity or struct type `T`, legal in every type position. `resolved` is `f`'s own type expression, filled by `lower::projection` before lowering; [`TypeExpr::peel`] reads through it, and field builders record the provenance (`projectedFrom`)."
       },
       {

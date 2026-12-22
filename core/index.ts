@@ -132,7 +132,7 @@ export {
 
 
 // Route matching — the one path → page-pattern resolver.
-export { resolveRoute, defaultPage, notFoundPage } from './src/route-match';
+export { resolveRoute } from './src/route-match';
 
 export { findEntityAmongOrbitals } from './src/shared-entity/find-entity';
 

@@ -359,9 +359,15 @@ export function connectIssuerAuth(config: IssuerAuthConfig, deps: IssuerAuthDeps
       const { code, set } = parseLink(link);
       if (code === null) throw new IssuerAuthError('auth/invalid-action-code', 'The link carries no authCode');
       if (set) throw new IssuerAuthError('auth/password-reset-required', 'This link sets a password: complete it with completePasswordSet');
-      const user = adopt(await sessionAnswer('/v1/link/complete', { app: config.app, email, code }));
-      stripLinkParams(link);
-      return user;
+      try {
+        const user = adopt(await sessionAnswer('/v1/link/complete', { app: config.app, email, code }));
+        stripLinkParams(link);
+        return user;
+      } catch (error) {
+        // A code the issuer refused is spent; one it never answered can be tried again.
+        if (error instanceof IssuerAuthError && error.status !== undefined && error.status < 500) stripLinkParams(link);
+        throw error;
+      }
     },
     async completePasswordSet(email, link, password) {
       const { code } = parseLink(link);

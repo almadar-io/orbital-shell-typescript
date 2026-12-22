@@ -24,6 +24,8 @@ export type EntityRow = { id?: string } & JsonObject;
 
 export type Accepted = null;
 
+export type AffineAnswer = [number, number, number, number, number, number];
+
 export type AmbiguousTrait = { trait: string, orbitals: Array<string>, };
 
 export type AnchoredExec = { anchor: GrantAnchor, path?: string, };
@@ -130,7 +132,7 @@ callsitePayload?: EventPayload,
  */
 repaint?: RepaintReason, };
 
-export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "feedStart" } | { "kind": "feedStop" } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, 
+export type ClientIn = { "kind": "registered", answer: LegAnswer, } | { "kind": "dispatch", trait: string, entityId?: string, event: string, payload?: EventPayload, } | { "kind": "dispatchHeld", trait: string, entityId?: string, event: string, held: number, } | { "kind": "mount", route?: string, crumb?: string, seeds: Array<MountSeed>, payload?: EventPayload, } | { "kind": "answer", ask: number, answer: LegAnswer, } | { "kind": "wake" } | { "kind": "views", frames: boolean, feed: boolean, } | { "kind": "feedOpened" } | { "kind": "feedClosed", refused: boolean, } | { "kind": "feedFrame", id?: string, data: string, } | { "kind": "presence", away: boolean, } | { "kind": "enter", route?: string, mountKey: string, traits: Array<string>, } | { "kind": "leave", mountKey?: string, } | { "kind": "kept", identity?: FrameIdentity, locale?: string, 
 /**
  * The trails kept from [`ClientOut::KeepTrails`]: taken only while no page has opened.
  */
@@ -139,7 +141,7 @@ trails?: { [key in string]: Array<TrailEntry> },
  * Why the host could not read its kept store, raw. The kernel starts with nothing kept from it and answers
  * the input failed, naming the reason, so an unreadable store is never read as an empty one.
  */
-unread?: string, } | { "kind": "pause" } | { "kind": "resume" } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "navigate", path: string, params?: EventPayload, crumb?: string, 
+unread?: string, } | { "kind": "onScreen", trait: string, onScreen: boolean, } | { "kind": "viewerLocale", locale?: string, } | { "kind": "navigate", path: string, params?: EventPayload, crumb?: string, 
 /**
  * Rewrite the address in place (EXEC-ENDPOINT-7): on the open page it keeps the page mounted. A `path` starting
  * with `?` is the open page's own path with that query.
@@ -158,7 +160,7 @@ left: Array<string>,
 /**
  * The open page's orbital trail, root first, the open page last; empty for a page no orbital owns.
  */
-trail: Array<Crumb>, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
+trail: Array<Crumb>, } | { "kind": "viewerChanged", input: number, path?: string, } | { "kind": "folded", input: number, response: EventResponse, } | { "kind": "done", input: number, responses: Array<EventResponse>, rejections: Array<TransitionRejection>, item?: FeedFolded, } | { "kind": "failed", input: number, orbital?: string, trait?: string, event?: string, message: string, 
 /**
  * Why a post failed, when one did: the host refused it, or no answer came.
  */
@@ -400,6 +402,10 @@ export type EventWire = { emitterOrbital: string, emitterTrait: string, listener
  * The listener's event this delivery steps (`listens[].triggers`); none when the listen names none.
  */
 triggers: string | null, };
+
+export type FailedAsset = { url: string, reason: string, };
+
+export type FailedAssets = Array<FailedAsset>;
 
 export type FailedCause = { "kind": "refused", status: number, body: string, } | { "kind": "unreachable", message: string, };
 
@@ -858,6 +864,12 @@ event: string, tick?: string, payload: EventPayload, result: PlayedResult, entit
  */
 held?: { [key in string]: JsonValue }, };
 
+export type PointAnswer = [number, number];
+
+export type PointerAnswer = PointerRelease | null;
+
+export type PointerRelease = { "unit": { id: string, x: number, z: number, } } | { "tile": { x: number, z: number, } } | { "select": { id: string | null, } } | { "move": { id: string, x: number, y: number, } } | { "shape": ShapeClick };
+
 export type ProcGrant = { target: string, kinds: Array<ProcKind>, };
 
 export type ProcKind = "read" | "create" | "drop" | "post" | "take" | "hold" | "release" | "monitor";
@@ -911,6 +923,10 @@ memberLimit?: number,
  * Absent is no limit.
  */
 disjunctionLimit?: number, };
+
+export type QueuedEvent = { event: string, payload: EventPayload, };
+
+export type QueuedEvents = Array<QueuedEvent>;
 
 export type ReadRuleWire = { server: string | null, programStep: boolean, clientStep: boolean, };
 
@@ -988,6 +1004,8 @@ export type RotateCounts = { rotated: number, alreadyCurrent: number, unreadable
 
 export type RoutedLeg = { orbital: string, leg: EventRequest, };
 
+export type RowActionOutcomeWire = { "kind": "value", value: JsonValue, } | { "kind": "error", message: string, };
+
 export type RowCombinator = "all" | "any" | "not";
 
 export type RowCommit = { entityType: string, id: string, expected: EntityRow | null, write: RowCommitWrite, };
@@ -1045,6 +1063,12 @@ export type SchedKind = "read" | "push" | "take" | "run" | "steal" | "park" | "u
 
 export type SeedWire = { trait: string, event: string, };
 
+export type SemanticEntry = { id: string, role: string, name: string, value?: string, checked?: boolean, disabled: boolean, focused: boolean, caret?: number, selectionStart?: number, selectionEnd?: number, multiline: boolean, level?: number, href?: string, expanded?: boolean, owner?: string, order: number, rect: SemanticRect, };
+
+export type SemanticRect = { x: number, y: number, w: number, h: number, };
+
+export type SemanticTree = Array<SemanticEntry>;
+
 export type ServerEffectCode = "not-found" | "no-row-key" | "duplicate-id" | "denied" | "derived-failed" | "undeclared-entity";
 
 export type ServerEffectKind = "set" | "persist" | "call-service" | "fetch" | "emit" | "substrate";
@@ -1081,6 +1105,10 @@ export type SessionHeld = {
 orbital: string, entityId?: string, locale?: string, };
 
 export type Settled<T, E> = { "ok": T } | { "error": E };
+
+export type ShapeClick = { id: string, index: number, };
+
+export type SkinnedVertices = Array<[number, number]>;
 
 export type SlotFault = { code: TransitionRejectionCode, error: string, };
 
@@ -1230,6 +1258,8 @@ slot?: string, };
 
 export type TransitionRejectionCode = "no-matching-transition" | "guard-rejected" | "no-dispatchable-traits" | "not-an-external-input" | "inbound-only-event" | "effect-failed" | "locale-not-declared" | "client-circuit-state-refused" | "repaint-failed" | "cascade-capped" | "not-client-sendable";
 
+export type TriangleAffine = [number, number, number, number, number, number] | null;
+
 export type ValidationJsonError = { code: string, path: string, message: string, suggestion?: string, fixGuidance?: string, expectedShape?: string, validValues?: Array<string>, line?: number, column?: number, endLine?: number, endColumn?: number, approximate: boolean, needsInstall?: boolean, entity?: string, field?: string, };
 
 export type ValidationJsonOutput = { success: boolean, valid: boolean, errors?: Array<ValidationJsonError>, warnings?: Array<ValidationJsonWarning>, stats?: ValidationStats, };
@@ -1237,6 +1267,10 @@ export type ValidationJsonOutput = { success: boolean, valid: boolean, errors?: 
 export type ValidationJsonWarning = { code: string, path: string, message: string, suggestion?: string, line?: number, column?: number, endLine?: number, endColumn?: number, approximate: boolean, entity?: string, field?: string, };
 
 export type ValidationStats = { orbitals: number, entities: number, traits: number, pages: number, };
+
+export type VertexBounds = { minX: number, minY: number, maxX: number, maxY: number, };
+
+export type VertexBoundsAnswer = VertexBounds | null;
 
 export type Viewer = { 
 /**
@@ -1261,6 +1295,8 @@ roster?: boolean,
  * program step's own context, so an `@update` predicate can name the program as one of its arms.
  */
 program?: boolean, claims: Array<Claim>, };
+
+export type WorldMatrices = Array<[number, number, number, number, number, number]>;
 
 export type WriteCapabilities = { guards: GuardCapabilities, conditional: boolean, returnsRow: boolean, stopRuns: boolean, atomicBatch: boolean, rekey?: boolean, 
 /**
@@ -1425,6 +1461,10 @@ function checkAccepted(v: JsonValue | undefined): boolean {
   return v === null;
 }
 
+function checkAffineAnswer(v: JsonValue | undefined): boolean {
+  return (Array.isArray(v) && v.length === 6 && typeof v[0] === 'number' && typeof v[1] === 'number' && typeof v[2] === 'number' && typeof v[3] === 'number' && typeof v[4] === 'number' && typeof v[5] === 'number');
+}
+
 function checkAmbiguousTrait(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && (Array.isArray(v["orbitals"]) && v["orbitals"].every((e) => typeof e === 'string')));
 }
@@ -1498,7 +1538,7 @@ function checkClientEffectByTrait(v: JsonValue | undefined): boolean {
 }
 
 function checkClientOut(v: JsonValue | undefined): boolean {
-  return ((isRecord(v) && v["kind"] === "register") || (isRecord(v) && v["kind"] === "readLazy" && typeof v["ask"] === 'number' && typeof v["file"] === 'string') || (isRecord(v) && v["kind"] === "post" && typeof v["ask"] === 'number' && typeof v["orbital"] === 'string' && checkEventRequest(v["leg"])) || (isRecord(v) && v["kind"] === "local" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "mounted" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountedSeed(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "awaiting" && typeof v["input"] === 'number' && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "entered" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountSeed(e))) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "page" && typeof v["input"] === 'number' && typeof v["path"] === 'string' && (v["page"] === undefined || typeof v["page"] === 'string') && (v["label"] === undefined || typeof v["label"] === 'string') && accepts((x, q) => rec(x, q), v["params"]) && typeof v["notFound"] === 'boolean' && typeof v["hostSignIn"] === 'boolean' && checkPageAccessVerdict(v["access"]) && (Array.isArray(v["ancestors"]) && v["ancestors"].every((e) => checkPageAncestor(e))) && checkHistoryStep(v["history"]) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string')) && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "folded" && typeof v["input"] === 'number' && checkEventResponse(v["response"])) || (isRecord(v) && v["kind"] === "done" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["rejections"]) && v["rejections"].every((e) => checkTransitionRejection(e))) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "failed" && typeof v["input"] === 'number' && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["trait"] === undefined || typeof v["trait"] === 'string') && (v["event"] === undefined || typeof v["event"] === 'string') && typeof v["message"] === 'string' && (v["cause"] === undefined || checkFailedCause(v["cause"])) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "nextWake" && (typeof v["inMs"] === 'number' || v["inMs"] === null)) || (isRecord(v) && v["kind"] === "openFeed" && (v["since"] === undefined || typeof v["since"] === 'string')) || (isRecord(v) && v["kind"] === "closeFeed") || (isRecord(v) && v["kind"] === "keepIdentity" && (v["identity"] === undefined || checkFrameIdentity(v["identity"]))) || (isRecord(v) && v["kind"] === "keepTrails" && (isRecord(v["trails"]) && Object.values(v["trails"]).every((e) => (Array.isArray(e) && e.every((e) => checkTrailEntry(e)))))) || (isRecord(v) && v["kind"] === "trail" && typeof v["input"] === 'number' && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "keepLocale" && (v["locale"] === undefined || typeof v["locale"] === 'string')));
+  return ((isRecord(v) && v["kind"] === "register") || (isRecord(v) && v["kind"] === "readLazy" && typeof v["ask"] === 'number' && typeof v["file"] === 'string') || (isRecord(v) && v["kind"] === "post" && typeof v["ask"] === 'number' && typeof v["orbital"] === 'string' && checkEventRequest(v["leg"])) || (isRecord(v) && v["kind"] === "local" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "mounted" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountedSeed(e))) && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "awaiting" && typeof v["input"] === 'number' && (Array.isArray(v["awaiting"]) && v["awaiting"].every((e) => checkAwaitingTrait(e)))) || (isRecord(v) && v["kind"] === "entered" && typeof v["input"] === 'number' && (Array.isArray(v["seeds"]) && v["seeds"].every((e) => checkMountSeed(e))) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string'))) || (isRecord(v) && v["kind"] === "page" && typeof v["input"] === 'number' && typeof v["path"] === 'string' && (v["page"] === undefined || typeof v["page"] === 'string') && (v["label"] === undefined || typeof v["label"] === 'string') && accepts((x, q) => rec(x, q), v["params"]) && typeof v["notFound"] === 'boolean' && typeof v["hostSignIn"] === 'boolean' && checkPageAccessVerdict(v["access"]) && (Array.isArray(v["ancestors"]) && v["ancestors"].every((e) => checkPageAncestor(e))) && checkHistoryStep(v["history"]) && (Array.isArray(v["left"]) && v["left"].every((e) => typeof e === 'string')) && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "viewerChanged" && typeof v["input"] === 'number' && (v["path"] === undefined || typeof v["path"] === 'string')) || (isRecord(v) && v["kind"] === "folded" && typeof v["input"] === 'number' && checkEventResponse(v["response"])) || (isRecord(v) && v["kind"] === "done" && typeof v["input"] === 'number' && (Array.isArray(v["responses"]) && v["responses"].every((e) => checkEventResponse(e))) && (Array.isArray(v["rejections"]) && v["rejections"].every((e) => checkTransitionRejection(e))) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "failed" && typeof v["input"] === 'number' && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["trait"] === undefined || typeof v["trait"] === 'string') && (v["event"] === undefined || typeof v["event"] === 'string') && typeof v["message"] === 'string' && (v["cause"] === undefined || checkFailedCause(v["cause"])) && (v["item"] === undefined || checkFeedFolded(v["item"]))) || (isRecord(v) && v["kind"] === "nextWake" && (typeof v["inMs"] === 'number' || v["inMs"] === null)) || (isRecord(v) && v["kind"] === "openFeed" && (v["since"] === undefined || typeof v["since"] === 'string')) || (isRecord(v) && v["kind"] === "closeFeed") || (isRecord(v) && v["kind"] === "keepIdentity" && (v["identity"] === undefined || checkFrameIdentity(v["identity"]))) || (isRecord(v) && v["kind"] === "keepTrails" && (isRecord(v["trails"]) && Object.values(v["trails"]).every((e) => (Array.isArray(e) && e.every((e) => checkTrailEntry(e)))))) || (isRecord(v) && v["kind"] === "trail" && typeof v["input"] === 'number' && (Array.isArray(v["trail"]) && v["trail"].every((e) => checkCrumb(e)))) || (isRecord(v) && v["kind"] === "keepLocale" && (v["locale"] === undefined || typeof v["locale"] === 'string')));
 }
 
 function checkClockGrant(v: JsonValue | undefined): boolean {
@@ -1631,6 +1671,14 @@ function checkEventResponse(v: JsonValue | undefined): boolean {
 
 function checkEventWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["emitterOrbital"] === 'string' && typeof v["emitterTrait"] === 'string' && typeof v["listenerOrbital"] === 'string' && typeof v["listenerTrait"] === 'string' && typeof v["event"] === 'string' && (typeof v["triggers"] === 'string' || v["triggers"] === null));
+}
+
+function checkFailedAsset(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["url"] === 'string' && typeof v["reason"] === 'string');
+}
+
+function checkFailedAssets(v: JsonValue | undefined): boolean {
+  return (Array.isArray(v) && v.every((e) => checkFailedAsset(e)));
 }
 
 function checkFailedCause(v: JsonValue | undefined): boolean {
@@ -1985,6 +2033,18 @@ function checkPlayedStep(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["orbital"] === 'string' && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["event"] === 'string' && (v["tick"] === undefined || typeof v["tick"] === 'string') && accepts((x, q) => rec(x, q), v["payload"]) && checkPlayedResult(v["result"]) && (v["entity"] === undefined || (isRecord(v["entity"]) && Object.values(v["entity"]).every((e) => accepts((x, q) => any(x, q), e)))) && (v["config"] === undefined || (isRecord(v["config"]) && Object.values(v["config"]).every((e) => accepts((x, q) => any(x, q), e)))) && (v["now"] === undefined || typeof v["now"] === 'number') && (v["settleMs"] === undefined || typeof v["settleMs"] === 'number') && (v["identity"] === undefined || ((isRecord(v["identity"]) && Object.values(v["identity"]).every((e) => accepts((x, q) => any(x, q), e))) || v["identity"] === null)) && (v["credentials"] === undefined || (isRecord(v["credentials"]) && Object.values(v["credentials"]).every((e) => typeof e === 'string'))) && (v["held"] === undefined || (isRecord(v["held"]) && Object.values(v["held"]).every((e) => accepts((x, q) => any(x, q), e)))));
 }
 
+function checkPointAnswer(v: JsonValue | undefined): boolean {
+  return (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number');
+}
+
+function checkPointerAnswer(v: JsonValue | undefined): boolean {
+  return (checkPointerRelease(v) || v === null);
+}
+
+function checkPointerRelease(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && (isRecord(v["unit"]) && typeof v["unit"]["id"] === 'string' && typeof v["unit"]["x"] === 'number' && typeof v["unit"]["z"] === 'number')) || (isRecord(v) && (isRecord(v["tile"]) && typeof v["tile"]["x"] === 'number' && typeof v["tile"]["z"] === 'number')) || (isRecord(v) && (isRecord(v["select"]) && (typeof v["select"]["id"] === 'string' || v["select"]["id"] === null))) || (isRecord(v) && (isRecord(v["move"]) && typeof v["move"]["id"] === 'string' && typeof v["move"]["x"] === 'number' && typeof v["move"]["y"] === 'number')) || (isRecord(v) && checkShapeClick(v["shape"])));
+}
+
 function checkProcGrant(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["target"] === 'string' && (Array.isArray(v["kinds"]) && v["kinds"].every((e) => checkProcKind(e))));
 }
@@ -2011,6 +2071,14 @@ function checkProveVerdict(v: JsonValue | undefined): boolean {
 
 function checkProvedProposition(v: JsonValue | undefined): boolean {
   return ((isRecord(v) && v["kind"] === "row" && typeof v["entity"] === 'string' && accepts((x, q) => any(x, q), v["expr"])) || (isRecord(v) && v["kind"] === "state" && typeof v["trait"] === 'string' && typeof v["state"] === 'string' && accepts((x, q) => any(x, q), v["expr"])) || (isRecord(v) && v["kind"] === "transition" && typeof v["trait"] === 'string' && typeof v["from"] === 'string' && typeof v["event"] === 'string' && typeof v["to"] === 'string' && accepts((x, q) => any(x, q), v["expr"])));
+}
+
+function checkQueuedEvent(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["event"] === 'string' && accepts((x, q) => rec(x, q), v["payload"]));
+}
+
+function checkQueuedEvents(v: JsonValue | undefined): boolean {
+  return (Array.isArray(v) && v.every((e) => checkQueuedEvent(e)));
 }
 
 function checkRefusalWire(v: JsonValue | undefined): boolean {
@@ -2047,6 +2115,10 @@ function checkRotateCounts(v: JsonValue | undefined): boolean {
 
 function checkRoutedLeg(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["orbital"] === 'string' && checkEventRequest(v["leg"]));
+}
+
+function checkRowActionOutcomeWire(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "value" && accepts((x, q) => any(x, q), v["value"])) || (isRecord(v) && v["kind"] === "error" && typeof v["message"] === 'string'));
 }
 
 function checkRowCommit(v: JsonValue | undefined): boolean {
@@ -2133,6 +2205,18 @@ function checkSeedWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string');
 }
 
+function checkSemanticEntry(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["id"] === 'string' && typeof v["role"] === 'string' && typeof v["name"] === 'string' && (v["value"] === undefined || typeof v["value"] === 'string') && (v["checked"] === undefined || typeof v["checked"] === 'boolean') && typeof v["disabled"] === 'boolean' && typeof v["focused"] === 'boolean' && (v["caret"] === undefined || typeof v["caret"] === 'number') && (v["selectionStart"] === undefined || typeof v["selectionStart"] === 'number') && (v["selectionEnd"] === undefined || typeof v["selectionEnd"] === 'number') && typeof v["multiline"] === 'boolean' && (v["level"] === undefined || typeof v["level"] === 'number') && (v["href"] === undefined || typeof v["href"] === 'string') && (v["expanded"] === undefined || typeof v["expanded"] === 'boolean') && (v["owner"] === undefined || typeof v["owner"] === 'string') && typeof v["order"] === 'number' && checkSemanticRect(v["rect"]));
+}
+
+function checkSemanticRect(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["x"] === 'number' && typeof v["y"] === 'number' && typeof v["w"] === 'number' && typeof v["h"] === 'number');
+}
+
+function checkSemanticTree(v: JsonValue | undefined): boolean {
+  return (Array.isArray(v) && v.every((e) => checkSemanticEntry(e)));
+}
+
 function checkServerEffectCode(v: JsonValue | undefined): boolean {
   return (v === "not-found" || v === "no-row-key" || v === "duplicate-id" || v === "denied" || v === "derived-failed" || v === "undeclared-entity");
 }
@@ -2147,6 +2231,14 @@ function checkServerEffectResult(v: JsonValue | undefined): boolean {
 
 function checkServerProgressWire(v: JsonValue | undefined): boolean {
   return ((isRecord(v) && v["status"] === "done" && checkEventResponse(v["response"])) || (isRecord(v) && v["status"] === "await" && typeof v["flight"] === 'number' && (Array.isArray(v["requests"]) && v["requests"].every((e) => checkPendingRequestWire(e)))) || (isRecord(v) && v["status"] === "queued" && typeof v["ticket"] === 'number'));
+}
+
+function checkShapeClick(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["id"] === 'string' && typeof v["index"] === 'number');
+}
+
+function checkSkinnedVertices(v: JsonValue | undefined): boolean {
+  return (Array.isArray(v) && v.every((e) => (Array.isArray(e) && e.length === 2 && typeof e[0] === 'number' && typeof e[1] === 'number')));
 }
 
 function checkSlotFault(v: JsonValue | undefined): boolean {
@@ -2301,6 +2393,10 @@ function checkTransitionRejectionCode(v: JsonValue | undefined): boolean {
   return (v === "no-matching-transition" || v === "guard-rejected" || v === "no-dispatchable-traits" || v === "not-an-external-input" || v === "inbound-only-event" || v === "effect-failed" || v === "locale-not-declared" || v === "client-circuit-state-refused" || v === "repaint-failed" || v === "cascade-capped" || v === "not-client-sendable");
 }
 
+function checkTriangleAffine(v: JsonValue | undefined): boolean {
+  return ((Array.isArray(v) && v.length === 6 && typeof v[0] === 'number' && typeof v[1] === 'number' && typeof v[2] === 'number' && typeof v[3] === 'number' && typeof v[4] === 'number' && typeof v[5] === 'number') || v === null);
+}
+
 function checkValidationJsonError(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["code"] === 'string' && typeof v["path"] === 'string' && typeof v["message"] === 'string' && (v["suggestion"] === undefined || typeof v["suggestion"] === 'string') && (v["fixGuidance"] === undefined || typeof v["fixGuidance"] === 'string') && (v["expectedShape"] === undefined || typeof v["expectedShape"] === 'string') && (v["validValues"] === undefined || (Array.isArray(v["validValues"]) && v["validValues"].every((e) => typeof e === 'string'))) && (v["line"] === undefined || typeof v["line"] === 'number') && (v["column"] === undefined || typeof v["column"] === 'number') && (v["endLine"] === undefined || typeof v["endLine"] === 'number') && (v["endColumn"] === undefined || typeof v["endColumn"] === 'number') && typeof v["approximate"] === 'boolean' && (v["needsInstall"] === undefined || typeof v["needsInstall"] === 'boolean') && (v["entity"] === undefined || typeof v["entity"] === 'string') && (v["field"] === undefined || typeof v["field"] === 'string'));
 }
@@ -2317,8 +2413,24 @@ function checkValidationStats(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["orbitals"] === 'number' && typeof v["entities"] === 'number' && typeof v["traits"] === 'number' && typeof v["pages"] === 'number');
 }
 
+function checkVertexBounds(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["minX"] === 'number' && typeof v["minY"] === 'number' && typeof v["maxX"] === 'number' && typeof v["maxY"] === 'number');
+}
+
+function checkVertexBoundsAnswer(v: JsonValue | undefined): boolean {
+  return (checkVertexBounds(v) || v === null);
+}
+
+function checkWorldMatrices(v: JsonValue | undefined): boolean {
+  return (Array.isArray(v) && v.every((e) => (Array.isArray(e) && e.length === 6 && typeof e[0] === 'number' && typeof e[1] === 'number' && typeof e[2] === 'number' && typeof e[3] === 'number' && typeof e[4] === 'number' && typeof e[5] === 'number')));
+}
+
 function buildAccepted(v: JsonValue | undefined, p: string): Accepted {
   return nul(v, p);
+}
+
+function buildAffineAnswer(v: JsonValue | undefined, p: string): AffineAnswer {
+  return tuple(v, p, 6, (t0) => [num(t0[0], p + '[0]'), num(t0[1], p + '[1]'), num(t0[2], p + '[2]'), num(t0[3], p + '[3]'), num(t0[4], p + '[4]'), num(t0[5], p + '[5]')]);
 }
 
 function buildAmbiguousTrait(v: JsonValue | undefined, p: string): AmbiguousTrait {
@@ -2394,7 +2506,7 @@ function buildClientEffectByTrait(v: JsonValue | undefined, p: string): ClientEf
 }
 
 function buildClientOut(v: JsonValue | undefined, p: string): ClientOut {
-  return (rec(v, p)["kind"] === "register" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "register") })) : rec(v, p)["kind"] === "readLazy" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "readLazy"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "file": str(r0["file"], p + '.file') })) : rec(v, p)["kind"] === "post" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "post"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "orbital": str(r0["orbital"], p + '.orbital'), "leg": buildEventRequest(r0["leg"], p + '.leg') })) : rec(v, p)["kind"] === "local" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "local"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "mounted" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "mounted"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountedSeed(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "awaiting" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "awaiting"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "entered" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "entered"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountSeed(e1, q1)), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "page" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "page"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "path": str(r0["path"], p + '.path'), ...(r0["page"] === undefined || r0["page"] === null ? {} : { "page": str(r0["page"], p + '.page') }), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }), "params": rec(r0["params"], p + '.params'), "notFound": bool(r0["notFound"], p + '.notFound'), "hostSignIn": bool(r0["hostSignIn"], p + '.hostSignIn'), "access": buildPageAccessVerdict(r0["access"], p + '.access'), "ancestors": list(r0["ancestors"], p + '.ancestors', (e1, q1) => buildPageAncestor(e1, q1)), "history": buildHistoryStep(r0["history"], p + '.history'), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "folded" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "folded"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "response": buildEventResponse(r0["response"], p + '.response') })) : rec(v, p)["kind"] === "done" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "done"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "rejections": list(r0["rejections"], p + '.rejections', (e1, q1) => buildTransitionRejection(e1, q1)), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "failed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "failed"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }), "message": str(r0["message"], p + '.message'), ...(r0["cause"] === undefined || r0["cause"] === null ? {} : { "cause": buildFailedCause(r0["cause"], p + '.cause') }), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "nextWake" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "nextWake"), "inMs": r0["inMs"] === undefined ? null : (r0["inMs"] === null ? null : int(r0["inMs"], p + '.inMs', 0, Number.MAX_SAFE_INTEGER, "u64")) })) : rec(v, p)["kind"] === "openFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "openFeed"), ...(r0["since"] === undefined || r0["since"] === null ? {} : { "since": str(r0["since"], p + '.since') }) })) : rec(v, p)["kind"] === "closeFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "closeFeed") })) : rec(v, p)["kind"] === "keepIdentity" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepIdentity"), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }) })) : rec(v, p)["kind"] === "keepTrails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepTrails"), "trails": dict(r0["trails"], p + '.trails', (e1, q1) => list(e1, q1, (e2, q2) => buildTrailEntry(e2, q2))) })) : rec(v, p)["kind"] === "trail" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "trail"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "keepLocale" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepLocale"), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+  return (rec(v, p)["kind"] === "register" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "register") })) : rec(v, p)["kind"] === "readLazy" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "readLazy"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "file": str(r0["file"], p + '.file') })) : rec(v, p)["kind"] === "post" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "post"), "ask": int(r0["ask"], p + '.ask', 0, Number.MAX_SAFE_INTEGER, "u64"), "orbital": str(r0["orbital"], p + '.orbital'), "leg": buildEventRequest(r0["leg"], p + '.leg') })) : rec(v, p)["kind"] === "local" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "local"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "mounted" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "mounted"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountedSeed(e1, q1)), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "awaiting" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "awaiting"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "awaiting": list(r0["awaiting"], p + '.awaiting', (e1, q1) => buildAwaitingTrait(e1, q1)) })) : rec(v, p)["kind"] === "entered" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "entered"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "seeds": list(r0["seeds"], p + '.seeds', (e1, q1) => buildMountSeed(e1, q1)), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)) })) : rec(v, p)["kind"] === "page" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "page"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "path": str(r0["path"], p + '.path'), ...(r0["page"] === undefined || r0["page"] === null ? {} : { "page": str(r0["page"], p + '.page') }), ...(r0["label"] === undefined || r0["label"] === null ? {} : { "label": str(r0["label"], p + '.label') }), "params": rec(r0["params"], p + '.params'), "notFound": bool(r0["notFound"], p + '.notFound'), "hostSignIn": bool(r0["hostSignIn"], p + '.hostSignIn'), "access": buildPageAccessVerdict(r0["access"], p + '.access'), "ancestors": list(r0["ancestors"], p + '.ancestors', (e1, q1) => buildPageAncestor(e1, q1)), "history": buildHistoryStep(r0["history"], p + '.history'), "left": list(r0["left"], p + '.left', (e1, q1) => str(e1, q1)), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "viewerChanged" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "viewerChanged"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["path"] === undefined || r0["path"] === null ? {} : { "path": str(r0["path"], p + '.path') }) })) : rec(v, p)["kind"] === "folded" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "folded"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "response": buildEventResponse(r0["response"], p + '.response') })) : rec(v, p)["kind"] === "done" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "done"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "responses": list(r0["responses"], p + '.responses', (e1, q1) => buildEventResponse(e1, q1)), "rejections": list(r0["rejections"], p + '.rejections', (e1, q1) => buildTransitionRejection(e1, q1)), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "failed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "failed"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), ...(r0["event"] === undefined || r0["event"] === null ? {} : { "event": str(r0["event"], p + '.event') }), "message": str(r0["message"], p + '.message'), ...(r0["cause"] === undefined || r0["cause"] === null ? {} : { "cause": buildFailedCause(r0["cause"], p + '.cause') }), ...(r0["item"] === undefined || r0["item"] === null ? {} : { "item": buildFeedFolded(r0["item"], p + '.item') }) })) : rec(v, p)["kind"] === "nextWake" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "nextWake"), "inMs": r0["inMs"] === undefined ? null : (r0["inMs"] === null ? null : int(r0["inMs"], p + '.inMs', 0, Number.MAX_SAFE_INTEGER, "u64")) })) : rec(v, p)["kind"] === "openFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "openFeed"), ...(r0["since"] === undefined || r0["since"] === null ? {} : { "since": str(r0["since"], p + '.since') }) })) : rec(v, p)["kind"] === "closeFeed" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "closeFeed") })) : rec(v, p)["kind"] === "keepIdentity" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepIdentity"), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": buildFrameIdentity(r0["identity"], p + '.identity') }) })) : rec(v, p)["kind"] === "keepTrails" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepTrails"), "trails": dict(r0["trails"], p + '.trails', (e1, q1) => list(e1, q1, (e2, q2) => buildTrailEntry(e2, q2))) })) : rec(v, p)["kind"] === "trail" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "trail"), "input": int(r0["input"], p + '.input', 0, Number.MAX_SAFE_INTEGER, "u64"), "trail": list(r0["trail"], p + '.trail', (e1, q1) => buildCrumb(e1, q1)) })) : rec(v, p)["kind"] === "keepLocale" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "keepLocale"), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }) })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
 }
 
 function buildClockGrant(v: JsonValue | undefined, p: string): ClockGrant {
@@ -2527,6 +2639,14 @@ function buildEventResponse(v: JsonValue | undefined, p: string): EventResponse 
 
 function buildEventWire(v: JsonValue | undefined, p: string): EventWire {
   return obj(v, p, null, (r0) => ({ "emitterOrbital": str(r0["emitterOrbital"], p + '.emitterOrbital'), "emitterTrait": str(r0["emitterTrait"], p + '.emitterTrait'), "listenerOrbital": str(r0["listenerOrbital"], p + '.listenerOrbital'), "listenerTrait": str(r0["listenerTrait"], p + '.listenerTrait'), "event": str(r0["event"], p + '.event'), "triggers": r0["triggers"] === undefined ? null : (r0["triggers"] === null ? null : str(r0["triggers"], p + '.triggers')) }));
+}
+
+function buildFailedAsset(v: JsonValue | undefined, p: string): FailedAsset {
+  return obj(v, p, null, (r0) => ({ "url": str(r0["url"], p + '.url'), "reason": str(r0["reason"], p + '.reason') }));
+}
+
+function buildFailedAssets(v: JsonValue | undefined, p: string): FailedAssets {
+  return list(v, p, (e0, q0) => buildFailedAsset(e0, q0));
 }
 
 function buildFailedCause(v: JsonValue | undefined, p: string): FailedCause {
@@ -2881,6 +3001,18 @@ function buildPlayedStep(v: JsonValue | undefined, p: string): PlayedStep {
   return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "event": str(r0["event"], p + '.event'), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), "payload": rec(r0["payload"], p + '.payload'), "result": buildPlayedResult(r0["result"], p + '.result'), ...(r0["entity"] === undefined || r0["entity"] === null ? {} : { "entity": dict(r0["entity"], p + '.entity', (e1, q1) => any(e1, q1)) }), ...(r0["config"] === undefined || r0["config"] === null ? {} : { "config": dict(r0["config"], p + '.config', (e1, q1) => any(e1, q1)) }), ...(r0["now"] === undefined || r0["now"] === null ? {} : { "now": num(r0["now"], p + '.now') }), ...(r0["settleMs"] === undefined || r0["settleMs"] === null ? {} : { "settleMs": num(r0["settleMs"], p + '.settleMs') }), ...(r0["identity"] === undefined || r0["identity"] === null ? {} : { "identity": (r0["identity"] === null ? null : dict(r0["identity"], p + '.identity', (e1, q1) => any(e1, q1))) }), ...(r0["credentials"] === undefined || r0["credentials"] === null ? {} : { "credentials": dict(r0["credentials"], p + '.credentials', (e1, q1) => str(e1, q1)) }), ...(r0["held"] === undefined || r0["held"] === null ? {} : { "held": dict(r0["held"], p + '.held', (e1, q1) => any(e1, q1)) }) }));
 }
 
+function buildPointAnswer(v: JsonValue | undefined, p: string): PointAnswer {
+  return tuple(v, p, 2, (t0) => [num(t0[0], p + '[0]'), num(t0[1], p + '[1]')]);
+}
+
+function buildPointerAnswer(v: JsonValue | undefined, p: string): PointerAnswer {
+  return (v === null ? null : buildPointerRelease(v, p));
+}
+
+function buildPointerRelease(v: JsonValue | undefined, p: string): PointerRelease {
+  return ((isRecord(v) && (isRecord(v["unit"]) && typeof v["unit"]["id"] === 'string' && typeof v["unit"]["x"] === 'number' && typeof v["unit"]["z"] === 'number')) ? obj(v, p, null, (r0) => ({ "unit": obj(r0["unit"], p + '.unit', null, (r1) => ({ "id": str(r1["id"], p + '.unit' + '.id'), "x": num(r1["x"], p + '.unit' + '.x'), "z": num(r1["z"], p + '.unit' + '.z') })) })) : (isRecord(v) && (isRecord(v["tile"]) && typeof v["tile"]["x"] === 'number' && typeof v["tile"]["z"] === 'number')) ? obj(v, p, null, (r0) => ({ "tile": obj(r0["tile"], p + '.tile', null, (r1) => ({ "x": num(r1["x"], p + '.tile' + '.x'), "z": num(r1["z"], p + '.tile' + '.z') })) })) : (isRecord(v) && (isRecord(v["select"]) && (typeof v["select"]["id"] === 'string' || v["select"]["id"] === null))) ? obj(v, p, null, (r0) => ({ "select": obj(r0["select"], p + '.select', null, (r1) => ({ "id": (r1["id"] === null ? null : str(r1["id"], p + '.select' + '.id')) })) })) : (isRecord(v) && (isRecord(v["move"]) && typeof v["move"]["id"] === 'string' && typeof v["move"]["x"] === 'number' && typeof v["move"]["y"] === 'number')) ? obj(v, p, null, (r0) => ({ "move": obj(r0["move"], p + '.move', null, (r1) => ({ "id": str(r1["id"], p + '.move' + '.id'), "x": num(r1["x"], p + '.move' + '.x'), "y": num(r1["y"], p + '.move' + '.y') })) })) : (isRecord(v) && checkShapeClick(v["shape"])) ? obj(v, p, null, (r0) => ({ "shape": buildShapeClick(r0["shape"], p + '.shape') })) : fail(miss(p, "an object | an object | an object | an object | an object")));
+}
+
 function buildProcGrant(v: JsonValue | undefined, p: string): ProcGrant {
   return obj(v, p, ["target", "kinds"], (r0) => ({ "target": str(r0["target"], p + '.target'), "kinds": list(r0["kinds"], p + '.kinds', (e1, q1) => buildProcKind(e1, q1)) }));
 }
@@ -2907,6 +3039,14 @@ function buildProveVerdict(v: JsonValue | undefined, p: string): ProveVerdict {
 
 function buildProvedProposition(v: JsonValue | undefined, p: string): ProvedProposition {
   return (rec(v, p)["kind"] === "row" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "row"), "entity": str(r0["entity"], p + '.entity'), "expr": any(r0["expr"], p + '.expr') })) : rec(v, p)["kind"] === "state" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "state"), "trait": str(r0["trait"], p + '.trait'), "state": str(r0["state"], p + '.state'), "expr": any(r0["expr"], p + '.expr') })) : rec(v, p)["kind"] === "transition" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "transition"), "trait": str(r0["trait"], p + '.trait'), "from": str(r0["from"], p + '.from'), "event": str(r0["event"], p + '.event'), "to": str(r0["to"], p + '.to'), "expr": any(r0["expr"], p + '.expr') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
+function buildQueuedEvent(v: JsonValue | undefined, p: string): QueuedEvent {
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), "payload": rec(r0["payload"], p + '.payload') }));
+}
+
+function buildQueuedEvents(v: JsonValue | undefined, p: string): QueuedEvents {
+  return list(v, p, (e0, q0) => buildQueuedEvent(e0, q0));
 }
 
 function buildRefusalWire(v: JsonValue | undefined, p: string): RefusalWire {
@@ -2943,6 +3083,10 @@ function buildRotateCounts(v: JsonValue | undefined, p: string): RotateCounts {
 
 function buildRoutedLeg(v: JsonValue | undefined, p: string): RoutedLeg {
   return obj(v, p, null, (r0) => ({ "orbital": str(r0["orbital"], p + '.orbital'), "leg": buildEventRequest(r0["leg"], p + '.leg') }));
+}
+
+function buildRowActionOutcomeWire(v: JsonValue | undefined, p: string): RowActionOutcomeWire {
+  return (rec(v, p)["kind"] === "value" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "value"), "value": any(r0["value"], p + '.value') })) : rec(v, p)["kind"] === "error" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "error"), "message": str(r0["message"], p + '.message') })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
 }
 
 function buildRowCommit(v: JsonValue | undefined, p: string): RowCommit {
@@ -3029,6 +3173,18 @@ function buildSeedWire(v: JsonValue | undefined, p: string): SeedWire {
   return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event') }));
 }
 
+function buildSemanticEntry(v: JsonValue | undefined, p: string): SemanticEntry {
+  return obj(v, p, null, (r0) => ({ "id": str(r0["id"], p + '.id'), "role": str(r0["role"], p + '.role'), "name": str(r0["name"], p + '.name'), ...(r0["value"] === undefined || r0["value"] === null ? {} : { "value": str(r0["value"], p + '.value') }), ...(r0["checked"] === undefined || r0["checked"] === null ? {} : { "checked": bool(r0["checked"], p + '.checked') }), "disabled": bool(r0["disabled"], p + '.disabled'), "focused": bool(r0["focused"], p + '.focused'), ...(r0["caret"] === undefined || r0["caret"] === null ? {} : { "caret": int(r0["caret"], p + '.caret', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["selectionStart"] === undefined || r0["selectionStart"] === null ? {} : { "selectionStart": int(r0["selectionStart"], p + '.selectionStart', 0, Number.MAX_SAFE_INTEGER, "usize") }), ...(r0["selectionEnd"] === undefined || r0["selectionEnd"] === null ? {} : { "selectionEnd": int(r0["selectionEnd"], p + '.selectionEnd', 0, Number.MAX_SAFE_INTEGER, "usize") }), "multiline": bool(r0["multiline"], p + '.multiline'), ...(r0["level"] === undefined || r0["level"] === null ? {} : { "level": int(r0["level"], p + '.level', 0, 255, "u8") }), ...(r0["href"] === undefined || r0["href"] === null ? {} : { "href": str(r0["href"], p + '.href') }), ...(r0["expanded"] === undefined || r0["expanded"] === null ? {} : { "expanded": bool(r0["expanded"], p + '.expanded') }), ...(r0["owner"] === undefined || r0["owner"] === null ? {} : { "owner": str(r0["owner"], p + '.owner') }), "order": num(r0["order"], p + '.order'), "rect": buildSemanticRect(r0["rect"], p + '.rect') }));
+}
+
+function buildSemanticRect(v: JsonValue | undefined, p: string): SemanticRect {
+  return obj(v, p, null, (r0) => ({ "x": num(r0["x"], p + '.x'), "y": num(r0["y"], p + '.y'), "w": num(r0["w"], p + '.w'), "h": num(r0["h"], p + '.h') }));
+}
+
+function buildSemanticTree(v: JsonValue | undefined, p: string): SemanticTree {
+  return list(v, p, (e0, q0) => buildSemanticEntry(e0, q0));
+}
+
 function buildServerEffectCode(v: JsonValue | undefined, p: string): ServerEffectCode {
   return oneOf(v, p, ["not-found", "no-row-key", "duplicate-id", "denied", "derived-failed", "undeclared-entity"]);
 }
@@ -3043,6 +3199,14 @@ function buildServerEffectResult(v: JsonValue | undefined, p: string): ServerEff
 
 function buildServerProgressWire(v: JsonValue | undefined, p: string): ServerProgressWire {
   return (rec(v, p)["status"] === "done" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "done"), "response": buildEventResponse(r0["response"], p + '.response') })) : rec(v, p)["status"] === "await" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "await"), "flight": int(r0["flight"], p + '.flight', 0, Number.MAX_SAFE_INTEGER, "u64"), "requests": list(r0["requests"], p + '.requests', (e1, q1) => buildPendingRequestWire(e1, q1)) })) : rec(v, p)["status"] === "queued" ? obj(v, p, null, (r0) => ({ "status": lit(r0["status"], p + '.status', "queued"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64") })) : fail(unknownTag(p, "status", rec(v, p)["status"])));
+}
+
+function buildShapeClick(v: JsonValue | undefined, p: string): ShapeClick {
+  return obj(v, p, null, (r0) => ({ "id": str(r0["id"], p + '.id'), "index": int(r0["index"], p + '.index', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, "i64") }));
+}
+
+function buildSkinnedVertices(v: JsonValue | undefined, p: string): SkinnedVertices {
+  return list(v, p, (e0, q0) => tuple(e0, q0, 2, (t1) => [num(t1[0], q0 + '[0]'), num(t1[1], q0 + '[1]')]));
 }
 
 function buildSlotFault(v: JsonValue | undefined, p: string): SlotFault {
@@ -3197,6 +3361,10 @@ function buildTransitionRejectionCode(v: JsonValue | undefined, p: string): Tran
   return oneOf(v, p, ["no-matching-transition", "guard-rejected", "no-dispatchable-traits", "not-an-external-input", "inbound-only-event", "effect-failed", "locale-not-declared", "client-circuit-state-refused", "repaint-failed", "cascade-capped", "not-client-sendable"]);
 }
 
+function buildTriangleAffine(v: JsonValue | undefined, p: string): TriangleAffine {
+  return (v === null ? null : tuple(v, p, 6, (t0) => [num(t0[0], p + '[0]'), num(t0[1], p + '[1]'), num(t0[2], p + '[2]'), num(t0[3], p + '[3]'), num(t0[4], p + '[4]'), num(t0[5], p + '[5]')]));
+}
+
 function buildValidationJsonError(v: JsonValue | undefined, p: string): ValidationJsonError {
   return obj(v, p, null, (r0) => ({ "code": str(r0["code"], p + '.code'), "path": str(r0["path"], p + '.path'), "message": str(r0["message"], p + '.message'), ...(r0["suggestion"] === undefined || r0["suggestion"] === null ? {} : { "suggestion": str(r0["suggestion"], p + '.suggestion') }), ...(r0["fixGuidance"] === undefined || r0["fixGuidance"] === null ? {} : { "fixGuidance": str(r0["fixGuidance"], p + '.fixGuidance') }), ...(r0["expectedShape"] === undefined || r0["expectedShape"] === null ? {} : { "expectedShape": str(r0["expectedShape"], p + '.expectedShape') }), ...(r0["validValues"] === undefined || r0["validValues"] === null ? {} : { "validValues": list(r0["validValues"], p + '.validValues', (e1, q1) => str(e1, q1)) }), ...(r0["line"] === undefined || r0["line"] === null ? {} : { "line": int(r0["line"], p + '.line', 0, 4294967295, "u32") }), ...(r0["column"] === undefined || r0["column"] === null ? {} : { "column": int(r0["column"], p + '.column', 0, 4294967295, "u32") }), ...(r0["endLine"] === undefined || r0["endLine"] === null ? {} : { "endLine": int(r0["endLine"], p + '.endLine', 0, 4294967295, "u32") }), ...(r0["endColumn"] === undefined || r0["endColumn"] === null ? {} : { "endColumn": int(r0["endColumn"], p + '.endColumn', 0, 4294967295, "u32") }), "approximate": r0["approximate"] === undefined ? false : bool(r0["approximate"], p + '.approximate'), ...(r0["needsInstall"] === undefined || r0["needsInstall"] === null ? {} : { "needsInstall": bool(r0["needsInstall"], p + '.needsInstall') }), ...(r0["entity"] === undefined || r0["entity"] === null ? {} : { "entity": str(r0["entity"], p + '.entity') }), ...(r0["field"] === undefined || r0["field"] === null ? {} : { "field": str(r0["field"], p + '.field') }) }));
 }
@@ -3211,6 +3379,28 @@ function buildValidationJsonWarning(v: JsonValue | undefined, p: string): Valida
 
 function buildValidationStats(v: JsonValue | undefined, p: string): ValidationStats {
   return obj(v, p, null, (r0) => ({ "orbitals": int(r0["orbitals"], p + '.orbitals', 0, Number.MAX_SAFE_INTEGER, "usize"), "entities": int(r0["entities"], p + '.entities', 0, Number.MAX_SAFE_INTEGER, "usize"), "traits": int(r0["traits"], p + '.traits', 0, Number.MAX_SAFE_INTEGER, "usize"), "pages": int(r0["pages"], p + '.pages', 0, Number.MAX_SAFE_INTEGER, "usize") }));
+}
+
+function buildVertexBounds(v: JsonValue | undefined, p: string): VertexBounds {
+  return obj(v, p, null, (r0) => ({ "minX": num(r0["minX"], p + '.minX'), "minY": num(r0["minY"], p + '.minY'), "maxX": num(r0["maxX"], p + '.maxX'), "maxY": num(r0["maxY"], p + '.maxY') }));
+}
+
+function buildVertexBoundsAnswer(v: JsonValue | undefined, p: string): VertexBoundsAnswer {
+  return (v === null ? null : buildVertexBounds(v, p));
+}
+
+function buildWorldMatrices(v: JsonValue | undefined, p: string): WorldMatrices {
+  return list(v, p, (e0, q0) => tuple(e0, q0, 6, (t1) => [num(t1[0], q0 + '[0]'), num(t1[1], q0 + '[1]'), num(t1[2], q0 + '[2]'), num(t1[3], q0 + '[3]'), num(t1[4], q0 + '[4]'), num(t1[5], q0 + '[5]')]));
+}
+
+/** The check of a kernel `AffineAnswer` at the host boundary: every field, and every wire type nested in it. */
+export function isAffineAnswer(value: JsonValue): value is JsonValue & AffineAnswer {
+  return checkAffineAnswer(value);
+}
+
+/** The `AffineAnswer` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeAffineAnswer(value: JsonValue): AffineAnswer {
+  return buildAffineAnswer(value, 'AffineAnswer');
 }
 
 /** The check of a kernel `AppliedWire` at the host boundary: every field, and every wire type nested in it. */
@@ -3311,6 +3501,16 @@ export function isEventWire(value: JsonValue): value is JsonValue & EventWire {
 /** The `EventWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeEventWire(value: JsonValue): EventWire {
   return buildEventWire(value, 'EventWire');
+}
+
+/** The check of a kernel `FailedAssets` at the host boundary: every field, and every wire type nested in it. */
+export function isFailedAssets(value: JsonValue): value is JsonValue & FailedAssets {
+  return checkFailedAssets(value);
+}
+
+/** The `FailedAssets` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeFailedAssets(value: JsonValue): FailedAssets {
+  return buildFailedAssets(value, 'FailedAssets');
 }
 
 /** The check of a kernel `FiredTick` at the host boundary: every field, and every wire type nested in it. */
@@ -3503,6 +3703,26 @@ export function decodePlayedStep(value: JsonValue): PlayedStep {
   return buildPlayedStep(value, 'PlayedStep');
 }
 
+/** The check of a kernel `PointAnswer` at the host boundary: every field, and every wire type nested in it. */
+export function isPointAnswer(value: JsonValue): value is JsonValue & PointAnswer {
+  return checkPointAnswer(value);
+}
+
+/** The `PointAnswer` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodePointAnswer(value: JsonValue): PointAnswer {
+  return buildPointAnswer(value, 'PointAnswer');
+}
+
+/** The check of a kernel `PointerAnswer` at the host boundary: every field, and every wire type nested in it. */
+export function isPointerAnswer(value: JsonValue): value is JsonValue & PointerAnswer {
+  return checkPointerAnswer(value);
+}
+
+/** The `PointerAnswer` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodePointerAnswer(value: JsonValue): PointerAnswer {
+  return buildPointerAnswer(value, 'PointerAnswer');
+}
+
 /** The check of a kernel `ProveReport` at the host boundary: every field, and every wire type nested in it. */
 export function isProveReport(value: JsonValue): value is JsonValue & ProveReport {
   return checkProveReport(value);
@@ -3511,6 +3731,16 @@ export function isProveReport(value: JsonValue): value is JsonValue & ProveRepor
 /** The `ProveReport` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeProveReport(value: JsonValue): ProveReport {
   return buildProveReport(value, 'ProveReport');
+}
+
+/** The check of a kernel `QueuedEvents` at the host boundary: every field, and every wire type nested in it. */
+export function isQueuedEvents(value: JsonValue): value is JsonValue & QueuedEvents {
+  return checkQueuedEvents(value);
+}
+
+/** The `QueuedEvents` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeQueuedEvents(value: JsonValue): QueuedEvents {
+  return buildQueuedEvents(value, 'QueuedEvents');
 }
 
 /** The check of a kernel `RefusalWire` at the host boundary: every field, and every wire type nested in it. */
@@ -3533,6 +3763,26 @@ export function decodeResolveProgressWire(value: JsonValue): ResolveProgressWire
   return buildResolveProgressWire(value, 'ResolveProgressWire');
 }
 
+/** The check of a kernel `RowActionOutcomeWire` at the host boundary: every field, and every wire type nested in it. */
+export function isRowActionOutcomeWire(value: JsonValue): value is JsonValue & RowActionOutcomeWire {
+  return checkRowActionOutcomeWire(value);
+}
+
+/** The `RowActionOutcomeWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeRowActionOutcomeWire(value: JsonValue): RowActionOutcomeWire {
+  return buildRowActionOutcomeWire(value, 'RowActionOutcomeWire');
+}
+
+/** The check of a kernel `SemanticTree` at the host boundary: every field, and every wire type nested in it. */
+export function isSemanticTree(value: JsonValue): value is JsonValue & SemanticTree {
+  return checkSemanticTree(value);
+}
+
+/** The `SemanticTree` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeSemanticTree(value: JsonValue): SemanticTree {
+  return buildSemanticTree(value, 'SemanticTree');
+}
+
 /** The check of a kernel `ServerProgressWire` at the host boundary: every field, and every wire type nested in it. */
 export function isServerProgressWire(value: JsonValue): value is JsonValue & ServerProgressWire {
   return checkServerProgressWire(value);
@@ -3541,6 +3791,16 @@ export function isServerProgressWire(value: JsonValue): value is JsonValue & Ser
 /** The `ServerProgressWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeServerProgressWire(value: JsonValue): ServerProgressWire {
   return buildServerProgressWire(value, 'ServerProgressWire');
+}
+
+/** The check of a kernel `SkinnedVertices` at the host boundary: every field, and every wire type nested in it. */
+export function isSkinnedVertices(value: JsonValue): value is JsonValue & SkinnedVertices {
+  return checkSkinnedVertices(value);
+}
+
+/** The `SkinnedVertices` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeSkinnedVertices(value: JsonValue): SkinnedVertices {
+  return buildSkinnedVertices(value, 'SkinnedVertices');
 }
 
 /** The check of a kernel `SnapshotWire` at the host boundary: every field, and every wire type nested in it. */
@@ -3583,6 +3843,16 @@ export function decodeTraitSurface(value: JsonValue): TraitSurface {
   return buildTraitSurface(value, 'TraitSurface');
 }
 
+/** The check of a kernel `TriangleAffine` at the host boundary: every field, and every wire type nested in it. */
+export function isTriangleAffine(value: JsonValue): value is JsonValue & TriangleAffine {
+  return checkTriangleAffine(value);
+}
+
+/** The `TriangleAffine` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeTriangleAffine(value: JsonValue): TriangleAffine {
+  return buildTriangleAffine(value, 'TriangleAffine');
+}
+
 /** The check of a kernel `ValidationJsonOutput` at the host boundary: every field, and every wire type nested in it. */
 export function isValidationJsonOutput(value: JsonValue): value is JsonValue & ValidationJsonOutput {
   return checkValidationJsonOutput(value);
@@ -3591,4 +3861,24 @@ export function isValidationJsonOutput(value: JsonValue): value is JsonValue & V
 /** The `ValidationJsonOutput` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeValidationJsonOutput(value: JsonValue): ValidationJsonOutput {
   return buildValidationJsonOutput(value, 'ValidationJsonOutput');
+}
+
+/** The check of a kernel `VertexBoundsAnswer` at the host boundary: every field, and every wire type nested in it. */
+export function isVertexBoundsAnswer(value: JsonValue): value is JsonValue & VertexBoundsAnswer {
+  return checkVertexBoundsAnswer(value);
+}
+
+/** The `VertexBoundsAnswer` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeVertexBoundsAnswer(value: JsonValue): VertexBoundsAnswer {
+  return buildVertexBoundsAnswer(value, 'VertexBoundsAnswer');
+}
+
+/** The check of a kernel `WorldMatrices` at the host boundary: every field, and every wire type nested in it. */
+export function isWorldMatrices(value: JsonValue): value is JsonValue & WorldMatrices {
+  return checkWorldMatrices(value);
+}
+
+/** The `WorldMatrices` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeWorldMatrices(value: JsonValue): WorldMatrices {
+  return buildWorldMatrices(value, 'WorldMatrices');
 }

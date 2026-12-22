@@ -242,7 +242,7 @@ impl Backend for TypeScriptBackend {
 pub mod kernel_host;
 mod shared;
 mod types;
-pub(crate) use types::{map_type_ts, map_type_ts_with_projection};
+pub(crate) use types::map_type_ts_with_projection;
 mod utils;
 
 // Free helpers / case converters used across submodules.

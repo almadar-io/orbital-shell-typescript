@@ -11,7 +11,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import type { OrbitalSchema } from '@almadar/core';
+import { isHostSignInRoute, type OrbitalSchema } from '@almadar/core';
 import { createHttpTransport, FetchSchemaLoader, registeredInProcess } from '@almadar/shell-runtime';
 import { KernelEngineProvider, type KernelEngineHost } from '@almadar/shell-web/providers';
 import { kernelRefusalOf } from '@almadar/shell-web';
@@ -25,7 +25,6 @@ import Login from './features/auth/components/Login';
 import { loadKernel } from './kernel-host';
 import { Canvas3D, SceneCanvas } from '@almadar/kernel/client';
 import { APP_ROOT } from './app-root';
-import { INITIAL_VIEWER_EPOCH, nextViewerEpoch } from './viewer-epoch';
 import { LocaleRoot } from './locale';
 import { ThemeProvider } from '@almadar/shell-web/core';
 
@@ -37,13 +36,13 @@ const makeSceneCanvas = (canvas: HTMLCanvasElement): Promise<SceneCanvas> => Sce
 const lazyLoader = new FetchSchemaLoader(APP_ROOT);
 
 // `server: false` in client.json (`orb compile --backend-url none`): a static site whose program runs wholly in the browser.
-function KernelApp({ programPath, server }: { programPath: string; server: boolean }): React.ReactElement | null {
+function KernelApp({ programPath, server, signUp }: { programPath: string; server: boolean; signUp: boolean }): React.ReactElement {
   const [program, setProgram] = useState<OrbitalSchema | undefined>(undefined);
   const [failure, setFailure] = useState<Error | undefined>(undefined);
   useEffect(() => {
     loadProgram(programPath).then(setProgram, setFailure);
   }, [programPath]);
-  const { auth, user, authority, signOut } = useAuthContext();
+  const { auth, authority, user, signOut } = useAuthContext();
   const signInAsk = useMemo(() => (auth === null ? undefined : hostSignIn(auth)), [auth]);
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,8 +50,8 @@ function KernelApp({ programPath, server }: { programPath: string; server: boole
   authRef.current = auth;
   // Read through a ref so the transport stays one object while the saved session is restored beside the booting program.
   const accessToken = useCallback(async (): Promise<string | undefined> => (authRef.current ? authRef.current.idToken() : undefined), []);
-  const viewer = useRef(INITIAL_VIEWER_EPOCH);
-  viewer.current = nextViewerEpoch(viewer.current, authority, user?.uid);
+  // The kernel says when the settled viewer changed; the program then starts afresh.
+  const [epoch, setEpoch] = useState(0);
   const apiBase = program === undefined ? undefined : serverBase(program);
   useEffect(() => (apiBase === undefined ? undefined : registerHostPushSubscribe(webPushSubscribe(apiBase))), [apiBase]);
   const http = useMemo(() => createHttpTransport({ serverUrl: `${apiBase ?? ''}/api/orbitals`, refusalOf: kernelRefusalOf, getAccessToken: accessToken }), [apiBase, accessToken]);
@@ -62,24 +61,37 @@ function KernelApp({ programPath, server }: { programPath: string; server: boole
     [http],
   );
   if (failure) throw failure;
-  if (!program) return null;
+  const signingIn = isHostSignInRoute(location.pathname);
   // The program mounts while the saved session is restored: the kernel holds every page that is not public until the credential is told (EXEC-ENDPOINT-3).
+  // It stays mounted, hidden, behind the sign-in form, so its kernel keeps the page the viewer asked for.
   return (
-    <OrbPreview
-      key={viewer.current.epoch}
-      schema={program}
-      {...(server ? { transport } : {})}
-      lazyLoader={lazyLoader}
-      schemaPath={APP_ROOT}
-      height="100dvh"
-      frame="page"
-      initialPagePath={`${location.pathname}${location.search}`}
-      onPageChange={(path: string, replace?: boolean) => navigate(path, { replace })}
-      authority={authority}
-      onSignIn={(returnTo) => navigate('/login', { state: returnTo !== undefined ? { returnTo } : undefined })}
-      onSignOut={() => void signOut()}
-      onSignInAsk={signInAsk}
-    />
+    <>
+      {signingIn && <Login signUp={signUp} />}
+      {program && (
+        <div hidden={signingIn}>
+          <OrbPreview
+            key={epoch}
+            schema={program}
+            {...(server ? { transport } : {})}
+            lazyLoader={lazyLoader}
+            schemaPath={APP_ROOT}
+            height="100dvh"
+            frame="page"
+            initialPagePath={`${location.pathname}${location.search}`}
+            onPageChange={(path: string, replace?: boolean) => navigate(path, { replace })}
+            authority={authority}
+            {...(user !== null ? { viewerId: user.uid } : {})}
+            onViewerChanged={(path) => {
+              if (path) navigate(path, { replace: true });
+              setEpoch((current) => current + 1);
+            }}
+            onSignIn={(_returnTo, path) => navigate(path ?? '/login')}
+            onSignOut={() => void signOut()}
+            onSignInAsk={signInAsk}
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -100,8 +112,7 @@ export function App({ manifest }: AppProps): React.ReactElement {
           <BrowserRouter>
             <LocaleRoot manifest={manifest}>
               <Routes>
-                <Route path="/login" element={<Login signUp={manifest.signUp} />} />
-                <Route path="*" element={<KernelApp programPath={manifest.program} server={manifest.server} />} />
+                <Route path="*" element={<KernelApp programPath={manifest.program} server={manifest.server} signUp={manifest.signUp} />} />
               </Routes>
             </LocaleRoot>
           </BrowserRouter>

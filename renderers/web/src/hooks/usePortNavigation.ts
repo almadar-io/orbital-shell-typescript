@@ -19,10 +19,14 @@ export interface PortNavigationOptions {
   path?: string;
   /** What the host's auth provider says of its credential. */
   credential: HostCredential;
+  /** The auth provider's id of the signed-in user: a change between two held users is told as signed out, then held. */
+  viewerId?: string;
   /** A page opened: the host applies its history step to its address. */
   onPage?: (page: PageOut) => void;
-  /** The kernel opened the host's own sign-in screen, with the path to return to. */
-  onSignIn?: (returnTo: string | undefined) => void;
+  /** The kernel opened the host's own sign-in screen, with the path to return to and the screen's own path. */
+  onSignIn?: (returnTo: string | undefined, path: string) => void;
+  /** The settled viewer changed: the host starts its program afresh at `path`, on a new kernel (EXEC-IDENTITY-4). */
+  onViewerChanged: (path: string | undefined) => void;
   /** Set only by a host that owns the browser address: reads the path the address now names; each `popstate` posts it as a location. */
   readAddress?: () => string | undefined;
   /** A path no page and no not-found page answers. */
@@ -45,7 +49,7 @@ export interface PortNavigation {
 }
 
 export function usePortNavigation(options: PortNavigationOptions): PortNavigation {
-  const { program, path, credential } = options;
+  const { program, path, credential, viewerId } = options;
   const [shown, setShown] = useState<{ page: PageOut; opened: Opened } | null>(null);
   const [trail, setTrail] = useState<readonly Crumb[]>([]);
   const [client, setClient] = useState<KernelClient | null>(null);
@@ -58,6 +62,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   }, []);
 
   const startedOn = useRef<string | undefined | null>(null);
+  const heldViewer = useRef<string | undefined>(undefined);
   const [startedFor, setStartedFor] = useState(program);
   if (startedFor !== program) {
     setStartedFor(program);
@@ -65,6 +70,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
     setShown(null);
     setTrail([]);
     startedOn.current = null;
+    heldViewer.current = undefined;
   }
 
   const hooks = useRef(options);
@@ -77,7 +83,9 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
       if (page === undefined) return;
       if (page.hostSignIn) {
         const returnTo = page.params.returnTo;
-        hooks.current.onSignIn?.(typeof returnTo === 'string' ? returnTo : undefined);
+        // The host's address follows to here: it is told once, not posted back as a new location.
+        shownPath.current = page.path;
+        hooks.current.onSignIn?.(typeof returnTo === 'string' ? returnTo : undefined, page.path);
         return;
       }
       if (page.page === undefined) {
@@ -93,9 +101,20 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
 
   useEffect(() => client?.onOpened(follow), [client, follow]);
   useEffect(() => client?.onTrail(setTrail), [client]);
+  // Heard before the credential is posted, so the change it causes has a listener.
+  useEffect(() => client?.onViewerChanged((to) => hooks.current.onViewerChanged(to)), [client]);
   useEffect(() => {
-    if (client !== null) follow((clientRef.current ?? client).open({ kind: 'credential', credential }));
-  }, [client, credential, follow]);
+    if (client === null) return;
+    const door = clientRef.current ?? client;
+    if (credential === 'absent') heldViewer.current = undefined;
+    if (credential === 'held' && viewerId !== undefined) {
+      const before = heldViewer.current;
+      heldViewer.current = viewerId;
+      // The kernel's credential names nobody (EXEC-IDENTITY-4): another user is the last one's sign-out, then a sign-in.
+      if (before !== undefined && before !== viewerId) follow(door.open({ kind: 'credential', credential: 'absent' }));
+    }
+    follow(door.open({ kind: 'credential', credential }));
+  }, [client, credential, viewerId, follow]);
 
   // The first page opens once a client exists; afterwards the address is followed only when the host changes it.
   useEffect(() => {
