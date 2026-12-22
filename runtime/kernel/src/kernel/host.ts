@@ -11,6 +11,7 @@ import {
   type BrowserPageFacts,
   type PageFactField,
   isJsonObject,
+  kernelEvaluator,
   RowSetRefSchema,
   QueryDeclinedError,
   WriteDeclinedError,
@@ -693,19 +694,6 @@ async function performPushSubscribe(actions: KernelHostActions | undefined, args
   }
 }
 
-const BASE64_DATA_URL = /^data:[^,;]*(?:;[^,;]*)*;base64,([A-Za-z0-9+/]*={0,2})$/;
-
-/** `browser/read-file`: the bytes of a picked file value, as the standard base64 of its data-URL content; the host reads nothing else. */
-function performReadFile(args: readonly JsonValue[]): HostAskOutcome {
-  const [file] = args;
-  if (args.length !== 1 || !isJsonObject(file)) return { error: 'browser/read-file takes one picked file value', kind: 'invalid' };
-  const { name, size, type, content } = file;
-  if (typeof name !== 'string' || !isFiniteNumber(size) || typeof type !== 'string' || typeof content !== 'string') return { error: 'browser/read-file: the value is not a picked file (name, size, type and content)', kind: 'invalid' };
-  const data = BASE64_DATA_URL.exec(content)?.[1];
-  if (data === undefined) return { error: 'browser/read-file: the file content is not a base64 data URL, so it holds no bytes', kind: 'unavailable' };
-  return { ok: { data, name, size, type } };
-}
-
 async function performAudioClock(actions: KernelHostActions | undefined, args: readonly JsonValue[]): Promise<HostAskOutcome> {
   if (args.length !== 0) return { error: 'audio/clock takes no arguments', kind: 'invalid' };
   if (actions?.audioClock === undefined) return { unprovided: 'audio/clock' };
@@ -868,7 +856,7 @@ export async function performHostAnswer(actions: KernelHostActions | undefined, 
   if (op === 'auth/consent') return performConsent(actions, args);
   if (op === 'audio/schedule') return performAudioSchedule(actions, args);
   if (op === 'audio/clock') return performAudioClock(actions, args);
-  if (op === 'browser/read-file') return performReadFile(args);
+  if (op === 'browser/read-file') return kernelEvaluator().readPickedFile(args);
   if (op === 'browser/open-file-picker') return performOpenFilePicker(actions, args);
   if (op === 'browser/push-subscribe') return performPushSubscribe(actions, args);
   if (op === 'browser/page-facts') return performPageFacts(actions, args);

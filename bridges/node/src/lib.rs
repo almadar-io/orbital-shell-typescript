@@ -206,8 +206,8 @@ impl Server {
     }
 
     #[napi]
-    pub fn client_view(&self, response_json: String) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().client_view(&response_json).map_err(js)
+    pub fn client_view(&self, response_json: String, client_id: Option<String>) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().client_view(&response_json, client_id.as_deref()).map_err(js)
     }
 
     #[napi]
@@ -228,11 +228,6 @@ impl Server {
     #[napi]
     pub fn live_items_completion(&self, ran_json: String, response_json: String, client_id: Option<String>) -> napi::Result<String> {
         self.api.get().map_err(js)?.api().live_items_completion(&ran_json, &response_json, client_id.as_deref()).map_err(js)
-    }
-
-    #[napi]
-    pub fn live_frame(&self, item_json: String) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().live_frame(&item_json).map_err(js)
     }
 
     #[napi]
@@ -275,16 +270,16 @@ impl Server {
     }
 
     #[napi]
-    pub fn live_item_delivered(
+    pub fn live_item_for_client(
         &self,
         item_json: String,
         client_id: Option<String>,
-    ) -> napi::Result<bool> {
+    ) -> napi::Result<Option<String>> {
         self.api
             .get()
             .map_err(js)?
             .api()
-            .live_item_delivered(&item_json, client_id.as_deref())
+            .live_item_for_client(&item_json, client_id.as_deref())
             .map_err(js)
     }
 

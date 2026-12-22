@@ -66,8 +66,8 @@ export interface KernelHostRan {
 }
 
 /** Where a dispatch stands once the kernel runs it, with the stream of a finished one read the moment it finished. */
-/** What the kernel's dispatch stream carries: event and effect items; the response comes in the dispatch's own answer. */
-type KernelStreamItem = Extract<EventStreamItem, { type: 'event' | 'effect' }>;
+/** What the kernel's dispatch stream carries: event, effect and error items; the response comes in the dispatch's own answer. */
+type KernelStreamItem = Extract<EventStreamItem, { type: 'event' | 'effect' | 'error' }>;
 
 type Running = { progress: Exclude<ServerProgressWire, { status: 'queued' }>; stream: string | undefined };
 
@@ -400,11 +400,6 @@ export class KernelEngine {
     return JSON.parse(this.handle.liveItemsCompletion(JSON.stringify(ran), JSON.stringify(response), clientId));
   }
 
-  /** The `program/live` stream event of one item. */
-  liveFrame(item: KernelLiveItem): JsonValue {
-    return JSON.parse(this.handle.liveFrame(JSON.stringify(item)));
-  }
-
   /** Open a live stream of `client` resumed after the frame id `since` names (EXEC-DIST-9); answers its id. */
   openLiveStream(client: string, since: string | undefined): number {
     return this.handle.openLiveStream(client, since);
@@ -456,9 +451,9 @@ export class KernelEngine {
     return decodeBootRequests(this.handle.bootRequests(side));
   }
 
-  /** What a browser is told of `response`: the kernel's client view (EXEC-DIST-8). */
-  clientView(response: EventResponse): EventResponse {
-    return decodeResponse(this.handle.clientView(JSON.stringify(response)));
+  /** What the browser of `clientId` is told of `response`: the kernel's client view (EXEC-DIST-8). */
+  clientView(response: EventResponse, clientId?: string): EventResponse {
+    return decodeResponse(this.handle.clientView(JSON.stringify(response), clientId));
   }
 
   /** Whether a browser runs `traitName`; a host pushes no dispatch of a trait it does not (EXEC-STORE-4, EXEC-DIST-9). */
@@ -562,13 +557,11 @@ export class KernelEngine {
     return this.contract({ parse: (store: JsonValue) => { if (typeof store !== 'string') throw new Error(`kernel wire: storeOf ${entity} answered ${JSON.stringify(store)}`); return store; } }, { kind: 'storeOf', entity });
   }
 
-  /** `rows` of `entity` as `user` reads them: narrowed by the entity's declared `@read`, which the kernel evaluates with `@user` bound to the viewer. */
-  readRows(entity: string, rows: readonly EntityRow[], user: UserContext | undefined): EntityRow[] {
-    return this.contract(EntityRowSchema.array(), { kind: 'readRows', entity, rows, viewer: user ?? null });
-  }
-
-  liveItemDelivered(item: object, clientId?: string): boolean {
-    return this.handle.liveItemDelivered(JSON.stringify(item), clientId);
+  /** The `program/live` stream event of one item for `clientId`'s session (the anonymous viewer with none), without the rows it may not read; `undefined`: send nothing. */
+  liveItemForClient(item: KernelLiveItem, clientId?: string): JsonValue | undefined {
+    const frame = this.handle.liveItemForClient(JSON.stringify(item), clientId);
+    // The native add-on answers `null` for none, the wasm `undefined`.
+    return frame === undefined || frame === null ? undefined : JSON.parse(frame);
   }
 
   /** `OsGrants::allows` over the grants of `orbital` in the program this kernel runs (the app level alone with no orbital). */

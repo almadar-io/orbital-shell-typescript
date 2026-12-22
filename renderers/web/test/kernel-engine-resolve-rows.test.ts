@@ -58,7 +58,6 @@ function scripted(log: string[], service = false): KernelModule {
     liveItems(): string { throw new Error('not used by this test'); }
     liveMessageItem(): string { throw new Error('not used by this test'); }
     liveItemsCompletion(): string { throw new Error('not used by this test'); }
-    liveFrame(): string { throw new Error('not used by this test'); }
     openLiveStream(): number { throw new Error('not used by this test'); }
     liveStreamNext(): string { throw new Error('not used by this test'); }
     closeLiveStream(): boolean { throw new Error('not used by this test'); }
@@ -109,7 +108,7 @@ function scripted(log: string[], service = false): KernelModule {
       if (service) log.push(JSON.parse(replies)[0].answer.result.error);
       return JSON.stringify({ status: 'done', response: { success: true, transitioned: true, states: {}, emittedEvents: [] } });
     }
-    liveItemDelivered(): boolean { return true; }
+    liveItemForClient(): string | undefined { return undefined; }
     dispatchStream(): string {
       log.push('stream');
       return JSON.stringify([

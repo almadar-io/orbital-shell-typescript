@@ -6,8 +6,8 @@ import './helpers/kernel-evaluator.setup.js';
  * sink for the requesting tab. A request's own call still answers in that request.
  */
 import { describe, expect, it } from 'vitest';
-import type { OrbitalSchema, Trait, TypedEffect } from '@almadar/core';
-import { OrbitalServerRuntime, type HostDispatchItem, type LiveBroadcastItem } from '../../src/runtime/OrbitalServerRuntime.js';
+import type { JsonValue, OrbitalSchema, Trait, TypedEffect } from '@almadar/core';
+import { OrbitalServerRuntime, type HostDispatchItem } from '../../src/runtime/OrbitalServerRuntime.js';
 
 const render = (text: string): TypedEffect => ['render-ui', 'main', { type: 'typography', content: text }];
 const slowCall: TypedEffect = ['call-service', 'svc', 'work', {}, { emit: { success: 'ANSWERED', failure: 'ANSWER_FAILED' } }];
@@ -136,17 +136,21 @@ describe('a call in a follow-on step', () => {
 
   it('the outcome is also a live item carrying its dispatch, made by the kernel for the tab that asked', async () => {
     const { runtime, release, dispatched, arrived } = gatedRuntime();
-    const live: LiveBroadcastItem[] = [];
-    runtime.setLiveBroadcastSink((item) => { live.push(item); });
+    const live: JsonValue[] = [];
     await runtime.register(schema());
     await mountTab(runtime, 'App');
+    runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId: 'tab-1' }])?.subscribe(
+      (frame) => live.push(frame),
+      () => undefined,
+      (error) => { throw error; },
+    );
     await runtime.processOrbitalEvent('App', { event: 'SUBMIT', targetTrait: 'Starter', clientId: 'tab-1' });
     release();
     await arrived;
-    const carried = live.filter((item) => item.dispatch !== undefined);
+    const carried = live.filter((frame) => frame !== null && typeof frame === 'object' && !Array.isArray(frame) && frame['type'] === 'dispatch');
     expect(carried).toHaveLength(1);
-    expect(carried[0]).toMatchObject({ originClientId: 'tab-1', dispatch: { orbitalName: 'App', request: { event: 'ANSWERED', targetTrait: 'Helper' } } });
-    expect(carried[0]?.dispatch?.response).toEqual(dispatched[0]?.response);
+    expect(carried[0]).toMatchObject({ orbitalName: 'App', request: { event: 'ANSWERED', targetTrait: 'Helper' } });
+    expect(carried[0]).toEqual(expect.objectContaining({ response: dispatched[0]?.response }));
   });
 
   it('the calling trait\'s own next step is a follow-on too', async () => {

@@ -3,9 +3,26 @@ import './helpers/kernel-evaluator.setup.js';
 // the requesting client, while the call is still running, as the call site's
 // declared event stamped as the calling trait — never in-band.
 import { describe, it, expect } from 'vitest';
-import { OrbitalServerRuntime, type LiveBroadcastItem } from '../../src/runtime/OrbitalServerRuntime.js';
+import { OrbitalServerRuntime } from '../../src/runtime/OrbitalServerRuntime.js';
 import { describeWithMemoryKernel, memoryKernel, nativeMemory } from './helpers/native-memory.js';
-import type { OrbitalSchema } from '@almadar/core';
+import type { JsonValue, OrbitalSchema } from '@almadar/core';
+
+/** The `program/live` frames `clientId`'s stream receives (none: the anonymous viewer's). */
+function listen(runtime: OrbitalServerRuntime, clientId?: string): JsonValue[] {
+  const heard: JsonValue[] = [];
+  runtime['kernelPorts']().substrateStream?.('program/live', [clientId === undefined ? {} : { clientId }])?.subscribe(
+    (frame) => heard.push(frame),
+    () => undefined,
+    (error) => { throw error; },
+  );
+  return heard;
+}
+
+const step = (activity: JsonValue) => expect.objectContaining({
+  event: 'STEP',
+  source: expect.objectContaining({ trait: 'Assistant', orbital: 'AssistantOrbital' }),
+  payload: expect.objectContaining({ activity }),
+});
 
 
 function schema(emit: Record<string, string>): OrbitalSchema {
@@ -44,7 +61,7 @@ function schema(emit: Record<string, string>): OrbitalSchema {
 }
 
 async function setup(emit: Record<string, string>) {
-  const items: LiveBroadcastItem[] = [];
+  let items: JsonValue[] = [];
   let itemsBeforeReturn = -1;
   const runtime = new OrbitalServerRuntime({
     kernel: await memoryKernel(), persistence: await nativeMemory(),
@@ -58,11 +75,12 @@ async function setup(emit: Record<string, string>) {
       },
     },
   });
-  runtime.setLiveBroadcastSink((item) => items.push(item));
   await runtime.register(schema(emit));
   await runtime.processOrbitalEvent('AssistantOrbital', { event: 'INIT', clientId: 'tab-1', mount: [] });
+  items = listen(runtime, 'tab-1');
+  const others = [listen(runtime, 'tab-2'), listen(runtime)];
   const res = await runtime.processOrbitalEvent('AssistantOrbital', { event: 'ASK', targetTrait: 'Assistant', clientId: 'tab-1' });
-  return { res, items, itemsBeforeReturn: () => itemsBeforeReturn };
+  return { res, items, others, itemsBeforeReturn: () => itemsBeforeReturn };
 }
 
 // The page that asks lives in another orbital: the call runs on a
@@ -121,7 +139,6 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
   });
 
   it('a call reached through a cross-orbital relay hop still delivers to the requesting tab', async () => {
-    const items: LiveBroadcastItem[] = [];
     const runtime = new OrbitalServerRuntime({
       kernel: await memoryKernel(), persistence: await nativeMemory(),
       debug: false,
@@ -132,29 +149,26 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
         },
       },
     });
-    runtime.setLiveBroadcastSink((item) => items.push(item));
     await runtime.register(crossOrbitalSchema());
     await runtime.processOrbitalEvent('PageOrbital', { event: 'INIT', clientId: 'tab-1', mount: [] });
+    const items = listen(runtime, 'tab-1');
+    const others = [listen(runtime, 'tab-2'), listen(runtime)];
     const res = await runtime.processOrbitalEvent('PageOrbital', { event: 'SUBMIT', targetTrait: 'Page', clientId: 'tab-1' });
     expect(res.success).toBe(true);
-    expect(items.map((i) => [i.event, i.target, i.originClientId, i.source.orbital])).toEqual([
-      ['STEP', 'origin', 'tab-1', 'AssistantOrbital'],
-    ]);
+    expect(items).toEqual([step({ type: 'message', role: 'assistant', content: 'working', timestamp: 1 })]);
+    expect(others).toEqual([[], []]);
   });
 
 
   it('delivers each message to the origin, in order, before the call returns', async () => {
-    const { res, items, itemsBeforeReturn } = await setup({ onMessage: 'STEP', success: 'ANSWERED', failure: 'FAILED' });
+    const { res, items, others, itemsBeforeReturn } = await setup({ onMessage: 'STEP', success: 'ANSWERED', failure: 'FAILED' });
     expect(res.success).toBe(true);
     expect(itemsBeforeReturn()).toBe(2);
-    expect(items.map((i) => [i.event, i.target, i.originClientId, i.source.trait, i.source.orbital])).toEqual([
-      ['STEP', 'origin', 'tab-1', 'Assistant', 'AssistantOrbital'],
-      ['STEP', 'origin', 'tab-1', 'Assistant', 'AssistantOrbital'],
+    expect(items).toEqual([
+      step({ type: 'tool_call', tool: 'read__Task', args: {}, timestamp: 1 }),
+      step({ type: 'tool_result', tool: 'read__Task', result: { rows: [] }, success: true, timestamp: 2 }),
     ]);
-    expect(items.map((i) => i.payload?.activity)).toEqual([
-      { type: 'tool_call', tool: 'read__Task', args: {}, timestamp: 1 },
-      { type: 'tool_result', tool: 'read__Task', result: { rows: [] }, success: true, timestamp: 2 },
-    ]);
+    expect(others).toEqual([[], []]);
   });
 
   it('never runs in-band: the response carries the success emit, not the messages', async () => {

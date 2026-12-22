@@ -53,4 +53,5 @@ export const ServerEffectResultSchema: z.ZodType<ServerEffectResult> = z.object(
   code: ServerEffectCodeSchema.optional(),
   target: z.string().optional(),
   routed: z.string().optional(),
+  persistBefore: z.boolean().optional(),
 });

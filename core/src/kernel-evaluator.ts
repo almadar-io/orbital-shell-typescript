@@ -19,6 +19,10 @@ import type {
   EvalTracedWire,
   GuardOutcomeWire,
   EventWire,
+  FailureKind,
+  FormOutcomesWire,
+  FormRulesWire,
+  FormValuesWire,
   HostAskRouteWire,
   KvCheckWire,
   KvEntryWire,
@@ -30,6 +34,7 @@ import {
   decodeEvalOutcomeWire,
   decodeEvalTracedWire,
   decodeEventWire,
+  decodeFormOutcomesWire,
   decodeGuardOutcomeWire,
   decodeHostAskRouteWire,
   decodeKvCheckWire,
@@ -48,6 +53,9 @@ export type { EventWire, HostAskRouteWire, KvCheckWire, KvEntryWire, LoloToken, 
 /** A client host's raw answer to a kernel ask: the success payload, the error and its kind, the op the host has no action for, or a dismissal of an op that declares cancelled. */
 export type HostAskOutcomeWire = { ok: JsonObject } | { error: string; kind: string } | { unprovided: string } | { cancelled: true };
 
+/** A host-ask outcome the kernel itself reached: the shape a relayed answer takes. */
+export type KernelAskOutcomeWire = { ok: JsonObject } | { error: string; kind: FailureKind } | { unprovided: string } | { cancelled: true };
+
 /** The evaluation functions `@almadar/kernel` (wasm) and the native add-on export, over JSON strings. */
 export interface KernelEvaluatorExports {
   evaluateMany(contextJson: string, expressionsJson: string): string;
@@ -59,6 +67,8 @@ export interface KernelEvaluatorExports {
   routeParams(pattern: string, route: string): string;
   hostAskRoute(completionJson: string, outcomeJson: string): string | undefined;
   localeOfPath(path: string, localesJson: string, viewer?: string): string | undefined;
+  readPickedFile(argsJson: string): string;
+  formOutcomes(rulesJson: string, valuesJson: string): string;
   kvCheckRequest(op: string, argsJson: string): string;
   lexLolo(source: string): string;
   localizeLolo(source: string, lang: string): string;
@@ -117,6 +127,10 @@ export interface KernelEvaluator {
   routeParams(pattern: string, route: string): Record<string, string> | null;
   /** The route event a client host's raw answer fires on the ask's completion, worded by the kernel (`unprovided` included); `null` when the ask declared no route for that outcome. */
   hostAskRoute(completion: HostAskCompletion, outcome: HostAskOutcomeWire): HostAskRouteWire | null;
+  /** `browser/read-file`: the kernel's own reading of a picked file value. */
+  readPickedFile(args: readonly JsonValue[]): KernelAskOutcomeWire;
+  /** A form's declared rules answered over the values it holds now (EXEC-RENDER-10); throws when a rule fails. */
+  formOutcomes(rules: FormRulesWire, values: FormValuesWire): FormOutcomesWire;
   /** The declared locale `path` renders under: the one its first segment names, else the viewer's when declared, else the first declared; `null` with no locales. */
   localeOfPath(path: string, locales: readonly string[], viewer?: string): string | null;
   /** The tokens of a `.lolo` source (never fails); byte offsets into the source. */
@@ -197,6 +211,21 @@ function answerStrings(value: JsonValue, at: string): Record<string, string> {
   );
 }
 
+const FAILURE_KINDS: { readonly [K in FailureKind]: K } = {
+  unavailable: 'unavailable', io: 'io', crashed: 'crashed', failed: 'failed', denied: 'denied',
+  cancelled: 'cancelled', invalid: 'invalid', 'not-found': 'not-found', timeout: 'timeout', ended: 'ended',
+};
+
+function answerAskOutcome(value: JsonValue, at: string): KernelAskOutcomeWire {
+  const answer = answerObject(value, at);
+  if (answer.ok !== undefined) return { ok: answerObject(answer.ok, `${at}.ok`) };
+  if (answer.unprovided !== undefined) return { unprovided: answerString(answer.unprovided, `${at}.unprovided`) };
+  if (answer.cancelled === true) return { cancelled: true };
+  const kind = Object.values(FAILURE_KINDS).find((known) => known === answer.kind);
+  if (kind === undefined) return wireMiss(`${at}.kind`, 'a failure kind');
+  return { error: answerString(answer.error, `${at}.error`), kind };
+}
+
 export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEvaluator {
   const evaluateMany = (context: EvalContextWire, expressions: readonly SExpr[]): EvalOutcomeWire[] => {
     if (expressions.length === 0) return [];
@@ -237,6 +266,12 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     hostAskRoute(completion, outcome) {
       const route = kernel.hostAskRoute(JSON.stringify(completion), JSON.stringify(outcome));
       return route === undefined ? null : decodeHostAskRouteWire(JSON.parse(route));
+    },
+    readPickedFile(args) {
+      return answerAskOutcome(JSON.parse(kernel.readPickedFile(JSON.stringify(args))), 'readPickedFile');
+    },
+    formOutcomes(rules, values) {
+      return decodeFormOutcomesWire(JSON.parse(kernel.formOutcomes(JSON.stringify(rules), JSON.stringify(values))));
     },
     localeOfPath(path, locales, viewer) {
       return kernel.localeOfPath(path, JSON.stringify(locales), viewer) ?? null;
@@ -368,6 +403,8 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     bestPathMatch: (route, patterns) => kernel().bestPathMatch(route, patterns),
     routeParams: (pattern, route) => kernel().routeParams(pattern, route),
     hostAskRoute: (completion, outcome) => kernel().hostAskRoute(completion, outcome),
+    readPickedFile: (argsJson) => kernel().readPickedFile(argsJson),
+    formOutcomes: (rules, values) => kernel().formOutcomes(rules, values),
     localeOfPath: (path, locales, viewer) => kernel().localeOfPath(path, locales, viewer),
     lexLolo: (source) => kernel().lexLolo(source),
     localizeLolo: (source, lang) => kernel().localizeLolo(source, lang),

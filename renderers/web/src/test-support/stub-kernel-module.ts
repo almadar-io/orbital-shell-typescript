@@ -24,6 +24,8 @@ export function stubKernelModule(Server: KernelServerClass, overrides: Partial<O
     evaluateTraced: unexpected('evaluateTraced'),
     mapListenPayload: unexpected('mapListenPayload'),
     hostAskRoute: unexpected('hostAskRoute'),
+    readPickedFile: unexpected('readPickedFile'),
+    formOutcomes: unexpected('formOutcomes'),
     refusalOfAnswer: unexpected('refusalOfAnswer'),
     bestPathMatch: unexpected('bestPathMatch'),
     routeParams: unexpected('routeParams'),

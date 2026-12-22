@@ -7,9 +7,8 @@
 
 import React from 'react';
 import { Box } from './Box';
-import { toWireValue, type FieldValue, type SExpr } from '@almadar/core';
-import type { EvalContextWire } from '@almadar/core/kernel-wire';
-import { guardsHold } from '../lib/render-eval';
+import { kernelEvaluator, type FieldValue, type SExpr } from '@almadar/core';
+import { toWireRecord } from '../lib/render-eval';
 
 /**
  * Context for conditional evaluation
@@ -32,31 +31,6 @@ export interface ConditionalWrapperProps {
   fallback?: React.ReactNode;
   /** Whether to animate the transition (uses CSS transitions) */
   animate?: boolean;
-}
-
-/**
- * The kernel binding context of a wrapper.
- *
- * The entity object is structured as:
- * {
- *   formValues: { fieldId: value, ... },
- *   globalVariables: { HG_VAR: value, ... },
- *   localVariables: { H_VAR: value, ... },
- *   ...additionalEntityFields
- * }
- *
- * Bindings use: @entity.formValues.fieldId, @entity.globalVariables.HG_VAR
- */
-function toEvalContext(ctx: ConditionalContext): EvalContextWire {
-  return {
-    entity: toWireValue({
-      formValues: ctx.formValues,
-      globalVariables: ctx.globalVariables,
-      localVariables: ctx.localVariables ?? {},
-      ...ctx.entity,
-    }),
-    state: 'active',
-  };
 }
 
 /**
@@ -109,8 +83,16 @@ export const ConditionalWrapper: React.FC<ConditionalWrapperProps> = ({
     return <>{children}</>;
   }
 
-  // Evaluate the condition
-  const [isVisible] = guardsHold(toEvalContext(context), [condition]);
+  const { unmet } = kernelEvaluator().formOutcomes(
+    { conditions: { it: condition } },
+    {
+      formValues: toWireRecord(context.formValues),
+      globalVariables: toWireRecord(context.globalVariables),
+      localVariables: toWireRecord(context.localVariables ?? {}),
+      entity: toWireRecord(context.entity ?? {}),
+    },
+  );
+  const isVisible = !unmet.includes('it');
 
   // Animate transitions if requested
   if (animate) {

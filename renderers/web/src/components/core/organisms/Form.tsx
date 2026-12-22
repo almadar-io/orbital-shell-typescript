@@ -51,9 +51,9 @@ import {
   debugGroupEnd,
   isDebugLogEnabled,
 } from "../../../lib/debug";
-import { toWireValue, type JsonValue, type SExpr, type WireInput } from "@almadar/core";
-import type { EvalContextWire } from "@almadar/core/kernel-wire";
-import { evaluateBindings, guardsHold } from '../../../core';
+import { isJsonObject, kernelEvaluator, type SExpr } from "@almadar/core";
+import type { FormOutcomesWire, FormRulesWire, FormValuesWire } from "@almadar/core/kernel-wire";
+import { toWireRecord } from '../../../core';
 import type { UiError } from '../../../core';
 import { FormField } from "../molecules/FormField";
 import { Label } from '../../../core';
@@ -77,34 +77,53 @@ export interface FormEvaluationContext {
   entity?: Record<string, FieldValue | undefined>;
 }
 
-/**
- * The kernel binding context of a form: `@entity` is the form's own bag of values.
- */
-function toEvalContext(formCtx: FormEvaluationContext, extra: Record<string, WireInput> = {}): EvalContextWire {
+/** The values a form holds now, as the kernel reads them; relation rows go only to rules that declare `relationOptions`. */
+function formValuesWire(
+  rules: FormRulesWire,
+  formData: EntityRow,
+  external: FormEvaluationContext | undefined,
+  relationsData: Record<string, readonly RelationOption[]>,
+  relationsLoading: Record<string, boolean>,
+  changed?: string,
+): FormValuesWire {
+  const values: FormValuesWire = {
+    formValues: toWireRecord(formData),
+    globalVariables: toWireRecord(external?.globalVariables ?? {}),
+    localVariables: toWireRecord(external?.localVariables ?? {}),
+    entity: toWireRecord(external?.entity ?? {}),
+    changed,
+  };
+  if (Object.keys(rules.relationOptions ?? {}).length === 0) return values;
   return {
-    entity: toWireValue({
-      formValues: formCtx.formValues,
-      globalVariables: formCtx.globalVariables,
-      localVariables: formCtx.localVariables ?? {},
-      ...formCtx.entity,
-      ...extra,
-    }),
-    state: "active",
+    ...values,
+    relationsData: Object.fromEntries(
+      Object.entries(relationsData).map(([name, options]) => [
+        name,
+        options.map(({ value, label, scope }) => toWireRecord({ value, label, scope })),
+      ]),
+    ),
+    relationsLoading,
   };
 }
 
-/** The options a `relationOptions` expression answered: each object carrying a string `value` and `label`. */
-function relationOptionsOf(value: JsonValue): readonly RelationOption[] {
-  if (!Array.isArray(value)) return [];
-  const options: RelationOption[] = [];
-  for (const item of value) {
-    if (item === null || typeof item !== "object" || Array.isArray(item)) continue;
-    const { value: id, label, scope } = item;
-    if (typeof id !== "string" || typeof label !== "string") continue;
-    options.push(typeof scope === "string" ? { value: id, label, scope } : { value: id, label });
-  }
-  return options;
-}
+const NO_OUTCOMES: FormOutcomesWire = {
+  hiddenFields: [],
+  hiddenSections: [],
+  options: {},
+  cleared: [],
+  calculations: [],
+  violations: [],
+  unmet: [],
+};
+
+// Stable absent props: the kernel is asked once per change, not once per render.
+const NO_RELATIONS_DATA: Record<string, readonly RelationOption[]> = {};
+const NO_RELATIONS_LOADING: Record<string, boolean> = {};
+const NO_RELATION_OPTIONS: Record<string, SExpr> = {};
+const NO_CONDITIONAL_FIELDS: Record<string, SExpr> = {};
+const NO_CALCULATIONS: HiddenCalculation[] = [];
+const NO_VIOLATION_TRIGGERS: ViolationTrigger[] = [];
+const NO_SECTIONS: FormSection[] = [];
 
 /**
  * Hidden calculation definition
@@ -615,17 +634,17 @@ export const Form: React.FC<FormProps> = ({
   title,
   submitEvent = "SAVE",
   cancelEvent = "CANCEL",
-  relationsData = {},
-  relationsLoading = {},
-  relationOptions = {},
+  relationsData = NO_RELATIONS_DATA,
+  relationsLoading = NO_RELATIONS_LOADING,
+  relationOptions = NO_RELATION_OPTIONS,
   relationScopes: _relationScopes,
   fieldOverrides,
   // Inspection form extensions - may come as boolean true from generated code (meaning enabled but config loaded separately)
-  conditionalFields: conditionalFieldsRaw = {},
-  hiddenCalculations: hiddenCalculationsRaw = [],
-  violationTriggers: violationTriggersRaw = [],
+  conditionalFields: conditionalFieldsRaw = NO_CONDITIONAL_FIELDS,
+  hiddenCalculations: hiddenCalculationsRaw = NO_CALCULATIONS,
+  violationTriggers: violationTriggersRaw = NO_VIOLATION_TRIGGERS,
   evaluationContext: externalContext,
-  sections = [],
+  sections = NO_SECTIONS,
   onFieldChange,
   // Feeds the awaiting-skeleton prediction only; never forwarded to the <form>.
   skeleton: _skeleton,
@@ -729,11 +748,11 @@ export const Form: React.FC<FormProps> = ({
 
   // Normalize props that might come as boolean true from generated code
   const conditionalFields =
-    typeof conditionalFieldsRaw === "boolean" ? {} : conditionalFieldsRaw;
+    typeof conditionalFieldsRaw === "boolean" ? NO_CONDITIONAL_FIELDS : conditionalFieldsRaw;
   const hiddenCalculations =
-    typeof hiddenCalculationsRaw === "boolean" ? [] : hiddenCalculationsRaw;
+    typeof hiddenCalculationsRaw === "boolean" ? NO_CALCULATIONS : hiddenCalculationsRaw;
   const violationTriggers =
-    typeof violationTriggersRaw === "boolean" ? [] : violationTriggersRaw;
+    typeof violationTriggersRaw === "boolean" ? NO_VIOLATION_TRIGGERS : violationTriggersRaw;
   const [formData, setFormData] = React.useState<EntityRow>(
     normalizedInitialData,
   );
@@ -787,16 +806,52 @@ export const Form: React.FC<FormProps> = ({
   // Default to showing cancel button for schema-based forms
   const shouldShowCancel = showCancel ?? (fields && fields.length > 0);
 
-  // Build evaluation context from form data and external context
-  const evalContext: FormEvaluationContext = React.useMemo(
-    () => ({
-      formValues: formData,
-      globalVariables: externalContext?.globalVariables ?? {},
-      localVariables: externalContext?.localVariables ?? {},
-      entity: externalContext?.entity ?? {},
-    }),
-    [formData, externalContext],
-  );
+  // The declared rules as given; `null` when the form declares none, and the kernel is not asked.
+  const rules = React.useMemo((): FormRulesWire | null => {
+    const declared =
+      Object.keys(conditionalFields).length > 0 ||
+      sections.some((section) => section.condition !== undefined) ||
+      hiddenCalculations.length > 0 ||
+      violationTriggers.length > 0 ||
+      Object.keys(relationOptions).length > 0;
+    if (!declared) return null;
+    return {
+      conditionalFields,
+      sections: sections.map(({ id, condition }) => ({ id, condition })),
+      hiddenCalculations,
+      violationTriggers: violationTriggers.map((trigger) => ({ ...trigger, violation: { ...trigger.violation } })),
+      relationOptions,
+    };
+  }, [conditionalFields, sections, hiddenCalculations, violationTriggers, relationOptions]);
+
+  // The answer a change already got, so its paint does not ask again.
+  const answeredRef = React.useRef<{
+    formData: EntityRow;
+    rules: FormRulesWire;
+    externalContext: FormEvaluationContext | undefined;
+    relationsData: Record<string, readonly RelationOption[]>;
+    relationsLoading: Record<string, boolean>;
+    outcomes: FormOutcomesWire;
+  } | null>(null);
+
+  const outcomes = React.useMemo((): FormOutcomesWire => {
+    if (rules === null) return NO_OUTCOMES;
+    const answered = answeredRef.current;
+    if (
+      answered !== null &&
+      answered.formData === formData &&
+      answered.rules === rules &&
+      answered.externalContext === externalContext &&
+      answered.relationsData === relationsData &&
+      answered.relationsLoading === relationsLoading
+    ) {
+      return answered.outcomes;
+    }
+    return kernelEvaluator().formOutcomes(
+      rules,
+      formValuesWire(rules, formData, externalContext, relationsData, relationsLoading),
+    );
+  }, [rules, formData, externalContext, relationsData, relationsLoading]);
 
   // Sync form data when initialData changes (e.g., when data loads from
   // API) OR when entity-as-row changes (V2 edit path: @payload.row).
@@ -824,75 +879,24 @@ export const Form: React.FC<FormProps> = ({
     setSubmitError(null);
   }, [paints, normalizedInitialData]);
 
-  /**
-   * Process hidden calculations when triggered fields change
-   */
-  const processCalculations = React.useCallback(
-    (changedFieldId: string, newFormData: EntityRow) => {
-      if (!hiddenCalculations.length) return;
-
-      const context: FormEvaluationContext = {
-        formValues: newFormData,
-        globalVariables: externalContext?.globalVariables ?? {},
-        localVariables: externalContext?.localVariables ?? {},
-        entity: externalContext?.entity ?? {},
-      };
-
-      const triggered = hiddenCalculations.filter((calc) =>
-        calc.triggerFields.includes(changedFieldId),
-      );
-      const values = evaluateBindings(
-        toEvalContext(context),
-        triggered.map((calc) => calc.expression),
-      );
-      triggered.forEach((calc, i) => {
-        const value = values[i];
-        eventBus.emit("UI:GLOBAL_VARIABLE_SET", {
-          variable: calc.variableName,
-          value: value as EventPayload['value'],
-        });
-        debug(
-          "forms",
-          `Calculation triggered: ${calc.variableName} = ${String(value)}`,
-        );
-      });
-    },
-    [hiddenCalculations, externalContext, eventBus],
-  );
-
-  /**
-   * Check violation triggers when form data changes
-   */
-  const checkViolations = React.useCallback(
-    (changedFieldId: string, newFormData: EntityRow) => {
-      if (!violationTriggers.length) return;
-
-      const context: FormEvaluationContext = {
-        formValues: newFormData,
-        globalVariables: externalContext?.globalVariables ?? {},
-        localVariables: externalContext?.localVariables ?? {},
-        entity: externalContext?.entity ?? {},
-      };
-
-      const met = guardsHold(
-        toEvalContext(context),
-        violationTriggers.map((trigger) => trigger.condition),
-      );
-      violationTriggers.forEach((trigger: ViolationTrigger, i) => {
-        if (met[i]) {
-          eventBus.emit("UI:VIOLATION_DETECTED", {
-            fieldId: trigger.fieldId ?? changedFieldId,
-            ...trigger.violation,
-          });
-          debug(
-            "forms",
-            `Violation detected: ${trigger.violation.law} ${trigger.violation.article}`,
-          );
-        }
-      });
-    },
-    [violationTriggers, externalContext, eventBus],
-  );
+  /** Asks the kernel about the change to `changed` and emits the calculations and violations it answers. */
+  const answerChange = (changed: string, newFormData: EntityRow) => {
+    if (rules === null) return;
+    const answer = kernelEvaluator().formOutcomes(
+      rules,
+      formValuesWire(rules, newFormData, externalContext, relationsData, relationsLoading, changed),
+    );
+    answeredRef.current = { formData: newFormData, rules, externalContext, relationsData, relationsLoading, outcomes: answer };
+    for (const { variableName, value } of answer.calculations) {
+      eventBus.emit("UI:GLOBAL_VARIABLE_SET", { variable: variableName, value });
+      debug("forms", `Calculation triggered: ${variableName} = ${String(value)}`);
+    }
+    for (const { fieldId, violation } of answer.violations) {
+      const detail = isJsonObject(violation) ? violation : {};
+      eventBus.emit("UI:VIOLATION_DETECTED", { fieldId, ...detail });
+      debug("forms", `Violation detected: ${String(detail.law)} ${String(detail.article)}`);
+    }
+  };
 
   const handleChange = (name: string, value: ControlValue | undefined) => {
     const newFormData: EntityRow = { ...formData };
@@ -912,72 +916,21 @@ export const Form: React.FC<FormProps> = ({
     // Call external handler if provided
     onFieldChange?.({ fieldId: name, value, formValues: newFormData });
 
-    // Process calculations and check violations
-    processCalculations(name, newFormData);
-    checkViolations(name, newFormData);
+    answerChange(name, newFormData);
   };
 
-  /**
-   * Every conditional field and section of this render, decided against one context in one kernel crossing.
-   */
-  const conditionVerdicts = React.useMemo(() => {
-    const keyed: { key: string; condition: SExpression }[] = [];
-    for (const [name, condition] of Object.entries(conditionalFields)) {
-      keyed.push({ key: `field:${name}`, condition });
-    }
-    for (const section of sections ?? []) {
-      if (section.condition) keyed.push({ key: `section:${section.id}`, condition: section.condition });
-    }
-    const holds = guardsHold(toEvalContext(evalContext), keyed.map((k) => k.condition));
-    return new Map(keyed.map((k, i) => [k.key, holds[i]]));
-  }, [conditionalFields, sections, evalContext]);
-
-  /**
-   * The options of every field with a `relationOptions` entry, computed against this render's values in one kernel crossing.
-   */
-  const computedRelationOptions = React.useMemo((): Record<string, readonly RelationOption[]> => {
-    const names = Object.keys(relationOptions);
-    if (names.length === 0) return {};
-    const handed: Record<string, WireInput> = {};
-    for (const [name, options] of Object.entries(relationsData)) {
-      handed[name] = options.map((o) => ({ value: o.value, label: o.label, scope: o.scope }));
-    }
-    const values = evaluateBindings(
-      toEvalContext(evalContext, { relationsData: handed }),
-      names.map((name) => relationOptions[name]),
-    );
-    return Object.fromEntries(names.map((name, i) => [name, relationOptionsOf(values[i])]));
-  }, [relationOptions, relationsData, evalContext]);
-
   React.useEffect(() => {
-    for (const [name, options] of Object.entries(computedRelationOptions)) {
-      if (relationsLoading[name]) continue;
-      const current = formData[name];
-      if (current === undefined || current === null || current === '' || typeof current === 'object') continue;
-      if (!options.some((o) => String(o.value) === String(current))) handleChange(name, undefined);
-    }
-  }, [computedRelationOptions]);
+    for (const name of outcomes.cleared) handleChange(name, undefined);
+  }, [outcomes]);
 
-  /**
-   * Check if a field should be visible based on its condition
-   */
   const isFieldVisible = React.useCallback(
-    (fieldName: string): boolean => {
-      if (!conditionalFields[fieldName]) return true;
-      return conditionVerdicts.get(`field:${fieldName}`) ?? true;
-    },
-    [conditionalFields, conditionVerdicts],
+    (fieldName: string): boolean => !outcomes.hiddenFields.includes(fieldName),
+    [outcomes],
   );
 
-  /**
-   * Check if a section should be visible based on its condition
-   */
   const isSectionVisible = React.useCallback(
-    (section: FormSection): boolean => {
-      if (!section.condition) return true;
-      return conditionVerdicts.get(`section:${section.id}`) ?? true;
-    },
-    [conditionVerdicts],
+    (section: FormSection): boolean => !outcomes.hiddenSections.includes(section.id),
+    [outcomes],
   );
 
   /**
@@ -1162,7 +1115,7 @@ export const Form: React.FC<FormProps> = ({
         </Box>
       );
     },
-    [formData, fieldErrors, isFieldVisible, relationsData, relationsLoading, isLoading],
+    [formData, fieldErrors, isFieldVisible, relationsData, relationsLoading, isLoading, handleChange],
   );
 
   // Normalize fields - handle both string[] and SchemaField[], with entity-derived fallback
@@ -1368,7 +1321,7 @@ export const Form: React.FC<FormProps> = ({
 
       case "relation": {
         // Get relation options from relationsData
-        const relationOptions = computedRelationOptions[fieldName] ?? relationsData[fieldName] ?? [];
+        const relationOptions = outcomes.options[fieldName] ?? relationsData[fieldName] ?? [];
         const relationLoading = relationsLoading[fieldName] || false;
 
         // Many-valued cardinality picks multiple related rows — a

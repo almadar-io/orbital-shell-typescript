@@ -194,7 +194,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
           return response;
         });
       },
-      read: async (entity) => kernelEngine.readRows(entity, await persistence.list(entity), user),
+      read: (entity) => kernelEngine.readEntityRows(entity, user, { orbital: caller.orbital }),
       message,
     };
   };

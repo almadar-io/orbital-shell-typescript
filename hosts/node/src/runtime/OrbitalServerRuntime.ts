@@ -120,7 +120,8 @@ export type RuntimeOrbital = OrbitalDefinition;
  */
 export type PushItem =
   | { type: 'event'; data: { event: string; payload?: EventPayload; source?: BusEventSource }; timestamp?: number }
-  | { type: 'effect'; data: ClientEffectTuple; timestamp?: number };
+  | { type: 'effect'; data: ClientEffectTuple; timestamp?: number }
+  | { type: 'error'; data: { message: string }; timestamp?: number };
 
 /**
  * Registered orbital with runtime state
@@ -132,7 +133,7 @@ export interface RegisteredOrbital {
 // `EventRequest` — event sent from client to server — is owned by
 // `@almadar/core` (re-exported above).
 
-/** One item the kernel pushes live, handed to the live-broadcast sink (`setLiveBroadcastSink`): the kernel's wire type. */
+/** One item the kernel pushes live: the kernel's wire type. */
 export type { LiveBroadcastItem };
 
 /**
@@ -320,13 +321,11 @@ export class OrbitalServerRuntime {
 
   /** The folder the program's lazy files sit beside; the pages that name them are on `resolvedSchema.lazyPages`. */
   private lazyDir: string | undefined;
-  /** Wired by the hosting server (e.g. the playground SSE endpoint) via `setLiveBroadcastSink`. */
   private readonly liveSubscribers = new Set<(item: LiveBroadcastItem) => void>();
   /** The sockets of the kernel's open client live streams, by stream id. */
   private readonly liveStreams = new Map<number, { message: (frame: ReturnType<typeof toPayloadValue>) => void; failed: (error: Error) => void }>();
   /** The completions this host runs as their own dispatch, by the request that runs them. */
   private readonly completionRuns = new WeakMap<EventRequest, KernelHostRan>();
-  private liveBroadcastSink: ((item: LiveBroadcastItem) => void) | null = null;
   private hostDispatchSink: ((item: HostDispatchItem) => void) | null = null;
   constructor(config: OrbitalServerRuntimeConfig) {
     installNodeHostPorts();
@@ -550,14 +549,14 @@ export class OrbitalServerRuntime {
             const engine = this.requireKernelEngine();
             if (clientId === undefined) {
               const receive = (item: LiveBroadcastItem): void => {
-                let delivered: boolean;
+                let frame: ReturnType<typeof engine.liveItemForClient>;
                 try {
-                  delivered = engine.liveItemDelivered(item);
+                  frame = engine.liveItemForClient(item);
                 } catch (error) {
                   failed(error instanceof Error ? error : new Error(String(error)));
                   return;
                 }
-                if (delivered) message(engine.liveFrame(item));
+                if (frame !== undefined) message(frame);
               };
               this.liveSubscribers.add(receive);
               return () => { this.liveSubscribers.delete(receive); };
@@ -786,17 +785,6 @@ export class OrbitalServerRuntime {
     this.kernelOs?.close();
   }
 
-  /**
-   * Wire a live-broadcast sink. Called only from a `persist` effect's
-   * `emit:{success}` envelope firing site (batch and single-op) — see
-   * `docs/Almadar_Live_Push.md`. The hosting server (e.g. the playground's
-   * `/api/events` SSE endpoint) uses this to fan persist mutations out to
-   * every OTHER connected client; a fresh call replaces the previous sink.
-   */
-  setLiveBroadcastSink(sink: (item: LiveBroadcastItem) => void): void {
-    this.liveBroadcastSink = sink;
-  }
-
   private publishLiveItem(item: LiveBroadcastItem): void {
     const engine = this.kernelEngine;
     if (engine === null) {
@@ -814,7 +802,6 @@ export class OrbitalServerRuntime {
 
   private sendLive(items: LiveBroadcastItem[]): void {
     for (const item of items) {
-      this.liveBroadcastSink?.(item);
       for (const receive of this.liveSubscribers) receive(item);
     }
   }
@@ -1008,7 +995,7 @@ export class OrbitalServerRuntime {
     const onPush = stream ? (item: PushItem): void => { streamItems.push({ ...item, timestamp: item.timestamp ?? Date.now() }); } : undefined;
     const answer = (full: EventResponse): DispatchRequestOutcome => {
       this.noteDirectAnswer(full);
-      const response = wire ? this.requireKernelEngine().clientView(full) : full;
+      const response = wire ? this.requireKernelEngine().clientView(full, request.clientId) : full;
       return {
         ok: true, response,
         ...(stream ? { streamItems: [...streamItems, { type: 'complete', data: response, timestamp: Date.now() }] } : {}),
@@ -1126,7 +1113,7 @@ export class OrbitalServerRuntime {
 
     // T6: a tick-stamped dispatch is a latest-state broadcast: the kernel coalesces it into its relay window (newest
     // per origin client, orbital and event), whose close is the next wake it names.
-    if (request.tick !== undefined && this.liveBroadcastSink !== null) {
+    if (request.tick !== undefined) {
       this.requireKernelEngine().relayTick(orbitalName, request, performance.now());
     }
     this.armWake();
@@ -1187,7 +1174,7 @@ export class OrbitalServerRuntime {
     // composition). Leaving on-page listeners to the client left this
     // host's held state stale (G-RUNTIME-042).
     const response = await evaluateOnKernel(
-      { engine: this.requireKernelEngine(), orbital: orbitalName, caller, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type === 'event' || item.type === 'effect') onPush(item); } } : {}) },
+      { engine: this.requireKernelEngine(), orbital: orbitalName, caller, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type !== 'complete') onPush(item); } } : {}) },
       request,
       request.locale,
     );

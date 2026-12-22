@@ -1,6 +1,6 @@
 /**
  * An orbital's inline entity definitions. Access policies and the owner of an entity are the
- * kernel's (`KernelEngine.readRows`, `entityOwnerOrbital`).
+ * kernel's (`KernelEngine.readEntityRows`, `entityOwnerOrbital`).
  *
  * @packageDocumentation
  */

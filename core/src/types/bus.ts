@@ -167,6 +167,7 @@ export const BusEventSourceSchema: z.ZodType<BusEventSource, object> = z.object(
   pendingKey: z.string().optional(),
   persistSuccess: z.boolean().optional(),
   persistBefore: z.boolean().optional(),
+  rows: z.union([z.object({ entity: z.string() }), z.literal('batch')]).optional(),
   instanceKey: z.string().optional(),
 });
 

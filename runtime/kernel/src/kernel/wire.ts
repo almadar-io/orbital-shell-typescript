@@ -134,16 +134,14 @@ export interface KernelServerHandle {
   /** The live stream `id` dropped; the kernel frees its session once all have dropped and it is quiet. */
   closeSessionStream(id: number): boolean;
   dispatchStream(): string;
-  /** Whether a live item reaches `clientId`'s session: addressed to it and admitted by `@read` for the identity that session bound. */
-  liveItemDelivered(itemJson: string, clientId?: string): boolean;
+  /** The finished `program/live` frame of one item for `clientId`'s session, the rows it may not read removed; none: the item does not reach it. */
+  liveItemForClient(itemJson: string, clientId?: string): string | undefined;
   /** The live items an `EventResponse` makes for the connection `clientId`: `LiveBroadcastItem[]` as JSON. */
   liveItems(responseJson: string, clientId?: string): string;
   /** One live message of a running `call-service`, stamped by the kernel as its calling trait `traitName`: `LiveBroadcastItem` as JSON. */
   liveMessageItem(traitName: string, event: string, payloadJson: string, clientId?: string): string;
   /** `liveItems` for a deferred completion (`ranJson`: `{ orbital?, traitName, event, payload?, entityId }`). */
   liveItemsCompletion(ranJson: string, responseJson: string, clientId?: string): string;
-  /** The `program/live` frame of one item, as JSON. */
-  liveFrame(itemJson: string): string;
   /** Open a live stream of `client`, resumed after the frame id `since` names (EXEC-DIST-9); answers the id it is read and closed with. While it is open the client's session lives; its frames stay with the session record across streams. */
   openLiveStream(client: string, since?: string): number;
   /** The next frame of live stream `id` (the `program/live` frame with its `id`) as JSON, or `null`. */
@@ -185,7 +183,7 @@ export interface KernelServerHandle {
   /** The kernel's mounts for a client opening `routePath`: `MountSeed[]` as JSON. */
   routeMounts(routePath: string): string;
   /** What a browser is told of an `EventResponse` (JSON): the kernel's client view (EXEC-DIST-8), as JSON. */
-  clientView(responseJson: string): string;
+  clientView(responseJson: string, clientId?: string): string;
   /** Whether a browser runs `traitName`: no browser runs a store driver's trait (EXEC-STORE-4) or a boot-only one (EXEC-DIST-9). */
   browserRuns(traitName: string): boolean;
   /** The payload a deferred completion's push carries to the browser (EXEC-QUEUE-10): JSON. */

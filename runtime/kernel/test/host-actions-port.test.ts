@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { answerRequest, consentFromRedirect, HostAskError, parseAudioScheduleCommands, parseConsentRequest, parseSignInRequest, performHostAnswer, performHostAsk, type HostAudioAsk, type KernelHostPorts } from '../src/kernel/host.js';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
-import type { JsonValue } from '@almadar/core';
+import { installKernelEvaluator, lazyKernelExports, type JsonValue } from '@almadar/core';
+
+/** The kernel's `readPickedFile`, scripted; every other member would load a kernel and throws. */
+const pickedReads: { args: string; answer: string } = { args: '', answer: '' };
+installKernelEvaluator({
+  ...lazyKernelExports(() => { throw new Error('stub kernel module: only readPickedFile is expected'); }),
+  readPickedFile: (argsJson) => {
+    pickedReads.args = argsJson;
+    return pickedReads.answer;
+  },
+});
 
 function ports(hostActions?: KernelHostPorts['hostActions']): KernelHostPorts {
   return {
@@ -269,18 +279,23 @@ describe('audio/schedule and audio/clock: host asks answered through performHost
   describe('browser/read-file reads a picked file into bytes', () => {
     const picked = { name: 'kick.wav', size: 4, type: 'audio/wav', content: 'data:audio/wav;base64,AQIDBA==' };
 
-    it('answers the file content as standard base64 bytes with its name, size and type', async () => {
-      expect(await performHostAnswer(undefined, 'browser/read-file', [picked])).toEqual({ ok: { data: 'AQIDBA==', name: 'kick.wav', size: 4, type: 'audio/wav' } });
+    it('asks the kernel with the arguments and answers its bytes, name, size and type', async () => {
+      const read = { ok: { data: 'AQIDBA==', name: 'kick.wav', size: 4, type: 'audio/wav' } };
+      pickedReads.answer = JSON.stringify(read);
+      expect(await performHostAnswer(undefined, 'browser/read-file', [picked])).toEqual(read);
+      expect(pickedReads.args).toBe(JSON.stringify([picked]));
     });
 
-    it('refuses a value that is not a picked file invalid', async () => {
-      for (const args of [[], [picked, picked], ['kick.wav'], [{ name: 'kick.wav', size: 4, type: 'audio/wav' }], [{ ...picked, size: 'big' }]]) {
-        expect(await performHostAnswer(undefined, 'browser/read-file', args)).toMatchObject({ kind: 'invalid' });
-      }
+    it('answers the kernel refusal of a value that is not a picked file as invalid', async () => {
+      const refused = { error: 'not a picked file', kind: 'invalid' };
+      pickedReads.answer = JSON.stringify(refused);
+      expect(await performHostAnswer(undefined, 'browser/read-file', ['kick.wav'])).toEqual(refused);
     });
 
-    it('answers unavailable when the content was read as text and holds no bytes', async () => {
-      expect(await performHostAnswer(undefined, 'browser/read-file', [{ ...picked, content: 'plain text' }])).toMatchObject({ kind: 'unavailable' });
+    it('answers the kernel refusal of content that holds no bytes as unavailable', async () => {
+      const refused = { error: 'no bytes', kind: 'unavailable' };
+      pickedReads.answer = JSON.stringify(refused);
+      expect(await performHostAnswer(undefined, 'browser/read-file', [{ ...picked, content: 'plain text' }])).toEqual(refused);
     });
 
     it('control: performHostAsk refuses it by name', async () => {
@@ -327,7 +342,10 @@ describe('browser/open-file-picker: the OS picker answers the picked files, whic
   });
 
   it('a picked file reads into bytes through browser/read-file', async () => {
-    expect(await performHostAnswer(undefined, 'browser/read-file', [photo])).toEqual({ ok: { data: 'AQIDBA==', name: 'mama.jpg', size: 4, type: 'image/jpeg' } });
+    const read = { ok: { data: 'AQIDBA==', name: 'mama.jpg', size: 4, type: 'image/jpeg' } };
+    pickedReads.answer = JSON.stringify(read);
+    expect(await performHostAnswer(undefined, 'browser/read-file', [photo])).toEqual(read);
+    expect(pickedReads.args).toBe(JSON.stringify([photo]));
   });
 
   it('a dismissed scan answers cancelled and a denied camera keeps its kind', async () => {

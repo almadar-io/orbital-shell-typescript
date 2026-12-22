@@ -8,7 +8,7 @@ import './helpers/kernel-evaluator.setup.js';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
 import type { EntityRow, EventPayload, JsonObject, JsonValue, OrbitalSchema, PersistenceAdapter, ServiceHostPorts } from '@almadar/core';
-import { OrbitalServerRuntime, type LiveBroadcastItem } from '../../src/runtime/OrbitalServerRuntime.js';
+import { OrbitalServerRuntime } from '../../src/runtime/OrbitalServerRuntime.js';
 import { InFlightCalls, type NativeMemoryPersistenceAdapter } from '@almadar/shell-runtime';
 import { answerRequest, decodeCompletionRequest, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from '@almadar/shell-runtime';
 import type { KernelModule } from '@almadar/shell-runtime';
@@ -108,6 +108,17 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     const runtime = new OrbitalServerRuntime({ kernel, ...config });
     await runtime.register(schema);
     return runtime;
+  };
+
+  /** The `program/live` frames `clientId`'s stream receives (none: the anonymous viewer's). */
+  const listen = (runtime: OrbitalServerRuntime, clientId?: string): JsonValue[] => {
+    const heard: JsonValue[] = [];
+    runtime['kernelPorts']().substrateStream?.('program/live', [clientId === undefined ? {} : { clientId }])?.subscribe(
+      (frame) => heard.push(frame),
+      () => undefined,
+      (error) => { throw error; },
+    );
+    return heard;
   };
 
   // Twin of orbital-core `exec_conc_2_the_kernel_queues_a_request_behind_a_dispatch_parked_on_an_unkeyed_ask`.
@@ -212,13 +223,13 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
   it('a persist success is a live item the kernel makes for every connection but the request\'s own', async () => {
     const persistence = await nativeMemory();
     const runtime = await open(notes(), { persistence });
-    const items: LiveBroadcastItem[] = [];
-    runtime.setLiveBroadcastSink((item) => { items.push(item); });
     await mount(runtime, 'Main', 'tab-1');
+    const anyone = listen(runtime);
+    const own = listen(runtime, 'tab-1');
     await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
-    expect(items).toEqual([expect.objectContaining({ event: 'SAVED', originClientId: 'tab-1', source: expect.objectContaining({ trait: 'Draft' }) })]);
-    expect(items[0]).not.toHaveProperty('target');
-    expect(items[0]?.dispatch).toBeUndefined();
+    expect(anyone).toEqual([expect.objectContaining({ event: 'SAVED', source: expect.objectContaining({ trait: 'Draft' }) })]);
+    expect(anyone[0]).not.toHaveProperty('type');
+    expect(own).toEqual([]);
   });
 
   it('program/live frames are numbered by the kernel: a stream of another client hears the item as its frame, the origin does not', async () => {
@@ -281,6 +292,23 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     return { heard, reads: next.mock.calls.length };
   };
 
+  const anonymousStream = async (answer: string | undefined) => {
+    const runtime = await open(notes(), { persistence: await nativeMemory() });
+    vi.spyOn(runtime['requireKernelEngine']()['handle'], 'liveItemForClient').mockReturnValue(answer);
+    const heard: unknown[] = [];
+    runtime['kernelPorts']().substrateStream?.('program/live', [{}])?.subscribe((frame) => heard.push(frame));
+    runtime['sendLive']([{ event: 'SAVED', payload: { id: 'held-by-the-host' }, source: {} }]);
+    return heard;
+  };
+
+  it('an_anonymous_stream_sends_the_frame_the_kernel_finished_and_nothing_of_the_host_item', async () => {
+    expect(await anonymousStream('{"event":"SAVED","payload":{}}')).toEqual([{ event: 'SAVED', payload: {} }]);
+  });
+
+  it('an_item_with_no_frame_for_the_client_sends_nothing', async () => {
+    expect(await anonymousStream(undefined)).toEqual([]);
+  });
+
   it('drain_live_hands_on_every_item_the_kernel_gave_in_order', async () => {
     const frames: JsonObject[] = [{ id: '2', event: 'SAVED' }, {}, { id: '1', event: 'SAVED' }, { id: '1', event: 'SAVED' }];
     const { heard, reads } = await drainedOnOpen(frames);
@@ -315,11 +343,6 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     const runtime = await open(notes(), { persistence });
     await mount(runtime, 'Main', 'tab-1');
     const heard: Array<{ from: number; to: number }> = [];
-    const sunk: Array<{ from: number; to: number }> = [];
-    runtime.setLiveBroadcastSink((item) => {
-      const frames = item.dispatch?.response.frames;
-      if (frames !== undefined) sunk.push({ from: frames.from, to: frames.to });
-    });
     const stream = runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId: 'tab-1' }]);
     stream?.subscribe((frame) => {
       const delta = (frame as { response?: { frames?: FrameDelta } }).response?.frames;
@@ -338,14 +361,11 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     direct(0, 1);
     runtime['publishLiveItem'](push(2, 3));
     expect(heard, 'the push whose earlier version is not out yet waits').toEqual([]);
-    expect(sunk, 'and the broadcast sink does not see it ahead of its turn').toEqual([]);
     runtime['publishLiveItem'](push(1, 2));
     expect(heard).toEqual([{ from: 1, to: 2 }, { from: 2, to: 3 }]);
-    expect(sunk, 'the broadcast sink sees seal order').toEqual([{ from: 1, to: 2 }, { from: 2, to: 3 }]);
     direct(3, 4);
     runtime['publishLiveItem'](push(4, 5));
     expect(heard.at(-1), 'a push after a direct answer is not held').toEqual({ from: 4, to: 5 });
-    expect(sunk.at(-1)).toEqual({ from: 4, to: 5 });
   });
 
   it('boots exactly the kernel\'s server mounts: a boot-endpoint trait is mounted and a route trait is not', async () => {
@@ -511,16 +531,16 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
 
     it('tick-stamped dispatches are relayed coalesced by the kernel: the newest per client and event, once per window', async () => {
       const runtime = await open(pulsing(), { tickRelayIntervalMs: 20 });
-      const relayed: LiveBroadcastItem[] = [];
-      runtime.setLiveBroadcastSink((item) => { relayed.push(item); });
       await mount(runtime, 'Board', 'tab-1');
+      const relayed = listen(runtime);
+      const own = listen(runtime, 'tab-1');
       const stamped = (x: number) => ({ event: 'GO', targetTrait: 'Scoped', clientId: 'tab-1', sourceTrait: 'Scoped', tick: 'beat', payload: { x } });
       await runtime.processOrbitalEvent('Board', stamped(1));
       await runtime.processOrbitalEvent('Board', stamped(2));
       await new Promise((resolve) => setTimeout(resolve, 80));
       expect(relayed).toHaveLength(1);
-      expect(relayed[0]).toMatchObject({ event: 'GO', payload: { x: 2 }, originClientId: 'tab-1' });
-      expect(relayed[0]).not.toHaveProperty('target');
+      expect(relayed[0]).toMatchObject({ event: 'GO', payload: { x: 2 } });
+      expect(own, 'the posting tab is not sent its own tick').toEqual([]);
       await runtime.processOrbitalEvent('Board', { event: 'GO', targetTrait: 'Scoped', clientId: 'tab-1', payload: { x: 3 } });
       await new Promise((resolve) => setTimeout(resolve, 60));
       expect(relayed, 'control: a dispatch with no tick is never relayed').toHaveLength(1);

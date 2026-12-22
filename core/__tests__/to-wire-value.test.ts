@@ -13,6 +13,8 @@ function kernelAnswering(answer: string): KernelEvaluatorExports {
     routeParams: text,
     hostAskRoute: text,
     localeOfPath: text,
+    readPickedFile: text,
+    formOutcomes: text,
     kvCheckRequest: text,
     lexLolo: text,
     localizeLolo: text,
