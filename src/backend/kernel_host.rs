@@ -92,7 +92,7 @@ pub fn client_program_orb(schema: &orbital_core_base::schema::types::OrbitalSche
     let program = orbital_core_base::value_serialize::to_canonical_value(schema).map_err(serde::ser::Error::custom)?;
     let origin_env = program.get("orbitals").and_then(orbital_core_base::runs_on::declared_server_origin_env);
     let from_env = origin_env.and_then(|name| std::env::var(name).ok());
-    let client = with_origin_from_env(orbital_core_base::runs_on::client_program(program), from_env);
+    let client = with_origin_from_env(orbital_core_base::runs_on::client_program(program)?, from_env);
     Ok(orbital_core_base::json_value::program_json_string_with_defs(&client))
 }
 
@@ -112,10 +112,21 @@ fn with_origin_from_env(mut client: orbital_core_base::value::Value, from_env: O
     client
 }
 
+/// The projected client program, or a warning naming `what` could not be projected.
+fn reported(program: serde_json::Result<String>, what: &str, warnings: &mut Vec<String>) -> Option<String> {
+    match program {
+        Ok(program) => Some(program),
+        Err(e) => {
+            warnings.push(format!("kernel host: {what} has no client program, so the client cannot run it: {e}"));
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 fn client_program(program: &serde_json::Value) -> serde_json::Value {
     let program = serde_json::from_value(program.clone()).expect("a core value");
-    orbital_core_base::json_value::value_to_json(&orbital_core_base::runs_on::client_program(program))
+    orbital_core_base::json_value::value_to_json(&orbital_core_base::runs_on::client_program(program).expect("a client program"))
 }
 
 impl TypeScriptBackend {
@@ -158,8 +169,8 @@ impl TypeScriptBackend {
     }
 
     /// The kernel-hosted client: the loader and the `App` that renders the program on the kernel.
-    pub(crate) fn generate_kernel_client(&self, module: &OirModule) -> Vec<InternalFile> {
-        let program = self.browser_schema.as_ref().and_then(|schema| client_program_orb(schema).ok());
+    pub(crate) fn generate_kernel_client(&self, module: &OirModule, warnings: &mut Vec<String>) -> Vec<InternalFile> {
+        let program = self.browser_schema.as_ref().and_then(|schema| reported(client_program_orb(schema), "the program", warnings));
         let mut files: Vec<InternalFile> = Vec::new();
         let islands = if self.browser_islands.is_empty() { None } else { serde_json::to_string(&self.browser_islands).ok() };
         if let Some(themes) = &self.theme_sheet {
@@ -168,16 +179,16 @@ impl TypeScriptBackend {
             }));
         }
         if program.is_some() {
-            files.extend(self.generate_lazy_program_files());
+            files.extend(self.generate_lazy_program_files(warnings));
         }
         files
     }
 
     /// Each lazily-loaded page's program, at its `orbRef` under the public root, where the client resolves it.
-    fn generate_lazy_program_files(&self) -> Vec<InternalFile> {
+    fn generate_lazy_program_files(&self, warnings: &mut Vec<String>) -> Vec<InternalFile> {
         let mut files = Vec::new();
         for lazy in &self.browser_lazy {
-            if let Ok(json) = client_program_orb(&lazy.program) {
+            if let Some(json) = reported(client_program_orb(&lazy.program), &lazy.orb_ref, warnings) {
                 files.push(InternalFile::new(format!("packages/client/public/{}", lazy.orb_ref), json, GeneratedFileType::Config));
             }
         }
@@ -310,7 +321,7 @@ mod lazy_client_tests {
 
     fn program_paths(backend: &TypeScriptBackend) -> Vec<String> {
         backend
-            .generate_kernel_client(&crate::backend::OirModule::new("app", "1.0.0"))
+            .generate_kernel_client(&crate::backend::OirModule::new("app", "1.0.0"), &mut Vec::new())
             .into_iter()
             .map(|f| f.path)
             .filter(|p| p.ends_with(".orb"))
@@ -349,10 +360,20 @@ mod lazy_client_tests {
 
     fn public(backend: &TypeScriptBackend, path: &str) -> Option<String> {
         backend
-            .generate_kernel_client(&crate::backend::OirModule::new("app", "1.0.0"))
+            .generate_kernel_client(&crate::backend::OirModule::new("app", "1.0.0"), &mut Vec::new())
             .into_iter()
             .find(|f| f.path == format!("packages/client/public/{path}"))
             .map(|f| f.content)
+    }
+
+    #[test]
+    fn a_program_with_no_client_projection_is_reported_and_control_a_projected_one_is_not() {
+        let mut warnings = Vec::new();
+        assert!(super::reported(super::client_program_orb(&schema("App")), "the program", &mut warnings).is_some());
+        assert_eq!(warnings, Vec::<String>::new());
+        let refused = Err(serde::de::Error::custom("traits: expected a list"));
+        assert_eq!(super::reported(refused, "lazy/Doc.orb", &mut warnings), None);
+        assert!(warnings.len() == 1 && warnings[0].contains("lazy/Doc.orb"), "{warnings:?}");
     }
 
     #[test]
@@ -528,16 +549,16 @@ mod origin_from_env_tests {
     fn a_web_client_compiled_with_its_declared_env_set_carries_that_origin() {
         let p = program(serde_json::json!({ "host": "0.0.0.0", "port": 8080, "originFromEnv": "ORB_PUBLIC_ORIGIN" }));
         assert_eq!(p.get("orbitals").and_then(declared_server_origin_env).as_deref(), Some("ORB_PUBLIC_ORIGIN"));
-        let client = with_origin_from_env(client_program(p), Some("http://localhost:8080/apps/notes/".to_string()));
+        let client = with_origin_from_env(client_program(p).expect("a client program"), Some("http://localhost:8080/apps/notes/".to_string()));
         assert_eq!(origin(&client).as_deref(), Some("http://localhost:8080/apps/notes"));
     }
 
     #[test]
     fn control_a_literal_origin_wins_and_an_unset_env_leaves_the_page_origin() {
         let literal = program(serde_json::json!({ "host": "0.0.0.0", "port": 8080, "origin": "https://api.example.com", "originFromEnv": "ORB_PUBLIC_ORIGIN" }));
-        let client = with_origin_from_env(client_program(literal), Some("http://localhost:8080".to_string()));
+        let client = with_origin_from_env(client_program(literal).expect("a client program"), Some("http://localhost:8080".to_string()));
         assert_eq!(origin(&client).as_deref(), Some("https://api.example.com"));
         let unset = program(serde_json::json!({ "host": "0.0.0.0", "port": 8080, "originFromEnv": "ORB_PUBLIC_ORIGIN" }));
-        assert_eq!(origin(&with_origin_from_env(client_program(unset), None)), None);
+        assert_eq!(origin(&with_origin_from_env(client_program(unset).expect("a client program"), None)), None);
     }
 }
