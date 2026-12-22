@@ -1,8 +1,8 @@
 /**
  * The browser's kv side of what the kernel keeps between visits (EXEC-IDENTITY-4, G-CROSS-941): the last identity frame
  * and the session's bound locale. The kernel decides what to keep and when (`ClientOut.keepIdentity` / `keepLocale`) and
- * takes the kept values at start (`ClientIn.kept`); this module only reads and writes them. A kv failure is a miss and
- * never blocks the boot.
+ * takes the kept values at start (`ClientIn.kept`); this module only reads and writes them. A store that
+ * cannot be read rejects with its reason, for the kernel to report (`ClientIn.kept` `unread`).
  */
 import { isJsonObject } from '@almadar/core';
 import type { FrameIdentity } from '@almadar/core/kernel-wire';
@@ -15,7 +15,7 @@ const LOCALE_KEY = 'locale';
 
 async function keptText(port: KvHostPort, key: string): Promise<string | undefined> {
   const read = await port.answer('kv/get', [STORE, key]);
-  if (!('ok' in read)) return undefined;
+  if (!('ok' in read)) throw new Error(`kv: ${read.error.message}`);
   const kept = read.ok;
   if (kept === null || typeof kept !== 'object' || Array.isArray(kept) || kept.found !== true || typeof kept.value !== 'string') return undefined;
   return kept.value;

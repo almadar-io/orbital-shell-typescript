@@ -29,8 +29,8 @@ describe('identity cache', () => {
     expect(await readKept(port(), port())).toEqual({});
   });
 
-  it('edge: a kv failure is a miss and never blocks the boot', async () => {
+  it('edge: a store that cannot be read says why, never that nothing was kept', async () => {
     const broken: KvHostPort = { answer: async () => ({ error: { kind: 'unsupported', message: 'no IndexedDB' } }), close: () => undefined };
-    await expect(readKept(broken, broken)).resolves.toEqual({});
+    await expect(readKept(broken, broken)).rejects.toThrow('no IndexedDB');
   });
 });

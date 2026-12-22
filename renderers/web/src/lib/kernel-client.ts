@@ -138,6 +138,8 @@ export type PageOut = Extract<ClientOut, { kind: 'page' }>;
 export interface Opened {
   /** The page shown last, once its mount begins or the navigation ends; undefined when it opened none. */
   readonly page: Promise<PageOut | undefined>;
+  /** Why the kernel could not open it, once `page` settles; absent when it opened or named no page. */
+  failure(): string | undefined;
   /** Hand the rest of the navigation to `sink`: what came already at once, then each out as it lands. */
   attach(sink: InputSink): void;
   /** No page will paint this navigation: frames stop waiting behind it. */
@@ -162,6 +164,7 @@ function openedRecorder(): OpenedRecorder {
   let live: InputSink | undefined;
   let released = false;
   let shown: PageOut | undefined;
+  let failure: string | undefined;
   let settle: (page: PageOut | undefined) => void = () => undefined;
   let settled = false;
   const page = new Promise<PageOut | undefined>((resolve) => { settle = resolve; });
@@ -174,6 +177,7 @@ function openedRecorder(): OpenedRecorder {
     log.debug('opened:out', { kind: out.kind, input: out.input, attached: live !== undefined, held: held.length });
     if (!settled && (out.kind === 'mounted' || out.kind === 'done' || out.kind === 'failed')) {
       settled = true;
+      if (out.kind === 'failed' && shown === undefined) failure = out.message;
       settle(shown);
     }
     if (live !== undefined) live(out);
@@ -196,6 +200,7 @@ function openedRecorder(): OpenedRecorder {
     onAttach: undefined,
     opened: {
       page,
+      failure: () => failure,
       attach: (next) => {
         log.debug('opened:attach', { held: held.length });
         recorder.onAttach?.();
@@ -545,7 +550,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   };
 
   let gpuCompletion: ((json: string) => void) | undefined;
-  const ready = Promise.all([opts.instance, opts.gpu]).then(async ([k, gpu]) => {
+  const ready = Promise.all([opts.instance, opts.gpu]).then(([k, gpu]) => {
     loaded = k;
     const fresh = !sharedByKernel.has(k);
     const shared = shareOf(k);
@@ -556,8 +561,15 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       // The kernel asks only what the asking orbital's `kv` grant covers (EXEC-DIST-13), so the store answers every ask it is handed.
       registerHostKv(kvHostAction(kvPorts.page));
       // An unreadable store is the kernel's to decide, so it goes in raw, never as nothing kept.
-      const kept = await readKept(kvPorts.page, kvPorts.session).catch((err: Error) => ({ unread: err.message }));
-      shared.driver.send({ kind: 'kept', ...kept });
+      // The kernel holds the page until the answer or its own deadline (G-CROSS-1302): nothing here waits on the store.
+      const heard: InputSink = (out) => {
+        if (out.kind === 'failed') log.error('kept-store-failed', { error: out.message });
+      };
+      shared.driver.send({ kind: 'keptPending' }, heard);
+      readKept(kvPorts.page, kvPorts.session)
+        .catch((err: Error) => ({ unread: err.message }))
+        .then((kept) => shared.driver.send({ kind: 'kept', ...kept }, heard))
+        .catch((err: Error) => log.error('kept-store-failed', { error: err.message }));
     }
     if (gpu !== undefined) {
       gpuCompletion = (json) => {

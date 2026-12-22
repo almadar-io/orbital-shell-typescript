@@ -128,11 +128,11 @@ describe('the port driver', () => {
   });
 
   it('control: an out of an input nobody waits on reaches unclaimed', () => {
-    const kernel = new ScriptedKernel((message, input) => [{ kind: 'failed', input, message: 'boom' }]);
+    const kernel = new ScriptedKernel(() => [{ kind: 'failed', input: 99, message: 'boom' }]);
     const unclaimed: InputOut[] = [];
     const driver = new PortDriver(kernel, host(), read, { unclaimed: (out) => unclaimed.push(out), drained: () => undefined });
     driver.send({ kind: 'wake' });
-    expect(unclaimed).toEqual([{ kind: 'failed', input: 0, message: 'boom' }]);
+    expect(unclaimed).toEqual([{ kind: 'failed', input: 99, message: 'boom' }]);
   });
 
   it('answers a post with the raw reply, a framed one through answerFramed, and a thrown one as unreachable', async () => {
