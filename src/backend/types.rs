@@ -534,7 +534,7 @@ mod map_of_named_type_tests {
 
     #[test]
     fn control_a_string_map_of_a_plain_type_stays_a_record() {
-        assert_eq!(map_type_ts(&map_of(OirType::Number), None, None), "Record<string, number>");
+        assert_eq!(map_type_ts_with_projection(&map_of(OirType::Number), None, None, TypeProjection::Wire, None), "Record<string, number>");
     }
 }
 
@@ -589,21 +589,15 @@ mod row_type_tests {
     #[test]
     fn a_row_renders_the_entity_interface_where_a_reference_renders_an_id() {
         assert_eq!(
-            map_type_ts(&OirType::row("NoteRevision"), None, None),
+            map_type_ts_with_projection(&OirType::row("NoteRevision"), None, None, TypeProjection::Wire, None),
             "NoteRevision"
         );
         assert_eq!(
-            map_type_ts(
-                &OirType::array(OirType::reference("NoteRevision")),
-                None,
-                None),
+            map_type_ts_with_projection(&OirType::array(OirType::reference("NoteRevision")), None, None, TypeProjection::Wire, None),
             "string[]"
         );
         assert_eq!(
-            map_type_ts(
-                &OirType::array(OirType::row("NoteRevision")),
-                None,
-                None),
+            map_type_ts_with_projection(&OirType::array(OirType::row("NoteRevision")), None, None, TypeProjection::Wire, None),
             "NoteRevision[]"
         );
     }
@@ -612,17 +606,11 @@ mod row_type_tests {
     fn a_row_of_an_entity_outside_the_catalog_widens_to_entity_row() {
         let cat = catalog(&["Note"]);
         assert_eq!(
-            map_type_ts(
-                &OirType::row("Note"),
-                None,
-                Some(&cat)),
+            map_type_ts_with_projection(&OirType::row("Note"), None, Some(&cat), TypeProjection::Wire, None),
             "Note"
         );
         assert_eq!(
-            map_type_ts(
-                &OirType::row("Elsewhere"),
-                None,
-                Some(&cat)),
+            map_type_ts_with_projection(&OirType::row("Elsewhere"), None, Some(&cat), TypeProjection::Wire, None),
             "EntityRow"
         );
     }

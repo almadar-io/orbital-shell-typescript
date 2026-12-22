@@ -667,7 +667,7 @@ export class KernelEngine {
   async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope, caller: KernelRequestCaller = { input: false, wire: false }): Promise<EventResponse> {
     const handle = this.handle;
     const streams = scope.onStream !== undefined;
-    let running = await this.ran(handle.startAs(orbital, JSON.stringify(request), caller.input, caller.wire, caller.client), streams);
+    let running = await this.ran(handle.startAs(orbital, JSON.stringify(request), JSON.stringify(caller)), streams);
     try {
       while (running.progress.status === 'await') {
         const { flight, requests } = running.progress;
