@@ -65,7 +65,6 @@ function scripted(log: string[], service = false): KernelModule {
     liveRelease(): string { throw new Error('not used by this test'); }
     liveDirectAnswered(): string { throw new Error('not used by this test'); }
     dropHeldPayload(): boolean { throw new Error('not used by this test'); }
-    clientView(_responseJson: string): string { throw new Error('not used by this test'); }
     browserRuns(_traitName: string): boolean { throw new Error('not used by this test'); }
     browserCompletionPayload(_traitName: string, _payloadJson: string): string { throw new Error('not used by this test'); }
     bootRequests(): string { return '[]'; }
@@ -99,6 +98,7 @@ function scripted(log: string[], service = false): KernelModule {
       if (waiting === undefined) return 'null';
       return JSON.stringify({ outcome: 'started', ticket: waiting.ticket, progress: JSON.parse(this.startNow(waiting.request)) });
     }
+    onReady(_told: () => void): void {}
     holdsProcess(flight: number): boolean { return this.held && flight === 1; }
     openSessionStream(): number { return 0; }
     closeSessionStream(): boolean { return true; }
@@ -125,7 +125,6 @@ function scripted(log: string[], service = false): KernelModule {
     unmountClient(): void {}
     releaseClient(): void {}
     setStateful(): void {}
-    relayTick(): boolean { return false; }
     setTickRelayInterval(): void {}
     pendingBackgroundTicks(): string { return '[]'; }
     declaresTicks(): boolean { return false; }
@@ -207,6 +206,41 @@ it('refuses a service dispatching back into the process its parked dispatch hold
   await engine.evaluate('Main', { event: 'ASK' }, { orbital: 'Main' });
   expect(log).toEqual(['start ASK', 'resume', "DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #1's host asks runs in the process that dispatch holds until this answer: it would wait on itself (EXEC-CONC-2)"]);
 });
+
+/** The scripted handle whose `next` fails when it would hand over an answer. */
+function unhanded(wake: (told: () => void) => void = () => {}) {
+  const Plain = scripted([]).Server;
+  return class Unhanded extends Plain {
+    override onReady(told: () => void): void { wake(told); }
+    override next(): string {
+      const answer = super.next();
+      if (answer !== 'null') throw new Error('the kernel could not hand over its answer');
+      return answer;
+    }
+  };
+}
+
+it('an_error_while_taking_ready_work_fails_its_request_and_not_the_process', async () => {
+  const engine = new KernelEngine(stubKernelModule(unhanded()), '{}', ports(untouchedPersistence()));
+  const [first, second] = await Promise.allSettled([
+    engine.evaluate('Main', { event: 'FIRST' }, { orbital: 'Main' }),
+    engine.evaluate('Main', { event: 'SECOND' }, { orbital: 'Main' }),
+  ]);
+  expect(first.status).toBe('fulfilled');
+  expect(second.status === 'rejected' && String(second.reason)).toContain('could not hand over');
+}, 5000);
+
+it('an error taking ready work on the kernel\'s wake does not escape the microtask', async () => {
+  let told: () => void = () => {};
+  const Server = unhanded((wake) => { told = wake; });
+  class Failing extends Server {
+    override next(): string { throw new Error('the kernel could not hand over its answer'); }
+  }
+  const engine = new KernelEngine(stubKernelModule(Failing), '{}', ports(untouchedPersistence()));
+  told();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(engine.serverHandle()).toBeInstanceOf(Failing);
+}, 5000);
 
 describe('KernelEngine on a GPU port', () => {
   /** The module's GPU-holding server: the scripted handle with the answerer's install, answer and forks logged. */

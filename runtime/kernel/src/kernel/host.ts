@@ -292,7 +292,7 @@ export interface KernelHostPorts {
   /** The running app lent to one `call-service` provider as the caller. */
   servicePorts: (caller: { orbital: string; trait: string }, user: UserContext | undefined, message: (payload: EventPayload) => void) => ServiceHostPorts;
   /** Deliver one live message of a running call (`emit.onMessage`) to the requesting tab only, never in-band. */
-  deliverLive: (site: { orbital: string; trait: string; event: string }, payload: EventPayload, originClientId: string | undefined) => void;
+  deliverLive: (site: { orbital: string; trait: string; event: string; ranAsRef?: string }, payload: EventPayload, originClientId: string | undefined) => void;
   /** Read per call: the sink a follow-on call's outcome runs through, absent when the host cannot deliver it to the tab. */
   deferCallOutcome: () => ((call: DeferredCallOutcome) => void) | undefined;
   /** The secret store, CSPRNG and credential administration ports the kernel's secret, random and credential asks use. */
@@ -399,7 +399,7 @@ async function callService(
   const onMessage = site?.emit.onMessage;
   const message = (payload: EventPayload): void => {
     if (site === undefined || onMessage === undefined) return;
-    ports.deliverLive({ orbital, trait: site.trait, event: onMessage }, payload, scope.originClientId);
+    ports.deliverLive({ orbital, trait: site.trait, event: onMessage, ...(site.ranAsRef !== undefined ? { ranAsRef: site.ranAsRef } : {}) }, payload, scope.originClientId);
   };
   const call = async (signal?: AbortSignal, outsideRequest?: true): Promise<JsonValue> => {
     const lent = site !== undefined ? ports.servicePorts({ orbital, trait: site.trait }, callerViewer(caller), message) : undefined;
@@ -990,14 +990,26 @@ async function deliverAgentAsk(op: 'program/dispatch' | 'program/inputs' | 'prog
   const payload = second;
   if (isJsonObject(third)) {
     if (host.dispatchRequest === undefined) return { ok: false, error: 'program/dispatch: this host does not serve event requests' };
+    for (const flag of ['wire', 'stream', 'framed', 'input', 'client']) {
+      const stated = third[flag];
+      if (stated !== undefined && stated !== null && typeof stated !== 'boolean') {
+        const error = `program/dispatch: the ${flag} option is a boolean`;
+        return { ok: false, error, errors: [{ code: 'INVALID_REQUEST', message: error, status: 400 }] };
+      }
+    }
     const stream = third['stream'] === true;
     if (stream && host.supportsDispatchStream !== true) return { ok: false, error: 'program/dispatch: this host does not answer stream items' };
     const parse = ports.parseEventRequest;
     if (parse === undefined) return { ok: false, error: 'program/dispatch: this host has no kernel to parse an event request' };
     const parsed = parse(payload, third);
     if ('error' in parsed) return { ok: false, error: parsed.error, errors: [{ code: 'INVALID_REQUEST', message: parsed.error, status: 400 }] };
-    const orbital = typeof third['orbital'] === 'string' ? third['orbital'] : '';
-    const answered = await host.dispatchRequest(orbital, parsed.ok, third['input'] === true, stream, third['wire'] === true);
+    const orbital = third['orbital'];
+    if (typeof orbital !== 'string' || orbital === '') {
+      const error = 'program/dispatch: an event request names its orbital';
+      return { ok: false, error, errors: [{ code: 'INVALID_REQUEST', message: error, status: 400 }] };
+    }
+    const client = typeof third['client'] === 'boolean' ? third['client'] : undefined;
+    const answered = await host.dispatchRequest(orbital, parsed.ok, third['input'] === true, stream, third['wire'] === true, client);
     if (!answered.ok) return { ok: false, error: answered.error, errors: [{ code: answered.code, message: answered.error, status: answered.status }] };
     if (!stream) return { ok: true, result: answered.response };
     if (answered.streamItems === undefined) return { ok: false, error: 'program/dispatch: this host does not answer stream items' };

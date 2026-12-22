@@ -206,11 +206,6 @@ impl Server {
     }
 
     #[napi]
-    pub fn client_view(&self, response_json: String, client_id: Option<String>) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().client_view(&response_json, client_id.as_deref()).map_err(js)
-    }
-
-    #[napi]
     pub fn drop_held_payload(&self, held_payload: f64) -> napi::Result<bool> {
         Ok(self.api.get().map_err(js)?.api().embedded().drop_held_payload(flight_id(held_payload)?))
     }
@@ -221,8 +216,8 @@ impl Server {
     }
 
     #[napi]
-    pub fn live_message_item(&self, trait_name: String, event: String, payload_json: String, client_id: Option<String>) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().live_message_item(&trait_name, &event, &payload_json, client_id.as_deref()).map_err(js)
+    pub fn live_message_item(&self, trait_name: String, event: String, payload_json: String, client_id: Option<String>, ran_as_ref: Option<String>) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().live_message_item(&trait_name, &event, &payload_json, client_id.as_deref(), ran_as_ref.as_deref()).map_err(js)
     }
 
     #[napi]
@@ -375,6 +370,18 @@ impl Server {
                 let _ = tsfn.call((), ThreadsafeFunctionCallMode::NonBlocking);
             }),
         ))
+    }
+
+    /// `told()` on the event loop each time `next` has something to take (the kernel's wake); it keeps no loop alive.
+    #[napi]
+    pub fn on_ready(&self, env: Env, told: JsFunction) -> napi::Result<()> {
+        let mut tsfn: ThreadsafeFunction<(), ErrorStrategy::Fatal> =
+            told.create_threadsafe_function(0, |_ctx: ThreadSafeCallContext<()>| Ok(Vec::<napi::JsUnknown>::new()))?;
+        tsfn.unref(&env)?;
+        self.api.get().map_err(js)?.api().on_ready(std::sync::Arc::new(move || {
+            let _ = tsfn.call((), ThreadsafeFunctionCallMode::NonBlocking);
+        }));
+        Ok(())
     }
 
     #[napi]
@@ -541,16 +548,6 @@ impl Server {
     pub fn release_client(&self, client: String) -> napi::Result<()> {
         self.api.get().map_err(js)?.api().release_client(&client);
         Ok(())
-    }
-
-    #[napi]
-    pub fn relay_tick(&self, orbital: String, request_json: String, now_ms: f64) -> napi::Result<bool> {
-        self.api
-            .get()
-            .map_err(js)?
-            .api()
-            .relay_tick(&orbital, &request_json, millis(now_ms))
-            .map_err(js)
     }
 
     #[napi]

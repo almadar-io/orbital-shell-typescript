@@ -14,6 +14,7 @@
  */
 
 import { actionTestId, FORM_PATTERN } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
 import React from "react";
 import type { A11yProps, ControlValue, EntityRow, EventEmit, EventKey, EventPayload, FieldValue, FormSubmitPayload, SkeletonSpec, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
@@ -58,6 +59,8 @@ import type { UiError } from '../../../core';
 import { FormField } from "../molecules/FormField";
 import { Label } from '../../../core';
 import { pressableProps } from '../../../core';
+
+const formLog = createLogger('almadar:ui:form');
 
 /**
  * S-Expression type for conditional logic
@@ -819,7 +822,12 @@ export const Form: React.FC<FormProps> = ({
       conditionalFields,
       sections: sections.map(({ id, condition }) => ({ id, condition })),
       hiddenCalculations,
-      violationTriggers: violationTriggers.map((trigger) => ({ ...trigger, violation: { ...trigger.violation } })),
+      violationTriggers: violationTriggers.map((trigger, index) => {
+        if (typeof trigger.violation !== 'object' || trigger.violation === null || Array.isArray(trigger.violation)) {
+          throw new Error(`Form: violationTriggers[${index}].violation is not an object`);
+        }
+        return { ...trigger, violation: { ...trigger.violation } };
+      }),
       relationOptions,
     };
   }, [conditionalFields, sections, hiddenCalculations, violationTriggers, relationOptions]);
@@ -892,9 +900,9 @@ export const Form: React.FC<FormProps> = ({
       debug("forms", `Calculation triggered: ${variableName} = ${String(value)}`);
     }
     for (const { fieldId, violation } of answer.violations) {
-      const detail = isJsonObject(violation) ? violation : {};
-      eventBus.emit("UI:VIOLATION_DETECTED", { fieldId, ...detail });
-      debug("forms", `Violation detected: ${String(detail.law)} ${String(detail.article)}`);
+      if (!isJsonObject(violation)) throw new Error(`Form: the kernel answered a violation for "${fieldId}" that is not an object`);
+      eventBus.emit("UI:VIOLATION_DETECTED", { fieldId, ...violation });
+      debug("forms", `Violation detected: ${String(violation.law)} ${String(violation.article)}`);
     }
   };
 
@@ -1320,9 +1328,15 @@ export const Form: React.FC<FormProps> = ({
       }
 
       case "relation": {
-        // Get relation options from relationsData
-        const relationOptions = outcomes.options[fieldName] ?? relationsData[fieldName] ?? [];
+        // A field with a `relationOptions` rule offers the kernel's answer; one without offers every option handed.
+        const ruled = relationOptions[fieldName] !== undefined;
+        const offered = ruled ? outcomes.options[fieldName] : relationsData[fieldName];
         const relationLoading = relationsLoading[fieldName] || false;
+        if (offered === undefined) {
+          if (ruled) throw new Error(`Form: the kernel answered no options for "${fieldName}"`);
+          if (!relationLoading) formLog.error('relation field was handed no options', { field: fieldName });
+        }
+        const choices = offered ?? [];
 
         // Many-valued cardinality picks multiple related rows — a
         // single-value RelationSelect would only ever keep the last pick.
@@ -1339,7 +1353,7 @@ export const Form: React.FC<FormProps> = ({
               multiple
               searchable
               clearable
-              options={[...relationOptions]}
+              options={[...choices]}
               value={selectedValues}
               onValueChange={(value) =>
                 handleChange(fieldName, Array.isArray(value) ? value : [value])
@@ -1354,7 +1368,7 @@ export const Form: React.FC<FormProps> = ({
             {...commonProps}
             value={currentValue ? String(currentValue) : undefined}
             onChange={(value) => handleChange(fieldName, value)}
-            options={relationOptions}
+            options={choices}
             isLoading={relationLoading}
             placeholder={field.placeholder || t('form.selectPlaceholder', { label })}
             searchPlaceholder={t('form.searchPlaceholder', { entity: label })}

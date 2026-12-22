@@ -107,7 +107,19 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-254`
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-255`
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-254** [architectural] — A host decides or diverges on refusals and request options, which the kernel should own (pillar 3). Owner: orbital-shell-typescript (node host, runtime/kernel, web renderer) with orbital-shell-rust and orbital-core. Reproduction: by reading; with no program registered, `program/dispatch` to a missing orbital. Prevention rung: a host twin test per case; one kernel parser for the options and one kernel refusal door.
+  - With no program, a missing orbital answers `success:false` on node and `ORBITAL_NOT_FOUND` 404 on the Rust shell.
+  - Node builds `clientView` itself for that refusal (`OrbitalServerRuntime.ts`).
+  - Node validates `framed` and then ignores it (`runtime/kernel/src/kernel/host.ts`).
+  - `program/dispatch` option validation is a second copy in each shell (`host.ts`; Rust `LegAsk::read`).
+  - Node `program/live` refuses by a deny-list of option shapes, so another unknown kind still gets the app feed.
+  - Web `Form` paints missing relation options as empty.
+  Severity: medium.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-238** [mechanical] — renderers/web `test/runtime/persisted-memory.test.ts` is stale against the browser store names: 3 of its tests fail at run time (`IndexedDbPersistence: not opened with entity type "invoices"`; a second visit re-seeds the `ar` instances), because the stores are now named by collection while the tests open IndexedDB by entity name (`entityTypes: ['Invoice', 'Ticket']`). Three calls also missed the `stores` argument `persistedMemory` gained (typed 2026-12-18, P-086; the run-time failures were there before). Owner: orbital-shell-typescript renderers/web tests. Reproduce: `npx vitest run test/runtime/persisted-memory.test.ts` in renderers/web. Prevention rung: none for the stale names (non-structural); the type errors are caught by `pnpm typecheck`, which no gate runs on renderers/web tests. Severity: medium. Root cause: one-off. Evidence: observed. Validate-preventable: no.
 - **G-ORBITAL-SHELL-TYPESCRIPT-239** [mechanical] — renderers/web `pnpm typecheck` fails on `test/css-imports-reachable.test.ts`: it types tsup's esbuild through `typeof import('esbuild')`, but esbuild is not a dependency of @almadar/shell-web, so the module has no types (`TS2307` at :9, then implicit `any` at :46-47 and `unknown` at :61). Fix: declare esbuild as a devDependency at the version tsup pins, or read the types through tsup. Owner: orbital-shell-typescript renderers/web. Reproduce: `pnpm typecheck` in renderers/web. Prevention rung: none (tooling). Severity: low. Root cause: one-off. Evidence: observed. Validate-preventable: no.

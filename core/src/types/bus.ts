@@ -387,7 +387,7 @@ export interface ServiceHostPorts {
    * A host that does not serve event requests leaves it out.
    */
   supportsDispatchStream?: true;
-  dispatchRequest?(orbital: string, request: EventRequest, input: boolean, stream?: boolean, wire?: boolean): Promise<DispatchRequestOutcome>;
+  dispatchRequest?(orbital: string, request: EventRequest, input: boolean, stream?: boolean, wire?: boolean, client?: boolean): Promise<DispatchRequestOutcome>;
   /** A `program/dispatch { inbound }` delivery through the inbound route, credential check and answer path. */
   deliverInbound?(name: string, delivery: { headers: Readonly<Record<string, string>>; rawBody: string }): Promise<{ status: number; body: string }>;
   /** The host's last `steps` traced dispatch steps, oldest first; a host that keeps no trace leaves it out. */

@@ -1,7 +1,7 @@
 import './helpers/kernel-evaluator.setup.js';
 // The outside-client input channel: only declared external inputs pass, as the session's identity (a request never names its viewer),
 // through the same dispatch a click uses (guards, policies). The app's own event channel is unchanged.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { OrbitalServerRuntime } from '../../src/runtime/OrbitalServerRuntime.js';
 import { describeWithMemoryKernel, memoryKernel, nativeMemory } from './helpers/native-memory.js';
 import type { OrbitalSchema, SExpr } from '@almadar/core';
@@ -135,6 +135,29 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
     expect(res.error).toBe('TaskPersistor.SAVE is not a declared external input');
   });
 
+  it('a_wire_request_with_no_program_is_answered_its_refusal', async () => {
+    const answered = await (await bare()).dispatchEventRequest('TaskOrbital', { event: 'SAVE', targetTrait: 'TaskPersistor' }, false, false, true);
+    if (!answered.ok) throw new Error(answered.error);
+    expect(answered.response.success).toBe(false);
+    expect(answered.response.error).toBe('Orbital not found: TaskOrbital');
+    expect(answered.response).not.toHaveProperty('clientView');
+  }, 5000);
+
+  it('control: a registered program\'s wire request answers its view', async () => {
+    const answered = await (await setup()).dispatchEventRequest('TaskOrbital', { event: 'DO_CREATE', targetTrait: 'TaskPersistor', payload: { title: 'x' } }, false, false, true);
+    if (!answered.ok) throw new Error(answered.error);
+    expect(answered.response).not.toHaveProperty('clientView');
+  }, 5000);
+
+  it('a kernel answer to a wire request with no view is a typed internal error, never sent', async () => {
+    const runtime = await setup();
+    const engine = runtime['kernelEngine'];
+    if (engine === null) throw new Error('the runtime has no kernel');
+    vi.spyOn(engine, 'evaluate').mockResolvedValueOnce({ success: true, transitioned: true, states: {}, emittedEvents: [] });
+    const answered = await runtime.dispatchEventRequest('TaskOrbital', { event: 'DO_CREATE', targetTrait: 'TaskPersistor', payload: { title: 'x' } }, false, false, true);
+    expect(answered.ok === false && answered.status).toBe(500);
+  }, 5000);
+
   it('answers an inbound delivery with the kernel\'s 404', async () => {
     const answer = await (await bare()).deliverInbound('hook', { headers: {}, rawBody: '{}' });
     expect(answer.status).toBe(404);
@@ -216,6 +239,20 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest answers a br
     expect(names).toContain('OUTSIDE');
   });
 
+  it('a wire answer is the view the kernel made with the run, not a second judgement', async () => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(handoff());
+    const engine = runtime['kernelEngine'];
+    if (engine === null) throw new Error('the runtime has no kernel');
+    const evaluated = vi.spyOn(engine, 'evaluate');
+    const answered = await runtime.dispatchEventRequest('Main', { event: 'GO', targetTrait: 'Source' }, false, false, true);
+    if (!answered.ok) throw new Error(answered.error);
+    const full = await evaluated.mock.results[0]?.value;
+    expect(full?.clientView).toBeDefined();
+    expect(answered.response).toEqual(full?.clientView);
+    expect(answered.response).not.toHaveProperty('clientView');
+  });
+
   it('control: without wire the host answers the full response', async () => {
     expect(await emitted(false)).toContain('HANDOFF');
   });
@@ -262,6 +299,91 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest sends a brow
   it('control: a wire answer keeps the field a render reads, and without wire every written field', async () => {
     expect(await holder(true)).toHaveProperty('label', 'shown');
     expect(await holder(false)).toHaveProperty('blob', 'a-large-held-value');
+  });
+});
+
+// Twin of `a_browser_asked_input_that_no_route_page_places_is_refused` (orbital-shell-rust runtime.rs, G-CROSS-959), asked
+// by a program's own `program/dispatch`, as std-http-dispatch asks it.
+describeWithMemoryKernel('OrbitalServerRuntime program/dispatch carries the door a program states (G-CROSS-959)', () => {
+  const desk = (client: boolean): OrbitalSchema => ({
+    name: 'desk-app',
+    typeContractVersion: 1,
+    version: '1.0.0',
+    orbitals: [{
+      name: 'Desk',
+      pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Agent' }] }],
+      entity: { name: 'Note', persistence: 'persistent', create_policy: true, fields: [{ name: 'id', type: 'string', primaryKey: true }, { name: 'title', type: 'string' }] },
+      traits: [
+        { name: 'Agent', linkedEntity: 'Note',
+          stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'GO', name: 'GO' }, { key: 'DONE', name: 'DONE' }], transitions: [
+            { from: 'idle', to: 'idle', event: 'GO', effects: [['program/dispatch', 'Desk.Notes.ADD_NOTE', { title: 'asked' }, { orbital: 'Desk', targetTrait: 'Notes', event: 'ADD_NOTE', input: true, wire: true, client }, { emit: { success: 'DONE', failure: 'DONE' } }]] },
+            { from: 'idle', to: 'idle', event: 'DONE', effects: [] },
+          ] } },
+        { name: 'Notes', linkedEntity: 'Note',
+          stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'ADD_NOTE', name: 'Add note', input: true, payloadSchema: [{ name: 'title', type: 'string', required: true }] }], transitions: [
+            { from: 'idle', to: 'idle', event: 'ADD_NOTE', effects: [['persist', 'create', 'Note', { title: '@payload.title' }]] },
+          ] } },
+      ],
+    }],
+  } as OrbitalSchema);
+  const asked = async (client: boolean) => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(desk(client));
+    const dispatched = vi.spyOn(runtime, 'dispatchEventRequest');
+    await runtime.processOrbitalEvent('Desk', { event: 'GO', targetTrait: 'Agent' });
+    await vi.waitFor(() => expect(dispatched.mock.results[0]?.value).toBeDefined());
+    const answered = await dispatched.mock.results[0]?.value;
+    if (!answered?.ok) throw new Error(answered?.error ?? 'the request was not dispatched');
+    return { answered, notes: (await runtime.persistence.list('Note')).map((row) => row['title']) };
+  };
+
+  it('a browser-asked input no route page places is refused', async () => {
+    const { answered, notes } = await asked(true);
+    expect(answered.response.rejections?.[0]?.code).toBe('not-client-sendable');
+    expect(notes).toEqual([]);
+  });
+
+  it('control: a server-asked input is admitted', async () => {
+    const { answered, notes } = await asked(false);
+    expect(answered.response.rejections ?? []).toEqual([]);
+    expect(notes).toEqual(['asked']);
+  });
+});
+
+// A wire input request is answered the kernel's client view, made with the run, and its stream is projected (EXEC-DIST-8, EXEC-FIELD-3).
+describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest runs a wire input as a wire request', () => {
+  const idle = (arms: Array<Record<string, unknown>>) => ({ states: [{ name: 'idle', isInitial: true }], transitions: arms });
+  const handoff = (): OrbitalSchema => ({
+    name: 'input-handoff-app',
+    typeContractVersion: 1,
+    version: '1.0.0',
+    orbitals: [{
+      name: 'Main',
+      pages: [],
+      entity: { name: 'Job', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+      traits: [
+        { name: 'Source', linkedEntity: 'Job', emits: [{ event: 'OUTSIDE', scope: 'external' }],
+          stateMachine: { ...idle([{ from: 'idle', to: 'idle', event: 'GO', effects: [['emit', 'HANDOFF', { blob: 'server-only-payload' }], ['emit', 'OUTSIDE', {}]] }]), events: [{ key: 'GO', name: 'GO', input: true }] } },
+        { name: 'Sink', linkedEntity: 'Job', listens: [{ event: 'HANDOFF', triggers: 'TAKE', source: { kind: 'trait', trait: 'Source' } }],
+          stateMachine: idle([{ from: 'idle', to: 'idle', event: 'TAKE', effects: [] }]) },
+      ],
+    }],
+  } as OrbitalSchema);
+
+  it('answers the view made with the run and streams only what it holds', async () => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(handoff());
+    const engine = runtime['kernelEngine'];
+    if (engine === null) throw new Error('the runtime has no kernel');
+    const evaluated = vi.spyOn(engine, 'evaluate');
+    const answered = await runtime.dispatchEventRequest('Main', { event: 'GO', targetTrait: 'Source' }, true, true, true, false);
+    if (!answered.ok) throw new Error(answered.error);
+    const full = await evaluated.mock.results[0]?.value;
+    expect(full?.clientView).toBeDefined();
+    expect(answered.response).toEqual(full?.clientView);
+    const streamed = (answered.streamItems ?? []).flatMap((item) => (item.type === 'event' ? [item.data.event] : []));
+    expect(streamed).toContain('OUTSIDE');
+    expect(streamed).not.toContain('HANDOFF');
   });
 });
 

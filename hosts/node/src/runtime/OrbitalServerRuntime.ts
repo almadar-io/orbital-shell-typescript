@@ -286,6 +286,13 @@ export interface RegisterOptions {
   programText?: string;
 }
 
+/** The answer without the browser view its requester alone is handed: what the host fans out from. */
+function withoutClientView(response: EventResponse): EventResponse {
+  const own = { ...response };
+  delete own.clientView;
+  return own;
+}
+
 export class OrbitalServerRuntime {
   protected orbitals = new Map<string, RegisteredOrbital>();
   private eventBus: EventBus;
@@ -545,6 +552,15 @@ export class OrbitalServerRuntime {
         const options = first !== null && typeof first === 'object' && !Array.isArray(first) ? first : {};
         const clientId = typeof options['clientId'] === 'string' ? options['clientId'] : undefined;
         const since = typeof options['since'] === 'string' ? options['since'] : undefined;
+        const unserved = options['guest'] !== undefined || options['kind'] === 'guest' ? 'guest' : options['kind'] === 'trace' ? 'trace' : undefined;
+        if (unserved !== undefined) {
+          return {
+            subscribe: (_message, _ended, failed) => {
+              failed(new Error(`program/live: this host serves no ${unserved} stream`));
+              return () => {};
+            },
+          };
+        }
         return {
           subscribe: (message, _ended, failed) => {
             const engine = this.requireKernelEngine();
@@ -580,8 +596,8 @@ export class OrbitalServerRuntime {
   }
 
   /** One live message of a running `call-service`: the kernel stamps it as its calling trait, for the requesting tab only. */
-  private deliverLiveMessage(site: { orbital: string; trait: string; event: string }, payload: EventPayload, originClientId: string | undefined): void {
-    const item = this.requireKernelEngine().liveMessageItem(site.trait, site.event, payload, originClientId);
+  private deliverLiveMessage(site: { orbital: string; trait: string; event: string; ranAsRef?: string }, payload: EventPayload, originClientId: string | undefined): void {
+    const item = this.requireKernelEngine().liveMessageItem(site.trait, site.event, payload, originClientId, site.ranAsRef);
     this.eventBus.emit(item.event, item.payload, item.source, eventRouteKey(item.event, item.source.eventId));
     this.publishLiveItem({ ...item, target: 'origin' });
   }
@@ -983,7 +999,7 @@ export class OrbitalServerRuntime {
       dispatchInput: (orbital, request) => this.dispatchExternalInput(orbital, request),
       read: (entity) => this.requireKernelEngine().readEntityRows(entity, user, { orbital: caller.orbital }),
       supportsDispatchStream: true,
-      dispatchRequest: (orbital, request, input, stream, wire) => this.dispatchEventRequest(orbital, request, input, stream, wire),
+      dispatchRequest: (orbital, request, input, stream, wire, client) => this.dispatchEventRequest(orbital, request, input, stream, wire, client),
       deliverInbound: (name, delivery) => this.deliverInbound(name, delivery),
       resolveRows: (reference, clientId) => this.resolveRows(reference, clientId),
     };
@@ -1000,40 +1016,30 @@ export class OrbitalServerRuntime {
     input: boolean,
     stream = false,
     wire = false,
+    client?: boolean,
   ): Promise<DispatchRequestOutcome> {
     const request: EventRequest = parsed;
     const streamItems: EventStreamItem[] = [];
     const onPush = stream ? (item: PushItem): void => { streamItems.push({ ...item, timestamp: item.timestamp ?? Date.now() }); } : undefined;
-    const answer = (full: EventResponse): DispatchRequestOutcome => {
-      this.noteDirectAnswer(full);
-      const response = wire ? this.requireKernelEngine().clientView(full, request.clientId) : full;
-      return {
-        ok: true, response,
-        ...(stream ? { streamItems: [...streamItems, { type: 'complete', data: response, timestamp: Date.now() }] } : {}),
-      };
-    };
-    if (input) {
-      try {
-        return answer(await this.dispatchInputRequest(orbital, {
-          event: request.event,
-          ...(request.targetTrait !== undefined ? { targetTrait: request.targetTrait } : {}),
-          payload: request.payload ?? {},
-          ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
-        }, onPush));
-      } catch (error) {
-        const failure = error instanceof Error ? error : new Error(String(error));
-        return { ok: false, error: failure.message, ...refusalOf(failure) };
-      }
-    }
+    const answer = (response: EventResponse): DispatchRequestOutcome => ({
+      ok: true, response,
+      ...(stream ? { streamItems: [...streamItems, { type: 'complete', data: response, timestamp: Date.now() }] } : {}),
+    });
     let response: EventResponse;
     try {
-      response = await this.runOrbitalEvent(orbital, request, onPush, { input: false, wire, client: true });
+      response = await this.runOrbitalEvent(orbital, request, onPush, { input, wire, ...(client !== undefined ? { client } : {}) });
     } catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));
       xOrbitalLog.error('dispatchEventRequest:error', { orbital, event: request.event, entityId: request.entityId, error: failure.message });
       return { ok: false, error: failure.message, ...refusalOf(failure) };
     }
-    return answer(response);
+    if (!wire) return answer(response);
+    if (response.clientView === undefined) {
+      const failure = new Error(`OrbitalServerRuntime: the kernel answered the wire request "${request.event}" with no client view`);
+      xOrbitalLog.error('dispatchEventRequest:no-client-view', { orbital, event: request.event, error: failure.message });
+      return { ok: false, error: failure.message, ...refusalOf(failure) };
+    }
+    return answer(response.clientView);
   }
 
   async dispatchExternalInput(
@@ -1117,19 +1123,16 @@ export class OrbitalServerRuntime {
     await this.resolveRegisteredOrbital(orbitalName);
 
     if (this.kernelEngine === null) {
-      return (await this.contractEngine()).dispatchRefusal(orbitalName, kernelRequest(request, request.locale), caller);
+      const refused = (await this.contractEngine()).dispatchRefusal(orbitalName, kernelRequest(request, request.locale), caller);
+      // A kernel holding no program has no rows or frames to strip: its refusal is what the browser is told.
+      return caller.wire ? { ...refused, clientView: refused } : refused;
     }
 
-    const response = await this.evaluateForOrbital(orbitalName, request, onPush, caller);
-
-    // T6: a tick-stamped dispatch is a latest-state broadcast: the kernel coalesces it into its relay window (newest
-    // per origin client, orbital and event), whose close is the next wake it names.
-    if (request.tick !== undefined) {
-      this.requireKernelEngine().relayTick(orbitalName, request, performance.now());
+    try {
+      return await this.evaluateForOrbital(orbitalName, request, onPush, caller);
+    } finally {
+      this.armWake();
     }
-    this.armWake();
-
-    return response;
   }
 
   /**
@@ -1191,7 +1194,11 @@ export class OrbitalServerRuntime {
     );
 
     // The kernel's cascade already crosses orbitals: there is nothing for the host to relay.
-    this.publishKernelResponse(response, undefined, request.clientId, this.completionRuns.get(request));
+    // An input's writes reach every client, its asker included, as on the Rust shell.
+    const completion = this.completionRuns.get(request);
+    this.publishKernelResponse(withoutClientView(response), undefined, caller.input ? undefined : request.clientId, completion);
+    // A completion answers no tab: its item takes its turn in the live order instead.
+    if (completion === undefined) this.noteDirectAnswer(response);
     return response;
   }
 

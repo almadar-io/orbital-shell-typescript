@@ -127,6 +127,8 @@ export interface KernelServerHandle {
   resume(flight: number, repliesJson: string): string;
   /** The oldest request the kernel queued, started now the lane is free: a `NextWire` as JSON, or `null`. */
   next(): string;
+  /** `told` runs each time `next` has something to take; it may run inside a host call, so it only wakes the host. */
+  onReady(told: () => void): void;
   /** Whether `flight` is a dispatch parked holding the lane. */
   holdsProcess(flight: number): boolean;
   /** A live stream of `client`'s session opened (EXEC-DIST-9); answers the id that closes it. */
@@ -139,7 +141,7 @@ export interface KernelServerHandle {
   /** The live items an `EventResponse` makes for the connection `clientId`: `LiveBroadcastItem[]` as JSON. */
   liveItems(responseJson: string, clientId?: string): string;
   /** One live message of a running `call-service`, stamped by the kernel as its calling trait `traitName`: `LiveBroadcastItem` as JSON. */
-  liveMessageItem(traitName: string, event: string, payloadJson: string, clientId?: string): string;
+  liveMessageItem(traitName: string, event: string, payloadJson: string, clientId?: string, ranAsRef?: string): string;
   /** `liveItems` for a deferred completion (`ranJson`: `{ orbital?, traitName, event, payload?, entityId }`). */
   liveItemsCompletion(ranJson: string, responseJson: string, clientId?: string): string;
   /** Open a live stream of `client`, resumed after the frame id `since` names (EXEC-DIST-9); answers the id it is read and closed with. While it is open the client's session lives; its frames stay with the session record across streams. */
@@ -182,8 +184,6 @@ export interface KernelServerHandle {
   endKeyedAsk(siteJson: string, key: string): void;
   /** The kernel's mounts for a client opening `routePath`: `MountSeed[]` as JSON. */
   routeMounts(routePath: string): string;
-  /** What a browser is told of an `EventResponse` (JSON): the kernel's client view (EXEC-DIST-8), as JSON. */
-  clientView(responseJson: string, clientId?: string): string;
   /** Whether a browser runs `traitName`: no browser runs a store driver's trait (EXEC-STORE-4) or a boot-only one (EXEC-DIST-9). */
   browserRuns(traitName: string): boolean;
   /** The payload a deferred completion's push carries to the browser (EXEC-QUEUE-10): JSON. */
@@ -199,8 +199,6 @@ export interface KernelServerHandle {
   unmountClient(client: string, orbital: string, traitsJson: string): void;
   /** `client` is gone: everything it mounted is released. */
   releaseClient(client: string): void;
-  /** Queue the tick-stamped request (an `EventRequest` as JSON) of `orbital`, at monotonic `nowMs`, for the coalesced peer relay; `false` when it carries no tick. The window's items come out of `wake`. */
-  relayTick(orbital: string, requestJson: string, nowMs: number): boolean;
   setTickRelayInterval(intervalMs: number): void;
   /** The `[{trait, tick}]` JSON of the `[background]` ticks that name their states and wait on the one their trait is in. */
   pendingBackgroundTicks(): string;

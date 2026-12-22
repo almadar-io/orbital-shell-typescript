@@ -282,6 +282,44 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(response.success).toBe(true);
   });
 
+  // Twin of orbital-shell-rust `a_tick_stamped_request_reaches_a_peer_only_when_admitted_and_its_step_ran`.
+  const relaying = (): OrbitalSchema => ({
+    name: 'relaying',
+    typeContractVersion: 1,
+    version: '1.0.0',
+    locales: ['en'],
+    orbitals: [{
+      name: 'Desk',
+      pages: [],
+      entity: { name: 'Board', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+      traits: [
+        { name: 'Watcher', linkedEntity: 'Board', emits: [{ event: 'GO' }], stateMachine: {
+          states: [{ name: 'idle', isInitial: true }],
+          events: [{ key: 'GO', name: 'Go' }],
+          transitions: [{ from: 'idle', to: 'idle', event: 'GO', guard: ['=', 1, 1] }],
+        } },
+        { name: 'Shut', linkedEntity: 'Board', emits: [{ event: 'GO' }], stateMachine: {
+          states: [{ name: 'idle', isInitial: true }],
+          events: [{ key: 'GO', name: 'Go' }],
+          transitions: [{ from: 'idle', to: 'idle', event: 'GO', guard: ['=', 1, 2] }],
+        } },
+      ],
+    }],
+  });
+
+  it('a tick-stamped request reaches a peer only when admitted and its step ran', async () => {
+    const runtime = await open(relaying());
+    for (const tab of ['tab-peer', 'tab-refused', 'tab-guard', 'tab-ran']) await mount(runtime, 'Desk', tab);
+    const heard = listen(runtime, 'tab-peer');
+    const stamped = { event: 'GO', tick: 'beat' };
+    await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Watcher', clientId: 'tab-refused', locale: 'xx' });
+    await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Shut', clientId: 'tab-guard' });
+    await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Watcher', clientId: 'tab-ran' });
+    await vi.waitFor(() => expect(heard.length).toBeGreaterThan(0), { timeout: 5000 });
+    expect(heard).toEqual([expect.objectContaining({ event: 'GO' })]);
+    expect(JSON.stringify(heard)).toContain('tab-ran');
+  });
+
   const drainedOnOpen = async (frames: JsonObject[]) => {
     const runtime = await open(notes(), { persistence: await nativeMemory() });
     await mount(runtime, 'Main', 'tab-1');
@@ -335,6 +373,73 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     );
     expect(heard).toEqual([]);
     expect(failures).toEqual(['kernel wire: liveStreamNext answered 7']);
+  });
+
+  describe('every answered leg moves the live order on, as the Rust shell does', () => {
+    const painted = (): OrbitalSchema => ({
+      name: 'painted',
+      typeContractVersion: 1,
+      version: '1.0.0',
+      orbitals: [{
+        name: 'Main',
+        pages: [],
+        entity: { name: 'View', persistence: 'runtime', fields: [{ name: 'id', type: 'string', primaryKey: true }] },
+        traits: [{
+          name: 'Screen',
+          linkedEntity: 'View',
+          stateMachine: {
+            states: [{ name: 'idle', isInitial: true }],
+            events: [{ key: 'PAINT', name: 'PAINT' }],
+            transitions: [{ from: 'idle', to: 'idle', event: 'PAINT', effects: [['render-ui', 'main', { type: 'typography', content: 'hello' }]] }],
+          },
+        }],
+      }],
+    });
+    const paint = { event: 'PAINT', targetTrait: 'Screen', clientId: 'tab-1' };
+    const watched = async () => {
+      const runtime = await open(painted(), { persistence: await nativeMemory() });
+      await mount(runtime, 'Main', 'tab-1');
+      return { runtime, answered: vi.spyOn(runtime['requireKernelEngine'](), 'liveDirectAnswered') };
+    };
+
+    it('a leg answered through processOrbitalEvent releases by its frames', async () => {
+      const { runtime, answered } = await watched();
+      const response = await runtime.processOrbitalEvent('Main', paint);
+      expect(response.frames).toBeDefined();
+      expect(answered.mock.calls).toEqual([[response.frames]]);
+    });
+
+    it('control: a leg answered through dispatchEventRequest releases once', async () => {
+      const { runtime, answered } = await watched();
+      await runtime.dispatchEventRequest('Main', paint, false);
+      expect(answered).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('program/live asks this host serves no stream for', () => {
+    const asked = async (options: JsonObject) => {
+      const runtime = await open(notes(), { persistence: await nativeMemory() });
+      const heard: unknown[] = [];
+      const failures: string[] = [];
+      runtime['kernelPorts']().substrateStream?.('program/live', [options])?.subscribe((frame) => heard.push(frame), () => undefined, (error) => { failures.push(error.message); });
+      await mount(runtime, 'Main', 'tab-2');
+      await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-2' });
+      return { heard, failures };
+    };
+
+    it('a guest ask fails by name and hears nothing of this host', async () => {
+      expect(await asked({ guest: 'g1', clientId: 'tab-1' })).toEqual({ heard: [], failures: ['program/live: this host serves no guest stream'] });
+    });
+
+    it('a trace ask fails by name and hears nothing of this host', async () => {
+      expect(await asked({ kind: 'trace' })).toEqual({ heard: [], failures: ['program/live: this host serves no trace stream'] });
+    });
+
+    it('control: an ask naming neither hears this host', async () => {
+      const { heard, failures } = await asked({});
+      expect(failures).toEqual([]);
+      expect(heard).toHaveLength(1);
+    });
   });
 
   // G-ORBITAL-SHELL-RUST-052: the kernel orders a session's pushes by frame version; a direct answer to the tab moves the order on, so a push after it is not held.

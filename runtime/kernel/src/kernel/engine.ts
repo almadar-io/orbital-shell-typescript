@@ -8,7 +8,7 @@ import { decodeEventRequest, decodeEventResponse, decodeProgramSurface, type Fra
 
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
-import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, PendingRequestWire, ResolveProgressWire, ServerProgressWire } from './wire.js';
+import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, NextWire, PendingRequestWire, ResolveProgressWire, ServerProgressWire } from './wire.js';
 import { createLogger } from '@almadar/logger';
 import { readDefsJson } from './blobs.js';
 
@@ -155,10 +155,15 @@ export function decodeCompletionRequest(text: string): DeferredCallOutcome | nul
 
 const log = createLogger('almadar:runtime:kernel-engine');
 
+/** Engines with a dispatch waiting on a queued ticket: a kernel's wake holds its engine weakly. */
+const awaitingTickets = new Set<object>();
+
 export class KernelEngine {
   private handle: KernelServerHandle;
   private gpu: KernelGpuServerHandle | undefined;
   private readonly turns = new Map<number, Turn>();
+  /** Which handle a wake was registered on: a wake of a freed one is dropped. */
+  private generation = 0;
   private tickRelayIntervalMs: number | undefined;
   private stateful = false;
 
@@ -233,6 +238,17 @@ export class KernelEngine {
   private declare(): void {
     const handle = this.handle;
     declareCapabilities(this.ports.persistence, (entityType, queryJson, writeJson) => handle.setCapabilities(entityType, queryJson, writeJson), this.entityTypes);
+    handle.onReady(KernelEngine.wakeOf(new WeakRef(this), ++this.generation));
+  }
+
+  /** Static, so the kernel's hold on the callback never holds the engine. Deferred: the wake may run inside the host call whose ticket is not yet recorded. */
+  private static wakeOf(engine: WeakRef<KernelEngine>, generation: number): () => void {
+    return () => queueMicrotask(() => {
+      const woken = engine.deref();
+      if (woken === undefined || woken.generation !== generation) return;
+      woken.takeReady();
+      woken.ports.clockMoved?.();
+    });
   }
 
   /** The contract answers for a host with no program registered yet: the kernel's, asked with no program. */
@@ -320,11 +336,6 @@ export class KernelEngine {
     return this.handle.declaresTicks();
   }
 
-  /** Queue a tick-stamped dispatch, at monotonic `nowMs`, for the coalesced peer relay; its window's items come out of `wake`. `false` when it carries no tick. */
-  relayTick(orbital: string, request: EventRequest, nowMs: number): boolean {
-    return this.handle.relayTick(orbital, JSON.stringify(request), nowMs);
-  }
-
   /** The relay window's length in ms; the kernel's default is 50. */
   setTickRelayInterval(intervalMs: number): void {
     this.tickRelayIntervalMs = intervalMs;
@@ -391,8 +402,8 @@ export class KernelEngine {
   }
 
   /** One live message of a running `call-service` (its site's `onMessage`), stamped by the kernel as its calling trait, for the asking tab only. */
-  liveMessageItem(traitName: string, event: string, payload: EventPayload, clientId?: string): KernelLiveItem {
-    return JSON.parse(this.handle.liveMessageItem(traitName, event, JSON.stringify(payload), clientId));
+  liveMessageItem(traitName: string, event: string, payload: EventPayload, clientId?: string, ranAsRef?: string): KernelLiveItem {
+    return JSON.parse(this.handle.liveMessageItem(traitName, event, JSON.stringify(payload), clientId, ranAsRef));
   }
 
   /** `liveItems` for a deferred completion: the asking tab also hears the program-wide emits and gets the completion as a dispatch (EXEC-QUEUE-10). */
@@ -451,11 +462,6 @@ export class KernelEngine {
     return decodeBootRequests(this.handle.bootRequests(side));
   }
 
-  /** What the browser of `clientId` is told of `response`: the kernel's client view (EXEC-DIST-8). */
-  clientView(response: EventResponse, clientId?: string): EventResponse {
-    return decodeResponse(this.handle.clientView(JSON.stringify(response), clientId));
-  }
-
   /** Whether a browser runs `traitName`; a host pushes no dispatch of a trait it does not (EXEC-STORE-4, EXEC-DIST-9). */
   browserRuns(traitName: string): boolean {
     return this.handle.browserRuns(traitName);
@@ -473,6 +479,8 @@ export class KernelEngine {
   }
 
   dispose(): void {
+    this.generation++;
+    awaitingTickets.delete(this);
     this.handle.free();
   }
 
@@ -688,6 +696,7 @@ export class KernelEngine {
     if (progress.status !== 'queued') return this.running(progress, streams);
     return new Promise<Running>((ran, failed) => {
       this.turns.set(progress.ticket, { streams, ran, failed });
+      awaitingTickets.add(this);
       // A flight the kernel started may be what holds the process: its asks are answered now, not after this call.
       this.takeReady();
     });
@@ -703,22 +712,46 @@ export class KernelEngine {
    */
   private takeReady(): void {
     for (;;) {
-      const next = decodeNext(this.handle.next());
+      const next = this.nextReady();
       if (next === null) return;
       const turn = this.turns.get(next.ticket);
       if (turn === undefined) {
         // Work the kernel started itself (a keyed self dispatch's target): its asks arrive here, under a ticket no call waits on.
-        if (next.outcome === 'failed' || next.progress.status !== 'await') throw new Error(`kernel wire: the kernel ran ticket ${next.ticket}, which nothing waits on`);
-        void this.answerUnstarted(next.progress.flight, next.progress.requests);
+        if (next.outcome !== 'failed' && next.progress.status === 'await') {
+          const { flight, requests } = next.progress;
+          void this.answerUnstarted(flight, requests).catch((error: Error) => log.error('a kernel-started flight failed', { flight, error: error.message }));
+        } else {
+          log.error('the kernel ran a ticket nothing waits on', { ticket: next.ticket, ...(next.outcome === 'failed' ? { code: next.code, status: next.status, error: next.error } : { progress: next.progress.status }) });
+        }
         continue;
       }
       this.turns.delete(next.ticket);
+      if (this.turns.size === 0) awaitingTickets.delete(this);
       if (next.outcome === 'failed') {
         turn.failed(Object.assign(new Error(next.error), { code: next.code, status: next.status }));
         continue;
       }
-      if (next.progress.status === 'queued') throw new Error('kernel wire: the kernel queued work it was running');
-      turn.ran(this.running(next.progress, turn.streams));
+      try {
+        if (next.progress.status === 'queued') throw new Error('kernel wire: the kernel queued work it was running');
+        turn.ran(this.running(next.progress, turn.streams));
+      } catch (error) {
+        turn.failed(error instanceof Error ? error : new Error(String(error)));
+      }
+    }
+  }
+
+  /** The kernel's next ready answer. One it cannot hand over names no ticket, so it fails every waiting dispatch. */
+  private nextReady(): NextWire | null {
+    try {
+      return decodeNext(this.handle.next());
+    } catch (error) {
+      const failure = error instanceof Error ? error : new Error(String(error));
+      log.error('the kernel could not hand over a ready answer', { error: failure.message, waiting: this.turns.size });
+      const waiting = [...this.turns.values()];
+      this.turns.clear();
+      awaitingTickets.delete(this);
+      for (const turn of waiting) turn.failed(failure);
+      return null;
     }
   }
 
@@ -734,8 +767,8 @@ export class KernelEngine {
       handle.abandon(flight);
       log.error('a kernel-started flight could not be answered', { flight, error: error instanceof Error ? error.message : String(error) });
     }
-    this.ports.clockMoved?.();
     this.takeReady();
+    this.ports.clockMoved?.();
   }
 
   /** The scope is what the kernel stamped on the ask's call site; the deliveries that need an orbital are unprovided without one. */
@@ -795,6 +828,7 @@ function withOriginClient(response: EventResponse, clientId: string | undefined)
   if (clientId === undefined) return response;
   return {
     ...response,
+    ...(response.clientView !== undefined ? { clientView: withOriginClient(response.clientView, clientId) } : {}),
     emittedEvents: response.emittedEvents.map((emitted) =>
       emitted.source === undefined ? emitted : { ...emitted, source: { ...emitted.source, originClientId: emitted.source.originClientId ?? clientId } }),
   };

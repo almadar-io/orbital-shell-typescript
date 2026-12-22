@@ -137,7 +137,9 @@ export class KernelProgram {
     for (const [entityType, rows] of Object.entries(options.seed ?? {})) {
       for (const row of rows) await persistence.writeWhere({ kind: 'upsert', entityType, data: row });
     }
+    let opened: KernelProgram | undefined;
     const ports: KernelHostPorts = {
+      clockMoved: () => opened?.armClock(),
       persistence,
       callService: async () => null,
       programEffect: () => undefined,
@@ -150,7 +152,12 @@ export class KernelProgram {
     const os = nativeOsHost(kernel, () => requireEngine().serverHandle());
     if (os !== undefined) ports.os = os;
     engine = text === undefined ? KernelEngine.open(kernel, schema, ports) : KernelEngine.openDocument(kernel, text, ports);
-    return new KernelProgram(engine, schema, secretPorts, persistence, os);
+    opened = new KernelProgram(engine, schema, secretPorts, persistence, os);
+    return opened;
+  }
+
+  private armClock(): void {
+    this.clock.arm();
   }
 
   /** Fire `event` at the orbital as `user` (the program's `@user`), wait for its whole cascade (every secret ask included), and return what it emitted. */

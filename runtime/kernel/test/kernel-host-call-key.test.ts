@@ -115,6 +115,42 @@ describe('no host names the viewer (EXEC-IDENTITY-1, -4)', () => {
   });
 });
 
+describe('a program/dispatch event request is refused or validated as on the Rust shell', () => {
+  const ask = async (options: Record<string, string | boolean>) => {
+    const asked: string[] = [];
+    const { host } = hostWith(answer(null), null, false);
+    const serving: KernelHostPorts = {
+      ...host,
+      parseEventRequest: () => ({ ok: { event: 'GO' } }),
+      servicePorts: (caller) => ({
+        caller, inputs: () => [], readableEntities: () => [], read: async () => [],
+        dispatchInput: async () => { throw new Error('unused'); },
+        dispatchRequest: async (orbital) => { asked.push(orbital); return { ok: true, response: { success: true, transitioned: false, states: {}, emittedEvents: [] } }; },
+      }),
+    };
+    const dispatch = { kind: 'substrate' as const, op: 'program/dispatch', args: ['', {}, options], key: undefined, site: undefined };
+    return { answered: await answerRequest(serving, dispatch, { orbital: 'Main' }), asked };
+  };
+  const refused = (message: string) => ({ kind: 'substrate', result: { error: { message, errors: [{ code: 'INVALID_REQUEST', message, status: 400 }] } } });
+
+  it('an ask naming no orbital is refused by name and dispatches nothing', async () => {
+    const { answered, asked } = await ask({ event: 'GO' });
+    expect(answered).toEqual(refused('program/dispatch: an event request names its orbital'));
+    expect(asked).toEqual([]);
+  });
+
+  it('a framed option that is no boolean is refused', async () => {
+    const { answered, asked } = await ask({ orbital: 'Main', framed: 'yes' });
+    expect(answered).toEqual(refused('program/dispatch: the framed option is a boolean'));
+    expect(asked).toEqual([]);
+  });
+
+  it('control: a named orbital with a boolean framed option is dispatched', async () => {
+    const { asked } = await ask({ orbital: 'Main', framed: false });
+    expect(asked).toEqual(['Main']);
+  });
+});
+
 describe('a service call that dispatches back into the program carries the asking tab (G-CROSS-594)', () => {
   it('the host the call is lent names the requesting tab on its dispatchInput', async () => {
     const sent: Array<{ to: string; clientId: string | undefined }> = [];

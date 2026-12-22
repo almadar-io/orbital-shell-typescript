@@ -6,7 +6,7 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, fireEvent, act, screen } from '@testing-library/react';
-import { Form, type SchemaField } from '../Form';
+import { Form, type SchemaField, type ViolationTrigger } from '../Form';
 import { EventBusProvider } from '../../../../core';
 import type { SExpr } from '@almadar/core';
 
@@ -85,5 +85,26 @@ describe('Form relationOptions stale values', () => {
     mountMore();
     fireEvent.change(screen.getByRole('textbox', { name: /Note/ }), { target: { value: 'x' } });
     expect(screen.queryByRole('button', { name: /Hotel relaunch/ })).not.toBeNull();
+  });
+});
+
+describe('Form violation triggers the kernel cannot answer as declared', () => {
+  const render_ = (violation: string): (() => void) => {
+    const triggers: ViolationTrigger[] = JSON.parse(`[{"condition":true,"violation":${violation}}]`);
+    return () => {
+      render(
+        <EventBusProvider debug={false}>
+          <Form fields={FIELDS} submitEvent="SAVE" relationsData={OPTIONS} violationTriggers={triggers} />
+        </EventBusProvider>,
+      );
+    };
+  };
+
+  it('a violation that is not an object is an error, never an empty one', () => {
+    expect(render_('"late"')).toThrow('violationTriggers[0].violation is not an object');
+  });
+
+  it('control: a declared violation renders', () => {
+    expect(render_('{"law":"L","article":"1","actionType":"admin","message":"m"}')).not.toThrow();
   });
 });

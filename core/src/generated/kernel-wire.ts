@@ -99,7 +99,11 @@ entityId?: string, emit: CallRoutesWire,
 /**
  * Who the asking dispatch served, stamped by the kernel on the ask: a deferred outcome's request is theirs.
  */
-asker?: AskerWire, };
+asker?: AskerWire, 
+/**
+ * Names the run that made a streaming call; the host echoes it with each of the call's live messages.
+ */
+ranAsRef?: string, };
 
 export type CallerWire = { principal: string, role?: string, };
 
@@ -421,7 +425,16 @@ cascadeTruncated?: Array<string>,
 /**
  * Every executed hop of the dispatch, in order (the server role's trace); absent when none ran.
  */
-transitions?: Array<TransitionHop>, error?: string, };
+transitions?: Array<TransitionHop>, error?: string, 
+/**
+ * A `wire` request's answer as its browser may be told it, judged by the kernel while the run's identity is held
+ * (EXEC-FIELD-3); the rest of the response is the host's own. Absent on every other answer.
+ */
+clientView?: EventResponse, 
+/**
+ * The kernel's opaque name for who the run stepped as (EXEC-FIELD-3), so an answer handed back as JSON can still name it.
+ */
+ranAsRef?: string, };
 
 export type EventWire = { emitterOrbital: string, emitterTrait: string, listenerOrbital: string, listenerTrait: string, event: string, 
 /**
@@ -651,7 +664,12 @@ originClientId?: string, target?: LiveTarget,
  * Set when the item is a dispatch the host ran on its own (the JS `HostDispatchItem`): the client folds its
  * response and never runs it again.
  */
-dispatch?: HostDispatch, };
+dispatch?: HostDispatch, 
+/**
+ * The kernel's opaque name for who the run that made the item stepped as (EXEC-FIELD-3); only that kernel reads it,
+ * and an item with none, or one it no longer holds, is nobody's own.
+ */
+ranAsRef?: string, };
 
 export type LiveTarget = "peers" | "origin";
 
@@ -1590,7 +1608,7 @@ function checkCallRoutesWire(v: JsonValue | undefined): boolean {
 }
 
 function checkCallSiteWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["trait"] === 'string' && typeof v["followOn"] === 'boolean' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && checkCallRoutesWire(v["emit"]) && (v["asker"] === undefined || checkAskerWire(v["asker"])));
+  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["trait"] === 'string' && typeof v["followOn"] === 'boolean' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && checkCallRoutesWire(v["emit"]) && (v["asker"] === undefined || checkAskerWire(v["asker"])) && (v["ranAsRef"] === undefined || typeof v["ranAsRef"] === 'string'));
 }
 
 function checkCallerWire(v: JsonValue | undefined): boolean {
@@ -1746,7 +1764,7 @@ function checkEventRequest(v: JsonValue | undefined): boolean {
 }
 
 function checkEventResponse(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["success"] === 'boolean' && typeof v["transitioned"] === 'boolean' && (isRecord(v["states"]) && Object.values(v["states"]).every((e) => typeof e === 'string')) && (Array.isArray(v["emittedEvents"]) && v["emittedEvents"].every((e) => checkEmittedEvent(e))) && (v["data"] === undefined || (isRecord(v["data"]) && Object.values(v["data"]).every((e) => (Array.isArray(e) && e.every((e) => accepts((x, q) => entityRow(x, q), e)))))) && (v["dataRefs"] === undefined || (isRecord(v["dataRefs"]) && Object.values(v["dataRefs"]).every((e) => checkRowSetRef(e)))) && (v["frames"] === undefined || checkFrameDelta(v["frames"])) && (v["clientEffectsByTrait"] === undefined || (Array.isArray(v["clientEffectsByTrait"]) && v["clientEffectsByTrait"].every((e) => checkClientEffectByTrait(e)))) && (v["effectResults"] === undefined || (Array.isArray(v["effectResults"]) && v["effectResults"].every((e) => checkServerEffectResult(e)))) && (v["guardFailed"] === undefined || typeof v["guardFailed"] === 'string') && (v["rejections"] === undefined || (Array.isArray(v["rejections"]) && v["rejections"].every((e) => checkTransitionRejection(e)))) && (v["cascadeTruncated"] === undefined || (Array.isArray(v["cascadeTruncated"]) && v["cascadeTruncated"].every((e) => typeof e === 'string'))) && (v["transitions"] === undefined || (Array.isArray(v["transitions"]) && v["transitions"].every((e) => checkTransitionHop(e)))) && (v["error"] === undefined || typeof v["error"] === 'string'));
+  return (isRecord(v) && typeof v["success"] === 'boolean' && typeof v["transitioned"] === 'boolean' && (isRecord(v["states"]) && Object.values(v["states"]).every((e) => typeof e === 'string')) && (Array.isArray(v["emittedEvents"]) && v["emittedEvents"].every((e) => checkEmittedEvent(e))) && (v["data"] === undefined || (isRecord(v["data"]) && Object.values(v["data"]).every((e) => (Array.isArray(e) && e.every((e) => accepts((x, q) => entityRow(x, q), e)))))) && (v["dataRefs"] === undefined || (isRecord(v["dataRefs"]) && Object.values(v["dataRefs"]).every((e) => checkRowSetRef(e)))) && (v["frames"] === undefined || checkFrameDelta(v["frames"])) && (v["clientEffectsByTrait"] === undefined || (Array.isArray(v["clientEffectsByTrait"]) && v["clientEffectsByTrait"].every((e) => checkClientEffectByTrait(e)))) && (v["effectResults"] === undefined || (Array.isArray(v["effectResults"]) && v["effectResults"].every((e) => checkServerEffectResult(e)))) && (v["guardFailed"] === undefined || typeof v["guardFailed"] === 'string') && (v["rejections"] === undefined || (Array.isArray(v["rejections"]) && v["rejections"].every((e) => checkTransitionRejection(e)))) && (v["cascadeTruncated"] === undefined || (Array.isArray(v["cascadeTruncated"]) && v["cascadeTruncated"].every((e) => typeof e === 'string'))) && (v["transitions"] === undefined || (Array.isArray(v["transitions"]) && v["transitions"].every((e) => checkTransitionHop(e)))) && (v["error"] === undefined || typeof v["error"] === 'string') && (v["clientView"] === undefined || checkEventResponse(v["clientView"])) && (v["ranAsRef"] === undefined || typeof v["ranAsRef"] === 'string'));
 }
 
 function checkEventWire(v: JsonValue | undefined): boolean {
@@ -1958,7 +1976,7 @@ function checkLifecycleEvent(v: JsonValue | undefined): boolean {
 }
 
 function checkLiveBroadcastItem(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && (v["originClientId"] === undefined || typeof v["originClientId"] === 'string') && (v["target"] === undefined || checkLiveTarget(v["target"])) && (v["dispatch"] === undefined || checkHostDispatch(v["dispatch"])));
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && checkBusEventSource(v["source"]) && (v["originClientId"] === undefined || typeof v["originClientId"] === 'string') && (v["target"] === undefined || checkLiveTarget(v["target"])) && (v["dispatch"] === undefined || checkHostDispatch(v["dispatch"])) && (v["ranAsRef"] === undefined || typeof v["ranAsRef"] === 'string'));
 }
 
 function checkLiveTarget(v: JsonValue | undefined): boolean {
@@ -2590,7 +2608,7 @@ function buildCallRoutesWire(v: JsonValue | undefined, p: string): CallRoutesWir
 }
 
 function buildCallSiteWire(v: JsonValue | undefined, p: string): CallSiteWire {
-  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "trait": str(r0["trait"], p + '.trait'), "followOn": bool(r0["followOn"], p + '.followOn'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "emit": buildCallRoutesWire(r0["emit"], p + '.emit'), ...(r0["asker"] === undefined || r0["asker"] === null ? {} : { "asker": buildAskerWire(r0["asker"], p + '.asker') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "trait": str(r0["trait"], p + '.trait'), "followOn": bool(r0["followOn"], p + '.followOn'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "emit": buildCallRoutesWire(r0["emit"], p + '.emit'), ...(r0["asker"] === undefined || r0["asker"] === null ? {} : { "asker": buildAskerWire(r0["asker"], p + '.asker') }), ...(r0["ranAsRef"] === undefined || r0["ranAsRef"] === null ? {} : { "ranAsRef": str(r0["ranAsRef"], p + '.ranAsRef') }) }));
 }
 
 function buildCallerWire(v: JsonValue | undefined, p: string): CallerWire {
@@ -2746,7 +2764,7 @@ function buildEventRequest(v: JsonValue | undefined, p: string): EventRequest {
 }
 
 function buildEventResponse(v: JsonValue | undefined, p: string): EventResponse {
-  return obj(v, p, null, (r0) => ({ "success": r0["success"] === undefined ? false : bool(r0["success"], p + '.success'), "transitioned": r0["transitioned"] === undefined ? false : bool(r0["transitioned"], p + '.transitioned'), "states": r0["states"] === undefined ? {} : dict(r0["states"], p + '.states', (e1, q1) => str(e1, q1)), "emittedEvents": r0["emittedEvents"] === undefined ? [] : list(r0["emittedEvents"], p + '.emittedEvents', (e1, q1) => buildEmittedEvent(e1, q1)), ...(r0["data"] === undefined || r0["data"] === null ? {} : { "data": dict(r0["data"], p + '.data', (e1, q1) => list(e1, q1, (e2, q2) => entityRow(e2, q2))) }), ...(r0["dataRefs"] === undefined || r0["dataRefs"] === null ? {} : { "dataRefs": dict(r0["dataRefs"], p + '.dataRefs', (e1, q1) => buildRowSetRef(e1, q1)) }), ...(r0["frames"] === undefined || r0["frames"] === null ? {} : { "frames": buildFrameDelta(r0["frames"], p + '.frames') }), ...(r0["clientEffectsByTrait"] === undefined || r0["clientEffectsByTrait"] === null ? {} : { "clientEffectsByTrait": list(r0["clientEffectsByTrait"], p + '.clientEffectsByTrait', (e1, q1) => buildClientEffectByTrait(e1, q1)) }), ...(r0["effectResults"] === undefined || r0["effectResults"] === null ? {} : { "effectResults": list(r0["effectResults"], p + '.effectResults', (e1, q1) => buildServerEffectResult(e1, q1)) }), ...(r0["guardFailed"] === undefined || r0["guardFailed"] === null ? {} : { "guardFailed": str(r0["guardFailed"], p + '.guardFailed') }), ...(r0["rejections"] === undefined || r0["rejections"] === null ? {} : { "rejections": list(r0["rejections"], p + '.rejections', (e1, q1) => buildTransitionRejection(e1, q1)) }), ...(r0["cascadeTruncated"] === undefined || r0["cascadeTruncated"] === null ? {} : { "cascadeTruncated": list(r0["cascadeTruncated"], p + '.cascadeTruncated', (e1, q1) => str(e1, q1)) }), ...(r0["transitions"] === undefined || r0["transitions"] === null ? {} : { "transitions": list(r0["transitions"], p + '.transitions', (e1, q1) => buildTransitionHop(e1, q1)) }), ...(r0["error"] === undefined || r0["error"] === null ? {} : { "error": str(r0["error"], p + '.error') }) }));
+  return obj(v, p, null, (r0) => ({ "success": r0["success"] === undefined ? false : bool(r0["success"], p + '.success'), "transitioned": r0["transitioned"] === undefined ? false : bool(r0["transitioned"], p + '.transitioned'), "states": r0["states"] === undefined ? {} : dict(r0["states"], p + '.states', (e1, q1) => str(e1, q1)), "emittedEvents": r0["emittedEvents"] === undefined ? [] : list(r0["emittedEvents"], p + '.emittedEvents', (e1, q1) => buildEmittedEvent(e1, q1)), ...(r0["data"] === undefined || r0["data"] === null ? {} : { "data": dict(r0["data"], p + '.data', (e1, q1) => list(e1, q1, (e2, q2) => entityRow(e2, q2))) }), ...(r0["dataRefs"] === undefined || r0["dataRefs"] === null ? {} : { "dataRefs": dict(r0["dataRefs"], p + '.dataRefs', (e1, q1) => buildRowSetRef(e1, q1)) }), ...(r0["frames"] === undefined || r0["frames"] === null ? {} : { "frames": buildFrameDelta(r0["frames"], p + '.frames') }), ...(r0["clientEffectsByTrait"] === undefined || r0["clientEffectsByTrait"] === null ? {} : { "clientEffectsByTrait": list(r0["clientEffectsByTrait"], p + '.clientEffectsByTrait', (e1, q1) => buildClientEffectByTrait(e1, q1)) }), ...(r0["effectResults"] === undefined || r0["effectResults"] === null ? {} : { "effectResults": list(r0["effectResults"], p + '.effectResults', (e1, q1) => buildServerEffectResult(e1, q1)) }), ...(r0["guardFailed"] === undefined || r0["guardFailed"] === null ? {} : { "guardFailed": str(r0["guardFailed"], p + '.guardFailed') }), ...(r0["rejections"] === undefined || r0["rejections"] === null ? {} : { "rejections": list(r0["rejections"], p + '.rejections', (e1, q1) => buildTransitionRejection(e1, q1)) }), ...(r0["cascadeTruncated"] === undefined || r0["cascadeTruncated"] === null ? {} : { "cascadeTruncated": list(r0["cascadeTruncated"], p + '.cascadeTruncated', (e1, q1) => str(e1, q1)) }), ...(r0["transitions"] === undefined || r0["transitions"] === null ? {} : { "transitions": list(r0["transitions"], p + '.transitions', (e1, q1) => buildTransitionHop(e1, q1)) }), ...(r0["error"] === undefined || r0["error"] === null ? {} : { "error": str(r0["error"], p + '.error') }), ...(r0["clientView"] === undefined || r0["clientView"] === null ? {} : { "clientView": buildEventResponse(r0["clientView"], p + '.clientView') }), ...(r0["ranAsRef"] === undefined || r0["ranAsRef"] === null ? {} : { "ranAsRef": str(r0["ranAsRef"], p + '.ranAsRef') }) }));
 }
 
 function buildEventWire(v: JsonValue | undefined, p: string): EventWire {
@@ -2958,7 +2976,7 @@ function buildLifecycleEvent(v: JsonValue | undefined, p: string): LifecycleEven
 }
 
 function buildLiveBroadcastItem(v: JsonValue | undefined, p: string): LiveBroadcastItem {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": buildBusEventSource(r0["source"], p + '.source'), ...(r0["originClientId"] === undefined || r0["originClientId"] === null ? {} : { "originClientId": str(r0["originClientId"], p + '.originClientId') }), ...(r0["target"] === undefined || r0["target"] === null ? {} : { "target": buildLiveTarget(r0["target"], p + '.target') }), ...(r0["dispatch"] === undefined || r0["dispatch"] === null ? {} : { "dispatch": buildHostDispatch(r0["dispatch"], p + '.dispatch') }) }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), "source": buildBusEventSource(r0["source"], p + '.source'), ...(r0["originClientId"] === undefined || r0["originClientId"] === null ? {} : { "originClientId": str(r0["originClientId"], p + '.originClientId') }), ...(r0["target"] === undefined || r0["target"] === null ? {} : { "target": buildLiveTarget(r0["target"], p + '.target') }), ...(r0["dispatch"] === undefined || r0["dispatch"] === null ? {} : { "dispatch": buildHostDispatch(r0["dispatch"], p + '.dispatch') }), ...(r0["ranAsRef"] === undefined || r0["ranAsRef"] === null ? {} : { "ranAsRef": str(r0["ranAsRef"], p + '.ranAsRef') }) }));
 }
 
 function buildLiveTarget(v: JsonValue | undefined, p: string): LiveTarget {

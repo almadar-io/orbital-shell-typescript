@@ -1,6 +1,6 @@
 import type { FrameDelta } from '@almadar/core/kernel-wire';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EntityRowSchema, JsonValueSchema, readValidatedProgram, eventPayloadOf, isJsonObject, orbitalInlineEntities, toPayloadValue, type EventPayload, type JsonValue, type OrbitalDefinition, type OrbitalSchema, type QueryCapabilities } from '@almadar/core';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
@@ -402,12 +402,38 @@ for (const implementation of implementations) {
       const resumed = new Promise<void>((resolve) => { answered = resolve; });
       const engine = KernelEngine.openDocument(kernel, JSON.stringify(keyedSelfDispatch), {
         ...ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())),
-        clockMoved: () => answered(),
+        // The kernel's own wake tells the host to re-read the next wake too, before the flight is answered.
+        clockMoved: () => { if (engine.stateOf('Target') === 'done') answered(); },
       });
       try {
         await engine.evaluate('Desk', { event: 'GO', targetTrait: 'Asker' }, { orbital: 'Desk' });
         await resumed;
         expect(engine.stateOf('Target')).toBe('done');
+      } finally {
+        engine.dispose();
+      }
+    });
+
+    it('asks its host to re-read the next wake after the drain a kernel wake started', async () => {
+      if (!implementation.path) throw new Error('a real kernel module path is required');
+      const real = loadRealKernel(implementation.path);
+      let wake: (() => void) | undefined;
+      const Server = class extends real.Server {
+        override onReady(told: () => void): void {
+          wake = told;
+          super.onReady(told);
+        }
+      };
+      const clockMoved = vi.fn();
+      const engine = KernelEngine.openDocument({ ...real, Server }, JSON.stringify(keyedSelfDispatch), {
+        ...ports(new NativeMemoryPersistenceAdapter(new real.MemoryStore())),
+        clockMoved,
+      });
+      try {
+        if (wake === undefined) throw new Error('the engine registered no wake');
+        wake();
+        await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+        expect(clockMoved).toHaveBeenCalledTimes(1);
       } finally {
         engine.dispose();
       }
