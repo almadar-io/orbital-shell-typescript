@@ -55,7 +55,7 @@
     "@almadar/lolo-sl": "^2.9.0",
     "@types/node": "^22.0.0",
     "@typescript-eslint/parser": "8.65.0",
-    "eslint": "10.0.0",
+    "eslint": "10.17.0",
     "tsup": "^9.0.0",
     "tsx": "^4.7.0",
     "turbo": "^2.8.17",
