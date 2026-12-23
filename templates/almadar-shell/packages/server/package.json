@@ -22,7 +22,7 @@
     "@almadar/eslint-plugin": "^3.4.0",
     "@types/node": "^20.17.19",
     "@typescript-eslint/parser": "8.56.0",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "eslint": "10.0.0",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",
