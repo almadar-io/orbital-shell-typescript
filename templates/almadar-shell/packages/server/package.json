@@ -16,7 +16,7 @@
     "@almadar/core": "^11.10.0",
     "@almadar/shell-node": "^1.8.0",
     "@almadar/std": "^17.9.0",
-    "dotenv": "^16.4.7"
+    "dotenv": "^18.0.10"
   },
   "devDependencies": {
     "@almadar/eslint-plugin": "^3.4.0",
