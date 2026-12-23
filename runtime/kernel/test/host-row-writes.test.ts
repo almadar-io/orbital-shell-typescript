@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { answerRequest, type KernelHostPorts } from '../src/kernel/host.js';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
 
@@ -33,6 +33,7 @@ function ports(store: Map<string, Row>, calls: string[], opts: { failUpdate?: bo
     servicePorts: () => { throw new Error('unexpected service call'); },
     deliverLive: () => undefined,
     deferCallOutcome: () => undefined,
+    clockMoved: vi.fn(),
   };
 }
 

@@ -17,9 +17,9 @@ const program = (tick: string, failure: { arm: string; emit: string }) => `app t
 
 orbital Books {
   entity Invoice [persistent: invoices, browser] {
-    @create none "A test ledger: it signs no one in, so every visitor may add an invoice."
-    @read none "A test ledger: it signs no one in, so every visitor reads every invoice."
-    @update none "A test ledger: it signs no one in, so every visitor may change an invoice."
+    @create anyone
+    @read true
+    @update anyone
     id : string!
     client : string = ""
   }

@@ -43,6 +43,8 @@ import {
   formatTraitValueLiteral,
   dependencyGraphOf,
   importsOf,
+  isOrbitalValue,
+  OrbitalValueSchema,
   type BehaviorTier,
   type DependencyGraph,
   type CircuitStepResult,
@@ -58,7 +60,7 @@ import {
   type DescribeTarget,
   type TraitValue,
 } from '@almadar/core';
-import type { LayoutStrategy } from '@almadar/core/builders';
+import { orbitalImportFromValue, type LayoutStrategy } from '@almadar/core/builders';
 import type { ServiceCallContext } from '@almadar/shell-runtime';
 import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { PlayedStep, ProgramEffectName, ProgramEffectOutcome, ProgramValidationReport, StepRequest } from '@almadar/shell-runtime';
@@ -153,11 +155,11 @@ function withProjectFile<T>(cwd: string, name: string, content: string, use: (pa
   return use(path).finally(() => rmSync(path, { force: true }));
 }
 
-/** `behavior/catalog`: installed behaviors under registry folders; `traits: false` omits each entry's traits (`--no-traits`). */
+/** `behavior/catalog`: installed behaviors under registry folders, with no vectors (`--no-vectors`, as the Rust host lists them); `traits: false` omits each entry's traits (`--no-traits`). */
 export async function behaviorCatalog(scope: CatalogScope, opts: ProgramHostOptions, options: { readonly traits?: boolean } = {}): Promise<CatalogEntry[]> {
   const exposure = (scope.exposure ?? []).flatMap((e) => ['--exposure', e]);
   const noTraits = options.traits === false ? ['--no-traits'] : [];
-  const run = await runOrb(['behaviors', 'catalog', '--json', ...noTraits, ...scope.paths, ...exposure], opts);
+  const run = await runOrb(['behaviors', 'catalog', '--json', '--no-vectors', ...noTraits, ...scope.paths, ...exposure], opts);
   return parseJson(CatalogEntrySchema.array(), run, 'behavior/catalog');
 }
 
@@ -470,7 +472,9 @@ function installedBehaviorIndex(opts: ProgramHostOptions): Map<string, { tier: B
   const out = new Map<string, { tier: BehaviorTier; prefix: string; pattern?: string }>();
   for (const pkg of discoverBehaviorPackages(opts.cwd)) {
     const tier: BehaviorTier = pkg.name === '@almadar/std' ? 'std' : pkg.name === '@almadar-io/behaviors' ? 'io' : 'unknown';
-    const catalog = parseJson(CatalogEntrySchema.array(), runOrbSync(['behaviors', 'catalog', '--json', '--no-vectors', pkg.orb.prefix], opts), 'behavior/dependencies');
+    // Only the two fields the index reads: the Rust host never lists a catalog here, so another row's values cannot fail a graph.
+    const listed = CatalogEntrySchema.pick({ behavior: true, pattern: true }).strip().array();
+    const catalog = parseJson(listed, runOrbSync(['behaviors', 'catalog', '--json', '--no-vectors', '--no-traits', pkg.orb.prefix], opts), 'behavior/dependencies');
     for (const entry of catalog) {
       const name = entry.behavior.slice(pkg.orb.prefix.length + 1);
       if (!out.has(name)) out.set(name, { tier, prefix: pkg.orb.prefix, ...(entry.pattern !== undefined ? { pattern: entry.pattern } : {}) });
@@ -560,15 +564,31 @@ function issuesOf(error: z.ZodError): string {
   return error.issues.map((i) => (i.path.length > 0 ? `${i.path.map(String).join('.')}: ${i.message}` : i.message)).join('; ');
 }
 
-/** A program argument for an op that validates it itself (`program/validate`, `program/eval`): read as it came, then `orb validate` reports on it. */
-function programArgToValidate(op: string, value: EffectArg): OrbitalSchema | string {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${op}: not a program: expected an object`;
-  return readValidatedProgram(JSON.stringify(value));
+/** A program argument as text, every orbital value in it standing for its import orbital (as the Rust host's `program_value_arg` reads it). */
+function programText(value: EffectArg): string {
+  if (value === null || typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value['orbitals'])) return JSON.stringify(value);
+  const orbitals = value['orbitals'].map((entry) => (isOrbitalValue(entry) ? orbitalImportFromValue(OrbitalValueSchema.parse(entry)) : entry));
+  return JSON.stringify({ ...value, orbitals });
 }
 
-/** A program argument is the one untrusted input: `orb validate` refuses it, or it is read as it came. */
+/** A program argument for an op that validates it itself (`program/validate`, `program/eval`): read, then `orb validate` reports on it. */
+function programArgToValidate(op: string, value: EffectArg): OrbitalSchema | string {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${op}: not a program: expected an object`;
+  return readValidatedProgram(programText(value));
+}
+
+/** For an op that only reports on its program and never runs or writes it: the shape is read, no validate gate (the Rust host's `program_arg`). */
+function reportedProgramArg(op: ProgramEffectName, value: EffectArg): OrbitalSchema | string {
+  try {
+    return readValidatedProgram(programText(value));
+  } catch (error) {
+    return `${op}: not a program: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+/** For an op that runs or writes its program: `orb validate` refuses it, or it is read. */
 async function programArg(op: string, value: EffectArg, opts: ProgramHostOptions): Promise<OrbitalSchema | string> {
-  const text = JSON.stringify(value);
+  const text = programText(value);
   const dir = mkdtempSync(join(tmpdir(), 'almadar-arg-'));
   try {
     const input = join(dir, 'program.orb');
@@ -637,7 +657,7 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
         return 'error' in played ? fail(`${op}: ${played.error}`) : { ok: true, result: played };
       }
       case 'behavior/dependencies': {
-        const program = await programArg(op, args[0], opts);
+        const program = reportedProgramArg(op, args[0]);
         return typeof program === 'string' ? fail(program) : { ok: true, result: await behaviorDependencies(program, opts) };
       }
       case 'program/read': {
@@ -702,7 +722,7 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
           if (typeof path !== 'string' || !isAbsolute(path)) return fail('program/prove: path must be an absolute path');
           return { ok: true, result: await programProve({ path }, opts) };
         }
-        const program = await programArg(op, args[0], opts);
+        const program = reportedProgramArg(op, args[0]);
         if (typeof program === 'string') return fail(program);
         return { ok: true, result: await programProve({ program }, opts) };
       }
@@ -718,7 +738,7 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
           if (typeof path !== 'string' || !isAbsolute(path)) return fail('program/os-grants: path must be an absolute path');
           return { ok: true, result: await programOsGrants({ path }, { ...opts, ...pass }) };
         }
-        const program = await programArg(op, args[0], opts);
+        const program = reportedProgramArg(op, args[0]);
         if (typeof program === 'string') return fail(program);
         return { ok: true, result: await programOsGrants({ program }, { ...opts, ...pass }) };
       }

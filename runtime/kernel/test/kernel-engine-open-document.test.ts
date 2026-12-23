@@ -1,5 +1,5 @@
 import { inlineTraitRefs, type OrbitalSchema } from '@almadar/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
@@ -33,6 +33,7 @@ function ports(persistence: NativeMemoryPersistenceAdapter): KernelHostPorts {
     servicePorts: () => { throw new Error('unexpected service call'); },
     deliverLive: () => undefined,
     deferCallOutcome: () => undefined,
+    clockMoved: vi.fn(),
   };
 }
 

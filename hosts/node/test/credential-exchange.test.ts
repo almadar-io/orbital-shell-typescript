@@ -2,7 +2,7 @@
 // and settles the reply, the host only sends. These run the real wasm vault with a scripted POST.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as wasm from '@almadar/kernel';
 import type { EntityRow } from '@almadar/core';
 import {
@@ -63,6 +63,7 @@ function ports(connect: ReturnType<typeof createSecretPorts>['connect']): Kernel
     servicePorts: () => { throw new Error('x'); },
     deliverLive: () => undefined,
     deferCallOutcome: () => undefined,
+    clockMoved: vi.fn(),
     secretPorts: { random: () => new Uint8Array(0), secrets: createSecretStore(), ...(connect !== undefined ? { connect } : {}) },
   };
 }

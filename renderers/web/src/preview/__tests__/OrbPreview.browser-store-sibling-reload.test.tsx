@@ -17,8 +17,8 @@ app notes [
 
 orbital NotesOrbital {
   entity Note [persistent: notes, browser] {
-    @create none "A test list: it signs no one in, so every visitor may add a note."
-    @read none "A test list: it signs no one in, so every visitor reads every note."
+    @create anyone
+    @read true
     id : string!
     title : string!
   }

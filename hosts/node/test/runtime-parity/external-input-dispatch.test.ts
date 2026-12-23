@@ -158,6 +158,24 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
     expect(answered.ok === false && answered.status).toBe(500);
   }, 5000);
 
+  const answeredWithNoView = async (clientId?: string) => {
+    const runtime = await setup();
+    const engine = runtime['kernelEngine'];
+    if (engine === null) throw new Error('the runtime has no kernel');
+    vi.spyOn(engine, 'evaluate').mockResolvedValueOnce({ success: true, transitioned: true, states: {}, emittedEvents: [] });
+    return runtime.dispatchEventRequest('TaskOrbital', { event: 'DO_CREATE', targetTrait: 'TaskPersistor', payload: { title: 'x' }, ...(clientId !== undefined ? { clientId } : {}) }, false);
+  };
+
+  it('a client-named request answered with no view fails, never the whole answer', async () => {
+    const answered = await answeredWithNoView('tab-1');
+    expect(answered.ok === false && answered.status).toBe(500);
+  }, 5000);
+
+  it('control: a program request is answered the whole answer', async () => {
+    const answered = await answeredWithNoView();
+    expect(answered.ok && answered.response.success).toBe(true);
+  }, 5000);
+
   it('answers an inbound delivery with the kernel\'s 404', async () => {
     const answer = await (await bare()).deliverInbound('hook', { headers: {}, rawBody: '{}' });
     expect(answer.status).toBe(404);
@@ -316,7 +334,7 @@ describeWithMemoryKernel('OrbitalServerRuntime program/dispatch carries the door
       traits: [
         { name: 'Agent', linkedEntity: 'Note',
           stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'GO', name: 'GO' }, { key: 'DONE', name: 'DONE' }], transitions: [
-            { from: 'idle', to: 'idle', event: 'GO', effects: [['program/dispatch', 'Desk.Notes.ADD_NOTE', { title: 'asked' }, { orbital: 'Desk', targetTrait: 'Notes', event: 'ADD_NOTE', input: true, wire: true, client }, { emit: { success: 'DONE', failure: 'DONE' } }]] },
+            { from: 'idle', to: 'idle', event: 'GO', effects: [['program/dispatch', 'Desk.Notes.ADD_NOTE', { title: 'asked' }, { orbital: 'Desk', targetTrait: 'Notes', event: 'ADD_NOTE', input: true, wire: true, client }, { key: 'ask', emit: { success: 'DONE', failure: 'DONE' } }]] },
             { from: 'idle', to: 'idle', event: 'DONE', effects: [] },
           ] } },
         { name: 'Notes', linkedEntity: 'Note',
@@ -329,6 +347,7 @@ describeWithMemoryKernel('OrbitalServerRuntime program/dispatch carries the door
   const asked = async (client: boolean) => {
     const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
     await runtime.register(desk(client));
+    runtime.setHostDispatchSink(() => {});
     const dispatched = vi.spyOn(runtime, 'dispatchEventRequest');
     await runtime.processOrbitalEvent('Desk', { event: 'GO', targetTrait: 'Agent' });
     await vi.waitFor(() => expect(dispatched.mock.results[0]?.value).toBeDefined());
@@ -387,6 +406,50 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest runs a wire 
   });
 });
 
+// Twin of `a_non_wire_stream_withholds_a_row_the_asker_may_not_read` (orbital-shell-rust runtime.rs): a request naming a
+// client is answered the judged view of its answer, wire or not.
+describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest judges a non-wire answer for the client it names', () => {
+  const vault = (): OrbitalSchema => ({
+    name: 'vault-app',
+    typeContractVersion: 1,
+    version: '1.0.0',
+    orbitals: [{
+      name: 'Vault',
+      pages: [],
+      entity: {
+        name: 'Secret', persistence: 'runtime', read_policy: ['=', '@entity.owner', 'open'],
+        fields: [{ name: 'id', type: 'string' }, { name: 'owner', type: 'string' }],
+      },
+      traits: [{
+        name: 'Teller', linkedEntity: 'Secret',
+        emits: [{ event: 'TOLD', scope: 'external', payloadSchema: [{ name: 'one', type: 'object', entity: 'Secret' }] }],
+        stateMachine: { states: [{ name: 'idle', isInitial: true }], transitions: [{ from: 'idle', to: 'idle', event: 'TELL', effects: [
+          ['emit', 'TOLD', { one: { id: 'row-bo', owner: 'bo' } }],
+          ['emit', 'TOLD', { one: { id: 'row-open', owner: 'open' } }],
+        ] }] },
+      }],
+    }],
+  } as OrbitalSchema);
+  const told = async (clientId?: string) => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(vault());
+    if (clientId !== undefined) await runtime.processOrbitalEvent('Vault', { event: 'INIT', clientId, mount: [] });
+    const answered = await runtime.dispatchEventRequest('Vault', { event: 'TELL', targetTrait: 'Teller', ...(clientId !== undefined ? { clientId } : {}) }, false, true, false, false);
+    if (!answered.ok) throw new Error(answered.error);
+    return JSON.stringify([answered.response, answered.streamItems]);
+  };
+
+  it('a client-named answer and its complete item lose the row the client may not read', async () => {
+    const answered = await told('tab-1');
+    expect(answered).toContain('row-open');
+    expect(answered).not.toContain('row-bo');
+  });
+
+  it('control: a request naming no client is answered whole', async () => {
+    expect(await told()).toContain('row-bo');
+  });
+});
+
 describeWithMemoryKernel("OrbitalServerRuntime program/resolve-rows (rows resolve for the requesting session's identity, EXEC-IDENTITY-1)", () => {
   const OWNED: SExpr = ['=', ['object/get', '@entity', 'ownerId'], '@user.id'];
   const ownedNotes = async () => {
@@ -429,4 +492,106 @@ describeWithMemoryKernel("OrbitalServerRuntime program/resolve-rows (rows resolv
     const runtime = await ownedNotes();
     await expect(runtime.resolveRows({ ...reference, entityType: 'Nothing' }, undefined)).rejects.toThrow('no registered orbital declares this entity');
   });
+});
+
+describeWithMemoryKernel('OrbitalServerRuntime.deliverInbound with a keyed host ask and no host-dispatch sink (EXEC-INBOUND-1)', () => {
+  const asking = (keyed: boolean): OrbitalSchema => ({
+    name: 'ask-hook-app',
+    typeContractVersion: 1,
+    version: '1.0.0',
+    inbound: ['ask'],
+    orbitals: [{
+      name: 'Desk',
+      pages: [],
+      entity: { name: 'Note', persistence: 'persistent', create_policy: true, fields: [{ name: 'id', type: 'string', primaryKey: true }, { name: 'title', type: 'string' }] },
+      traits: [
+        { name: 'Hook', linkedEntity: 'Note', emits: [{ event: 'ASKED' }],
+          stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'ASK', name: 'ASK', inbound: { name: 'ask', answers: 'ASKED' } }, { key: 'DONE', name: 'DONE' }], transitions: [
+            { from: 'idle', to: 'idle', event: 'ASK', effects: [keyed
+              ? ['program/dispatch', 'Desk.Notes.ADD_NOTE', { title: 'asked' }, { orbital: 'Desk', targetTrait: 'Notes', event: 'ADD_NOTE', input: true }, { key: 'ask', emit: { success: 'DONE', failure: 'DONE' } }]
+              : ['emit', 'ASKED', { status: 200, body: 'done' }]] },
+            { from: 'idle', to: 'idle', event: 'DONE', effects: [['emit', 'ASKED', { status: 200, body: 'done' }]] },
+          ] } },
+        { name: 'Notes', linkedEntity: 'Note',
+          stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'ADD_NOTE', name: 'Add note', input: true, payloadSchema: [{ name: 'title', type: 'string', required: true }] }], transitions: [
+            { from: 'idle', to: 'idle', event: 'ADD_NOTE', effects: [['persist', 'create', 'Note', { title: '@payload.title' }]] },
+          ] } },
+      ],
+    }],
+  } as OrbitalSchema);
+  const delivered = async (keyed: boolean) => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(asking(keyed));
+    return runtime.deliverInbound('ask', { headers: {}, rawBody: '{}' });
+  };
+
+  it('a hook answered by the success event of a keyed host ask is answered on a runtime with no sink', async () => {
+    expect(await delivered(true)).toEqual({ status: 200, body: 'done' });
+  }, 5000);
+
+  it('control: a hook answered inside its delivering dispatch is answered', async () => {
+    expect(await delivered(false)).toEqual({ status: 200, body: 'done' });
+  }, 5000);
+});
+
+// Twin of `an_inbound_delivery_naming_a_session_runs_as_that_sessions_identity` (orbital-shell-rust runtime.rs, EXEC-INBOUND-1).
+describeWithMemoryKernel('OrbitalServerRuntime program/dispatch delivers an inbound request as the session it names', () => {
+  const ISSUER = 'unsigned-issuer@example.com';
+  const hooked = (clientId?: string): OrbitalSchema => ({
+    name: 'who-app',
+    typeContractVersion: 1,
+    version: '1.0.0',
+    inbound: ['who'],
+    orbitals: [
+      {
+        name: 'Identity',
+        pages: [],
+        entity: { name: 'Principal', identity: true, persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+        traits: [{ name: 'Signer', linkedEntity: 'Principal',
+          stateMachine: { states: [{ name: 'idle', isInitial: true }], transitions: [{ from: 'idle', to: 'idle', event: 'SIGN_IN', effects: [
+            ['let', [['v', ['jws/verify', '@payload.token', [], { issuer: ISSUER, audience: 'test', allowUnsigned: true }]]], ['identity/sign-in', '@v']],
+          ] }] } }],
+      },
+      // The twin's `who_hook_program` orbital.
+      {
+        name: 'WhoHooked',
+        pages: [],
+        entity: { name: 'WhoRun', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }, { name: 'status', type: 'number' }, { name: 'body', type: 'string' }, { name: 'got', type: 'string' }] },
+        traits: [
+          { name: 'Caller', linkedEntity: 'WhoRun',
+            stateMachine: { states: [{ name: 'idle', isInitial: true }, { name: 'done' }, { name: 'failed' }], events: [{ key: 'GO', name: 'Go' }, { key: 'DONE', name: 'Done' }, { key: 'FAILED', name: 'Failed' }], transitions: [
+              { from: 'idle', to: 'idle', event: 'GO', effects: [['program/dispatch', { inbound: 'who', body: '{}', headers: {}, ...(clientId !== undefined ? { clientId } : {}) }, { emit: { success: 'DONE', failure: 'FAILED' } }]] },
+              { from: 'idle', to: 'done', event: 'DONE', effects: [['set', '@entity.status', '@payload.value.status'], ['set', '@entity.body', '@payload.value.body']] },
+              { from: 'idle', to: 'failed', event: 'FAILED', effects: [['set', '@entity.got', '@payload.error']] },
+            ] } },
+          { name: 'Who', linkedEntity: 'WhoRun', emits: [{ event: 'WHO_ANSWERED' }],
+            stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'WHO', name: 'WHO', inbound: { name: 'who', answers: 'WHO_ANSWERED' } }], transitions: [
+              { from: 'idle', to: 'idle', event: 'WHO', effects: [['emit', 'WHO_ANSWERED', { status: 200, body: '@user.id' }]] },
+            ] } },
+        ],
+      },
+    ],
+  } as OrbitalSchema);
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const answeredBody = async (clientId?: string) => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(hooked(clientId));
+    await runtime.processOrbitalEvent('Identity', { event: 'INIT', clientId: 'tab-alice', mount: [] });
+    const token = `${part({ alg: 'none', typ: 'JWT' })}.${part({ iss: ISSUER, aud: 'test', sub: 'alice', exp: 4_000_000_000 })}.`;
+    await runtime.processOrbitalEvent('Identity', { event: 'SIGN_IN', targetTrait: 'Signer', clientId: 'tab-alice', payload: { token } });
+    const went = await runtime.processOrbitalEvent('WhoHooked', { event: 'GO', targetTrait: 'Caller' });
+    expect(went.error).toBeUndefined();
+    expect((went.effectResults ?? []).filter((result) => !result.success)).toEqual([]);
+    expect(went.emittedEvents.filter((emitted) => emitted.event === 'FAILED')).toEqual([]);
+    expect(went.states).toMatchObject({ Caller: 'done' });
+    return went.emittedEvents.filter((emitted) => emitted.event === 'DONE').map((emitted) => emitted.payload);
+  };
+
+  it('the hook reads the named session\'s identity', async () => {
+    expect(await answeredBody('tab-alice')).toMatchObject([{ value: { status: 200, body: 'alice' } }]);
+  }, 5000);
+
+  it('control: a delivery naming no session runs as no one', async () => {
+    expect(await answeredBody()).toMatchObject([{ value: { status: 200, body: 'anonymous' } }]);
+  }, 5000);
 });

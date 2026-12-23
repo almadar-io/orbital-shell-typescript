@@ -388,8 +388,6 @@ export interface ServiceHostPorts {
    */
   supportsDispatchStream?: true;
   dispatchRequest?(orbital: string, request: EventRequest, input: boolean, stream?: boolean, wire?: boolean, client?: boolean): Promise<DispatchRequestOutcome>;
-  /** A `program/dispatch { inbound }` delivery through the inbound route, credential check and answer path. */
-  deliverInbound?(name: string, delivery: { headers: Readonly<Record<string, string>>; rawBody: string }): Promise<{ status: number; body: string }>;
   /** The host's last `steps` traced dispatch steps, oldest first; a host that keeps no trace leaves it out. */
   trace?(steps: number): JsonValue[];
   /** A `program/resolve-rows` ask: `reference` resolved for the identity bound to `clientId`'s session (none: the anonymous viewer), `@read` applied by the kernel's one resolver. */

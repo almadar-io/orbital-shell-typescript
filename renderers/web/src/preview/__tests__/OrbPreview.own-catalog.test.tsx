@@ -18,7 +18,7 @@ class ResizeObserverStub {
 }
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= ResizeObserverStub;
 
-function program(messages?: OrbitalSchema['messages'], locales: string[] = ['en']): OrbitalSchema {
+function program(messages?: OrbitalSchema['messages'], locales: string[] = ['en'], picks?: string): OrbitalSchema {
   return {
     typeContractVersion: TEST_TYPE_CONTRACT_VERSION,
     name: 'guest',
@@ -33,7 +33,7 @@ function program(messages?: OrbitalSchema['messages'], locales: string[] = ['en'
         stateMachine: {
           states: [{ name: 'idle', isInitial: true }],
           events: [],
-          transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', {
+          transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [...(picks === undefined ? [] : [['locale/set', picks]]), ['render-ui', 'main', {
             type: 'data-list',
             entity: [{ id: 'r1', title: 'First' }],
             renderItem: ['fn', 'item', { type: 'typography', content: ['str/concat', ['i18n/t', 'guest:hello'], ' ', '@item.title'] }],
@@ -100,5 +100,25 @@ describe('a program inside another app reads in its own language and direction',
   it('control: a preview that is not a guest sets no direction of its own', async () => {
     render(inHost(<OrbPreview schema={program(messages, ['en', 'ar'])} initialPagePath="/" />));
     expect(await shownIn('Hello First')).toBeNull();
+  });
+});
+
+describe('an app whose person picks another language', () => {
+  const messages = { en: { 'guest:hello': 'Hello' }, ar: { 'guest:hello': 'مرحبا' } };
+  const shownIn = async (text: string): Promise<HTMLElement | null> => (await screen.findByText(text)).closest<HTMLElement>('[dir]');
+
+  it('reads in that language and its direction, on an address in the first language', async () => {
+    render(inHost(<OrbPreview schema={program(messages, ['en', 'ar'], 'ar')} initialPagePath="/" />));
+    const box = await shownIn('مرحبا First');
+    expect([box?.dir, box?.lang]).toEqual(['rtl', 'ar']);
+  });
+
+  it('a left-to-right pick on a right-to-left address reads left to right', async () => {
+    render(
+      <I18nProvider value={{ locale: 'ar', direction: 'rtl', t: createTranslate({}, 'ar') }}>
+        <MemoryRouter><OrbPreview schema={program(messages, ['ar', 'en'], 'en')} initialPagePath="/ar" /></MemoryRouter>
+      </I18nProvider>,
+    );
+    expect((await shownIn('Hello First'))?.dir).toBe('ltr');
   });
 });

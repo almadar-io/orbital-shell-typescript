@@ -3,7 +3,7 @@
  * handle here, standing in for the wasm `Server`; the Rust twin is `orbital-core/tests/server_resolve_rows.rs`) asks
  * for the by-id window and the re-count; the host answers them from its persistence and the engine returns the page.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type EventStreamItem, type EntityRow, type PersistenceAdapter, type RowSetRef } from '@almadar/core';
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
 import { KernelEngine } from '../src/kernel/engine.js';
@@ -31,6 +31,7 @@ const ports = (persistence: PersistenceAdapter): KernelHostPorts => ({
   servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('no input channel'); }, read: async () => [] }),
   deliverLive: () => undefined,
   deferCallOutcome: () => undefined,
+  clockMoved: vi.fn(),
 });
 
 /** A kernel that resolves by asking for two reads and folding the answers, as the Rust resolve does. */

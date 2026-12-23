@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { type EventStreamItem, type OrbitalSchema } from '@almadar/core';
 import { untouchedPersistence } from './helpers/persistence.js';
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
@@ -31,7 +31,7 @@ it('the actual wasm supplies ordered stream items and queues unrelated dispatche
     callService: async () => { calls.push('ask'); await gate; return null; },
     programEffect: () => undefined,
     servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], read: async () => [], dispatchInput: async () => { throw new Error('unused'); } }),
-    deliverLive: () => undefined, deferCallOutcome: () => undefined,
+    deliverLive: () => undefined, deferCallOutcome: () => undefined, clockMoved: vi.fn(),
   };
   const engine = KernelEngine.open(await loadTestKernel(), schema, ports);
   try {
@@ -71,7 +71,7 @@ it('the actual wasm refuses a service dispatching back into the process its park
         return engine.evaluate(orbital, request, { orbital }, { input: false, wire: false });
       },
     }),
-    deliverLive: () => undefined, deferCallOutcome: () => undefined,
+    deliverLive: () => undefined, deferCallOutcome: () => undefined, clockMoved: vi.fn(),
   };
   engine = KernelEngine.open(await loadTestKernel(), schema, ports);
   try {

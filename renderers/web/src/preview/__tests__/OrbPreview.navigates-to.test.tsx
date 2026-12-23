@@ -82,12 +82,14 @@ describe('OrbPreview navigatesTo', () => {
   });
 });
 
-function effectSchema(target: string): OrbitalSchema {
+function effectSchema(target: string, external = true): OrbitalSchema {
+  // Not an inline literal: @almadar/core's NavigateOptions does not declare `external` yet.
+  const options: { crumb?: string; external: boolean } = { external };
   const base = schema({ label: 'Go', event: 'GO' });
   const home = base.orbitals[0].traits[0];
   if (typeof home === 'string' || !('stateMachine' in home) || home.stateMachine === undefined) throw new Error('fixture: Home has no state machine');
   home.stateMachine.events = [{ key: 'GO', name: 'GO' }];
-  home.stateMachine.transitions.push({ from: 'idle', to: 'idle', event: 'GO', effects: [['navigate', target]] });
+  home.stateMachine.transitions.push({ from: 'idle', to: 'idle', event: 'GO', effects: [external ? ['navigate', target, {}, options] : ['navigate', target]] });
   return base;
 }
 
@@ -98,7 +100,7 @@ describe('OrbPreview navigate effect to an address outside the app', () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<OrbPreview schema={effectSchema('mailto:hello@example.com?subject=A%20call')} isolated />);
     fireEvent.click(await screen.findByText('Go'));
-    await waitFor(() => expect(open).toHaveBeenCalledWith('mailto:hello@example.com?subject=A%20call', '_self', 'noopener'));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('mailto:hello@example.com?subject=A%20call', '_self', 'noopener,noreferrer'));
     expect(screen.getByText('Home page')).toBeTruthy();
     expect(screen.queryByText('Start page')).toBeNull();
   });
@@ -107,13 +109,22 @@ describe('OrbPreview navigate effect to an address outside the app', () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<OrbPreview schema={effectSchema('https://example.com/book')} isolated />);
     fireEvent.click(await screen.findByText('Go'));
-    await waitFor(() => expect(open).toHaveBeenCalledWith('https://example.com/book', '_blank', 'noopener'));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('https://example.com/book', '_blank', 'noopener,noreferrer'));
     expect(screen.getByText('Home page')).toBeTruthy();
   });
 
-  it('an address the kernel does not call outside opens no window, whatever scheme it has', async () => {
+  it('a tel address declared external is opened by the browser and the page stays', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<OrbPreview schema={effectSchema('tel:+15550100')} isolated />);
+    fireEvent.click(await screen.findByText('Go'));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('tel:+15550100', '_self', 'noopener,noreferrer'));
+    expect(screen.getByText('Home page')).toBeTruthy();
+    expect(screen.queryByText('Start page')).toBeNull();
+  });
+
+  it('an outside address not declared external opens no window, whatever scheme it has', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    render(<OrbPreview schema={effectSchema('tel:+15550100', false)} isolated />);
     fireEvent.click(await screen.findByText('Go'));
     await new Promise((r) => setTimeout(r, 50));
     expect(open).not.toHaveBeenCalled();
@@ -121,7 +132,7 @@ describe('OrbPreview navigate effect to an address outside the app', () => {
 
   it('control: a path still opens the page inside the app', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
-    render(<OrbPreview schema={effectSchema('/start')} isolated />);
+    render(<OrbPreview schema={effectSchema('/start', false)} isolated />);
     fireEvent.click(await screen.findByText('Go'));
     await waitFor(() => expect(screen.getByText('Start page')).toBeTruthy());
     expect(open).not.toHaveBeenCalled();

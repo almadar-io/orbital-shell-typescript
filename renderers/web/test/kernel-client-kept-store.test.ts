@@ -41,9 +41,9 @@ describe('a page opened while the kept store is read', () => {
     const { kernel, kinds } = recordingKernel();
     clientOver(kernel).open({ kind: 'location', path: '/notes' });
     await settled();
-    expect(kinds()).toEqual(['keptPending', 'location']);
+    expect(kinds()).toEqual(['keptPending', 'views', 'location']);
     release();
-    await vi.waitFor(() => expect(kinds()).toEqual(['keptPending', 'location', 'kept']));
+    await vi.waitFor(() => expect(kinds()).toEqual(['keptPending', 'views', 'location', 'kept']));
   });
 
   it('control: with a store that answers, the kernel hears that too', async () => {
@@ -51,7 +51,7 @@ describe('a page opened while the kept store is read', () => {
     const { kernel, kinds } = recordingKernel();
     clientOver(kernel).open({ kind: 'location', path: '/notes' });
     await vi.waitFor(() => expect(kinds()).toContain('kept'));
-    expect([...kinds()].sort()).toEqual(['kept', 'keptPending', 'location']);
+    expect([...kinds()].sort()).toEqual(['kept', 'keptPending', 'location', 'views']);
     expect(kinds().indexOf('keptPending')).toBe(0);
   });
 });

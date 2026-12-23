@@ -4,10 +4,6 @@
  * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
-[data-theme="game-adventure-light"] {
-
-}
-
 [data-theme="game-adventure-dark"] {
     --color-primary: #b5793a;
     --color-primary-hover: #c98d4c;

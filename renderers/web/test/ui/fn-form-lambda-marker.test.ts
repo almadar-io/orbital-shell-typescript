@@ -46,9 +46,9 @@ describe('convertFnFormLambdasInProps × i18n inside a lambda', () => {
   const childProps = (props: SlotProps): Record<string, unknown> => {
     const out = convertFnFormLambdasInProps(props);
     if (typeof out === 'string' || typeof out.renderItem !== 'function') throw new Error('expected a compiled renderItem');
-    // The compiled lambda returns a Suspense boundary around the slot renderer for the child pattern.
-    const el = (out.renderItem as (item: Record<string, unknown>, index: number) => { props: { children: { props: { content: ChildContent } } } })({ id: 'r1', key: 'todo' }, 0);
-    return el.props.children.props.content.props;
+    // The compiled lambda returns the slot renderer for the child pattern.
+    const el = (out.renderItem as (item: Record<string, unknown>, index: number) => { props: { content: ChildContent } })({ id: 'r1', key: 'todo' }, 0);
+    return el.props.content.props;
   };
 
   it('defers an i18n/t call to render time instead of evaluating it without a locale', () => {

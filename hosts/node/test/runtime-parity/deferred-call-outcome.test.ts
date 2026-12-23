@@ -5,7 +5,7 @@ import './helpers/kernel-evaluator.setup.js';
  * screen, and the call's outcome runs later as its own dispatch, handed to the host-dispatch
  * sink for the requesting tab. A request's own call still answers in that request.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { JsonValue, OrbitalSchema, Trait, TypedEffect } from '@almadar/core';
 import { OrbitalServerRuntime, type HostDispatchItem } from '../../src/runtime/OrbitalServerRuntime.js';
 import { MEMORY_KERNEL_PATH, memoryKernel, nativeMemory } from './helpers/native-memory.js';
@@ -268,6 +268,48 @@ describe('a call in a follow-on step', () => {
     release();
     expect((await pending).states).toMatchObject({ Helper: 'done' });
   });
+
+  const selfAsking = (): OrbitalSchema => ({
+    name: 'selfAsk', typeContractVersion: 1, version: '1.0.0',
+    orbitals: [{
+      name: 'App', pages: [],
+      entity: { name: 'Job', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+      traits: [
+        { name: 'Asker', linkedEntity: 'Job', stateMachine: {
+          states: [{ name: 'idle', isInitial: true }],
+          events: [{ key: 'GO', name: 'GO' }, { key: 'DONE', name: 'DONE' }],
+          transitions: [
+            { from: 'idle', to: 'idle', event: 'GO', effects: [['program/dispatch', 'App.Worker.WORK', {}, { orbital: 'App', targetTrait: 'Worker', event: 'WORK' }, { key: 'ask', emit: { success: 'DONE', failure: 'DONE' } }]] },
+            { from: 'idle', to: 'idle', event: 'DONE' },
+          ],
+        } },
+        { name: 'Worker', linkedEntity: 'Job', stateMachine: {
+          states: [{ name: 'idle', isInitial: true }, { name: 'worked' }],
+          events: [{ key: 'WORK', name: 'WORK' }],
+          transitions: [{ from: 'idle', to: 'worked', event: 'WORK' }],
+        } },
+      ],
+    }],
+  });
+
+  const askedItsOwnLane = async (sink: boolean) => {
+    const runtime = new OrbitalServerRuntime({ debug: false });
+    if (sink) runtime.setHostDispatchSink(() => {});
+    await runtime.register(selfAsking());
+    await mountTab(runtime, 'App');
+    const processed = vi.spyOn(runtime, 'processOrbitalEvent');
+    const went = await runtime.processOrbitalEvent('App', { event: 'GO', targetTrait: 'Asker', clientId: 'tab-1' });
+    expect(went.error).toBeUndefined();
+    await vi.waitFor(() => expect(processed.mock.calls.map(([, request]) => request.event)).toContain('DONE'), { timeout: 4000 });
+  };
+
+  it('a keyed program/dispatch into the asking lane ends on a host with no host-dispatch sink', async () => {
+    await askedItsOwnLane(false);
+  }, 5000);
+
+  it('control: the same keyed program/dispatch ends with a sink', async () => {
+    await askedItsOwnLane(true);
+  }, 5000);
 
   it('a store driver\'s completion is never handed to the host-dispatch sink (EXEC-STORE-4)', async () => {
     let release: () => void = () => {};

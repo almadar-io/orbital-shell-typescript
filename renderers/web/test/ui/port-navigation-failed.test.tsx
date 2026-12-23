@@ -6,7 +6,7 @@ import { usePortNavigation } from '../../src/hooks/usePortNavigation';
 import { createKernelClient } from '../../src/lib/kernel-client';
 import { recordingKernel } from './helpers/recording-kernel';
 
-const pageOut = (input: number, path: string) => ({ kind: 'page', input, page: 'Notes', path, params: {}, history: 'replace', trail: [], hostSignIn: false });
+const pageOut = (input: number, path: string) => ({ kind: 'page', input, page: 'Notes', path, params: {}, notFound: false, hostSignIn: false, access: { verdict: 'admitted' }, ancestors: [], history: 'replace', left: [], trail: [], rewritten: false });
 
 function navigationOver(refused: ReadonlySet<string>) {
   const { kernel } = recordingKernel((message, input) => {

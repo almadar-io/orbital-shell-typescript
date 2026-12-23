@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EventPayload, JsonValue } from '@almadar/core';
 import type { IoAnswerWire, OsError, OsOp, Settled } from '@almadar/core/kernel-wire';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
@@ -107,7 +107,7 @@ describe('a keyed routed os/recv the host defers', () => {
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
       deliverLive: () => undefined,
-      deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+      clockMoved: vi.fn(), deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
       os,
       osCompletions: { defers: (op) => op === 'os/recv', streams: () => false },
       completionRequest: (completion) => (completion.kind === 'os' && 'ok' in completion.outcome
@@ -142,7 +142,7 @@ describe('a keyed routed os/recv the host defers', () => {
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
       deliverLive: () => undefined,
-      deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+      clockMoved: vi.fn(), deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
       os,
       osCompletions: { defers: (op) => op === 'os/recv', streams: () => false },
       completionRequest: () => null,
@@ -166,7 +166,7 @@ describe('a keyed routed os/recv the host defers', () => {
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
       deliverLive: () => undefined,
-      deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+      clockMoved: vi.fn(), deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
       os: {
         answer: () => new Promise(() => undefined),
         defer: (_op, _args, _key, _site, deliver) => { parked.deliver = deliver; return { ok: null }; },
@@ -229,7 +229,7 @@ describe('a keyed os/send with a credential segment', () => {
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
       deliverLive: () => undefined,
-      deferCallOutcome: () => () => undefined,
+      clockMoved: vi.fn(), deferCallOutcome: () => () => undefined,
       secretPorts: { random: { bytes: () => new Uint8Array(0) }, secrets },
       os: {
         answer: async () => ({ error: { kind: 'unsupported', message: 'unused' } }),
@@ -302,7 +302,7 @@ describe('an os/send credential segment encode', () => {
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
       deliverLive: () => undefined,
-      deferCallOutcome: () => () => undefined,
+      clockMoved: vi.fn(), deferCallOutcome: () => () => undefined,
       secretPorts: { random: { bytes: () => new Uint8Array(0) }, secrets: storeOf(value) },
       os: {
         answer: async (op, args) => { asked.push({ op, args }); return { ok: { bytes: 0 } }; },
@@ -351,7 +351,7 @@ describe('an os/send segment list, as the Rust resolver reads it', () => {
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
       deliverLive: () => undefined,
-      deferCallOutcome: () => () => undefined,
+      clockMoved: vi.fn(), deferCallOutcome: () => () => undefined,
       ...(store === undefined ? {} : { secretPorts: { random: { bytes: () => new Uint8Array(0) }, secrets: store } }),
       os: { answer: async (_op, args) => { asked.push({ args }); return { ok: { bytes: 0 } }; }, close: () => undefined },
     };
@@ -404,7 +404,7 @@ describe('an os/send segment scope, as the Rust resolver reads it', () => {
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
       deliverLive: () => undefined,
-      deferCallOutcome: () => () => undefined,
+      clockMoved: vi.fn(), deferCallOutcome: () => () => undefined,
       secretPorts: { random: { bytes: () => new Uint8Array(0) }, secrets },
       os: { answer: async (_op, args) => { sent.push(atob(String(args[1]))); return { ok: { bytes: 0 } }; }, close: () => undefined },
     };

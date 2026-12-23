@@ -118,6 +118,7 @@ import { LikertScale } from '../molecules/LikertScale';
 import { LineChart } from '../molecules/LineChart';
 import { LoadingState } from '../molecules/LoadingState';
 import { MachinePanel } from './debug/MachinePanel';
+import { MapSceneCanvas } from '../molecules/MapSceneCanvas';
 import { MapView } from '../molecules/MapView';
 import { AnnotatedMedia } from '../molecules/AnnotatedMedia';
 import { MarkdownContent } from '../molecules/markdown/MarkdownContent';
@@ -393,6 +394,7 @@ export const COMPONENT_REGISTRY: Record<string, React.ComponentType<any>> = {
   get 'LineChart'() { return LineChart; },
   get 'LoadingState'() { return LoadingState; },
   get 'MachinePanel'() { return MachinePanel; },
+  get 'MapSceneCanvas'() { return MapSceneCanvas; },
   get 'MapView'() { return MapView; },
   get 'AnnotatedMedia'() { return AnnotatedMedia; },
   get 'MarkdownContent'() { return MarkdownContent; },

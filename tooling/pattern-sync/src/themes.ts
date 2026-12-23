@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { REPO_ROOT, PATTERNS_DIR } from './config.js';
 import { projectRuntimeContract } from '../../../core/scripts/runtime-contract-projection.js';
 import type { PatternsRegistry } from '../../../core/src/patterns/index.js';
+import { themeKeys } from '../../../core/src/themes/keys.js';
 import { themeTokensToCssVars } from '../../../renderers/web/src/lib/themeTokens.js';
 
 const SHELL = path.join(REPO_ROOT, 'orbital-rust/crates/orbital-shell-typescript');
@@ -99,9 +100,11 @@ export function generateThemeSheets(): Map<string, string> {
   const themes = loadThemes();
   const out = new Map<string, string>();
   for (const t of themes.filter((x) => !ATOM_THEMES.has(x.name))) {
+    const keys = themeKeys(t);
+    const blocks = (['light', 'dark'] as const).filter((mode) => keys.includes(`${t.name}-${mode}`)).map((mode) => block(t, mode));
     out.set(
       path.join(THEMES_CSS_DIR, `${t.name}.css`),
-      header(`orbital-rust/crates/orbital-shell-typescript/core/themes/${t.name}.json`) + block(t, 'light') + '\n' + block(t, 'dark'),
+      header(`orbital-rust/crates/orbital-shell-typescript/core/themes/${t.name}.json`) + blocks.join('\n'),
     );
   }
   out.set(

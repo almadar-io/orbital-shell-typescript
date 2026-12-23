@@ -4,10 +4,6 @@
  * Regenerate: pnpm --filter @almadar/pattern-sync sync
  */
 
-[data-theme="game-ui-pack-light"] {
-
-}
-
 [data-theme="game-ui-pack-dark"] {
     --color-primary: #2ea7e1;
     --color-primary-hover: #4fb8ea;

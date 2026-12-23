@@ -293,6 +293,11 @@ function withoutClientView(response: EventResponse): EventResponse {
   return own;
 }
 
+/** Whether the request names a client or arrives on a client channel: the kernel answers it with a `clientView`. */
+function toldAsClient(request: EventRequest, wire: boolean, client: boolean | undefined): boolean {
+  return wire || client === true || request.clientId !== undefined;
+}
+
 export class OrbitalServerRuntime {
   protected orbitals = new Map<string, RegisteredOrbital>();
   private eventBus: EventBus;
@@ -590,7 +595,7 @@ export class OrbitalServerRuntime {
       },
       servicePorts: (caller, user, message) => this.servicePorts(caller, user, message),
       deliverLive: (site, payload, originClientId) => this.deliverLiveMessage(site, payload, originClientId),
-      deferCallOutcome: () => this.hostDispatchSink === null ? undefined : (call) => this.runDeferredOutcome(call.orbital, call.request),
+      deferCallOutcome: (keyed) => !keyed && this.hostDispatchSink === null ? undefined : (call) => this.runDeferredOutcome(call.orbital, call.request),
       clockMoved: () => this.armWake(),
     };
   }
@@ -881,8 +886,16 @@ export class OrbitalServerRuntime {
         ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
       });
     }
-    void this.processOrbitalEvent(orbitalName, request).catch(
-      (error: Error) => effectLog.error('deferred-outcome:failed', { orbitalName, event: request.event, trait: request.targetTrait, error: error.message }),
+    const engine = this.kernelEngine;
+    void this.processOrbitalEvent(orbitalName, request).then((response) => {
+      if (engine === null || this.kernelEngine !== engine) return;
+      this.inboundWaits.settle(engine, response.emittedEvents, performance.now());
+      this.armWake();
+    }).catch(
+      (error: Error) => {
+        effectLog.error('deferred-outcome:failed', { orbitalName, event: request.event, trait: request.targetTrait, error: error.message });
+        if (engine !== null && this.kernelEngine === engine) this.inboundWaits.fail(engine, error.message);
+      },
     );
   }
 
@@ -1000,7 +1013,6 @@ export class OrbitalServerRuntime {
       read: (entity) => this.requireKernelEngine().readEntityRows(entity, user, { orbital: caller.orbital }),
       supportsDispatchStream: true,
       dispatchRequest: (orbital, request, input, stream, wire, client) => this.dispatchEventRequest(orbital, request, input, stream, wire, client),
-      deliverInbound: (name, delivery) => this.deliverInbound(name, delivery),
       resolveRows: (reference, clientId) => this.resolveRows(reference, clientId),
     };
   }
@@ -1033,9 +1045,9 @@ export class OrbitalServerRuntime {
       xOrbitalLog.error('dispatchEventRequest:error', { orbital, event: request.event, entityId: request.entityId, error: failure.message });
       return { ok: false, error: failure.message, ...refusalOf(failure) };
     }
-    if (!wire) return answer(response);
+    if (!toldAsClient(request, wire, client)) return answer(response);
     if (response.clientView === undefined) {
-      const failure = new Error(`OrbitalServerRuntime: the kernel answered the wire request "${request.event}" with no client view`);
+      const failure = new Error(`OrbitalServerRuntime: the kernel answered the client request "${request.event}" with no client view`);
       xOrbitalLog.error('dispatchEventRequest:no-client-view', { orbital, event: request.event, error: failure.message });
       return { ok: false, error: failure.message, ...refusalOf(failure) };
     }
@@ -1076,7 +1088,8 @@ export class OrbitalServerRuntime {
       if ('route' in found) throw new Error(`OrbitalServerRuntime: a kernel with no program served the inbound name "${name}"`);
       return found.answer;
     }
-    return dispatchInbound(this.kernelEngine, this.inboundWaits, name, delivery, (orbital, req) => this.processOrbitalEvent(orbital, req, onPush), (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined), () => performance.now());
+    const send = (orbital: string, req: EventRequest): Promise<EventResponse> => this.processOrbitalEvent(orbital, req, onPush);
+    return dispatchInbound(this.kernelEngine, this.inboundWaits, name, delivery, send, (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined), () => performance.now());
   }
 
   async processOrbitalEvent(
@@ -1124,8 +1137,8 @@ export class OrbitalServerRuntime {
 
     if (this.kernelEngine === null) {
       const refused = (await this.contractEngine()).dispatchRefusal(orbitalName, kernelRequest(request, request.locale), caller);
-      // A kernel holding no program has no rows or frames to strip: its refusal is what the browser is told.
-      return caller.wire ? { ...refused, clientView: refused } : refused;
+      // A kernel holding no program has no rows or frames to strip: its refusal is what the client is told.
+      return toldAsClient(request, caller.wire, caller.client) ? { ...refused, clientView: refused } : refused;
     }
 
     try {
@@ -1194,7 +1207,7 @@ export class OrbitalServerRuntime {
     );
 
     // The kernel's cascade already crosses orbitals: there is nothing for the host to relay.
-    // An input's writes reach every client, its asker included, as on the Rust shell.
+    // An input's writes reach every client, the named one included, as on the Rust shell.
     const completion = this.completionRuns.get(request);
     this.publishKernelResponse(withoutClientView(response), undefined, caller.input ? undefined : request.clientId, completion);
     // A completion answers no tab: its item takes its turn in the live order instead.

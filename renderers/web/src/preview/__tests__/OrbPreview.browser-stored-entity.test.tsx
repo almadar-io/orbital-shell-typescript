@@ -20,8 +20,8 @@ app books [
 
 orbital Books {
   entity Invoice [persistent: invoices, browser] {
-    @create none "A test ledger: it signs no one in, so every visitor may add an invoice."
-    @read none "A test ledger: it signs no one in, so every visitor reads every invoice."
+    @create anyone
+    @read true
     id : string!
     client : string = ""
   }
@@ -77,9 +77,12 @@ orbital Books {
 }
 `;
 
+// Compiled at collection: the compile lock is shared across test processes, so a wait on it inside a test spends its timeout.
+const program = clientProgram(books);
+
 function schema(name: string): OrbitalSchema {
   return {
-    ...withInstances(clientProgram(books), 'Invoice',
+    ...withInstances(structuredClone(program), 'Invoice',
       [{ id: 'INV-1042', client: 'Noor Logistics' }, { id: 'INV-1043', client: 'Bled Studio' }],
       { ar: [{ id: 'INV-1042', client: 'نور للخدمات اللوجستية' }, { id: 'INV-1043', client: 'استوديو بليد' }] }),
     name,

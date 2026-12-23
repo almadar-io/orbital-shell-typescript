@@ -8,8 +8,9 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { EventPayload } from '@almadar/core';
+import type { CanvasTheme, EventPayload, ThemePaletteKey } from '@almadar/core';
 import { useEventBus, useTranslate, loadLucideByName } from '../../../core';
+import { useCanvasTheme } from '../../../hooks/useCanvasTheme';
 
 export interface MapDetail { key: string; text: string }
 export interface MapBadge { kind: string; value: number; tone?: string }
@@ -204,24 +205,20 @@ export interface MapPalette {
     series: string[];
 }
 
-function readPalette(el: Element): MapPalette {
-    const cs = getComputedStyle(el);
-    const v = (name: string, fallback: string): string => {
-        const got = cs.getPropertyValue(`--color-${name}`).trim();
-        return got === '' ? fallback : got;
-    };
+function mapPalette(theme: CanvasTheme): MapPalette {
+    const v = (key: ThemePaletteKey): string => theme.palette[key] ?? 'transparent';
     return {
-        background: v('background', '#fbf8f1'),
-        foreground: v('foreground', '#24206b'),
-        primary: v('primary', '#2e27a6'),
-        primaryForeground: v('primary-foreground', '#ffffff'),
-        card: v('card', '#ffffff'),
-        border: v('border', '#e4e0f2'),
-        muted: v('muted', '#f1effa'),
-        mutedForeground: v('muted-foreground', '#5b5790'),
-        accent: v('accent', '#ffe45c'),
-        success: v('success', '#047857'),
-        series: [v('series-1', '#0891b2'), v('series-2', '#c026d3'), v('series-3', '#65a30d'), v('series-4', '#ea580c'), v('series-5', '#db2777')],
+        background: v('background'),
+        foreground: v('foreground'),
+        primary: v('primary'),
+        primaryForeground: v('primary-foreground'),
+        card: v('card'),
+        border: v('border'),
+        muted: v('muted'),
+        mutedForeground: v('muted-foreground'),
+        accent: v('accent'),
+        success: v('success'),
+        series: [...theme.series],
     };
 }
 
@@ -756,6 +753,7 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
     const { t } = useTranslate();
     const hostRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const { theme: canvasTheme } = useCanvasTheme(hostRef);
     const sceneRef = useRef(scene);
     sceneRef.current = scene;
     const [size, setSize] = useState({ w: 0, h: 0 });
@@ -834,9 +832,9 @@ export const MapSceneCanvas: React.FC<MapSceneCanvasProps> = ({
             canvas.height = Math.round(h * dpr);
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const palette = hostRef.current ? readPalette(hostRef.current) : readPalette(canvas);
-        drawScene(ctx, sceneRef.current, w, h, palette, now, t, () => assetRedrawRef.current());
-    }, [size.w, size.h, t]);
+        if (!canvasTheme) return;
+        drawScene(ctx, sceneRef.current, w, h, mapPalette(canvasTheme), now, t, () => assetRedrawRef.current());
+    }, [size.w, size.h, t, canvasTheme]);
 
     useEffect(() => {
         let frame = 0;

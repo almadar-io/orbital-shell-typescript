@@ -149,8 +149,10 @@ describe('page access on the interpreter', () => {
     expect(await screen.findByText('Private account')).toBeTruthy();
     expect(onViewerChanged).not.toHaveBeenCalled();
     rerender(view('authenticated', onViewerChanged, 'omar'));
-    await vi.waitFor(() => expect(onViewerChanged).toHaveBeenCalledTimes(2));
-    expect(onViewerChanged.mock.calls).toEqual([['/account'], ['/account']]);
+    await vi.waitFor(() => expect(onViewerChanged).toHaveBeenCalled());
+    await quiet();
+    expect(onViewerChanged).toHaveBeenCalledTimes(1);
+    expect(onViewerChanged.mock.calls).toEqual([['/account']]);
   });
 
   it('a host that hears no viewer change gets the next user on the same page, in a fresh mount', async () => {

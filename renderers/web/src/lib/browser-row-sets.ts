@@ -23,7 +23,8 @@ export function browserRowSets(
   let disposed = false;
   const open = (): Promise<KernelEngine> => {
     opened ??= engine.loadModule().then((kernel) => {
-      const kernelEngine = openLocalKernel({ kernel, schema, persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)) });
+      // A row-set kernel only reads: it keeps no wake timer.
+      const kernelEngine = openLocalKernel({ kernel, schema, persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)), clockMoved: () => undefined });
       if (disposed) kernelEngine.dispose();
       return kernelEngine;
     });

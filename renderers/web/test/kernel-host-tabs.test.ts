@@ -1,7 +1,7 @@
 // `browser/tab-*` on the kernel host: the host hands each raw ask to the browser-tab port and holds no decision
 // (the twin of orbital-core `tests/http_effect.rs` `tab_effects`). A keyed ask is cancellable by `cancel-call`, a
 // host with no tabs answers `unavailable`, and a watch's elements reach the program as the declared input the ask names.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TabHostFailure, type BrowserTabPort, type EventPayload, type ExternalInputRequest, type ServiceHostPorts } from '@almadar/core';
 import type { TabAsk } from '@almadar/core/kernel-wire';
 import { untouchedPersistence } from './helpers/persistence.js';
@@ -32,6 +32,7 @@ function ports(tabs: BrowserTabPort | undefined, calls = new InFlightCalls(), di
         }),
         deliverLive: () => undefined,
         deferCallOutcome: () => undefined,
+        clockMoved: vi.fn(),
         ...(tabs !== undefined ? { tabs } : {}),
     };
 }

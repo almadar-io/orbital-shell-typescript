@@ -123,7 +123,7 @@ const EFFECT_OPERATOR_CATEGORY: Record<EffectOperator, EffectCategory> = {
   'program/resolve-rows': 'system', 'program/self': 'system', 'program/tick': 'system', 'program/inputs': 'system', 'program/dispatch': 'system', 'program/live': 'system', 'program/open': 'system', 'program/lazy': 'system', 'program/close': 'system', 'program/host-ask': 'system', 'persist/read-named': 'system', 'store/sample': 'data', 'host/ask': 'communication',
   'credential-status': 'system', 'credential-forget': 'system', 'random-bytes': 'compute',
   'credential-list': 'system', 'credential-set': 'system', 'credential-remove': 'system', 'credential-test': 'system', 'credential-mode': 'system', 'credential-rotate': 'system', 'credential-connect': 'system',  'mem/submit': 'system',
-  'kernel/submit': 'system', 'ffi/call': 'system',
+  'kernel/submit': 'system', 'proc/submit': 'system', 'sched/submit': 'system', 'clock/submit': 'system', 'ffi/call': 'system',
   'gpu/device-open': 'system', 'gpu/device-close': 'system', 'gpu/buffer-create': 'system', 'gpu/texture-create': 'system', 'gpu/sampler-create': 'system', 'gpu/query-create': 'system', 'gpu/shader-create': 'system', 'gpu/pipeline-create': 'system', 'gpu/bind-group-create': 'system', 'gpu/submit': 'system', 'gpu/release': 'system',
 };
 
@@ -153,7 +153,7 @@ const EFFECT_OPERATOR_ZONE: Record<EffectOperator, EffectZone> = {
   'program/resolve-rows': 'system', 'program/self': 'system', 'program/tick': 'system', 'program/inputs': 'system', 'program/dispatch': 'system', 'program/live': 'system', 'program/open': 'system', 'program/lazy': 'system', 'program/close': 'system', 'program/host-ask': 'system', 'persist/read-named': 'system', 'store/sample': 'store', 'host/ask': 'remote',
   'credential-status': 'system', 'credential-forget': 'system', 'random-bytes': 'system',
   'credential-list': 'system', 'credential-set': 'system', 'credential-remove': 'system', 'credential-test': 'system', 'credential-mode': 'system', 'credential-rotate': 'system', 'credential-connect': 'system',  'mem/submit': 'system',
-  'kernel/submit': 'system', 'ffi/call': 'system',
+  'kernel/submit': 'system', 'proc/submit': 'system', 'sched/submit': 'system', 'clock/submit': 'system', 'ffi/call': 'system',
   'gpu/device-open': 'system', 'gpu/device-close': 'system', 'gpu/buffer-create': 'system', 'gpu/texture-create': 'system', 'gpu/sampler-create': 'system', 'gpu/query-create': 'system', 'gpu/shader-create': 'system', 'gpu/pipeline-create': 'system', 'gpu/bind-group-create': 'system', 'gpu/submit': 'system', 'gpu/release': 'system',
 };
 

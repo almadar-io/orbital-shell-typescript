@@ -547,7 +547,7 @@ describeKernel('kernel engine parity', () => {
       const rendered = outcome.response.clientEffectsByTrait?.[0]?.effect;
       const pattern = rendered?.[0] === 'render-ui' ? rendered[2] : null;
       expect(pattern).not.toBeNull();
-      expect(pattern !== null && pattern.type === 'input-group' ? pattern.placeholder : 'not an input-group').toBeUndefined();
+      expect(pattern !== null && typeof pattern === 'object' && pattern.type === 'input-group' ? pattern.placeholder : 'not an input-group').toBeUndefined();
     });
 
     it('a host\'s state for a client-only trait does not override the client\'s', async () => {

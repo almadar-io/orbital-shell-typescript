@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-22T08:13:34.120Z",
+  "exportedAt": "2026-12-23T02:49:07.368Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -2672,8 +2672,7 @@
                 "label"
               ]
             }
-          },
-          "default": {}
+          }
         },
         "relationsLoading": {
           "types": [
@@ -2684,8 +2683,7 @@
             "types": [
               "boolean"
             ]
-          },
-          "default": {}
+          }
         },
         "relationOptions": {
           "types": [
@@ -2696,8 +2694,7 @@
             "types": [
               "sexpr"
             ]
-          },
-          "default": {}
+          }
         },
         "relationScopes": {
           "types": [
@@ -2771,8 +2768,7 @@
             "types": [
               "sexpr"
             ]
-          },
-          "default": {}
+          }
         },
         "hiddenCalculations": {
           "types": [
@@ -2811,8 +2807,7 @@
               "expression",
               "triggerFields"
             ]
-          },
-          "default": []
+          }
         },
         "violationTriggers": {
           "types": [
@@ -2878,8 +2873,7 @@
               "condition",
               "violation"
             ]
-          },
-          "default": []
+          }
         },
         "evaluationContext": {
           "types": [
@@ -3157,8 +3151,7 @@
               "title",
               "fields"
             ]
-          },
-          "default": []
+          }
         },
         "onFieldChange": {
           "types": [
@@ -3961,8 +3954,7 @@
                 "label"
               ]
             }
-          },
-          "default": {}
+          }
         },
         "relationsLoading": {
           "types": [
@@ -3973,8 +3965,7 @@
             "types": [
               "boolean"
             ]
-          },
-          "default": {}
+          }
         },
         "relationOptions": {
           "types": [
@@ -3985,8 +3976,7 @@
             "types": [
               "sexpr"
             ]
-          },
-          "default": {}
+          }
         },
         "relationScopes": {
           "types": [
@@ -4060,8 +4050,7 @@
             "types": [
               "sexpr"
             ]
-          },
-          "default": {}
+          }
         },
         "hiddenCalculations": {
           "types": [
@@ -4100,8 +4089,7 @@
               "expression",
               "triggerFields"
             ]
-          },
-          "default": []
+          }
         },
         "violationTriggers": {
           "types": [
@@ -4167,8 +4155,7 @@
               "condition",
               "violation"
             ]
-          },
-          "default": []
+          }
         },
         "evaluationContext": {
           "types": [
@@ -4446,8 +4433,7 @@
               "title",
               "fields"
             ]
-          },
-          "default": []
+          }
         },
         "onFieldChange": {
           "types": [

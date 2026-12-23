@@ -897,6 +897,12 @@ export type MemEffect = ['mem/submit', ...SExpr[]];
 export type KernelEffect = ['kernel/submit', ...SExpr[]];
 
 /**
+ * Kernel-owned process, scheduler and clock asks (EXEC-METAL-1): answered by the kernel, never a host.
+ * @example ['clock/submit', [{ cancel: { key: 'nudge' } }], { emit: { success: 'DONE', failure: 'FAILED' } }]
+ */
+export type ProcessEffect = ['proc/submit' | 'sched/submit' | 'clock/submit', ...SExpr[]];
+
+/**
  * A granted C call through the native host (EXEC-METAL-6).
  * @example ['ffi/call', '/usr/lib/libSystem.B.dylib', 'cos', [0.5], { emit: { success: 'COS_DONE', failure: 'FFI_FAILED' } }]
  */
@@ -989,6 +995,7 @@ export type TypedEffect =
     | ProgramEffect
     | MemEffect
     | KernelEffect
+    | ProcessEffect
     | FfiEffect
     | GpuEffect
     | AgentPortEffect
@@ -1051,7 +1058,7 @@ export const EFFECT_OPERATORS = [
   'workspace/write-schema', 'workspace/write-plan', 'workspace/archive-orbital', 'behavior/catalog',
   'behavior/describe', 'behavior/source', 'behavior/resolve', 'behavior/dependencies', 'behavior/packages', 'program/read', 'program/print', 'program/eval', 'program/validate', 'program/prove', 'program/os-grants', 'program/compose', 'program/step',
   'program/inputs', 'program/dispatch', 'program/open', 'program/navigate', 'program/lazy', 'program/close', 'program/host-ask', 'program/live', 'program/self', 'program/tick', 'program/resolve-rows', 'persist/read-named', 'store/sample', 'host/ask',
-  'mem/submit', 'kernel/submit', 'ffi/call',
+  'mem/submit', 'kernel/submit', 'proc/submit', 'sched/submit', 'clock/submit', 'ffi/call',
   'gpu/device-open', 'gpu/device-close', 'gpu/buffer-create', 'gpu/texture-create', 'gpu/sampler-create', 'gpu/query-create', 'gpu/shader-create', 'gpu/pipeline-create', 'gpu/bind-group-create', 'gpu/submit', 'gpu/release',
 ] as const;
 

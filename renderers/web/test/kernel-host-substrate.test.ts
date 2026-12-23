@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { JsonValue } from '@almadar/core';
 import { untouchedPersistence } from './helpers/persistence.js';
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
@@ -22,7 +22,7 @@ it('defers keyed substrate answers, delivers the request the kernel builds and s
     programEffect: () => async () => { await gate; return { ok: true, result: 'value' }; },
     servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
     deliverLive: () => undefined,
-    deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+    clockMoved: vi.fn(), deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
     completionRequest: (completion) => {
       if (completion.kind === 'message') return { orbital: 'Main', request: { event: 'MESSAGE', payload: { key: completion.key, chunk: completion.value } } };
       if (completion.kind !== 'substrate') return null;
@@ -118,7 +118,7 @@ it('frees a deferred os key at its completion at once, and after the parked TLS 
     programEffect: () => async () => ({ ok: true, result: 'value' }),
     servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
     deliverLive: () => undefined,
-    deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+    clockMoved: vi.fn(), deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
     os: {
       answer: () => new Promise((resolve) => { finishAsk = resolve; }),
       defer: (_op, _args, _key, _site, deliver) => { completeOs = deliver; return { ok: null }; },
@@ -153,7 +153,7 @@ const closedStream = async (finish: 'failed' | 'ended') => {
   let unsubscribed = 0;
   const host: KernelHostPorts = {
     ...ports(), inFlightCalls: calls,
-    deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+    clockMoved: vi.fn(), deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
     completionRequest: (completion) => completion.kind === 'substrate' && 'error' in completion.outcome
       ? { orbital: 'Main', request: { event: 'FAILED', payload: { error: completion.outcome.error.message } } }
       : null,
@@ -190,6 +190,7 @@ const ports = (): KernelHostPorts => ({
   servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
   deliverLive: () => undefined,
   deferCallOutcome: () => () => undefined,
+  clockMoved: vi.fn(),
 });
 
 it('refuses a guest session dispatch, the kernel renders the wording', async () => {

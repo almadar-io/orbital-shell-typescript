@@ -341,7 +341,7 @@ export const Tabs: React.FC<TabsProps> = ({
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
               isDisabled && 'opacity-50 cursor-not-allowed',
               variantClasses[variant],
-              marked && 'border-b-2 border-foreground font-semibold',
+              marked && 'border-b-[length:var(--border-width-thick,var(--border-width))] border-foreground font-semibold',
               isActive
                 ? variant === 'pills'
                   ? 'text-primary-foreground'

@@ -58,6 +58,7 @@ function ports(persistence: NativeMemoryPersistenceAdapter): KernelHostPorts {
     servicePorts: () => { throw new Error('unexpected service call'); },
     deliverLive: () => undefined,
     deferCallOutcome: () => undefined,
+    clockMoved: vi.fn(),
   };
 }
 

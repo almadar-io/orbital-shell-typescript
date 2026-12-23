@@ -35,8 +35,8 @@ const program: OrbitalSchema = clientProgram(`app host-runs-program [
 
 orbital Feed {
   entity Seen [persistent: seen, browser] {
-    @create none "A test feed: it signs no one in, so every visitor may record an item."
-    @read none "A test feed: it signs no one in, so every visitor reads every item."
+    @create anyone
+    @read true
     id : string!
     title : string = ""
   }
@@ -212,7 +212,8 @@ orbital Pulse {
 
     ticks {
       pulse every 30ms
-        (persist update Beat { id: "missing", n: 1 })
+        when (= @entity.n 1)
+        (set @entity.n 2)
     }
   }
 

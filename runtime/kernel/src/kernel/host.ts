@@ -293,8 +293,11 @@ export interface KernelHostPorts {
   servicePorts: (caller: { orbital: string; trait: string }, user: UserContext | undefined, message: (payload: EventPayload) => void) => ServiceHostPorts;
   /** Deliver one live message of a running call (`emit.onMessage`) to the requesting tab only, never in-band. */
   deliverLive: (site: { orbital: string; trait: string; event: string; ranAsRef?: string }, payload: EventPayload, originClientId: string | undefined) => void;
-  /** Read per call: the sink a follow-on call's outcome runs through, absent when the host cannot deliver it to the tab. */
-  deferCallOutcome: () => ((call: DeferredCallOutcome) => void) | undefined;
+  /**
+   * Read per call: the sink a deferred outcome runs through, absent when the call stays in its request. A host that runs
+   * outcomes answers every `keyed` ask with one, as the Rust host does (awaited in place it could wait on its own lane).
+   */
+  deferCallOutcome: (keyed: boolean) => ((call: DeferredCallOutcome) => void) | undefined;
   /** The secret store, CSPRNG and credential administration ports the kernel's secret, random and credential asks use. */
   secretPorts?: SecretPorts;
   /** The on-device model and embedder; absent, a `browser/prompt` or `browser/embed` ask fails `unconfigured`. */
@@ -314,8 +317,8 @@ export interface KernelHostPorts {
   completionRequest?: (completion: KernelCompletion) => DeferredCallOutcome | null;
   /** A keyed ask whose outcome takes no declared route ends in the kernel (EXEC-QUEUE-10); absent, the kernel keeps its record. */
   endKeyedAsk?: (site: CallSiteWire, key: string) => void;
-  /** A completion was kept for a later wake (EXEC-AGENT-1): the next wake may be earlier than the host was told. */
-  clockMoved?: () => void;
+  /** The next wake may be earlier than the host was told: it re-arms its one wake timer at `nextWakeInMs`. A host that keeps no wake timer says so here. */
+  clockMoved: () => void;
   /** The host clock in epoch milliseconds, answering the kernel's `clock` ask; absent, the system clock. */
   now?: () => number;
   /** The browser's GPU answerer, installed into the kernel: every `gpu/` ask is then held and answered there. */
@@ -419,7 +422,7 @@ async function callService(
     const result = await ports.callService(service, method, serviceParams(args), context);
     return result;
   };
-  const deferred = site?.followOn === true ? ports.deferCallOutcome() : undefined;
+  const deferred = site?.followOn === true ? ports.deferCallOutcome(key !== undefined) : undefined;
   const complete = ports.completionRequest;
   if (site !== undefined && deferred !== undefined && complete !== undefined) {
     startDeferredCall(deferred, site, key, call, { ports, complete });
@@ -468,7 +471,7 @@ async function substrate(
   scope: KernelAnswerScope,
 ): Promise<IoAnswerWire> {
   const { key, site } = request;
-  const sink = ports.deferCallOutcome();
+  const sink = ports.deferCallOutcome(key !== undefined);
   const complete = ports.completionRequest;
   if (key === undefined || site === undefined || sink === undefined || complete === undefined) return substrateInPlace(ports, request, scope);
   const source = site.emit.onMessage !== undefined ? ports.substrateStream?.(request.op, request.args, scope) : undefined;
@@ -954,8 +957,8 @@ function present(value: JsonValue | undefined): value is JsonValue {
 }
 
 /**
- * The asks the kernel plans for `program/dispatch` and `program/inputs` (EXEC-AGENT-1), delivered raw: an inbound
- * delivery, a declared input, an event request, or the trace. The kernel checks and shapes; the host only delivers.
+ * The asks the kernel plans for `program/dispatch` and `program/inputs` (EXEC-AGENT-1), delivered raw: a
+ * declared input, an event request, or the trace. The kernel checks and shapes; the host only delivers.
  */
 async function deliverAgentAsk(op: 'program/dispatch' | 'program/inputs' | 'program/resolve-rows', args: readonly JsonValue[], host: ServiceHostPorts, ports: Pick<KernelHostPorts, 'parseEventRequest'>, clientId: string | undefined): Promise<Delivered> {
   const [first, second, third] = args;
@@ -976,15 +979,6 @@ async function deliverAgentAsk(op: 'program/dispatch' | 'program/inputs' | 'prog
     if (typeof steps !== 'number') return { ok: false, error: 'program/inputs: the host is asked for { trace } only' };
     if (host.trace === undefined) return { ok: false, error: 'program/inputs: this host keeps no dispatch trace' };
     return { ok: true, result: host.trace(steps) };
-  }
-  if (args.length === 1 && isJsonObject(first)) {
-    const { inbound, body, headers } = first;
-    if (typeof inbound !== 'string' || typeof body !== 'string' || !isJsonObject(headers)) return { ok: false, error: 'program/dispatch: the host is asked for { inbound, body, headers }' };
-    if (host.deliverInbound === undefined) return { ok: false, error: 'program/dispatch: this host does not deliver inbound requests' };
-    const named: Record<string, string> = {};
-    for (const [key, value] of Object.entries(headers)) if (typeof value === 'string') named[key] = value;
-    const answer = await host.deliverInbound(inbound, { headers: named, rawBody: body });
-    return { ok: true, result: { status: answer.status, body: answer.body } };
   }
   if (typeof first !== 'string' || second === undefined || !isJsonObject(second)) return { ok: false, error: 'program/dispatch: the host is asked for a qualified address and a payload record' };
   const payload = second;
@@ -1166,7 +1160,7 @@ async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, 
   if (os === undefined) return UNPROVIDED;
   const { op, key, site, orbital: asking } = request;
   const completions = ports.osCompletions;
-  const sink = ports.deferCallOutcome();
+  const sink = ports.deferCallOutcome(key !== undefined);
   const complete = ports.completionRequest;
   const streaming = key !== undefined && site !== undefined && completions !== undefined && sink !== undefined && complete !== undefined && os.stream !== undefined && completions.streams(op);
   const deferring = !streaming && key !== undefined && site !== undefined && completions !== undefined && sink !== undefined && complete !== undefined && os.defer !== undefined && completions.defers(op);
@@ -1243,7 +1237,7 @@ async function heldGpuAnswer(ports: KernelHostPorts, request: Extract<IoRequestW
     const aborted = lease?.signal.aborted === true;
     lease?.release();
     if (completion === null) return;
-    const sink = ports.deferCallOutcome();
+    const sink = ports.deferCallOutcome(true);
     if (aborted || sink === undefined) {
       if (completion.request.heldPayload !== undefined) held.drop(completion.request.heldPayload);
       return;

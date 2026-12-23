@@ -78,7 +78,7 @@ describe('the port driver', () => {
 
   it('a page the kernel opens on its own reaches the page sink with every later out of its input; control: without one it is unclaimed', () => {
     const script = (message: ClientIn): ClientOut[] => message.kind === 'wake'
-      ? [{ kind: 'page', input: 9, path: '/', params: {}, notFound: false, hostSignIn: false, access: { verdict: 'admitted' }, ancestors: [], history: 'keep', left: [], trail: [] }, { kind: 'done', input: 9, responses: [], rejections: [] }]
+      ? [{ kind: 'page', input: 9, path: '/', params: {}, notFound: false, hostSignIn: false, access: { verdict: 'admitted' }, ancestors: [], history: 'keep', left: [], trail: [], rewritten: false }, { kind: 'done', input: 9, responses: [], rejections: [] }]
       : [];
     const heard: string[] = [];
     const driver = new PortDriver(new ScriptedKernel(script), host(), read, quiet);

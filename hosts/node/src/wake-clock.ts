@@ -10,6 +10,7 @@ import type { InboundWaits, KernelEngine } from '@almadar/shell-runtime';
 
 export class WakeClock {
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private closed = false;
 
   constructor(
     private readonly engine: () => KernelEngine | null,
@@ -21,6 +22,7 @@ export class WakeClock {
   /** Sleep until the next instant the kernel names; asked again after every request, which may arm a deadline, open a relay window or hold a delivery. */
   arm(): void {
     this.stop();
+    if (this.closed) return;
     const engine = this.engine();
     if (engine === null) return;
     const inMs = engine.nextWakeInMs(performance.now());
@@ -33,6 +35,12 @@ export class WakeClock {
     this.timer = null;
   }
 
+  /** The engine is disposed: no timer is set again and nothing more is asked of it. */
+  close(): void {
+    this.closed = true;
+    this.stop();
+  }
+
   private wake(): void {
     this.timer = null;
     const engine = this.engine();
@@ -43,12 +51,12 @@ export class WakeClock {
     this.arm();
     void Promise.all(ran).then(
       (emitted) => {
-        if (this.engine() !== engine) return;
+        if (this.closed || this.engine() !== engine) return;
         this.waits.settle(engine, emitted.flat(), performance.now());
         this.arm();
       },
       (failure) => {
-        if (this.engine() === engine) this.waits.fail(engine, failure instanceof Error ? failure.message : String(failure));
+        if (!this.closed && this.engine() === engine) this.waits.fail(engine, failure instanceof Error ? failure.message : String(failure));
       },
     );
   }

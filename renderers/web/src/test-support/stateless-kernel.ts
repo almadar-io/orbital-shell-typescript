@@ -11,7 +11,7 @@ import { loadTestKernel } from './kernel-engine.js';
 export function statelessKernelTransport(schema: OrbitalSchema): EventTransport {
   let template: Promise<KernelEngine> | undefined;
   return createInProcessTransport(async (orbital, request) => {
-    template ??= loadTestKernel().then((kernel) => openLocalKernel({ kernel, schema, persistence: nativeMemoryPersistence(kernel) }));
+    template ??= loadTestKernel().then((kernel) => openLocalKernel({ kernel, schema, persistence: nativeMemoryPersistence(kernel), clockMoved: () => undefined }));
     const engine = (await template).fork();
     try {
       return await evaluateOnKernel({ engine, orbital }, request, request.locale);

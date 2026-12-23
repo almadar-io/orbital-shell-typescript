@@ -301,6 +301,8 @@ export function useCircuitKernel(
           kernel,
           schema,
           persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)),
+          // A local leg's kernel keeps no wake timer.
+          clockMoved: () => undefined,
           ...(options.callService !== undefined ? { callService: options.callService } : {}),
           ...(options.engine?.os !== undefined ? { os: options.engine.os } : {}),
         }));

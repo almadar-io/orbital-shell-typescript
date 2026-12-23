@@ -102,6 +102,8 @@ export async function openBrowserStoreTransport(options: BrowserStoreTransportOp
       kernel: options.kernel,
       schema: options.schema,
       persistence,
+      // This transport runs legs only and keeps no wake timer.
+      clockMoved: () => undefined,
       ...(options.callService !== undefined ? { callService: options.callService } : {}),
       ...(options.secretPorts !== undefined ? { secretPorts: options.secretPorts } : {}),
       ...(options.os !== undefined ? { os: options.os } : {}),
@@ -175,8 +177,25 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   const memory = nativeMemoryPersistence(options.kernel);
   const persistence = browserStore === null ? memory : localStorePersistence(browserStore.stores, await persistedMemory(options.kernel, browserStore, browserEntities(options.schema.orbitals), browserStore.stores, options.locale), memory);
   const { schema } = options;
-  let transport: EventTransport | undefined;
   const listeners = new Set<InputDispatchListener>();
+
+  // The host's one wake timer, at the instant the kernel names: asked after every request and whenever the kernel says the clock moved. Nothing due, no timer.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
+  function arm(): void {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    if (closed) return;
+    const inMs = kernelEngine.nextWakeInMs(performance.now());
+    if (inMs !== undefined) timer = setTimeout(wake, inMs);
+  }
+  const send: EventTransport['send'] = async (orbital, request) => {
+    try {
+      return await local.send(orbital, request);
+    } finally {
+      arm();
+    }
+  };
 
   // The kernel orders every request (EXEC-CONC-2): this host sends each as it arrives and never holds a turn.
   const servicePorts: KernelHostPorts['servicePorts'] = (caller, user, message) => {
@@ -185,11 +204,9 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       inputs: () => kernelEngine.externalInputs(),
       readableEntities: () => kernelEngine.readableEntities(),
       dispatchInput: (orbital, request) => {
-        const host = transport;
-        if (!host) return Promise.reject(new Error('openBrowserHost: the host is not open yet'));
         const verdict = kernelEngine.admitInput(orbital, request);
         if ('refused' in verdict) return Promise.resolve(verdict.refused);
-        return host.send(orbital, verdict.admitted).then((response) => {
+        return send(orbital, verdict.admitted).then((response) => {
           for (const listener of listeners) listener(orbital, verdict.admitted, response);
           return response;
         });
@@ -203,6 +220,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
     kernel: options.kernel,
     schema,
     persistence,
+    clockMoved: arm,
     callService: options.callService,
     servicePorts,
     deferCallOutcome: () => deferred,
@@ -213,54 +231,36 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
     ...(options.gpu !== undefined ? { gpu: options.gpu } : {}),
   });
   const local = createLocalStoreTransport({ kernelEngine });
-  transport = local;
   // A follow-on call's outcome runs as a dispatch of its own, which the kernel queues behind the lane, and shows in open views.
   deferred = ({ orbital, request }) => {
-    void local.send(orbital, request).then((response) => {
+    void send(orbital, request).then((response) => {
       for (const listener of listeners) listener(orbital, request, response);
     }).catch((error: Error) => {
       queueLog.error('deferred-outcome:failed', { orbital, event: request.event, trait: request.targetTrait, error: error.message });
-    }).finally(() => arm());
+    });
   };
 
   // The kernel's one tick clock decides what is due and builds each `runTick` request; the host evaluates what it hands back.
   const fire = (orbitalName: string, request: EventRequest): void => {
-    void local.send(orbitalName, request).then((response) => {
+    void send(orbitalName, request).then((response) => {
       for (const listener of listeners) listener(orbitalName, request, response);
     }).catch((error: Error) => {
       tickLog.error('tick:failed', { orbital: orbitalName, trait: request.targetTrait, tick: request.tick, error: error.message });
-    }).finally(() => {
-      arm();
     });
   };
-  // The host sleeps until the instant the kernel's clock names, asked again after every request (one may arm a deadline).
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let closed = false;
-  const arm = (): void => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-    if (closed || !kernelEngine.declaresTicks()) return;
-    const inMs = kernelEngine.nextWakeInMs(performance.now());
-    if (inMs !== undefined) timer = setTimeout(wake, inMs);
-  };
-  const wake = (): void => {
+  function wake(): void {
     timer = undefined;
     for (const [orbitalName, requests] of Object.entries(kernelEngine.driveDue(performance.now()).requests)) {
       for (const request of requests) fire(orbitalName, request);
     }
     arm();
-  };
+  }
   arm();
 
   return {
     ...local,
-    send: async (orbital, request) => {
-      try {
-        return await local.send(orbital, request);
-      } finally {
-        arm();
-      }
-    },
+    send,
+    post: (orbital, request) => local.post(orbital, request).finally(() => arm()),
     onInputDispatched(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

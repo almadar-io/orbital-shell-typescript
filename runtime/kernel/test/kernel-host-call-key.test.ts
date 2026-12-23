@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EventPayload, PersistenceAdapter } from '@almadar/core';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
 import { answerRequest, kernelEventRequestParser, type CallOutcomeWire, type DeferredCallOutcome, type KernelCallService, type KernelCompletion, type KernelHostPorts } from '../src/kernel/host.js';
@@ -31,6 +31,7 @@ function hostWith(callService: KernelCallService, made: DeferredCallOutcome | nu
     servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
     deliverLive: () => undefined,
     deferCallOutcome: () => (outcome) => { delivered.push(outcome); },
+    clockMoved: vi.fn(),
     ...(complete ? { completionRequest } : {}),
   };
   return { host, delivered, asked };

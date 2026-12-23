@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { installKernelEvaluator, isJsonObject, type EventRequest, type EventResponse, type JsonObject, type JsonValue, type KernelMemoryStoreExports, type OrbitalSchema } from '@almadar/core';
 import { readLanguageBundle } from '@almadar/core/language-data';
 import { KernelEngine } from '../src/kernel/engine.js';
@@ -142,6 +142,7 @@ class Played {
       servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('no input channel'); }, read: async () => [] }),
       deliverLive: () => undefined,
       deferCallOutcome: () => undefined,
+      clockMoved: vi.fn(),
     };
     const engine = KernelEngine.open(kernel, schema, ports);
     engine.recordSchedule();

@@ -25,6 +25,8 @@ export interface LocalKernelOptions {
   schema: OrbitalSchema;
   /** Every row the kernel reads and writes (`localStorePersistence` over a browser store). */
   persistence: PersistenceAdapter;
+  /** The kernel's next wake may be earlier (`KernelHostPorts.clockMoved`). */
+  clockMoved: KernelHostPorts['clockMoved'];
   /** Answers every `call-service`; absent, the default provider. */
   callService?: EffectHandlers['callService'];
   /** The running app lent to `call-service` providers; absent, a provider reads the rows its viewer may read and dispatches no input. */
@@ -53,6 +55,7 @@ export function openLocalKernel(options: LocalKernelOptions): KernelEngine {
   const callService = options.callService ?? defaultCallService;
   const engine = KernelEngine.open(options.kernel, { ...schema, orbitals: inlineTraitRefs(schema.orbitals) }, {
     persistence,
+    clockMoved: options.clockMoved,
     callService: (service, action, params, context) => callService(service, action, params, context),
     programEffect: () => undefined,
     inFlightCalls: new InFlightCalls(),

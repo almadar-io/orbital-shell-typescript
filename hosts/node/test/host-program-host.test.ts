@@ -42,15 +42,6 @@ const VALID = `orbital Hello {
 }
 `;
 
-// A control whose event nothing handles: an embedder may still handle it, so it validates at 0/0, but as a finished app
-// nothing does. (An atom's own `-> external` emit is an offered output and no finding, see lint-control-unhandled.)
-const OFFERED_CONTROL = VALID.replace(
-  '    initial: idle\n',
-  '    initial: idle\n\n    emits {\n      GO -> internal\n    }\n',
-).replace('{ type: typography, content: "hi" }', '{ type: button, label: "Go", action: GO }')
-  // A finished app declares its not-found page (ORB_PAGE_NOT_FOUND_MISSING), so the control is the only finding.
-  .replace('  page "/" -> Greet\n', '  page "/" -> Greet\n  page "/not-found" -> Greet [notFound]\n');
-
 // A disk host standing in for the runtime's std-workspace host: the program host's own logic (the access
 // check, the written path, the snapshot call) is under test here; the real kernel host is tested in @almadar/runtime.
 function localWorkspaceHost(projectRoot: string): WorkspaceHost {
@@ -105,7 +96,7 @@ describe.skipIf(!hasOrb)('program host (real orb)', () => {
     expect(out.ok).toBe(false);
     if (out.ok) return;
     expect(out.errors?.map((e) => e.code)).toContain('ORB_E_NO_FIELDS');
-  });
+  }, 30000);
 
   it('control: a parse error stays a read failure naming the line', async () => {
     const out = await runProgramEffect('program/read', ['app broken [version: "1.0.0"]\norbital {'], { cwd: project(), orbBin: ORB });
@@ -234,20 +225,13 @@ describe.skipIf(!hasOrb)('program host (real orb)', () => {
     expect(existsSync(join(cwd, 'orbitals'))).toBe(false);
   });
 
-  it('a final eval refuses a control nothing in the app handles, and writes nothing', async () => {
+  it('program/eval and program/validate refuse the retired final option alike', async () => {
     const cwd = project();
-    const program = { ...(await programRead(OFFERED_CONTROL, { cwd, orbBin: ORB })), name: 'Offered' };
-    const out = await runProgramEffect('program/eval', [arg(program), { final: true }], { cwd, orbBin: ORB });
-    expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.errors?.map((e) => e.code)).toContain('ORB_EMIT_CONTROL_UNHANDLED');
+    const program = { name: 'app', orbitals: [] };
+    for (const op of ['program/eval', 'program/validate'] as const) {
+      expect(await runProgramEffect(op, [program, { final: true }], { cwd, orbBin: ORB })).toEqual({ ok: false, error: `${op}: unsupported option "final"` });
+    }
     expect(existsSync(join(cwd, 'orbitals'))).toBe(false);
-  });
-
-  it('control: the same program evaluates when the eval is not final (an importer may wire it)', async () => {
-    const cwd = project();
-    const program = { ...(await programRead(OFFERED_CONTROL, { cwd, orbBin: ORB })), name: 'Offered' };
-    expect((await runProgramEffect('program/eval', [arg(program), { final: false }], { cwd, orbBin: ORB })).ok).toBe(true);
-    expect((await programEval(program, { cwd, orbBin: ORB })).ok).toBe(true);
   });
 
   it('program/validate reports a valid program as valid with no findings, and writes nothing', async () => {
@@ -273,19 +257,6 @@ describe.skipIf(!hasOrb)('program host (real orb)', () => {
     if (!evaluated.ok) expect([...report.errors, ...report.warnings]).toEqual(evaluated.errors);
     expect(existsSync(join(cwd, 'orbitals'))).toBe(false);
   });
-
-  it('program/validate honours final like program/eval, and control: the same program is valid when not final', async () => {
-    const cwd = project();
-    const program = { ...(await programRead(OFFERED_CONTROL, { cwd, orbBin: ORB })), name: 'Offered' };
-    const finalOut = await runProgramEffect('program/validate', [arg(program), { final: true }], { cwd, orbBin: ORB });
-    expect(finalOut.ok).toBe(true);
-    if (finalOut.ok && typeof finalOut.result === 'object' && 'valid' in finalOut.result) {
-      expect(finalOut.result.valid).toBe(false);
-      expect([...finalOut.result.errors, ...finalOut.result.warnings].map((e) => e.code)).toContain('ORB_EMIT_CONTROL_UNHANDLED');
-    }
-    const open = await runProgramEffect('program/validate', [arg(program), { final: false }], { cwd, orbBin: ORB });
-    expect(open).toEqual({ ok: true, result: { valid: true, errors: [], warnings: [] } });
-  }, 20000);
 
   it('control: program/validate refuses a non-program and an unsupported option before orb runs', async () => {
     const cwd = project();
@@ -377,6 +348,14 @@ describe.skipIf(!hasOrb)('program host (real orb)', () => {
     expect(await runProgramEffect('program/os-grants', [arg(GRANT_PROGRAM(true))], { cwd, orbBin: ORB })).toEqual({ ok: true, result: { findings: [] } });
   });
 
+  it('a program with a validate error is refused by the op that runs it and reported by the op that reports on it', async () => {
+    const opts = { cwd: project(), orbBin: ORB };
+    const request = [{ orbital: 'Files', trait: 'Reader', from: 'idle', event: 'INIT', payload: {} }];
+    expect(await runProgramEffect('program/step', [arg(GRANT_PROGRAM(false)), request], opts)).toMatchObject({ ok: false, error: expect.stringContaining('program/step: not a program') });
+    expect(await runProgramEffect('program/os-grants', [arg(GRANT_PROGRAM(false))], opts)).toMatchObject({ ok: true, result: { findings: [{ code: 'missing' }] } });
+    expect(await runProgramEffect('program/step', [arg(GRANT_PROGRAM(true)), request], opts)).toMatchObject({ ok: true });
+  });
+
   it('control: program/os-grants refuses a non-program, a relative path, a non-boolean final and an unsupported option before orb runs', async () => {
     const cwd = project();
     expect((await runProgramEffect('program/os-grants', ['not a program'], { cwd, orbBin: ORB })).ok).toBe(false);
@@ -403,7 +382,8 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
     expect(molecules.every((e) => e.topic === 'ui/core')).toBe(true);
     const accordion = molecules.find((e) => e.behavior === ACCORDION.behavior);
     expect(accordion?.traits).toContainEqual(ACCORDION);
-    expect(Object.keys(accordion?.vectors ?? {})).toContain('description');
+    expect(accordion).toMatchObject({ vectors: {}, model: '' });
+    expect(Object.keys(accordion?.vectors ?? {})).toEqual([]);
   });
 
   it('control: a different folder does not list the molecules', async () => {
@@ -484,11 +464,21 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
     expect(byBehavior).toEqual(byTrait);
   });
 
+  const IDLE = {
+    name: 'Idle',
+    linkedEntity: 'Item',
+    stateMachine: {
+      states: [{ name: 'idle', isInitial: true }],
+      events: [{ key: 'INIT', name: 'Init' }],
+      transitions: [{ from: 'idle', to: 'idle', event: 'INIT' }],
+    },
+  };
+
   it('behavior/dependencies maps each orbital to its imports and places every reached behavior in its layer', async () => {
     const opts = { cwd: project(), orbBin: ORB };
     const program = {
       name: 'App',
-      orbitals: [{ name: 'Shop', entity: { name: 'Item', fields: [{ name: 'id', type: 'string' }] }, uses: [{ as: 'Browse', from: 'almadar-std/std-browse' }], traits: [], pages: [] }],
+      orbitals: [{ name: 'Shop', entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] }, uses: [{ as: 'Browse', from: 'almadar-std/std-browse' }], traits: [IDLE], pages: [] }],
     };
     const out = await runProgramEffect('behavior/dependencies', [program], opts);
     if (!out.ok || typeof out.result !== 'object' || out.result === null || !('behaviors' in out.result)) throw new Error(`expected a graph, got ${JSON.stringify(out)}`);
@@ -499,7 +489,7 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
   }, 30000);
 
   it('control: a program that imports nothing has no dependencies', async () => {
-    const program = { name: 'App', orbitals: [{ name: 'Shop', entity: { name: 'Item', fields: [{ name: 'id', type: 'string' }] }, traits: [], pages: [] }] };
+    const program = { name: 'App', orbitals: [{ name: 'Shop', entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] }, traits: [IDLE], pages: [] }] };
     expect(await runProgramEffect('behavior/dependencies', [program], { cwd: project(), orbBin: ORB })).toEqual({ ok: true, result: { orbitals: { Shop: [] }, behaviors: {} } });
   }, 30000);
 
@@ -523,8 +513,8 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
         name: 'Modes',
         linkedEntity: 'Doc',
         stateMachine: {
-          states: [{ name: 'NORMAL', isInitial: true }, { name: 'INSERT' }, { name: 'VISUAL' }],
-          events: [{ key: 'KEY', name: 'Key' }],
+          states: [{ name: 'NORMAL', isInitial: true }, { name: 'INSERT', isTerminal: true }, { name: 'VISUAL', isTerminal: true }],
+          events: [{ key: 'KEY', name: 'Key', listened: true, payloadSchema: [{ name: 'key', type: 'string', required: true }] }],
           transitions: [
             { from: 'NORMAL', to: 'INSERT', event: 'KEY', guard: ['=', '@payload.key', 'i'], effects: [['set', '@entity.mode', 'insert']] },
             { from: 'NORMAL', to: 'VISUAL', event: 'KEY', guard: ['=', '@payload.key', 'v'] },
@@ -574,11 +564,11 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
         name: 'G',
         linkedEntity: 'Gate',
         stateMachine: {
-          states: [{ name: 'ready', isInitial: true }, { name: 'open' }],
-          events: [{ key: 'OPEN', name: 'Open' }, { key: 'LATE', name: 'Late' }],
+          states: [{ name: 'ready', isInitial: true }, { name: 'open', isTerminal: true }],
+          events: [{ key: 'OPEN', name: 'Open', listened: true }, { key: 'LATE', name: 'Late', listened: true }],
           transitions: [
             { from: 'ready', to: 'open', event: 'OPEN', guard: ['=', '@entity.owner', 'ann'] },
-            { from: 'ready', to: 'open', event: 'LATE', guard: ['>', ['time/diff', '@now', ['time/parse', '1970-01-01T00:00:00Z']], 1000] },
+            { from: 'ready', to: 'open', event: 'LATE', guard: ['>', ['time/diff', '@now', ['default', ['time/parse', '1970-01-01T00:00:00Z'], '@now']], 1000] },
           ],
         },
       }],
@@ -612,8 +602,8 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
         linkedEntity: 'K',
         config: { mode: { type: 'string', default: 'off' } },
         stateMachine: {
-          states: [{ name: 'idle', isInitial: true }, { name: 'on' }],
-          events: [{ key: 'GO', name: 'Go' }],
+          states: [{ name: 'idle', isInitial: true }, { name: 'on', isTerminal: true }],
+          events: [{ key: 'GO', name: 'Go', listened: true }],
           transitions: [{ from: 'idle', to: 'on', event: 'GO', guard: ['=', '@config.mode', 'on'] }],
         },
       }],
@@ -635,7 +625,7 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
       pages: [],
       traits: [{ name: 'T', linkedEntity: 'O', stateMachine: {
         states: [{ name: 'idle', isInitial: true }, { name: 'asking' }],
-        events: [{ key: 'ASK', name: 'Ask' }, { key: 'GOT', name: 'Got' }, { key: 'NOGO', name: 'Nogo' }],
+        events: [{ key: 'ASK', name: 'Ask', listened: true }, { key: 'GOT', name: 'Got' }, { key: 'NOGO', name: 'Nogo' }],
         transitions: [
           { from: 'idle', to: 'asking', event: 'ASK', effects: [['os/getenv', 'HOME', { key: 'home', emit: { success: 'GOT', failure: 'NOGO' } }]] },
           { from: 'asking', to: 'idle', event: 'GOT' },
@@ -655,8 +645,8 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
       entity: { name: 'S', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }, { name: 'done', type: 'boolean', default: false }] },
       pages: [],
       traits: [{ name: 'T', linkedEntity: 'S', stateMachine: {
-        states: [{ name: 'idle', isInitial: true }, { name: 'running' }, { name: 'done' }],
-        events: [{ key: 'RUN', name: 'Run' }, { key: 'SPAWNED', name: 'Spawned' }, { key: 'WAITED', name: 'Waited' }, { key: 'FAILED', name: 'Failed' }],
+        states: [{ name: 'idle', isInitial: true }, { name: 'running' }, { name: 'done', isTerminal: true }],
+        events: [{ key: 'RUN', name: 'Run', listened: true }, { key: 'SPAWNED', name: 'Spawned', payloadSchema: [{ name: 'value', type: 'object', required: true, properties: [{ name: 'pid', type: 'number', required: true }] }] }, { key: 'WAITED', name: 'Waited' }, { key: 'FAILED', name: 'Failed' }],
         transitions: [
           { from: 'idle', to: 'running', event: 'RUN', effects: [['os/spawn', 'sleep', [seconds], { cwd: null, env: null, stdin: 'null', stdout: 'null', stderr: 'null', detached: false }, { key: 'spawn', emit: { success: 'SPAWNED', failure: 'FAILED' } }]] },
           { from: 'running', to: 'running', event: 'SPAWNED', effects: [['os/wait', '@payload.value.pid', { key: 'wait', emit: { success: 'WAITED', failure: 'FAILED' } }]] },
@@ -683,7 +673,7 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
       pages: [],
       traits: [{ name: 'T', linkedEntity: 'V', stateMachine: {
         states: [{ name: 'idle', isInitial: true }],
-        events: [{ key: 'MINE', name: 'Mine' }],
+        events: [{ key: 'MINE', name: 'Mine', listened: true }],
         transitions: [{ from: 'idle', to: 'idle', event: 'MINE', guard: ['=', '@user.id', 'u1'] }] } }] }] };
     const mine = { orbital: 'See', trait: 'T', from: 'idle', event: 'MINE', payload: {} };
     const out = await runProgramEffect('program/step', [arg(SEE), arg([{ ...mine, identity: { id: 'u1' } }, mine])], { cwd: project(), orbBin: ORB });
@@ -696,7 +686,7 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
       pages: [],
       traits: [{ name: 'T', linkedEntity: 'R', stateMachine: {
         states: [{ name: 'idle', isInitial: true }],
-        events: [{ key: 'BUMP', name: 'Bump' }, { key: 'NOPE', name: 'Nope' }],
+        events: [{ key: 'BUMP', name: 'Bump', listened: true }, { key: 'NOPE', name: 'Nope', listened: true }],
         transitions: [
           { from: 'idle', to: 'idle', event: 'BUMP', effects: [['set', '@entity.n', ['+', '@entity.n', 5]]] },
           { from: 'idle', to: 'idle', event: 'NOPE', guard: ['=', 1, 2], effects: [['set', '@entity.n', 99]] },
@@ -719,7 +709,7 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
       entity: { name: 'Key', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
       pages: [],
       traits: [
-        { name: 'ApiKeys', linkedEntity: 'Key', stateMachine: {
+        { name: 'ApiKeys', linkedEntity: 'Key', emits: [{ event: 'ISSUED' }], stateMachine: {
           states: [{ name: 'idle', isInitial: true }],
           events: [{ key: 'ISSUE', name: 'Issue' }],
           transitions: [{ from: 'idle', to: 'idle', event: 'ISSUE', effects: [['emit', 'ISSUED', {}]] }],
@@ -727,7 +717,7 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
         { name: 'ServerBearer', linkedEntity: 'Key',
           listens: [{ event: 'ISSUED', triggers: 'ARM', source: { kind: 'trait', trait: 'ApiKeys' } }],
           stateMachine: {
-            states: [{ name: 'idle', isInitial: true }, { name: 'armed' }],
+            states: [{ name: 'idle', isInitial: true }, { name: 'armed', isTerminal: true }],
             events: [{ key: 'ARM', name: 'Arm' }],
             transitions: [{ from: 'idle', to: 'armed', event: 'ARM' }],
           } },
@@ -814,9 +804,13 @@ describe.skipIf(!hasOrb)('orbital values + program/compose (real orb)', () => {
   version: "1.0.0",
   description: "Imports the shared identity, whose dev persona hooks the app must declare."
 ]
-uses Identity from "almadar-behaviors/std-identity"
+uses Identity from "almadar-std/std-identity"
+uses Fetch from "almadar-std/std-http-fetch"
 
 orbital AccountPage = Identity.orbitals.IdentityOrbital {
+}
+
+orbital Fetcher = Fetch.orbitals.HttpFetchOrbital {
 }
 `;
     const program = await programRead(importer, { cwd, orbBin: ORB });
@@ -825,7 +819,7 @@ orbital AccountPage = Identity.orbitals.IdentityOrbital {
     expect(unanswered(await programValidate(program, { cwd, orbBin: ORB })).length, 'control: the program as written lacks them').toBeGreaterThan(0);
     const schema = await programCompose([program], { appName: 'AccountProbe' }, { cwd, orbBin: ORB });
     expect(schema.inbound).toEqual(expect.arrayContaining(['personas', 'persona-sign-in']));
-    expect(schema.egress).toEqual(expect.arrayContaining(['http://127.0.0.1:9099']));
+    expect(schema.egress).toEqual(expect.arrayContaining(['https://api.example.test']));
     expect(unanswered(await programValidate(schema, { cwd, orbBin: ORB }))).toEqual([]);
   }, 120_000);
 
@@ -853,7 +847,7 @@ describe('runProgramEffect — argument validation (no orb needed)', () => {
     expect(await runProgramEffect('program/eval', [arg(program), { into: '' }], opts)).toEqual({ ok: false, error: 'program/eval: unsupported option "into"' });
     expect(await runProgramEffect('program/eval', [arg(program), { publish: true }], opts)).toEqual({ ok: false, error: 'program/eval: unsupported option "publish"' });
     expect(await runProgramEffect('program/eval', [arg(program), []], opts)).toEqual({ ok: false, error: 'program/eval: options must be an object' });
-    expect(await runProgramEffect('program/eval', [arg(program), { final: 'yes' }], opts)).toEqual({ ok: false, error: 'program/eval: final must be a boolean' });
+    expect(await runProgramEffect('program/eval', [arg(program), { final: 'yes' }], opts)).toEqual({ ok: false, error: 'program/eval: unsupported option "final"' });
   });
 
   it('forwards traits: false as --no-traits and refuses the retired vectors, topics and knobVectors options', async () => {
@@ -869,11 +863,11 @@ describe('runProgramEffect — argument validation (no orb needed)', () => {
     expect(argv().slice(0, 3)).toEqual(['behaviors', 'describe', '--json']);
     expect(argv()).toHaveLength(4);
     await runProgramEffect('behavior/catalog', [{ paths: ['almadar-std/ml'] }], stubbed);
-    expect(argv()).toEqual(['behaviors', 'catalog', '--json', 'almadar-std/ml']);
+    expect(argv()).toEqual(['behaviors', 'catalog', '--json', '--no-vectors', 'almadar-std/ml']);
     await runProgramEffect('behavior/catalog', [{ paths: ['almadar-std/ml'] }, { traits: false }], stubbed);
-    expect(argv()).toEqual(['behaviors', 'catalog', '--json', '--no-traits', 'almadar-std/ml']);
+    expect(argv()).toEqual(['behaviors', 'catalog', '--json', '--no-vectors', '--no-traits', 'almadar-std/ml']);
     await runProgramEffect('behavior/catalog', [{ paths: ['almadar-std/ml'] }, { traits: true }], stubbed);
-    expect(argv()).toEqual(['behaviors', 'catalog', '--json', 'almadar-std/ml']);
+    expect(argv()).toEqual(['behaviors', 'catalog', '--json', '--no-vectors', 'almadar-std/ml']);
 
     expect(await runProgramEffect('behavior/describe', [trait, { knobVectors: true }], stubbed)).toEqual({ ok: false, error: 'behavior/describe: unsupported option "knobVectors"' });
     expect(await runProgramEffect('behavior/catalog', [{ paths: ['almadar-std/ml'] }, { vectors: false }], stubbed)).toEqual({ ok: false, error: 'behavior/catalog: unsupported option "vectors"' });

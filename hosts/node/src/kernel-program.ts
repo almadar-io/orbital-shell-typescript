@@ -205,7 +205,7 @@ export class KernelProgram {
   }
 
   close(): void {
-    this.clock.stop();
+    this.clock.close();
     this.os?.close();
     this.engine.dispose();
   }

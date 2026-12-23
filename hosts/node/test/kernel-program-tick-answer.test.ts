@@ -1,13 +1,33 @@
 // G-ORBITAL-SHELL-TYPESCRIPT-154 (twin of the Rust host's G-STD-249 test, EXEC-INBOUND awaited answer, EXEC-TICK-1): a hook whose answer
 // comes from a `[background]` tick that names its state (`every ... in waiting`) stays open while that tick is pending, and answers 200 once the tick ran.
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { KernelEngine } from '@almadar/shell-runtime';
 import { KernelProgram, resolveProgramFile, type KernelProgramOptions } from '../src/index.js';
 import { OrbitalServerRuntime } from '../src/runtime/OrbitalServerRuntime.js';
 import { describeWithMemoryKernel, memoryKernel, nativeMemory } from './runtime-parity/helpers/native-memory.js';
 
 const program = fileURLToPath(new URL('./fixtures/tick-answer/tick-answer.lolo', import.meta.url));
 const options: KernelProgramOptions = { languageFrom: fileURLToPath(new URL('..', import.meta.url)) };
+
+describe('the Node host after close', () => {
+  it('clockMoved after close arms nothing', async () => {
+    const open = vi.spyOn(KernelEngine, 'open');
+    const nextWake = vi.spyOn(KernelEngine.prototype, 'nextWakeInMs');
+    try {
+      const p = await KernelProgram.open(await resolveProgramFile(program, process.cwd()), options);
+      const ports = open.mock.calls[0]?.[2];
+      if (ports === undefined) throw new Error('KernelProgram opened no engine');
+      p.close();
+      nextWake.mockClear();
+      ports.clockMoved();
+      expect(nextWake).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+      nextWake.mockRestore();
+    }
+  }, 20_000);
+});
 
 describe('the Node host and a hook answered by a background tick', () => {
   it('holds the delivery open until the tick that names its state answers it', async () => {

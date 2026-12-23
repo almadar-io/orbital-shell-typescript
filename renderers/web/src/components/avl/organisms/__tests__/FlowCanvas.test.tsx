@@ -63,6 +63,15 @@ async function renderLinked(ui: React.ReactElement) {
   return utils;
 }
 
+/** Cards reach the DOM after the canvas itself: React Flow takes its nodes in an effect. */
+function findCard(container: HTMLElement, selector = '.react-flow__node'): Promise<Element> {
+  return waitFor(() => {
+    const card = container.querySelector(selector);
+    if (card === null) throw new Error(`no card matches ${selector}`);
+    return card;
+  });
+}
+
 const preselectedNode: PreviewNodeData = {
   orbitalName: 'TaskBoard',
   traitName: 'TaskList',
@@ -165,10 +174,9 @@ describe('FlowCanvas externalInspector=true', () => {
         onSelectedNodeChange={onSelectedNodeChange}
       />,
     );
-    const node = container.querySelector('.react-flow__node');
-    expect(node).toBeTruthy();
+    const node = await findCard(container);
     await act(async () => {
-      fireEvent.click(node as Element);
+      fireEvent.click(node);
     });
     expect(onSelectedNodeChange).toHaveBeenCalledWith(
       expect.objectContaining({ orbitalName: 'TaskBoard', traitName: 'TaskList', transitionEvent: 'LOAD' }),
@@ -276,20 +284,20 @@ describe('FlowCanvas focus (local / world)', () => {
   it('a double-click on a card emits openOrbitalEvent with its orbital', async () => {
     const heard: Array<EventPayload | undefined> = [];
     const { container } = await renderLinked(<><OpenSpy heard={heard} /><FlowCanvas schema={twoOrbitals} openOrbitalEvent="OPEN_STEP" /></>);
-    fireEvent.doubleClick(container.querySelector('.react-flow__node') as Element);
+    fireEvent.doubleClick(await findCard(container));
     expect(heard).toEqual([{ orbital: 'TaskBoard' }]);
   });
 
   it('edge: in world view the double-clicked card names its own orbital', async () => {
     const heard: Array<EventPayload | undefined> = [];
     const { container } = await renderLinked(<><OpenSpy heard={heard} /><FlowCanvas schema={twoOrbitals} initialScope="world" openOrbitalEvent="OPEN_STEP" /></>);
-    fireEvent.doubleClick(container.querySelector('.react-flow__node[data-id="Notes"]') as Element);
+    fireEvent.doubleClick(await findCard(container, '.react-flow__node[data-id="Notes"]'));
     expect(heard).toEqual([{ orbital: 'Notes' }]);
   });
 
   it('a double-click on a card changes nothing', async () => {
     const { container } = await renderLinked(<FlowCanvas schema={twoOrbitals} />);
-    fireEvent.doubleClick(container.querySelector('.react-flow__node') as Element);
+    fireEvent.doubleClick(await findCard(container));
     expect(cardIds(container)).toEqual(['TaskBoard']);
     expect(screen.getByTestId('canvas-state-TaskBoard')).toHaveValue('TaskList:LOAD:idle:loaded');
   });
@@ -297,7 +305,7 @@ describe('FlowCanvas focus (local / world)', () => {
   it('a card opens on its first state; the dropdown also offers the live orbital, and swaps the card', async () => {
     const onFocusChange = vi.fn();
     await renderLinked(<FlowCanvas schema={twoOrbitals} onFocusChange={onFocusChange} />);
-    const picker = screen.getByTestId('canvas-state-TaskBoard') as HTMLSelectElement;
+    const picker = await screen.findByTestId<HTMLSelectElement>('canvas-state-TaskBoard');
     expect(picker.value).toBe('TaskList:LOAD:idle:loaded');
     expect(Array.from(picker.options).map((o) => o.value)).toEqual(['live', 'TaskList:LOAD:idle:loaded']);
     fireEvent.change(picker, { target: { value: 'live' } });
@@ -316,7 +324,7 @@ describe('FlowCanvas focus (local / world)', () => {
       </>,
     );
     resizeTo = 700;
-    fireEvent.click(screen.getByTestId('card-resize'));
+    fireEvent.click(await screen.findByTestId('card-resize'));
     expect(onPositionsChange).toHaveBeenCalledWith(expect.objectContaining({ Notes: { x: 5, y: 6 }, TaskBoard: expect.objectContaining({ width: 700 }) }));
   });
 });

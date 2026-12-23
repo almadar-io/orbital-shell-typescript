@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { answerRequest, consentFromRedirect, HostAskError, parseAudioScheduleCommands, parseConsentRequest, parseSignInRequest, performHostAnswer, performHostAsk, type HostAudioAsk, type KernelHostPorts } from '../src/kernel/host.js';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
 import { installKernelEvaluator, lazyKernelExports, type JsonValue } from '@almadar/core';
@@ -28,6 +28,7 @@ function ports(hostActions?: KernelHostPorts['hostActions']): KernelHostPorts {
     servicePorts: () => { throw new Error('unexpected service call'); },
     deliverLive: () => undefined,
     deferCallOutcome: () => undefined,
+    clockMoved: vi.fn(),
     ...(hostActions !== undefined ? { hostActions } : {}),
   };
 }

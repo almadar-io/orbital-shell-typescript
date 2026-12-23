@@ -75,6 +75,7 @@ module.exports = {
   // Non-theme CSS variable classes (no semantic equivalent in theme config)
   'active:scale-[var(--active-scale)]',
   'border-b-[length:var(--border-width)]',
+  'border-b-[length:var(--border-width-thick,var(--border-width))]',
   'border-[length:var(--border-width)]',
   'border-[length:var(--border-width-thin)]',
   'border-l-[length:var(--border-width)]',

@@ -3,10 +3,10 @@
  * parses it (G-ORBITAL-SHELL-TYPESCRIPT-088, a 37 MB program ran a zod parse out of a 4 GB heap).
  */
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
-import { type OrbitalDefinition, type OrbitalEntity, type OrbitalSchema } from '@almadar/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type OrbitalDefinition, type OrbitalEntity, type OrbitalSchema, type ServiceHostPorts } from '@almadar/core';
+import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { openBrowserHost, openBrowserStore as openStore, openBundledBrowserStore } from '../src/runtime/index.js';
-import type { ServiceHostPorts } from '../src/kernel/host.js';
 import { clientProgram } from '../src/test-support/lolo-program.js';
 import { KERNEL_AVAILABLE, loadTestKernel, TEST_STAMP } from '../src/test-support/kernel-engine.js';
 
@@ -78,7 +78,7 @@ const reading = (): OrbitalSchema => clientProgram(`app host-reads-rows [
 
 orbital Feed {
   entity Seen [persistent: seen_items, browser] {
-    @create none "A test feed: it signs no one in, so every visitor may record an item."
+    @create anyone
     @read (!= @entity.title "hidden")
     id : string!
     title : string = ""
@@ -141,5 +141,117 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost reads rows for a service', (
     await lent.dispatchInput('Feed', { targetTrait: 'Watch', event: 'ITEM_SEEN', payload: { title: 'hidden' } });
     expect(await lent.read('Seen')).toMatchObject([{ title: 'First' }]);
     host.close();
+  }, 20_000);
+});
+
+const ARM_NOW = ['clock/submit', [{ arm: { key: 'alarm', at: 1, trait: 'Target', event: 'RING' } }], { emit: { success: 'ARMED', failure: 'UNARMED' } }];
+
+/** `Asker.GO` starts a kernel-owned flight on `Target.HIT`, whose service answer runs `onAnswer`; `Target.INIT` runs `onInit`; `ticking` declares an hourly tick. */
+const deadlineProgram = (effects: { onInit: unknown[]; onAnswer: unknown[]; ticking: boolean }): OrbitalSchema => JSON.parse(JSON.stringify({
+  name: 'host-deadline',
+  typeContractVersion: 1,
+  osGrants: { clock: [{ target: 'deadline', kinds: ['arm'] }] },
+  orbitals: [{
+    name: 'Desk',
+    entity: { name: 'Note', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+    traits: [
+      { name: 'Asker', linkedEntity: 'Note', stateMachine: { states: [{ name: 'idle', isInitial: true }], transitions: [
+        { from: 'idle', to: 'idle', event: 'GO', effects: [['program/dispatch', 'Desk.Target.HIT', {}, { key: 'k1', emit: { success: 'DONE', failure: 'REFUSED' } }]] },
+        { from: 'idle', to: 'idle', event: 'DONE' },
+        { from: 'idle', to: 'idle', event: 'REFUSED' },
+      ] } },
+      { name: 'Target', linkedEntity: 'Note', stateMachine: {
+        states: [{ name: 'idle', isInitial: true }, { name: 'asking' }, { name: 'done' }],
+        events: [{ key: 'HIT', input: true }],
+        transitions: [
+          { from: 'idle', to: 'idle', event: 'INIT', effects: effects.onInit },
+          { from: 'idle', to: 'asking', event: 'HIT', effects: [['call-service', 'registry', 'handles', {}, { emit: { success: 'OK', failure: 'BAD' } }]] },
+          { from: 'asking', to: 'done', event: 'OK', effects: effects.onAnswer },
+          { from: 'asking', to: 'idle', event: 'BAD' },
+          { from: 'idle', to: 'idle', event: 'RING' },
+          { from: 'done', to: 'done', event: 'RING' },
+        ],
+      }, ...(effects.ticking ? { ticks: [{ name: 'hourly', interval: 3_600_000, effects: [['set', '@entity.id', 'a']] }] } : {}) },
+    ],
+    pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Asker' }, { ref: 'Target' }] }],
+  }],
+}));
+
+describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the instant the kernel names', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  async function hosted(schema: OrbitalSchema) {
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    let asked = false;
+    const host = await openBrowserHost({
+      kernel: await loadTestKernel(),
+      databaseName: dbName(),
+      schema,
+      callService: async () => {
+        asked = true;
+        await answered;
+        return {};
+      },
+    });
+    const fired: string[] = [];
+    host.onInputDispatched((_orbital, request) => { if (request.runTick !== undefined) fired.push(request.runTick.tick); });
+    return { host, fired, answer: () => answer(), asked: () => asked };
+  }
+
+  it('re-arms its wake when the kernel says the clock moved after a wake-driven drain', async () => {
+    const { host, fired, answer, asked } = await hosted(deadlineProgram({ onInit: [], onAnswer: [ARM_NOW], ticking: true }));
+    try {
+      await host.send('Desk', { targetTrait: 'Asker', event: 'GO' });
+      await vi.waitFor(() => expect(asked()).toBe(true));
+      expect(fired).toEqual([]);
+      answer();
+      await vi.waitFor(() => expect(fired).toEqual(['$armed:alarm']), { timeout: 5_000 });
+    } finally {
+      host.close();
+    }
+  }, 20_000);
+
+  it('control: a drain that arms nothing drives only the wake that releases its keyed reply', async () => {
+    const drive = vi.spyOn(KernelEngine.prototype, 'driveDue');
+    const { host, fired, answer, asked } = await hosted(deadlineProgram({ onInit: [], onAnswer: [], ticking: true }));
+    try {
+      await host.send('Desk', { targetTrait: 'Asker', event: 'GO' });
+      await vi.waitFor(() => expect(asked()).toBe(true));
+      // The unphased interval tick names one 0 ms capture wake of its own.
+      await vi.waitFor(() => expect(drive).toHaveBeenCalled());
+      drive.mockClear();
+      answer();
+      await new Promise((resolve) => { setTimeout(resolve, 200); });
+      // The kernel names a 0 ms wake while it holds a released completion; nothing else is due.
+      expect(drive.mock.results.map((made) => made.value)).toMatchObject([{ completions: [{ orbital: 'Desk' }] }]);
+      expect(Object.keys(drive.mock.results[0]?.value.requests ?? {})).toEqual([]);
+      expect(fired).toEqual([]);
+    } finally {
+      host.close();
+    }
+  }, 20_000);
+
+  it('a program with only a sched/after deadline arms its wake', async () => {
+    const { host, fired } = await hosted(deadlineProgram({ onInit: [ARM_NOW], onAnswer: [], ticking: false }));
+    try {
+      await host.send('Desk', { targetTrait: 'Target', event: 'INIT' });
+      await vi.waitFor(() => expect(fired).toEqual(['$armed:alarm']), { timeout: 5_000 });
+    } finally {
+      host.close();
+    }
+  }, 20_000);
+
+  it('control: with nothing due no wake is driven', async () => {
+    const drive = vi.spyOn(KernelEngine.prototype, 'driveDue');
+    const { host, fired } = await hosted(deadlineProgram({ onInit: [], onAnswer: [], ticking: false }));
+    try {
+      await host.send('Desk', { targetTrait: 'Target', event: 'INIT' });
+      await new Promise((resolve) => { setTimeout(resolve, 200); });
+      expect(drive).not.toHaveBeenCalled();
+      expect(fired).toEqual([]);
+    } finally {
+      host.close();
+    }
   }, 20_000);
 });

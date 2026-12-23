@@ -181,7 +181,7 @@ export class KernelEngine {
       ...ports,
       completionRequest: (completion) => {
         const made = decodeCompletionRequest(this.handle.completionRequest(JSON.stringify(completion)));
-        if (made === null) ports.clockMoved?.();
+        if (made === null) ports.clockMoved();
         return made;
       },
       endKeyedAsk: (site, key) => { this.handle.endKeyedAsk(JSON.stringify(site), key); },
@@ -247,7 +247,7 @@ export class KernelEngine {
       const woken = engine.deref();
       if (woken === undefined || woken.generation !== generation) return;
       woken.takeReady();
-      woken.ports.clockMoved?.();
+      woken.ports.clockMoved();
     });
   }
 
@@ -331,7 +331,7 @@ export class KernelEngine {
     return decodePendingBackgroundTicks(this.handle.pendingBackgroundTicks());
   }
 
-  /** Whether the program declares any tick: the host runs its timer only then. */
+  /** Whether the program declares any tick; a host's timer follows `nextWakeInMs`, not this. */
   declaresTicks(): boolean {
     return this.handle.declaresTicks();
   }
@@ -346,7 +346,7 @@ export class KernelEngine {
   wake(nowMs: number): KernelWake {
     const woke = decodeWake(this.handle.wake(nowMs));
     for (const made of woke.completions) {
-      const sink = this.ports.deferCallOutcome();
+      const sink = this.ports.deferCallOutcome(true);
       if (sink === undefined) throw new Error(`wake: no sink runs the released completion of ${made.orbital} ${made.request.event}`);
       sink(made);
     }
@@ -357,7 +357,7 @@ export class KernelEngine {
   driveDue(nowMs: number): KernelDrive {
     const drive = decodeDriveDue(this.handle.driveDue(nowMs));
     for (const made of drive.completions) {
-      const sink = this.ports.deferCallOutcome();
+      const sink = this.ports.deferCallOutcome(true);
       if (sink === undefined) throw new Error(`driveDue: no sink runs the released completion of ${made.orbital} ${made.request.event}`);
       sink(made);
     }
@@ -768,7 +768,7 @@ export class KernelEngine {
       log.error('a kernel-started flight could not be answered', { flight, error: error instanceof Error ? error.message : String(error) });
     }
     this.takeReady();
-    this.ports.clockMoved?.();
+    this.ports.clockMoved();
   }
 
   /** The scope is what the kernel stamped on the ask's call site; the deliveries that need an orbital are unprovided without one. */

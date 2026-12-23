@@ -233,8 +233,9 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
   // The signed-in viewer the kernel mirrors is `@user` for what the page evaluates in the browser (row-action `when`,
   // G-CROSS-999); with none bound an embedding app's own provider stays in effect.
   const viewed = sessionViewer?.signedIn ? <UserProvider user={sessionViewer.user}>{page}</UserProvider> : page;
-  // The app's root provider sets the document's direction; a program inside another app sets its own box's.
-  const directed = sessionI18n === undefined || locales === undefined ? viewed : <Box className="contents" dir={sessionI18n.direction} lang={sessionI18n.locale}>{viewed}</Box>;
+  // The app's root provider sets the document's direction from the address; a program inside another app, or a session
+  // locale the person picked, sets its own box's (G-BEHAVIORS-386).
+  const directed = sessionI18n === undefined || (locales === undefined && sessionLocale === undefined) ? viewed : <Box className="contents" dir={sessionI18n.direction} lang={sessionI18n.locale}>{viewed}</Box>;
   const localized = sessionI18n === undefined ? directed : <I18nProvider value={sessionI18n}>{directed}</I18nProvider>;
   return themeScope === undefined ? localized : <ThemeScopeContext.Provider value={themeScope}>{localized}</ThemeScopeContext.Provider>;
 }
@@ -791,7 +792,7 @@ function OrbPreviewRouted({
     onViewerChanged,
     onPage: announce,
     onExternal: (address) => {
-      window.open(address, isolated && /^https?:/i.test(address) ? '_blank' : '_self', 'noopener');
+      window.open(address, isolated && /^https?:/i.test(address) ? '_blank' : '_self', 'noopener,noreferrer');
     },
     ...(ownsAddress ? { readAddress } : {}),
     ...(onSignIn !== undefined ? { onSignIn } : {}),

@@ -9,7 +9,7 @@ import './helpers/kernel-evaluator.setup.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isJsonObject, type EventRequest, type EventResponse, type JsonObject, type JsonValue } from '@almadar/core';
 import { InFlightCalls, KernelEngine, NativeMemoryPersistenceAdapter, type KernelHostPorts } from '@almadar/shell-runtime';
 import { loadNativeKernelModule } from '../../src/kernel-loader.js';
@@ -79,6 +79,7 @@ class Played {
       servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('no input channel'); }, read: async () => [] }),
       deliverLive: () => undefined,
       deferCallOutcome: () => undefined,
+      clockMoved: vi.fn(),
     };
     const engine = KernelEngine.open(kernel, schema, ports);
     engine.recordSchedule();

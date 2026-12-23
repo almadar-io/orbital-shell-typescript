@@ -154,7 +154,7 @@
     "line-chart": true,
     "loading-state": true,
     "machine-panel": true,
-    "map-scene-canvas": false,
+    "map-scene-canvas": true,
     "map-view": true,
     "markdown-content": true,
     "master-detail-layout": true,

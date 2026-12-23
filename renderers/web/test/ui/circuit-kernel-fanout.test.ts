@@ -110,9 +110,11 @@ describe.each(ENGINES)('useCircuitKernel [%s engine] — cross-trait dispatch th
     const before = result.current.store;
 
     rerender({ page: 'Solo' });
+    await circuitReady(result);
     await waitFor(() => expect(result.current.store).not.toBe(before));
 
-    expect(result.current.store.frames.get('Writer')?.points).toBe('[1,2,3]');
+    // The successor client adopts the new store after the circuit is answered.
+    await waitFor(() => expect(result.current.store.frames.get('Writer')?.points).toBe('[1,2,3]'));
     expect(result.current.store.states.getState('Writer')?.currentState).toBe('idle');
   });
 });

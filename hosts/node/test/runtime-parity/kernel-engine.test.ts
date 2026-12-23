@@ -311,13 +311,16 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     const runtime = await open(relaying());
     for (const tab of ['tab-peer', 'tab-refused', 'tab-guard', 'tab-ran']) await mount(runtime, 'Desk', tab);
     const heard = listen(runtime, 'tab-peer');
+    // A client's frame names no origin: the poster is read off the host's item, as the Rust twin does.
+    const origins: Array<string | undefined> = [];
+    runtime['liveSubscribers'].add((item) => { if (item.event === 'GO') origins.push(item.originClientId); });
     const stamped = { event: 'GO', tick: 'beat' };
     await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Watcher', clientId: 'tab-refused', locale: 'xx' });
     await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Shut', clientId: 'tab-guard' });
     await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Watcher', clientId: 'tab-ran' });
     await vi.waitFor(() => expect(heard.length).toBeGreaterThan(0), { timeout: 5000 });
     expect(heard).toEqual([expect.objectContaining({ event: 'GO' })]);
-    expect(JSON.stringify(heard)).toContain('tab-ran');
+    expect(origins).toEqual(['tab-ran']);
   });
 
   const drainedOnOpen = async (frames: JsonObject[]) => {
@@ -449,16 +452,18 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     await mount(runtime, 'Main', 'tab-1');
     const heard: Array<{ from: number; to: number }> = [];
     const stream = runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId: 'tab-1' }]);
+    const failures: string[] = [];
     stream?.subscribe((frame) => {
       const delta = (frame as { response?: { frames?: FrameDelta } }).response?.frames;
       if (delta !== undefined) heard.push({ from: delta.from, to: delta.to });
-    });
+    }, () => undefined, (error) => { failures.push(error.message); });
     const direct = (from: number, to: number): void => runtime['noteDirectAnswer']({ success: true, emittedEvents: [], frames: delta(from, to) });
     const epoch = { boot: 1, life: 1 };
     const delta = (from: number, to: number): FrameDelta => ({ session: 'tab-1', epoch, from, to, ops: [] });
     const push = (from: number, to: number) => ({
       event: 'DONE',
-      source: {},
+      // The kernel refuses an item whose emitter it cannot resolve: no viewer's read could be judged.
+      source: { orbital: 'Main', trait: 'Draft' },
       originClientId: 'tab-1',
       target: 'origin' as const,
       dispatch: { orbitalName: 'Main', request: { event: 'DONE' }, response: { success: true, frames: delta(from, to) } },
@@ -471,6 +476,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     direct(3, 4);
     runtime['publishLiveItem'](push(4, 5));
     expect(heard.at(-1), 'a push after a direct answer is not held').toEqual({ from: 4, to: 5 });
+    expect(failures).toEqual([]);
   });
 
   it('boots exactly the kernel\'s server mounts: a boot-endpoint trait is mounted and a route trait is not', async () => {
@@ -589,7 +595,8 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
             transitions: [{ from: 'idle', to: 'idle', event: 'INIT' }, { from: 'idle', to: 'idle', event: 'GO' }],
           },
           ticks: [{ name: 'beat', interval: 10, effects: [['emit', 'PULSE', {}]] }],
-          emits: [{ event: 'PULSE' }],
+          // A relayed post goes out as the emission the program declares its target hears.
+          emits: [{ event: 'PULSE' }, { event: 'GO' }],
         }],
       }],
     });
@@ -740,6 +747,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('no input channel'); }, read: async () => [] }),
       deliverLive: () => undefined,
       deferCallOutcome: () => undefined,
+      clockMoved: vi.fn(),
       completionRequest: (completion) => decodeCompletionRequest(new kernel.Server(JSON.stringify(notes())).completionRequest(JSON.stringify(completion))),
       ...over,
     });
