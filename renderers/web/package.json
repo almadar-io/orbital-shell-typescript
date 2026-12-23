@@ -197,7 +197,7 @@
     "autoprefixer": "^10.4.0",
     "axe-core": "4.13.0",
     "babel-plugin-react-compiler": "19.0.0-beta-af1b7da-20250417",
-    "eslint": "10.0.0",
+    "eslint": "10.17.0",
     "eslint-plugin-react-compiler": "19.1.0-rc.2",
     "fake-indexeddb": "6.2.5",
     "jsdom": "^24.0.0",
