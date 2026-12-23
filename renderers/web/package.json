@@ -158,7 +158,7 @@
     "@xyflow/react": "12.10.1",
     "clsx": "^2.1.0",
     "d3-force": "^3.0.0",
-    "elkjs": "0.11.1",
+    "elkjs": "0.12.2",
     "emojilib": "^2.4.0",
     "hastscript": "^9.0.0",
     "leaflet": "1.9.4",
