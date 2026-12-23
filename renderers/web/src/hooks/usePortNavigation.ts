@@ -35,9 +35,16 @@ export interface PortNavigationOptions {
   onUnmatched?: (path: string) => void;
 }
 
+/** The page shown, with the navigation whose mount it paints and the path it was mounted at: an address rewritten in place changes `page` alone. */
+export interface ShownPage {
+  page: PageOut;
+  opened: Opened;
+  mountedPath: string;
+}
+
 export interface PortNavigation {
-  /** The page shown, with the navigation whose mount it paints; null until the first page opens. */
-  shown: { page: PageOut; opened: Opened } | null;
+  /** Null until the first page opens. */
+  shown: ShownPage | null;
   /** Why the last page asked for did not open, as the kernel said it; absent once a page opens. */
   failure: string | undefined;
   /** The open page's trail, root first. */
@@ -54,7 +61,7 @@ export interface PortNavigation {
 
 export function usePortNavigation(options: PortNavigationOptions): PortNavigation {
   const { program, path, credential, viewerId } = options;
-  const [shown, setShown] = useState<{ page: PageOut; opened: Opened } | null>(null);
+  const [shown, setShown] = useState<ShownPage | null>(null);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const [trail, setTrail] = useState<readonly Crumb[]>([]);
   const [client, setClient] = useState<KernelClient | null>(null);
@@ -106,7 +113,12 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
         return;
       }
       shownPath.current = page.path;
-      setShown({ page, opened });
+      if (page.rewritten) {
+        opened.release();
+        setShown((held) => (held === null ? held : { ...held, page }));
+      } else {
+        setShown({ page, opened, mountedPath: page.path });
+      }
       setTrail(page.trail);
       hooks.current.onPage?.(page);
     });

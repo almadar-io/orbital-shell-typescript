@@ -266,6 +266,7 @@ import { useCodeAssist, type CodeAssistProvider } from '../../../../hooks/useCod
 export { type CodeAssistProvider, type CodeAssistRequest, type CodeAssistResult } from '../../../../hooks/useCodeAssist';
 export { applySuggestions, type CodeSuggestion } from '../../../../lib/codeAssist';
 import { identifierAt, type CodeIdentifier } from '../../../../lib/codeIdentifiers';
+import { singleChange } from '../../../../lib/codeAssist';
 import { diagnosticAt, diagnosticRanges, remapRanges, underlineSegments, type CodeDiagnostic, type DiagnosticRange } from '../../../../lib/codeDiagnostics';
 export { type CodeDiagnostic } from '../../../../lib/codeDiagnostics';
 export { applyCompletion, type CodeCompletion, type CodeCompletionProvider, type CodeCompletionResult } from '../../../../hooks/useCodeCompletion';
@@ -372,8 +373,9 @@ function offsetUnderPointer(ta: HTMLTextAreaElement, layer: HTMLElement | null, 
 }
 const DIAGNOSTIC_ERROR_COLOR = '#f14c4c';
 const DIAGNOSTIC_WARNING_COLOR = '#cca700';
-/** 13px × 1.5 — the editable textarea's line box. */
-const EDITOR_LINE_PX = 19.5;
+const EDITOR_FONT_PX = 13;
+const EDITOR_LINE_HEIGHT = 1.5;
+const VIEWER_FONT_PX = 12;
 import { Icon } from '../../../../core';
 import { useEventBus } from '../../../../core';
 import { keyChord, type EditorKeyEvent } from '../../../../hooks/useKeyboardRouter';
@@ -616,6 +618,11 @@ export interface CodeBlockProps extends A11yProps {
    * line number (as text) to severity, read the same way.
    */
   errorLines?: ReadonlyMap<number, ErrorLineSeverity> | Readonly<Record<string, ErrorLineSeverity>>;
+  /**
+   * Text size in px of the code, its line numbers and its diff rows; absent, 13 in the editor and 12 in the read-only view.
+   * @tier presentation
+   */
+  codeSize?: number;
   /** Lines to mark and keep in view (1-based, inclusive): the code of the step a running program just took. */
   highlightLines?: { start: number; end: number };
   // ── Viewer props (absorbed from CodeViewer / DocCodeBlock) ────────────────
@@ -1049,6 +1056,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     editable = false,
     onChange,
     errorLines: errorLinesProp,
+    codeSize,
     highlightLines,
     completions,
     assist: assistProvider,
@@ -1226,15 +1234,23 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     // An empty collection is unset: generated wrappers forward `files: []` / `diff: []` defaults.
     const isViewerMode = !!(title || (files && files.length > 0) || (showLineNumbers && !editable) || diffLines || mode === 'diff' || actions);
     const effectiveCopy = showCopy ?? showCopyButton;
+    const editorFontSize = `${codeSize ?? EDITOR_FONT_PX}px`;
+    const editorLinePx = (codeSize ?? EDITOR_FONT_PX) * EDITOR_LINE_HEIGHT;
+    const viewerFontSize = `${codeSize ?? VIEWER_FONT_PX}px`;
 
     // ── Editable mode (GAP-77): Prism overlay under transparent textarea ──
     // `editableValue` mirrors the textarea contents so the overlay re-renders
-    // on each keystroke. Textarea stays uncontrolled (defaultValue + key) to
+    // on each keystroke. Textarea stays uncontrolled to
     // avoid cursor jumps caused by parent debounce + re-stringify round trips.
     // `lastPropCodeRef` distinguishes "user typed" (overlay updates only) from
-    // "parent gave us a new code prop" (re-mount textarea + reset overlay).
+    // "parent gave us a new code prop" (text replaced, caret carried over the change).
     const [editableValue, setEditableValue] = useState(code);
-    const [editableTextareaKey, setEditableTextareaKey] = useState(0);
+    // Fixed for the textarea's life: a changed defaultValue would reset an untouched textarea and its caret.
+    const [initialCode] = useState(code);
+    const attachTextarea = useCallback((ta: HTMLTextAreaElement | null) => {
+      editableTextareaRef.current = ta;
+      if (ta && ta.value !== lastPropCodeRef.current) ta.value = lastPropCodeRef.current;
+    }, []);
     const lastPropCodeRef = useRef(code);
     const editableTextareaRef = useRef<HTMLTextAreaElement | null>(null);
     // The highlighted text under the textarea: its token spans say what a position is (comment, string, …).
@@ -1266,7 +1282,19 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
       if (code !== lastPropCodeRef.current) {
         lastPropCodeRef.current = code;
         setEditableValue(code);
-        setEditableTextareaKey((k) => k + 1);
+        const ta = editableTextareaRef.current;
+        if (ta) {
+          const change = singleChange(ta.value, code);
+          const carried = (at: number): number => {
+            if (!change || at <= change.from) return at;
+            return at >= change.to ? at + change.text.length - (change.to - change.from) : change.from;
+          };
+          const { selectionStart, selectionEnd, scrollTop } = ta;
+          ta.value = code;
+          ta.setSelectionRange(carried(selectionStart), carried(selectionEnd));
+          ta.scrollTop = scrollTop;
+          setCaretIndex(caretOf(ta));
+        }
       }
     }, [code]);
 
@@ -1336,7 +1364,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     const diagnosticHere = diagnosticAt(diagnosticRangesNow, caretIndex);
     const showGutter = editable && lineNumbers !== false;
     const lineCount = editableValue.split('\n').length;
-    const gutterWidth = showGutter ? String(lineCount).length * 8 + 20 : 0;
+    const gutterWidth = showGutter ? Math.ceil((String(lineCount).length * 8 * (codeSize ?? EDITOR_FONT_PX)) / EDITOR_FONT_PX) + 20 : 0;
     const errorLineSet = useMemo(() => {
       const set = new Set<number>(errorLines ? [...errorLines.keys()] : []);
       for (const r of diagnosticRangesNow) {
@@ -1536,7 +1564,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
               minWidth: '100%',
               color: plainCodeColor,
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, "Cascadia Mono", "Courier New", monospace',
-              fontSize: '13px',
+              fontSize: editorFontSize,
               lineHeight: '1.5',
             }}
           >
@@ -1558,13 +1586,13 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             whiteSpace: 'pre',
             minWidth: '100%',
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, "Cascadia Mono", "Courier New", monospace',
-            fontSize: '13px',
+            fontSize: editorFontSize,
             lineHeight: '1.5',
           }}
           codeTagProps={{
             style: {
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, "Cascadia Mono", "Courier New", monospace',
-              fontSize: '13px',
+              fontSize: editorFontSize,
               lineHeight: '1.5',
             },
           }}
@@ -1572,7 +1600,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
           {overlayText(editableValue)}
         </prism.SyntaxHighlighter>
         ),
-      [editableValue, editableOverCapacity, plainCodeColor, language, activeStyle, errorLines, errorLineProps, languageReady, prism],
+      [editableValue, editableOverCapacity, plainCodeColor, language, activeStyle, errorLines, errorLineProps, languageReady, prism, editorFontSize],
     );
 
     // Keep the highlighted range in the middle of whichever scroller is showing.
@@ -1627,7 +1655,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
           {code}
         </prism.SyntaxHighlighter>
         ),
-      [code, overCapacity, plainCodeColor, language, activeStyle, languageReady, standardLineProps, prism, idleAfterMount],
+      [code, overCapacity, plainCodeColor, language, activeStyle, languageReady, standardLineProps, prism, idleAfterMount, viewerFontSize],
     );
 
     // ── Memoized viewer-mode highlight (non-diff) ──
@@ -1650,7 +1678,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
               wordBreak: wrap ? 'break-all' : 'normal',
               color: viewerPlainCodeColor,
               fontFamily: MONO_FONT_FAMILY,
-              fontSize: '12px',
+              fontSize: viewerFontSize,
               lineHeight: '1.6',
             }}
           />
@@ -1675,18 +1703,18 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             whiteSpace: wrap ? 'pre-wrap' : 'pre',
             wordBreak: wrap ? 'break-all' : 'normal',
             fontFamily: MONO_FONT_FAMILY,
-            fontSize: '12px',
+            fontSize: viewerFontSize,
             lineHeight: '1.6',
             direction: codeDir,
             textAlign: 'start',
             overflow: 'visible',
           }}
-          codeTagProps={{ style: { fontFamily: MONO_FONT_FAMILY, fontSize: '12px', lineHeight: '1.6', direction: codeDir, textAlign: 'start' } }}
+          codeTagProps={{ style: { fontFamily: MONO_FONT_FAMILY, fontSize: viewerFontSize, lineHeight: '1.6', direction: codeDir, textAlign: 'start' } }}
         >
           {activeCode}
         </prism.SyntaxHighlighter>
         ),
-      [activeCode, viewerOverCapacity, viewerPlainCodeColor, activeLanguage, viewerStyle, wrap, showLineNumbers, viewerLineProps, languageReady, codeDir, prism, idleAfterMount],
+      [activeCode, viewerOverCapacity, viewerPlainCodeColor, activeLanguage, viewerStyle, wrap, showLineNumbers, viewerLineProps, languageReady, codeDir, prism, idleAfterMount, viewerFontSize],
     );
 
     // ── Memoized diff-mode row highlighting ──
@@ -1722,6 +1750,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             <Typography
               variant="caption"
               className={cn('font-mono flex-1 min-w-0', style.text, wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre')}
+              style={codeSize === undefined ? undefined : { fontSize: viewerFontSize, lineHeight: EDITOR_LINE_HEIGHT }}
             >
               <Box as="span" className="select-none opacity-50 mr-2">{style.prefix}</Box>
               {diffOverCapacity || prism === undefined ? (
@@ -1758,7 +1787,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
           </HStack>
         );
       });
-    }, [diffLines, showLineNumbers, wrap, diffOverCapacity, activeLanguage, viewerStyle, languageReady, prism]);
+    }, [diffLines, showLineNumbers, wrap, diffOverCapacity, activeLanguage, viewerStyle, languageReady, prism, codeSize, viewerFontSize]);
 
     // ── DOM-level fold UI (no re-tokenization, just style + element injection) ──
     useLayoutEffect(() => {
@@ -2121,11 +2150,11 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                       key={i}
                       data-error={isError ? 'true' : undefined}
                       style={{
-                        height: EDITOR_LINE_PX,
+                        height: editorLinePx,
                         paddingRight: 8,
                         textAlign: 'right',
                         fontFamily: MONO_EDITOR_FONT,
-                        fontSize: '13px',
+                        fontSize: editorFontSize,
                         lineHeight: '1.5',
                         color: isError ? DIAGNOSTIC_ERROR_COLOR : GUTTER_COLOR,
                       }}
@@ -2167,7 +2196,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                     whiteSpace: 'pre',
                     color: 'transparent',
                     fontFamily: MONO_EDITOR_FONT,
-                    fontSize: '13px',
+                    fontSize: editorFontSize,
                     lineHeight: '1.5',
                   }}
                 >
@@ -2195,7 +2224,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                     whiteSpace: 'pre',
                     color: 'transparent',
                     fontFamily: MONO_EDITOR_FONT,
-                    fontSize: '13px',
+                    fontSize: editorFontSize,
                     lineHeight: '1.5',
                   }}
                 >
@@ -2237,7 +2266,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                     whiteSpace: 'pre',
                     color: 'transparent',
                     fontFamily: MONO_EDITOR_FONT,
-                    fontSize: '13px',
+                    fontSize: editorFontSize,
                     lineHeight: '1.5',
                   }}
                 >
@@ -2256,7 +2285,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                   data-testid="code-assist-ghost-rest"
                   style={{
                     position: 'absolute',
-                    top: anchor.top + EDITOR_LINE_PX,
+                    top: anchor.top + editorLinePx,
                     left: 0,
                     minWidth: '100%',
                     padding: '0 1rem',
@@ -2268,7 +2297,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                     borderTop: '1px dashed #3c3c3c',
                     borderBottom: '1px dashed #3c3c3c',
                     fontFamily: MONO_EDITOR_FONT,
-                    fontSize: '13px',
+                    fontSize: editorFontSize,
                     lineHeight: '1.5',
                   }}
                 >
@@ -2320,9 +2349,8 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
               )}
             </div>
             <Textarea
-              key={editableTextareaKey}
-              ref={editableTextareaRef}
-              defaultValue={code}
+              ref={attachTextarea}
+              defaultValue={initialCode}
               onChange={(e) => {
                 const next = e.target.value;
                 recordKeystroke(editableValue, prevCaretRef.current, next);
@@ -2390,7 +2418,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                 caretColor: caretMode === 'block' ? 'transparent' : '#e6e6e6',
                 WebkitTextFillColor: 'transparent',
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, "Cascadia Mono", "Courier New", monospace',
-                fontSize: '13px',
+                fontSize: editorFontSize,
                 lineHeight: '1.5',
                 whiteSpace: 'pre',
                 overflowWrap: 'normal',
@@ -2408,7 +2436,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
                   left: gutterWidth + Math.max(0, anchor.left - anchor.scrollLeft),
                   ...(anchor.top - anchor.scrollTop > anchor.height / 2
                     ? { bottom: anchor.height - (anchor.top - anchor.scrollTop) }
-                    : { top: anchor.top - anchor.scrollTop + EDITOR_LINE_PX }),
+                    : { top: anchor.top - anchor.scrollTop + editorLinePx }),
                   maxHeight: '12rem',
                   minWidth: '12rem',
                   overflowY: 'auto',

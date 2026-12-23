@@ -40,6 +40,7 @@ import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
 import { UserProvider } from '../providers/UserContext';
 import { EntityBindingContext } from '../providers/EntityBindingContext';
 import { AwaitingSkeletonContext } from '../providers/AwaitingSkeletonContext';
+import { PageMountContext } from '../providers/PageMountContext';
 import { ServerBridgeProvider, useServerBridge, type ServerBridgeTransport, type AccessTokenProvider } from '../providers/ServerBridge';
 import { OrbitalThemeProvider } from '../providers/OrbitalThemeProvider';
 import { ThemeScopeContext, registryKeyMode, useTheme, useThemeScope } from '../core';
@@ -170,7 +171,7 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     return () => clearTimeout(timer);
   }, [hasBridge, bridge.connected, onLocalFallback, localFallbackTimeoutMs]);
 
-  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, linked } = useTraitStateMachine(uiSlots, {
+  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, linked, pageMount } = useTraitStateMachine(uiSlots, {
     orbitals,
     ...(programName !== undefined ? { programName } : {}),
     ...(pageName !== undefined ? { page: pageName } : {}),
@@ -226,7 +227,9 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
   const page = (
     <EntityBindingContext.Provider value={entityBindingSource}>
       <AwaitingSkeletonContext.Provider value={awaitingSkeletonSource}>
-        <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait} schema={linked}>{children}</EntitySchemaProvider>
+        <PageMountContext.Provider value={pageMount}>
+          <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait} schema={linked}>{children}</EntitySchemaProvider>
+        </PageMountContext.Provider>
       </AwaitingSkeletonContext.Provider>
     </EntityBindingContext.Provider>
   );
@@ -876,7 +879,7 @@ function OrbPreviewRouted({
       getAccessToken={getAccessToken}
       pageName={currentPage}
       {...(shown?.page.locale !== undefined ? { pageLocale: shown.page.locale } : {})}
-      routePath={concreteCurrentPath}
+      routePath={shown?.mountedPath ?? concreteCurrentPath}
       {...(routeParams !== undefined ? { routeParams } : {})}
       {...(shown !== null ? { opened: shown.opened } : {})}
       onClient={onClient}

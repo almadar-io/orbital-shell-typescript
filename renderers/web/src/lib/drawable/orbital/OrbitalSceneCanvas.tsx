@@ -17,6 +17,7 @@ import { useEventBus, cn, useTranslate } from '../../../core';
 import { usePrefersReducedMotion } from '../../../core/hooks/usePrefersReducedMotion';
 import { useCanvasTheme } from '../../../hooks/useCanvasTheme';
 import { useKernelEngine } from '../../../providers/KernelEngineContext';
+import { usePageMount } from '../../../providers/PageMountContext';
 import { createViewGuard, type ViewGuard } from './viewGuard';
 import { keyMapCode, resolveKeyMapEvent } from '../../keyMapEvent';
 import { perfCanvasFrame, perfEnabled, perfGauge, perfTime, type CanvasFrameSeen } from '../../../runtime/ui/perf';
@@ -384,7 +385,12 @@ export const HOLD_MS = 500;
 /** How far a held touch may drift and still count as held, in CSS pixels. */
 export const HOLD_SLOP_PX = 8;
 
-export function OrbitalSceneCanvas<P extends PatternType>({ pattern, config, kept, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, maxPixelRatio, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
+/** One canvas per mount of the page: a new mount's program has heard none of what the canvas reported before. */
+export function OrbitalSceneCanvas<P extends PatternType>(props: OrbitalSceneCanvasProps<P>): React.ReactElement {
+    return <MountedSceneCanvas key={usePageMount()} {...props} />;
+}
+
+function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, className, width, height, fillContainer, minHeight, callbacks, keyMap, keyUpMap, maxPixelRatio, ready: sceneReady }: OrbitalSceneCanvasProps<P>): React.ReactElement {
     const readyRef = useRef(sceneReady === true);
     readyRef.current = sceneReady === true;
     const [drawnReady, setDrawnReady] = useState(false);

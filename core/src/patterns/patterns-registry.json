@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-23T02:49:07.368Z",
+  "exportedAt": "2026-12-23T17:05:02.972Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -42003,6 +42003,13 @@
               "warning"
             ]
           }
+        },
+        "codeSize": {
+          "types": [
+            "number"
+          ],
+          "description": "Text size in px of the code, its line numbers and its diff rows; absent, 13 in the editor and 12 in the read-only view.",
+          "tier": "presentation"
         },
         "highlightLines": {
           "types": [

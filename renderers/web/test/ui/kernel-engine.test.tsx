@@ -444,7 +444,7 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
       const nav = usePortNavigation({ program: orbs, path: '/', credential: 'absent', onViewerChanged: () => undefined, readAddress: () => address });
       const machine = useTraitStateMachine(stubSlots(), {
         stamp: TEST_STAMP, orbitals: orbs, onClient: nav.onClient,
-        ...(nav.shown !== null ? { page: nav.shown.page.page, routePath: nav.shown.page.path, initPayload: nav.shown.page.params, opened: nav.shown.opened } : { routePath: '/' }),
+        ...(nav.shown !== null ? { page: nav.shown.page.page, routePath: nav.shown.mountedPath, initPayload: nav.shown.page.params, opened: nav.shown.opened } : { routePath: '/' }),
       });
       return { nav, machine };
     }, { wrapper });

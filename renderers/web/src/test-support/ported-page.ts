@@ -36,7 +36,7 @@ export function usePortedTraitStateMachine(
     onClient: nav.onClient,
     onMountSettled,
     ...(shown !== null
-      ? { page: shown.page.page, routePath: shown.page.path, initPayload: shown.page.params, opened: shown.opened }
+      ? { page: shown.page.page, routePath: shown.mountedPath, initPayload: shown.page.params, opened: shown.opened }
       : props.path !== undefined ? { routePath: props.path } : {}),
   });
   return { ...machine, mounts };

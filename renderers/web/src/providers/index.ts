@@ -86,6 +86,7 @@ export type { EntityBindingSource } from './EntityBindingContext';
 export { KernelEngineContext, KernelEngineProvider, KernelLoaderMissingError, kernelEngine, useKernelEngine } from './KernelEngineContext';
 export type { KernelEngineHost, KernelEngineValue, KernelEngineProviderProps } from './KernelEngineContext';
 export type { KernelLoader, KernelModule, KernelInstance } from '../lib/kernel-wire';
+export { PageMountContext, usePageMount } from './PageMountContext';
 export { AwaitingSkeletonContext, useAwaitingSkeleton } from './AwaitingSkeletonContext';
 export type { AwaitingSkeletonSource } from './AwaitingSkeletonContext';
 

@@ -20,7 +20,7 @@
  *
  * @packageDocumentation
  */
-import { useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { TransitionTapContext } from './circuit/transitionTap';
 import type {
   EmittedEvent,
@@ -86,6 +86,8 @@ export interface TraitStateMachineResult {
   sessionViewer: SessionViewer | undefined;
   /** The program as the kernel linked it; null until the kernel is open. */
   linked: OrbitalSchema | null;
+  /** Counts the mounts whose traits started over: a navigation the kernel answers with no seeds continues the same one. */
+  pageMount: number;
 }
 
 export interface UseTraitStateMachineOptions {
@@ -364,11 +366,17 @@ export function useTraitStateMachine(
   // mount site can name it on the card the same way as a thrown mount error.
   const onMountSettledRef = useRef(options.onMountSettled);
   onMountSettledRef.current = options.onMountSettled;
+  const [pageMount, setPageMount] = useState(0);
   const mountAndSettle = useCallback(async (opened: Opened, seeds: readonly MountSeed[], payload: EventPayload): Promise<TransitionRejection | undefined> => {
     let outcome: MountOutcome;
+    let counted = false;
     try {
       outcome = await kernelClient.mountOpened(opened, {
         onLocal: (_trait, local) => {
+          if (!counted) {
+            counted = true;
+            setPageMount((n) => n + 1);
+          }
           slotFlush.applyClientEffects(local.clientEffectsByTrait, options.navigate, options.navigateBack);
         },
         onServer: (effects) => {
@@ -507,5 +515,5 @@ export function useTraitStateMachine(
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
   const sessionViewer = useSyncExternalStore(store.subscribe, () => kernelClient.sessionViewer(), () => undefined);
 
-  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, linked };
+  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, linked, pageMount };
 }
