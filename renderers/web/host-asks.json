@@ -40,6 +40,12 @@
     "program/host-ask": true
   },
   "contracts": {
+    "CameraClose": true,
+    "CameraCut": true,
+    "CameraFrame": true,
+    "CameraOpen": true,
+    "CameraRoll": true,
+    "CameraTake": true,
     "ClipboardWrite": true,
     "GpuAdapterInfo": false,
     "OpenExternalUrl": true

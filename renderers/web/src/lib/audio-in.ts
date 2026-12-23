@@ -1,5 +1,7 @@
 import { HostAskError } from '@almadar/shell-runtime/kernel/host';
 
+import { mediaRefusal, namedInput, toBase64 } from './media-input';
+
 /** What `os/audio-in` asks the microphone for. */
 export interface AudioInRequest {
   sampleRate: number;
@@ -24,12 +26,6 @@ const WORKLET = `class OrbitalPcmTap extends AudioWorkletProcessor {
 }
 registerProcessor('orbital-pcm-tap', OrbitalPcmTap);`;
 
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
-
 /** Interleaves the channels and writes each sample as a 16-bit signed little-endian integer. */
 function pcm16(blocks: readonly Float32Array[][], channels: number): Uint8Array {
   const frames = blocks.reduce((n, block) => n + (block[0]?.length ?? 0), 0);
@@ -48,19 +44,6 @@ function pcm16(blocks: readonly Float32Array[][], channels: number): Uint8Array 
   return new Uint8Array(out.buffer);
 }
 
-/** The id of the input named `device`; a browser may add the USB ids or the transport in brackets after the name. */
-async function namedInput(device: string): Promise<string> {
-  let inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
-  if (inputs.some((d) => d.label === '')) {
-    // Names stay hidden until the person allows a microphone: ask once, close it at once, then read them.
-    (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((track) => track.stop());
-    inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
-  }
-  const found = inputs.find((d) => d.label === device || d.label.startsWith(`${device} (`));
-  if (found === undefined) throw new HostAskError('not-found', `${device} is not connected`);
-  return found.deviceId;
-}
-
 /** `os/audio-in` on the web: opens the microphone and hands each ~100 ms of PCM to `onFrame` as base64; `onEnded` runs when an open microphone goes away. */
 export async function openAudioIn(request: AudioInRequest, onFrame: (data: string) => void, onEnded: () => void): Promise<AudioInStream> {
   if (typeof navigator === 'undefined' || navigator.mediaDevices?.getUserMedia === undefined || typeof AudioContext === 'undefined') {
@@ -68,12 +51,10 @@ export async function openAudioIn(request: AudioInRequest, onFrame: (data: strin
   }
   let media: MediaStream;
   try {
-    const deviceId = request.device === undefined ? {} : { deviceId: { exact: await namedInput(request.device) } };
+    const deviceId = request.device === undefined ? {} : { deviceId: { exact: await namedInput('audioinput', request.device) } };
     media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: request.channels, sampleRate: request.sampleRate, ...deviceId } });
   } catch (error) {
-    if (error instanceof HostAskError) throw error;
-    const name = error instanceof DOMException ? error.name : '';
-    throw new HostAskError(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'unavailable', error instanceof Error ? error.message : 'the microphone could not be opened');
+    throw mediaRefusal(error instanceof Error ? error : String(error), 'the microphone could not be opened');
   }
   const context = new AudioContext({ sampleRate: request.sampleRate });
   const moduleUrl = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));

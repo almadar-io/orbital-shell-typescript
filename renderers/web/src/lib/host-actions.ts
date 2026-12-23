@@ -6,6 +6,7 @@ import { readAudioClock, scheduleAudio } from '../providers/audio-scheduler';
 import { browserConsentEnv, consentByPopup } from './consent-popup';
 import { pickFiles } from './file-picker';
 import { captureCamera, scanCamera } from './camera';
+import { cameraContracts } from './camera-recorder';
 import { currentPosition, readClipboard, sendBeacon, writeClipboard } from './device-asks';
 import { openAudioIn } from './audio-in';
 import { answerAudioAsk } from './audio-out';
@@ -98,6 +99,7 @@ const webContracts: NonNullable<KernelHostActions['contracts']> = {
     if (opened) opened.opener = null;
     return { opened: opened !== null };
   },
+  ...cameraContracts,
 };
 
 export const webHostActions: KernelHostActions = {
