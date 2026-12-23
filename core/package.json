@@ -150,7 +150,7 @@
     "tsx": "^4.22.4",
     "turbo": "^2.8.17",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",
