@@ -2,7 +2,8 @@
  * Blobs (EXEC-DIST-16b): a browser-bound server answer carries each SExpr-typed emit payload value as
  * `{ "$blob": n }`, its bytes after the JSON head in a length-framed body (`u32` LE length, then the part). The host
  * keeps the bytes and hands the kernel only the marker, renamed to an id of this table; the kernel releases an id once
- * it lets go of the value (`Kernel.blobsReleased()`), and whoever reads the value (a split guest's view) asks for its bytes.
+ * it lets go of the value (`Kernel.blobsReleased()`). A marker a kernel answer names carries its bytes (`BLOB_BYTES`), so
+ * a view reads what it was painted with however long it takes to draw it.
  *
  * @packageDocumentation
  */
@@ -11,10 +12,14 @@ import type { JsonValue } from '@almadar/core';
 
 export const BLOB_MARKER = '$blob';
 
+/** Keys the bytes on a marker a kernel answer names: a symbol key, so they are never written as JSON. */
+export const BLOB_BYTES: unique symbol = Symbol('almadar.blob-bytes');
+
 export const FRAMED_MEDIA_TYPE = 'application/vnd.almadar.framed';
 
 export interface BlobMarker {
   readonly [BLOB_MARKER]: number;
+  readonly [BLOB_BYTES]?: Uint8Array;
 }
 
 export function isBlobMarker(value: JsonValue | undefined | object): value is BlobMarker {
@@ -83,6 +88,11 @@ export class BlobTable {
     return bytes;
   }
 
+  /** `marker` with the bytes of the blob it names, for whoever is handed it. */
+  held(marker: BlobMarker): BlobMarker {
+    return Object.assign(marker, { [BLOB_BYTES]: this.bytes(marker[BLOB_MARKER]) });
+  }
+
   /**
    * Blob `id` read as JSON. A part the server wrote once as `{ "$def": n, "value": … }` and then as `{ "$def": n }`
    * (G-CROSS-637) is read as one object every place names it, so the value equals the plain text.
@@ -98,7 +108,14 @@ export class BlobTable {
   }
 }
 
-/** The page's one table: the transport hands blobs into it, the kernel client releases them, a guest view reads them. */
+/** The value of a marker a kernel answer named, from the bytes it carries. */
+export function readBlob<T = JsonValue>(marker: BlobMarker): T {
+  const bytes = marker[BLOB_BYTES];
+  if (bytes === undefined) throw new Error(`kernel wire: blob ${marker[BLOB_MARKER]} was read from a marker no kernel answer handed out`);
+  return readDefsJson<T>(new TextDecoder().decode(bytes));
+}
+
+/** The page's one table: the transport hands blobs into it, the kernel client binds them to the markers it hands out and releases them. */
 export const blobs = new BlobTable();
 
 const handedWith = new WeakMap<object, number[]>();

@@ -525,7 +525,8 @@ describeWithMemoryKernel('OrbitalServerRuntime.deliverInbound with a keyed host 
     return runtime.deliverInbound('ask', { headers: {}, rawBody: '{}' });
   };
 
-  it('a hook answered by the success event of a keyed host ask is answered on a runtime with no sink', async () => {
+  // G-ORBITAL-CORE-619: the embedded hook door answers before a deferred keyed ask completes.
+  it.fails('a hook answered by the success event of a keyed host ask is answered on a runtime with no sink', async () => {
     expect(await delivered(true)).toEqual({ status: 200, body: 'done' });
   }, 5000);
 

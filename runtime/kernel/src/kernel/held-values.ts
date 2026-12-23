@@ -7,6 +7,7 @@
  */
 
 import type { JsonValue } from '@almadar/core';
+import { BLOB_MARKER, isBlobMarker, type BlobTable } from './blobs.js';
 
 type JsonObject = { [key: string]: JsonValue };
 
@@ -44,17 +45,17 @@ function freezeDeep(value: JsonValue): void {
 export class HeldValues {
   private readonly values = new Map<number, JsonValue>();
 
-  constructor(private readonly kernel?: KeptKernel) {}
+  constructor(private readonly kernel?: KeptKernel, private readonly blobs?: BlobTable) {}
 
   /** How many values this host holds for its kernel. */
   get size(): number {
     return this.values.size;
   }
 
-  /** One kernel answer: its JSON with every held leaf replaced by the value it names. */
+  /** One kernel answer: its JSON with every held leaf replaced by the value it names, and every blob marker carrying its bytes. */
   read<T>(text: string): T {
     const parsed = JSON.parse(text);
-    if (text.includes(`"${HELD_MARKER}"`) || text.includes(`"${KEPT_MARKER}"`)) this.resolveWithin(parsed);
+    if (text.includes(`"${HELD_MARKER}"`) || text.includes(`"${KEPT_MARKER}"`) || text.includes(`"${BLOB_MARKER}"`)) this.resolveWithin(parsed);
     return parsed;
   }
 
@@ -81,6 +82,11 @@ export class HeldValues {
       if (this.kernel === undefined) throw new Error('kernel wire: kept drawables read by a table with no kernel');
       return Object.assign(node, { [KEPT_KERNEL]: this.kernel });
     }
+    if (isBlobMarker(node)) {
+      if (this.blobs === undefined) throw new Error('kernel wire: a blob read by a table with no blobs');
+      this.blobs.held(node);
+      return node;
+    }
     const id = node[HELD_MARKER];
     if (typeof id !== 'number') {
       this.resolveWithin(node);
@@ -88,7 +94,7 @@ export class HeldValues {
     }
     const sent = node.value;
     if (sent !== undefined) {
-      this.resolveWithin(sent);
+      this.resolved(sent);
       freezeDeep(sent);
       this.values.set(id, sent);
       return sent;

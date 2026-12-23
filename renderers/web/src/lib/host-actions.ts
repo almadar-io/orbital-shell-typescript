@@ -187,8 +187,14 @@ function streamAudioIn(args: readonly JsonValue[], completion: HostAskCompletion
   const sampleRate = options !== undefined && options !== null && isJsonObject(options) ? options['sampleRate'] : undefined;
   const channels = options !== undefined && options !== null && isJsonObject(options) ? options['channels'] : undefined;
   if (typeof sampleRate !== 'number' || typeof channels !== 'number') return answer({ error: 'os/audio-in needs numeric sampleRate and channels', kind: 'invalid' });
-  openAudioIn({ sampleRate, channels }, (data) => {
+  const device = options !== undefined && options !== null && isJsonObject(options) ? options['device'] : undefined;
+  if (device !== undefined && typeof device !== 'string') return answer({ error: 'os/audio-in: device is the name of a microphone', kind: 'invalid' });
+  openAudioIn({ sampleRate, channels, ...(device === undefined ? {} : { device }) }, (data) => {
     void dispatch(trait, onMessage, { data, key, ...entity }).catch((error: Error) => log.error('audio-in frame failed', { trait, key, error: error.message }));
+  }, () => {
+    audioStreams.get(key)?.();
+    audioStreams.delete(key);
+    answer({ error: `${device ?? 'the microphone'} was disconnected`, kind: 'unavailable' });
   }).then(
     (stream) => {
       audioStreams.set(key, stream.stop);

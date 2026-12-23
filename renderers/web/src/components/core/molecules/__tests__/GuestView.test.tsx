@@ -7,6 +7,8 @@ import type { EventTransport } from '@almadar/shell-runtime/client/EventTranspor
 import type { SchemaLoader } from '@almadar/shell-runtime';
 import { GuestView, type GuestHostDispatch, type GuestLazyAnswer, type GuestPaintEntry } from '../GuestView';
 import { EventBusProvider, useEventBus } from '../../../../core';
+import { blobs, type BlobMarker } from '@almadar/shell-runtime/kernel/blobs';
+import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 
 const previewHeard: Array<{ orbitalName: string; request: EventRequest; response: EventResponse }> = [];
 const previewPushed: Array<{ emitted: EmittedEvent; target: string }> = [];
@@ -15,12 +17,15 @@ type FeedFrame =
   | { type: 'dispatch'; orbitalName: string; request: EventRequest; response: EventResponse }
   | { type: 'bus'; event: string; payload?: EmittedEvent['payload']; source?: EmittedEvent['source']; target: string };
 let previewLoader: SchemaLoader | undefined;
+let previewSchema: OrbitalSchema | undefined;
+const schemaShown = (): OrbitalSchema | undefined => previewSchema;
 
 vi.mock('../../../../preview/OrbPreview', async () => {
   const react = await import('react');
   return {
-    OrbPreview: ({ transport, lazyLoader }: { transport?: EventTransport; lazyLoader?: SchemaLoader }) => {
+    OrbPreview: ({ schema, transport, lazyLoader }: { schema?: OrbitalSchema; transport?: EventTransport; lazyLoader?: SchemaLoader }) => {
       previewLoader = lazyLoader;
+      previewSchema = schema;
       react.useEffect(() => {
         const stop = transport?.openFeed?.(undefined, {}, {
           opened: () => undefined,
@@ -577,5 +582,43 @@ describe('GuestView asks for a split guest\'s lazy page when its route needs it'
   it('edge: without a lazy event the view has no lazy loader, so it asks for nothing', async () => {
     await mounted(null);
     expect(previewLoader).toBeUndefined();
+  });
+});
+
+describe('GuestView reads a program its paint names after the kernel let go of it (EXEC-DIST-16b)', () => {
+  const framed = (head: string, blob: string): Uint8Array => {
+    const parts = [head, blob].map((part) => new TextEncoder().encode(part));
+    const body = new Uint8Array(parts.reduce((n, part) => n + 4 + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      new DataView(body.buffer).setUint32(at, part.length, true);
+      body.set(part, at + 4);
+      at += 4 + part.length;
+    }
+    return body;
+  };
+  /** A program handed as a blob, then named in a paint the kernel answers. */
+  const painted = (name: string): { program: BlobMarker; id: number } => {
+    const { handed: [id] } = blobs.readFramed(framed('{"program":{"$blob":0}}', JSON.stringify({ name, orbitals: [] })));
+    return { id, program: new HeldValues(undefined, blobs).read<{ program: BlobMarker }>(JSON.stringify({ program: { $blob: id } })).program };
+  };
+  const shown = async (program: BlobMarker): Promise<string | undefined> => {
+    previewSchema = undefined;
+    wrap(<GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" program={program} leg="GUEST_LEG_SENT"><span>x</span></GuestView>);
+    await waitFor(() => expect(previewSchema).toBeDefined());
+    return schemaShown()?.name;
+  };
+
+  it('a second change that lands before the first one is drawn leaves the first one readable', async () => {
+    const first = painted('First');
+    blobs.release(JSON.stringify([first.id]));
+    expect(await shown(first.program)).toBe('First');
+    expect(blobs.size).toBe(0);
+  });
+
+  it('control: a program the kernel still holds is shown', async () => {
+    const { program, id } = painted('Held');
+    expect(await shown(program)).toBe('Held');
+    blobs.release(JSON.stringify([id]));
   });
 });

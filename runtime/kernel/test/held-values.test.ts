@@ -1,9 +1,52 @@
 import { describe, expect, it } from 'vitest';
+import { BlobTable, isBlobMarker, readBlob, type BlobMarker } from '../src/kernel/blobs.js';
 import { HELD_TEXT_MIN, HeldTextWriter, HeldValues, KEPT_KERNEL, type KeptDrawables } from '../src/kernel/held-values.js';
 
+const program0 = { name: 'crm' };
 const program = { name: 'crm', traits: [{ name: 'Deals' }] };
 const render = (leaf: object) => JSON.stringify({ clientEffectsByTrait: [{ traitName: 'Viewer', effect: ['render-ui', 'main', { type: 'guest-view', program: leaf }] }] });
 const programOf = (answer: { clientEffectsByTrait: Array<{ effect: [string, string, { program: object }] }> }) => answer.clientEffectsByTrait[0].effect[2].program;
+
+describe('blob markers an answer names (EXEC-DIST-16b)', () => {
+  const tableWith = (text: string): { table: BlobTable; id: number } => {
+    const parts = ['{"program":{"$blob":0}}', text].map((part) => new TextEncoder().encode(part));
+    const body = new Uint8Array(parts.reduce((n, part) => n + 4 + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      new DataView(body.buffer).setUint32(at, part.length, true);
+      body.set(part, at + 4);
+      at += 4 + part.length;
+    }
+    const table = new BlobTable();
+    const { handed: [id] } = table.readFramed(body);
+    return { table, id };
+  };
+
+  it('is read after the kernel let go of the blob, alone and inside a held value', () => {
+    const { table, id } = tableWith('{"name":"crm"}');
+    const held = new HeldValues(undefined, table);
+    const direct = held.read<{ program: BlobMarker }>(JSON.stringify({ program: { $blob: id } })).program;
+    const inside = held.read<{ view: { program: BlobMarker } }>(JSON.stringify({ view: { $held: 1, value: { program: { $blob: id } } } })).view.program;
+    const whole = held.read<{ program: BlobMarker }>(JSON.stringify({ program: { $held: 2, value: { $blob: id } } })).program;
+    table.release(JSON.stringify([id]));
+    expect([direct, inside, whole].map((marker) => readBlob(marker))).toEqual([program0, program0, program0]);
+    expect(table.size).toBe(0);
+  });
+
+  it('control: its bytes are never written as JSON', () => {
+    const { table, id } = tableWith('{"name":"crm"}');
+    const marker = new HeldValues(undefined, table).read<{ program: BlobMarker }>(JSON.stringify({ program: { $blob: id } })).program;
+    expect(JSON.stringify(marker)).toBe(JSON.stringify({ $blob: id }));
+    expect(isBlobMarker(marker)).toBe(true);
+  });
+
+  it('refuses a blob let go of before the answer, and a marker no answer handed out', () => {
+    const { table, id } = tableWith('{}');
+    table.release(JSON.stringify([id]));
+    expect(() => new HeldValues(undefined, table).read(JSON.stringify({ program: { $blob: id } }))).toThrow(/released/);
+    expect(() => readBlob({ $blob: id })).toThrow(/no kernel answer/);
+  });
+});
 
 describe('HeldValues (EXEC-DIST-16)', () => {
   it('reads a first send as its value and a later reference as the same object', () => {

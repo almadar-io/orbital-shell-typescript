@@ -272,19 +272,20 @@ const heldByKernel = new WeakMap<KernelInstance, HeldValues>();
 function heldOf(k: KernelInstance): HeldValues {
   let held = heldByKernel.get(k);
   if (held === undefined) {
-    held = new HeldValues(k);
+    held = new HeldValues(k, blobs);
     heldByKernel.set(k, held);
   }
   return held;
 }
 
-/** A kernel answer, its held render values (EXEC-DIST-16) read from this kernel's table; released ids go first. */
+/** A kernel answer, its held render values (EXEC-DIST-16) read from this kernel's table; released ids go first. A blob it names is bound before the released ones go: one answer may paint a value and let go of it. */
 function readAnswer<T>(k: KernelInstance, text: string, decode: (value: JsonValue) => T): T {
   return perfTime('kernel.decode', () => {
     const held = heldOf(k);
     held.release(k.heldReleased());
+    const answer = held.read<JsonValue>(text);
     blobs.release(k.blobsReleased());
-    return decode(held.read<JsonValue>(text));
+    return decode(answer);
   }, { bytes: text.length });
 }
 

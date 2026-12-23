@@ -22,7 +22,7 @@ import type { EmittedEvent, EventKey, EventPayload, OrbitalSchema, PatternNode, 
 import { decodeEventResponse, isEventRequest, isEventResponse, type IslandSpec } from '@almadar/core/kernel-wire';
 import { createChannelTransport, type ChannelMessage } from '@almadar/shell-runtime/client/channel-transport';
 import { AskedLoader } from '@almadar/shell-runtime';
-import { blobs, isBlobMarker, type BlobMarker } from '@almadar/shell-runtime/kernel/blobs';
+import { isBlobMarker, readBlob, type BlobMarker } from '@almadar/shell-runtime/kernel/blobs';
 import type { TransitionTap } from '../../../hooks/circuit/transitionTap';
 
 type TransitionTrace = Parameters<TransitionTap>[0];
@@ -191,10 +191,10 @@ function emittedEventOf(value: EventPayload | null | undefined): EmittedEvent | 
   return isEventResponse(wrapped) ? wrapped.emittedEvents[0] : undefined;
 }
 
-/** A program the opener handed: as it is, or read from the bytes of the blob the host holds it in (EXEC-DIST-16b). */
+/** A program the opener handed: as it is, or read from the bytes its blob marker carries (EXEC-DIST-16b). */
 function programOf(program: OrbitalSchema | BlobMarker): OrbitalSchema {
   if (!isBlobMarker(program)) return program;
-  return blobs.json<OrbitalSchema>(program.$blob);
+  return readBlob<OrbitalSchema>(program);
 }
 
 /** A split guest: its client program runs here, its server legs travel to the opener as `leg` events. */

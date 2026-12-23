@@ -4,6 +4,8 @@ import { HostAskError } from '@almadar/shell-runtime/kernel/host';
 export interface AudioInRequest {
   sampleRate: number;
   channels: number;
+  /** The one microphone allowed, by the name the system shows; unset opens the system's default input. */
+  device?: string;
 }
 
 /** An open microphone: the rate and channel count the device gave, and how to close it. */
@@ -46,15 +48,30 @@ function pcm16(blocks: readonly Float32Array[][], channels: number): Uint8Array 
   return new Uint8Array(out.buffer);
 }
 
-/** `os/audio-in` on the web: opens the microphone and hands each ~100 ms of PCM to `onFrame` as base64. */
-export async function openAudioIn(request: AudioInRequest, onFrame: (data: string) => void): Promise<AudioInStream> {
+/** The id of the input named `device`; a browser may add the USB ids or the transport in brackets after the name. */
+async function namedInput(device: string): Promise<string> {
+  let inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  if (inputs.some((d) => d.label === '')) {
+    // Names stay hidden until the person allows a microphone: ask once, close it at once, then read them.
+    (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((track) => track.stop());
+    inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  }
+  const found = inputs.find((d) => d.label === device || d.label.startsWith(`${device} (`));
+  if (found === undefined) throw new HostAskError('not-found', `${device} is not connected`);
+  return found.deviceId;
+}
+
+/** `os/audio-in` on the web: opens the microphone and hands each ~100 ms of PCM to `onFrame` as base64; `onEnded` runs when an open microphone goes away. */
+export async function openAudioIn(request: AudioInRequest, onFrame: (data: string) => void, onEnded: () => void): Promise<AudioInStream> {
   if (typeof navigator === 'undefined' || navigator.mediaDevices?.getUserMedia === undefined || typeof AudioContext === 'undefined') {
     throw new HostAskError('unavailable', 'this browser has no microphone input');
   }
   let media: MediaStream;
   try {
-    media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: request.channels, sampleRate: request.sampleRate } });
+    const deviceId = request.device === undefined ? {} : { deviceId: { exact: await namedInput(request.device) } };
+    media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: request.channels, sampleRate: request.sampleRate, ...deviceId } });
   } catch (error) {
+    if (error instanceof HostAskError) throw error;
     const name = error instanceof DOMException ? error.name : '';
     throw new HostAskError(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'unavailable', error instanceof Error ? error.message : 'the microphone could not be opened');
   }
@@ -76,6 +93,7 @@ export async function openAudioIn(request: AudioInRequest, onFrame: (data: strin
     pendingFrames = 0;
   };
   source.connect(tap);
+  media.getAudioTracks().forEach((track) => track.addEventListener('ended', onEnded));
   return {
     rate: context.sampleRate,
     channels: request.channels,
