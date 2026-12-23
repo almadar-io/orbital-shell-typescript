@@ -119,3 +119,25 @@ describe('os/video-decode and os/video-feed on the web host: a keyed decoder fed
     expect(seen).toEqual([{ event: 'FEED_FAILED', payload: { error: 'os/video-feed: no video decoder is open under that key', kind: 'invalid' } }]);
   });
 });
+
+describe('a host answer is addressed to the asking row beside its payload, never inside it', () => {
+  const feed = async (entityId: string | undefined): Promise<Array<[EventPayload, string | undefined]>> => {
+    const seen: Array<[EventPayload, string | undefined]> = [];
+    await answerHostAsk(
+      'os/video-feed',
+      ['nope', { data: 'AQID', timestamp: 0, key: true }],
+      { trait: 'Clip', success: 'FED', failure: 'FEED_FAILED', ...(entityId === undefined ? {} : { entityId }) },
+      async (_trait, _event, payload, row) => { seen.push([payload, row]); },
+    );
+    return seen;
+  };
+  const refused = { error: 'os/video-feed: no video decoder is open under that key', kind: 'invalid' };
+
+  it('c68_a_host_answer_for_a_keyed_row_steps_that_row', async () => {
+    expect(await feed('r1')).toStrictEqual([[refused, 'r1']]);
+  });
+
+  it('control_c68_a_host_answer_with_no_row_steps_the_default_row', async () => {
+    expect(await feed(undefined)).toStrictEqual([[refused, undefined]]);
+  });
+});

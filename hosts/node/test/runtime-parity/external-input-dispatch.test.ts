@@ -596,3 +596,25 @@ describeWithMemoryKernel('OrbitalServerRuntime program/dispatch delivers an inbo
     expect(await answeredBody()).toMatchObject([{ value: { status: 200, body: 'anonymous' } }]);
   }, 5000);
 });
+
+// Twin of the Rust shell's C-18: an input's live items are attributed to the client it names, like any request's.
+describeWithMemoryKernel('OrbitalServerRuntime attributes an input request to the client it names (C-18)', () => {
+  const sent = async (clientId?: string) => {
+    const runtime = await setup();
+    if (clientId !== undefined) await runtime.processOrbitalEvent('TaskOrbital', { event: 'INIT', clientId, mount: [] });
+    const engine = runtime['kernelEngine'];
+    if (engine === null) throw new Error('the runtime has no kernel');
+    const items = vi.spyOn(engine, 'liveItems');
+    const answered = await runtime.dispatchEventRequest('TaskOrbital', { event: 'DO_CREATE', targetTrait: 'TaskPersistor', payload: { title: 'x' }, ...(clientId !== undefined ? { clientId } : {}) }, true);
+    if (!answered.ok) throw new Error(answered.error);
+    return items;
+  };
+
+  it('c18_an_inputs_rowless_item_reaches_its_causer', async () => {
+    expect(await sent('tab-1')).toHaveBeenLastCalledWith(expect.anything(), 'tab-1');
+  }, 5000);
+
+  it('control_c18_an_inputs_row_writes_reach_other_clients', async () => {
+    expect(await sent()).toHaveBeenLastCalledWith(expect.anything(), undefined);
+  }, 5000);
+});

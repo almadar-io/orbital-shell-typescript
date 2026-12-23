@@ -266,16 +266,10 @@ export class UnresolvedProgramError extends Error {
   }
 }
 
-/** A resolved program keeps its `uses` declarations; only a trait still carried as a bare reference is unresolved. */
+/** A program without the compiler's `resolved` stamp (EXEC-LOAD-1) that still carries a reference is resolved; a stamped one is taken as written. */
 function needsResolving(schema: OrbitalSchema): boolean {
-  for (const orbital of schema.orbitals) {
-    for (const t of orbital.traits ?? []) {
-      if (typeof t === 'object' && 'ref' in t && t.ref.includes('.') && t._resolved === undefined) {
-        return true;
-      }
-    }
-  }
-  return false;
+  if (schema.resolved !== undefined) return false;
+  return schema.orbitals.some((orbital) => (orbital.traits ?? []).some((t) => typeof t === 'object' && 'ref' in t && t._resolved === undefined));
 }
 
 
@@ -1207,9 +1201,8 @@ export class OrbitalServerRuntime {
     );
 
     // The kernel's cascade already crosses orbitals: there is nothing for the host to relay.
-    // An input's writes reach every client, the named one included, as on the Rust shell.
     const completion = this.completionRuns.get(request);
-    this.publishKernelResponse(withoutClientView(response), undefined, caller.input ? undefined : request.clientId, completion);
+    this.publishKernelResponse(withoutClientView(response), undefined, request.clientId, completion);
     // A completion answers no tab: its item takes its turn in the live order instead.
     if (completion === undefined) this.noteDirectAnswer(response);
     return response;

@@ -54,6 +54,18 @@ describe('StateBook — reads the kernel', () => {
   });
 });
 
+describe('StateBook — the initial state is declared', () => {
+  it('c84_a_trait_with_no_initial_state_is_an_error', () => {
+    const book = new StateBook([{ name: 'T', states: [{ name: 'idle' }, { name: 'busy' }], transitions: [] }]);
+    expect(() => book.getState('T')).toThrow('T: the trait marks no initial state');
+  });
+
+  it('control_c84_the_initial_state_is_painted', () => {
+    const book = new StateBook([{ name: 'T', states: [{ name: 'idle' }, { name: 'busy', isInitial: true }], transitions: [] }]);
+    expect(book.getState('T')?.currentState).toBe('busy');
+  });
+});
+
 describe('StateBook — the states the kernel reports', () => {
   it('reads the initial state while the kernel holds none, then the kernel\'s', () => {
     const book = new StateBook([trait('T')]);

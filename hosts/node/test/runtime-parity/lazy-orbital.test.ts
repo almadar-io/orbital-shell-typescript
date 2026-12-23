@@ -109,6 +109,22 @@ describeWithMemoryKernel('OrbitalServerRuntime — uses lazy', () => {
     }
   });
 
+  it('c82_a_dotted_inline_ref_is_not_guessed', async () => {
+    const stamped: OrbitalSchema = {
+      ...lazyOrbital(),
+      resolved: { orb: '0.0.0', typeContractVersion: 2 },
+      orbitals: lazyOrbital().orbitals.map((orbital) => ({ ...orbital, traits: [{ ref: 'Modal.traits.ModalRecordModal' }] })),
+    };
+    const rt = new OrbitalServerRuntime({ debug: false, kernel: await memoryKernel(), persistence: await nativeMemory() });
+    await expect(rt.register(stamped)).rejects.toThrow('is still a reference');
+  });
+
+  it('control: a program stamped resolved with inline traits registers', async () => {
+    const rt = new OrbitalServerRuntime({ debug: false, kernel: await memoryKernel(), persistence: await nativeMemory() });
+    await rt.register({ ...lazyOrbital(), resolved: { orb: '0.0.0', typeContractVersion: 2 } });
+    expect(rt.hasOrbital('Late')).toBe(true);
+  });
+
   it('register of an object opens the kernel from the object', async () => {
     const open = vi.spyOn(KernelEngine, 'openDocument');
     try {

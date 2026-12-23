@@ -2405,6 +2405,11 @@
     "description": "A fetch filters on a field that no persist create or update of that entity supplies, so it always returns empty"
   },
   {
+    "code": "ORB_X_LISTEN_NO_SOURCE",
+    "category": "cross",
+    "description": "A listens entry names no source, so it would hear any emitter"
+  },
+  {
     "code": "ORB_X_LISTEN_PER_ENTITY",
     "category": "trait_event",
     "description": "A trait that listens per a key does not link a [runtime] entity declaring an id : string field"

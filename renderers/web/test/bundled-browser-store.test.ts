@@ -216,9 +216,10 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
     const drive = vi.spyOn(KernelEngine.prototype, 'driveDue');
     const { host, fired, answer, asked } = await hosted(deadlineProgram({ onInit: [], onAnswer: [], ticking: true }));
     try {
+      await host.send('Desk', { targetTrait: 'Target', event: 'INIT', clientId: 'tab-1' });
       await host.send('Desk', { targetTrait: 'Asker', event: 'GO' });
       await vi.waitFor(() => expect(asked()).toBe(true));
-      // The unphased interval tick names one 0 ms capture wake of its own.
+      // The unphased interval tick of the mounted trait names one 0 ms capture wake of its own.
       await vi.waitFor(() => expect(drive).toHaveBeenCalled());
       drive.mockClear();
       answer();

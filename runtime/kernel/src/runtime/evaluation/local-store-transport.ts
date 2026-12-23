@@ -16,9 +16,6 @@ import { InFlightCalls } from '../../effects/in-flight-calls.js';
 import { defaultCallService } from '../../service/default-call-service.js';
 import { routeByEntity } from './routed-persistence.js';
 
-/** The one client a local kernel serves. */
-const LOCAL_CLIENT = 'local';
-
 export interface LocalKernelOptions {
   /** The initialised `@almadar/kernel` module with its language already installed (`loadBrowserKernel`): opening a kernel installs nothing. */
   kernel: KernelModule;
@@ -53,11 +50,11 @@ export function localStorePersistence(stores: Readonly<Record<string, string>>, 
 export function openLocalKernel(options: LocalKernelOptions): KernelEngine {
   const { schema, persistence } = options;
   const callService = options.callService ?? defaultCallService;
-  const engine = KernelEngine.open(options.kernel, { ...schema, orbitals: inlineTraitRefs(schema.orbitals) }, {
+  const engine: KernelEngine = KernelEngine.open(options.kernel, { ...schema, orbitals: inlineTraitRefs(schema.orbitals) }, {
     persistence,
     clockMoved: options.clockMoved,
     callService: (service, action, params, context) => callService(service, action, params, context),
-    programEffect: () => undefined,
+    programEffect: () => (op) => Promise.reject(new Error(`${op}: a local store host provides no program effects`)),
     inFlightCalls: new InFlightCalls(),
     servicePorts: options.servicePorts ?? ((caller, user, message) => ({
       caller,
@@ -67,7 +64,9 @@ export function openLocalKernel(options: LocalKernelOptions): KernelEngine {
       dispatchInput: () => Promise.reject(new Error('a local store host takes no input dispatch')),
       read: (entity) => engine.readEntityRows(entity, user, { orbital: caller.orbital }),
     })),
-    deliverLive: () => undefined,
+    deliverLive: (site) => {
+      throw new Error(`${site.trait}.${site.event}: a local store host takes no live delivery`);
+    },
     deferCallOutcome: options.deferCallOutcome ?? (() => undefined),
     ...(options.pageFacts !== undefined ? { pageFacts: options.pageFacts } : {}),
     ...(options.hostActions !== undefined ? { hostActions: options.hostActions } : {}),
@@ -77,8 +76,6 @@ export function openLocalKernel(options: LocalKernelOptions): KernelEngine {
     ...(options.os !== undefined ? { os: options.os } : {}),
     ...(options.gpu !== undefined ? { gpu: options.gpu } : {}),
   });
-  // One client is served, and the ticks it asks for (`runTick`) are of traits it mounted.
-  for (const trait of engine.programSurface().traits) engine.mountClient(LOCAL_CLIENT, trait.orbital, [trait.name]);
   return engine;
 }
 

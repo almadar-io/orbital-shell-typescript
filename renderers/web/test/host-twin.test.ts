@@ -21,6 +21,7 @@ import { InFlightCalls } from '../node_modules/@almadar/shell-runtime/dist/effec
 import { NativeMemoryPersistenceAdapter } from '../node_modules/@almadar/shell-runtime/dist/persistence/native-memory.js';
 import { readDefsJson } from '../node_modules/@almadar/shell-runtime/dist/kernel/blobs.js';
 import type { KernelHostPorts } from '../node_modules/@almadar/shell-runtime/dist/kernel/host.js';
+import { openLocalKernel, type LocalKernelOptions } from '../src/runtime/index.js';
 
 type OpenedEngine = ReturnType<typeof KernelEngine.open>;
 type WebKernel = Parameters<typeof KernelEngine.open>[0];
@@ -278,6 +279,86 @@ async function play(twin: Twin): Promise<string[]> {
   }
   return differences;
 }
+
+const localProgram = (): OrbitalSchema => JSON.parse(JSON.stringify({
+  name: 'local-host',
+  typeContractVersion: 1,
+  orbitals: [{
+    name: 'Desk',
+    entity: { name: 'Note', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+    traits: [{
+      name: 'Beat',
+      linkedEntity: 'Note',
+      stateMachine: {
+        states: [{ name: 'idle', isInitial: true }],
+        transitions: [
+          { from: 'idle', to: 'idle', event: 'INIT' },
+          { from: 'idle', to: 'idle', event: 'LIST', effects: [['behavior/catalog', { paths: [] }, { emit: { success: 'LISTED', failure: 'UNLISTED' } }]] },
+          { from: 'idle', to: 'idle', event: 'ASK', effects: [['call-service', 'feed', 'open', {}, { emit: { success: 'LISTED', failure: 'UNLISTED', onMessage: 'MESSAGE' } }]] },
+          { from: 'idle', to: 'idle', event: 'LISTED' },
+          { from: 'idle', to: 'idle', event: 'UNLISTED' },
+          { from: 'idle', to: 'idle', event: 'MESSAGE' },
+        ],
+      },
+      ticks: [{ name: 'beat', interval: 100, effects: [['set', '@entity.id', 'a']] }],
+    }],
+    pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Beat' }] }],
+  }],
+}));
+
+describe.skipIf(!kernelAvailable())('a local store host answers only what it has', () => {
+  async function local(callService?: LocalKernelOptions['callService']): Promise<OpenedEngine> {
+    const kernel = await loadWasm();
+    return openLocalKernel({
+      kernel,
+      schema: localProgram(),
+      persistence: new NativeMemoryPersistenceAdapter(new kernel.MemoryStore()),
+      clockMoved: () => undefined,
+      ...(callService !== undefined ? { callService } : {}),
+    });
+  }
+
+  /** The ticks due over two intervals: the first pass only captures the clock. */
+  const fired = (engine: OpenedEngine): string[] => [1_000, 1_200].flatMap((at) => Object.values(engine.driveDue(at).requests).flat().map((request) => request.runTick?.tick ?? ''));
+
+  const send = (engine: OpenedEngine, event: string): Promise<EventResponse> =>
+    engine.evaluate('Desk', { event, payload: {}, targetTrait: 'Beat', clientId: 'tab-1' }, { orbital: 'Desk', originClientId: 'tab-1' });
+
+  it('c85_an_offline_tick_fires_only_for_mounted_traits', async () => {
+    const engine = await local();
+    expect(fired(engine)).toEqual([]);
+    engine.dispose();
+  });
+
+  it('control_c85_a_mounted_tick_fires', async () => {
+    const engine = await local();
+    await send(engine, 'INIT');
+    expect(fired(engine)).toContain('beat');
+    engine.dispose();
+  });
+
+  it('c85_a_local_host_refuses_a_program_effect_by_name', async () => {
+    const engine = await local();
+    expect(JSON.stringify(await send(engine, 'LIST'))).toContain('behavior/catalog: a local store host provides no program effects');
+    engine.dispose();
+  });
+
+  it('c85_a_local_host_refuses_a_live_delivery', async () => {
+    const refusals: string[] = [];
+    const engine = await local(async (_service, _action, _params, context) => {
+      try {
+        context?.host?.message({});
+      } catch (error) {
+        if (!(error instanceof Error)) throw error;
+        refusals.push(error.message);
+      }
+      return {};
+    });
+    await send(engine, 'ASK');
+    await vi.waitFor(() => expect(refusals).toEqual(['Beat.MESSAGE: a local store host takes no live delivery']));
+    engine.dispose();
+  });
+});
 
 describe('the host twin fixtures', () => {
   it('ALMADAR_HOST_TWINS_DIR names the fixture folder the runner sets', () => {

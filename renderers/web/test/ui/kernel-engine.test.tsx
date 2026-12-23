@@ -10,7 +10,8 @@ import type { EventRequest, EventResponse } from '@almadar/core';
 import { useCircuitKernel } from '../../src/hooks/circuit/useCircuitKernel';
 import { usePortNavigation } from '../../src/hooks/usePortNavigation';
 import { useTraitStateMachine } from '../../src/hooks/useTraitStateMachine';
-import { usePortedTraitStateMachine } from '../../src/test-support/ported-page';
+import { mountsSettled, usePortedTraitStateMachine } from '../../src/test-support/ported-page';
+import { useEventBus } from '../../src/core';
 import { useEntityBindingSource } from '../../src/hooks/circuit/useEntityBindingSource';
 import type { KernelClock } from '../../src/lib/kernel-frames';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
@@ -494,6 +495,26 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
     await frames.step(2000);
     expect(result.current.store.frames.get('Driver')?.score).toBe(102);
     stop();
+  });
+
+  it('c68_a_payload_field_names_no_row', async () => {
+    const orbs = orbitals('runtime', [['set', '@entity.score', 5]]);
+    let bus!: ReturnType<typeof useEventBus>;
+    const { result } = renderHook(() => {
+      bus = useEventBus();
+      return usePortedTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbs }, { path: '/' });
+    });
+    await mountsSettled(result, 1);
+    await act(async () => { bus.emit('UI:Main.Driver.BUMP', { entityId: 'r1' }); });
+    await waitFor(() => expect(result.current.getTraitState('Driver')?.currentState).toBe('busy'));
+  });
+
+  it('control_c68_an_addressed_row_is_stepped', async () => {
+    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', [['set', '@entity.score', 5]]), engine: KERNEL_ENGINE }));
+    await circuitReady(result);
+    await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver', entityId: 'r1' }); });
+    expect(result.current.store.states.getState('Driver', 'r1')?.currentState).toBe('busy');
+    expect(result.current.store.states.getState('Driver')?.currentState).toBe('idle');
   });
 
   it('reads @state from the kernel', async () => {

@@ -7,11 +7,11 @@
 import type { TraitDefinition } from '@almadar/core';
 import type { TraitState, TransitionObserver } from './trait-types.js';
 
-
-/** The state a trait starts in: the one marked initial, else the first declared. */
+/** The state a trait starts in: the one marked initial. */
 export function findInitialState(trait: TraitDefinition): string {
-  const markedInitial = trait.states?.find((s) => s.isInitial)?.name;
-  return markedInitial ?? trait.states?.[0]?.name ?? 'unknown';
+  const initial = trait.states?.find((s) => s.isInitial)?.name;
+  if (initial === undefined) throw new Error(`${trait.name}: the trait marks no initial state`);
+  return initial;
 }
 
 export function createInitialTraitState(trait: TraitDefinition): TraitState {

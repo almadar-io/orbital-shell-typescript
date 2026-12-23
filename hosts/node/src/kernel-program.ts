@@ -91,6 +91,10 @@ function resolveProgram(path: string, cwd: string, orb: string): Promise<{ text:
   });
 }
 
+function noPort(channel: string): never {
+  throw new Error(`KernelProgram has no ${channel} channel`);
+}
+
 export class KernelProgram {
   private readonly inboundWaits = new InboundWaits(() => this.clock.arm());
   /** The one wake timer: it settles the inbound deliveries the kernel keeps open. */
@@ -141,11 +145,18 @@ export class KernelProgram {
     const ports: KernelHostPorts = {
       clockMoved: () => opened?.armClock(),
       persistence,
-      callService: async () => null,
-      programEffect: () => undefined,
+      callService: async () => noPort('service'),
+      programEffect: () => noPort('program host'),
       inFlightCalls: new InFlightCalls(),
-      servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('KernelProgram has no input channel'); }, read: async () => [] }),
-      deliverLive: () => undefined,
+      servicePorts: (caller, _user, message) => ({
+        caller,
+        message,
+        inputs: () => noPort('input'),
+        readableEntities: () => noPort('entity read'),
+        dispatchInput: async () => noPort('input'),
+        read: async () => noPort('entity read'),
+      }),
+      deliverLive: () => noPort('live'),
       deferCallOutcome: () => undefined,
       secretPorts,
     };

@@ -123,7 +123,13 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Validate-preventable: no.
   2026-12-23 severity re-judged by one rubric, medium to high: users with rejected saved session are stuck, cannot sign in again without clearing storage.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-262`
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-263`
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-262** [mechanical] — A browser that keeps a session for a person the app has no row for shows "The server refused this page / Unauthorized" on every page, settings included, with no way to sign out. Owner: orbital-shell-typescript web client (to check: whether it should drop the refused session). Seen 2026-12-23: signed in to Inventory on 127.0.0.1:4790, then Time Tracking served on the same address. Workaround: clear the site's storage. Prevention rung: (3) a renderer test with a kept session the server refuses.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-261** [mechanical] — Node's public event bus no longer hears the emits of a program-sent inbound delivery: the removed `deliverInbound` port ran `processOrbitalEvent`, which emitted on `getEventBus()`, while the kernel path only publishes live items (no in-repo subscriber outside tests). Owner: orbital-shell-typescript hosts/node (`src/runtime/OrbitalServerRuntime.ts` ~1215). Pillar: none. Severity: low. Root cause: one-off. Evidence: finding. Validate-preventable: no.
   Reproduction/prevention: a host test that subscribes on `getEventBus()`, sends `program/dispatch { inbound }`, and asserts the handler's emits are heard.

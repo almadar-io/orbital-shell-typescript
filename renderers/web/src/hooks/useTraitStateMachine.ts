@@ -182,7 +182,7 @@ export function useTraitStateMachine(
   const slotFlush = useSlotFlush(
     uiSlots,
     embeddedTraits,
-    (trait, event, payload) => hostAskDispatchRef.current?.(trait, event, payload) ?? Promise.resolve(),
+    (trait, event, payload, entityId) => hostAskDispatchRef.current?.(trait, event, payload, entityId) ?? Promise.resolve(),
     (traits, onItem, options) => kernelClient.traceStream(traits, onItem, options),
     (op, succeeded) => kernelClient.hostAsked(op, succeeded),
   );
@@ -273,8 +273,7 @@ export function useTraitStateMachine(
     await afterSettle(eventKey, payload);
   }, [slotFlush, traitIndex, eventBus, options.navigate, options.navigateBack, afterSettle]);
 
-  const dispatchAndSettle = useCallback(async (traitName: string, eventKey: string, payload: EventPayload | undefined): Promise<void> => {
-    const entityId = typeof payload?.entityId === 'string' ? payload.entityId : undefined;
+  const dispatchAndSettle = useCallback(async (traitName: string, eventKey: string, payload: EventPayload | undefined, entityId?: string): Promise<void> => {
     const orbitalName = traitIndex.byName.get(traitName)?.orbital ?? traitName;
     let outcome: Awaited<ReturnType<typeof kernel.dispatch>>;
     // Paint local first: the transition's own render-ui (its loading
@@ -284,8 +283,8 @@ export function useTraitStateMachine(
       outcome = await kernel.dispatch({
         event: eventKey,
         ...(payload !== undefined ? { payload } : {}),
-        ...(entityId !== undefined ? { entityId } : {}),
         targetTrait: traitName,
+        ...(entityId !== undefined ? { entityId } : {}),
       }, {
         onLocal: (local) => {
           slotFlush.applyClientEffects(
@@ -408,10 +407,15 @@ export function useTraitStateMachine(
     return [...outcome.seeds.flatMap((seed) => seed.local.rejections ?? []), ...outcome.rejections].find((r) => r.code === 'effect-failed');
   }, [kernelClient, slotFlush, traitIndex, store, eventBus, options.navigate, options.navigateBack, afterSettle]);
 
-  useBusIngress(traitIndex.byName, traitIndex, dispatchAndSettle, deliverAndSettle, eventBus, appTraitNames);
+  // The ingress's fourth argument is its tick, never a row.
+  const settleFromBus = useCallback(
+    (traitName: string, eventKey: string, payload: EventPayload | undefined): Promise<void> => dispatchAndSettle(traitName, eventKey, payload),
+    [dispatchAndSettle],
+  );
 
-  // In the page's measuring mode (`?perf=1`) each host timing window is dispatched as PERF_HOST to the page traits
-  // that declare it (std-perf-report); a page that composes no reporter has no trait that takes it.
+  useBusIngress(traitIndex.byName, traitIndex, settleFromBus, deliverAndSettle, eventBus, appTraitNames);
+
+  // In the page's measuring mode (`?perf=1`) each host timing window is raised as PERF_HOST; who hears it is declared.
   useEffect(() => {
     if (!perfEnabled()) return;
     const releaseStalls = watchFrameStalls();
@@ -421,15 +425,13 @@ export function useTraitStateMachine(
         rows: summary.rows.map((row) => ({ name: row.name, count: row.count, totalMs: row.totalMs, p50Ms: row.p50Ms, p95Ms: row.p95Ms, maxMs: row.maxMs })),
         steps: perfStepsEnabled(),
       };
-      for (const [traitName, surface] of traitIndex.byName) {
-        if (surface.events.includes('PERF_HOST')) void dispatchAndSettle(traitName, 'PERF_HOST', payload);
-      }
+      eventBus.emit('UI:PERF_HOST', payload);
     });
     return () => {
       removeSink();
       releaseStalls();
     };
-  }, [traitIndex, dispatchAndSettle]);
+  }, [eventBus]);
 
   const getTraitState = useCallback((traitName: string) => store.states.getState(traitName), [store]);
 

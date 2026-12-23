@@ -134,7 +134,7 @@ export const webHostActions: KernelHostActions = {
 };
 
 /** Dispatches one event to a trait: the return of a host ask. */
-export type HostAskDispatch = (trait: string, event: string, payload: EventPayload) => Promise<void>;
+export type HostAskDispatch = (trait: string, event: string, payload: EventPayload, entityId?: string) => Promise<void>;
 
 /** Tells the client kernel a host ask finished (`ClientIn::HostAsked`): the op and whether the host answered `ok`. What it means is the kernel's call. */
 export type HostAskReport = (op: string, succeeded: boolean) => void;
@@ -156,7 +156,7 @@ function streamTrace(args: readonly JsonValue[], completion: HostAskCompletion, 
   if (key === undefined || onMessage === undefined) return;
   const refuse = (error: string): void => {
     log.error('trace stream refused', { trait, key, error });
-    if (failure !== undefined && dispatch !== undefined) void dispatch(trait, failure, { error, key, ...(completion.entityId !== undefined ? { entityId: completion.entityId } : {}) });
+    if (failure !== undefined && dispatch !== undefined) void dispatch(trait, failure, { error, key }, completion.entityId);
   };
   const options = args[0];
   const named = options !== undefined && options !== null && isJsonObject(options) ? options['traits'] : undefined;
@@ -169,7 +169,7 @@ function streamTrace(args: readonly JsonValue[], completion: HostAskCompletion, 
   if (source === undefined || dispatch === undefined) return refuse('program/live trace: this host has no kernel trace to stream');
   if (traceStreams.has(key)) return refuse(`key ${key} already has a stream open`);
   traceStreams.set(key, source(traits, (item) => {
-    void dispatch(trait, onMessage, { ...item, key, ...(completion.entityId !== undefined ? { entityId: completion.entityId } : {}) }).catch((error: Error) => log.error('trace item return failed', { trait, key, error: error.message }));
+    void dispatch(trait, onMessage, { ...item, key }, completion.entityId).catch((error: Error) => log.error('trace item return failed', { trait, key, error: error.message }));
   }, { cost: cost === true, steps: steps === true }));
 }
 
@@ -178,10 +178,9 @@ const audioStreams = new Map<string, () => void>();
 
 function streamAudioIn(args: readonly JsonValue[], completion: HostAskCompletion, dispatch: HostAskDispatch | undefined): void {
   const { key, onMessage, trait } = completion;
-  const entity: EventPayload = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
   const answer = (outcome: { ok: JsonObject } | { error: string; kind: HostAskFailureKind }): void => {
     const returned = kernelEvaluator().hostAskRoute(completion, outcome);
-    if (returned !== null && dispatch !== undefined) void dispatch(returned.trait, returned.event, { ...returned.payload, ...entity }).catch((error: Error) => log.error('audio-in answer failed', { trait, key, error: error.message }));
+    if (returned !== null && dispatch !== undefined) void dispatch(returned.trait, returned.event, returned.payload, returned.entityId).catch((error: Error) => log.error('audio-in answer failed', { trait, key, error: error.message }));
   };
   if (key === undefined || onMessage === undefined || dispatch === undefined) return answer({ error: 'os/audio-in streams only with a key, an onMessage route and a dispatch', kind: 'invalid' });
   if (audioStreams.has(key)) return answer({ error: `key ${key} already has a microphone open`, kind: 'invalid' });
@@ -192,7 +191,7 @@ function streamAudioIn(args: readonly JsonValue[], completion: HostAskCompletion
   const device = options !== undefined && options !== null && isJsonObject(options) ? options['device'] : undefined;
   if (device !== undefined && typeof device !== 'string') return answer({ error: 'os/audio-in: device is the name of a microphone', kind: 'invalid' });
   openAudioIn({ sampleRate, channels, ...(device === undefined ? {} : { device }) }, (data) => {
-    void dispatch(trait, onMessage, { data, key, ...entity }).catch((error: Error) => log.error('audio-in frame failed', { trait, key, error: error.message }));
+    void dispatch(trait, onMessage, { data, key }, completion.entityId).catch((error: Error) => log.error('audio-in frame failed', { trait, key, error: error.message }));
   }, () => {
     audioStreams.get(key)?.();
     audioStreams.delete(key);
@@ -223,12 +222,11 @@ function fromBase64(text: string): Uint8Array<ArrayBuffer> | undefined {
 function returnOutcome(completion: HostAskCompletion | undefined, dispatch: HostAskDispatch | undefined, outcome: { ok: JsonObject } | { error: string; kind: HostAskFailureKind }): void {
   if (completion === undefined) return;
   const returned = kernelEvaluator().hostAskRoute(completion, outcome);
-  if (returned !== null && dispatch !== undefined) void dispatch(returned.trait, returned.event, returned.entityId !== undefined ? { ...returned.payload, entityId: returned.entityId } : returned.payload).catch((error: Error) => log.error('host-ask answer failed', { trait: returned.trait, error: error.message }));
+  if (returned !== null && dispatch !== undefined) void dispatch(returned.trait, returned.event, returned.payload, returned.entityId).catch((error: Error) => log.error('host-ask answer failed', { trait: returned.trait, error: error.message }));
 }
 
 function streamVideoDecode(args: readonly JsonValue[], completion: HostAskCompletion, dispatch: HostAskDispatch | undefined): void {
   const { key, onMessage, trait } = completion;
-  const entity: EventPayload = completion.entityId !== undefined ? { entityId: completion.entityId } : {};
   if (key === undefined || onMessage === undefined || dispatch === undefined) return returnOutcome(completion, dispatch, { error: 'os/video-decode streams only with a key, an onMessage route and a dispatch', kind: 'invalid' });
   if (videoDecoders.has(key)) return returnOutcome(completion, dispatch, { error: `key ${key} already has a video decoder open`, kind: 'invalid' });
   const config = args[0];
@@ -238,7 +236,7 @@ function streamVideoDecode(args: readonly JsonValue[], completion: HostAskComple
   }
   openVideoDecode(
     { codec: config['codec'], description, codedWidth: config['codedWidth'], codedHeight: config['codedHeight'] },
-    (frame) => { void dispatch(trait, onMessage, { ...frame, key, ...entity }).catch((error: Error) => log.error('video frame failed', { trait, key, error: error.message })); },
+    (frame) => { void dispatch(trait, onMessage, { ...frame, key }, completion.entityId).catch((error: Error) => log.error('video frame failed', { trait, key, error: error.message })); },
     (message) => log.error('video decoder error', { trait, key, message }),
   ).then(
     (stream) => {
@@ -296,5 +294,5 @@ export async function answerHostAsk(op: string, args: readonly JsonValue[], comp
     log.error('host-ask has no dispatch to return its answer to', { op, trait: returned.trait, event: returned.event });
     return;
   }
-  await dispatch(returned.trait, returned.event, returned.entityId !== undefined ? { ...returned.payload, entityId: returned.entityId } : returned.payload);
+  await dispatch(returned.trait, returned.event, returned.payload, returned.entityId);
 }
