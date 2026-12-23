@@ -199,12 +199,11 @@ export interface KernelServerHandle {
   unmountClient(client: string, orbital: string, traitsJson: string): void;
   /** `client` is gone: everything it mounted is released. */
   releaseClient(client: string): void;
-  setTickRelayInterval(intervalMs: number): void;
   /** The `[{trait, tick}]` JSON of the `[background]` ticks that name their states and wait on the one their trait is in. */
   pendingBackgroundTicks(): string;
   /** Whether the program declares any tick. */
   declaresTicks(): boolean;
-  /** One wake of the kernel's clock at monotonic `nowMs`, as `Wake` JSON: the ticks due by orbital, the relayed items whose window closed, the deferred calls a reply or a timeout released, and the next wake. */
+  /** One wake of the kernel's clock at monotonic `nowMs`, as `Wake` JSON: the ticks due by orbital, the relayed items, the deferred calls a reply or a timeout released, and the next wake. */
   wake(nowMs: number): string;
   /** One drive of the kernel's clock at monotonic `nowMs`, as `DriveDue` JSON: the `runTick` requests due by orbital, the relayed items, the released completions and the next wake. */
   driveDue(nowMs: number): string;

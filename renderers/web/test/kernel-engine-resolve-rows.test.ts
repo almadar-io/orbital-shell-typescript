@@ -126,7 +126,6 @@ function scripted(log: string[], service = false): KernelModule {
     unmountClient(): void {}
     releaseClient(): void {}
     setStateful(): void {}
-    setTickRelayInterval(): void {}
     pendingBackgroundTicks(): string { return '[]'; }
     declaresTicks(): boolean { return false; }
     wake(): string { return '{"ticks":{},"relayed":[],"nextWakeInMs":null}'; }

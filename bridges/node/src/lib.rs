@@ -561,16 +561,6 @@ impl Server {
     }
 
     #[napi]
-    pub fn set_tick_relay_interval(&self, interval_ms: f64) -> napi::Result<()> {
-        self.api
-            .get()
-            .map_err(js)?
-            .api()
-            .set_tick_relay_interval(millis(interval_ms));
-        Ok(())
-    }
-
-    #[napi]
     pub fn wake(&self, now_ms: f64) -> napi::Result<String> {
         self.api.get().map_err(js)?.api().wake(millis(now_ms)).map_err(js)
     }

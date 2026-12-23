@@ -574,9 +574,9 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(response.error).toMatch(/locale "fr"/);
   });
 
-  // Twins of orbital-core `exec_tick::server_tick` (the mount ledger and the relay), `exec_dist::server_leg_seed` (stateful admission)
-  // and `exec_render::server_messages` (the typed locale refusal): G-ORBITAL-SHELL-TYPESCRIPT-114.
-  describe('the kernel owns the mount ledger, the tick relay and request admission', () => {
+  // Twins of orbital-core `exec_tick::server_tick` (the mount ledger, one delivery rule for a tick's emit), `exec_dist::server_leg_seed`
+  // (stateful admission) and `exec_render::server_messages` (the typed locale refusal): G-ORBITAL-SHELL-TYPESCRIPT-114.
+  describe('the kernel owns the mount ledger, delivery and request admission', () => {
     const pulsing = (): OrbitalSchema => ({
       name: 'pulsing',
       typeContractVersion: 1,
@@ -595,7 +595,6 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
             transitions: [{ from: 'idle', to: 'idle', event: 'INIT' }, { from: 'idle', to: 'idle', event: 'GO' }],
           },
           ticks: [{ name: 'beat', interval: 10, effects: [['emit', 'PULSE', {}]] }],
-          // A relayed post goes out as the emission the program declares its target hears.
           emits: [{ event: 'PULSE' }, { event: 'GO' }],
         }],
       }],
@@ -641,21 +640,64 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       expect(admitted).toMatchObject({ ok: true });
     });
 
-    it('tick-stamped dispatches are relayed coalesced by the kernel: the newest per client and event, once per window', async () => {
-      const runtime = await open(pulsing(), { tickRelayIntervalMs: 20 });
+    const watched = (): OrbitalSchema => ({
+      name: 'watched',
+      typeContractVersion: 1,
+      version: '1.0.0',
+      orbitals: [{
+        name: 'Board',
+        pages: [],
+        entity: { name: 'Cell', persistence: 'persistent', collection: 'cells', read_policy: true, create_policy: true, fields: [{ name: 'id', type: 'string', primaryKey: true }] },
+        traits: [
+          {
+            name: 'Scoped',
+            linkedEntity: 'Cell',
+            stateMachine: {
+              states: [{ name: 'idle', isInitial: true }],
+              events: [{ key: 'GO', name: 'GO' }, { key: 'SAVE', name: 'SAVE' }],
+              transitions: [
+                { from: 'idle', to: 'idle', event: 'GO' },
+                { from: 'idle', to: 'idle', event: 'SAVE', effects: [['persist', 'create', 'Cell', {}, emit]] },
+              ],
+            },
+            emits: [{ event: 'GO' }, { event: 'SAVED' }, { event: 'SAVE_FAILED' }],
+          },
+          {
+            name: 'Watcher',
+            linkedEntity: 'Cell',
+            dispatch: 'client',
+            listens: [
+              { event: 'GO', triggers: 'SEEN', source: { kind: 'trait', trait: 'Scoped' } },
+              { event: 'SAVED', triggers: 'SEEN', source: { kind: 'trait', trait: 'Scoped' } },
+            ],
+            stateMachine: {
+              states: [{ name: 'idle', isInitial: true }],
+              events: [{ key: 'INIT', name: 'INIT' }, { key: 'SEEN', name: 'SEEN' }],
+              transitions: [{ from: 'idle', to: 'idle', event: 'INIT' }, { from: 'idle', to: 'idle', event: 'SEEN' }],
+            },
+          },
+        ],
+      }],
+    } as OrbitalSchema);
+    const watching = async () => {
+      const runtime = await open(watched());
       await mount(runtime, 'Board', 'tab-1');
-      const relayed = listen(runtime);
-      const own = listen(runtime, 'tab-1');
-      const stamped = (x: number) => ({ event: 'GO', targetTrait: 'Scoped', clientId: 'tab-1', sourceTrait: 'Scoped', tick: 'beat', payload: { x } });
-      await runtime.processOrbitalEvent('Board', stamped(1));
-      await runtime.processOrbitalEvent('Board', stamped(2));
-      await new Promise((resolve) => setTimeout(resolve, 80));
-      expect(relayed).toHaveLength(1);
-      expect(relayed[0]).toMatchObject({ event: 'GO', payload: { x: 2 } });
-      expect(own, 'the posting tab is not sent its own tick').toEqual([]);
-      await runtime.processOrbitalEvent('Board', { event: 'GO', targetTrait: 'Scoped', clientId: 'tab-1', payload: { x: 3 } });
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      expect(relayed, 'control: a dispatch with no tick is never relayed').toHaveLength(1);
+      await runtime.processOrbitalEvent('Board', { event: 'INIT', clientId: 'tab-2', mount: [{ trait: 'Watcher', event: 'INIT' }] });
+      return { runtime, peer: listen(runtime, 'tab-2') };
+    };
+    const stamped = (event: 'GO' | 'SAVE') => ({ event, targetTrait: 'Scoped', clientId: 'tab-1', sourceTrait: 'Scoped', tick: 'beat', payload: {} });
+
+    it('c50_a_tick_stamped_post_reaches_no_peer_unless_an_emit_does', async () => {
+      const { runtime, peer } = await watching();
+      await runtime.processOrbitalEvent('Board', stamped('GO'));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      expect(peer).toEqual([]);
+    });
+
+    it('control_c50_a_tick_stamped_posts_listened_emit_reaches_the_peer', async () => {
+      const { runtime, peer } = await watching();
+      await runtime.processOrbitalEvent('Board', stamped('SAVE'));
+      await vi.waitFor(() => expect(peer).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'SAVED' })])));
     });
   });
 

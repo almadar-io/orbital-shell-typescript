@@ -164,7 +164,6 @@ export class KernelEngine {
   private readonly turns = new Map<number, Turn>();
   /** Which handle a wake was registered on: a wake of a freed one is dropped. */
   private generation = 0;
-  private tickRelayIntervalMs: number | undefined;
   private stateful = false;
 
   constructor(
@@ -293,7 +292,6 @@ export class KernelEngine {
     this.handle.free();
     ({ handle: this.handle, gpu: this.gpu } = contextual ?? this.openServer());
     this.declare();
-    if (this.tickRelayIntervalMs !== undefined) this.handle.setTickRelayInterval(this.tickRelayIntervalMs);
     if (this.stateful) this.handle.setStateful(true);
     if (this.managedProgram !== undefined) this.handle.setManagedProgram(this.managedProgram);
   }
@@ -336,13 +334,7 @@ export class KernelEngine {
     return this.handle.declaresTicks();
   }
 
-  /** The relay window's length in ms; the kernel's default is 50. */
-  setTickRelayInterval(intervalMs: number): void {
-    this.tickRelayIntervalMs = intervalMs;
-    this.handle.setTickRelayInterval(intervalMs);
-  }
-
-  /** One wake of the kernel's clock at monotonic `nowMs`: the ticks due, keyed by the orbital each `runTick` request is addressed to (`[background]` ticks, and those of a mounted trait), the relayed items whose window closed, and when to wake next. The released completions it names are run here, through the deferred-outcome sink. */
+  /** One wake of the kernel's clock at monotonic `nowMs`: the ticks due, keyed by the orbital each `runTick` request is addressed to (`[background]` ticks, and those of a mounted trait), the relayed items, and when to wake next. The released completions it names are run here, through the deferred-outcome sink. */
   wake(nowMs: number): KernelWake {
     const woke = decodeWake(this.handle.wake(nowMs));
     for (const made of woke.completions) {

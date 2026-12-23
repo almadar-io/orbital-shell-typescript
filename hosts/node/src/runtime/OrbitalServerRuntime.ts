@@ -166,12 +166,6 @@ export interface LoaderConfig {
 export interface OrbitalServerRuntimeConfig {
   /** Enable debug logging */
   debug?: boolean;
-  /**
-   * Snapshot cadence (ms) for relaying tick-stamped broadcasts to other
-   * clients — newest-per-(client, orbital, event) wins between flushes
-   * (T6, docs/Almadar_Tick_Loop.md §3a). Default 50 (≈20Hz).
-   */
-  tickRelayIntervalMs?: number;
   /** Custom effect handlers (for integrating with your data layer) */
   effectHandlers?: Partial<EffectHandlers>;
   /** Persistence adapter for entity data */
@@ -640,7 +634,6 @@ export class OrbitalServerRuntime {
       : KernelEngine.open(kernel, schema, this.kernelPorts(), this.lazyDir);
     this.kernelEngine.setStateful();
     this.programSurface = this.kernelEngine.programSurface();
-    if (this.config.tickRelayIntervalMs !== undefined) this.kernelEngine.setTickRelayInterval(this.config.tickRelayIntervalMs);
     this.armWake();
     await this.mountBootEndpoints();
     this.armWake();
@@ -666,7 +659,7 @@ export class OrbitalServerRuntime {
     return this.kernelEngine;
   }
 
-  /** Sleep until the next instant the kernel's clock names: asked again after every request, which may arm a deadline or open a relay window. */
+  /** Sleep until the next instant the kernel's clock names: asked again after every request, which may arm a deadline. */
   private armWake(): void {
     this.wakeClock.arm();
   }
@@ -917,7 +910,7 @@ export class OrbitalServerRuntime {
    * ONLY session concerns: orbital lookup, viewer normalization, the lazy
    * OS/substrate handler wiring, the per-request relay mask
    * (G-RUNTIME-031 — the client's mounted set as DATA, replacing the
-   * deleted blanket `originClientId` skip), the tick snapshot relay, and
+   * deleted blanket `originClientId` skip), and
    * the cross-orbital listens relay (a listener registered under a
    * DIFFERENT orbital than the emitter — the per-orbital composition's
    * in-band fan-out covers the rest). Target resolution, payload
