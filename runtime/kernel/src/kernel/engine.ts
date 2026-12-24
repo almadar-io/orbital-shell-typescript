@@ -797,33 +797,10 @@ export interface KernelEvaluation {
   onStream?: (item: EventStreamItem) => void;
 }
 
-/**
- * The request as the kernel takes it: the locale the host resolved, the `_targetTrait` sidecar
- * promoted to `targetTrait`, and the `_activeTraits` sidecar dropped (the kernel's mounted set is explicit,
- * not carried per request).
- */
+/** The request as the kernel takes it: the locale the host resolved, and no user the caller named. */
 export function kernelRequest(request: EventRequest & { user?: JsonValue }, locale: string | undefined): EventRequest {
-  const { _activeTraits: _dropped, _targetTrait: sidecarTarget, ...rest }: EventPayload = request.payload ?? {};
-  const payload: EventPayload = rest;
-  const target = request.targetTrait ?? (typeof sidecarTarget === 'string' ? sidecarTarget : undefined);
-  const { payload: _payload, user: _hostViewer, ...others } = request;
-  return {
-    ...others,
-    ...(request.payload !== undefined ? { payload } : {}),
-    ...(target !== undefined ? { targetTrait: target } : {}),
-    ...(locale !== undefined ? { locale } : {}),
-  };
-}
-
-/** The requesting client stamped on each emit, as the JS host's emit stamp does: a client-driven cascade is told apart from a headless one. */
-function withOriginClient(response: EventResponse, clientId: string | undefined): EventResponse {
-  if (clientId === undefined) return response;
-  return {
-    ...response,
-    ...(response.clientView !== undefined ? { clientView: withOriginClient(response.clientView, clientId) } : {}),
-    emittedEvents: response.emittedEvents.map((emitted) =>
-      emitted.source === undefined ? emitted : { ...emitted, source: { ...emitted.source, originClientId: emitted.source.originClientId ?? clientId } }),
-  };
+  const { user: _hostViewer, ...others } = request;
+  return { ...others, ...(locale !== undefined ? { locale } : {}) };
 }
 
 export async function evaluateOnKernel(
@@ -831,17 +808,11 @@ export async function evaluateOnKernel(
   request: EventRequest,
   locale: string | undefined,
 ): Promise<EventResponse> {
-  return withOriginClient(await kernel.engine.evaluate(kernel.orbital, kernelRequest(request, locale), {
+  return kernel.engine.evaluate(kernel.orbital, kernelRequest(request, locale), {
     orbital: kernel.orbital,
     ...(request.clientId !== undefined ? { originClientId: request.clientId } : {}),
     ...(locale !== undefined ? { locale } : {}),
     ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
-    ...(kernel.onStream !== undefined ? { onStream: (item: EventStreamItem): void => {
-      if (item.type === 'event' && item.data.source !== undefined && request.clientId !== undefined) {
-        kernel.onStream?.({ ...item, data: { ...item.data, source: { ...item.data.source, originClientId: item.data.source.originClientId ?? request.clientId } } });
-      } else if (item.type === 'complete') {
-        kernel.onStream?.({ ...item, data: withOriginClient(item.data, request.clientId) });
-      } else kernel.onStream?.(item);
-    } } : {}),
-  }, kernel.caller), request.clientId);
+    ...(kernel.onStream !== undefined ? { onStream: kernel.onStream } : {}),
+  }, kernel.caller);
 }

@@ -156,6 +156,16 @@ describe('channel transport: the host goes away', () => {
     expect(posted).toEqual([]);
   });
 
+  it('a send in flight when the view unregisters fails instead of hanging', async () => {
+    const { channel } = closable();
+    const view = createChannelTransport(channel, { refusalOf: noSessionEnd });
+    let settled: EventResponse | undefined;
+    void view.send('O', { event: 'A', payload: {} }).then((response) => { settled = response; });
+    await view.unregister();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(settled).toMatchObject({ success: false, transitioned: false, error: 'The host closed the channel before answering' });
+  });
+
   it('control: a channel that never reports closing behaves as before', async () => {
     const { view } = host(async (_o, req) => ok(req.event));
     expect((await view.send('O', { event: 'C', payload: {} })).states).toEqual({ T: 'C' });

@@ -1177,15 +1177,10 @@ export class OrbitalServerRuntime {
       orbital: orbitalName,
       event: request.event,
       traitsInOrbital: this.traitsOf(orbitalName).map((t) => t.name).join(','),
-      payloadActiveTraits: JSON.stringify(
-        (request.payload as EventPayload | undefined)?.['_activeTraits'] ?? null,
-      ),
     }));
 
     // This host HOLDS every trait's state, so it runs every listener itself
-    // (G-RUNTIME-031's off-page listeners included); the client's mounted
-    // set only scopes which renders come back (`_activeTraits`, read by the
-    // composition). Leaving on-page listeners to the client left this
+    // (G-RUNTIME-031's off-page listeners included). Leaving on-page listeners to the client left this
     // host's held state stale (G-RUNTIME-042).
     const response = await evaluateOnKernel(
       { engine: this.requireKernelEngine(), orbital: orbitalName, caller, ...(onPush !== undefined ? { onStream: (item: EventStreamItem): void => { if (item.type !== 'complete') onPush(item); } } : {}) },

@@ -323,6 +323,50 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(origins).toEqual(['tab-ran']);
   });
 
+  const twoListeners = (): OrbitalSchema => ({
+    name: 'two',
+    typeContractVersion: 1,
+    version: '1.0.0',
+    orbitals: [{
+      name: 'Desk',
+      pages: [],
+      entity: { name: 'Board', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+      traits: ['One', 'Two'].map((name) => ({
+        name,
+        linkedEntity: 'Board',
+        stateMachine: {
+          states: [{ name: 'idle', isInitial: true }, { name: 'done' }],
+          events: [{ key: 'GO', name: 'Go' }],
+          transitions: [{ from: 'idle', to: 'done', event: 'GO' }],
+        },
+      })),
+    }],
+  });
+
+  it('a payload field `_targetTrait` does not choose the trait', async () => {
+    const runtime = await open(twoListeners());
+    await mount(runtime, 'Desk', 'tab-1');
+    const answer = await runtime.processOrbitalEvent('Desk', { event: 'GO', clientId: 'tab-1', payload: { _targetTrait: 'One' } });
+    expect(answer.states).toMatchObject({ One: 'done', Two: 'done' });
+  });
+
+  it('control: the declared `targetTrait` field chooses the trait', async () => {
+    const runtime = await open(twoListeners());
+    await mount(runtime, 'Desk', 'tab-1');
+    const answer = await runtime.processOrbitalEvent('Desk', { event: 'GO', clientId: 'tab-1', targetTrait: 'One' });
+    expect(answer.states).toMatchObject({ One: 'done' });
+    expect(answer.states?.['Two']).not.toBe('done');
+  });
+
+  it('an emitted source carries no host-added originClientId', async () => {
+    const runtime = await open(notes(), { persistence: await nativeMemory() });
+    await mount(runtime, 'Main', 'tab-1');
+    const answer = await runtime.processOrbitalEvent('Main', { event: 'SAVE', clientId: 'tab-1', targetTrait: 'Draft' });
+    const sources = answer.emittedEvents.flatMap((emitted) => (emitted.source === undefined ? [] : [emitted.source]));
+    expect(sources.length).toBeGreaterThan(0);
+    for (const source of sources) expect(source).not.toHaveProperty('originClientId');
+  });
+
   const drainedOnOpen = async (frames: JsonObject[]) => {
     const runtime = await open(notes(), { persistence: await nativeMemory() });
     await mount(runtime, 'Main', 'tab-1');

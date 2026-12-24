@@ -3,11 +3,6 @@ import type { CredentialVault } from './vault.js';
 /** Whether integrations answer with mock data or call their real backends. */
 export type CredentialMode = 'mock' | 'real';
 
-/** The mode an env asks for: `ALMADAR_INTEGRATIONS_MODE=mock` or `USE_MOCK_DATA=true` mean mock. */
-export function credentialModeFromEnv(env: Record<string, string | undefined>): CredentialMode {
-  return env.ALMADAR_INTEGRATIONS_MODE === 'mock' || env.USE_MOCK_DATA === 'true' ? 'mock' : 'real';
-}
-
 /** The host's live mode switch, reachable from the kernel's `credential-mode` asks. */
 export interface CredentialModeControl {
   readonly mode: CredentialMode;

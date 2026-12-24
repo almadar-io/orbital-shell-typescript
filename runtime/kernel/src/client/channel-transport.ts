@@ -58,10 +58,13 @@ export function createChannelTransport(channel: TransportChannel, options: Chann
     id,
     response: { success: false, transitioned: false, states: {}, emittedEvents: [], error: CLOSED },
   });
-  channel.onClose?.(() => {
-    closed = true;
+  const settlePending = (): void => {
     for (const [id, settle] of pending) settle(closedReply(id));
     pending.clear();
+  };
+  channel.onClose?.(() => {
+    closed = true;
+    settlePending();
   });
 
   const request = (build: (id: number) => ChannelMessage) =>
@@ -84,7 +87,7 @@ export function createChannelTransport(channel: TransportChannel, options: Chann
       return { success: held, answer: { kind: 'answered', status: 200, body: JSON.stringify({ success: held, topology: 'stateful' }) } };
     },
     async unregister() {
-      pending.clear();
+      settlePending();
     },
     async send(orbitalName, req) {
       const reply = await request((id) => ({ almadarChannel: 'send', id, orbitalName, request: req }));
