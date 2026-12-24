@@ -2047,7 +2047,7 @@
   {
     "code": "ORB_S_ROSTER_ARM_DRIFT",
     "category": "schema",
-    "description": "A policy reads @user.roster other than as the top-level roster arm (= @user.roster false) of an or: every policy states that arm identically"
+    "description": "A policy reads @user.roster other than as the top-level arm (= @user.roster false) of an or, or as (or (= @user.roster false) (!= @user.role \"anonymous\")) inside the policy's and"
   },
   {
     "code": "ORB_S_SHARED_WITHOUT_PERSISTENCE_MODE",

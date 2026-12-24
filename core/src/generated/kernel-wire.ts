@@ -103,7 +103,11 @@ asker?: AskerWire,
 /**
  * Names the run that made a streaming call; the host echoes it with each of the call's live messages.
  */
-ranAsRef?: string, };
+ranAsRef?: string, 
+/**
+ * The kernel's reference to its own record of a keyless call; the host echoes the site back as it got it.
+ */
+askRef?: number, };
 
 export type CallerWire = { principal: string, role?: string, };
 
@@ -1354,7 +1358,7 @@ error?: string,
  */
 slot?: string, };
 
-export type TransitionRejectionCode = "no-matching-transition" | "guard-rejected" | "no-dispatchable-traits" | "not-an-external-input" | "inbound-only-event" | "effect-failed" | "locale-not-declared" | "client-circuit-state-refused" | "repaint-failed" | "cascade-capped" | "not-client-sendable";
+export type TransitionRejectionCode = "no-matching-transition" | "guard-rejected" | "no-dispatchable-traits" | "not-an-external-input" | "inbound-only-event" | "effect-failed" | "locale-not-declared" | "client-circuit-state-refused" | "repaint-failed" | "cascade-capped" | "not-client-sendable" | "downstream-guard-rejected";
 
 export type TriangleAffine = [number, number, number, number, number, number] | null;
 
@@ -1608,7 +1612,7 @@ function checkCallRoutesWire(v: JsonValue | undefined): boolean {
 }
 
 function checkCallSiteWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["trait"] === 'string' && typeof v["followOn"] === 'boolean' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && checkCallRoutesWire(v["emit"]) && (v["asker"] === undefined || checkAskerWire(v["asker"])) && (v["ranAsRef"] === undefined || typeof v["ranAsRef"] === 'string'));
+  return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && typeof v["trait"] === 'string' && typeof v["followOn"] === 'boolean' && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && checkCallRoutesWire(v["emit"]) && (v["asker"] === undefined || checkAskerWire(v["asker"])) && (v["ranAsRef"] === undefined || typeof v["ranAsRef"] === 'string') && (v["askRef"] === undefined || typeof v["askRef"] === 'number'));
 }
 
 function checkCallerWire(v: JsonValue | undefined): boolean {
@@ -2520,7 +2524,7 @@ function checkTransitionRejection(v: JsonValue | undefined): boolean {
 }
 
 function checkTransitionRejectionCode(v: JsonValue | undefined): boolean {
-  return (v === "no-matching-transition" || v === "guard-rejected" || v === "no-dispatchable-traits" || v === "not-an-external-input" || v === "inbound-only-event" || v === "effect-failed" || v === "locale-not-declared" || v === "client-circuit-state-refused" || v === "repaint-failed" || v === "cascade-capped" || v === "not-client-sendable");
+  return (v === "no-matching-transition" || v === "guard-rejected" || v === "no-dispatchable-traits" || v === "not-an-external-input" || v === "inbound-only-event" || v === "effect-failed" || v === "locale-not-declared" || v === "client-circuit-state-refused" || v === "repaint-failed" || v === "cascade-capped" || v === "not-client-sendable" || v === "downstream-guard-rejected");
 }
 
 function checkTriangleAffine(v: JsonValue | undefined): boolean {
@@ -2608,7 +2612,7 @@ function buildCallRoutesWire(v: JsonValue | undefined, p: string): CallRoutesWir
 }
 
 function buildCallSiteWire(v: JsonValue | undefined, p: string): CallSiteWire {
-  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "trait": str(r0["trait"], p + '.trait'), "followOn": bool(r0["followOn"], p + '.followOn'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "emit": buildCallRoutesWire(r0["emit"], p + '.emit'), ...(r0["asker"] === undefined || r0["asker"] === null ? {} : { "asker": buildAskerWire(r0["asker"], p + '.asker') }), ...(r0["ranAsRef"] === undefined || r0["ranAsRef"] === null ? {} : { "ranAsRef": str(r0["ranAsRef"], p + '.ranAsRef') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), "trait": str(r0["trait"], p + '.trait'), "followOn": bool(r0["followOn"], p + '.followOn'), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), "emit": buildCallRoutesWire(r0["emit"], p + '.emit'), ...(r0["asker"] === undefined || r0["asker"] === null ? {} : { "asker": buildAskerWire(r0["asker"], p + '.asker') }), ...(r0["ranAsRef"] === undefined || r0["ranAsRef"] === null ? {} : { "ranAsRef": str(r0["ranAsRef"], p + '.ranAsRef') }), ...(r0["askRef"] === undefined || r0["askRef"] === null ? {} : { "askRef": int(r0["askRef"], p + '.askRef', 0, Number.MAX_SAFE_INTEGER, "u64") }) }));
 }
 
 function buildCallerWire(v: JsonValue | undefined, p: string): CallerWire {
@@ -3520,7 +3524,7 @@ function buildTransitionRejection(v: JsonValue | undefined, p: string): Transiti
 }
 
 function buildTransitionRejectionCode(v: JsonValue | undefined, p: string): TransitionRejectionCode {
-  return oneOf(v, p, ["no-matching-transition", "guard-rejected", "no-dispatchable-traits", "not-an-external-input", "inbound-only-event", "effect-failed", "locale-not-declared", "client-circuit-state-refused", "repaint-failed", "cascade-capped", "not-client-sendable"]);
+  return oneOf(v, p, ["no-matching-transition", "guard-rejected", "no-dispatchable-traits", "not-an-external-input", "inbound-only-event", "effect-failed", "locale-not-declared", "client-circuit-state-refused", "repaint-failed", "cascade-capped", "not-client-sendable", "downstream-guard-rejected"]);
 }
 
 function buildTriangleAffine(v: JsonValue | undefined, p: string): TriangleAffine {
