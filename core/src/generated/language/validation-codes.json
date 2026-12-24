@@ -2375,6 +2375,11 @@
     "description": "Traits form a circular event dependency"
   },
   {
+    "code": "ORB_X_CLOSED_EMIT_UNGUARDED_LISTENER",
+    "category": "trait_event",
+    "description": "A browser or route-page listener with no `when` guard and no `per` key hears a row-less event of a trait whose entity not every client may read"
+  },
+  {
     "code": "ORB_X_COLLECTION_ENUM_MISMATCH",
     "category": "cross",
     "description": "Two persistent entities on one collection declare the same field as an enum with different value sets, so one entity's rows fail the other's type"
