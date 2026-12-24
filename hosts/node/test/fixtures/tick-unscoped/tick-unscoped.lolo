@@ -41,5 +41,5 @@ orbital UnscopedOrbital {
     }
   }
 
-  page "/tick" -> Ticker
+  page boot as UnscopedStart -> Ticker
 }

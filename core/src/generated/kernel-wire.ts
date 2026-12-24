@@ -281,6 +281,8 @@ readGated: boolean, };
 
 export type EntityBindingKind = "none" | "absent" | "malformed" | "inline" | "named" | "payload-unresolved" | "context-unresolved";
 
+export type EntitySurface = { name: string, collection?: string, browser: boolean, runtime: boolean, };
+
 export type EntityWriteWire = { field: string, value: JsonValue, };
 
 export type EnvTail = { name: string, last4?: string, };
@@ -766,6 +768,8 @@ export type OirBindingRoot = "entity" | "payload" | "state" | "config" | "user" 
 
 export type OperatorValueKinds = { operator: RowOperator, valueKinds: Array<RowValueKind>, };
 
+export type OrbitalSurface = { name: string, entities: Array<EntitySurface>, };
+
 export type OsError = { kind: OsErrorKind, message: string, };
 
 export type OsErrorKind = "denied" | "not-found" | "exists" | "invalid" | "io" | "timeout" | "unsupported" | "closed" | "tls" | "borrowed" | "crashed";
@@ -964,7 +968,7 @@ export type ProcGrant = { target: string, kinds: Array<ProcKind>, };
 
 export type ProcKind = "read" | "create" | "drop" | "post" | "take" | "hold" | "release" | "monitor";
 
-export type ProgramSurface = { traits: Array<TraitSurface>, browserEntities: Array<string>, };
+export type ProgramSurface = { traits: Array<TraitSurface>, browserEntities: Array<string>, orbitals: Array<OrbitalSurface>, };
 
 export type PropositionBindings = { entity: JsonValue, fromEntity: JsonValue, payload: JsonValue, };
 
@@ -1731,6 +1735,10 @@ function checkEntityBindingKind(v: JsonValue | undefined): boolean {
   return (v === "none" || v === "absent" || v === "malformed" || v === "inline" || v === "named" || v === "payload-unresolved" || v === "context-unresolved");
 }
 
+function checkEntitySurface(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["name"] === 'string' && (v["collection"] === undefined || typeof v["collection"] === 'string') && typeof v["browser"] === 'boolean' && typeof v["runtime"] === 'boolean');
+}
+
 function checkEnvTail(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["name"] === 'string' && (v["last4"] === undefined || typeof v["last4"] === 'string'));
 }
@@ -2051,6 +2059,10 @@ function checkNextWire(v: JsonValue | undefined): boolean {
   return ((isRecord(v) && v["outcome"] === "started" && typeof v["ticket"] === 'number' && checkServerProgressWire(v["progress"])) || (isRecord(v) && v["outcome"] === "failed" && typeof v["ticket"] === 'number' && typeof v["error"] === 'string' && typeof v["code"] === 'string' && typeof v["status"] === 'number'));
 }
 
+function checkOrbitalSurface(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["name"] === 'string' && (Array.isArray(v["entities"]) && v["entities"].every((e) => checkEntitySurface(e))));
+}
+
 function checkOsError(v: JsonValue | undefined): boolean {
   return (isRecord(v) && checkOsErrorKind(v["kind"]) && typeof v["message"] === 'string');
 }
@@ -2172,7 +2184,7 @@ function checkProcKind(v: JsonValue | undefined): boolean {
 }
 
 function checkProgramSurface(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitSurface(e))) && (Array.isArray(v["browserEntities"]) && v["browserEntities"].every((e) => typeof e === 'string')));
+  return (isRecord(v) && (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitSurface(e))) && (Array.isArray(v["browserEntities"]) && v["browserEntities"].every((e) => typeof e === 'string')) && (Array.isArray(v["orbitals"]) && v["orbitals"].every((e) => checkOrbitalSurface(e))));
 }
 
 function checkPropositionBindings(v: JsonValue | undefined): boolean {
@@ -2731,6 +2743,10 @@ function buildEntityBindingKind(v: JsonValue | undefined, p: string): EntityBind
   return oneOf(v, p, ["none", "absent", "malformed", "inline", "named", "payload-unresolved", "context-unresolved"]);
 }
 
+function buildEntitySurface(v: JsonValue | undefined, p: string): EntitySurface {
+  return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), ...(r0["collection"] === undefined || r0["collection"] === null ? {} : { "collection": str(r0["collection"], p + '.collection') }), "browser": bool(r0["browser"], p + '.browser'), "runtime": bool(r0["runtime"], p + '.runtime') }));
+}
+
 function buildEnvTail(v: JsonValue | undefined, p: string): EnvTail {
   return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), ...(r0["last4"] === undefined || r0["last4"] === null ? {} : { "last4": str(r0["last4"], p + '.last4') }) }));
 }
@@ -3051,6 +3067,10 @@ function buildNextWire(v: JsonValue | undefined, p: string): NextWire {
   return (rec(v, p)["outcome"] === "started" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "started"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "progress": buildServerProgressWire(r0["progress"], p + '.progress') })) : rec(v, p)["outcome"] === "failed" ? obj(v, p, null, (r0) => ({ "outcome": lit(r0["outcome"], p + '.outcome', "failed"), "ticket": int(r0["ticket"], p + '.ticket', 0, Number.MAX_SAFE_INTEGER, "u64"), "error": str(r0["error"], p + '.error'), "code": str(r0["code"], p + '.code'), "status": int(r0["status"], p + '.status', 0, 65535, "u16") })) : fail(unknownTag(p, "outcome", rec(v, p)["outcome"])));
 }
 
+function buildOrbitalSurface(v: JsonValue | undefined, p: string): OrbitalSurface {
+  return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "entities": list(r0["entities"], p + '.entities', (e1, q1) => buildEntitySurface(e1, q1)) }));
+}
+
 function buildOsError(v: JsonValue | undefined, p: string): OsError {
   return obj(v, p, null, (r0) => ({ "kind": buildOsErrorKind(r0["kind"], p + '.kind'), "message": str(r0["message"], p + '.message') }));
 }
@@ -3172,7 +3192,7 @@ function buildProcKind(v: JsonValue | undefined, p: string): ProcKind {
 }
 
 function buildProgramSurface(v: JsonValue | undefined, p: string): ProgramSurface {
-  return obj(v, p, null, (r0) => ({ "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitSurface(e1, q1)), "browserEntities": list(r0["browserEntities"], p + '.browserEntities', (e1, q1) => str(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitSurface(e1, q1)), "browserEntities": list(r0["browserEntities"], p + '.browserEntities', (e1, q1) => str(e1, q1)), "orbitals": list(r0["orbitals"], p + '.orbitals', (e1, q1) => buildOrbitalSurface(e1, q1)) }));
 }
 
 function buildPropositionBindings(v: JsonValue | undefined, p: string): PropositionBindings {

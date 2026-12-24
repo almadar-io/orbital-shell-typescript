@@ -133,6 +133,7 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Root cause: H1.
   Evidence: finding.
   Validate-preventable: no.
+  2026-12-24 state (by reading): the kernel lane that split the ancestors' legs (lab `k-w7b`, not on main) cannot land. A client ancestor's server listener would run twice when the browser posts both the seed leg and the ancestor's own leg; any `source.trait` in a caller-written delivery would switch off bubbling to ancestors (`kernel/dispatch_run/units.rs`); and the `.lolo` planner (`std-kernel-client`, `std-kernel-dispatch`) posts different legs from the Rust one. Closing the first two needs a fact the server itself issued or a seed leg that carries the owed work; neither exists. Parity compares no split legs.
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-266** [owner-decision] — The web shell paints its own error box when a mount fails or the server refuses the page; no `.lolo` line states it. Owner: orbital-shell-typescript renderers/web (`src/hooks/useTraitStateMachine.ts` ~478-508). Symptom: the host, not the program, decides what a failed page shows. Removing it would change what a user sees: a failed or refused page would be blank unless the program declares a failure render, and none does today. Reproduction: by reading, not run. Prevention rung: none in validate; a renderer guard test.
   Pillar: 3. Severity: medium.
@@ -158,7 +159,7 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: finding.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-274`
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-275`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-262** [mechanical] — A browser that keeps a session for a person the app has no row for shows "The server refused this page / Unauthorized" on every page, settings included, with no way to sign out. Owner: orbital-shell-typescript web client (to check: whether it should drop the refused session). Seen 2026-12-23: signed in to Inventory on 127.0.0.1:4790, then Time Tracking served on the same address. Workaround: clear the site's storage. Prevention rung: (3) a renderer test with a kept session the server refuses.
   Pillar: none. Severity: medium.

@@ -297,10 +297,12 @@ describe('a call in a follow-on step', () => {
     if (sink) runtime.setHostDispatchSink(() => {});
     await runtime.register(selfAsking());
     await mountTab(runtime, 'App');
-    const processed = vi.spyOn(runtime, 'processOrbitalEvent');
+    const engine = runtime['kernelEngine'];
+    if (engine === null) throw new Error('the runtime has no kernel');
+    const ran = vi.spyOn(engine, 'evaluate');
     const went = await runtime.processOrbitalEvent('App', { event: 'GO', targetTrait: 'Asker', clientId: 'tab-1' });
     expect(went.error).toBeUndefined();
-    await vi.waitFor(() => expect(processed.mock.calls.map(([, request]) => request.event)).toContain('DONE'), { timeout: 4000 });
+    await vi.waitFor(() => expect(ran.mock.calls.map(([, request]) => request.event)).toContain('DONE'), { timeout: 4000 });
   };
 
   it('a keyed program/dispatch into the asking lane ends on a host with no host-dispatch sink', async () => {

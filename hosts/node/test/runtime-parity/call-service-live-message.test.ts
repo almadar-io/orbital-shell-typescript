@@ -118,7 +118,7 @@ function crossOrbitalSchema(): OrbitalSchema {
   };
 }
 
-describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, traitId, emits] call-service live messages', () => {
+describeWithMemoryKernel('call-service live messages', () => {
   it('a cross-orbital relay hop runs as the session identity, never a user the request names', async () => {
     const principals: Array<string | undefined> = [];
     const runtime = new OrbitalServerRuntime({

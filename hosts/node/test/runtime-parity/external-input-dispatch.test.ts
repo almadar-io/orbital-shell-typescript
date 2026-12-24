@@ -63,7 +63,7 @@ async function setup() {
   return runtime;
 }
 
-describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, traitId, emits] OrbitalServerRuntime.dispatchExternalInput', () => {
+describeWithMemoryKernel('OrbitalServerRuntime.dispatchExternalInput', () => {
   it('applies the entity policy to the session identity, never to a user the request names', async () => {
     const runtime = await setup();
     const res = await runtime.dispatchExternalInput('TaskOrbital', {
@@ -116,7 +116,7 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
   });
 });
 
-describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, traitId, emits] OrbitalServerRuntime with no program registered', () => {
+describeWithMemoryKernel('OrbitalServerRuntime with no program registered', () => {
   const bare = async () => new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
 
   it('answers a typed not-an-external-input, never a thrown error', async () => {
@@ -171,9 +171,9 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
     expect(answered.ok === false && answered.status).toBe(500);
   }, 5000);
 
-  it('control: a program request is answered the whole answer', async () => {
+  it('a program request answered with no view fails the same way', async () => {
     const answered = await answeredWithNoView();
-    expect(answered.ok && answered.response.success).toBe(true);
+    expect(answered.ok === false && answered.status).toBe(500);
   }, 5000);
 
   it('answers an inbound delivery with the kernel\'s 404', async () => {
@@ -187,7 +187,7 @@ describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, trait
   });
 });
 
-describeWithMemoryKernel('[pending-install: kernel.node TraitSurface.name, traitId, emits] OrbitalServerRuntime.dispatchEventRequest (program/dispatch event requests)', () => {
+describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest (program/dispatch event requests)', () => {
   const tasks = async (runtime: OrbitalServerRuntime) =>
     (await runtime.persistence.list('Task')).map((row) => row['title']);
 
@@ -271,7 +271,7 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest answers a br
     expect(answered.response).not.toHaveProperty('clientView');
   });
 
-  it('control: without wire the host answers the full response', async () => {
+  it('control: without wire the answer keeps an emit only server traits hear', async () => {
     expect(await emitted(false)).toContain('HANDOFF');
   });
 });
@@ -409,27 +409,32 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest runs a wire 
 // Twin of `a_non_wire_stream_withholds_a_row_the_asker_may_not_read` (orbital-shell-rust runtime.rs): a request naming a
 // client is answered the judged view of its answer, wire or not.
 describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest judges a non-wire answer for the client it names', () => {
-  const vault = (): OrbitalSchema => ({
+  const vault = (readPolicy: SExpr = ['=', '@entity.owner', 'open'], routed = false): OrbitalSchema => ({
     name: 'vault-app',
     typeContractVersion: 1,
     version: '1.0.0',
     orbitals: [{
       name: 'Vault',
-      pages: [],
+      pages: routed ? [{ name: 'Home', path: '/', traits: [{ ref: 'Teller' }] }] : [],
       entity: {
-        name: 'Secret', persistence: 'runtime', read_policy: ['=', '@entity.owner', 'open'],
+        name: 'Secret', persistence: 'runtime', read_policy: readPolicy,
         fields: [{ name: 'id', type: 'string' }, { name: 'owner', type: 'string' }],
       },
       traits: [{
         name: 'Teller', linkedEntity: 'Secret',
         emits: [{ event: 'TOLD', scope: 'external', payloadSchema: [{ name: 'one', type: 'object', entity: 'Secret' }] }],
-        stateMachine: { states: [{ name: 'idle', isInitial: true }], transitions: [{ from: 'idle', to: 'idle', event: 'TELL', effects: [
+        stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'TELL', name: 'TELL', input: true }], transitions: [{ from: 'idle', to: 'idle', event: 'TELL', effects: [
           ['emit', 'TOLD', { one: { id: 'row-bo', owner: 'bo' } }],
           ['emit', 'TOLD', { one: { id: 'row-open', owner: 'open' } }],
         ] }] },
       }],
     }],
   } as OrbitalSchema);
+  const mounted = async (readPolicy?: SExpr, routed?: boolean) => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(vault(readPolicy, routed));
+    return runtime;
+  };
   const told = async (clientId?: string) => {
     const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
     await runtime.register(vault());
@@ -445,9 +450,54 @@ describeWithMemoryKernel('OrbitalServerRuntime.dispatchEventRequest judges a non
     expect(answered).not.toContain('row-bo');
   });
 
-  it('control: a request naming no client is answered whole', async () => {
-    expect(await told()).toContain('row-bo');
+  it('a program caller is told the kernel\'s judged view, not the whole answer', async () => {
+    const answered = await told();
+    expect(answered).toContain('row-open');
+    expect(answered).not.toContain('row-bo');
   });
+
+  it('a client-named external input is answered without the row the client may not read', async () => {
+    const runtime = await mounted(undefined, true);
+    await runtime.processOrbitalEvent('Vault', { event: 'INIT', clientId: 'tab-1', mount: [] });
+    const answered = await runtime.dispatchExternalInput('Vault', { targetTrait: 'Teller', event: 'TELL', payload: {}, clientId: 'tab-1' });
+    expect(answered.success).toBe(true);
+    expect(answered).not.toHaveProperty('clientView');
+    expect(JSON.stringify(answered)).toContain('row-open');
+    expect(JSON.stringify(answered)).not.toContain('row-bo');
+  }, 5000);
+
+  const PROGRAM_OR_OPEN: SExpr = ['or', ['=', '@user.program', true], ['=', '@entity.owner', 'open']];
+  const outside = (runtime: OrbitalServerRuntime) => runtime.dispatchExternalInput('Vault', { targetTrait: 'Teller', event: 'TELL', payload: {} });
+
+  it('an outside input naming no client, for an event no screen offers, is refused', async () => {
+    const answered = await outside(await mounted(PROGRAM_OR_OPEN));
+    expect(answered.success).toBe(false);
+    expect(answered.rejections?.[0]?.code).toBe('not-client-sendable');
+    expect(JSON.stringify(answered)).not.toContain('row-open');
+  }, 5000);
+
+  it('control: one a screen offers runs as the signed-out visitor, never the program', async () => {
+    const answered = await outside(await mounted(PROGRAM_OR_OPEN, true));
+    expect(answered.success).toBe(true);
+    expect(JSON.stringify(answered)).toContain('row-open');
+    expect(JSON.stringify(answered)).not.toContain('row-bo');
+  }, 5000);
+
+  it('processOrbitalEvent answers the client it names the judged view', async () => {
+    const runtime = await mounted();
+    await runtime.processOrbitalEvent('Vault', { event: 'INIT', clientId: 'tab-1', mount: [] });
+    const answered = await runtime.processOrbitalEvent('Vault', { event: 'TELL', targetTrait: 'Teller', clientId: 'tab-1' });
+    expect(answered).not.toHaveProperty('clientView');
+    expect(JSON.stringify(answered)).toContain('row-open');
+    expect(JSON.stringify(answered)).not.toContain('row-bo');
+  }, 5000);
+
+  it('processOrbitalEvent with no client answers the signed-out visitor, never the program', async () => {
+    const runtime = await mounted(PROGRAM_OR_OPEN);
+    const answered = await runtime.processOrbitalEvent('Vault', { event: 'TELL', targetTrait: 'Teller' });
+    expect(JSON.stringify(answered)).toContain('row-open');
+    expect(JSON.stringify(answered)).not.toContain('row-bo');
+  }, 5000);
 });
 
 describeWithMemoryKernel("OrbitalServerRuntime program/resolve-rows (rows resolve for the requesting session's identity, EXEC-IDENTITY-1)", () => {
@@ -558,6 +608,7 @@ describeWithMemoryKernel('OrbitalServerRuntime program/dispatch delivers an inbo
         name: 'WhoHooked',
         pages: [],
         entity: { name: 'WhoRun', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }, { name: 'status', type: 'number' }, { name: 'body', type: 'string' }, { name: 'got', type: 'string' }] },
+        osGrants: { proc: [{ target: 'mailbox', kinds: ['post'] }] },
         traits: [
           { name: 'Caller', linkedEntity: 'WhoRun',
             stateMachine: { states: [{ name: 'idle', isInitial: true }, { name: 'done' }, { name: 'failed' }], events: [{ key: 'GO', name: 'Go' }, { key: 'DONE', name: 'Done' }, { key: 'FAILED', name: 'Failed' }], transitions: [
@@ -616,5 +667,51 @@ describeWithMemoryKernel('OrbitalServerRuntime attributes an input request to th
 
   it('control_c18_an_inputs_row_writes_reach_other_clients', async () => {
     expect(await sent()).toHaveBeenLastCalledWith(expect.anything(), undefined);
+  }, 5000);
+});
+
+// Twin of the kernel's inbound rule (orbital-core kernel/inbound.rs, EXEC-INBOUND-1): a hook's caller is outside the program.
+describeWithMemoryKernel('OrbitalServerRuntime.deliverInbound never gives an outside hook program authority', () => {
+  const PROGRAM: SExpr = ['=', '@user.program', true];
+  const byProgram = { stepOwner: { type: 'string', default: 'program' } };
+  const write: SExpr = ['persist', 'create', 'Note', { title: 'from outside' }];
+  const answer: SExpr = ['emit', 'MARKED', { status: 200, body: 'done' }];
+  const marked = (createPolicy: SExpr, handsOff: boolean): OrbitalSchema => ({
+    name: 'mark-hook-app',
+    typeContractVersion: 1,
+    version: '1.0.0',
+    inbound: ['mark'],
+    orbitals: [{
+      name: 'Desk',
+      pages: [],
+      entity: { name: 'Note', persistence: 'persistent', create_policy: createPolicy, fields: [{ name: 'id', type: 'string', primaryKey: true }, { name: 'title', type: 'string' }] },
+      traits: [
+        { name: 'Hook', linkedEntity: 'Note', emits: [{ event: 'MARKED' }, { event: 'WRITE' }], config: byProgram,
+          stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [{ key: 'MARK', name: 'MARK', inbound: { name: 'mark', answers: 'MARKED' } }], transitions: [
+            { from: 'idle', to: 'idle', event: 'MARK', effects: [handsOff ? ['emit', 'WRITE', {}] : write, answer] },
+          ] } },
+        { name: 'Writer', linkedEntity: 'Note', config: byProgram, listens: [{ event: 'WRITE', triggers: 'STORE', source: { kind: 'trait', trait: 'Hook' } }],
+          stateMachine: { states: [{ name: 'idle', isInitial: true }], transitions: [{ from: 'idle', to: 'idle', event: 'STORE', effects: [write] }] } },
+      ],
+    }],
+  } as OrbitalSchema);
+  const delivered = async (createPolicy: SExpr, handsOff: boolean) => {
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false });
+    await runtime.register(marked(createPolicy, handsOff));
+    await runtime.deliverInbound('mark', { headers: {}, rawBody: '{}' });
+    return (await runtime.persistence.list('Note')).map((row) => row['title']);
+  };
+
+  // G-ORBITAL-SHELL-TYPESCRIPT-274: red until the kernel records an inbound event as an outside caller's.
+  it('a hook trait with stepOwner program does not create a row only the program may create', async () => {
+    expect(await delivered(PROGRAM, false)).toEqual([]);
+  }, 5000);
+
+  it('control: the same handler sending to a trait that declares stepOwner program writes', async () => {
+    expect(await delivered(PROGRAM, true)).toEqual(['from outside']);
+  }, 5000);
+
+  it('control: the same hook creates the row a policy gives anyone', async () => {
+    expect(await delivered(true, false)).toEqual(['from outside']);
   }, 5000);
 });

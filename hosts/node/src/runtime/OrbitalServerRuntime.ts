@@ -274,16 +274,11 @@ export interface RegisterOptions {
   programText?: string;
 }
 
-/** The answer without the browser view its requester alone is handed: what the host fans out from. */
+/** The answer without the view its caller alone is told: what the host fans out from. */
 function withoutClientView(response: EventResponse): EventResponse {
   const own = { ...response };
   delete own.clientView;
   return own;
-}
-
-/** Whether the request names a client or arrives on a client channel: the kernel answers it with a `clientView`. */
-function toldAsClient(request: EventRequest, wire: boolean, client: boolean | undefined): boolean {
-  return wire || client === true || request.clientId !== undefined;
 }
 
 export class OrbitalServerRuntime {
@@ -666,7 +661,7 @@ export class OrbitalServerRuntime {
 
   /** A tick: the host owns the timer, the kernel decides whether and over which rows it fires; what it emitted goes back to the kernel to settle the deliveries it holds. */
   private async executeTick(orbitalName: string, request: EventRequest): Promise<EmittedEvent[]> {
-    const response = await this.processOrbitalEvent(orbitalName, request);
+    const response = await this.hostEvent(orbitalName, request);
     if (!response.success) {
       effectLog.error('tick:execute-error', { tick: request.tick, error: response.error ?? 'the kernel refused the tick' });
     }
@@ -874,7 +869,7 @@ export class OrbitalServerRuntime {
       });
     }
     const engine = this.kernelEngine;
-    void this.processOrbitalEvent(orbitalName, request).then((response) => {
+    void this.hostEvent(orbitalName, request).then((response) => {
       if (engine === null || this.kernelEngine !== engine) return;
       this.inboundWaits.settle(engine, response.emittedEvents, performance.now());
       this.armWake();
@@ -1024,21 +1019,13 @@ export class OrbitalServerRuntime {
       ok: true, response,
       ...(stream ? { streamItems: [...streamItems, { type: 'complete', data: response, timestamp: Date.now() }] } : {}),
     });
-    let response: EventResponse;
     try {
-      response = await this.runOrbitalEvent(orbital, request, onPush, { input, wire, ...(client !== undefined ? { client } : {}) });
+      return answer(this.toldView(await this.runOrbitalEvent(orbital, request, onPush, { input, wire, ...(client !== undefined ? { client } : {}) }), request.event));
     } catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));
       xOrbitalLog.error('dispatchEventRequest:error', { orbital, event: request.event, entityId: request.entityId, error: failure.message });
       return { ok: false, error: failure.message, ...refusalOf(failure) };
     }
-    if (!toldAsClient(request, wire, client)) return answer(response);
-    if (response.clientView === undefined) {
-      const failure = new Error(`OrbitalServerRuntime: the kernel answered the client request "${request.event}" with no client view`);
-      xOrbitalLog.error('dispatchEventRequest:no-client-view', { orbital, event: request.event, error: failure.message });
-      return { ok: false, error: failure.message, ...refusalOf(failure) };
-    }
-    return answer(response.clientView);
   }
 
   async dispatchExternalInput(
@@ -1060,14 +1047,21 @@ export class OrbitalServerRuntime {
     }, onPush);
   }
 
-  /** An input request run on the kernel with `input` set: the kernel admits only a declared external input and refuses the rest (a refusal throws). */
+  /** An input request is an outside call: the kernel admits only a declared input a route page offers, and runs it as the client it names, else the signed-out visitor (EXEC-SEED-5). */
   private async dispatchInputRequest(orbital: string, request: EventRequest, onPush?: (item: PushItem) => void): Promise<EventResponse> {
-    return this.runOrbitalEvent(orbital, request, onPush, { input: true, wire: false });
+    return this.toldView(await this.runOrbitalEvent(orbital, request, onPush, { input: true, wire: false, client: true }), request.event);
+  }
+
+  /** What the kernel judged for this request's caller. A kernel holding no program has no rows or frames to strip. */
+  private toldView(response: EventResponse, event: string): EventResponse {
+    if (response.clientView !== undefined) return response.clientView;
+    if (this.kernelEngine === null) return response;
+    throw new Error(`OrbitalServerRuntime: the kernel answered the request "${event}" with no client view`);
   }
 
   /**
    * An inbound delivery (`/api/hooks/<name>`): the runtime decides whether the name is served, runs
-   * the handler through `processOrbitalEvent` and answers; the host only carries the bytes.
+   * the handler through `hostEvent` and answers; the host only carries the bytes.
    */
   async deliverInbound(name: string, delivery: InboundDelivery, onPush?: (item: PushItem) => void): Promise<InboundAnswer> {
     if (this.kernelEngine === null) {
@@ -1075,11 +1069,24 @@ export class OrbitalServerRuntime {
       if ('route' in found) throw new Error(`OrbitalServerRuntime: a kernel with no program served the inbound name "${name}"`);
       return found.answer;
     }
-    const send = (orbital: string, req: EventRequest): Promise<EventResponse> => this.processOrbitalEvent(orbital, req, onPush);
+    const send = (orbital: string, req: EventRequest): Promise<EventResponse> => this.hostEvent(orbital, req, onPush);
     return dispatchInbound(this.kernelEngine, this.inboundWaits, name, delivery, send, (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined), () => performance.now());
   }
 
   async processOrbitalEvent(
+    orbitalName: string,
+    request: EventRequest,
+    onPush?: (item: PushItem) => void,
+  ): Promise<EventResponse> {
+    try {
+      return this.toldView(await this.runOrbitalEvent(orbitalName, request, onPush), request.event);
+    } catch (error) {
+      return this.failedEvent(orbitalName, request, error instanceof Error ? error : String(error));
+    }
+  }
+
+  /** The host's own run (tick, completion, inbound): the whole answer, which the kernel's inbound contract reads. */
+  private async hostEvent(
     orbitalName: string,
     request: EventRequest,
     onPush?: (item: PushItem) => void,
@@ -1093,21 +1100,25 @@ export class OrbitalServerRuntime {
     try {
       return await this.runOrbitalEvent(orbitalName, request, onPush);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      xOrbitalLog.error('processOrbitalEvent:error', {
-        orbital: orbitalName,
-        event: request.event,
-        entityId: request.entityId,
-        error: message,
-      });
-      return {
-        success: false,
-        transitioned: false,
-        states: {},
-        emittedEvents: [],
-        error: message,
-      };
+      return this.failedEvent(orbitalName, request, error instanceof Error ? error : String(error));
     }
+  }
+
+  private failedEvent(orbitalName: string, request: EventRequest, error: Error | string): EventResponse {
+    const message = error instanceof Error ? error.message : error;
+    xOrbitalLog.error('processOrbitalEvent:error', {
+      orbital: orbitalName,
+      event: request.event,
+      entityId: request.entityId,
+      error: message,
+    });
+    return {
+      success: false,
+      transitioned: false,
+      states: {},
+      emittedEvents: [],
+      error: message,
+    };
   }
 
   /** One request run on the kernel; a failure throws, for a caller that answers it by its own rule. */
@@ -1123,9 +1134,7 @@ export class OrbitalServerRuntime {
     await this.resolveRegisteredOrbital(orbitalName);
 
     if (this.kernelEngine === null) {
-      const refused = (await this.contractEngine()).dispatchRefusal(orbitalName, kernelRequest(request, request.locale), caller);
-      // A kernel holding no program has no rows or frames to strip: its refusal is what the client is told.
-      return toldAsClient(request, caller.wire, caller.client) ? { ...refused, clientView: refused } : refused;
+      return (await this.contractEngine()).dispatchRefusal(orbitalName, kernelRequest(request, request.locale), caller);
     }
 
     try {

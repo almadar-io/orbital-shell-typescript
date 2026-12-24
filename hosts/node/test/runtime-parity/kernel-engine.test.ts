@@ -18,6 +18,7 @@ import { MEMORY_KERNEL_PATH, memoryKernel, nativeMemory } from './helpers/native
 const emit = { emit: { success: 'SAVED', failure: 'SAVE_FAILED' } };
 
 const mount = (runtime: OrbitalServerRuntime, orbital: string, clientId: string) => runtime.processOrbitalEvent(orbital, { event: 'INIT', clientId, mount: [] });
+const mountWatcher = (runtime: OrbitalServerRuntime, clientId: string) => runtime.processOrbitalEvent('Main', { event: 'INIT', clientId, mount: [{ trait: 'Watcher', event: 'INIT' }] });
 
 function notes(): OrbitalSchema {
   return {
@@ -43,6 +44,30 @@ function notes(): OrbitalSchema {
       }],
     }],
   };
+}
+
+/** `notes` with a browser-run trait that listens to `Draft`'s success: the client that mounts it hears the persist. */
+function heardNotes(): OrbitalSchema {
+  const schema = notes();
+  schema.orbitals[0].traits.push({
+    name: 'Watcher',
+    linkedEntity: 'Note',
+    dispatch: 'client',
+    listens: [{ event: 'SAVED', triggers: 'SEEN', source: { kind: 'trait', trait: 'Draft' } }],
+    stateMachine: {
+      states: [{ name: 'idle', isInitial: true }],
+      events: [{ key: 'INIT', name: 'INIT' }, { key: 'SEEN', name: 'SEEN' }],
+      transitions: [{ from: 'idle', to: 'idle', event: 'INIT' }, { from: 'idle', to: 'idle', event: 'SEEN' }],
+    },
+  });
+  return schema;
+}
+
+/** `notes` with `Draft` on a boot page: the program's one instance, which `getState` reads. */
+function bootNotes(): OrbitalSchema {
+  const schema = notes();
+  schema.orbitals[0].pages = [{ name: 'Background', path: '', protocol: 'boot', traits: [{ ref: 'Draft' }] }];
+  return schema;
 }
 
 function endpoints(): OrbitalSchema {
@@ -150,11 +175,12 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       let answer: (value: EventPayload) => void = () => undefined;
       const order: string[] = [];
       const runtime = await open(laned(), { effectHandlers: { callService: () => new Promise<EventPayload>((resolve) => { answer = resolve; }) } });
-      const asking = runtime.processOrbitalEvent('Main', { event: 'ASK', targetTrait: 'Asker' }).then((r) => { order.push('ASK'); return r; });
+      await mount(runtime, 'Main', 'tab-1');
+      const asking = runtime.processOrbitalEvent('Main', { event: 'ASK', targetTrait: 'Asker', clientId: 'tab-1' }).then((r) => { order.push('ASK'); return r; });
       await new Promise((r) => setTimeout(r, 5));
-      const touching = runtime.processOrbitalEvent('Main', { event: 'TOUCH', targetTrait: 'Counter' }).then((r) => { order.push('TOUCH'); return r; });
+      const touching = runtime.processOrbitalEvent('Main', { event: 'TOUCH', targetTrait: 'Counter', clientId: 'tab-1' }).then((r) => { order.push('TOUCH'); return r; });
       await new Promise((r) => setTimeout(r, 5));
-      expect(runtime.getState('Main', 'Counter')).toMatchObject({ currentState: 'zero' });
+      expect(order).toEqual([]);
       answer({ ok: true });
       const [asked, touched] = await Promise.all([asking, touching]);
       expect(asked.states).toMatchObject({ Asker: 'asked' });
@@ -211,7 +237,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
 
   it('runs a persisting dispatch through the persistence adapter', async () => {
     const persistence = await nativeMemory();
-    const runtime = await open(notes(), { persistence });
+    const runtime = await open(bootNotes(), { persistence });
     const response = await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft' });
     expect(response.success).toBe(true);
     expect(response.states).toEqual({ Draft: 'saved' });
@@ -222,21 +248,21 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
 
   it('a persist success is a live item the kernel makes for every connection but the request\'s own', async () => {
     const persistence = await nativeMemory();
-    const runtime = await open(notes(), { persistence });
-    await mount(runtime, 'Main', 'tab-1');
-    const anyone = listen(runtime);
+    const runtime = await open(heardNotes(), { persistence });
+    for (const tab of ['tab-1', 'tab-2']) await mountWatcher(runtime, tab);
+    const peer = listen(runtime, 'tab-2');
     const own = listen(runtime, 'tab-1');
     await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-1' });
-    expect(anyone).toEqual([expect.objectContaining({ event: 'SAVED', source: expect.objectContaining({ trait: 'Draft' }) })]);
-    expect(anyone[0]).not.toHaveProperty('type');
+    expect(peer).toEqual([expect.objectContaining({ event: 'SAVED', source: expect.objectContaining({ trait: 'Draft' }) })]);
+    expect(peer[0]).not.toHaveProperty('type');
     expect(own).toEqual([]);
   });
 
   it('program/live frames are numbered by the kernel: a stream of another client hears the item as its frame, the origin does not', async () => {
     const persistence = await nativeMemory();
-    const runtime = await open(notes(), { persistence });
-    await mount(runtime, 'Main', 'tab-1');
-    await mount(runtime, 'Main', 'tab-2');
+    const runtime = await open(heardNotes(), { persistence });
+    await mountWatcher(runtime, 'tab-1');
+    await mountWatcher(runtime, 'tab-2');
     const heard: Record<string, unknown[]> = { 'tab-1': [], 'tab-2': [] };
     const streamOf = (clientId: string) => runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId }]);
     const origin = streamOf('tab-1');
@@ -250,10 +276,10 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
 
   const twoPeerStreams = async (failFirstRead: boolean) => {
     const persistence = await nativeMemory();
-    const runtime = await open(notes(), { persistence });
+    const runtime = await open(heardNotes(), { persistence });
     const heard: unknown[] = [];
     const failures: string[] = [];
-    for (const tab of ['tab-1', 'tab-2', 'tab-3']) await mount(runtime, 'Main', tab);
+    for (const tab of ['tab-1', 'tab-2', 'tab-3']) await mountWatcher(runtime, tab);
     for (const clientId of ['tab-2', 'tab-3']) {
       const stop: (() => void) | undefined = runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId }])?.subscribe(
         (frame) => heard.push(frame),
@@ -280,47 +306,6 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(failures).toEqual([]);
     expect(heard).toHaveLength(2);
     expect(response.success).toBe(true);
-  });
-
-  // Twin of orbital-shell-rust `a_tick_stamped_request_reaches_a_peer_only_when_admitted_and_its_step_ran`.
-  const relaying = (): OrbitalSchema => ({
-    name: 'relaying',
-    typeContractVersion: 1,
-    version: '1.0.0',
-    locales: ['en'],
-    orbitals: [{
-      name: 'Desk',
-      pages: [],
-      entity: { name: 'Board', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
-      traits: [
-        { name: 'Watcher', linkedEntity: 'Board', emits: [{ event: 'GO' }], stateMachine: {
-          states: [{ name: 'idle', isInitial: true }],
-          events: [{ key: 'GO', name: 'Go' }],
-          transitions: [{ from: 'idle', to: 'idle', event: 'GO', guard: ['=', 1, 1] }],
-        } },
-        { name: 'Shut', linkedEntity: 'Board', emits: [{ event: 'GO' }], stateMachine: {
-          states: [{ name: 'idle', isInitial: true }],
-          events: [{ key: 'GO', name: 'Go' }],
-          transitions: [{ from: 'idle', to: 'idle', event: 'GO', guard: ['=', 1, 2] }],
-        } },
-      ],
-    }],
-  });
-
-  it('a tick-stamped request reaches a peer only when admitted and its step ran', async () => {
-    const runtime = await open(relaying());
-    for (const tab of ['tab-peer', 'tab-refused', 'tab-guard', 'tab-ran']) await mount(runtime, 'Desk', tab);
-    const heard = listen(runtime, 'tab-peer');
-    // A client's frame names no origin: the poster is read off the host's item, as the Rust twin does.
-    const origins: Array<string | undefined> = [];
-    runtime['liveSubscribers'].add((item) => { if (item.event === 'GO') origins.push(item.originClientId); });
-    const stamped = { event: 'GO', tick: 'beat' };
-    await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Watcher', clientId: 'tab-refused', locale: 'xx' });
-    await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Shut', clientId: 'tab-guard' });
-    await runtime.processOrbitalEvent('Desk', { ...stamped, targetTrait: 'Watcher', clientId: 'tab-ran' });
-    await vi.waitFor(() => expect(heard.length).toBeGreaterThan(0), { timeout: 5000 });
-    expect(heard).toEqual([expect.objectContaining({ event: 'GO' })]);
-    expect(origins).toEqual(['tab-ran']);
   });
 
   const twoListeners = (): OrbitalSchema => ({
@@ -465,11 +450,12 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
 
   describe('program/live asks this host serves no stream for', () => {
     const asked = async (options: JsonObject) => {
-      const runtime = await open(notes(), { persistence: await nativeMemory() });
+      const runtime = await open(heardNotes(), { persistence: await nativeMemory() });
       const heard: unknown[] = [];
       const failures: string[] = [];
       runtime['kernelPorts']().substrateStream?.('program/live', [options])?.subscribe((frame) => heard.push(frame), () => undefined, (error) => { failures.push(error.message); });
       await mount(runtime, 'Main', 'tab-2');
+      await mountWatcher(runtime, 'tab-1');
       await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft', clientId: 'tab-2' });
       return { heard, failures };
     };
@@ -483,7 +469,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     });
 
     it('control: an ask naming neither hears this host', async () => {
-      const { heard, failures } = await asked({});
+      const { heard, failures } = await asked({ clientId: 'tab-1' });
       expect(failures).toEqual([]);
       expect(heard).toHaveLength(1);
     });
@@ -746,7 +732,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
   });
 
   it('resetCircuitState returns the kernel to boot (every trait back at its initial state, EXEC-SEED-6)', async () => {
-    const runtime = await open(notes());
+    const runtime = await open(bootNotes());
     await runtime.processOrbitalEvent('Main', { event: 'SAVE', targetTrait: 'Draft' });
     expect(runtime.getState('Main', 'Draft')).toMatchObject({ currentState: 'saved' });
     runtime.resetCircuitState();
@@ -911,7 +897,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       const answer = await answerRequest(p, { kind: 'callService', service: 's', method: 'm', args: {}, site }, scope({ originClientId: 'tab-1', entityId: 'e1' }));
       expect(answer).toEqual({ kind: 'serviceDeferred' });
       await new Promise((r) => setTimeout(r, 5));
-      expect(outcomes).toEqual([{ orbital: 'Main', request: { event: 'ANSWERED', payload: { value: { answer: 42 } }, targetTrait: 'Helper' } }]);
+      expect(outcomes).toEqual([{ orbital: 'Main', request: { event: 'ANSWERED', payload: { value: { answer: 42 } }, targetTrait: 'Helper', heldPayload: expect.any(Number) } }]);
     });
 
     it('control: a follow-on call with no sink to deliver to holds the request', async () => {

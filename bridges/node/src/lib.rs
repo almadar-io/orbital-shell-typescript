@@ -911,6 +911,12 @@ pub fn event_wires(schema_json: String) -> napi::Result<String> {
     api::event_wires(&schema_json).map_err(js)
 }
 
+/// The traits each of a `TraitDefinition[]` (as JSON) embeds, by the kernel: `string[][]` as JSON, in the order given.
+#[napi]
+pub fn embedded_trait_refs(traits_json: String) -> napi::Result<String> {
+    api::embedded_trait_refs(&traits_json).map_err(js)
+}
+
 #[napi]
 pub fn skin_world_matrices(bones_json: String, pose_json: String) -> napi::Result<String> {
     api::skin_world_matrices(&bones_json, &pose_json).map_err(js)

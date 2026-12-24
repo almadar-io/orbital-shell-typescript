@@ -41,5 +41,5 @@ orbital TickOrbital {
     }
   }
 
-  page "/tick" -> Ticker
+  page boot as TickStart -> Ticker
 }
