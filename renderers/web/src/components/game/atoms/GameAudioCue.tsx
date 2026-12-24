@@ -49,11 +49,12 @@ export function GameAudioCue({
 
     const musicKey = musicPlay?.key ?? '';
     const musicSource = musicPlay?.source ?? '';
+    const musicVolume = musicPlay?.volume ?? 0;
     const musicRef = useRef(musicPlay);
     musicRef.current = musicPlay;
     useEffect(() => {
         if (musicRef.current) playMusicPlan(musicRef.current);
-    }, [musicKey, musicSource, playMusicPlan]);
+    }, [musicKey, musicSource, musicVolume, playMusicPlan]);
 
     useEffect(() => {
         if (muted !== undefined) setMuted(muted);

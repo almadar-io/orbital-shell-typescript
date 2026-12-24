@@ -75,4 +75,21 @@ describe('GameAudioCue plays the plans std-audio-cue resolved', () => {
     view.rerender(cue({ cueSeq: 0, musicPlay: theme }));
     expect(FakeAudio.created.map((a) => [a.src, a.loop])).toEqual([['/music/theme.mp3', true]]);
   });
+
+  it('a new volume for the running track is heard on it, during its fade in and after', () => {
+    vi.useFakeTimers();
+    try {
+      const view = render(cue({ cueSeq: 0, musicPlay: theme }));
+      vi.advanceTimersByTime(750);
+      view.rerender(cue({ cueSeq: 0, musicPlay: { ...theme, volume: 0.5 } }));
+      vi.advanceTimersByTime(1000);
+      expect(FakeAudio.created).toHaveLength(1);
+      expect(FakeAudio.created[0].volume).toBeCloseTo(0.4);
+      view.rerender(cue({ cueSeq: 0, musicPlay: { ...theme, volume: 0.25 } }));
+      expect(FakeAudio.created).toHaveLength(1);
+      expect(FakeAudio.created[0].volume).toBeCloseTo(0.2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

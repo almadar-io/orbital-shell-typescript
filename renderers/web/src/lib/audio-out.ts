@@ -102,12 +102,19 @@ export class AudioOut {
         }
     }
 
+    private musicVolume(plan: AudioPlay): number {
+        return Math.min(1, plan.volume * this.volumeValue);
+    }
+
     private startMusic(plan: AudioPlay): void {
-        if (plan.key === this.musicKey) return;
+        if (plan.key === this.musicKey) {
+            this.musicPlan = plan;
+            if (!this.musicFade && this.musicEl) this.musicEl.volume = this.musicVolume(plan);
+            return;
+        }
         this.pendingMusic = plan;
         this.listenForUnlock();
         const totalSteps = Math.max(1, plan.fadeMs / FADE_STEP_MS);
-        const targetVolume = Math.min(1, plan.volume * this.volumeValue);
         this.clearMusicFade();
 
         const incoming = new Audio(plan.source);
@@ -134,7 +141,7 @@ export class AudioOut {
         this.musicFade = setInterval(() => {
             step++;
             const progress = Math.min(step / totalSteps, 1);
-            incoming.volume = Math.min(1, targetVolume * progress);
+            incoming.volume = this.musicVolume(this.musicPlan ?? plan) * progress;
             if (outgoing) outgoing.volume = Math.max(0, outgoingStartVol * (1 - progress));
             if (progress >= 1) {
                 this.clearMusicFade();
@@ -208,7 +215,7 @@ export class AudioOut {
             for (const audio of pool) audio.volume = Math.min(1, entryVol * clamped);
         }
         if (!this.musicFade && this.musicEl) {
-            this.musicEl.volume = Math.min(1, (this.musicPlan?.volume ?? 1) * clamped);
+            this.musicEl.volume = this.musicPlan ? this.musicVolume(this.musicPlan) : clamped;
         }
         this.changed();
     }
