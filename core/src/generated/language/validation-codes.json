@@ -2377,7 +2377,7 @@
   {
     "code": "ORB_X_CLOSED_EMIT_UNGUARDED_LISTENER",
     "category": "trait_event",
-    "description": "A browser or route-page listener with no `when` guard and no `per` key hears a row-less event of a trait whose entity not every client may read"
+    "description": "A browser or route-page listener with no `when` guard and no `per` key hears a row-less event of a trait whose entity no client may read"
   },
   {
     "code": "ORB_X_COLLECTION_ENUM_MISMATCH",
