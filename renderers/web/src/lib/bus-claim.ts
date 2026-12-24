@@ -3,8 +3,8 @@
  * event. Every key one emit fans to (scope-chain bubbling, a listen route)
  * carries the same `source` object, so the first delivery to a (trait, event)
  * claims it and the rest are the same event again. A sourceless emit is never
- * deduplicated. Shared by the runtime ingress (`useBusIngress`), `useUIEvents`
- * and compiled listens.
+ * deduplicated. The runtime ingress (`useBusIngress`) claims through
+ * `claimDispatch` below.
  */
 import type { BusEventSource } from "@almadar/core";
 

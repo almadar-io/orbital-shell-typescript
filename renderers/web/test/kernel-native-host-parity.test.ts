@@ -42,9 +42,12 @@ it('the actual wasm supplies ordered stream items and queues unrelated dispatche
     expect(items[1]).toMatchObject({ type: 'effect', data: ['navigate', '/next'] });
     expect(items[2]).toMatchObject({ type: 'event', data: { event: 'LAST' } });
     expect(items[3]).toMatchObject({ type: 'complete', data: response });
-    const first = engine.evaluate('Main', { event: 'ASK', targetTrait: 'Worker' }, { orbital: 'Main' });
+    // A request naming no client runs in its own throwaway session (EXEC-DIST-9): both dispatches name the one mounted session.
+    const viewer = { orbital: 'Main', originClientId: 'tab-1' };
+    await engine.evaluate('Main', { event: 'INIT', targetTrait: 'Worker', clientId: 'tab-1' }, viewer);
+    const first = engine.evaluate('Main', { event: 'ASK', targetTrait: 'Worker', clientId: 'tab-1' }, viewer);
     await flush();
-    const second = engine.evaluate('Main', { event: 'FINISH', targetTrait: 'Worker' }, { orbital: 'Main' }).then((result) => { calls.push('finish'); return result; });
+    const second = engine.evaluate('Main', { event: 'FINISH', targetTrait: 'Worker', clientId: 'tab-1' }, viewer).then((result) => { calls.push('finish'); return result; });
     await flush();
     expect(calls).toEqual(['ask']);
     release();

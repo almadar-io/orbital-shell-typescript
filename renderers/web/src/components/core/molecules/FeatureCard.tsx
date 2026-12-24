@@ -18,6 +18,7 @@ import { Typography } from '../../../core';
 import { Button } from '../../../core';
 
 import { domPassthrough } from '../../../core';
+import { followHref, useNavStack } from '../../../core';
 /**
  * FeatureCard — an icon-led card pairing a title and description to call out a
  * single product feature.
@@ -66,6 +67,7 @@ export const FeatureCard: React.FC<FeatureCardProps> = ({
   ...rest
 }) => {
   const { t } = useTranslate();
+  const navStack = useNavStack();
   const renderIcon = () => {
     if (!icon) return null;
     return (
@@ -80,7 +82,7 @@ export const FeatureCard: React.FC<FeatureCardProps> = ({
 
   const handleLinkClick = () => {
     if (href) {
-      window.open(href, '_blank', 'noopener,noreferrer');
+      followHref(href, navStack);
     }
   };
 

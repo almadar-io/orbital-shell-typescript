@@ -35,7 +35,7 @@ describe('component contrast audit: text on the page ground', () => {
   });
   it('the accent ink is not painted on the page ground in text (icons are the one ratcheted site)', () => {
     const accent = failing.find((f) => f.pair === 'text-accent on page');
-    expect(accent?.sites).toEqual(['src/components/core/molecules/FeatureCard.tsx:76']);
+    expect(accent?.sites).toEqual(['src/components/core/molecules/FeatureCard.tsx:78']);
     expect(failing.find((f) => f.pair === 'hover: text-accent on page')).toBeUndefined();
   });
 });

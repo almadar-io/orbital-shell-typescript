@@ -44,12 +44,17 @@ describe('traitEventWires — who the runtime actually delivers to', () => {
     expect(pairs(s)).toEqual(['Intake.Flow->Patient.Chart:SUBMITTED']);
   });
 
-  it('a bare listen hears every emitter of the event, as the runtime bus delivers it', () => {
+  it('a `*` listen hears every emitter of the event, as the runtime bus delivers it', () => {
     const s = schema(
-      { name: 'A', traits: [trait('Emit', ['PING'], []), trait('Hear', [], [listen('PING')])] },
+      { name: 'A', traits: [trait('Emit', ['PING'], []), trait('Hear', [], [listen('PING', { kind: 'any' })])] },
       { name: 'B', traits: [trait('Emit', ['PING'], [])] },
     );
     expect(pairs(s)).toEqual(['A.Emit->A.Hear:PING', 'B.Emit->A.Hear:PING']);
+  });
+
+  it('a listen naming no source hears no trait', () => {
+    const s = schema({ name: 'A', traits: [trait('Emit', ['PING'], []), trait('Hear', [], [listen('PING')])] });
+    expect(pairs(s)).toEqual([]);
   });
 
   it('a legacy dotted listen names its source', () => {
@@ -96,7 +101,7 @@ describe('traitEventWires — computed once per schema', () => {
     for (const e of instances) for (const emit of e.trait.emits ?? []) for (const l of instances) {
       if (l.orbital === e.orbital && l.trait.name === e.trait.name) continue;
       for (const ln of l.trait.listens ?? []) {
-        const scoped = ln.source?.kind === 'trait' ? l.orbital === e.orbital && ln.source.trait === e.trait.name : true;
+        const scoped = ln.source?.kind === 'trait' ? l.orbital === e.orbital && ln.source.trait === e.trait.name : ln.source?.kind === 'any';
         if (ln.event === emit.event && scoped) out.push(`${e.orbital}.${e.trait.name}->${l.orbital}.${l.trait.name}:${emit.event}`);
       }
     }
@@ -106,7 +111,7 @@ describe('traitEventWires — computed once per schema', () => {
     name: `O${i}`,
     traits: [
       trait('Browse', ['CREATE', `PING${i % 3}`], [listen('SAVED', { kind: 'trait', trait: 'Form' })]),
-      trait('Form', ['SAVED'], [listen('CREATE', { kind: 'trait', trait: 'Browse' }), listen(`PING${(i + 1) % 3}`)]),
+      trait('Form', ['SAVED'], [listen('CREATE', { kind: 'trait', trait: 'Browse' }), listen(`PING${(i + 1) % 3}`, { kind: 'any' })]),
     ],
   })));
 

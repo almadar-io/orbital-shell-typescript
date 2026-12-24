@@ -500,10 +500,13 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
   it('c68_a_payload_field_names_no_row', async () => {
     const orbs = orbitals('runtime', [['set', '@entity.score', 5]]);
     let bus!: ReturnType<typeof useEventBus>;
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()}>{children}</KernelEngineProvider>
+    );
     const { result } = renderHook(() => {
       bus = useEventBus();
       return usePortedTraitStateMachine(stubSlots(), { stamp: TEST_STAMP, orbitals: orbs }, { path: '/' });
-    });
+    }, { wrapper });
     await mountsSettled(result, 1);
     await act(async () => { bus.emit('UI:Main.Driver.BUMP', { entityId: 'r1' }); });
     await waitFor(() => expect(result.current.getTraitState('Driver')?.currentState).toBe('busy'));

@@ -124,12 +124,15 @@ orbital Feed {
 `);
 
 describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost reads rows for a service', () => {
+  // Compiled outside the timed body: `clientProgram` blocks on the one-compile-at-a-time lock.
+  const schema = reading();
+
   it('has the kernel list the entity\'s own store and narrow it by @read', async () => {
     let lent: ServiceHostPorts | undefined;
     const host = await openBrowserHost({
       kernel: await loadTestKernel(),
       databaseName: dbName(),
-      schema: reading(),
+      schema,
       callService: async (_service, _action, _params, context) => {
         lent = context?.host;
         return { watchId: 'w-1' };
@@ -202,7 +205,9 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
   it('re-arms its wake when the kernel says the clock moved after a wake-driven drain', async () => {
     const { host, fired, answer, asked } = await hosted(deadlineProgram({ onInit: [], onAnswer: [ARM_NOW], ticking: true }));
     try {
-      await host.send('Desk', { targetTrait: 'Asker', event: 'GO' });
+      // An unnamed request is a throwaway visitor whose armed events end with it (EXEC-DIST-9): a mounted tab arms.
+      await host.send('Desk', { targetTrait: 'Target', event: 'INIT', clientId: 'tab-1' });
+      await host.send('Desk', { targetTrait: 'Asker', event: 'GO', clientId: 'tab-1' });
       await vi.waitFor(() => expect(asked()).toBe(true));
       expect(fired).toEqual([]);
       answer();
@@ -236,7 +241,7 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
   it('a program with only a sched/after deadline arms its wake', async () => {
     const { host, fired } = await hosted(deadlineProgram({ onInit: [ARM_NOW], onAnswer: [], ticking: false }));
     try {
-      await host.send('Desk', { targetTrait: 'Target', event: 'INIT' });
+      await host.send('Desk', { targetTrait: 'Target', event: 'INIT', clientId: 'tab-1' });
       await vi.waitFor(() => expect(fired).toEqual(['$armed:alarm']), { timeout: 5_000 });
     } finally {
       host.close();

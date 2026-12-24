@@ -17,7 +17,6 @@ import { Button } from '../../src/core';
 import { TableView } from '../../src/components/core/molecules/TableView';
 import { Form } from '../../src/components/core/organisms/Form';
 import { beginPending, endPending } from '../../src/core';
-import { useUIEvents } from '../../src/hooks/useUIEvents';
 
 /** Simulated ingress: begins each `UI:<event>` pendingKey; `settle()` ends them. */
 const inFlight: string[] = [];
@@ -126,20 +125,6 @@ describe('busy action controls', () => {
     expect(submit.getAttribute('aria-busy')).toBe('true');
     settleAll();
     expect(submit.getAttribute('aria-busy')).toBeNull();
-  });
-
-  it('compiled path: useUIEvents keeps the firing button busy until the generated queue settles the dispatch', async () => {
-    let release: () => void = () => {};
-    function CompiledTrait(): null {
-      useUIEvents((_e: 'SAVE') => new Promise<void>((r) => { release = r; }), 'NoteOrbital.NoteView', ['SAVE'] as const);
-      return null;
-    }
-    wrap(<><CompiledTrait /><Button action="NoteOrbital.NoteView.SAVE">Save</Button></>, []);
-    const btn = screen.getByTestId('action-NoteOrbital.NoteView.SAVE');
-    fireEvent.click(btn);
-    expect(btn.getAttribute('aria-busy')).toBe('true');
-    await act(async () => { release(); await Promise.resolve(); });
-    expect(btn.getAttribute('aria-busy')).toBeNull();
   });
 
   it('a focused button keeps focus while busy (never natively disabled) and ignores re-activation', () => {

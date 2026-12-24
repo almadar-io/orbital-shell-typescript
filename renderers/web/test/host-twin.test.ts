@@ -339,6 +339,7 @@ describe.skipIf(!kernelAvailable())('a local store host answers only what it has
 
   it('c85_a_local_host_refuses_a_program_effect_by_name', async () => {
     const engine = await local();
+    await send(engine, 'INIT');
     expect(JSON.stringify(await send(engine, 'LIST'))).toContain('behavior/catalog: a local store host provides no program effects');
     engine.dispose();
   });
@@ -354,6 +355,7 @@ describe.skipIf(!kernelAvailable())('a local store host answers only what it has
       }
       return {};
     });
+    await send(engine, 'INIT');
     await send(engine, 'ASK');
     await vi.waitFor(() => expect(refusals).toEqual(['Beat.MESSAGE: a local store host takes no live delivery']));
     engine.dispose();

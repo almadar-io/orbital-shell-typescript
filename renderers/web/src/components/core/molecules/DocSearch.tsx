@@ -17,6 +17,7 @@ import { Input } from '../../../core';
 import { useTranslate } from '../../../core';
 
 import { domPassthrough, useOutsidePress } from '../../../core';
+import { followHref, useNavStack } from '../../../core';
 export interface DocSearchResult {
   title: string;
   href: string;
@@ -40,6 +41,7 @@ export function DocSearch({
   ...rest
 }: DocSearchProps) {
   const { t } = useTranslate();
+  const navStack = useNavStack();
   const resolvedPlaceholder = placeholder ?? t('docSearch.placeholder');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<DocSearchResult[]>([]);
@@ -101,8 +103,8 @@ export function DocSearch({
     setIsOpen(false);
     setQuery('');
     setResults([]);
-    window.location.href = href;
-  }, []);
+    followHref(href, navStack);
+  }, [navStack]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {

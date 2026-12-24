@@ -776,8 +776,8 @@ function ResolvedSlotContent({
   // Render content based on slot type. For interactive portal slots
   // (modal, drawer) the X / overlay click is a user dismiss, which the
   // owning trait usually models as a CLOSE/CANCEL transition. Emit both
-  // standard close-style events on the eventBus so `useUIEvents` in the
-  // trait hook dispatches them — without this, clicking X just clears
+  // standard close-style events on the eventBus so `useBusIngress`
+  // dispatches them — without this, clicking X just clears
   // the slot DOM but the trait stays in `open` and any subsequent open
   // attempt no-ops because the state machine thinks it's already there.
   // Mirrors `ModalSlot.handleClose` (which has done it right all along).
@@ -977,7 +977,7 @@ function CompiledPortal({ slot, className, pattern, sourceTrait, children, open,
   }, []);
 
   // X / overlay click on an interactive portal slot is a user dismiss.
-  // Emit UI:CLOSE + UI:CANCEL so the owning trait's `useUIEvents` hook
+  // Emit UI:CLOSE + UI:CANCEL so `useBusIngress`
   // dispatches them and the state machine actually advances, mirroring
   // what ModalSlot does. Without this the X clears the DOM but the
   // trait stays in `open` and the next OPEN no-ops on a same-state

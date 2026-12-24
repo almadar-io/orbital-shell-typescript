@@ -60,7 +60,7 @@ const BANNED_TEMPLATE_HOOKS = new Set([
   "useDebugValue", "useDeferredValue", "useTransition", "useId",
   "useSyncExternalStore", "useInsertionEffect",
   "useAssets", "useAssetsOptional", "useEntityData", "useEntityList",
-  "useEntityMutations", "useUISlots", "useUIEvents",
+  "useEntityMutations", "useUISlots",
 ]);
 
 /**

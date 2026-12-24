@@ -134,7 +134,31 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: finding.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-266`
+- **G-ORBITAL-SHELL-TYPESCRIPT-266** [owner-decision] — The web shell paints its own error box when a mount fails or the server refuses the page; no `.lolo` line states it. Owner: orbital-shell-typescript renderers/web (`src/hooks/useTraitStateMachine.ts` ~478-508). Symptom: the host, not the program, decides what a failed page shows. Removing it would change what a user sees: a failed or refused page would be blank unless the program declares a failure render, and none does today. Reproduction: by reading, not run. Prevention rung: none in validate; a renderer guard test.
+  Pillar: 3. Severity: medium.
+  Root cause: H1.
+  Evidence: finding.
+  Validate-preventable: no.
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-267** [owner-decision] — A host timer removes slot content after `autoDismissMs`. Owner: orbital-shell-typescript renderers/web (`src/hooks/useUISlots.ts` ~507-532). Symptom: the shell schedules and removes what the kernel rendered. Removing it would change what a user sees: notices that now vanish would stay until something in the program clears them. Reproduction: by reading, not run. Prevention rung: none in validate; a renderer guard test.
+  Pillar: 3. Severity: medium.
+  Root cause: H1.
+  Evidence: finding.
+  Validate-preventable: no.
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-268** [owner-decision] — Dismissing a modal or dock slot raises `CLOSE` and `CANCEL`, two event names no `.lolo` line states, and no kernel field names the dismiss event. Owner: orbital-shell-typescript renderers/web (`src/components/core/organisms/UISlotRenderer.tsx` ~686, ~793, ~993). Symptom: the host picks which events a dismiss sends. Removing either would change what a user sees: modals that rely on it would stop closing. Reproduction: by reading, not run. Prevention rung: none in validate today; (2) once a declaration names the dismiss event.
+  Pillar: 3. Severity: medium.
+  Root cause: H1.
+  Evidence: finding.
+  Validate-preventable: no.
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-269** [owner-decision] — The TypeScript host picks the order a secret is read from (credential store, then the process environment unless `ALMADAR_CREDENTIALS_SOURCE=store`). Owner: orbital-shell-typescript (`runtime/kernel/src/credentials/scope.ts`, `resolveCredentialRef`); the Rust store has the same fallback (`security/credentials.rs`, EXEC-CRYPTO-4). Symptom: an unset store entry is answered from the host's environment, by a rule no program line states. Removing the fallback would change what a user sees: deploys that rely on environment variables would lose their secrets. Reproduction: by reading, not run. Prevention rung: none in validate; a host test.
+  Pillar: 3. Severity: medium.
+  Root cause: H1.
+  Evidence: finding.
+  Validate-preventable: no.
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-274`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-262** [mechanical] — A browser that keeps a session for a person the app has no row for shows "The server refused this page / Unauthorized" on every page, settings included, with no way to sign out. Owner: orbital-shell-typescript web client (to check: whether it should drop the refused session). Seen 2026-12-23: signed in to Inventory on 127.0.0.1:4790, then Time Tracking served on the same address. Workaround: clear the site's storage. Prevention rung: (3) a renderer test with a kept session the server refuses.
   Pillar: none. Severity: medium.
@@ -342,3 +366,23 @@ Next code: `G-ORBITAL-SHELL-TYPESCRIPT-266`
   Evidence: latent.
   Validate-preventable: no.
   2026-12-23 severity re-judged by one rubric, low to medium: compile succeeds with unrunnable client, only warned; latent missing failure.
+- **G-ORBITAL-SHELL-TYPESCRIPT-270** [owner-decision] — FeatureCard and DocSearch links now go through the one link door and lose two behaviours: an outside address no longer opens in a new tab, and a relative or same-origin file href no longer loads. Owner: orbital-shell-typescript renderers/web (`core/lib/followHref.ts:10-14`, `FeatureCard.tsx`, `DocSearch.tsx`; uncommitted change of 2026-12-24). Symptom: under a nav stack an outside link replaces the running app (`_self` unless the preview is isolated); `pricing` or `/files/x.pdf` matches no page and the click does nothing unless the host passes onUnmatchedNavigate. No shipped .lolo passing such an href was found (search not exhaustive). Related: G-ORBITAL-SHELL-TYPESCRIPT-255. Reproduction: by reading; mount FeatureCard under OrbPreview with `href: "pricing"`. Prevention rung: (3) a renderer test through the two components.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-271** [mechanical] — `claimDelivery` is still a public export with no product caller outside its own file. Owner: orbital-shell-typescript renderers/web (`src/hooks/index.ts:79`; `lib/bus-claim.ts:13`, used only by `claimDispatch` at :33). Symptom: a second door beside `claimDispatch`, and `lib/__tests__/bus-claim.test.ts` tests it rather than the function the ingress calls. Reproduction: grep. Prevention rung: none in validate; an unused-export check.
+  Pillar: none. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-272** [mechanical] — A refusal for a runtime with no program can answer 500 when `register()` finishes during the request. Owner: orbital-shell-typescript hosts/node (`OrbitalServerRuntime.ts`, `toldView` ~1056-1060 asks `kernelEngine === null` after the awaits). Symptom: the refusal carries no `clientView`, so the late check throws "no client view"; nothing leaks. Reproduction: by reading; a test whose `contractEngine()` resolves after `register()`. Prevention rung: none in validate; that test.
+  Pillar: none. Severity: low.
+  Root cause: one-off.
+  Evidence: latent.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-273** [mechanical] — `KernelEngine.evaluate` calls `resume` on a freed handle when the host disposes the engine with an ask in flight. Owner: orbital-shell-typescript runtime/kernel (`src/kernel/engine.ts`: `evaluate` loop holds `handle` and resumes at ~672 with no `generation` check, which `wakeOf` makes; `dispose` ~474 frees it). Symptom: the caller gets `null pointer passed to rust` instead of a stated error. Seen in the web suite on 2026-12-24 as teardown fallout of a failing parity test. Reproduction: hold an ask, dispose, release it. Prevention rung: none in validate; that test.
+  Pillar: none. Severity: low.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
