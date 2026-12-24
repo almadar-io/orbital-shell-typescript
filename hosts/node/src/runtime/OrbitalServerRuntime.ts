@@ -80,10 +80,9 @@ import type {
   InboundAnswer,
   InboundDelivery,
 } from "@almadar/core";
-import type { LiveBroadcastItem, ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
+import type { LiveBroadcastItem, OrbitalSurface, ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { decodeEventRequest, decodeEventResponse } from "@almadar/core/kernel-wire";
 import { dispatchInbound, InboundWaits } from "@almadar/shell-runtime";
-import { orbitalInlineEntities } from "@almadar/core";
 import { defaultCallService } from "@almadar/shell-runtime";
 import { KernelEngine, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelReleased, type KernelRequestCaller } from "@almadar/shell-runtime";
 import { nativeOsHost } from "../os-native.js";
@@ -123,13 +122,6 @@ export type PushItem =
   | { type: 'event'; data: { event: string; payload?: EventPayload; source?: BusEventSource }; timestamp?: number }
   | { type: 'effect'; data: ClientEffectTuple; timestamp?: number }
   | { type: 'error'; data: { message: string }; timestamp?: number };
-
-/**
- * Registered orbital with runtime state
- */
-export interface RegisteredOrbital {
-  schema: OrbitalDefinition;
-}
 
 // `EventRequest` — event sent from client to server — is owned by
 // `@almadar/core` (re-exported above).
@@ -282,7 +274,6 @@ function withoutClientView(response: EventResponse): EventResponse {
 }
 
 export class OrbitalServerRuntime {
-  protected orbitals = new Map<string, RegisteredOrbital>();
   private eventBus: EventBus;
   private config: OrbitalServerRuntimeConfig;
   /** The row store a host-supplied `persistence` replaces: the kernel's own `MemoryStore`, opened by the first `register()`. */
@@ -299,7 +290,7 @@ export class OrbitalServerRuntime {
 
   /** The kernel running the registered program; null before a program is registered. */
   private kernelEngine: KernelEngine | null = null;
-  /** What the kernel holds of every trait of the registered program, read once when the kernel opens. */
+  /** The kernel's answer about the registered program's orbitals and traits, read when the kernel opens and again on a miss. */
   private programSurface: ProgramSurface | undefined;
   /** The `os` handles of the program the kernel runs; closed when that program is replaced, reset or dropped. */
   private kernelOs: OsHostPort | undefined;
@@ -382,7 +373,7 @@ export class OrbitalServerRuntime {
    * an immediate `Orbital not found` 404 (the pre-fix behavior) races the
    * swap — big multi-orbital organisms lost their mount INITs intermittently
    * while single-orbital ones almost always won. Awaiting the epoch and
-   * re-reading the map turns the race into a brief wait. `BrowserPlayground`
+   * asking the kernel again turns the race into a brief wait. `BrowserPlayground`
    * gated dispatches on registration ad hoc for the same race; the epoch is
    * the canonical, host-wide fix.
    */
@@ -432,14 +423,10 @@ export class OrbitalServerRuntime {
       programText = undefined;
     }
 
-    // Register all orbitals (await to ensure instance seeding completes). A `uses lazy` orbital is registered by the
-    // kernel on its first dispatch (EXEC-LOAD-2) and here when its first request names it.
+    // A `uses lazy` orbital is registered by the kernel on its first dispatch (EXEC-LOAD-2).
     this.lazyDir = options.lazyDir;
     if ((schema.lazyPages ?? []).length > 0 && this.lazyDir === undefined) {
       throw new Error(`OrbitalServerRuntime: program "${schema.name}" lists lazy pages and no folder their files sit beside was given; register it from its file`);
-    }
-    for (const orbital of schema.orbitals) {
-      await this.registerOrbitalAsync(orbital);
     }
 
     await this.openKernel(schema, programText);
@@ -490,21 +477,6 @@ export class OrbitalServerRuntime {
     const cwd = this.programRoot();
     if (this.config.debug) registerLog.debug('register:resolve-with-orb', { name: schema.name, cwd });
     return programResolveSchema(schema, { cwd, ...(this.config.programHost?.orbBin !== undefined ? { orbBin: this.config.programHost.orbBin } : {}) });
-  }
-
-  /**
-   * Register a single orbital
-   */
-  private async registerOrbitalAsync(orbital: OrbitalDefinition): Promise<void> {
-    this.orbitals.set(orbital.name, { schema: orbital });
-    bindDeclaredCollections(this.persistence, orbitalInlineEntities(orbital));
-
-    if (this.config.debug) {
-      registerLog.debug('register:orbital', {
-        name: orbital.name,
-        traitCount: (orbital.traits || []).length,
-      });
-    }
   }
 
   /** The adapters the kernel's I/O is answered with: this runtime's persistence, services and program host. */
@@ -595,6 +567,21 @@ export class OrbitalServerRuntime {
     return (this.programSurface?.traits ?? []).filter((trait) => trait.orbital === orbital);
   }
 
+  /** The orbital as the kernel holds it, asked again on a miss: a lazy orbital is listed once the kernel loaded it. */
+  private surfaceOf(orbital: string): OrbitalSurface | undefined {
+    const held = this.programSurface?.orbitals.find((o) => o.name === orbital);
+    if (held !== undefined || this.kernelEngine === null) return held;
+    return this.readSurface(this.kernelEngine).orbitals.find((o) => o.name === orbital);
+  }
+
+  /** The kernel's surface as it stands now; the store learns the collections of every entity it lists. */
+  private readSurface(kernel: KernelEngine): ProgramSurface {
+    const surface = kernel.programSurface();
+    bindDeclaredCollections(this.persistence, surface.orbitals.flatMap((orbital) => orbital.entities));
+    this.programSurface = surface;
+    return surface;
+  }
+
   /** The project root this runtime hands `orb` and the kernel's language data: the program host's cwd, else the loader base path. */
   private programRoot(): string {
     return this.config.programHost?.cwd ?? this.config.loaderConfig?.basePath ?? process.cwd();
@@ -628,7 +615,7 @@ export class OrbitalServerRuntime {
       ? KernelEngine.openDocument(kernel, programText, this.kernelPorts(), this.lazyDir)
       : KernelEngine.open(kernel, schema, this.kernelPorts(), this.lazyDir);
     this.kernelEngine.setStateful();
-    this.programSurface = this.kernelEngine.programSurface();
+    this.readSurface(this.kernelEngine);
     this.armWake();
     await this.mountBootEndpoints();
     this.armWake();
@@ -680,7 +667,6 @@ export class OrbitalServerRuntime {
     // Clean up ticks
     this.cleanupTicks();
 
-    this.orbitals.clear();
     this.inFlightCalls.cancelAll();
     this.kernelEngine?.dispose();
     this.kernelEngine = null;
@@ -922,46 +908,12 @@ export class OrbitalServerRuntime {
    * response as they arrive rather than buffering and flushing at the end.
    */
   /**
-   * Read an orbital by name, awaiting an in-flight registration mutation
-   * first when the lookup misses (G-RUNTIME-038): mid-swap lookups 404ed
-   * against the emptied map even though the requested orbital was
-   * milliseconds from landing. A failed mutation falls through to the miss.
+   * Await an in-flight registration mutation when the kernel holds no such orbital (G-RUNTIME-038): a mid-swap
+   * request would otherwise 404 although its orbital is milliseconds from landing. A failed mutation falls through.
    */
-  private async resolveRegisteredOrbital(orbitalName: string): Promise<RegisteredOrbital | undefined> {
-    let registered = this.orbitals.get(orbitalName);
-    if (!registered && this.registrationEpoch !== null) {
-      await this.registrationEpoch.catch(() => undefined);
-      registered = this.orbitals.get(orbitalName);
-    }
-    if (!registered) {
-      await this.loadLazyOrbital(orbitalName);
-      registered = this.orbitals.get(orbitalName);
-    }
-    return registered;
-  }
-
-  /** The first request that names a `uses lazy` orbital registers it here; the kernel loads the same file on that request's dispatch (EXEC-LOAD-2). */
-  private async loadLazyOrbital(orbitalName: string): Promise<void> {
-    const dir = this.lazyDir;
-    const pages = (this.resolvedSchema?.lazyPages ?? []).filter((page) => page.orbital === orbitalName);
-    const first = pages[0];
-    if (dir === undefined || first === undefined) return;
-    const { readFile } = await import('node:fs/promises');
-    const { join } = await import('node:path');
-    const lazyPath = join(dir, first.orbRef);
-    let lazySchema: OrbitalSchema;
-    try {
-      lazySchema = JSON.parse(await readFile(lazyPath, 'utf-8')) as OrbitalSchema;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      throw new Error(`lazy orbital "${orbitalName}": ${first.orbRef} could not be read: ${msg}`);
-    }
-    if (!lazySchema.orbitals.some((o) => o.name === orbitalName)) {
-      throw new Error(`lazy orbital "${orbitalName}" is not in ${first.orbRef}, found: ${lazySchema.orbitals.map((o) => o.name).join(', ')}`);
-    }
-    for (const orbital of lazySchema.orbitals) {
-      await this.registerOrbitalAsync(orbital);
-    }
+  private async awaitOrbital(orbitalName: string): Promise<void> {
+    if (this.surfaceOf(orbitalName) !== undefined) return;
+    if (this.registrationEpoch !== null) await this.registrationEpoch.catch(() => undefined);
   }
 
   /** The program's declared external inputs: what an outside client may send which trait. */
@@ -1131,14 +1083,17 @@ export class OrbitalServerRuntime {
     // Wire substrate effect handlers before any effect runs.
     await this.ensureProgramHandlers();
 
-    await this.resolveRegisteredOrbital(orbitalName);
+    await this.awaitOrbital(orbitalName);
 
     if (this.kernelEngine === null) {
       return (await this.contractEngine()).dispatchRefusal(orbitalName, kernelRequest(request, request.locale), caller);
     }
 
     try {
-      return await this.evaluateForOrbital(orbitalName, request, onPush, caller);
+      const response = await this.evaluateForOrbital(orbitalName, request, onPush, caller);
+      // A dispatch may have loaded a lazy orbital (EXEC-LOAD-2).
+      this.surfaceOf(orbitalName);
+      return response;
     } finally {
       this.armWake();
     }
@@ -1241,8 +1196,7 @@ export class OrbitalServerRuntime {
     orbitalName: string,
     traitName?: string,
   ): TraitState | Record<string, TraitState> | undefined {
-    const registered = this.orbitals.get(orbitalName);
-    if (!registered) return undefined;
+    if (this.surfaceOf(orbitalName) === undefined) return undefined;
 
     const kernel = this.kernelEngine;
     if (kernel === null) return undefined;
@@ -1263,14 +1217,15 @@ export class OrbitalServerRuntime {
    * List registered orbitals
    */
   listOrbitals(): string[] {
-    return Array.from(this.orbitals.keys());
+    if (this.kernelEngine === null) return [];
+    return this.readSurface(this.kernelEngine).orbitals.map((orbital) => orbital.name);
   }
 
   /**
    * Check if an orbital is registered
    */
   hasOrbital(name: string): boolean {
-    return this.orbitals.has(name);
+    return this.surfaceOf(name) !== undefined;
   }
 
 }

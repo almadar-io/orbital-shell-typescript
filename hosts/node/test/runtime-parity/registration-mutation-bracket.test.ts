@@ -152,8 +152,8 @@ describeWithMemoryKernel('OrbitalServerRuntime — registration-mutation bracket
 
     // Two hosts swapping at once (e.g. a catalog select racing a preview
     // remount's /register). Unserialized, the second callback interleaves
-    // with the first's slow doRegister — its unregisterAll() clears the map
-    // mid-register and the two schemas mix.
+    // with the first's slow doRegister — its unregisterAll() disposes the
+    // kernel the first is still using.
     let firstFinished = false;
     let secondSawFirstFinished: boolean | null = null;
     const first = rt.withRegistrationMutation(async () => {
@@ -173,25 +173,48 @@ describeWithMemoryKernel('OrbitalServerRuntime — registration-mutation bracket
     expect(rt.listOrbitals()).toEqual(['OldOrbital']);
   });
 
-  it('negative control: two unbracketed register routes interleaving mix both apps', async () => {
-    const rt = new OrbitalServerRuntime({ debug: false, kernel: await memoryKernel(), persistence: await slowPersistence(50) });
+  it('negative control: an unbracketed route loses its app to another route before it dispatches', async () => {
+    const rt = new OrbitalServerRuntime({ debug: false, kernel: await memoryKernel(), persistence: await nativeMemory() });
     await rt.register(oldAppSchema());
 
-    // The builder POST /register body, twice, as two tabs hit it at once:
-    // each clears then registers, with no bracket around the pair.
+    let secondDone = (): void => {};
+    const afterSecond = new Promise<void>((resolve) => { secondDone = resolve; });
     const first = (async () => {
       rt.unregisterAll();
       await rt.register(accountingSchema());
+      await afterSecond;
+      return rt.processOrbitalEvent('JournalOrbital', { event: 'INIT', targetTrait: 'JournalHome' });
     })();
     const second = (async () => {
       rt.unregisterAll();
       await rt.register(oldAppSchema());
+      secondDone();
     })();
-    await Promise.all([first, second]);
+    const [response] = await Promise.all([first, second]);
 
-    // The hole, pinned: the second clear lands while the first register is
-    // still seeding, so both apps survive. Hosts must bracket the swap.
-    expect(rt.listOrbitals()).toEqual(['JournalOrbital', 'OldOrbital']);
+    expect(response.success).toBe(false);
+    expect(response.error).toBe('ORBITAL_NOT_FOUND 404: Orbital not found: JournalOrbital');
+  });
+
+  it('a bracketed route dispatches to its own app before another route replaces it', async () => {
+    const rt = new OrbitalServerRuntime({ debug: false, kernel: await memoryKernel(), persistence: await nativeMemory() });
+    await rt.register(oldAppSchema());
+
+    const first = rt.withRegistrationMutation(async () => {
+      rt.unregisterAll();
+      await rt.register(accountingSchema());
+      await tick(50);
+      return rt.processOrbitalEvent('JournalOrbital', { event: 'INIT', targetTrait: 'JournalHome' });
+    });
+    const second = rt.withRegistrationMutation(async () => {
+      rt.unregisterAll();
+      await rt.register(oldAppSchema());
+    });
+    const [response] = await Promise.all([first, second]);
+
+    expect(response.error).toBeUndefined();
+    expect(response.success).toBe(true);
+    expect(rt.listOrbitals()).toEqual(['OldOrbital']);
   });
 
   it('a failed swap releases the epoch — later dispatches get the honest 404, and the next register is not wedged', async () => {
