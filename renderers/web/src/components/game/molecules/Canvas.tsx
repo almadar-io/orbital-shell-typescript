@@ -155,6 +155,8 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     originsEvent?: EventEmit<{ offsets: Record<string, { x: number; y: number }> }>;
     /** The images the scene asks for: how many, and how many are ready, failed or still loading; sent once and whenever a count changes (orbital painter). */
     assetsEvent?: EventEmit<{ total: number; ready: number; failed: number; pending: number }>;
+    /** The scene the program set is laid out with every size it gives already reported: sent once per set scene, at its first layout in which no theme font is still loading and no measured text changed size; n counts the reports (orbital painter). */
+    settledEvent?: EventEmit<{ n: number }>;
     /** The canvas's size in CSS pixels, sent once it is known and again whenever it changes. */
     resizeEvent?: EventEmit<{ width: number; height: number }>;
     /** Text for the focused text field: `composing: false` is committed text to insert; `composing: true` is the input method's current preedit. */
@@ -256,6 +258,7 @@ export function Canvas({
     origins,
     originsEvent,
     assetsEvent,
+    settledEvent,
     resizeEvent,
     textInputEvent,
     keyEvent,
@@ -376,6 +379,7 @@ export function Canvas({
             origins,
             originsEvent,
             assetsEvent,
+            settledEvent,
             resizeEvent,
             textInputEvent,
             keyEvent,
@@ -388,7 +392,7 @@ export function Canvas({
             selectEvent,
             moveEvent,
         }),
-        [drawables, camera, projection, unitScale, fit, tileWidth, backgroundImage, backgroundColor, worldWidth, worldHeight, tileClickEvent, unitClickEvent, tileHoverEvent, tileLeaveEvent, pointerDownEvent, pointerUpEvent, pointerEnterEvent, pointerLeaveEvent, pointerMoveEvent, pointerHoldEvent, pointerContextEvent, pointerDoubleEvent, pointerMoves, wheelEvent, scroll, direction, directionEvent, motionEvent, themeLayer, measureEvent, origins, originsEvent, assetsEvent, resizeEvent, textInputEvent, keyEvent, accessEvent, keyMap, keyUpMap, gestureMap, editable, selectedId, selectEvent, moveEvent],
+        [drawables, camera, projection, unitScale, fit, tileWidth, backgroundImage, backgroundColor, worldWidth, worldHeight, tileClickEvent, unitClickEvent, tileHoverEvent, tileLeaveEvent, pointerDownEvent, pointerUpEvent, pointerEnterEvent, pointerLeaveEvent, pointerMoveEvent, pointerHoldEvent, pointerContextEvent, pointerDoubleEvent, pointerMoves, wheelEvent, scroll, direction, directionEvent, motionEvent, themeLayer, measureEvent, origins, originsEvent, assetsEvent, settledEvent, resizeEvent, textInputEvent, keyEvent, accessEvent, keyMap, keyUpMap, gestureMap, editable, selectedId, selectEvent, moveEvent],
     );
     const allDrawables = useMemo(() => [...(drawables ?? []), ...childDrawables], [drawables, childDrawables]);
 

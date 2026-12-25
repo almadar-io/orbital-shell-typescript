@@ -138,7 +138,7 @@ orbital Pulse {
 describe('a view of a program its host runs entirely', () => {
   it('shows a declared input the host ran, opens no store of its own, and saves the row once', async () => {
     let lent: ServiceHostPorts | undefined;
-    const host = await openBrowserHost({ kernel: await loadTestKernel(),
+    const host = await openBrowserHost({ kernel: await loadTestKernel(), halves: 'split',
       databaseName: 'almadar:host-runs-program',
       schema: program,
       callService: async (_s, _a, _p, context) => {
@@ -172,23 +172,21 @@ describe('a view of a program its host runs entirely', () => {
     expect(rows).toBe(1);
   }, 20_000);
 
-  it('leaves the program\'s ticks to the host: the view sends none, and the host fires them once', async () => {
-    const host = await openBrowserHost({ kernel: await loadTestKernel(), databaseName: 'almadar:host-runs-ticks', schema: ticking, callService: async () => ({}) });
+  it('leaves a client trait\'s ticks to the view: the split host fires none', async () => {
+    const host = await openBrowserHost({ kernel: await loadTestKernel(), halves: 'split', databaseName: 'almadar:host-runs-ticks', schema: ticking, callService: async () => ({}) });
     const [viewEnd, hostEnd] = pair();
-    const fromView: string[] = [];
-    hostEnd.onMessage((m) => { if (m.almadarChannel === 'send') fromView.push(m.request.event); });
     const served = serveChannel(hostEnd, host, { schemaName: ticking.name });
     let hostPulses = 0;
     host.onInputDispatched((orbital, request, response) => {
-      if (request.runTick?.tick === 'pulse' && response.emittedEvents.some((e) => e.event === 'PULSE')) hostPulses++;
+      if (request.runTick?.tick === 'pulse') hostPulses++;
       served.pushDispatch(orbital, request, response);
     });
-    render(<OrbPreview schema={ticking} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true })} initialPagePath="/" />);
+    let viewPulses = 0;
+    render(<OrbPreview schema={ticking} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true })} onTransition={(trace) => { if (trace.event === 'PULSE') viewPulses++; }} initialPagePath="/" />);
     await waitFor(() => expect(screen.getByText('Beating')).toBeTruthy());
-    await new Promise((r) => setTimeout(r, 250));
+    await waitFor(() => expect(viewPulses).toBeGreaterThan(2));
     host.close();
-    expect(fromView.filter((e) => e === 'PULSE')).toEqual([]);
-    expect(hostPulses).toBeGreaterThan(2);
+    expect(hostPulses).toBe(0);
   }, 20_000);
 
   it('tells its views a tick answer that took no transition', async () => {
@@ -220,7 +218,7 @@ orbital Pulse {
   page "/" as Home -> Beater
 }
 `);
-    const host = await openBrowserHost({ kernel: await loadTestKernel(), databaseName: 'almadar:host-runs-failing-tick', schema: failing, callService: async () => ({}) });
+    const host = await openBrowserHost({ kernel: await loadTestKernel(), halves: 'whole', databaseName: 'almadar:host-runs-failing-tick', schema: failing, callService: async () => ({}) });
     const [viewEnd, hostEnd] = pair();
     const served = serveChannel(hostEnd, host, { schemaName: failing.name });
     const heard: boolean[] = [];
@@ -235,7 +233,7 @@ orbital Pulse {
 
   it('control: a view whose host does not keep the browser store opens its own', async () => {
     const schema: OrbitalSchema = { ...program, name: 'view-keeps-store' };
-    const host = await openBrowserHost({ kernel: await loadTestKernel(), databaseName: 'almadar:view-keeps-store:host', schema, callService: async () => ({ watchId: 'w-1' }) });
+    const host = await openBrowserHost({ kernel: await loadTestKernel(), halves: 'split', databaseName: 'almadar:view-keeps-store:host', schema, callService: async () => ({ watchId: 'w-1' }) });
     const [viewEnd, hostEnd] = pair();
     serveChannel(hostEnd, host, { schemaName: schema.name });
     render(<OrbPreview schema={schema} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd })} initialPagePath="/" />);

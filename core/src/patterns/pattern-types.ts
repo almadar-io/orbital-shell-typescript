@@ -1259,6 +1259,7 @@ export interface PatternPropsMap {
     origins?: PatternPropValue | string | SExpr;
     originsEvent?: string | SExpr;
     assetsEvent?: string | SExpr;
+    settledEvent?: string | SExpr;
     resizeEvent?: string | SExpr;
     textInputEvent?: string | SExpr;
     keyEvent?: string | SExpr;

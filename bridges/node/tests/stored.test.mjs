@@ -39,7 +39,7 @@ function delivery(effect) {
 }
 
 async function woken(effect, withinMs) {
-  const server = new Server(delivery(effect));
+  const server = new Server(delivery(effect), 'whole');
   let wake;
   const heard = new Promise((resolve) => { wake = resolve; });
   server.onReady(() => wake(true));
@@ -64,7 +64,7 @@ test('control: a delivery that asks nothing wakes no host', async () => {
 });
 
 test('the plain server leaves the row ask to the host', () => {
-  const waiting = JSON.parse(new Server(schema).start('Main', save));
+  const waiting = JSON.parse(new Server(schema, 'whole').start('Main', save));
   assert.equal(waiting.status, 'await');
   assert.deepEqual(waiting.requests.map((r) => r.request.kind), ['readRow']);
 });

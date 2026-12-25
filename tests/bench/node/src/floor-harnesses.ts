@@ -112,7 +112,7 @@ export class F2Harness extends FloorHarness {
     const { module, wasm } = this.kernel();
     const { recording, schemaJson } = this.recorder.record(module, fixture, scenario);
     const start = performance.now();
-    const server = new module.Server(schemaJson);
+    const server = new module.Server(schemaJson, 'whole');
     const session = new F2Session(server, wasm, scenario.orbital, recordedByStep(recording));
     session.openMs = performance.now() - start;
     return session;

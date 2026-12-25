@@ -81,16 +81,18 @@ pub struct Server {
 
 #[napi]
 impl Server {
+    /// `halves`: `"whole"` or `"split"`, the host's statement of whether another kernel runs the other half (EXEC-TICK-3).
     /// `lazy_dir`: the folder the program's `uses lazy` files sit beside; the kernel loads each on the first dispatch that
     /// reaches it (EXEC-LOAD-2). Absent, a lazy page is the client's to open.
     #[napi(constructor)]
-    pub fn new(resolved_schema_json: String, lazy_dir: Option<String>) -> napi::Result<Self> {
+    pub fn new(resolved_schema_json: String, halves: String, lazy_dir: Option<String>) -> napi::Result<Self> {
         let handle = match lazy_dir {
             Some(dir) => ServerHandle::plain_lazy(
                 &resolved_schema_json,
+                &halves,
                 std::sync::Arc::new(DirLazySource { dir: dir.into() }),
             ),
-            None => ServerHandle::plain(&resolved_schema_json),
+            None => ServerHandle::plain(&resolved_schema_json, &halves),
         };
         Ok(Self {
             api: Slot::new(handle.map_err(js)?),

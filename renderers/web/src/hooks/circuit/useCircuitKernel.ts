@@ -35,6 +35,7 @@ import { createMemoryCircuitStore, type CircuitStore } from '@almadar/shell-runt
 import type { ClientKernel, ClientKernelOutcome } from '@almadar/shell-runtime/client/client-kernel';
 import { registeredInProcess, type EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import type { LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
+import type { ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 import { writeDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { TransitionObserver } from '@almadar/shell-runtime/client/trait-types';
 import { createLocalStoreTransport, createResidenceTransport, localStorePersistence, nativeMemoryPersistence, openLocalKernel } from '../../runtime';
@@ -155,24 +156,24 @@ const openedPrograms = new WeakMap<object, { text: string; digest: string }>();
 /** What [`openKernel`] reads of a kernel module: its kernel class, and of each kernel only the program it opened. */
 export interface KernelOpening<I extends { openedDigest(): string }> {
   Kernel: {
-    new (resolvedSchemaJson: Uint8Array, clientId: string): I;
-    fromHeld(digest: string, clientId: string): I | undefined;
+    new (resolvedSchemaJson: Uint8Array, clientId: string, halves: ProgramHalves): I;
+    fromHeld(digest: string, clientId: string, halves: ProgramHalves): I | undefined;
     holdsProgram(digest: string): boolean;
   };
   islands?: { installOn(kernel: NoInfer<I>): void };
 }
 
-export function openKernel<I extends { openedDigest(): string } = KernelInstance>(mod: KernelOpening<I>, text: string, clientId: string): I {
+export function openKernel<I extends { openedDigest(): string } = KernelInstance>(mod: KernelOpening<I>, text: string, clientId: string, halves: ProgramHalves): I {
   const known = openedPrograms.get(mod);
   if (known !== undefined && known.text === text && mod.Kernel.holdsProgram(known.digest)) {
-    const revived = mod.Kernel.fromHeld(known.digest, clientId);
+    const revived = mod.Kernel.fromHeld(known.digest, clientId, halves);
     if (revived !== undefined) {
       mod.islands?.installOn(revived);
       return revived;
     }
   }
   const bytes = new TextEncoder().encode(text);
-  const kernel = new mod.Kernel(bytes, clientId);
+  const kernel = new mod.Kernel(bytes, clientId, halves);
   mod.islands?.installOn(kernel);
   openedPrograms.set(mod, { text, digest: kernel.openedDigest() });
   return kernel;
@@ -205,6 +206,8 @@ export function useCircuitKernel(
   const metadata = options.metadata;
   const stamp = options.stamp;
   const programName = options.programName ?? '';
+  // A view built with a transport has a server running the other half; the host's answers arrive later and change nothing.
+  const halves: ProgramHalves = options.transport === undefined ? 'whole' : 'split';
 
   const [generation, setGeneration] = useState(0);
   const rebuildKernel = useCallback((error: Error) => {
@@ -215,7 +218,7 @@ export function useCircuitKernel(
   const kernelInstance = useMemo<Promise<KernelInstance>>(() => {
     const program = (): string => writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) });
     const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
-      const kernel = openKernel(mod, program(), getTabClientId());
+      const kernel = openKernel(mod, program(), getTabClientId(), halves);
       if (keepsScenes) kernel.keepScenes(KEPT_SCENES);
       // A verifier judges each hop's `@ensures` on the entity before and after it; the kernel records them only then.
       if (verifierAttached()) {
@@ -229,7 +232,7 @@ export function useCircuitKernel(
     // A failure surfaces on the first dispatch that awaits it; a circuit with nothing to run never does.
     instance.catch((err) => log.error('kernel-load-failed', { error: String(err) }));
     return instance;
-  }, [loadModule, keepsScenes, orbitalName, orbitals, metadata, stamp, generation]);
+  }, [loadModule, keepsScenes, orbitalName, orbitals, metadata, stamp, halves, generation]);
 
   // The kernel's answer for the page, asked of the one instance: the traits it mounts and what it holds of each.
   const [answered, setAnswered] = useState<{ instance: Promise<KernelInstance>; page: string | undefined; route: string | undefined; state: { status: 'ready'; resolved: ResolvedCircuit } | { status: 'failed'; error: Error } } | undefined>(undefined);
@@ -300,6 +303,7 @@ export function useCircuitKernel(
       const kernelEngine = loadModule().then((kernel) => openLocalKernel({
           kernel,
           schema,
+          halves: 'split',
           persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)),
           // A local leg's kernel keeps no wake timer.
           clockMoved: () => undefined,

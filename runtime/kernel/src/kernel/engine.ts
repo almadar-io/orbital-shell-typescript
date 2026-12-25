@@ -8,7 +8,7 @@ import { decodeEventRequest, decodeEventResponse, decodeProgramSurface, type Fra
 
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
-import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, NextWire, PendingRequestWire, ResolveProgressWire, ServerProgressWire } from './wire.js';
+import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, NextWire, PendingRequestWire, ProgramHalves, ResolveProgressWire, ServerProgressWire } from './wire.js';
 import { createLogger } from '@almadar/logger';
 import { readDefsJson } from './blobs.js';
 
@@ -170,6 +170,7 @@ export class KernelEngine {
     private readonly kernel: KernelModule,
     private readonly schemaJson: string,
     private readonly ports: KernelHostPorts,
+    private readonly halves: ProgramHalves,
     private readonly entityTypes: readonly string[] = [],
     opened?: OpenedServer,
     private readonly preserveProgramContext = false,
@@ -201,7 +202,7 @@ export class KernelEngine {
    * fork (EXEC-DIST-5), `ports` answering it.
    */
   fork(ports: KernelHostPorts = this.ports): KernelEngine {
-    return new KernelEngine(this.kernel, this.schemaJson, ports, this.entityTypes, this.forked(), this.preserveProgramContext, this.lazyDir);
+    return new KernelEngine(this.kernel, this.schemaJson, ports, this.halves, this.entityTypes, this.forked(), this.preserveProgramContext, this.lazyDir);
   }
 
   forkProgram(program: OrbitalSchema, ports: KernelHostPorts = this.ports): KernelEngine {
@@ -211,15 +212,15 @@ export class KernelEngine {
       ...declaredEntityTypes(program),
     ])];
     const opened = this.gpu !== undefined ? gpuServer(this.gpu.forkProgram(schemaJson)) : { handle: this.handle.forkProgram(schemaJson), gpu: undefined };
-    return new KernelEngine(this.kernel, schemaJson, ports, entityTypes, opened, true);
+    return new KernelEngine(this.kernel, schemaJson, ports, this.halves, entityTypes, opened, true);
   }
 
   /** A server over the host's ports. */
   /** A server over the host's ports; the host's GPU answerer is installed in it, so it holds every `gpu/` ask. */
   private openServer(): OpenedServer {
     const gpu = this.ports.gpu;
-    if (gpu === undefined) return { handle: new this.kernel.Server(this.schemaJson, this.lazyDir), gpu: undefined };
-    const server = new gpu.Server(this.schemaJson, this.lazyDir);
+    if (gpu === undefined) return { handle: new this.kernel.Server(this.schemaJson, this.halves, this.lazyDir), gpu: undefined };
+    const server = new gpu.Server(this.schemaJson, this.halves, this.lazyDir);
     server.installGpu(gpu.host);
     return gpuServer(server);
   }
@@ -261,7 +262,7 @@ export class KernelEngine {
     if (entities.length === 0) return {};
     // The store map reads entity declarations only: the kernel asked holds those, never the whole program again.
     const declared = entities.map((entity) => ({ name: entity.name, entity, traits: [], pages: [] }));
-    const handle = new kernel.Server(JSON.stringify({ name: schema.name, typeContractVersion: schema.typeContractVersion, orbitals: declared }));
+    const handle = new kernel.Server(JSON.stringify({ name: schema.name, typeContractVersion: schema.typeContractVersion, orbitals: declared }), 'whole');
     try {
       const answer: JsonValue = JSON.parse(handle.contractQuery(JSON.stringify({ kind: 'browserStores' })));
       if (!isJsonObject(answer)) throw new Error(`kernel wire: browserStores answered ${JSON.stringify(answer)}`);
@@ -276,14 +277,14 @@ export class KernelEngine {
     }
   }
 
-  static open(kernel: KernelModule, schema: OrbitalSchema, ports: KernelHostPorts, lazyDir?: string): KernelEngine {
-    return new KernelEngine(kernel, JSON.stringify(schema), ports, declaredEntityTypes(schema), undefined, false, lazyDir);
+  static open(kernel: KernelModule, schema: OrbitalSchema, ports: KernelHostPorts, halves: ProgramHalves, lazyDir?: string): KernelEngine {
+    return new KernelEngine(kernel, JSON.stringify(schema), ports, halves, declaredEntityTypes(schema), undefined, false, lazyDir);
   }
 
   /** Opens on program document text as written: the kernel reads the text itself, the typed schema comes from the same text. */
-  static openDocument(kernel: KernelModule, programText: string, ports: KernelHostPorts, lazyDir?: string): KernelEngine {
+  static openDocument(kernel: KernelModule, programText: string, ports: KernelHostPorts, halves: ProgramHalves, lazyDir?: string): KernelEngine {
     const schema = readDefsJson<OrbitalSchema>(programText);
-    return new KernelEngine(kernel, programText, ports, declaredEntityTypes(schema), undefined, false, lazyDir);
+    return new KernelEngine(kernel, programText, ports, halves, declaredEntityTypes(schema), undefined, false, lazyDir);
   }
 
   /** A fresh kernel on the same program: every trait back at its initial state. */

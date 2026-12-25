@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import type { KernelMemoryStoreExports, EmittedEvent, EventRequest, EntityRow, EventPayload, InboundAnswer, InboundDelivery, OrbitalSchema, TransitionRejection, UserContext } from '@almadar/core';
-import { KernelEngine, NativeMemoryPersistenceAdapter, InboundWaits, dispatchInbound, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort } from '@almadar/shell-runtime';
+import { KernelEngine, NativeMemoryPersistenceAdapter, InboundWaits, dispatchInbound, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort, type ProgramHalves } from '@almadar/shell-runtime';
 import { resolveOrbBinary } from '@almadar/core/behavior-package';
 import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import { installNodeHostPorts } from './host-ports.js';
@@ -24,6 +24,8 @@ export interface KernelProgramOptions {
   kernelDir?: string;
   /** Where the installed `@almadar/core` and `@almadar/std` are found, node-style. */
   languageFrom: string;
+  /** Whether another kernel runs the other half of the program (EXEC-TICK-3): `'split'` for a program that serves pages to browsers. */
+  halves: ProgramHalves;
   /** Overrides of the secret store and the CSPRNG. */
   secretPorts?: Pick<SecretPortsOptions, 'secrets' | 'random'>;
   /** Rows the program's in-memory store starts with, by entity name (a catalog the host already holds). */
@@ -162,7 +164,7 @@ export class KernelProgram {
     };
     const os = nativeOsHost(kernel, () => requireEngine().serverHandle());
     if (os !== undefined) ports.os = os;
-    engine = text === undefined ? KernelEngine.open(kernel, schema, ports) : KernelEngine.openDocument(kernel, text, ports);
+    engine = text === undefined ? KernelEngine.open(kernel, schema, ports, options.halves) : KernelEngine.openDocument(kernel, text, ports, options.halves);
     opened = new KernelProgram(engine, schema, secretPorts, persistence, os);
     return opened;
   }

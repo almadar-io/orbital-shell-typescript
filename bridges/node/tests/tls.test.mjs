@@ -131,7 +131,7 @@ const chain = [
 ];
 
 test('connect, send, recv and close carry plaintext to the program and only ciphertext to the raw host', async () => {
-  const server = new Server(schema([connect({ serverName: 'localhost', ca: pem(), alpn: ['http/1.1'] })], chain));
+  const server = new Server(schema([connect({ serverName: 'localhost', ca: pem(), alpn: ['http/1.1'] })], chain), 'whole');
   const host = new RawHost();
   const response = await run(server, host);
   assert.deepEqual(answered(response, 'CONNECTED'), { sock: 5, alpn: 'http/1.1' });
@@ -144,7 +144,7 @@ test('connect, send, recv and close carry plaintext to the program and only ciph
 });
 
 test('control: a plain socket hands the host the program\'s own bytes', async () => {
-  const server = new Server(schema([['os/tcp-connect', 'localhost', port, routes('CONNECTED')]], chain.slice(0, 1)));
+  const server = new Server(schema([['os/tcp-connect', 'localhost', port, routes('CONNECTED')]], chain.slice(0, 1)), 'whole');
   const host = new RawHost();
   await run(server, host);
   assert.ok(host.rawSent.some((raw) => raw.toString() === 'ping'));
@@ -152,7 +152,7 @@ test('control: a plain socket hands the host the program\'s own bytes', async ()
 });
 
 test('a certificate the roots do not vouch for answers kind tls and closes the socket', async () => {
-  const server = new Server(schema([connect({ serverName: 'localhost' })], chain));
+  const server = new Server(schema([connect({ serverName: 'localhost' })], chain), 'whole');
   const host = new RawHost();
   const response = await run(server, host);
   assert.equal(emitted(response, 'BAD').kind, 'tls');
@@ -162,7 +162,7 @@ test('a certificate the roots do not vouch for answers kind tls and closes the s
 });
 
 test('a server name no net grant names is denied before any raw ask', async () => {
-  const server = new Server(schema([connect({ serverName: 'elsewhere.example', ca: pem() })], chain));
+  const server = new Server(schema([connect({ serverName: 'elsewhere.example', ca: pem() })], chain), 'whole');
   const host = new RawHost();
   const response = await run(server, host);
   assert.equal(emitted(response, 'BAD').kind, 'denied');
@@ -174,7 +174,7 @@ test('a parked recv and a send run together, and the kernel finishes the recv fr
   const recv = ['os/recv', 5, 4096, { key: 'r1', emit: { success: 'GOT', failure: 'BAD' } }];
   const server = new Server(schema([connect({ serverName: 'localhost', ca: pem() })], [
     ['CONNECTED', [recv, ['os/send', 5, b64('ping'), routes('SENT')]]],
-  ]));
+  ]), 'whole');
   const host = new RawHost(true);
   const response = await run(server, host);
   assert.deepEqual(answered(response, 'SENT'), { bytes: 4 }, 'the send completed while the recv was parked');

@@ -145,7 +145,7 @@ class Played {
       deferCallOutcome: () => undefined,
       clockMoved: vi.fn(),
     };
-    const engine = KernelEngine.open(kernel, schema, ports);
+    const engine = KernelEngine.open(kernel, schema, ports, 'split');
     engine.recordSchedule();
     return new Played(engine, orbital, twin.clock.start);
   }
@@ -312,6 +312,7 @@ describe.skipIf(!kernelAvailable())('a local store host answers only what it has
     return openLocalKernel({
       kernel,
       schema: localProgram(),
+      halves: 'whole',
       persistence: new NativeMemoryPersistenceAdapter(new kernel.MemoryStore()),
       clockMoved: () => undefined,
       ...(callService !== undefined ? { callService } : {}),

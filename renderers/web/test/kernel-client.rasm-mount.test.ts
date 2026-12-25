@@ -57,7 +57,7 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     const glue = await loadWasm();
     const schema = readDefsJson<OrbitalSchema>(readFileSync(PROGRAM, 'utf8'));
     const text = writeDefsJson({ ...schema, orbitals: kernelOrbitals(schema.orbitals) });
-    freshKernel = (clientId) => new glue.Kernel(new TextEncoder().encode(text), clientId);
+    freshKernel = (clientId) => new glue.Kernel(new TextEncoder().encode(text), clientId, 'whole');
     kernel = freshKernel('rasm-mount-test');
     const surface = resolveCircuit(kernel, programFacts(kernel)).surface;
     store = createMemoryCircuitStore(memoryTraitDefinitions(surface));

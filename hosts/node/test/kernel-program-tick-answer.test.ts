@@ -8,7 +8,7 @@ import { OrbitalServerRuntime } from '../src/runtime/OrbitalServerRuntime.js';
 import { describeWithMemoryKernel, memoryKernel, nativeMemory } from './runtime-parity/helpers/native-memory.js';
 
 const program = fileURLToPath(new URL('./fixtures/tick-answer/tick-answer.lolo', import.meta.url));
-const options: KernelProgramOptions = { languageFrom: fileURLToPath(new URL('..', import.meta.url)) };
+const options: KernelProgramOptions = { languageFrom: fileURLToPath(new URL('..', import.meta.url)), halves: 'whole' };
 
 describe('the Node host after close', () => {
   it('clockMoved after close arms nothing', async () => {

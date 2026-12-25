@@ -607,18 +607,19 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
   // Twins of orbital-core `exec_tick::server_tick` (the mount ledger, one delivery rule for a tick's emit), `exec_dist::server_leg_seed`
   // (stateful admission) and `exec_render::server_messages` (the typed locale refusal): G-ORBITAL-SHELL-TYPESCRIPT-114.
   describe('the kernel owns the mount ledger, delivery and request admission', () => {
-    const pulsing = (): OrbitalSchema => ({
+    const pulsing = (browserRun = false): OrbitalSchema => ({
       name: 'pulsing',
       typeContractVersion: 1,
       version: '1.0.0',
       locales: ['en', 'ar'],
       orbitals: [{
         name: 'Board',
-        pages: [],
+        pages: browserRun ? [{ name: 'Home', path: '/', traits: [{ ref: 'Scoped' }] }] : [],
         entity: { name: 'Cell', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
         traits: [{
           name: 'Scoped',
           linkedEntity: 'Cell',
+          ...(browserRun ? { dispatch: 'client' } : {}),
           stateMachine: {
             states: [{ name: 'idle', isInitial: true }],
             events: [{ key: 'INIT', name: 'INIT' }, { key: 'GO', name: 'GO' }],
@@ -639,6 +640,12 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       expect(pulses(await runtime.processOrbitalEvent('Board', tick))).toEqual(['PULSE']);
       const left = await runtime.processOrbitalEvent('Board', { event: '$UNMOUNT', clientId: 'tab-1', unmount: ['Scoped'] });
       expect(left).toMatchObject({ success: true, transitioned: false });
+      expect(pulses(await runtime.processOrbitalEvent('Board', tick))).toEqual([]);
+    });
+
+    it('a served runtime states split: a route-placed [client] trait\'s tick is the browser\'s to fire (EXEC-TICK-3)', async () => {
+      const runtime = await open(pulsing(true));
+      await runtime.processOrbitalEvent('Board', { event: 'INIT', clientId: 'tab-1', mount: [{ trait: 'Scoped', event: 'INIT' }] });
       expect(pulses(await runtime.processOrbitalEvent('Board', tick))).toEqual([]);
     });
 
@@ -820,7 +827,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       deliverLive: () => undefined,
       deferCallOutcome: () => undefined,
       clockMoved: vi.fn(),
-      completionRequest: (completion) => decodeCompletionRequest(new kernel.Server(JSON.stringify(notes())).completionRequest(JSON.stringify(completion))),
+      completionRequest: (completion) => decodeCompletionRequest(new kernel.Server(JSON.stringify(notes()), 'whole').completionRequest(JSON.stringify(completion))),
       ...over,
     });
     const scope = (over: Partial<KernelAnswerScope> = {}): KernelAnswerScope => ({ orbital: 'Main', ...over });

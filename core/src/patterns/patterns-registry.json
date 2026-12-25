@@ -115569,6 +115569,20 @@
             }
           ]
         },
+        "settledEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "The scene the program set is laid out with every size it gives already reported: sent once per set scene, at its first layout in which no theme font is still loading and no measured text changed size; n counts the reports (orbital painter).",
+          "kind": "event-ref",
+          "emitPayloadSchema": [
+            {
+              "name": "n",
+              "type": "number",
+              "required": true
+            }
+          ]
+        },
         "resizeEvent": {
           "types": [
             "string"

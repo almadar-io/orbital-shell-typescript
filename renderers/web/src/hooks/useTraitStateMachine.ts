@@ -338,7 +338,6 @@ export function useTraitStateMachine(
   useClientTicks({
     kernelClient,
     onKernelFrame: settleFrame,
-    hostRunsProgram: transport?.hostsBrowserStore === true,
   });
 
   // The live stream is the session's lifetime (EXEC-DIST-9): the kernel opens it, folds each frame and decides who hears

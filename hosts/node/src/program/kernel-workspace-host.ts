@@ -44,7 +44,7 @@ export interface KernelWorkspaceHostOptions {
   /** The `orb` binary that resolves the generated program; absent, the host's default resolution. */
   orb?: string;
   /** How the kernel is loaded; the `os` answerer is always on. */
-  kernel?: Omit<KernelProgramOptions, 'os' | 'languageFrom'>;
+  kernel?: Omit<KernelProgramOptions, 'os' | 'languageFrom' | 'halves'>;
 }
 
 const ORBITAL = 'Workspaces';
@@ -110,7 +110,7 @@ export function kernelWorkspaceHost(options: KernelWorkspaceHostOptions): Worksp
         const file = join(dir, 'workspace-host.lolo');
         writeFileSync(file, programText(granted, options.bucket));
         const text = await resolveProgramText(file, options.projectRoot, options.orb);
-        return await KernelProgram.openDocument(text, { ...options.kernel, languageFrom: options.projectRoot });
+        return await KernelProgram.openDocument(text, { ...options.kernel, languageFrom: options.projectRoot, halves: 'whole' });
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

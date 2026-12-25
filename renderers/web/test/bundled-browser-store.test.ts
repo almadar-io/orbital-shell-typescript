@@ -133,6 +133,7 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost reads rows for a service', (
       kernel: await loadTestKernel(),
       databaseName: dbName(),
       schema,
+      halves: 'whole',
       callService: async (_service, _action, _params, context) => {
         lent = context?.host;
         return { watchId: 'w-1' };
@@ -191,6 +192,7 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
       kernel: await loadTestKernel(),
       databaseName: dbName(),
       schema,
+      halves: 'whole',
       callService: async () => {
         asked = true;
         await answered;

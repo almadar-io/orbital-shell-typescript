@@ -49,8 +49,8 @@ describe.skipIf(!process.env.ORBITAL_KERNEL_MEMORY_WASM)('KernelEngine.openDocum
     const { loadRealKernel } = await import('./real-kernel.js');
     const kernel = loadRealKernel(process.env.ORBITAL_KERNEL_MEMORY_WASM ?? '');
     const schema = program();
-    const fromObject = KernelEngine.open(kernel, schema, ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())));
-    const fromText = KernelEngine.openDocument(kernel, writeDefsJson(schema), ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())));
+    const fromObject = KernelEngine.open(kernel, schema, ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())), 'whole');
+    const fromText = KernelEngine.openDocument(kernel, writeDefsJson(schema), ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())), 'whole');
     expect(fromText.programSurface()).toEqual(fromObject.programSurface());
     fromObject.dispose();
     fromText.dispose();

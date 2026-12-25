@@ -172,8 +172,8 @@ export interface WideResult {
 }
 
 export async function runWideTable(mod: KernelModule, store: PersistenceAdapter, iterations: number, warmup: number): Promise<WideResult[]> {
-  const rowsServer = new mod.Server(JSON.stringify(buildWideSchema('rows', WIDE_PAGES)));
-  const idsServer = new mod.Server(JSON.stringify(buildWideSchema('ids', WIDE_PAGES)));
+  const rowsServer = new mod.Server(JSON.stringify(buildWideSchema('rows', WIDE_PAGES)), 'whole');
+  const idsServer = new mod.Server(JSON.stringify(buildWideSchema('ids', WIDE_PAGES)), 'whole');
   const results: WideResult[] = [];
   for (const page of WIDE_PAGES) {
     const trait = `Page${page}`;

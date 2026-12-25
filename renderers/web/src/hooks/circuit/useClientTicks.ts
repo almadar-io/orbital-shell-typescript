@@ -15,18 +15,16 @@ export interface UseClientTicksOptions {
   kernelClient: Pick<KernelClient, 'startFrames'>;
   /** Paints one kernel frame's outcomes. */
   onKernelFrame: (outcomes: ClientKernelOutcome[]) => void;
-  /** The host runs the whole program (an extension's worker), ticks included: this view runs none. */
-  hostRunsProgram?: boolean;
 }
 
 /** True while a host holds its preview paused (`OrbPreview paused`): the circuits under it run no tick. */
 export const ClientTicksPausedContext = createContext(false);
 
 export function useClientTicks(options: UseClientTicksOptions): void {
-  const { kernelClient, onKernelFrame, hostRunsProgram } = options;
+  const { kernelClient, onKernelFrame } = options;
   const paused = useContext(ClientTicksPausedContext);
   useEffect(() => {
-    if (hostRunsProgram === true || paused) return;
+    if (paused) return;
     return kernelClient.startFrames(onKernelFrame);
-  }, [kernelClient, onKernelFrame, hostRunsProgram, paused]);
+  }, [kernelClient, onKernelFrame, paused]);
 }

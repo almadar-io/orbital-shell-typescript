@@ -7,6 +7,7 @@ import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { SecretPorts } from '@almadar/shell-runtime/kernel/secret-ports';
+import type { ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 import type { KernelModule } from '../../lib/kernel-wire.js';
 import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
@@ -101,6 +102,7 @@ export async function openBrowserStoreTransport(options: BrowserStoreTransportOp
     kernelEngine: openLocalKernel({
       kernel: options.kernel,
       schema: options.schema,
+      halves: 'split',
       persistence,
       // This transport runs legs only and keeps no wake timer.
       clockMoved: () => undefined,
@@ -132,6 +134,8 @@ export function openBundledBrowserStore(schema: OrbitalSchema, kernel: KernelMod
 export interface BrowserHostOptions {
   databaseName: string;
   schema: OrbitalSchema;
+  /** Whether another kernel runs the other half of the program (EXEC-TICK-3). */
+  halves: ProgramHalves;
   /** Answers every `call-service` of the program (the host's browser integrations). */
   callService: EffectHandlers['callService'];
   /** The secret, random and credential ports of the program (`createBrowserSecretPorts`). */
@@ -219,6 +223,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   const kernelEngine = openLocalKernel({
     kernel: options.kernel,
     schema,
+    halves: options.halves,
     persistence,
     clockMoved: arm,
     callService: options.callService,

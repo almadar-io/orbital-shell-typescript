@@ -6,7 +6,7 @@ import { KernelEngine } from '@almadar/shell-runtime';
 import { KernelProgram,resolveProgramFile, type KernelProgramOptions } from '../src/index.js';
 
 const program = fileURLToPath(new URL('./fixtures/late-answer/late-answer.lolo', import.meta.url));
-const base: KernelProgramOptions = { languageFrom: fileURLToPath(new URL('..', import.meta.url)) };
+const base: KernelProgramOptions = { languageFrom: fileURLToPath(new URL('..', import.meta.url)), halves: 'whole' };
 // The retired `os: true` option, spread in so a caller that still passes it is covered without a typed property.
 const retiredOsOption = { os: true };
 

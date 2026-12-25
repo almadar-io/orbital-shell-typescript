@@ -59,14 +59,14 @@ async function run(server, host) {
 const emitted = (response, event) => response.emittedEvents.find((e) => e.event === event)?.payload;
 
 test('an os ask inside the program\'s grants is answered by the add-on', async () => {
-  const server = new Server(schema([['os/exists', join(granted, 'a.txt'), routes('DONE')]]));
+  const server = new Server(schema([['os/exists', join(granted, 'a.txt'), routes('DONE')]]), 'whole');
   const response = await run(server, osHost());
   assert.notEqual(emitted(response, 'DONE'), undefined);
   assert.equal(emitted(response, 'BAD'), undefined);
 });
 
 test('control: an os ask outside the grants is denied by the same answerer', async () => {
-  const server = new Server(schema([['os/exists', join(refused, 'b.txt'), routes('DONE')]]));
+  const server = new Server(schema([['os/exists', join(refused, 'b.txt'), routes('DONE')]]), 'whole');
   const response = await run(server, osHost());
   assert.equal(emitted(response, 'BAD').kind, 'denied');
   assert.equal(emitted(response, 'DONE'), undefined);
@@ -75,7 +75,7 @@ test('control: an os ask outside the grants is denied by the same answerer', asy
 test('a keyed completion-deferring ask completes through the callback, never in place', async () => {
   const completions = [];
   const host = osHost(completions);
-  const server = new Server(schema([]));
+  const server = new Server(schema([]), 'whole');
   const answered = JSON.parse(host.answerKeyed(server, 'os/exists', JSON.stringify([join(granted, 'a.txt')]), 'k1', JSON.stringify(site)));
   assert.deepEqual(answered, { deferred: true });
   for (let waited = 0; completions.length === 0 && waited < 200; waited += 1) await new Promise((wake) => setTimeout(wake, 10));
@@ -87,7 +87,7 @@ test('a keyed completion-deferring ask completes through the callback, never in 
 test('control: a keyed ask outside the grants completes its key as denied, as the native host does', async () => {
   const completions = [];
   const host = osHost(completions);
-  const server = new Server(schema([]));
+  const server = new Server(schema([]), 'whole');
   const answered = JSON.parse(host.answerKeyed(server, 'os/exists', JSON.stringify([join(refused, 'b.txt')]), 'k2', JSON.stringify(site)));
   assert.deepEqual(answered, { deferred: true });
   for (let waited = 0; completions.length === 0 && waited < 200; waited += 1) await new Promise((wake) => setTimeout(wake, 10));
@@ -96,7 +96,7 @@ test('control: a keyed ask outside the grants completes its key as denied, as th
 });
 
 test('an unkeyed ask answers off the event loop: a promise', async () => {
-  const server = new Server(schema([]));
+  const server = new Server(schema([]), 'whole');
   const pending = osHost().answer(server, 'os/exists', JSON.stringify([join(granted, 'a.txt')]));
   assert.ok(pending instanceof Promise, 'the add-on answers on the thread pool, never in place');
   const settled = JSON.parse(await pending);
@@ -104,7 +104,7 @@ test('an unkeyed ask answers off the event loop: a promise', async () => {
 });
 
 test('a name that is no os operation throws', () => {
-  assert.throws(() => osHost().answer(new Server(schema([])), 'os/nonesuch', '[]'), /not an os operation/);
+  assert.throws(() => osHost().answer(new Server(schema([]), 'whole'), 'os/nonesuch', '[]'), /not an os operation/);
 });
 
 test('a stream that ends on a success completes its key: stdin at end of file reports one eof completion', () => {
@@ -114,7 +114,7 @@ test('a stream that ends on a success completes its key: stdin at end of file re
     const site = { trait: 'Host', followOn: false, emit: { success: 'DONE', failure: 'BAD', onMessage: 'MSG' } };
     const seen = [];
     const host = new OsHost('{}', (key, kind, json) => { seen.push([key, kind, JSON.parse(json)]); });
-    const answered = JSON.parse(host.answerKeyed(new Server(schema), 'os/stdin-read', '[]', 's1', JSON.stringify(site)));
+    const answered = JSON.parse(host.answerKeyed(new Server(schema, 'whole'),'os/stdin-read', '[]', 's1', JSON.stringify(site)));
     setTimeout(() => { console.log(JSON.stringify({ answered, seen })); host.close(); process.exit(0); }, 500);
   `;
   const run = spawnSync(process.execPath, ['-e', child], { stdio: ['ignore', 'pipe', 'inherit'], env: process.env, encoding: 'utf8' });

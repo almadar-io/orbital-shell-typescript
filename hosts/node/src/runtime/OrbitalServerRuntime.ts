@@ -612,8 +612,8 @@ export class OrbitalServerRuntime {
     this.kernelOs?.close();
     this.kernelOs = this.config.osHost?.(kernelOsGrants(kernel, () => this.requireKernelEngine())) ?? nativeOsHost(kernel, () => this.requireKernelEngine().serverHandle());
     this.kernelEngine = programText !== undefined && !wrapsTraits
-      ? KernelEngine.openDocument(kernel, programText, this.kernelPorts(), this.lazyDir)
-      : KernelEngine.open(kernel, schema, this.kernelPorts(), this.lazyDir);
+      ? KernelEngine.openDocument(kernel, programText, this.kernelPorts(), 'split', this.lazyDir)
+      : KernelEngine.open(kernel, schema, this.kernelPorts(), 'split', this.lazyDir);
     this.kernelEngine.setStateful();
     this.readSurface(this.kernelEngine);
     this.armWake();

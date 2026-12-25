@@ -8,7 +8,7 @@ import { type EventStreamItem, type EntityRow, type PersistenceAdapter, type Row
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
-import type { KernelGpuHost, KernelGpuServerHandle, KernelModule, KernelServerHandle } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelGpuHost, KernelGpuServerHandle, KernelModule, KernelServerHandle, ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 import { stubKernelModule } from '../src/test-support/stub-kernel-module.js';
 import { fixtureRows, untouchedPersistence } from './helpers/persistence.js';
 
@@ -156,7 +156,7 @@ describe('KernelEngine.resolveRows', () => {
   it('answers the kernel\'s reads from the host store and returns the resolved page', async () => {
     const persistence = fixtureRows('Ticket', ROWS);
     const log: string[] = [];
-    const engine = new KernelEngine(scripted(log), '{}', ports(persistence));
+    const engine = new KernelEngine(scripted(log), '{}', ports(persistence), 'whole');
     const page = await engine.resolveRows(reference, { orbital: 'Main' });
     expect(page.rows.map((r) => r.id)).toEqual(['t2', 't5']);
     expect(page.total).toBe(4);
@@ -166,7 +166,7 @@ describe('KernelEngine.resolveRows', () => {
   it('a row deleted since the fetch is omitted and the total follows the store', async () => {
     const persistence = fixtureRows('Ticket', ROWS);
     await persistence.delete('Ticket', 't2');
-    const engine = new KernelEngine(scripted([]), '{}', ports(persistence));
+    const engine = new KernelEngine(scripted([]), '{}', ports(persistence), 'whole');
     const page = await engine.resolveRows(reference, { orbital: 'Main' });
     expect(page.rows.map((r) => r.id)).toEqual(['t5']);
     expect(page.total).toBe(3);
@@ -177,7 +177,7 @@ describe('KernelEngine.resolveRows', () => {
 it('reads the canonical ordered stream before another dispatch starts; plain calls do not read it', async () => {
   const log: string[] = [];
   const items: EventStreamItem[] = [];
-  const engine = new KernelEngine(scripted(log), '{}', ports(untouchedPersistence()));
+  const engine = new KernelEngine(scripted(log), '{}', ports(untouchedPersistence()), 'whole');
   await Promise.all([
     engine.evaluate('Main', { event: 'FIRST' }, { orbital: 'Main', onStream: (item) => { items.push(item); log.push(`item ${item.type}`); } }),
     engine.evaluate('Main', { event: 'SECOND' }, { orbital: 'Main' }),
@@ -202,7 +202,7 @@ it('refuses a service dispatching back into the process its parked dispatch hold
       return null;
     },
   };
-  engine = new KernelEngine(scripted(log, true), '{}', host);
+  engine = new KernelEngine(scripted(log, true), '{}', host, 'whole');
   await engine.evaluate('Main', { event: 'ASK' }, { orbital: 'Main' });
   expect(log).toEqual(['start ASK', 'resume', "DISPATCH_NO_REPLY 500: a dispatch made while answering dispatch #1's host asks runs in the process that dispatch holds until this answer: it would wait on itself (EXEC-CONC-2)"]);
 });
@@ -221,7 +221,7 @@ function unhanded(wake: (told: () => void) => void = () => {}) {
 }
 
 it('an_error_while_taking_ready_work_fails_its_request_and_not_the_process', async () => {
-  const engine = new KernelEngine(stubKernelModule(unhanded()), '{}', ports(untouchedPersistence()));
+  const engine = new KernelEngine(stubKernelModule(unhanded()), '{}', ports(untouchedPersistence()), 'whole');
   const [first, second] = await Promise.allSettled([
     engine.evaluate('Main', { event: 'FIRST' }, { orbital: 'Main' }),
     engine.evaluate('Main', { event: 'SECOND' }, { orbital: 'Main' }),
@@ -236,7 +236,7 @@ it('an error taking ready work on the kernel\'s wake does not escape the microta
   class Failing extends Server {
     override next(): string { throw new Error('the kernel could not hand over its answer'); }
   }
-  const engine = new KernelEngine(stubKernelModule(Failing), '{}', ports(untouchedPersistence()));
+  const engine = new KernelEngine(stubKernelModule(Failing), '{}', ports(untouchedPersistence()), 'whole');
   told();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(engine.serverHandle()).toBeInstanceOf(Failing);
@@ -247,8 +247,8 @@ describe('KernelEngine on a GPU port', () => {
   function gpuServer(log: string[]) {
     const Plain = scripted(log).Server;
     return class GpuHandle extends Plain implements KernelGpuServerHandle {
-      constructor(schemaJson: string, lazyDir?: string) {
-        super(schemaJson, lazyDir);
+      constructor(schemaJson: string, halves: ProgramHalves, lazyDir?: string) {
+        super(schemaJson, halves, lazyDir);
         log.push('open gpu server');
       }
       installGpu(): void { log.push('installGpu'); }
@@ -264,15 +264,15 @@ describe('KernelEngine on a GPU port', () => {
         log.push(`answerGpu ${ticket}`);
         return Promise.resolve(JSON.stringify({ kind: 'gpuHeld', ticket: 3 }));
       }
-      override fork(): KernelGpuServerHandle { log.push('fork gpu server'); return new GpuHandle('{}'); }
-      override forkProgram(programJson: string): KernelGpuServerHandle { log.push('forkProgram gpu server'); return new GpuHandle(programJson); }
+      override fork(): KernelGpuServerHandle { log.push('fork gpu server'); return new GpuHandle('{}', 'whole'); }
+      override forkProgram(programJson: string): KernelGpuServerHandle { log.push('forkProgram gpu server'); return new GpuHandle(programJson, 'whole'); }
     };
   }
   const answerer: KernelGpuHost = { closeAll: () => undefined };
 
   it('opens on the port\'s server with the answerer installed, and every fork answers its held gpu asks', async () => {
     const log: string[] = [];
-    const engine = new KernelEngine(scripted(log), '{}', { ...ports(untouchedPersistence()), gpu: { host: answerer, Server: gpuServer(log) } });
+    const engine = new KernelEngine(scripted(log), '{}', { ...ports(untouchedPersistence()), gpu: { host: answerer, Server: gpuServer(log) } }, 'whole');
     await engine.fork().evaluate('Main', { event: 'DRAW' }, { orbital: 'Main' });
     await engine.forkProgram({ name: 'P', orbitals: [] }).evaluate('Main', { event: 'DRAW' }, { orbital: 'Main' });
     expect(log).toEqual([
@@ -286,12 +286,12 @@ describe('KernelEngine on a GPU port', () => {
     const log: string[] = [];
     const Plain = scripted(log).Server;
     class Watched extends Plain {
-      constructor(schemaJson: string, lazyDir?: string) {
-        super(schemaJson, lazyDir);
+      constructor(schemaJson: string, halves: ProgramHalves, lazyDir?: string) {
+        super(schemaJson, halves, lazyDir);
         log.push('open plain server');
       }
     }
-    const engine = new KernelEngine(stubKernelModule(Watched), '{}', ports(untouchedPersistence()));
+    const engine = new KernelEngine(stubKernelModule(Watched), '{}', ports(untouchedPersistence()), 'whole');
     expect(engine.serverHandle()).toBeInstanceOf(Watched);
     expect(log).toEqual(['open plain server']);
   });

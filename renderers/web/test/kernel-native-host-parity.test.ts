@@ -33,7 +33,7 @@ it('the actual wasm supplies ordered stream items and queues unrelated dispatche
     servicePorts: (caller, _user, message) => ({ caller, message, inputs: () => [], readableEntities: () => [], read: async () => [], dispatchInput: async () => { throw new Error('unused'); } }),
     deliverLive: () => undefined, deferCallOutcome: () => undefined, clockMoved: vi.fn(),
   };
-  const engine = KernelEngine.open(await loadTestKernel(), schema, ports);
+  const engine = KernelEngine.open(await loadTestKernel(), schema, ports, 'whole');
   try {
     const items: EventStreamItem[] = [];
     const response = await engine.evaluate('Main', { event: 'GO', targetTrait: 'Worker' }, { orbital: 'Main', onStream: (item) => { items.push(item); } });
@@ -76,7 +76,7 @@ it('the actual wasm refuses a service dispatching back into the process its park
     }),
     deliverLive: () => undefined, deferCallOutcome: () => undefined, clockMoved: vi.fn(),
   };
-  engine = KernelEngine.open(await loadTestKernel(), schema, ports);
+  engine = KernelEngine.open(await loadTestKernel(), schema, ports, 'whole');
   try {
     const response = await engine.evaluate('Main', { event: 'ASK', targetTrait: 'Worker' }, { orbital: 'Main' });
     expect(response.rejections).toEqual(expect.arrayContaining([expect.objectContaining({

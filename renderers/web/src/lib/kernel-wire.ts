@@ -7,7 +7,7 @@
 
 import type { KernelModule as RuntimeKernelModule } from '../index';
 import type { IslandLearn, IslandRun, KernelIslands } from '@almadar/shell-browser/kernel-loader';
-import type { KernelGpuHost, KernelGpuServerClass } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelGpuHost, KernelGpuServerClass, ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 
 /** The `Kernel` class `@almadar/kernel` exports: JSON strings in, JSON strings out. */
 export interface KernelInstance {
@@ -94,9 +94,9 @@ export interface KernelModule extends RuntimeKernelModule {
   /** Absent when the program has no compiled islands; else every kernel built from this module takes them in once, right after it is built. */
   islands?: KernelIslands;
   /** The resolved program's JSON as UTF-8 bytes, which the kernel copies at their size (a string is reserved at three times its length). */
-  Kernel: (new (resolvedSchemaJson: Uint8Array, clientId: string) => KernelInstance) & {
+  Kernel: (new (resolvedSchemaJson: Uint8Array, clientId: string, halves: ProgramHalves) => KernelInstance) & {
     /** A kernel for a program this module already holds, named by its hash; `undefined` for a hash it does not hold. */
-    fromHeld(digest: string, clientId: string): KernelInstance | undefined;
+    fromHeld(digest: string, clientId: string, halves: ProgramHalves): KernelInstance | undefined;
     /** The content hash of a program document. */
     programDigest(resolvedSchemaJson: Uint8Array): string;
     /** Whether this module holds the program with this hash. */

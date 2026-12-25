@@ -16,7 +16,7 @@ export interface FloorWasm {
 }
 
 export interface FloorKernelModule {
-  Server: new (resolvedSchemaJson: string) => FloorServer;
+  Server: new (resolvedSchemaJson: string, halves: 'whole' | 'split') => FloorServer;
   initSync(input: { module: Buffer }): FloorWasm;
 }
 
@@ -122,7 +122,7 @@ function startRequest(step: ScenarioStep): string {
 }
 
 function newServer(module: FloorKernelModule, schemaJson: string): FloorServer {
-  return new module.Server(schemaJson);
+  return new module.Server(schemaJson, 'whole');
 }
 
 /** Runs the scenario once on a throwaway server, answering from the fixture's rows, and keeps every string that crossed. */

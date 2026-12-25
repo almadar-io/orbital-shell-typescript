@@ -81,7 +81,7 @@ class Played {
       deferCallOutcome: () => undefined,
       clockMoved: vi.fn(),
     };
-    const engine = KernelEngine.open(kernel, schema, ports);
+    const engine = KernelEngine.open(kernel, schema, ports, 'whole');
     engine.recordSchedule();
     return new Played(engine, orbital, twin.clock.start);
   }

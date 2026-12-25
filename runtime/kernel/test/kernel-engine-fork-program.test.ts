@@ -80,7 +80,7 @@ for (const implementation of implementations) {
         }
       }
       const persistence = new Persistence(new kernel.MemoryStore());
-      const app = KernelEngine.open(kernel, program('App', 'Note', '/opt/orb-test/parent-only'), ports(persistence));
+      const app = KernelEngine.open(kernel, program('App', 'Note', '/opt/orb-test/parent-only'), ports(persistence), 'whole');
       const child = app.forkProgram(program('Control', 'ControlRow', '/opt/orb-test/child-only'));
       const fork = child.fork();
       try {
@@ -130,7 +130,7 @@ for (const implementation of implementations) {
       const persistence = new NativeMemoryPersistenceAdapter(new kernel.MemoryStore());
       persistence.bindCollection('User', 'users');
       persistence.bindCollection('Task', 'tasks');
-      const app = KernelEngine.open(kernel, appProgram, ports(persistence));
+      const app = KernelEngine.open(kernel, appProgram, ports(persistence), 'whole');
       const seed = app.forkProgram(seedProgram);
       try {
         for (const [locale, expectedId] of [[undefined, 'default'], ['ar', 'arabic'], ['empty', undefined]]) {
@@ -163,7 +163,7 @@ for (const implementation of implementations) {
             name: 'IdentityRows', entity: { name: 'User', identity: true, collection: identityCollection, fields: [{ name: 'id', type: 'string', required: true }] },
             auxiliaryEntities: [{ name: 'Task', collection: 'tasks', fields: [{ name: 'id', type: 'string', required: true }, { name: 'ownerId', type: 'relation', relation: { entity: 'User', cardinality: 'one' } }] }], traits: [], pages: [],
           }] } satisfies OrbitalSchema;
-          const scalarApp = KernelEngine.open(kernel, scalarAppProgram, ports(persistence));
+          const scalarApp = KernelEngine.open(kernel, scalarAppProgram, ports(persistence), 'whole');
           const scalarSeed = scalarApp.forkProgram(seedProgram);
           try {
             for (const control of [{ id: '007', refuses: false }, { id: [1], refuses: true }] satisfies { id: JsonValue; refuses: boolean }[]) {
@@ -219,7 +219,7 @@ for (const implementation of implementations) {
       auxiliaryEntities: [{ name: 'Task', collection: 'tasks', fields: [{ name: 'id', type: 'string', required: true }, { name: 'ownerId', type: 'relation', relation: { entity: 'User', cardinality: 'one' } }] }], traits: [], pages: [],
     }] } satisfies OrbitalSchema;
     const persistence = new NativeMemoryPersistenceAdapter(new kernel.MemoryStore());
-    const app = KernelEngine.open(kernel, appProgram, ports(persistence));
+    const app = KernelEngine.open(kernel, appProgram, ports(persistence), 'whole');
     const seed = app.forkProgram(seedProgram);
     try {
       const payload = eventPayloadOf({ program: input, count: 1, seed: 1, nowMs: 0, viewerId: 'viewer', ownerPairs: [{ entity: 'Task', column: 'ownerId' }] });
@@ -244,7 +244,7 @@ for (const implementation of implementations) {
     for (const entity of schema.orbitals.flatMap(orbitalInlineEntities)) {
       if (entity.collection !== undefined) persistence.bindCollection(entity.name, entity.collection);
     }
-    const engine = KernelEngine.open(kernel, schema, ports(persistence));
+    const engine = KernelEngine.open(kernel, schema, ports(persistence), 'whole');
     async function dispatch(event: string, payload: EventPayload, answer: string): Promise<EventPayload | undefined> {
       const response = await engine.evaluate('DeploymentRegistryOrbital', { event, targetTrait: 'DeploymentRegistrar', payload }, { orbital: 'DeploymentRegistryOrbital' });
       expect(response.success).toBe(true);
@@ -299,7 +299,7 @@ for (const implementation of implementations) {
     const kernel = loadRealKernel(implementation.path);
     const schema = readValidatedProgram(readFileSync(process.env.ORBITAL_DECLARED_FOLD_PROBE, 'utf8'));
     const persistence = new NativeMemoryPersistenceAdapter(new kernel.MemoryStore());
-    const engine = KernelEngine.open(kernel, schema, ports(persistence));
+    const engine = KernelEngine.open(kernel, schema, ports(persistence), 'whole');
     const controls: { value: JsonValue; expected: number }[] = [
       { value: ['one', 2, true], expected: 3 },
       { value: [[1, 'x'], false], expected: 2 },
@@ -341,7 +341,7 @@ for (const implementation of implementations) {
       if (!implementation.path) throw new Error('a real kernel module path is required');
       const kernel = loadRealKernel(implementation.path);
       const schema = { typeContractVersion: 1, name: 'Grants', ...extra, orbitals: [grantedOrbital('A', { exec: ['/usr/bin/git'] }), grantedOrbital('B')] } satisfies OrbitalSchema;
-      return KernelEngine.open(kernel, schema, ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())));
+      return KernelEngine.open(kernel, schema, ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())), 'whole');
     };
 
     it('answers the granted orbital, refuses a sibling and an unnamed caller (twin of the Rust os_grants_per_orbital tests)', () => {
@@ -405,7 +405,7 @@ for (const implementation of implementations) {
         ...ports(new NativeMemoryPersistenceAdapter(new kernel.MemoryStore())),
         // The kernel's own wake tells the host to re-read the next wake too, before the flight is answered.
         clockMoved: () => { if (engine.stateOf('Target') === 'done') answered(); },
-      });
+      }, 'whole');
       try {
         await engine.evaluate('Desk', { event: 'GO', targetTrait: 'Asker' }, { orbital: 'Desk' });
         await resumed;
@@ -429,7 +429,7 @@ for (const implementation of implementations) {
       const engine = KernelEngine.openDocument({ ...real, Server }, JSON.stringify(keyedSelfDispatch), {
         ...ports(new NativeMemoryPersistenceAdapter(new real.MemoryStore())),
         clockMoved,
-      });
+      }, 'whole');
       try {
         if (wake === undefined) throw new Error('the engine registered no wake');
         wake();

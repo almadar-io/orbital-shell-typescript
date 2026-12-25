@@ -34,6 +34,7 @@ const hostReady: Promise<BrowserHost> = kernelReady.then((kernel) => {
     databaseName: browserStoreName(schema.name, undefined),
     schema,
     kernel,
+    halves: 'split',
     tabs,
     os: createFetchOsHost(fetch),
     gpu: { host: new kernel.GpuHost(), Server: kernel.Server },
