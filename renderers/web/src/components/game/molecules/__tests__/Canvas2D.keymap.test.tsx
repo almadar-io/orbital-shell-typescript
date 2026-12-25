@@ -14,7 +14,7 @@ function BusListener({ event, onEvent }: { event: string; onEvent: (payload: unk
     return null;
 }
 
-function renderCanvas(keyMap: Record<string, string>, onEvents: Record<string, (payload: unknown) => void>, extra?: React.ReactNode) {
+function renderCanvas(keyMap: Record<string, string>, onEvents: Record<string, (payload: unknown) => void>, extra?: React.ReactNode, keyUpMap?: Record<string, string>) {
     return render(
         <EventBusProvider debug={false}>
             {Object.entries(onEvents).map(([event, onEvent]) => (
@@ -27,6 +27,7 @@ function renderCanvas(keyMap: Record<string, string>, onEvents: Record<string, (
                 tileWidth={0}
                 showMinimap={false}
                 keyMap={keyMap}
+                keyUpMap={keyUpMap}
             />
         </EventBusProvider>,
     );
@@ -88,5 +89,25 @@ describe('Canvas2D keyMap', () => {
 
         expect(onOther).toHaveBeenCalledTimes(1);
         expect(onUndo).not.toHaveBeenCalled();
+    });
+
+    it('sends the release of a held key once when the window loses the keyboard', () => {
+        const onStop = vi.fn();
+        renderCanvas({ KeyA: 'MOVE_LEFT' }, { STOP: onStop }, undefined, { KeyA: 'STOP' });
+
+        fireEvent.keyDown(window, { code: 'KeyA' });
+        fireEvent.blur(window);
+        fireEvent.blur(window);
+        expect(onStop).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends no release on blur for a key already let go', () => {
+        const onStop = vi.fn();
+        renderCanvas({ KeyA: 'MOVE_LEFT' }, { STOP: onStop }, undefined, { KeyA: 'STOP' });
+
+        fireEvent.keyDown(window, { code: 'KeyA' });
+        fireEvent.keyUp(window, { code: 'KeyA' });
+        fireEvent.blur(window);
+        expect(onStop).toHaveBeenCalledTimes(1);
     });
 });

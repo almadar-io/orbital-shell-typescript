@@ -41,6 +41,7 @@ interface FakeView extends KernelSceneCanvas {
     webgpu: ReturnType<typeof vi.fn<() => boolean>>;
     contrastAudit: ReturnType<typeof vi.fn<() => Promise<string>>>;
     contrastAuditAll: ReturnType<typeof vi.fn<() => Promise<string>>>;
+    drawn: ReturnType<typeof vi.fn<(figure: string, camera: string) => string>>;
     free: ReturnType<typeof vi.fn<() => void>>;
 }
 
@@ -74,6 +75,7 @@ function fakeView(): FakeView {
         webgpu: vi.fn<() => boolean>(() => true),
         contrastAudit: vi.fn<() => Promise<string>>(() => Promise.resolve("[]")),
         contrastAuditAll: vi.fn<() => Promise<string>>(() => Promise.resolve("[]")),
+        drawn: vi.fn<(figure: string, camera: string) => string>(() => "{}"),
         free: vi.fn<() => void>(),
     };
 }

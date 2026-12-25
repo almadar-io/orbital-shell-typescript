@@ -7,6 +7,8 @@ import { resolveKeyMapEvent } from '../lib/keyMapEvent';
  * Keyboard → semantic events: a keydown/keyup whose `e.code` (optionally `Mod+`/`Shift+`/`Alt+`
  * prefixed) is in the map emits `UI:{event}` on the bus — the same contract as the game canvases'
  * `keyMap`. Window-scoped, so no focus gate; keystrokes inside inputs never route.
+ * A window that loses the keyboard never hears the release of a held key, so its key-up event is
+ * sent when that happens: nobody keeps walking behind another window.
  */
 export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, keyUpMap: Record<string, EventKey> | undefined): void {
   const eventBus = useEventBus();
@@ -19,7 +21,10 @@ export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, ke
 
   useEffect(() => {
     if (!stableKeyMap && !stableKeyUpMap) return;
+    const held = new Map<string, EventKey>();
     const onDown = (e: KeyboardEvent) => {
+      const up = resolveKeyMapEvent(stableKeyUpMap, e);
+      if (up) held.set(e.code, up);
       const ev = resolveKeyMapEvent(stableKeyMap, e);
       if (ev) {
         eventBus.emit(`UI:${ev}`, {});
@@ -27,12 +32,19 @@ export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, ke
       }
     };
     const onUp = (e: KeyboardEvent) => {
+      held.delete(e.code);
       const ev = resolveKeyMapEvent(stableKeyUpMap, e);
       if (ev) eventBus.emit(`UI:${ev}`, {});
     };
+    const releaseAll = () => {
+      for (const up of held.values()) eventBus.emit(`UI:${up}`, {});
+      held.clear();
+    };
+    window.addEventListener('blur', releaseAll);
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     return () => {
+      window.removeEventListener('blur', releaseAll);
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
