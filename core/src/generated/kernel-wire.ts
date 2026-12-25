@@ -1461,7 +1461,12 @@ export type WriteCapabilities = { guards: GuardCapabilities, conditional: boolea
  * The host commits rows the kernel decided, compare-and-commit in one transaction (EXEC-STORE-5); it then
  * holds no write semantics and the kernel runs every write form itself.
  */
-commitRows?: boolean, };
+commitRows?: boolean, 
+/**
+ * The driver's writes to one store must run one at a time: the kernel sends each after the one before it has
+ * left (EXEC-STORE-4).
+ */
+serialWrites?: boolean, };
 
 export type WriteRuleWire = { openToAnyone: boolean, roster: boolean, };
 

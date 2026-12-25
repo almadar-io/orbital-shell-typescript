@@ -112,6 +112,7 @@ export const WriteCapabilitiesSchema: z.ZodType<WriteCapabilities> = z.object({
   atomicBatch: z.boolean(),
   rekey: z.boolean().optional(),
   commitRows: z.boolean().optional(),
+  serialWrites: z.boolean().optional(),
 });
 
 export const RowQueryPageSchema: z.ZodType<RowQueryPage> = z.object({
