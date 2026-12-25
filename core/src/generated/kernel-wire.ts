@@ -605,13 +605,13 @@ export type HopKind = "door" | "mailbox" | "step" | "effect" | "ask" | "answer" 
 
 export type HopObservation = { payload: JsonValue, entityBefore: JsonValue, entityAfter: JsonValue, };
 
-export type HopOutcome = "ok" | "refused" | "failed" | "dropped" | "parked" | "withheld";
+export type HopOutcome = "ok" | "refused" | "failed" | "dropped" | "parked" | "withheld" | "declined";
 
 export type HopProcess = { kind: HopProcessKind, ordinal: number, };
 
 export type HopProcessKind = "program" | "session" | "row" | "store-call";
 
-export type HopReason = "trait-has-no-orbital" | "no-asking-tab" | "persist-success-resent-as-rows" | "stream-lagged-resync" | "not-addressed-to-client" | "not-addressed-or-unheard" | "window-gone" | "session-end-asked" | "viewer-or-row-unjudged" | "page-does-not-mount-listener" | "page-does-not-mount-trait" | "page-mounts-neither-emitter-nor-listener" | "client-id-not-a-table-key" | "frame-version-gap" | "window-over-capacity" | "earlier-failure-unread" | "read-refused" | "read-gate-refused" | "deleted-row-not-held" | "read-refused-or-missing" | "viewer-is-not-program" | "effect-has-no-response-entry" | "view-holds-nothing-for-viewer" | "mailbox-full" | "wait-cycle" | "request-refused" | "turn-abandoned" | "unrooted" | "listener-in-other-unit" | "left-to-other-half" | "listen-guard-refused" | "lazy-file-not-opened";
+export type HopReason = "trait-has-no-orbital" | "no-asking-tab" | "persist-success-resent-as-rows" | "stream-lagged-resync" | "not-addressed-to-client" | "not-addressed-or-unheard" | "window-gone" | "session-end-asked" | "viewer-or-row-unjudged" | "page-does-not-mount-listener" | "page-does-not-mount-trait" | "page-mounts-neither-emitter-nor-listener" | "client-id-not-a-table-key" | "frame-version-gap" | "window-over-capacity" | "earlier-failure-unread" | "read-refused" | "read-gate-refused" | "deleted-row-not-held" | "read-refused-or-missing" | "viewer-is-not-program" | "effect-has-no-response-entry" | "view-holds-nothing-for-viewer" | "mailbox-full" | "wait-cycle" | "request-refused" | "turn-abandoned" | "unrooted" | "listener-in-other-unit" | "left-to-other-half" | "listen-guard-refused" | "lazy-file-not-opened" | "guard-rejected" | "no-matching-transition";
 
 export type HostAskCompletion = { trait: string, entityId?: string, key?: string, success?: string, failure?: string, cancelled?: string, onMessage?: string, 
 /**
@@ -1980,7 +1980,7 @@ function checkHopObservation(v: JsonValue | undefined): boolean {
 }
 
 function checkHopOutcome(v: JsonValue | undefined): boolean {
-  return (v === "ok" || v === "refused" || v === "failed" || v === "dropped" || v === "parked" || v === "withheld");
+  return (v === "ok" || v === "refused" || v === "failed" || v === "dropped" || v === "parked" || v === "withheld" || v === "declined");
 }
 
 function checkHopProcess(v: JsonValue | undefined): boolean {
@@ -1992,7 +1992,7 @@ function checkHopProcessKind(v: JsonValue | undefined): boolean {
 }
 
 function checkHopReason(v: JsonValue | undefined): boolean {
-  return (v === "trait-has-no-orbital" || v === "no-asking-tab" || v === "persist-success-resent-as-rows" || v === "stream-lagged-resync" || v === "not-addressed-to-client" || v === "not-addressed-or-unheard" || v === "window-gone" || v === "session-end-asked" || v === "viewer-or-row-unjudged" || v === "page-does-not-mount-listener" || v === "page-does-not-mount-trait" || v === "page-mounts-neither-emitter-nor-listener" || v === "client-id-not-a-table-key" || v === "frame-version-gap" || v === "window-over-capacity" || v === "earlier-failure-unread" || v === "read-refused" || v === "read-gate-refused" || v === "deleted-row-not-held" || v === "read-refused-or-missing" || v === "viewer-is-not-program" || v === "effect-has-no-response-entry" || v === "view-holds-nothing-for-viewer" || v === "mailbox-full" || v === "wait-cycle" || v === "request-refused" || v === "turn-abandoned" || v === "unrooted" || v === "listener-in-other-unit" || v === "left-to-other-half" || v === "listen-guard-refused" || v === "lazy-file-not-opened");
+  return (v === "trait-has-no-orbital" || v === "no-asking-tab" || v === "persist-success-resent-as-rows" || v === "stream-lagged-resync" || v === "not-addressed-to-client" || v === "not-addressed-or-unheard" || v === "window-gone" || v === "session-end-asked" || v === "viewer-or-row-unjudged" || v === "page-does-not-mount-listener" || v === "page-does-not-mount-trait" || v === "page-mounts-neither-emitter-nor-listener" || v === "client-id-not-a-table-key" || v === "frame-version-gap" || v === "window-over-capacity" || v === "earlier-failure-unread" || v === "read-refused" || v === "read-gate-refused" || v === "deleted-row-not-held" || v === "read-refused-or-missing" || v === "viewer-is-not-program" || v === "effect-has-no-response-entry" || v === "view-holds-nothing-for-viewer" || v === "mailbox-full" || v === "wait-cycle" || v === "request-refused" || v === "turn-abandoned" || v === "unrooted" || v === "listener-in-other-unit" || v === "left-to-other-half" || v === "listen-guard-refused" || v === "lazy-file-not-opened" || v === "guard-rejected" || v === "no-matching-transition");
 }
 
 function checkHostAskCompletion(v: JsonValue | undefined): boolean {
@@ -3028,7 +3028,7 @@ function buildHopObservation(v: JsonValue | undefined, p: string): HopObservatio
 }
 
 function buildHopOutcome(v: JsonValue | undefined, p: string): HopOutcome {
-  return oneOf(v, p, ["ok", "refused", "failed", "dropped", "parked", "withheld"]);
+  return oneOf(v, p, ["ok", "refused", "failed", "dropped", "parked", "withheld", "declined"]);
 }
 
 function buildHopProcess(v: JsonValue | undefined, p: string): HopProcess {
@@ -3040,7 +3040,7 @@ function buildHopProcessKind(v: JsonValue | undefined, p: string): HopProcessKin
 }
 
 function buildHopReason(v: JsonValue | undefined, p: string): HopReason {
-  return oneOf(v, p, ["trait-has-no-orbital", "no-asking-tab", "persist-success-resent-as-rows", "stream-lagged-resync", "not-addressed-to-client", "not-addressed-or-unheard", "window-gone", "session-end-asked", "viewer-or-row-unjudged", "page-does-not-mount-listener", "page-does-not-mount-trait", "page-mounts-neither-emitter-nor-listener", "client-id-not-a-table-key", "frame-version-gap", "window-over-capacity", "earlier-failure-unread", "read-refused", "read-gate-refused", "deleted-row-not-held", "read-refused-or-missing", "viewer-is-not-program", "effect-has-no-response-entry", "view-holds-nothing-for-viewer", "mailbox-full", "wait-cycle", "request-refused", "turn-abandoned", "unrooted", "listener-in-other-unit", "left-to-other-half", "listen-guard-refused", "lazy-file-not-opened"]);
+  return oneOf(v, p, ["trait-has-no-orbital", "no-asking-tab", "persist-success-resent-as-rows", "stream-lagged-resync", "not-addressed-to-client", "not-addressed-or-unheard", "window-gone", "session-end-asked", "viewer-or-row-unjudged", "page-does-not-mount-listener", "page-does-not-mount-trait", "page-mounts-neither-emitter-nor-listener", "client-id-not-a-table-key", "frame-version-gap", "window-over-capacity", "earlier-failure-unread", "read-refused", "read-gate-refused", "deleted-row-not-held", "read-refused-or-missing", "viewer-is-not-program", "effect-has-no-response-entry", "view-holds-nothing-for-viewer", "mailbox-full", "wait-cycle", "request-refused", "turn-abandoned", "unrooted", "listener-in-other-unit", "left-to-other-half", "listen-guard-refused", "lazy-file-not-opened", "guard-rejected", "no-matching-transition"]);
 }
 
 function buildHostAskCompletion(v: JsonValue | undefined, p: string): HostAskCompletion {
