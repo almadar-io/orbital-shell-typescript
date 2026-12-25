@@ -218,7 +218,7 @@ export type Crumb = { href: string, label: string, };
 
 export type DeclaredBy = { kind: DeclaredKind, trait: string | null, entity: string | null, page: string | null, event: string | null, };
 
-export type DeclaredKind = "none" | "page-access" | "page-placement" | "per-key" | "step-owner" | "guard" | "transition" | "effect" | "policy-read" | "policy-create" | "policy-update" | "policy-delete" | "grant" | "listens" | "emit" | "tick" | "call-key" | "mount";
+export type DeclaredKind = "none" | "page-access" | "page-placement" | "per-key" | "step-owner" | "guard" | "transition" | "effect" | "policy-read" | "policy-create" | "policy-update" | "policy-delete" | "grant" | "listens" | "emit" | "tick" | "call-key" | "mount" | "mechanics";
 
 export type DeliverRefusal = { kind: DeliverRefusalKind, id: string, };
 
@@ -601,7 +601,7 @@ nested?: Array<HopEffect>, };
 
 export type HopEffectStatus = "executed" | "failed" | "skipped";
 
-export type HopKind = "door" | "mailbox" | "step" | "effect" | "ask" | "answer" | "deferred" | "completed" | "unit" | "fanout" | "listener-skipped" | "sent" | "called" | "sealed" | "published" | "delivered" | "withheld" | "applied" | "paint-asked";
+export type HopKind = "door" | "tick" | "mailbox" | "step" | "effect" | "ask" | "answer" | "deferred" | "completed" | "unit" | "fanout" | "listener-skipped" | "sent" | "called" | "sealed" | "published" | "delivered" | "withheld" | "applied" | "paint-asked";
 
 export type HopObservation = { payload: JsonValue, entityBefore: JsonValue, entityAfter: JsonValue, };
 
@@ -1338,7 +1338,11 @@ ops: number | null, declaredBy: DeclaredBy,
 /**
  * The browser operation a server door hop answers, as the browser's kernel named it: the join of the two halves.
  */
-clientRef: string | null, };
+clientRef: string | null, 
+/**
+ * The event of the declared failure route that took a failed call: the program accounted for the failure.
+ */
+handledBy: string | null, };
 
 export type TrailEntry = { href: string, page: string, 
 /**
@@ -1732,7 +1736,7 @@ function checkDeclaredBy(v: JsonValue | undefined): boolean {
 }
 
 function checkDeclaredKind(v: JsonValue | undefined): boolean {
-  return (v === "none" || v === "page-access" || v === "page-placement" || v === "per-key" || v === "step-owner" || v === "guard" || v === "transition" || v === "effect" || v === "policy-read" || v === "policy-create" || v === "policy-update" || v === "policy-delete" || v === "grant" || v === "listens" || v === "emit" || v === "tick" || v === "call-key" || v === "mount");
+  return (v === "none" || v === "page-access" || v === "page-placement" || v === "per-key" || v === "step-owner" || v === "guard" || v === "transition" || v === "effect" || v === "policy-read" || v === "policy-create" || v === "policy-update" || v === "policy-delete" || v === "grant" || v === "listens" || v === "emit" || v === "tick" || v === "call-key" || v === "mount" || v === "mechanics");
 }
 
 function checkDeliverRefusal(v: JsonValue | undefined): boolean {
@@ -1972,7 +1976,7 @@ function checkHopEffectStatus(v: JsonValue | undefined): boolean {
 }
 
 function checkHopKind(v: JsonValue | undefined): boolean {
-  return (v === "door" || v === "mailbox" || v === "step" || v === "effect" || v === "ask" || v === "answer" || v === "deferred" || v === "completed" || v === "unit" || v === "fanout" || v === "listener-skipped" || v === "sent" || v === "called" || v === "sealed" || v === "published" || v === "delivered" || v === "withheld" || v === "applied" || v === "paint-asked");
+  return (v === "door" || v === "tick" || v === "mailbox" || v === "step" || v === "effect" || v === "ask" || v === "answer" || v === "deferred" || v === "completed" || v === "unit" || v === "fanout" || v === "listener-skipped" || v === "sent" || v === "called" || v === "sealed" || v === "published" || v === "delivered" || v === "withheld" || v === "applied" || v === "paint-asked");
 }
 
 function checkHopObservation(v: JsonValue | undefined): boolean {
@@ -2592,7 +2596,7 @@ function checkTokenParam(v: JsonValue | undefined): boolean {
 }
 
 function checkTraceHop(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["seq"] === 'number' && ((isRecord(v["op"]) && typeof v["op"]["kernel"] === 'number' && typeof v["op"]["n"] === 'number') || v["op"] === null) && typeof v["boot"] === 'string' && ((isRecord(v["cause"]) && typeof v["cause"]["kernel"] === 'number' && typeof v["cause"]["n"] === 'number') || v["cause"] === null) && (typeof v["run"] === 'number' || v["run"] === null) && (typeof v["unit"] === 'number' || v["unit"] === null) && (typeof v["step"] === 'number' || v["step"] === null) && (typeof v["effect"] === 'number' || v["effect"] === null) && (typeof v["ask"] === 'number' || v["ask"] === null) && (typeof v["parent"] === 'number' || v["parent"] === null) && checkHopKind(v["kind"]) && checkHopProcess(v["process"]) && (typeof v["trait"] === 'string' || v["trait"] === null) && (typeof v["event"] === 'string' || v["event"] === null) && (typeof v["from"] === 'string' || v["from"] === null) && (typeof v["to"] === 'string' || v["to"] === null) && (typeof v["name"] === 'string' || v["name"] === null) && typeof v["tInNs"] === 'number' && (typeof v["tOutNs"] === 'number' || v["tOutNs"] === null) && checkHopOutcome(v["outcome"]) && (checkHopReason(v["reason"]) || v["reason"] === null) && typeof v["replay"] === 'number' && (typeof v["payloadBytes"] === 'number' || v["payloadBytes"] === null) && (typeof v["frameBytes"] === 'number' || v["frameBytes"] === null) && (typeof v["rowsCut"] === 'number' || v["rowsCut"] === null) && (typeof v["depth"] === 'number' || v["depth"] === null) && (typeof v["listeners"] === 'number' || v["listeners"] === null) && (typeof v["ops"] === 'number' || v["ops"] === null) && checkDeclaredBy(v["declaredBy"]) && (typeof v["clientRef"] === 'string' || v["clientRef"] === null));
+  return (isRecord(v) && typeof v["seq"] === 'number' && ((isRecord(v["op"]) && typeof v["op"]["kernel"] === 'number' && typeof v["op"]["n"] === 'number') || v["op"] === null) && typeof v["boot"] === 'string' && ((isRecord(v["cause"]) && typeof v["cause"]["kernel"] === 'number' && typeof v["cause"]["n"] === 'number') || v["cause"] === null) && (typeof v["run"] === 'number' || v["run"] === null) && (typeof v["unit"] === 'number' || v["unit"] === null) && (typeof v["step"] === 'number' || v["step"] === null) && (typeof v["effect"] === 'number' || v["effect"] === null) && (typeof v["ask"] === 'number' || v["ask"] === null) && (typeof v["parent"] === 'number' || v["parent"] === null) && checkHopKind(v["kind"]) && checkHopProcess(v["process"]) && (typeof v["trait"] === 'string' || v["trait"] === null) && (typeof v["event"] === 'string' || v["event"] === null) && (typeof v["from"] === 'string' || v["from"] === null) && (typeof v["to"] === 'string' || v["to"] === null) && (typeof v["name"] === 'string' || v["name"] === null) && typeof v["tInNs"] === 'number' && (typeof v["tOutNs"] === 'number' || v["tOutNs"] === null) && checkHopOutcome(v["outcome"]) && (checkHopReason(v["reason"]) || v["reason"] === null) && typeof v["replay"] === 'number' && (typeof v["payloadBytes"] === 'number' || v["payloadBytes"] === null) && (typeof v["frameBytes"] === 'number' || v["frameBytes"] === null) && (typeof v["rowsCut"] === 'number' || v["rowsCut"] === null) && (typeof v["depth"] === 'number' || v["depth"] === null) && (typeof v["listeners"] === 'number' || v["listeners"] === null) && (typeof v["ops"] === 'number' || v["ops"] === null) && checkDeclaredBy(v["declaredBy"]) && (typeof v["clientRef"] === 'string' || v["clientRef"] === null) && (typeof v["handledBy"] === 'string' || v["handledBy"] === null));
 }
 
 function checkTrailEntry(v: JsonValue | undefined): boolean {
@@ -2780,7 +2784,7 @@ function buildDeclaredBy(v: JsonValue | undefined, p: string): DeclaredBy {
 }
 
 function buildDeclaredKind(v: JsonValue | undefined, p: string): DeclaredKind {
-  return oneOf(v, p, ["none", "page-access", "page-placement", "per-key", "step-owner", "guard", "transition", "effect", "policy-read", "policy-create", "policy-update", "policy-delete", "grant", "listens", "emit", "tick", "call-key", "mount"]);
+  return oneOf(v, p, ["none", "page-access", "page-placement", "per-key", "step-owner", "guard", "transition", "effect", "policy-read", "policy-create", "policy-update", "policy-delete", "grant", "listens", "emit", "tick", "call-key", "mount", "mechanics"]);
 }
 
 function buildDeliverRefusal(v: JsonValue | undefined, p: string): DeliverRefusal {
@@ -3020,7 +3024,7 @@ function buildHopEffectStatus(v: JsonValue | undefined, p: string): HopEffectSta
 }
 
 function buildHopKind(v: JsonValue | undefined, p: string): HopKind {
-  return oneOf(v, p, ["door", "mailbox", "step", "effect", "ask", "answer", "deferred", "completed", "unit", "fanout", "listener-skipped", "sent", "called", "sealed", "published", "delivered", "withheld", "applied", "paint-asked"]);
+  return oneOf(v, p, ["door", "tick", "mailbox", "step", "effect", "ask", "answer", "deferred", "completed", "unit", "fanout", "listener-skipped", "sent", "called", "sealed", "published", "delivered", "withheld", "applied", "paint-asked"]);
 }
 
 function buildHopObservation(v: JsonValue | undefined, p: string): HopObservation {
@@ -3640,7 +3644,7 @@ function buildTokenParam(v: JsonValue | undefined, p: string): TokenParam {
 }
 
 function buildTraceHop(v: JsonValue | undefined, p: string): TraceHop {
-  return obj(v, p, null, (r0) => ({ "seq": int(r0["seq"], p + '.seq', 0, Number.MAX_SAFE_INTEGER, "u64"), "op": r0["op"] === undefined ? null : (r0["op"] === null ? null : obj(r0["op"], p + '.op', null, (r1) => ({ "kernel": num(r1["kernel"], p + '.op' + '.kernel'), "n": num(r1["n"], p + '.op' + '.n') }))), "boot": str(r0["boot"], p + '.boot'), "cause": r0["cause"] === undefined ? null : (r0["cause"] === null ? null : obj(r0["cause"], p + '.cause', null, (r1) => ({ "kernel": num(r1["kernel"], p + '.cause' + '.kernel'), "n": num(r1["n"], p + '.cause' + '.n') }))), "run": r0["run"] === undefined ? null : (r0["run"] === null ? null : int(r0["run"], p + '.run', 0, Number.MAX_SAFE_INTEGER, "u64")), "unit": r0["unit"] === undefined ? null : (r0["unit"] === null ? null : int(r0["unit"], p + '.unit', 0, 4294967295, "u32")), "step": r0["step"] === undefined ? null : (r0["step"] === null ? null : int(r0["step"], p + '.step', 0, 4294967295, "u32")), "effect": r0["effect"] === undefined ? null : (r0["effect"] === null ? null : int(r0["effect"], p + '.effect', 0, 4294967295, "u32")), "ask": r0["ask"] === undefined ? null : (r0["ask"] === null ? null : int(r0["ask"], p + '.ask', 0, 4294967295, "u32")), "parent": r0["parent"] === undefined ? null : (r0["parent"] === null ? null : int(r0["parent"], p + '.parent', 0, Number.MAX_SAFE_INTEGER, "u64")), "kind": buildHopKind(r0["kind"], p + '.kind'), "process": buildHopProcess(r0["process"], p + '.process'), "trait": r0["trait"] === undefined ? null : (r0["trait"] === null ? null : str(r0["trait"], p + '.trait')), "event": r0["event"] === undefined ? null : (r0["event"] === null ? null : str(r0["event"], p + '.event')), "from": r0["from"] === undefined ? null : (r0["from"] === null ? null : str(r0["from"], p + '.from')), "to": r0["to"] === undefined ? null : (r0["to"] === null ? null : str(r0["to"], p + '.to')), "name": r0["name"] === undefined ? null : (r0["name"] === null ? null : str(r0["name"], p + '.name')), "tInNs": int(r0["tInNs"], p + '.tInNs', 0, Number.MAX_SAFE_INTEGER, "u64"), "tOutNs": r0["tOutNs"] === undefined ? null : (r0["tOutNs"] === null ? null : int(r0["tOutNs"], p + '.tOutNs', 0, Number.MAX_SAFE_INTEGER, "u64")), "outcome": buildHopOutcome(r0["outcome"], p + '.outcome'), "reason": r0["reason"] === undefined ? null : (r0["reason"] === null ? null : buildHopReason(r0["reason"], p + '.reason')), "replay": int(r0["replay"], p + '.replay', 0, 4294967295, "u32"), "payloadBytes": r0["payloadBytes"] === undefined ? null : (r0["payloadBytes"] === null ? null : int(r0["payloadBytes"], p + '.payloadBytes', 0, Number.MAX_SAFE_INTEGER, "u64")), "frameBytes": r0["frameBytes"] === undefined ? null : (r0["frameBytes"] === null ? null : int(r0["frameBytes"], p + '.frameBytes', 0, Number.MAX_SAFE_INTEGER, "u64")), "rowsCut": r0["rowsCut"] === undefined ? null : (r0["rowsCut"] === null ? null : int(r0["rowsCut"], p + '.rowsCut', 0, 4294967295, "u32")), "depth": r0["depth"] === undefined ? null : (r0["depth"] === null ? null : int(r0["depth"], p + '.depth', 0, 4294967295, "u32")), "listeners": r0["listeners"] === undefined ? null : (r0["listeners"] === null ? null : int(r0["listeners"], p + '.listeners', 0, 4294967295, "u32")), "ops": r0["ops"] === undefined ? null : (r0["ops"] === null ? null : int(r0["ops"], p + '.ops', 0, 4294967295, "u32")), "declaredBy": buildDeclaredBy(r0["declaredBy"], p + '.declaredBy'), "clientRef": r0["clientRef"] === undefined ? null : (r0["clientRef"] === null ? null : str(r0["clientRef"], p + '.clientRef')) }));
+  return obj(v, p, null, (r0) => ({ "seq": int(r0["seq"], p + '.seq', 0, Number.MAX_SAFE_INTEGER, "u64"), "op": r0["op"] === undefined ? null : (r0["op"] === null ? null : obj(r0["op"], p + '.op', null, (r1) => ({ "kernel": num(r1["kernel"], p + '.op' + '.kernel'), "n": num(r1["n"], p + '.op' + '.n') }))), "boot": str(r0["boot"], p + '.boot'), "cause": r0["cause"] === undefined ? null : (r0["cause"] === null ? null : obj(r0["cause"], p + '.cause', null, (r1) => ({ "kernel": num(r1["kernel"], p + '.cause' + '.kernel'), "n": num(r1["n"], p + '.cause' + '.n') }))), "run": r0["run"] === undefined ? null : (r0["run"] === null ? null : int(r0["run"], p + '.run', 0, Number.MAX_SAFE_INTEGER, "u64")), "unit": r0["unit"] === undefined ? null : (r0["unit"] === null ? null : int(r0["unit"], p + '.unit', 0, 4294967295, "u32")), "step": r0["step"] === undefined ? null : (r0["step"] === null ? null : int(r0["step"], p + '.step', 0, 4294967295, "u32")), "effect": r0["effect"] === undefined ? null : (r0["effect"] === null ? null : int(r0["effect"], p + '.effect', 0, 4294967295, "u32")), "ask": r0["ask"] === undefined ? null : (r0["ask"] === null ? null : int(r0["ask"], p + '.ask', 0, 4294967295, "u32")), "parent": r0["parent"] === undefined ? null : (r0["parent"] === null ? null : int(r0["parent"], p + '.parent', 0, Number.MAX_SAFE_INTEGER, "u64")), "kind": buildHopKind(r0["kind"], p + '.kind'), "process": buildHopProcess(r0["process"], p + '.process'), "trait": r0["trait"] === undefined ? null : (r0["trait"] === null ? null : str(r0["trait"], p + '.trait')), "event": r0["event"] === undefined ? null : (r0["event"] === null ? null : str(r0["event"], p + '.event')), "from": r0["from"] === undefined ? null : (r0["from"] === null ? null : str(r0["from"], p + '.from')), "to": r0["to"] === undefined ? null : (r0["to"] === null ? null : str(r0["to"], p + '.to')), "name": r0["name"] === undefined ? null : (r0["name"] === null ? null : str(r0["name"], p + '.name')), "tInNs": int(r0["tInNs"], p + '.tInNs', 0, Number.MAX_SAFE_INTEGER, "u64"), "tOutNs": r0["tOutNs"] === undefined ? null : (r0["tOutNs"] === null ? null : int(r0["tOutNs"], p + '.tOutNs', 0, Number.MAX_SAFE_INTEGER, "u64")), "outcome": buildHopOutcome(r0["outcome"], p + '.outcome'), "reason": r0["reason"] === undefined ? null : (r0["reason"] === null ? null : buildHopReason(r0["reason"], p + '.reason')), "replay": int(r0["replay"], p + '.replay', 0, 4294967295, "u32"), "payloadBytes": r0["payloadBytes"] === undefined ? null : (r0["payloadBytes"] === null ? null : int(r0["payloadBytes"], p + '.payloadBytes', 0, Number.MAX_SAFE_INTEGER, "u64")), "frameBytes": r0["frameBytes"] === undefined ? null : (r0["frameBytes"] === null ? null : int(r0["frameBytes"], p + '.frameBytes', 0, Number.MAX_SAFE_INTEGER, "u64")), "rowsCut": r0["rowsCut"] === undefined ? null : (r0["rowsCut"] === null ? null : int(r0["rowsCut"], p + '.rowsCut', 0, 4294967295, "u32")), "depth": r0["depth"] === undefined ? null : (r0["depth"] === null ? null : int(r0["depth"], p + '.depth', 0, 4294967295, "u32")), "listeners": r0["listeners"] === undefined ? null : (r0["listeners"] === null ? null : int(r0["listeners"], p + '.listeners', 0, 4294967295, "u32")), "ops": r0["ops"] === undefined ? null : (r0["ops"] === null ? null : int(r0["ops"], p + '.ops', 0, 4294967295, "u32")), "declaredBy": buildDeclaredBy(r0["declaredBy"], p + '.declaredBy'), "clientRef": r0["clientRef"] === undefined ? null : (r0["clientRef"] === null ? null : str(r0["clientRef"], p + '.clientRef')), "handledBy": r0["handledBy"] === undefined ? null : (r0["handledBy"] === null ? null : str(r0["handledBy"], p + '.handledBy')) }));
 }
 
 function buildTrailEntry(v: JsonValue | undefined, p: string): TrailEntry {
