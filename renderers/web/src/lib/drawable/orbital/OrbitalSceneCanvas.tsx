@@ -61,8 +61,9 @@ interface KeyModifiers {
 const EDITING_KEYS: ReadonlySet<string> = new Set(['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter', 'Tab', 'Escape']);
 
 /** The canvas element as accessibility tools reach it: `orbitalContrastAudit()` resolves to every text's WCAG contrast
- * against what is painted behind it, as JSON. */
-type AuditedCanvas = HTMLCanvasElement & { orbitalContrastAudit?: () => Promise<string> };
+ * against what is painted behind it, as JSON; `orbitalDrawn(figure, camera)` tells where the current frame shows two
+ * drawables, for a movement check. */
+type AuditedCanvas = HTMLCanvasElement & { orbitalContrastAudit?: () => Promise<string>; orbitalDrawn?: (figure: string, camera: string) => string };
 
 const CHECKED_ROLES: ReadonlySet<string> = new Set(['checkbox', 'switch', 'radio', 'menuitemcheckbox', 'menuitemradio']);
 
@@ -430,6 +431,7 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
                 writerRef.current = new HeldTextWriter();
                 viewRef.current = view;
                 (element as AuditedCanvas).orbitalContrastAudit = () => view.contrastAuditAll();
+                (element as AuditedCanvas).orbitalDrawn = (figure, camera) => view.drawn(figure, camera);
                 setReady(true);
             },
             (cause: Error) => setError(cause.message),

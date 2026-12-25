@@ -104,6 +104,8 @@ export interface KernelSceneCanvas {
   /** `focus`, `activate`, `increment` or `decrement`; any other string throws. */
   accessAction(target: string, action: string): void;
   webgpu(): boolean;
+  /** Where the current frame shows a figure and a camera, by drawable id, springs and glides included, as JSON: `{ figure: number[] | null, camera: number[] | null }`. */
+  drawn(figure: string, camera: string): string;
   /** WCAG contrast of each text against what is painted behind it, as JSON: only the texts below AA. */
   contrastAudit(): Promise<string>;
   /** [`contrastAudit`] for every text, each with its measured ratio. */
