@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import type { EventRequest } from '@almadar/core';
-import type { ClientIn, ClientOut, FrameIdentity, LazyAnswer, LegAnswer, TrailEntry } from '@almadar/core/kernel-wire';
+import type { ClientIn, ClientOut, FrameIdentity, HopBatch, LazyAnswer, LegAnswer, TrailEntry } from '@almadar/core/kernel-wire';
 import type { LegReply } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
 import { perfEnabled, perfDispatchStages } from '../runtime/ui/perf';
@@ -105,6 +105,8 @@ export class PortDriver {
   pageSink: (() => InputSink) | undefined;
   /** Hears the traits whose output the page reports (`shown`). */
   watchSink: ((traits: readonly string[]) => void) | undefined;
+  /** Hears each batch of hops the kernel traced. */
+  tracedSink: ((batch: HopBatch) => void) | undefined;
 
   constructor(
     private readonly kernel: PortKernel,
@@ -195,6 +197,9 @@ export class PortDriver {
         return;
       case 'watch':
         this.watchSink?.(out.traits);
+        return;
+      case 'traced':
+        this.tracedSink?.(out.batch);
         return;
       case 'readLazy':
         this.host.readLazy(out.file).then(

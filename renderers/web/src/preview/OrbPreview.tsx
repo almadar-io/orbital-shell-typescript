@@ -31,7 +31,7 @@ import { useTranslate } from '../core';
 import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTranslate';
 import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, ViewerAuthority, SchemaMetadata, EventPayload, ClassString, JsonValue } from '@almadar/core';
 import { readValidatedProgramValue } from '@almadar/core';
-import type { LazyAnswer } from '@almadar/core/kernel-wire';
+import type { HopBatch, LazyAnswer } from '@almadar/core/kernel-wire';
 import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
 import { usePortNavigation } from '../hooks/usePortNavigation';
 import { orbitalInlineEntities, storesRowsInBrowser, localeDirection } from '@almadar/core';
@@ -96,7 +96,7 @@ function PageOpening(): React.ReactElement {
  * its own `sendEvent`/mount-time dispatch resolves — this component only
  * decides WHICH transport (or none) the kernel dispatches through.
  */
-function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParams, opened, onClient, onLinked, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, children }: {
+function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParams, opened, onClient, onLinked, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, onTraced, children }: {
   /** The page the kernel answers the circuit of; absent: the initial page. */
   pageName?: string;
   /** The locales of a program running inside another app: it reads in the one its own path names, not its host's. */
@@ -111,6 +111,7 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
   opened?: Opened;
   /** Hears the kernel client of each page (the host posts navigation through it). */
   onClient?: (client: KernelClient) => void;
+  onTraced?: (batch: HopBatch) => void;
   /** Hears the program as the kernel linked it once the kernel is open. */
   onLinked?: (linked: OrbitalSchema) => void;
   /** Reads a lazy page's program file when the kernel asks for it. */
@@ -187,6 +188,7 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     ...(hasBridge ? { transport: bridge.transport, ...(bridge.registered !== undefined ? { registered: bridge.registered } : {}), awaitTopology: !bridge.topologyKnown } : {}),
     ...(browserStore !== undefined ? { browserStore } : {}),
     ...(onMountSettled !== undefined ? { onMountSettled } : {}),
+    ...(onTraced !== undefined ? { onTraced } : {}),
   });
 
   useEffect(() => {
@@ -330,7 +332,7 @@ function FitToBox({ children, mode = 'box' }: { children: React.ReactNode; mode?
  * When `serverUrl` is provided, wraps with ServerBridgeProvider and
  * forwards events to the server after local processing.
  */
-function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, pageName, pageLocale, routePath, routeParams, opened, onClient, onLinked, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame }: {
+function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, pageName, pageLocale, routePath, routeParams, opened, onClient, onLinked, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame, onTraced }: {
   schema: OrbitalSchema;
   /** See OrbPreviewProps.frame. */
   frame: 'contained' | 'page';
@@ -349,6 +351,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   /** The navigation that opened the page, forwarded to TraitInitializer. */
   opened?: Opened;
   onClient?: (client: KernelClient) => void;
+  onTraced?: (batch: HopBatch) => void;
   onLinked?: (linked: OrbitalSchema) => void;
   readLazy?: (file: string) => Promise<LazyAnswer>;
   onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
@@ -407,6 +410,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
           {...(routeParams !== undefined ? { routeParams } : {})}
           {...(opened !== undefined ? { opened } : {})}
           {...(onClient !== undefined ? { onClient } : {})}
+          {...(onTraced !== undefined ? { onTraced } : {})}
           {...(onLinked !== undefined ? { onLinked } : {})}
           {...(readLazy !== undefined ? { readLazy } : {})}
           orbitals={schema.orbitals}
@@ -566,6 +570,8 @@ export interface OrbPreviewProps {
   onPageChange?: (path: string, replace?: boolean) => void;
   /** Hears every transition the preview's kernel takes (a split guest's view reports them to its opener). */
   onTransition?: TransitionTap;
+  /** Hears each batch of hops the preview's kernel traced. */
+  onTraced?: (batch: HopBatch) => void;
   /**
    * A registry theme key (`"<base>-<light|dark>"`) that replaces every
    * orbital's declared theme — a host's explicit theme pick (the playground
@@ -689,6 +695,7 @@ function OrbPreviewRouted({
   fit = false,
   onPageChange,
   onTransition,
+  onTraced,
   authority = 'unavailable',
   viewerId,
   onViewerChanged,
@@ -883,6 +890,7 @@ function OrbPreviewRouted({
       {...(routeParams !== undefined ? { routeParams } : {})}
       {...(shown !== null ? { opened: shown.opened } : {})}
       onClient={onClient}
+      {...(onTraced !== undefined ? { onTraced } : {})}
       onLinked={setLinked}
       {...(readLazy !== undefined ? { readLazy } : {})}
       onNavigate={handleNavigate}

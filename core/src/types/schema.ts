@@ -232,6 +232,9 @@ export interface OrbitalSchema {
    * program (`program/open { kernel: "lolo", clientKernel }` stamps the client program it hands a viewer).
    */
   dispatchKernel?: DispatchKernel;
+
+  /** The trace a client of this program keeps of its own hops (`program/open { trace }`). */
+  trace?: { capacity: number; everyMs: number };
 }
 
 /** The `.lolo` kernel a client program dispatches through. */

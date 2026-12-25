@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { EventResponse } from '@almadar/core';
-import type { ClientIn, HostCredential } from '@almadar/core/kernel-wire';
+import type { ClientIn, HopBatch, HostCredential } from '@almadar/core/kernel-wire';
 import { usePortNavigation } from '../../hooks/usePortNavigation';
 import { createMemoryCircuitStore } from '../../index';
 import { createKernelClient } from '../kernel-client';
@@ -87,6 +87,30 @@ describe('a dispatch whose server leg settles past its folds', () => {
     expect(onServer).toHaveBeenCalledTimes(2);
     expect(onServer).toHaveBeenLastCalledWith(refetch.clientEffectsByTrait);
     expect(outcome.serverPainted).toBe(true);
+  });
+});
+
+describe('a traced out', () => {
+  const batch: HopBatch = { type: 'trace', hops: [] };
+  const heard = async (outs: unknown[]) => {
+    const onTraced = vi.fn();
+    const client = createKernelClient({
+      instance: Promise.resolve(fakeKernel([...outs, { kind: 'done', input: 1, responses: [render('T')], rejections: [] }])),
+      store: createMemoryCircuitStore([]),
+      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      clientId: 'test',
+      onTraced,
+    });
+    await client.dispatch({ event: 'GO', targetTrait: 'T' }, { onLocal: () => undefined, onServer: () => undefined });
+    return onTraced.mock.calls;
+  };
+
+  it('hands its batch to onTraced once, unchanged', { timeout: 1000 }, async () => {
+    expect(await heard([{ kind: 'traced', batch }])).toEqual([[batch]]);
+  });
+
+  it('control: another out does not', { timeout: 1000 }, async () => {
+    expect(await heard([{ kind: 'watch', traits: [] }])).toEqual([]);
   });
 });
 

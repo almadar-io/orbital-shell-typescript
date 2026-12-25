@@ -19,7 +19,7 @@ import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useR
 import { createLogger } from '@almadar/logger';
 import { useInRouterContext } from 'react-router-dom';
 import type { EmittedEvent, EventKey, EventPayload, OrbitalSchema, PatternNode, ThemeRef, UISlot } from '@almadar/core';
-import { decodeEventResponse, isEventRequest, isEventResponse, type IslandSpec } from '@almadar/core/kernel-wire';
+import { decodeEventResponse, isEventRequest, isEventResponse, type HopBatch, type IslandSpec } from '@almadar/core/kernel-wire';
 import { createChannelTransport, type ChannelMessage } from '@almadar/shell-runtime/client/channel-transport';
 import { AskedLoader } from '@almadar/shell-runtime';
 import { isBlobMarker, readBlob, type BlobMarker } from '@almadar/shell-runtime/kernel/blobs';
@@ -136,6 +136,8 @@ export interface GuestViewProps {
   dispatchesTaken?: EventKey;
   /** The opener trait's declared event a split guest's view reports the transitions its kernel took as, with { guest, moves: [{ trait, event, from, to, fired }] }, one per settled batch. */
   moved?: EventKey;
+  /** Event sent with each batch of hops the guest's browser kernel traced: { guest, hops, dropped? }. */
+  traced?: EventKey;
   /** The opener trait's declared event a split guest's view emits with { guest, returnTo } when its page sends the viewer to the host's sign-in (an `access: authenticated` page and no signed-in viewer). */
   signIn?: EventKey;
   /** Whether the split guest's viewer session is signed in: its `access: authenticated` pages mount only when it is. */
@@ -200,13 +202,14 @@ function programOf(program: OrbitalSchema | BlobMarker): OrbitalSchema {
 /** A split guest: its client program runs here, its server legs travel to the opener as `leg` events. */
 type GuestMove = { trait: string; event?: string; from: string; to: string; fired: boolean };
 
-function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, lazyTaken, lazyAnswers, hostDispatches, dispatchesTaken, moved, signIn, signedIn, route, themeOverride }: {
+function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, lazyTaken, lazyAnswers, hostDispatches, dispatchesTaken, moved, traced, signIn, signedIn, route, themeOverride }: {
   guest: string;
   epoch: number;
   lazy?: EventKey;
   lazyTaken?: EventKey;
   lazyAnswers: ReadonlyArray<GuestLazyAnswer>;
   moved?: EventKey;
+  traced?: EventKey;
   signIn?: EventKey;
   signedIn: boolean;
   program: OrbitalSchema | BlobMarker;
@@ -306,6 +309,10 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
       bus.current.emit(`UI:${moved}`, { guest, moves, input: acted.current });
     });
   }, [moved, guest]);
+  const onTraced = useCallback((batch: HopBatch) => {
+    if (traced === undefined) return;
+    bus.current.emit(`UI:${traced}`, { guest, hops: batch.hops, ...(batch.dropped !== undefined ? { dropped: batch.dropped } : {}) });
+  }, [traced, guest]);
   const onSignIn = useCallback((returnTo?: string) => {
     if (signIn !== undefined) bus.current.emit(`UI:${signIn}`, { guest, returnTo: returnTo ?? '' });
   }, [signIn, guest]);
@@ -316,7 +323,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
     <Box fullWidth fullHeight onPointerDownCapture={onViewerInput} onKeyDownCapture={onViewerInput}>
     <KernelEngineContext.Provider value={ownEngine}>
     <Suspense fallback={null}>
-      <OrbPreview schema={guestProgram} transport={transport} {...(lazyLoader === undefined ? {} : { lazyLoader })} onTransition={onTransition} onSignIn={onSignIn} authority={signedIn ? 'authenticated' : 'anonymous'} isolated frame="contained" height="100%" initialPagePath={route} themeOverride={themeOverride} />
+      <OrbPreview schema={guestProgram} transport={transport} {...(lazyLoader === undefined ? {} : { lazyLoader })} onTransition={onTransition} onTraced={onTraced} onSignIn={onSignIn} authority={signedIn ? 'authenticated' : 'anonymous'} isolated frame="contained" height="100%" initialPagePath={route} themeOverride={themeOverride} />
     </Suspense>
     </KernelEngineContext.Provider>
     </Box>
@@ -326,7 +333,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
 /**
  * GuestView - Paints a guest program's UI; guest, source and deliver are kernel routing data
  */
-export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navigate, route, paints, theme, themeOverride, program, leg, legTaken, legAnswers, lazy, lazyTaken, lazyAnswers, hostDispatches, dispatchesTaken, epoch, moved, signIn, signedIn, children }) => {
+export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navigate, route, paints, theme, themeOverride, program, leg, legTaken, legAnswers, lazy, lazyTaken, lazyAnswers, hostDispatches, dispatchesTaken, epoch, moved, traced, signIn, signedIn, children }) => {
   const eventBus = useEventBus();
   const inHostRouter = useInRouterContext();
   const [hostHrefBase, setHostHrefBase] = useState('/');
@@ -343,7 +350,7 @@ export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navi
   if (program !== undefined && leg !== undefined) {
     return (
       <Box data-guest-frame="" fullWidth fullHeight className="relative" style={{ contain: 'layout' }}>
-        <SplitGuest key={`${guest}:${epoch ?? 0}`} guest={guest} epoch={epoch ?? 0} program={program} leg={leg} legTaken={legTaken} legAnswers={legAnswers ?? NO_ANSWERS} lazy={lazy} lazyTaken={lazyTaken} lazyAnswers={lazyAnswers ?? NO_LAZY_ANSWERS} hostDispatches={hostDispatches ?? NO_DISPATCHES} dispatchesTaken={dispatchesTaken} moved={moved} signIn={signIn} signedIn={signedIn === true} route={route} themeOverride={themeOverride} />
+        <SplitGuest key={`${guest}:${epoch ?? 0}`} guest={guest} epoch={epoch ?? 0} program={program} leg={leg} legTaken={legTaken} legAnswers={legAnswers ?? NO_ANSWERS} lazy={lazy} lazyTaken={lazyTaken} lazyAnswers={lazyAnswers ?? NO_LAZY_ANSWERS} hostDispatches={hostDispatches ?? NO_DISPATCHES} dispatchesTaken={dispatchesTaken} moved={moved} traced={traced} signIn={signIn} signedIn={signedIn === true} route={route} themeOverride={themeOverride} />
       </Box>
     );
   }

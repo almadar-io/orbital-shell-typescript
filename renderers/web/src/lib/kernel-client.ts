@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
-import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, LazyAnswer, LegAnswer, MountedSeed, PageCircuit, TrailEntry, TraitSurface, Crumb, NavItem } from '@almadar/core/kernel-wire';
+import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, HopBatch, LazyAnswer,LegAnswer, MountedSeed, PageCircuit, TrailEntry, TraitSurface, Crumb, NavItem } from '@almadar/core/kernel-wire';
 import { decodeClientOut, decodeDispatchMode, decodeFrameDelta, decodeMountSeed, decodePageCircuit, decodeTraitConfigWire, decodeTraitSurface } from '@almadar/core/kernel-wire';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import {
@@ -238,6 +238,8 @@ export interface KernelClientOptions {
   registered: Promise<LegAnswer>;
   /** Hears every executed hop of every response the kernel produces (the verification timeline). */
   observer?: TransitionObserver;
+  /** Hears each batch of hops the kernel traced. */
+  onTraced?: (batch: HopBatch) => void;
   /** The GPU answerer installed into the kernel before its first dispatch; absent, a `gpu/` ask answers `unsupported`. */
   gpu?: Promise<KernelGpuHost | undefined>;
   /** The program, by its declared name, whose browser kv store (IndexedDB) answers the kernel's `kv/` host asks; absent, they answer `unavailable`. The viewer's locale is no part of the key. */
@@ -420,6 +422,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const known = sharedByKernel.get(k);
     if (known !== undefined) {
       known.driver.host = host();
+      known.driver.tracedSink = opts.onTraced;
       known.adopt(opts.store);
       return known;
     }
@@ -486,6 +489,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly');
     shared.driver.feedSink = () => feedSink(shared);
     shared.driver.watchSink = outputs.watch;
+    shared.driver.tracedSink = opts.onTraced;
     shared.driver.pageSink = () => {
       const recorder = openedRecorder();
       if (shared.openedListeners.size > 0) track(shared, recorder);
@@ -632,6 +636,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const known = sharedByInstance.get(opts.instance);
     if (known !== undefined) {
       known.driver.host = host();
+      known.driver.tracedSink = opts.onTraced;
       known.adopt(opts.store);
       join(known);
       return;

@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-23T17:05:02.972Z",
+  "exportedAt": "2026-12-25T07:54:38.407Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -143848,6 +143848,13 @@
             "string"
           ],
           "description": "The opener trait's declared event a split guest's view reports the transitions its kernel took as, with { guest, moves: [{ trait, event, from, to, fired }] }, one per settled batch.",
+          "kind": "event"
+        },
+        "traced": {
+          "types": [
+            "string"
+          ],
+          "description": "Event sent with each batch of hops the guest's browser kernel traced: { guest, hops, dropped? }.",
           "kind": "event"
         },
         "signIn": {

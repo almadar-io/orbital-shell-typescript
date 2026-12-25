@@ -34,7 +34,7 @@ import type {
 } from '@almadar/core';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import { TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
-import type { LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
+import type { HopBatch, LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '../index';
 import type { ClientKernelOutcome, TraitState } from '../index';
 import { createLogger } from '@almadar/logger';
@@ -129,6 +129,8 @@ export interface UseTraitStateMachineOptions {
   callService?: (service: string, action: string, params?: ServiceParams) => Promise<EventPayload>;
   debug?: boolean;
   logContext?: { behavior?: string; orbitalName?: string };
+  /** Hears each batch of hops the kernel traced. */
+  onTraced?: (batch: HopBatch) => void;
 }
 
 export function useTraitStateMachine(
@@ -150,6 +152,9 @@ export function useTraitStateMachine(
       },
     };
   }, []);
+  const tracedRef = useRef(options.onTraced);
+  tracedRef.current = options.onTraced;
+  const onTraced = useCallback((batch: HopBatch) => tracedRef.current?.(batch), []);
 
   const engine = useKernelEngine();
   const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, engineSettled, circuit, linked } = useCircuitKernel({
@@ -170,6 +175,7 @@ export function useTraitStateMachine(
     ...(options.logContext !== undefined ? { logContext: options.logContext } : {}),
     ...(options.readLazy !== undefined ? { readLazy: options.readLazy } : {}),
     observer,
+    onTraced,
   });
   const onClient = options.onClient;
   useEffect(() => {

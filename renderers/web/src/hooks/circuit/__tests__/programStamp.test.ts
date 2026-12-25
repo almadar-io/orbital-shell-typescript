@@ -21,6 +21,15 @@ describe('programStamp', () => {
     expect(programStamp(site).lazyPages).toEqual(site.lazyPages);
   });
 
+  it("carries a split guest's trace, so its browser kernel keeps its hops", () => {
+    const trace = { capacity: 64, everyMs: 1000 };
+    expect(programStamp({ ...site, trace }).trace).toEqual(trace);
+  });
+
+  it('control: a program with no trace carries none', () => {
+    expect('trace' in programStamp(site)).toBe(false);
+  });
+
   it('control: a program with no lazy pages carries none', () => {
     expect('lazyPages' in programStamp({ typeContractVersion: TEST_TYPE_CONTRACT_VERSION })).toBe(false);
   });

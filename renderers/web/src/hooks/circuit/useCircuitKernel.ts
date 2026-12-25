@@ -34,7 +34,7 @@ import { mintUlid } from '@almadar/core';
 import { createMemoryCircuitStore, type CircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 import type { ClientKernel, ClientKernelOutcome } from '@almadar/shell-runtime/client/client-kernel';
 import { registeredInProcess, type EventTransport } from '@almadar/shell-runtime/client/EventTransport';
-import type { LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
+import type { HopBatch, LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
 import type { ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 import { writeDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { TransitionObserver } from '@almadar/shell-runtime/client/trait-types';
@@ -55,7 +55,7 @@ import { KernelEngine } from '../../kernel/engine.js';
 import { useTranslate, useRenderI18n } from '../../core';
 
 /** A program's type-contract stamp: the kernel refuses to register a program carrying neither field. */
-export type ProgramStamp = Pick<OrbitalSchema, 'resolved' | 'typeContractVersion' | 'theme' | 'themes' | 'locales' | 'messages' | 'osGrants' | 'egress' | 'site' | 'lazyPages'>;
+export type ProgramStamp = Pick<OrbitalSchema, 'resolved' | 'typeContractVersion' | 'theme' | 'themes' | 'locales' | 'messages' | 'osGrants' | 'egress' | 'site' | 'lazyPages' | 'trace'>;
 
 /** The program-level fields a kernel registration carries, field for field; nothing is minted. The app's `theme` and
  *  `themes` are the keys `theme/set` may bind and `@currentTheme` falls back to; `site` names the sign-in page the kernel sends a denied viewer to; `lazyPages` are the pages whose program the kernel asks the host to read; `locales` and `messages` are the text
@@ -72,6 +72,7 @@ export function programStamp(schema: ProgramStamp): ProgramStamp {
     ...(schema.egress !== undefined ? { egress: schema.egress } : {}),
     ...(schema.site !== undefined ? { site: schema.site } : {}),
     ...(schema.lazyPages !== undefined ? { lazyPages: schema.lazyPages } : {}),
+    ...(schema.trace !== undefined ? { trace: schema.trace } : {}),
   };
 }
 
@@ -103,6 +104,8 @@ export interface UseCircuitKernelOptions {
   callService?: (service: string, action: string, params?: ServiceParams) => Promise<EventPayload>;
   /** Verification/perf recording of each transition and rollback. */
   observer?: TransitionObserver;
+  /** Hears each batch of hops the kernel traced. */
+  onTraced?: (batch: HopBatch) => void;
   /** Reads a lazy page's program file as text when the kernel asks for it (EXEC-LOAD-2). */
   readLazy?: (file: string) => Promise<LazyAnswer>;
   /** The kernel the circuit runs on: `useKernelEngine()` under a `KernelEngineProvider`; `null` throws `KernelLoaderMissingError`. */
@@ -365,12 +368,13 @@ export function useCircuitKernel(
     onTrap: rebuildKernel,
     ...(clock !== undefined ? { clock } : {}),
     ...(options.observer !== undefined ? { observer: options.observer } : {}),
+    ...(options.onTraced !== undefined ? { onTraced: options.onTraced } : {}),
     ...(effectiveTransport !== undefined ? { transport: effectiveTransport } : {}),
     ...(gpu !== undefined ? { gpu } : {}),
     ...(readLazy !== undefined ? { readLazy } : {}),
     // The kv store is keyed by the program's name alone, so a locale switch keeps this client (and its local legs) open and its kept data in place.
     ...(programName !== '' ? { kvStore: { app: programName } } : {}),
-  }), [kernelInstance, store, registered, clock, effectiveTransport, options.observer, gpu, programName, readLazy, rebuildKernel]);
+  }), [kernelInstance, store, registered, clock, effectiveTransport, options.observer, options.onTraced, gpu, programName, readLazy, rebuildKernel]);
   useEffect(() => {
     if (viewerLocale === undefined) return;
     kernelClient.viewerLocale(viewerLocale).catch((err: Error) => log.error('locale:refused', { locale: viewerLocale, error: err.message }));

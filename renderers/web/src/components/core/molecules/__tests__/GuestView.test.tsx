@@ -2,7 +2,8 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { render, screen, waitFor } from '@testing-library/react';
-import type { EmittedEvent, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
+import type { EmittedEvent, EventPayload, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
+import type { HopBatch } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import type { SchemaLoader } from '@almadar/shell-runtime';
 import { GuestView, type GuestHostDispatch, type GuestLazyAnswer, type GuestPaintEntry } from '../GuestView';
@@ -19,11 +20,13 @@ type FeedFrame =
 let previewLoader: SchemaLoader | undefined;
 let previewSchema: OrbitalSchema | undefined;
 const schemaShown = (): OrbitalSchema | undefined => previewSchema;
+let previewTraced: ((batch: HopBatch) => void) | undefined;
 
 vi.mock('../../../../preview/OrbPreview', async () => {
   const react = await import('react');
   return {
-    OrbPreview: ({ schema, transport, lazyLoader }: { schema?: OrbitalSchema; transport?: EventTransport; lazyLoader?: SchemaLoader }) => {
+    OrbPreview: ({ schema, transport, lazyLoader, onTraced }: { schema?: OrbitalSchema; transport?: EventTransport; lazyLoader?: SchemaLoader; onTraced?: (batch: HopBatch) => void }) => {
+      previewTraced = onTraced;
       previewLoader = lazyLoader;
       previewSchema = schema;
       react.useEffect(() => {
@@ -529,6 +532,40 @@ describe('GuestView folds the host-run dispatches of a split guest', () => {
     rerender(view(undefined));
     expect(previewHeard).toHaveLength(0);
     expect(taken).toHaveLength(0);
+  });
+});
+
+describe('GuestView forwards a split guest\'s traced hops', () => {
+  const program: OrbitalSchema = { name: 'Guest', orbitals: [] };
+  const batch: HopBatch = JSON.parse('{"type":"trace","hops":[{"seq":1},{"seq":2}]}');
+  const emitted: Array<{ type: string; payload?: EventPayload }> = [];
+  const Listen = () => {
+    const bus = useEventBus();
+    React.useEffect(() => bus.onAny?.((e) => { emitted.push({ type: e.type, payload: e.payload }); }), [bus]);
+    return null;
+  };
+  const mounted = async (traced?: string) => {
+    previewTraced = undefined;
+    emitted.length = 0;
+    wrap(
+      <>
+        <Listen />
+        <GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" program={program} leg="GUEST_LEG_SENT" traced={traced}><span>x</span></GuestView>
+      </>,
+    );
+    await waitFor(() => expect(previewTraced).toBeDefined());
+  };
+
+  it('emits one traced event per batch with the hops unchanged', async () => {
+    await mounted('GUEST_TRACED');
+    previewTraced?.(batch);
+    expect(emitted).toEqual([{ type: 'UI:GUEST_TRACED', payload: { guest: 'guest-1', hops: batch.hops } }]);
+  });
+
+  it('control: with no traced event nothing is emitted', async () => {
+    await mounted();
+    previewTraced?.(batch);
+    expect(emitted).toEqual([]);
   });
 });
 
