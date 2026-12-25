@@ -12,12 +12,10 @@ import type { KernelModule } from '../../lib/kernel-wire.js';
 import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { EffectHandlers } from '@almadar/shell-runtime/runtime/types';
-import type { DeferredCallOutcome } from '../../kernel/host.js';
 import { nativeMemoryPersistence } from './native-memory.js';
 import { persistedMemory, type BrowserDatabase } from './persisted-memory.js';
 import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
-import { createLocalStoreTransport, localStorePersistence, openLocalKernel } from './local-store-transport.js';
-import { createLogger } from '@almadar/logger';
+import { createClockedLocalTransport, createLocalStoreTransport, localStorePersistence, openLocalKernel } from './local-store-transport.js';
 
 /** One browser database per app and viewer locale, so a visitor's records stay in one language. */
 export function browserStoreName(appName: string, locale: string | undefined): string {
@@ -167,10 +165,6 @@ export interface BrowserHost extends EventTransport {
   close(): void;
 }
 
-/** The host runs the program's ticks (LOLO §11): each firing is one `runTick` request in the host's queue. */
-const tickLog = createLogger('almadar:runtime:browser-host:ticks');
-const queueLog = createLogger('almadar:runtime:browser-host:queue');
-
 /**
  * Host a whole program in a browser context with no server (an extension's service worker): its
  * browser-stored entities in IndexedDB, any other rows in memory, and every `call-service` answered
@@ -181,25 +175,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   const memory = nativeMemoryPersistence(options.kernel);
   const persistence = browserStore === null ? memory : localStorePersistence(browserStore.stores, await persistedMemory(options.kernel, browserStore, browserEntities(options.schema.orbitals), browserStore.stores, options.locale), memory);
   const { schema } = options;
-  const listeners = new Set<InputDispatchListener>();
-
-  // The host's one wake timer, at the instant the kernel names: asked after every request and whenever the kernel says the clock moved. Nothing due, no timer.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let closed = false;
-  function arm(): void {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-    if (closed) return;
-    const inMs = kernelEngine.nextWakeInMs(performance.now());
-    if (inMs !== undefined) timer = setTimeout(wake, inMs);
-  }
-  const send: EventTransport['send'] = async (orbital, request) => {
-    try {
-      return await local.send(orbital, request);
-    } finally {
-      arm();
-    }
-  };
+  let kernelEngine: KernelEngine;
 
   // The kernel orders every request (EXEC-CONC-2): this host sends each as it arrives and never holds a turn.
   const servicePorts: KernelHostPorts['servicePorts'] = (caller, user, message) => {
@@ -210,70 +186,34 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
       dispatchInput: (orbital, request) => {
         const verdict = kernelEngine.admitInput(orbital, request);
         if ('refused' in verdict) return Promise.resolve(verdict.refused);
-        return send(orbital, verdict.admitted).then((response) => {
-          for (const listener of listeners) listener(orbital, verdict.admitted, response);
-          return response;
-        });
+        return local.dispatchOwn(orbital, verdict.admitted);
       },
       read: (entity) => kernelEngine.readEntityRows(entity, user, { orbital: caller.orbital }),
       message,
     };
   };
-  let deferred: ((call: DeferredCallOutcome) => void) | undefined;
-  const kernelEngine = openLocalKernel({
-    kernel: options.kernel,
-    schema,
-    halves: options.halves,
-    persistence,
-    clockMoved: arm,
-    callService: options.callService,
-    servicePorts,
-    deferCallOutcome: () => deferred,
-    ...(options.secretPorts !== undefined ? { secretPorts: options.secretPorts } : {}),
-    ...(options.onDevice !== undefined ? { onDevice: options.onDevice } : {}),
-    ...(options.tabs !== undefined ? { tabs: options.tabs } : {}),
-    ...(options.os !== undefined ? { os: options.os } : {}),
-    ...(options.gpu !== undefined ? { gpu: options.gpu } : {}),
+  const local = createClockedLocalTransport({
+    open: (ports) => (kernelEngine = openLocalKernel({
+      kernel: options.kernel,
+      schema,
+      halves: options.halves,
+      persistence,
+      ...ports,
+      callService: options.callService,
+      servicePorts,
+      ...(options.secretPorts !== undefined ? { secretPorts: options.secretPorts } : {}),
+      ...(options.onDevice !== undefined ? { onDevice: options.onDevice } : {}),
+      ...(options.tabs !== undefined ? { tabs: options.tabs } : {}),
+      ...(options.os !== undefined ? { os: options.os } : {}),
+      ...(options.gpu !== undefined ? { gpu: options.gpu } : {}),
+    })),
   });
-  const local = createLocalStoreTransport({ kernelEngine });
-  // A follow-on call's outcome runs as a dispatch of its own, which the kernel queues behind the lane, and shows in open views.
-  deferred = ({ orbital, request }) => {
-    void send(orbital, request).then((response) => {
-      for (const listener of listeners) listener(orbital, request, response);
-    }).catch((error: Error) => {
-      queueLog.error('deferred-outcome:failed', { orbital, event: request.event, trait: request.targetTrait, error: error.message });
-    });
-  };
-
-  // The kernel's one tick clock decides what is due and builds each `runTick` request; the host evaluates what it hands back.
-  const fire = (orbitalName: string, request: EventRequest): void => {
-    void send(orbitalName, request).then((response) => {
-      for (const listener of listeners) listener(orbitalName, request, response);
-    }).catch((error: Error) => {
-      tickLog.error('tick:failed', { orbital: orbitalName, trait: request.targetTrait, tick: request.tick, error: error.message });
-    });
-  };
-  function wake(): void {
-    timer = undefined;
-    for (const [orbitalName, requests] of Object.entries(kernelEngine.driveDue(performance.now()).requests)) {
-      for (const request of requests) fire(orbitalName, request);
-    }
-    arm();
-  }
-  arm();
+  const stopClock = local.runClock();
 
   return {
     ...local,
-    send,
-    post: (orbital, request) => local.post(orbital, request).finally(() => arm()),
-    onInputDispatched(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    onInputDispatched: (listener) => local.onDispatched(listener),
     routeMounts: (routePath) => kernelEngine.routeMounts(routePath),
-    close() {
-      closed = true;
-      if (timer !== undefined) clearTimeout(timer);
-    },
+    close: stopClock,
   };
 }

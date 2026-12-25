@@ -16,9 +16,8 @@ import React, { useMemo, useState, useCallback, useContext, createContext, useRe
 import { Handle, NodeResizeControl, Position, ResizeControlVariant, useReactFlow, useStore, type NodeProps } from '@xyflow/react';
 import { legibleBarStyle } from '../../../lib/avl-legible-fit';
 import type { OrbitalSchema, OrbitalDefinition, Trait, Transition, Effect, EntityData, EntityRow, EventPayloadField, TraitEventContract, EventPayload, EventPayloadValue, PageRef } from '@almadar/core';
-import { isInlineTrait, isPageReference, toPayloadValue } from '@almadar/core';
+import { isInlineTrait, isPageReference, kernelEvaluator, toPayloadValue } from '@almadar/core';
 import type { EditFocus, EntityRef, TraitRef } from '@almadar/core';
-import { collectEmbeddedTraits } from '../../../lib/embedded-traits';
 
 import { CANVAS_TOOLS, hasCanvasTool, type CanvasTool } from '../../../lib/canvas-tools';
 import { avlTint } from '../../../lib/avl-theme';
@@ -424,14 +423,14 @@ function renderedElementAt(content: HTMLElement | null, point: { x: number; y: n
   return top instanceof HTMLElement ? top : null;
 }
 
-/** `traitName` and every trait it embeds, transitively (the runtime's own `@trait.X` scan). */
+/** `traitName` and every trait it embeds, transitively (the kernel's own `@trait.X` scan). */
 function embeddedClosure(traits: ReadonlyArray<TraitRef>, traitName: string): Set<string> {
   const byName = new Map(traits.flatMap((t): Array<[string, TraitRef]> => (typeof t !== 'string' && 'name' in t && t.name ? [[t.name, t]] : [])));
   const kept = new Set([traitName]);
   let frontier = [traitName];
   while (frontier.length > 0) {
-    const scan = frontier.flatMap((n) => { const t = byName.get(n); return t ? [t] : []; });
-    const refs = collectEmbeddedTraits({ name: 'closure', orbitals: [{ name: 'closure', entity: { name: 'closure', fields: [] }, traits: scan, pages: [] }] });
+    const scan = frontier.flatMap((n) => { const t = byName.get(n); return t && isInlineTrait(t) ? [t] : []; });
+    const refs = new Set(kernelEvaluator().embeddedTraitRefs(scan).flat());
     frontier = [...refs].filter((n) => byName.has(n) && !kept.has(n));
     frontier.forEach((n) => kept.add(n));
   }

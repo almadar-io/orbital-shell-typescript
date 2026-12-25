@@ -28,9 +28,9 @@ import type {
   Expression,
   UISlot,
 } from '@almadar/core';
+import { isInlineTrait, kernelEvaluator } from '@almadar/core';
 import { eventKeyPropsOf, eventListPropsOf, renderUiEntriesOf, type AnyPatternConfig } from '@almadar/core/patterns';
 import { getStateRole, type StateRole } from './avl-theme';
-import { collectEmbeddedTraits } from './embedded-traits';
 import { traitEventWires, type TraitEventWire } from './avl-event-wires';
 
 // ---------------------------------------------------------------------------
@@ -905,7 +905,7 @@ export function stateOptionsOf(
   const orbital = getOrbitals(schema).find(o => o.name === orbitalName);
   if (!orbital) return { own: [], groups: [] };
   const entityName = getEntityInfo(orbital).name;
-  const embedded = collectEmbeddedTraits({ ...schema, orbitals: [orbital] });
+  const embedded = new Set(kernelEvaluator().embeddedTraitRefs((orbital.traits ?? []).filter(isInlineTrait)).flat());
   const own = stateOptionsFor(
     schema, orbitalName, entityName,
     collectUITransitions(orbital, (trait) => trait.sourceBehavior === undefined && !embedded.has(trait.name)),

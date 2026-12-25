@@ -300,7 +300,7 @@ export class OrbitalServerRuntime {
   private readonly wakeClock = new WakeClock(
     () => this.kernelEngine,
     (orbital, request) => this.executeTick(orbital, request),
-    (items) => { for (const item of items) this.publishLiveItem({ ...item, target: 'peers' }); },
+    (items) => { for (const item of items) this.publishLiveItem(item); },
     this.inboundWaits,
   );
   private programHandlersPromise: Promise<void> | null = null;

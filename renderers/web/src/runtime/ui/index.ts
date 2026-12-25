@@ -33,11 +33,6 @@ export {
   type ResolvedPageTraits,
 } from './orbitalsByTrait';
 
-// @trait.X static analysis for embed-aware routing
-export {
-  collectEmbeddedTraits,
-} from './embedded-traits';
-
 // Perf primitives (framework-free ring + timing)
 export {
   PERF_NAMESPACE,

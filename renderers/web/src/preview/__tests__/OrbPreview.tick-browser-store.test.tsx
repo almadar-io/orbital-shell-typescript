@@ -129,3 +129,45 @@ describe('OrbPreview — a tick writing a browser-stored entity', () => {
     expect(screen.queryByText('Ticked Co')).toBeNull();
   }, 30_000);
 });
+
+const serverTicks = `app server-ticks [
+  version: "1.0.0"
+]
+
+orbital Pulse {
+  entity Note [persistent: notes, browser] {
+    @create anyone
+    @read true
+    id : string!
+  }
+
+  entity Beat [runtime] {
+    id : string!
+    n : number = 0
+  }
+
+  trait Beater -> Beat {
+    initial: idle
+
+    state idle {
+      INIT -> idle
+        (render-ui main { type: "typography", variant: "body", content: "waiting" })
+    }
+
+    ticks {
+      pulse every 30ms
+        (set @entity.n (+ @entity.n 1))
+        (render-ui main { type: "typography", variant: "body", content: (str/concat "beats " @entity.n) })
+    }
+  }
+
+  page "/" as Home -> Beater
+}
+`;
+
+describe('OrbPreview — a server trait\'s tick with a store and no transport', () => {
+  it('paints the count the local kernel\'s clock advances', async () => {
+    render(<OrbPreview schema={{ ...clientProgram(serverTicks), name: `server-ticks-${Math.random()}` }} isolated />);
+    expect(await screen.findByText(/^beats ([3-9]|[1-9]\d+)$/, {}, { timeout: 15_000 })).toBeTruthy();
+  }, 30_000);
+});

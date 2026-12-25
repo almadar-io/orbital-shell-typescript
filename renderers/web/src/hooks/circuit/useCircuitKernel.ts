@@ -38,7 +38,8 @@ import type { HopBatch, LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire'
 import type { ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 import { writeDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { TransitionObserver } from '@almadar/shell-runtime/client/trait-types';
-import { createLocalStoreTransport, createResidenceTransport, localStorePersistence, nativeMemoryPersistence, openLocalKernel } from '../../runtime';
+import { createClockedLocalTransport, createResidenceTransport, localStorePersistence, nativeMemoryPersistence, openLocalKernel, type ClockedLocalTransport } from '../../runtime';
+import { ClientTicksPausedContext } from './useClientTicks';
 import type { SchemaMetadata } from '@almadar/core';
 import { KEPT_SCENES } from '../../lib/drawable/orbital/kept-scenes';
 import type { PageCircuit } from '@almadar/core/kernel-wire';
@@ -301,22 +302,23 @@ export function useCircuitKernel(
 
   // A local leg runs on a kernel of its own over its store; the program carries the messages `i18n/t` reads.
   const localTransport = useCallback(
-    (store: PersistenceAdapter): EventTransport => {
+    (store: PersistenceAdapter): ClockedLocalTransport => {
       const schema: OrbitalSchema = { name: orbitalName, orbitals: [...orbitals], ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) };
-      const kernelEngine = loadModule().then((kernel) => openLocalKernel({
-          kernel,
-          schema,
-          halves: 'split',
-          persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)),
-          // A local leg's kernel keeps no wake timer.
-          clockMoved: () => undefined,
-          ...(options.callService !== undefined ? { callService: options.callService } : {}),
-          ...(options.engine?.os !== undefined ? { os: options.engine.os } : {}),
-        }));
-      // The failure reaches the first request through the transport; a store nothing dispatches to stays quiet.
-      kernelEngine.catch(() => undefined);
-      return createLocalStoreTransport({
-        kernelEngine,
+      return createClockedLocalTransport({
+        open: (ports) => {
+          const kernelEngine = loadModule().then((kernel) => openLocalKernel({
+            kernel,
+            schema,
+            halves: 'split',
+            persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)),
+            ...ports,
+            ...(options.callService !== undefined ? { callService: options.callService } : {}),
+            ...(options.engine?.os !== undefined ? { os: options.engine.os } : {}),
+          }));
+          // The failure reaches the first request through the transport; a store nothing dispatches to stays quiet.
+          kernelEngine.catch(() => undefined);
+          return kernelEngine;
+        },
         schema,
         locale: () => pageLocale.current,
       });
@@ -327,12 +329,19 @@ export function useCircuitKernel(
     () => (options.transport !== undefined || options.persistence === undefined ? undefined : localTransport(options.persistence)),
     [options.transport, options.persistence, localTransport],
   );
+  const storeTransport = useMemo(
+    () => (options.browserStore === undefined || browserEntities === undefined ? undefined : localTransport(options.browserStore)),
+    [options.browserStore, browserEntities, localTransport],
+  );
   const routedTransport = useMemo(() => {
-    if (options.browserStore === undefined || browserEntities === undefined) return undefined;
-    const local = localTransport(options.browserStore);
+    if (storeTransport === undefined || browserEntities === undefined) return undefined;
     const remote = options.transport ?? offlineTransport;
-    return createResidenceTransport({ local, ...(remote !== undefined ? { remote } : {}), browserEntities });
-  }, [options.browserStore, options.transport, offlineTransport, browserEntities, localTransport]);
+    return createResidenceTransport({ local: storeTransport, ...(remote !== undefined ? { remote } : {}), browserEntities });
+  }, [storeTransport, options.transport, offlineTransport, browserEntities]);
+  // With no server, the local kernel is the host of the server traits and runs their clock.
+  const clocked = options.transport !== undefined ? undefined : (offlineTransport ?? storeTransport);
+  const ticksPaused = useContext(ClientTicksPausedContext);
+  useEffect(() => (ticksPaused ? undefined : clocked?.runClock()), [clocked, ticksPaused]);
 
   const baseTransport = routedTransport ?? options.transport ?? offlineTransport;
   const effectiveTransport = useMemo(

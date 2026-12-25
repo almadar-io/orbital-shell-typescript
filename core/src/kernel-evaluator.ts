@@ -30,6 +30,7 @@ import type {
   LoloTokenKind,
   RefusalWire,
 } from './generated/kernel-wire';
+import type { Trait } from './types/trait';
 import {
   decodeEvalOutcomeWire,
   decodeEvalTracedWire,
@@ -79,6 +80,7 @@ export interface KernelEvaluatorExports {
   rowActionPayload(actionJson: string, rowJson: string, bindingsJson: string): string;
   rowActionRoute(destinationJson: string, rowJson: string, bindingsJson: string): string;
   eventWires(schemaJson: string): string;
+  embeddedTraitRefs(traitsJson: string): string;
   validatePacks(packsJson: string): void;
   refusalOfAnswer(status: number, body: string): string;
   fxHash01(seed: string, salt: number): number;
@@ -153,6 +155,8 @@ export interface KernelEvaluator {
   rowActionRoute(destination: JsonValue, row: JsonValue, bindings: RowActionBindingsWire): RowActionOutcomeWire<string>;
   /** Every emitter-to-listener delivery between two different traits of the program, in schema order, by the source rule the kernel delivers by. */
   eventWires(schema: OrbitalSchema): EventWire[];
+  /** The traits each of `traits` embeds (`@trait.<Name>` in its config or state machine), itself excluded: one list per trait, in order. */
+  embeddedTraitRefs(traits: readonly Trait[]): string[][];
   /** The kernel's verdict on a set of language packs: returns when every pack loads, else throws the refusal naming each pack, section and word. */
   validatePacks(packs: readonly LanguagePackWire[]): void;
   /** A host's refused answer as the kernel reads it (EXEC-DIST-9): whether it ends the session, and the host's text. */
@@ -203,6 +207,11 @@ function answerBoolean(value: JsonValue, at: string): boolean {
 
 function answerString(value: JsonValue, at: string): string {
   return typeof value === 'string' ? value : wireMiss(at, 'a string');
+}
+
+function answerStringList(value: JsonValue, at: string): string[] {
+  if (!isJsonArray(value)) return wireMiss(at, 'an array');
+  return value.map((item, index) => answerString(item, `${at}[${index}]`));
 }
 
 function answerStrings(value: JsonValue, at: string): Record<string, string> {
@@ -310,6 +319,9 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     eventWires(schema) {
       return answerList(kernel.eventWires(JSON.stringify(schema)), 'eventWires', (item) => decodeEventWire(item));
     },
+    embeddedTraitRefs(traits) {
+      return answerList(kernel.embeddedTraitRefs(JSON.stringify(traits)), 'embeddedTraitRefs', answerStringList);
+    },
     validatePacks(packs) {
       kernel.validatePacks(JSON.stringify(packs));
     },
@@ -416,6 +428,7 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     rowActionPayload: (action, row, bindings) => kernel().rowActionPayload(action, row, bindings),
     rowActionRoute: (destination, row, bindings) => kernel().rowActionRoute(destination, row, bindings),
     eventWires: (schemaJson) => kernel().eventWires(schemaJson),
+    embeddedTraitRefs: (traitsJson) => kernel().embeddedTraitRefs(traitsJson),
     validatePacks: (packsJson) => kernel().validatePacks(packsJson),
     refusalOfAnswer: (status, body) => kernel().refusalOfAnswer(status, body),
     fxHash01: (seed, salt) => kernel().fxHash01(seed, salt),

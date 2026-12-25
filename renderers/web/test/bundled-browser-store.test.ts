@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type OrbitalDefinition, type OrbitalEntity, type OrbitalSchema, type ServiceHostPorts } from '@almadar/core';
 import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
-import { openBrowserHost, openBrowserStore as openStore, openBundledBrowserStore } from '../src/runtime/index.js';
+import { createClockedLocalTransport, nativeMemoryPersistence, openBrowserHost, openBrowserStore as openStore, openBundledBrowserStore, openLocalKernel } from '../src/runtime/index.js';
 import { clientProgram } from '../src/test-support/lolo-program.js';
 import { KERNEL_AVAILABLE, loadTestKernel, TEST_STAMP } from '../src/test-support/kernel-engine.js';
 
@@ -260,6 +260,28 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
       expect(fired).toEqual([]);
     } finally {
       host.close();
+    }
+  }, 20_000);
+});
+
+describe.skipIf(!KERNEL_AVAILABLE)('a clocked local transport hosts its server traits', () => {
+  it('fires the tick of a mounted server trait and hands the run to its feed', async () => {
+    const kernel = await loadTestKernel();
+    const schema = deadlineProgram({ onInit: [], onAnswer: [], ticking: false });
+    const target = schema.orbitals[0]?.traits?.[1];
+    if (target === undefined || typeof target === 'string' || !('stateMachine' in target)) throw new Error('no Target trait');
+    target.ticks = [{ name: 'beat', interval: 50, effects: [['set', '@entity.id', 'a']] }];
+    const transport = createClockedLocalTransport({
+      open: (ports) => openLocalKernel({ kernel, schema, halves: 'whole', persistence: nativeMemoryPersistence(kernel), ...ports }),
+    });
+    const frames: string[] = [];
+    transport.openFeed?.(undefined, {}, { opened: () => undefined, closed: () => undefined, frame: (_id, data) => { frames.push(data); } });
+    await transport.send('Desk', { targetTrait: 'Target', event: 'INIT', clientId: 'tab-1' });
+    const stop = transport.runClock();
+    try {
+      await vi.waitFor(() => expect(frames.some((data) => data.includes('"tick":"beat"'))).toBe(true), { timeout: 5_000 });
+    } finally {
+      stop();
     }
   }, 20_000);
 });

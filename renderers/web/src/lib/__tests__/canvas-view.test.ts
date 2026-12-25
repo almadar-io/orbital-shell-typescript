@@ -58,6 +58,18 @@ describe('stateOptionsOf', () => {
     expect(own.map((o) => o.data.traitName)).not.toContain('Stats');
   });
 
+  it('a trait that names only itself is not embedded in another screen', () => {
+    const selfNamed = structuredClone(schema);
+    const [tasks] = selfNamed.orbitals;
+    const stats = tasks.traits[1];
+    if (typeof stats !== 'object' || !('stateMachine' in stats) || !stats.stateMachine) throw new Error('fixture');
+    const painting = stats.stateMachine.transitions.find((t) => t.effects?.some((e) => Array.isArray(e) && e[0] === 'render-ui'));
+    if (!painting) throw new Error('fixture');
+    painting.effects = [['render-ui', 'main', { type: 'stack', children: ['@trait.Stats'] }]];
+    const { groups } = stateOptionsOf(selfNamed, 'Tasks', 'transitions');
+    expect(groups.map((g) => g.alias)).toEqual(['Stat']);
+  });
+
   it('a list spanning several traits names the trait in each label, so no two entries read alike', () => {
     const twoLayouts = structuredClone(schema);
     const [tasks] = twoLayouts.orbitals;

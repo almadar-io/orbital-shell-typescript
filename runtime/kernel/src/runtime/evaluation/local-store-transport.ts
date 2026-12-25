@@ -3,8 +3,9 @@
  * (`openLocalKernel`), and this host answers its I/O. The offline preview and the browser-stored side of a
  * residence-routed host both use it.
  */
-import type { BrowserTabPort, OnDeviceModelPorts, EventRequest, OrbitalSchema, PersistenceAdapter, RowQueryPage, RowSetRef } from '@almadar/core';
+import type { BrowserTabPort, OnDeviceModelPorts, EventRequest, EventResponse, OrbitalSchema, PersistenceAdapter, RowQueryPage, RowSetRef } from '@almadar/core';
 import { inlineTraitRefs } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
 import type { EffectHandlers } from '../types.js';
 import { KernelEngine, evaluateOnKernel } from '../../kernel/engine.js';
 import type { KernelHostPorts } from '../../kernel/host.js';
@@ -112,4 +113,114 @@ export function resolveLocalRows(engine: KernelEngine, reference: RowSetRef): Pr
   const owner = engine.entityOwnerOrbital(reference.entityType);
   if (owner === undefined) return Promise.reject(new Error(`${reference.entityType}: no orbital of the local program declares this entity`));
   return engine.resolveRows(reference, { orbital: owner });
+}
+
+/** The ports a clocked transport hands the kernel it is opened over. */
+export interface ClockedPorts {
+  clockMoved: KernelHostPorts['clockMoved'];
+  deferCallOutcome: NonNullable<KernelHostPorts['deferCallOutcome']>;
+}
+
+/** A run this host started on its own (a due tick, a follow-on call's outcome, a declared input), with its result. */
+export type DispatchListener = (orbital: string, request: EventRequest, response: EventResponse) => void;
+
+export interface ClockedLocalTransportOptions extends Omit<LocalStoreTransportOptions, 'kernelEngine'> {
+  /** Opens the kernel over `ports` (`openLocalKernel`). */
+  open: (ports: ClockedPorts) => KernelEngine | Promise<KernelEngine>;
+}
+
+export interface ClockedLocalTransport extends EventTransport {
+  /** Run a request no view sent and tell the listeners its result. */
+  dispatchOwn(orbital: string, request: EventRequest): Promise<EventResponse>;
+  onDispatched(listener: DispatchListener): () => void;
+  /** Keep the one wake timer at the instant the kernel names; answers its stop. */
+  runClock(): () => void;
+}
+
+const clockLog = createLogger('almadar:runtime:local-host:clock');
+
+/** A local transport whose kernel is the host that steps its traits: it runs what that kernel names due. */
+export function createClockedLocalTransport(options: ClockedLocalTransportOptions): ClockedLocalTransport {
+  const listeners = new Set<DispatchListener>();
+  let engine: KernelEngine | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let running = false;
+
+  function arm(): void {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    if (!running || engine === undefined) return;
+    const inMs = engine.nextWakeInMs(performance.now());
+    if (inMs !== undefined) timer = setTimeout(wake, inMs);
+  }
+  function wake(): void {
+    timer = undefined;
+    if (engine === undefined) return;
+    for (const [orbital, requests] of Object.entries(engine.driveDue(performance.now()).requests)) {
+      for (const request of requests) run(orbital, request);
+    }
+    arm();
+  }
+  function run(orbital: string, request: EventRequest): void {
+    void dispatchOwn(orbital, request).catch((error: Error) => {
+      clockLog.error('dispatch:failed', { orbital, event: request.event, trait: request.targetTrait, tick: request.tick, error: error.message });
+    });
+  }
+
+  const opened = options.open({
+    clockMoved: arm,
+    deferCallOutcome: () => ({ orbital, request }) => run(orbital, request),
+  });
+  if (opened instanceof Promise) {
+    // A failed open reaches the first request through the transport.
+    opened.then((ready) => {
+      engine = ready;
+      arm();
+    }, () => undefined);
+  } else {
+    engine = opened;
+  }
+  const inner = createLocalStoreTransport({
+    kernelEngine: opened,
+    ...(options.schema !== undefined ? { schema: options.schema } : {}),
+    ...(options.locale !== undefined ? { locale: options.locale } : {}),
+  });
+
+  const send: EventTransport['send'] = async (orbital, request) => {
+    try {
+      return await inner.send(orbital, request);
+    } finally {
+      arm();
+    }
+  };
+  async function dispatchOwn(orbital: string, request: EventRequest): Promise<EventResponse> {
+    const response = await send(orbital, request);
+    for (const listener of listeners) listener(orbital, request, response);
+    return response;
+  }
+  function onDispatched(listener: DispatchListener): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  return {
+    ...inner,
+    send,
+    post: (orbital, request) => inner.post(orbital, request).finally(() => arm()),
+    dispatchOwn,
+    onDispatched,
+    openFeed(_since, _params, sink) {
+      const stop = onDispatched((orbitalName, request, response) => sink.frame(undefined, JSON.stringify({ type: 'dispatch', orbitalName, request, response })));
+      sink.opened();
+      return stop;
+    },
+    runClock() {
+      running = true;
+      arm();
+      return () => {
+        running = false;
+        arm();
+      };
+    },
+  };
 }

@@ -274,6 +274,29 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     expect(heard['tab-2']).toEqual([expect.objectContaining({ event: 'SAVED' })]);
   });
 
+  // The host relays what the kernel's wake gives it with the item's own target.
+  const relayedToTwoTabs = async (target: 'origin' | 'peers') => {
+    const runtime = await open(heardNotes(), { persistence: await nativeMemory() });
+    await mountWatcher(runtime, 'tab-1');
+    await mountWatcher(runtime, 'tab-2');
+    const origin = listen(runtime, 'tab-1');
+    const other = listen(runtime, 'tab-2');
+    runtime['wakeClock']['relayed']([{ event: 'SAVED', payload: { id: 'd1' }, source: { orbital: 'Main', trait: 'Draft' }, originClientId: 'tab-1', target }]);
+    return { origin, other };
+  };
+
+  it('a_relayed_origin_item_reaches_only_its_origin_client', async () => {
+    const { origin, other } = await relayedToTwoTabs('origin');
+    expect(origin).toEqual([expect.objectContaining({ event: 'SAVED' })]);
+    expect(other).toEqual([]);
+  });
+
+  it('a_relayed_peers_item_reaches_the_other_clients', async () => {
+    const { origin, other } = await relayedToTwoTabs('peers');
+    expect(origin).toEqual([]);
+    expect(other).toEqual([expect.objectContaining({ event: 'SAVED' })]);
+  });
+
   const twoPeerStreams = async (failFirstRead: boolean) => {
     const persistence = await nativeMemory();
     const runtime = await open(heardNotes(), { persistence });

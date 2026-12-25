@@ -25,6 +25,7 @@ function kernelAnswering(answer: string): KernelEvaluatorExports {
     rowActionPayload: text,
     rowActionRoute: text,
     eventWires: text,
+    embeddedTraitRefs: text,
     validatePacks: () => undefined,
     refusalOfAnswer: text,
     fxHash01: () => 0,

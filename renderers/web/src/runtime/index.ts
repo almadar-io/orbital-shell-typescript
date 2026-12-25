@@ -17,7 +17,7 @@ export { eventRouteKey } from '@almadar/shell-runtime/runtime/events/identity/ro
 
 
 export { nativeMemoryPersistence } from './evaluation/native-memory.js';
-export { createLocalStoreTransport, localStorePersistence, openLocalKernel, resolveLocalRows, type LocalKernelOptions } from './evaluation/local-store-transport.js';
+export { createClockedLocalTransport, createLocalStoreTransport, localStorePersistence, openLocalKernel, resolveLocalRows, type ClockedLocalTransport, type LocalKernelOptions } from './evaluation/local-store-transport.js';
 export type { LocalStoreTransportOptions } from './evaluation/local-store-transport.js';
 export { createResidenceTransport } from '@almadar/shell-runtime/runtime/evaluation/residence-transport';
 export type { ResidenceTransportOptions } from '@almadar/shell-runtime/runtime/evaluation/residence-transport';

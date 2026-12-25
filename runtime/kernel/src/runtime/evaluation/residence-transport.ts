@@ -18,6 +18,7 @@ export interface ResidenceTransportOptions {
 
 export function createResidenceTransport(options: ResidenceTransportOptions): EventTransport {
   const { local, remote, browserEntities } = options;
+  const feed = remote?.openFeed ? remote : local;
 
   const route = (orbitalName: string, request: EventRequest): EventTransport => {
     if (request.residence === 'browser') return local;
@@ -54,6 +55,6 @@ export function createResidenceTransport(options: ResidenceTransportOptions): Ev
       if (owner?.resolveRows === undefined) throw new Error(`residence: no transport resolves ${reference.entityType} row sets`);
       return owner.resolveRows(reference);
     },
-    ...(remote?.openFeed ? { openFeed: remote.openFeed.bind(remote) } : {}),
+    ...(feed.openFeed ? { openFeed: feed.openFeed.bind(feed) } : {}),
   };
 }
