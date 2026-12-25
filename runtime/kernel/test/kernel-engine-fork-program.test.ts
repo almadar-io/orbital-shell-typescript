@@ -44,7 +44,7 @@ function program(name: string, entityName: string, command: string): OrbitalSche
           ] }],
         },
       }],
-      pages: [],
+      pages: name === 'App' ? [] : [{ name: 'Back', path: '', protocol: 'boot', traits: [{ ref: `${name}Trait` }] }],
     }],
   } satisfies OrbitalSchema;
 }
@@ -90,7 +90,7 @@ for (const implementation of implementations) {
           expect(current.osAllows(JSON.stringify({ need: 'exec', command: '/opt/orb-test/child-only' }))).toBe(true);
           expect(current.osAllows(JSON.stringify({ need: 'exec', command: '/opt/orb-test/parent-only' }))).toBe(false);
           for (const viewer of [{ id: 'owner' }, { id: 'other' }]) {
-            const response = await current.evaluate('ControlOrbital', { event: 'GO', payload: { viewer } }, { orbital: 'ControlOrbital' });
+            const response = await current.evaluate('ControlOrbital', { event: 'GO', targetTrait: 'ControlTrait', payload: { viewer } }, { orbital: 'ControlOrbital' });
             expect(response.emittedEvents.find((event) => event.event === 'CHECKED')?.payload).toEqual({ allowed: viewer.id === 'owner' });
             expect(current.stateOf('ControlTrait')).toBe('done');
             current.reset();

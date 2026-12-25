@@ -38,7 +38,7 @@ export class NativeMemoryPersistenceAdapter implements PersistenceAdapter {
     return EntityRowSchema.array().parse(JSON.parse(this.store.list(entityType, limit)));
   }
 
-  // The kernel's plain create merges a supplied existing id; writeWhere exposes strict create and replacement upsert.
+  // A create on a held id is refused (duplicate-id); replacing a row is writeWhere's upsert.
   async create(entityType: string, data: EntityRow): Promise<{ id: string }> {
     const row = EntityRowSchema.parse(JSON.parse(this.store.create(entityType, JSON.stringify(data))));
     if (typeof row.id !== 'string') throw new Error('native memory create returned a row without an id');

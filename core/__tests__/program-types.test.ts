@@ -30,7 +30,7 @@ describe('program types', () => {
   const types = generated;
 
   it('names the value types the language has', () => {
-    expect(Object.keys(types).sort()).toEqual(['BehaviorRef', 'MachineRow', 'OrbitalValue', 'PlayedStep', 'TraitValue', 'Viewer']);
+    expect(Object.keys(types).sort()).toEqual(['BehaviorRef', 'LogLevelEntry', 'MachineRow','OrbitalValue', 'PlayedStep', 'TraitValue', 'Viewer']);
   });
 
   it('a machine row is a typed transition with its declared payload slots', () => {

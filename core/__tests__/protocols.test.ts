@@ -15,6 +15,7 @@ describe('the endpoint protocol table', () => {
       { name: 'path', type: 'string', required: false },
       { name: 'origin', type: 'string', required: false },
       { name: 'originFromEnv', type: 'string', required: false },
+      { name: 'logLevels', type: '[LogLevelEntry]', required: false },
     ]);
     expect([http?.viewer, http?.grant, http?.side]).toEqual([false, 'net-listen', 'server']);
   });

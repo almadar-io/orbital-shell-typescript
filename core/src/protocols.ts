@@ -39,6 +39,8 @@ const HTTP_ADDRESS: ProtocolAddressField[] = [
   { name: 'origin', type: 'string', required: false },
   // The environment variable whose value at compile time is that URL, when it differs per deployment target.
   { name: 'originFromEnv', type: 'string', required: false },
+  // The level each log namespace of the served program fires from.
+  { name: 'logLevels', type: '[LogLevelEntry]', required: false },
 ];
 
 export const PROTOCOLS: readonly ProtocolSpec[] = [

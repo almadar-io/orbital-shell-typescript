@@ -16,13 +16,13 @@ for (const implementation of implementations) {
       return new NativeMemoryPersistenceAdapter(new kernel.MemoryStore());
     }
 
-    it('uses collection aliases and preserves native create merging', async () => {
+    it('uses collection aliases and refuses a create on a held id', async () => {
       const store = adapter();
       store.bindCollection('Task', 'tasks');
       store.bindCollection('OtherTask', 'tasks');
       expect(await store.create('Task', { id: 'a', title: 'first', kept: true })).toEqual({ id: 'a' });
-      await store.create('Task', { id: 'a', title: 'second' });
-      expect(await store.getById('OtherTask', 'a')).toMatchObject({ id: 'a', title: 'second', kept: true });
+      await expect(store.create('OtherTask', { id: 'a', title: 'second' })).rejects.toThrow('already exists');
+      expect(await store.getById('OtherTask', 'a')).toMatchObject({ id: 'a', title: 'first', kept: true });
       expect(await store.getById('Task', 'missing')).toBeNull();
       expect(store.snapshot().tasks).toHaveLength(1);
       await store.delete('Task', 'a');

@@ -117,7 +117,11 @@ fn the_server_is_the_templates_node_host_and_the_compile_ships_only_its_served_p
     let server: Vec<&str> = files.iter().map(|(p, _)| p.as_str()).filter(|p| p.starts_with("packages/server/")).collect();
     assert_eq!(server, [SERVED_PROGRAM], "no TypeScript server logic is generated");
     let index = template("packages/server/src/index.ts");
-    assert!(index.contains("new OrbitalServerRuntime(") && index.contains("runtime.register(program"), "{index}");
+    assert!(
+        index.contains("new OrbitalServerRuntime(")
+            && index.contains("await runtime.register(JSON.parse(readFileSync(join(server, 'generated', 'program.orb'), 'utf8')));"),
+        "{index}"
+    );
 }
 
 #[test]

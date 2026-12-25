@@ -8,6 +8,26 @@
       }
     }
   },
+  "LogLevelEntry": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "level": {
+        "type": "enum",
+        "values": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error"
+        ],
+        "required": true
+      }
+    }
+  },
   "MachineRow": {
     "type": "object",
     "properties": {
@@ -675,12 +695,10 @@
                       "required": true
                     },
                     "allocs": {
-                      "type": "number",
-                      "required": true
+                      "type": "number"
                     },
                     "allocBytes": {
-                      "type": "number",
-                      "required": true
+                      "type": "number"
                     },
                     "peakBytes": {
                       "type": "number"
@@ -919,7 +937,8 @@
                         "client-circuit-state-refused",
                         "repaint-failed",
                         "cascade-capped",
-                        "not-client-sendable"
+                        "not-client-sendable",
+                        "downstream-guard-rejected"
                       ],
                       "required": true
                     },
@@ -1061,12 +1080,10 @@
                             "required": true
                           },
                           "allocs": {
-                            "type": "number",
-                            "required": true
+                            "type": "number"
                           },
                           "allocBytes": {
-                            "type": "number",
-                            "required": true
+                            "type": "number"
                           },
                           "peakBytes": {
                             "type": "number"
@@ -1109,12 +1126,10 @@
                       "required": true
                     },
                     "allocs": {
-                      "type": "number",
-                      "required": true
+                      "type": "number"
                     },
                     "allocBytes": {
-                      "type": "number",
-                      "required": true
+                      "type": "number"
                     },
                     "peakBytes": {
                       "type": "number"
@@ -1137,12 +1152,10 @@
                 "required": true
               },
               "allocs": {
-                "type": "number",
-                "required": true
+                "type": "number"
               },
               "allocBytes": {
-                "type": "number",
-                "required": true
+                "type": "number"
               },
               "peakBytes": {
                 "type": "number"
