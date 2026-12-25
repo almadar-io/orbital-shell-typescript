@@ -200,7 +200,7 @@ orbital Pulse {
     n : number
   }
 
-  trait Beater -> Beat [client] {
+  trait Beater -> Beat {
     initial: idle
 
     state idle {
@@ -209,7 +209,7 @@ orbital Pulse {
     }
 
     ticks {
-      pulse every 30ms
+      pulse every 30ms [background]
         when (= @entity.n 1)
         (set @entity.n 2)
     }
@@ -218,7 +218,7 @@ orbital Pulse {
   page "/" as Home -> Beater
 }
 `);
-    const host = await openBrowserHost({ kernel: await loadTestKernel(), halves: 'whole', databaseName: 'almadar:host-runs-failing-tick', schema: failing, callService: async () => ({}) });
+    const host = await openBrowserHost({ kernel: await loadTestKernel(), halves: 'split', databaseName: 'almadar:host-runs-failing-tick', schema: failing, callService: async () => ({}) });
     const [viewEnd, hostEnd] = pair();
     const served = serveChannel(hostEnd, host, { schemaName: failing.name });
     const heard: boolean[] = [];
