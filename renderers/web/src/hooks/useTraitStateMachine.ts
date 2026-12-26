@@ -190,6 +190,7 @@ export function useTraitStateMachine(
     (trait, event, payload, entityId) => hostAskDispatchRef.current?.(trait, event, payload, entityId) ?? Promise.resolve(),
     (traits, onItem, options) => kernelClient.traceStream(traits, onItem, options),
     (op, succeeded) => kernelClient.hostAsked(op, succeeded),
+    () => kernelClient.hostAsker(),
   );
 
 
@@ -461,6 +462,12 @@ export function useTraitStateMachine(
   const opened = options.opened;
   const paintedOpened = useRef<Opened | undefined>(undefined);
   useEffect(() => {
+    // No page will paint a failed circuit's navigation: frames stop waiting behind it.
+    if (circuit.status === 'failed' && opened !== undefined && paintedOpened.current !== opened) {
+      paintedOpened.current = opened;
+      opened.release();
+      return;
+    }
     if (circuit.status !== 'ready' || opened === undefined || paintedOpened.current === opened) {
       stateLog.debug('mount:skip', { circuit: circuit.status, opened: opened !== undefined, same: paintedOpened.current === opened });
       return;

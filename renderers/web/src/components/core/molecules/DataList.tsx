@@ -1134,6 +1134,8 @@ export function DataList({
       ))}
       {infiniteScroll && loadMoreEvent && (
         <InfiniteScrollSentinel
+          // A new observer per row count: one still in view never reports again.
+          key={data.length}
           loadMoreEvent={loadMoreEvent}
           isLoading={isLoading}
           hasMore={hasMore}

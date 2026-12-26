@@ -40,6 +40,8 @@ import { Toast } from "../molecules/Toast";
 import { Box } from '../../../core';
 import { Typography } from '../../../core';
 import { useEventBus } from '../../../core';
+import { markGuestEmit } from '../../../core/lib/guestEmit';
+import type { BusEventSource } from '../../../core/types/event-bus-types';
 import { useTranslate, useRenderI18n, useFormatLocale } from '../../../core';
 import { slotLog, refId } from "../../../types/slot-types";
 import { cn } from '../../../core';
@@ -230,6 +232,23 @@ const PATTERNS_WITH_CHILDREN = new Set([
 // ============================================================================
 // Slot Component
 // ============================================================================
+
+const isDialogSlot = (slot: UISlot): boolean => slot === "modal" || slot === "drawer" || slot === "dock";
+
+/** A dialog's X / backdrop / Escape asks the owning trait to close. */
+function emitDialogClose(
+  eventBus: ReturnType<typeof useEventBus>,
+  schemaCtx: ReturnType<typeof useEntitySchemaOptional>,
+  sourceTrait: string | undefined,
+): void {
+  const orbital = sourceTrait !== undefined && schemaCtx !== null ? schemaCtx.orbitalsByTrait.get(sourceTrait) : undefined;
+  const prefix = orbital !== undefined && sourceTrait !== undefined ? `UI:${orbital}.${sourceTrait}.` : "UI:";
+  for (const event of ["CLOSE", "CANCEL"]) {
+    const source: BusEventSource | undefined = schemaCtx?.guest === true && sourceTrait !== undefined ? {} : undefined;
+    if (source !== undefined && sourceTrait !== undefined) markGuestEmit(source, sourceTrait);
+    eventBus.emit(`${prefix}${event}`, undefined, source);
+  }
+}
 
 /** A modal/drawer slot's presence: false while a cleared slot plays its exit. */
 export interface SlotPresence {
@@ -491,7 +510,7 @@ function MaybeTraitScope({
   });
   if (wrap) {
     return (
-      <TraitScopeProvider orbital={orbital!} trait={sourceTrait!}>
+      <TraitScopeProvider orbital={orbital!} trait={sourceTrait!} guest={schemaCtx?.guest === true ? true : undefined}>
         {children}
       </TraitScopeProvider>
     );
@@ -680,13 +699,7 @@ function ResolvedSlotContent({
           <DockSlotFrame
             open
             onExited={compiledPresence.onExited}
-            onDismiss={() => {
-              const orbital = sourceTrait !== undefined && schemaCtx !== null ? schemaCtx.orbitalsByTrait.get(sourceTrait) : undefined;
-              const prefix = orbital !== undefined && sourceTrait !== undefined ? `UI:${orbital}.${sourceTrait}.` : "UI:";
-              eventBus.emit(`${prefix}CLOSE`);
-              eventBus.emit(`${prefix}CANCEL`);
-              clear(slot);
-            }}
+            onDismiss={() => emitDialogClose(eventBus, schemaCtx, sourceTrait)}
             contained
           >
             <Box id={`slot-${slot}`} className={cn("ui-slot", `ui-slot-${slot}`, "flex min-h-0 flex-1 flex-col", className)} data-pattern={pattern} data-source-trait={sourceTrait}>
@@ -773,27 +786,10 @@ function ResolvedSlotContent({
     return null;
   }
 
-  // Render content based on slot type. For interactive portal slots
-  // (modal, drawer) the X / overlay click is a user dismiss, which the
-  // owning trait usually models as a CLOSE/CANCEL transition. Emit both
-  // standard close-style events on the eventBus so `useBusIngress`
-  // dispatches them — without this, clicking X just clears
-  // the slot DOM but the trait stays in `open` and any subsequent open
-  // attempt no-ops because the state machine thinks it's already there.
-  // Mirrors `ModalSlot.handleClose` (which has done it right all along).
+  // A dialog leaves only by the program's own transition; other slots clear.
   const handleDismiss = () => {
-    if (slot === 'modal' || slot === 'drawer' || slot === 'dock') {
-      const trait = shownContent.sourceTrait;
-      const orbital = trait !== undefined && schemaCtx !== null
-        ? schemaCtx.orbitalsByTrait.get(trait)
-        : undefined;
-      const prefix = orbital !== undefined && trait !== undefined
-        ? `UI:${orbital}.${trait}.`
-        : 'UI:';
-      eventBus.emit(`${prefix}CLOSE`);
-      eventBus.emit(`${prefix}CANCEL`);
-    }
-    clear(slot);
+    if (isDialogSlot(slot)) emitDialogClose(eventBus, schemaCtx, shownContent.sourceTrait);
+    else clear(slot);
   };
 
   // Portal-based slots. Content always portals (SlotPortal/renderContainedPortal
@@ -976,24 +972,9 @@ function CompiledPortal({ slot, className, pattern, sourceTrait, children, open,
     setPortalRoot(getOrCreatePortalRoot());
   }, []);
 
-  // X / overlay click on an interactive portal slot is a user dismiss.
-  // Emit UI:CLOSE + UI:CANCEL so `useBusIngress`
-  // dispatches them and the state machine actually advances, mirroring
-  // what ModalSlot does. Without this the X clears the DOM but the
-  // trait stays in `open` and the next OPEN no-ops on a same-state
-  // transition. See std-modal G27 / VG3 click-path "no state advanced".
   const handleDismiss = () => {
-    if (slot === 'modal' || slot === 'drawer' || slot === 'dock') {
-      const orbital = sourceTrait !== undefined && compiledPortalSchemaCtx !== null
-        ? compiledPortalSchemaCtx.orbitalsByTrait.get(sourceTrait)
-        : undefined;
-      const prefix = orbital !== undefined && sourceTrait !== undefined
-        ? `UI:${orbital}.${sourceTrait}.`
-        : 'UI:';
-      eventBus.emit(`${prefix}CLOSE`);
-      eventBus.emit(`${prefix}CANCEL`);
-    }
-    slotsBus.clear(slot);
+    if (isDialogSlot(slot)) emitDialogClose(eventBus, compiledPortalSchemaCtx, sourceTrait);
+    else slotsBus.clear(slot);
   };
 
   if (!portalRoot) return null;

@@ -1,8 +1,39 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { ToastSlot } from '../ToastSlot';
-import { EventBusProvider } from '../../../../core';
+import { EventBusProvider, useEventBus } from '../../../../core';
+
+function Recorder({ seen }: { seen: string[] }) {
+  const bus = useEventBus();
+  React.useEffect(() => bus.onAny?.((e) => { seen.push(e.type); }), [bus, seen]);
+  return null;
+}
+
+describe('B19: a dismissed toast sends the program no event it did not name', () => {
+  const dismiss = (seen: string[]) => {
+    render(
+      <EventBusProvider debug={false}>
+        <Recorder seen={seen} />
+        <ToastSlot duration={0}>Saved</ToastSlot>
+      </EventBusProvider>,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.animationEnd(screen.getByRole('status'));
+  };
+
+  it('emits neither DISMISS nor CLOSE, and the toast leaves', () => {
+    const seen: string[] = [];
+    dismiss(seen);
+    expect(seen).toEqual([]);
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('control: before the dismiss the toast is shown', () => {
+    renderSlot('Saved');
+    expect(screen.getByText('Saved')).not.toBeNull();
+  });
+});
 
 function renderSlot(children: React.ReactNode) {
   return render(

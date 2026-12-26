@@ -131,13 +131,13 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
   /** navigate-back effect handler: pop the orbital's navigation stack. */
   onNavigateBack?: () => void;
   /**
-   * GAP-19: called when the server bridge hasn't connected within
-   * `localFallbackTimeoutMs`. INIT itself no longer waits on this — the
+   * GAP-19: `true` when the server bridge hasn't connected within
+   * `localFallbackTimeoutMs`, `false` once it connects. INIT itself no longer waits on this — the
    * kernel dispatches every trait's own lifecycle event immediately,
    * bridged or not — this is purely the "tell the caller we're running
    * without a live server" signal.
    */
-  onLocalFallback?: () => void;
+  onLocalFallback?: (fallback: boolean) => void;
   localFallbackTimeoutMs?: number;
   /** The browser store for `[persistent: x, browser]` entities. */
   browserStore?: PersistenceAdapter;
@@ -169,9 +169,11 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
   // timer only tells the caller the bridge never connected.
   useEffect(() => {
     if (!hasBridge) return;
-    const timer = setTimeout(() => {
-      if (!bridge.connected) onLocalFallback?.();
-    }, localFallbackTimeoutMs ?? 5000);
+    if (bridge.connected) {
+      onLocalFallback?.(false);
+      return;
+    }
+    const timer = setTimeout(() => onLocalFallback?.(true), localFallbackTimeoutMs ?? 5000);
     return () => clearTimeout(timer);
   }, [hasBridge, bridge.connected, onLocalFallback, localFallbackTimeoutMs]);
 
@@ -363,7 +365,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   /** navigate-back effect handler: pop the orbital's navigation stack. */
   onNavigateBack?: () => void;
   /** GAP-19: forwarded to TraitInitializer to surface server-bridge fallback. */
-  onLocalFallback?: () => void;
+  onLocalFallback?: (fallback: boolean) => void;
   /** Forwarded to TraitInitializer — see OrbPreviewProps doc. */
   localFallbackTimeoutMs?: number;
   /** See OrbPreviewProps.themeOverride. */
@@ -690,17 +692,13 @@ function OrbPreviewRouted({
   const { t, locale } = useTranslate();
   // GAP-19: track when the server bridge falls back to local execution.
   // The 5s timeout in TraitInitializer fires onLocalFallback if the bridge
-  // never connected. We surface a persistent banner below — the retired
+  // has not connected. We surface a banner below until it does — the retired
   // UI:NOTIFY bus emit was a duplicate of the same message (NotifyListener,
   // its only subscriber, is gone; the toast slot is the one feedback
   // surface now, and this state is durable, not a one-shot toast).
   const [localFallback, setLocalFallback] = useState(false);
   const inHostRouter = useInRouterContext();
   const [hostHrefBase, setHostHrefBase] = useState('/');
-  const handleLocalFallback = useCallback(() => {
-    if (localFallback) return;
-    setLocalFallback(true);
-  }, [localFallback]);
   // Parse the schema string or object: string | OrbitalSchema  →  { schema: OrbitalSchema, mockData: EntityData }
   type ParsedResult =
     | { ok: true; schema: OrbitalSchema; mockData: EntityData }
@@ -868,7 +866,7 @@ function OrbPreviewRouted({
       {...(readLazy !== undefined ? { readLazy } : {})}
       onNavigate={handleNavigate}
       onNavigateBack={handleNavigateBack}
-      onLocalFallback={handleLocalFallback}
+      onLocalFallback={setLocalFallback}
       localFallbackTimeoutMs={localFallbackTimeoutMs}
       themeOverride={themeOverride}
     />

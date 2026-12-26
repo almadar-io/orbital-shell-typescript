@@ -27,6 +27,7 @@ interface FakeView extends KernelSceneCanvas {
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
     frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
+    again: ReturnType<typeof vi.fn<() => number | undefined>>;
     render: ReturnType<typeof vi.fn<() => void>>;
     input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
     inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
@@ -61,6 +62,7 @@ function fakeView(): FakeView {
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
         frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
+        again: vi.fn<() => number | undefined>(() => undefined),
         render: vi.fn<() => void>(),
         input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
         inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),
@@ -200,6 +202,54 @@ describe('OrbitalSceneCanvas touch hold', () => {
         expect(menu).toBe(false);
     });
 
+    async function runFrames(count: number): Promise<void> {
+        for (let i = 0; i < count; i += 1) {
+            const batch = frames;
+            frames = [];
+            await act(async () => {
+                for (const cb of batch) cb(16 * (i + 1));
+            });
+        }
+    }
+
+    it.each([
+        ['press', (c: HTMLCanvasElement) => fireEvent.pointerDown(c, { pointerType: 'mouse', pointerId: 1 })],
+        ['hover', (c: HTMLCanvasElement) => fireEvent.pointerMove(c, { pointerType: 'mouse', pointerId: 1, buttons: 0 })],
+        ['release', (c: HTMLCanvasElement) => fireEvent.pointerUp(c, { pointerType: 'mouse', pointerId: 1 })],
+        ['cancel', (c: HTMLCanvasElement) => fireEvent.pointerCancel(c, { pointerType: 'touch', pointerId: 1 })],
+        ['leave', (c: HTMLCanvasElement) => fireEvent.pointerOut(c, { pointerType: 'mouse', pointerId: 1 })],
+        ['double tap', (c: HTMLCanvasElement) => fireEvent.doubleClick(c)],
+        ['wheel', (c: HTMLCanvasElement) => fireEvent.wheel(c, { deltaY: 100 })],
+    ])('a %s wakes the sleeping canvas for one paint', async (_name, happen) => {
+        const view = fakeView();
+        const canvas = await canvasOf(view);
+        await runFrames(4);
+        expect(frames).toHaveLength(0);
+        const paints = view.render.mock.calls.length;
+        await act(async () => {
+            happen(canvas);
+        });
+        await runFrames(4);
+        expect(view.render.mock.calls.length).toBe(paints + 1);
+        expect(frames).toHaveLength(0);
+    });
+
+    it('a long-press wakes the sleeping canvas for one paint', async () => {
+        vi.useFakeTimers();
+        const view = fakeView();
+        const canvas = await canvasOf(view);
+        fireEvent.pointerDown(canvas, { pointerType: 'touch', pointerId: 7, clientX: 4, clientY: 5 });
+        await runFrames(4);
+        expect(frames).toHaveLength(0);
+        const paints = view.render.mock.calls.length;
+        await act(async () => {
+            vi.advanceTimersByTime(HOLD_MS + 1);
+        });
+        await runFrames(4);
+        expect(view.render.mock.calls.length).toBe(paints + 1);
+        expect(frames).toHaveLength(0);
+    });
+
     it('control: a plain press reports no modifier held', async () => {
         const view = fakeView();
         const canvas = await canvasOf(view);
@@ -255,5 +305,27 @@ describe('OrbitalSceneCanvas kept drawables (EXEC-DIST-16)', () => {
         const view = await painted(undefined);
         expect(view.setSceneKept).not.toHaveBeenCalled();
         expect(view.setScene).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('OrbitalSceneCanvas first scene', () => {
+    const order = (fn: { mock: { invocationCallOrder: number[] } }): number => fn.mock.invocationCallOrder[0] ?? 0;
+
+    it('sizes the surface before it sets the first scene', async () => {
+        const view = fakeView();
+        await mount(view, 1);
+        expect(view.resize).toHaveBeenCalledTimes(1);
+        expect(view.setScene).toHaveBeenCalledTimes(1);
+        expect(order(view.resize)).toBeLessThan(order(view.setScene));
+    });
+
+    it('control: a changed scene is set again without another resize', async () => {
+        const view = fakeView();
+        const { rerenderWith } = await mount(view, 1);
+        await act(async () => {
+            rerenderWith(2);
+        });
+        expect(view.setScene).toHaveBeenCalledTimes(2);
+        expect(view.resize).toHaveBeenCalledTimes(1);
     });
 });

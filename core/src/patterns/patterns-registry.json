@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-25T07:54:38.407Z",
+  "exportedAt": "2026-12-26T08:54:27.780Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -143660,10 +143660,9 @@
         },
         "program": {
           "types": [
-            "sexpr",
-            "object"
+            "string"
           ],
-          "description": "The guest's client program, when it was opened split: the view runs its `[client]` traits itself and paints them. A blob (EXEC-DIST-16b) is read from the host's table."
+          "description": "The guest's client program as the JSON text `program/open` answered, when it was opened split: the view runs its `[client]` traits itself and paints them."
         },
         "leg": {
           "types": [

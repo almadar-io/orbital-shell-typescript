@@ -3,7 +3,7 @@
  * verifier hangs on committed hops. Client-host types, not language contract.
  */
 import type { SExpr, TraitConfig } from '@almadar/core';
-import type { HopObservation } from '@almadar/core/kernel-wire';
+import type { ClientIn, HopObservation } from '@almadar/core/kernel-wire';
 
 /**
  * State of a single trait's state machine
@@ -34,6 +34,8 @@ export interface TransitionObserver {
      */
     onTransition(trace: {
         traitName: string;
+        /** The port input whose work ran this step. */
+        openedBy: ClientIn['kind'];
         from: string;
         to: string;
         /** Absent for a tick's step, which runs on no event. */

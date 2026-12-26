@@ -6,11 +6,7 @@
  * and follows the design system using CSS variables.
  *
  * Implements the Closed Circuit principle:
- * - FilterGroup updates QuerySingleton filters via query prop
  * - FilterGroup emits UI:FILTER events for trait state machines
- * - entity-list/entity-cards read filtered data via query prop
- *
- * Supports Query Singleton pattern via `query` prop for std/Filter behavior.
  */
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
@@ -25,7 +21,6 @@ import { HStack } from '../../../core';
 import { Icon } from '../../../core';
 import { RangeSlider } from '../../../core';
 import { useEventBus } from '../../../core';
-import { useQuerySingleton } from "../../../hooks/useQuerySingleton";
 import { useTranslate } from '../../../core';
 import { useFormatLocale } from '../../../core';
 import { useContainerWidth } from '../../../hooks/useContainerWidth';
@@ -109,11 +104,7 @@ export interface FilterGroupProps extends A11yProps {
   variant?: "default" | "compact" | "pills" | "vertical";
   /** Show filter icon */
   showIcon?: boolean;
-  /**
-   * Query singleton binding for state management.
-   * When provided, syncs filter state with the query singleton.
-   * Example: "@TaskQuery"
-   */
+  /** Query name carried in the filter events' payload. */
   query?: string;
   /** Loading state indicator */
   isLoading?: boolean;
@@ -166,38 +157,11 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
 }) => {
   const { t } = useTranslate();
   const eventBus = useEventBus();
-  const queryState = useQuerySingleton(query);
 
   // Track selected values for each filter (local state for UI)
-  // Initialize from query singleton if available
   const [selectedValues, setSelectedValues] = useState<Record<string, string>>(
-    () => {
-      if (selections) {
-        return Object.fromEntries(selections.map((s) => [s.field, s.value]));
-      }
-      if (queryState?.filters) {
-        // Convert query filters to string values for display
-        return Object.fromEntries(
-          Object.entries(queryState.filters)
-            .filter(([_, v]) => v !== null && v !== undefined)
-            .map(([k, v]) => [k, String(v)]),
-        );
-      }
-      return {};
-    },
+    () => Object.fromEntries((selections ?? []).map((s) => [s.field, s.value])),
   );
-
-  // Sync with query singleton changes
-  useEffect(() => {
-    if (queryState?.filters) {
-      const newValues = Object.fromEntries(
-        Object.entries(queryState.filters)
-          .filter(([_, v]) => v !== null && v !== undefined)
-          .map(([k, v]) => [k, String(v)]),
-      );
-      setSelectedValues(newValues);
-    }
-  }, [queryState?.filters]);
 
   const selectionsKey = selections ? JSON.stringify(selections) : null;
   useEffect(() => {
@@ -217,11 +181,6 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
         }
         return { ...prev, [field]: value };
       });
-
-      // Update query singleton if connected
-      if (queryState) {
-        queryState.setFilter(field, value === "all" ? null : value);
-      }
 
       // Call callback if provided (for backward compat)
       onFilterChange?.(field, value === "all" ? null : value);
@@ -245,16 +204,11 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
       }
       eventBus.emit("UI:FILTER", payload);
     },
-    [onFilterChange, queryState, eventBus, entity, query, event],
+    [onFilterChange, eventBus, entity, query, event],
   );
 
   const handleClearAll = useCallback(() => {
     setSelectedValues({});
-
-    // Update query singleton if connected
-    if (queryState) {
-      queryState.clearFilters();
-    }
 
     // Call callback if provided (for backward compat)
     onClearAll?.();
@@ -264,7 +218,7 @@ const FilterGroupControls: React.FC<FilterGroupProps> = ({
       eventBus.emit(`UI:${clearEvent}`, { entity, ...(query !== undefined ? { query } : {}) });
     }
     eventBus.emit("UI:CLEAR_FILTERS", { entity, ...(query !== undefined ? { query } : {}) });
-  }, [onClearAll, queryState, eventBus, entity, query, clearEvent]);
+  }, [onClearAll, eventBus, entity, query, clearEvent]);
 
   const activeFilterCount = Object.keys(selectedValues).length;
 

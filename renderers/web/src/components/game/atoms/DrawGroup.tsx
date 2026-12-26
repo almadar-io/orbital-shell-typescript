@@ -75,6 +75,13 @@ export function isAnimatedGroup(node: DrawGroupProps): boolean {
     return Boolean(node.animation && node.animation.durationMs > 0 && node.animation.keyframes.length > 0);
 }
 
+/** True while the group's own animation still moves after `timeMs`; `applyMeshAnimation` times it from the page clock's zero. */
+export function isGroupMoving(node: DrawGroupProps, timeMs: number): boolean {
+    const anim = node.animation;
+    if (!anim || !isAnimatedGroup(node)) return false;
+    return anim.loop !== false || timeMs < anim.durationMs;
+}
+
 /** Registry/standalone stub — the host paints this atom; the DOM renders nothing.
  *  When composed as a React child of a draw-host (Canvas2D), registers its
  *  descriptor via context so the host paints it — same path as DrawShape. */

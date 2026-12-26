@@ -13,22 +13,26 @@ import React, { createContext, useContext } from 'react';
 export interface EntitySchemaContextValue {
     /** Per-trait owning-orbital name, as the kernel's page circuit answers it; scopes each slot's events. */
     orbitalsByTrait: ReadonlyMap<string, string>;
+    /** The traits are a guest program's: every slot's events are known as the guest's. */
+    guest: boolean;
 }
 
 const EntitySchemaContext = createContext<EntitySchemaContextValue | null>(null);
 
 export interface EntitySchemaProviderProps {
     orbitalsByTrait: ReadonlyMap<string, string>;
+    guest?: boolean;
     children: React.ReactNode;
 }
 
 export function EntitySchemaProvider({
     orbitalsByTrait,
+    guest = false,
     children,
 }: EntitySchemaProviderProps): React.ReactElement {
     const contextValue = React.useMemo<EntitySchemaContextValue>(
-        () => ({ orbitalsByTrait }),
-        [orbitalsByTrait],
+        () => ({ orbitalsByTrait, guest }),
+        [orbitalsByTrait, guest],
     );
 
     return (

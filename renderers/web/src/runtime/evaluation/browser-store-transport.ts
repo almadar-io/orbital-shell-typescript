@@ -2,8 +2,8 @@
  * The browser store of a program's `[persistent: x, browser]` entities, opened once, and the in-process transport its legs run through. The runtime
  * host (`useBrowserStore`) and compiled static clients both open it here.
  */
-import type { BrowserTabPort, MountSeed, OnDeviceModelPorts, OrbitalEntity, OrbitalDefinition, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
-import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
+import type { BrowserTabPort, OnDeviceModelPorts, OrbitalEntity, OrbitalDefinition, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
+import { getTraitName, orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { SecretPorts } from '@almadar/shell-runtime/kernel/secret-ports';
@@ -13,7 +13,7 @@ import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { EffectHandlers } from '@almadar/shell-runtime/runtime/types';
 import { nativeMemoryPersistence } from './native-memory.js';
-import { persistedMemory, type BrowserDatabase } from './persisted-memory.js';
+import { seedBrowserStore, type BrowserDatabase } from './persisted-memory.js';
 import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import { createClockedLocalTransport, createLocalStoreTransport, localStorePersistence, openLocalKernel } from './local-store-transport.js';
 
@@ -22,7 +22,7 @@ export function browserStoreName(appName: string, locale: string | undefined): s
   return locale !== undefined ? `almadar:${appName}:${locale}` : `almadar:${appName}`;
 }
 
-/** The rows of a browser-stored program, filed by collection: `persistedMemory`'s database over the app's IndexedDB. */
+/** The rows of a browser-stored program, filed by collection, over the app's IndexedDB: the only copy, shared by every tab. */
 export interface BrowserStore extends BrowserDatabase {
   /** The kernel's store for each browser-stored entity. */
   stores: StoreNames;
@@ -58,9 +58,13 @@ export async function openBrowserStore(
   });
   return {
     create: async (entityType, data) => database.create(table(entityType), data),
+    update: async (entityType, id, data) => database.update(table(entityType), id, data),
     delete: async (entityType, id) => database.delete(table(entityType), id),
-    list: async (entityType) => database.list(table(entityType)),
+    getById: async (entityType, id) => database.getById(table(entityType), id),
+    list: async (entityType, limit) => database.list(table(entityType), limit),
+    writeCapabilities: (entityType) => database.writeCapabilities(table(entityType)),
     written: async (entityType) => database.written(table(entityType)),
+    commitRows: async (rows) => database.commitRows(rows.map((row) => ({ ...row, entityType: table(row.entityType) }))),
     stores,
     close: () => database.close(),
   };
@@ -95,7 +99,8 @@ export async function openBrowserStoreTransport(options: BrowserStoreTransportOp
   }
   // Legs that only call browser-only services keep no rows of their own.
   const memory = nativeMemoryPersistence(options.kernel);
-  const persistence = stored === null ? memory : localStorePersistence(stored.stores, await persistedMemory(options.kernel, stored, browserEntities(options.schema.orbitals), stored.stores, options.locale), memory);
+  if (stored !== null) await seedBrowserStore(options.kernel, stored, browserEntities(options.schema.orbitals), stored.stores, options.locale);
+  const persistence = stored === null ? memory : localStorePersistence(stored.stores, stored, memory);
   return createLocalStoreTransport({
     kernelEngine: openLocalKernel({
       kernel: options.kernel,
@@ -159,8 +164,8 @@ export type InputDispatchListener = (orbital: string, request: EventRequest, res
 export interface BrowserHost extends EventTransport {
   /** Hear every declared input and tick firing the host runs (e.g. a watched page element), to show it in open views. */
   onInputDispatched(listener: InputDispatchListener): () => void;
-  /** The kernel's mounts for a client opening `routePath` (EXEC-ENDPOINT-3). */
-  routeMounts(routePath: string): MountSeed[];
+  /** Send the kernel's mounts for a client opening `routePath` (EXEC-ENDPOINT-3), one request per orbital, none waiting on another. */
+  mountRoute(routePath: string): Promise<EventResponse[]>;
   /** Stop the program's ticks. */
   close(): void;
 }
@@ -173,7 +178,8 @@ export interface BrowserHost extends EventTransport {
 export async function openBrowserHost(options: BrowserHostOptions): Promise<BrowserHost> {
   const browserStore = await openBrowserStore(options.databaseName, options.schema, options.kernel, options.factory);
   const memory = nativeMemoryPersistence(options.kernel);
-  const persistence = browserStore === null ? memory : localStorePersistence(browserStore.stores, await persistedMemory(options.kernel, browserStore, browserEntities(options.schema.orbitals), browserStore.stores, options.locale), memory);
+  if (browserStore !== null) await seedBrowserStore(options.kernel, browserStore, browserEntities(options.schema.orbitals), browserStore.stores, options.locale);
+  const persistence = browserStore === null ? memory : localStorePersistence(browserStore.stores, browserStore, memory);
   const { schema } = options;
   let kernelEngine: KernelEngine;
 
@@ -213,7 +219,15 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   return {
     ...local,
     onInputDispatched: (listener) => local.onDispatched(listener),
-    routeMounts: (routePath) => kernelEngine.routeMounts(routePath),
+    mountRoute: (routePath) => {
+      const seeds = kernelEngine.routeMounts(routePath);
+      return Promise.all(schema.orbitals.flatMap((orbital) => {
+        const owned = new Set((orbital.traits ?? []).map(getTraitName));
+        const mount = seeds.filter((seed) => owned.has(seed.trait));
+        const first = mount[0];
+        return first === undefined ? [] : [local.send(orbital.name, { event: first.event, mount, payload: {} })];
+      }));
+    },
     close: stopClock,
   };
 }

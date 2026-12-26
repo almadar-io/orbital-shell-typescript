@@ -56,9 +56,9 @@ import { resolveDrawableColors } from '../../../lib/drawable/themeDrawables';
 import { markColor } from '../../../lib/canvasTheme';
 import { useCanvasTheme } from '../../../hooks/useCanvasTheme';
 import { useOnScreen } from '../../../hooks/useOnScreen';
-import { isAnimatedShape } from '../atoms/DrawShape';
+import { isShapeMoving } from '../atoms/DrawShape';
 import { isAnimatedSprite } from '../atoms/DrawSprite';
-import { isAnimatedGroup } from '../atoms/DrawGroup';
+import { isGroupMoving } from '../atoms/DrawGroup';
 import { DrawableRegistryContext, type DrawableRegistrar } from '../../../lib/drawable/registry';
 import type { DrawSpriteLayerProps } from './DrawSpriteLayer';
 import type { DrawShapeLayerProps } from './DrawShapeLayer';
@@ -351,11 +351,14 @@ export function Canvas2D({
             node.type === 'draw-text-layer'
         );
     }
-    const layerSummaries = drawables?.map((d): DrawableLayerSummary => {
+    const summarizeLayers = () => drawables?.map((d): DrawableLayerSummary => {
         if (!isDrawableLayer(d)) return { type: d.type };
         return { type: d.type, itemsLen: d.items.length, firstItem: d.items[0] };
     });
-    canvas2DLog.debug('Canvas2D render', { instanceId, projection, scale, cameraMode: camera, cameraPos: cameraPos ? JSON.stringify(cameraPos) : undefined, drawablesCount: drawables?.length, layerSummaries: layerSummaries ? JSON.stringify(layerSummaries) : undefined });
+    canvas2DLog.debug('Canvas2D render', () => {
+        const layerSummaries = summarizeLayers();
+        return { instanceId, projection, scale, cameraMode: camera, cameraPos: cameraPos ? JSON.stringify(cameraPos) : undefined, drawablesCount: drawables?.length, layerSummaries: layerSummaries ? JSON.stringify(layerSummaries) : undefined };
+    });
     const backgroundImage = normalizeBackdrop(backgroundImageRaw);
     const isFree = projection === 'free';
     // 'flat'/'free'/'side' are square-pitch, world-pixel-direct; iso/hex keep diamond metrics.
@@ -550,38 +553,41 @@ export function Canvas2D({
     const miniMapWidth = gridExtent.width || 10;
     const miniMapHeight = gridExtent.height || 10;
 
-    // True when a drawable (or a group/layer item) declares a playable keyframe animation.
-    const drawableIsAnimated = (node: DrawableNode): boolean => {
-        if (node.type === 'draw-shape') return isAnimatedShape(node);
+    // True when a drawable (or a group/layer item) still moves after a paint at `timeMs`.
+    const drawableIsMoving = (node: DrawableNode, timeMs: number): boolean => {
+        if (node.type === 'draw-shape') return isShapeMoving(node, timeMs);
         if (node.type === 'draw-sprite') return isAnimatedSprite(node);
         if (node.type === 'draw-group')
-            return isAnimatedGroup(node) || (Array.isArray(node.items) && node.items.some(drawableIsAnimated));
-        if (node.type === 'draw-shape-layer') return Array.isArray(node.items) && node.items.some(isAnimatedShape);
+            return isGroupMoving(node, timeMs) || (Array.isArray(node.items) && node.items.some((item) => drawableIsMoving(item, timeMs)));
+        if (node.type === 'draw-shape-layer') return Array.isArray(node.items) && node.items.some((item) => isShapeMoving(item, timeMs));
         if (node.type === 'draw-sprite-layer') return Array.isArray(node.items) && node.items.some(isAnimatedSprite);
         return false;
     };
 
     // =========================================================================
-    // Draw — pure function of `drawables` + camera + `timeMs`. The only clock
-    // is the self-scheduled animation RAF below: it runs solely while some
-    // drawable declares a keyframe `animation`, feeding `timeMs` back in.
+    // Draw — pure function of `drawables` + camera + `timeMs`. The animation
+    // RAF below runs solely while some drawable still moves at the time just
+    // painted, so the frame that reaches the end is always on screen.
     // =========================================================================
     const animRafRef = useRef(0);
     const drawTimeRef = useRef<(timeMs: number) => void>(() => undefined);
     const onScreen = useOnScreen(canvasRef);
     const onScreenRef = useRef(onScreen);
     onScreenRef.current = onScreen;
-    const draw = useCallback((timeMs = 0) => {
+    const draw = useCallback((timeMs = performance.now()) => {
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
+        // This paint supersedes any frame still pending.
+        cancelAnimationFrame(animRafRef.current);
+        const still = canvasTheme !== null && !canvasTheme.motion.enabled;
+        // Time 0 paints the authored props: what reduced motion shows.
+        const paintTime = still ? 0 : timeMs;
         const scheduleAnimation = (nodes: readonly DrawableNode[]): void => {
-            if (!nodes.some(drawableIsAnimated)) return;
-            if (canvasTheme && !canvasTheme.motion.enabled) return;
+            if (still || !nodes.some((node) => drawableIsMoving(node, timeMs))) return;
             if (!onScreenRef.current) return;
-            cancelAnimationFrame(animRafRef.current);
             animRafRef.current = requestAnimationFrame(() => drawTimeRef.current(performance.now()));
         };
 
@@ -643,7 +649,7 @@ export function Canvas2D({
             painter0.translate(viewportSize.width / 2, viewportSize.height / 2);
             painter0.scale(cam0.zoom, cam0.zoom);
             painter0.translate(-viewportSize.width / 2 - cam0.x, -viewportSize.height / 2 - cam0.y);
-            const dctx0: DrawContext = { projector, time: timeMs, invalidate: bumpAtlas };
+            const dctx0: DrawContext = { projector, time: paintTime, invalidate: bumpAtlas };
             for (const node of themed(childDrawables)) paintDrawable(painter0, node, dctx0);
             painter0.restore();
             scheduleAnimation(childDrawables);
@@ -664,15 +670,17 @@ export function Canvas2D({
                 cam.y = p.y - viewportSize.height / 2;
             }
         }
-        const containerRect = containerRef.current?.getBoundingClientRect();
-        const canvasRect = canvas.getBoundingClientRect();
-        canvas2DLog.debug('Canvas2D draw', { instanceId, viewportSize, baseOffsetX, cam: { x: cam.x, y: cam.y, zoom: cam.zoom }, cameraPos: cameraPos ? JSON.stringify(cameraPos) : undefined, containerRect: containerRect ? { width: containerRect.width, height: containerRect.height } : null, canvasRect: canvasRect ? { width: canvasRect.width, height: canvasRect.height } : null });
+        canvas2DLog.debug('Canvas2D draw', () => {
+            const containerRect = containerRef.current?.getBoundingClientRect();
+            const canvasRect = canvas.getBoundingClientRect();
+            return { instanceId, viewportSize, baseOffsetX, cam: { x: cam.x, y: cam.y, zoom: cam.zoom }, cameraPos: cameraPos ? JSON.stringify(cameraPos) : undefined, containerRect: containerRect ? { width: containerRect.width, height: containerRect.height } : null, canvasRect: canvasRect ? { width: canvasRect.width, height: canvasRect.height } : null };
+        });
         const painter = createWebPainter(ctx, bumpAtlas);
         painter.save();
         painter.translate(viewportSize.width / 2, viewportSize.height / 2);
         painter.scale(cam.zoom, cam.zoom);
         painter.translate(-viewportSize.width / 2 - cam.x, -viewportSize.height / 2 - cam.y);
-        const dctx: DrawContext = { projector, time: timeMs, invalidate: bumpAtlas };
+        const dctx: DrawContext = { projector, time: paintTime, invalidate: bumpAtlas };
         // Edit mode: repaint the dragged node at its preview position (a clone,
         // never a painter API change) and overlay the selection ring on top.
         let paintNodes: DrawableNode[] = drawables;
@@ -698,10 +706,6 @@ export function Canvas2D({
         drawTimeRef.current = draw;
     }, [draw]);
     useEffect(() => () => cancelAnimationFrame(animRafRef.current), []);
-    useEffect(() => {
-        if (onScreen) drawTimeRef.current(performance.now());
-        else cancelAnimationFrame(animRafRef.current);
-    }, [onScreen]);
 
     // =========================================================================
     // Follow camera: lerp to keep `followTarget` centered (camera:'follow').
@@ -715,36 +719,26 @@ export function Canvas2D({
         };
     }, [camera, followTarget, projector, viewportSize, targetCameraRef]);
 
-    // Redraw on scene / camera change — pure, no internal clock.
-    useEffect(() => { draw(); }, [draw]);
-    useEffect(() => { draw(); }, [_imagePendingCount, draw]);
-    // Keep the camera on the computed zoom across its changes (initial mount,
-    // a lazily-fetched atlas changing the detected tile width, a resize re-fit)
-    // until the user takes over with wheel/pinch — after that, manual zoom is
-    // never clobbered.
+    // The one repaint on change (scene, zoom, image or atlas landing, back on screen).
+    // The camera follows the computed zoom until the user takes over with wheel/pinch,
+    // and jumps to its follow target when motion is off, before that paint.
     const userZoomedRef = useRef(false);
     useEffect(() => {
-        if (userZoomedRef.current) return;
-        if (cameraRef.current.zoom === effectiveZoom) return;
-        cameraRef.current.zoom = effectiveZoom;
+        if (!userZoomedRef.current) cameraRef.current.zoom = effectiveZoom;
+        if (camera === 'follow' && followTarget && canvasTheme && !canvasTheme.motion.enabled) lerpToTarget(1);
         draw();
-    }, [effectiveZoom, cameraRef, draw]);
-    // Re-render when a lazily-fetched atlas JSON lands.
-    useEffect(() => { draw(); }, [atlasVersion, draw]);
+    }, [draw, onScreen, effectiveZoom, _imagePendingCount, atlasVersion, camera, followTarget, canvasTheme, cameraRef, lerpToTarget]);
 
     // Camera-lerp RAF: runs only while a follow target is active.
     useEffect(() => {
         if (camera !== 'follow' || !followTarget) return;
-        if (canvasTheme && !canvasTheme.motion.enabled) {
-            lerpToTarget(1);
-            draw();
-            return;
-        }
+        if (canvasTheme && !canvasTheme.motion.enabled) return;
         let running = true;
         const tick = () => {
             if (!running) return;
+            const { x, y } = cameraRef.current;
             const stillLerping = lerpToTarget();
-            draw();
+            if (cameraRef.current.x !== x || cameraRef.current.y !== y) draw();
             if (stillLerping) lerpRafRef.current = requestAnimationFrame(tick);
         };
         lerpRafRef.current = requestAnimationFrame(tick);
@@ -752,7 +746,7 @@ export function Canvas2D({
             running = false;
             cancelAnimationFrame(lerpRafRef.current);
         };
-    }, [camera, followTarget, lerpToTarget, draw, canvasTheme]);
+    }, [camera, followTarget, lerpToTarget, draw, canvasTheme, cameraRef]);
 
     // =========================================================================
     // Pointer / gesture handlers

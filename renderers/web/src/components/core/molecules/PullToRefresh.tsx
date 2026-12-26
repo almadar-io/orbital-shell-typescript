@@ -7,13 +7,14 @@
  * a refresh event via the event bus when the threshold is met.
  */
 
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import type { EventKey, EventPayload, A11yProps, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { usePullToRefresh } from '../../../hooks/usePullToRefresh';
 import { Box } from '../../../core';
 import { Spinner } from '../../../core';
+import { usePendingAction } from '../../../core';
 
 import { domPassthrough } from '../../../core';
 /**
@@ -43,8 +44,6 @@ export interface PullToRefreshProps extends A11yProps {
   className?: ClassString;
 }
 
-const SAFETY_TIMEOUT_MS = 5000;
-
 export const PullToRefresh: React.FC<PullToRefreshProps> = ({
   refreshEvent,
   refreshPayload,
@@ -54,39 +53,18 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
   ...rest
 }) => {
   const eventBus = useSafeEventBus();
-  const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { pending, activate } = usePendingAction();
 
   const handleRefresh = useCallback(() => {
-    eventBus.emit(`UI:${refreshEvent}`, refreshPayload ?? {});
-  }, [eventBus, refreshEvent, refreshPayload]);
+    activate((pendingKey) => eventBus.emit(`UI:${refreshEvent}`, refreshPayload ?? {}, { pendingKey }));
+  }, [activate, eventBus, refreshEvent, refreshPayload]);
 
   const { pullDistance, isPulling, isRefreshing, containerProps, endRefresh } =
     usePullToRefresh(handleRefresh, { threshold });
 
-  // Safety timeout: auto-end refresh after SAFETY_TIMEOUT_MS
   useEffect(() => {
-    if (isRefreshing) {
-      safetyTimerRef.current = setTimeout(() => {
-        endRefresh();
-      }, SAFETY_TIMEOUT_MS);
-
-      return () => {
-        if (safetyTimerRef.current) {
-          clearTimeout(safetyTimerRef.current);
-          safetyTimerRef.current = null;
-        }
-      };
-    }
-  }, [isRefreshing, endRefresh]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (safetyTimerRef.current) {
-        clearTimeout(safetyTimerRef.current);
-      }
-    };
-  }, []);
+    if (isRefreshing && !pending) endRefresh();
+  }, [isRefreshing, pending, endRefresh]);
 
   // Scale the spinner from 0 to 1 based on pull progress
   const pullProgress = Math.min(pullDistance / threshold, 1);

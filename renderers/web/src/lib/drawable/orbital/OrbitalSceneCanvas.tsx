@@ -18,7 +18,7 @@ import { usePrefersReducedMotion } from '../../../core/hooks/usePrefersReducedMo
 import { useCanvasTheme } from '../../../hooks/useCanvasTheme';
 import { useKernelEngine } from '../../../providers/KernelEngineContext';
 import { usePageMount } from '../../../providers/PageMountContext';
-import { createViewGuard, type ViewGuard } from './viewGuard';
+import { createFrameLoop, createViewGuard, wakingSceneCanvas, type FrameLoop, type ViewGuard } from './viewGuard';
 import { keyMapCode, resolveKeyMapEvent } from '../../keyMapEvent';
 import { perfCanvasFrame, perfEnabled, perfGauge, perfTime, type CanvasFrameSeen } from '../../../runtime/ui/perf';
 
@@ -405,7 +405,7 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
     const viewRef = useRef<KernelSceneCanvas | null>(null);
     const writerRef = useRef(new HeldTextWriter());
     const guardRef = useRef<ViewGuard>(createViewGuard());
-    const drawRef = useRef<() => void>(() => undefined);
+    const loopRef = useRef<FrameLoop | null>(null);
     const { theme } = useCanvasTheme(containerRef);
     const [ready, setReady] = useState(false);
     const [semantics, setSemantics] = useState<SemanticEntry[]>([]);
@@ -429,7 +429,7 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
                 }
                 guardRef.current = createViewGuard();
                 writerRef.current = new HeldTextWriter();
-                viewRef.current = view;
+                viewRef.current = wakingSceneCanvas(view, { asleep: () => loopRef.current?.asleep() ?? false, wake: () => loopRef.current?.wake() });
                 (element as AuditedCanvas).orbitalContrastAudit = () => view.contrastAuditAll();
                 (element as AuditedCanvas).orbitalDrawn = (figure, camera) => view.drawn(figure, camera);
                 setReady(true);
@@ -496,12 +496,11 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
 
     useEffect(() => {
         if (!ready) return;
-        let pending = true;
-        let frame = 0;
         let lastTick = -1;
         let frameSeen: CanvasFrameSeen = { materials: 0, gpuDone: 0, targets: 0, pixels: 0 };
         let probed: typeof viewRef.current = null;
-        const tick = (now: number): void => {
+        const tick = (now: number, written: boolean): number | undefined => {
+            let wait: number | undefined;
             const view = viewRef.current;
             const guard = guardRef.current;
             if (lastTick >= 0) perfGauge('frame.gap', now - lastTick);
@@ -512,7 +511,7 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
                     probed = view;
                 }
                 const moving = perfTime('canvas.frame', () => guard.call(() => view.frame(now, performance.timeOrigin + now), setError)) ?? false;
-                if (pending || moving) {
+                if (written || moving) {
                     perfTime('canvas.render', () => guard.call(() => view.render(), setError));
                     if (perfEnabled()) frameSeen = perfCanvasFrame(view.frameTimings(), frameSeen);
                     const input = inputRef.current;
@@ -520,7 +519,6 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
                         perfGauge(`input.${input.kind}ToPaint`, performance.now() - input.at);
                         inputRef.current = null;
                     }
-                    pending = false;
                     const failed = guard.call(() => view.failedAssets(), setError);
                     if (failed !== undefined && failed !== failedAssetsJson.current) {
                         failedAssetsJson.current = failed;
@@ -531,15 +529,18 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
                     if (readyRef.current) setDrawnReady(true);
                 }
                 flushRef.current();
+                wait = guard.call(() => view.again(), setError);
             }
-            if (guard.dead) return;
-            frame = requestAnimationFrame(tick);
+            if (guard.dead) return undefined;
+            if (wait !== 0) lastTick = -1;
+            return wait;
         };
-        drawRef.current = () => {
-            pending = true;
+        const loop = createFrameLoop(tick);
+        loopRef.current = loop;
+        return () => {
+            loopRef.current = null;
+            loop.stop();
         };
-        frame = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(frame);
     }, [ready]);
 
     useEffect(() => {
@@ -551,6 +552,28 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
         const routed = callbackNames === '' ? {} : Object.fromEntries(callbackNames.split('|').map((name) => [name, name]));
         return { ...config, ...routed, ...(theme ? { canvasTheme: theme } : {}), type: pattern };
     }, [config, pattern, callbackNames, theme]);
+
+    // Before the scene is set: a scene mapped with no surface size is mapped again by the first resize.
+    useEffect(() => {
+        const element = containerRef.current;
+        if (!ready || !element) return;
+        const fit = (): void => {
+            const box = element.getBoundingClientRect();
+            const device = window.devicePixelRatio || 1;
+            const ratio = maxPixelRatio !== undefined && maxPixelRatio > 0 ? Math.min(device, maxPixelRatio) : device;
+            const surface = canvasRef.current;
+            if (surface) {
+                surface.width = Math.max(1, Math.round(box.width * ratio));
+                surface.height = Math.max(1, Math.round(box.height * ratio));
+            }
+            const view = viewRef.current;
+            if (view) guardRef.current.call(() => view.resize(box.width, box.height, ratio), setError);
+        };
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [ready, maxPixelRatio]);
 
     useEffect(() => {
         const view = viewRef.current;
@@ -567,36 +590,12 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
             const released = written.commit();
             if (released.length > 0) guard.call(() => view.releaseHeld(JSON.stringify(released)), setError);
         }
-        drawRef.current();
     }, [ready, node, kept]);
 
     useEffect(() => {
         const view = viewRef.current;
         if (view) guardRef.current.call(() => view.setMotion(!reducedMotion), setError);
-        drawRef.current();
     }, [ready, reducedMotion]);
-
-    useEffect(() => {
-        const element = containerRef.current;
-        if (!ready || !element) return;
-        const fit = (): void => {
-            const box = element.getBoundingClientRect();
-            const device = window.devicePixelRatio || 1;
-            const ratio = maxPixelRatio !== undefined && maxPixelRatio > 0 ? Math.min(device, maxPixelRatio) : device;
-            const surface = canvasRef.current;
-            if (surface) {
-                surface.width = Math.max(1, Math.round(box.width * ratio));
-                surface.height = Math.max(1, Math.round(box.height * ratio));
-            }
-            const view = viewRef.current;
-            if (view) guardRef.current.call(() => view.resize(box.width, box.height, ratio), setError);
-            drawRef.current();
-        };
-        fit();
-        const observer = new ResizeObserver(fit);
-        observer.observe(element);
-        return () => observer.disconnect();
-    }, [ready, maxPixelRatio]);
 
     useEffect(() => {
         if (!keyMap && !keyUpMap) return;
@@ -638,12 +637,10 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
             if (guardRef.current.call(() => view.wheel(e.clientX - box.left, e.clientY - box.top, dx, dy, e.ctrlKey || e.metaKey), setError)) {
                 e.preventDefault();
                 flushRef.current();
-                drawRef.current();
                 return;
             }
             if (!guardRef.current.call(() => view.zoom(wheelFactor(e.deltaY), e.clientX - box.left, e.clientY - box.top), setError)) return;
             e.preventDefault();
-            drawRef.current();
         };
         surface.addEventListener('wheel', wheel, { passive: false });
         return () => surface.removeEventListener('wheel', wheel);
@@ -671,7 +668,6 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
             if (!view) return;
             guardRef.current.call(() => view.inputPointer('long-press', at.x, at.y, 0, at.pointerId), setError);
             flush();
-            drawRef.current();
         }, HOLD_MS);
         holdRef.current = { timer, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
     };
@@ -692,14 +688,12 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
             else view.inputPointer(kind, e.clientX - box.left, e.clientY - box.top, button, 0);
         }, setError));
         flush();
-        drawRef.current();
     };
 
     const mirror = useMemo<MirrorHandlers>(() => {
         const after = (): void => {
             flushRef.current();
             refreshTreeRef.current();
-            drawRef.current();
         };
         const guarded = (call: (view: KernelSceneCanvas) => void): void => {
             const view = viewRef.current;

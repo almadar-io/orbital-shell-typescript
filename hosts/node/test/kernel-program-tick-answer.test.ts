@@ -2,9 +2,11 @@
 // comes from a `[background]` tick that names its state (`every ... in waiting`) stays open while that tick is pending, and answers 200 once the tick ran.
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { KernelEngine } from '@almadar/shell-runtime';
+import type { EmittedEvent, InboundAnswer } from '@almadar/core';
+import { InboundWaits, KernelEngine } from '@almadar/shell-runtime';
 import { KernelProgram, resolveProgramFile, type KernelProgramOptions } from '../src/index.js';
 import { OrbitalServerRuntime } from '../src/runtime/OrbitalServerRuntime.js';
+import { WakeClock } from '../src/wake-clock.js';
 import { describeWithMemoryKernel, memoryKernel, nativeMemory } from './runtime-parity/helpers/native-memory.js';
 
 const program = fileURLToPath(new URL('./fixtures/tick-answer/tick-answer.lolo', import.meta.url));
@@ -76,4 +78,64 @@ describe('the Node host and a hook with only a tick that names no state', () => 
       p.close();
     }
   }, 20_000);
+});
+
+type ClockKernel = Pick<KernelEngine, 'nextWakeInMs' | 'driveDue' | 'inboundSettle'>;
+
+/** One wake that starts `ticks`, over a kernel holding delivery `n` for `answers[n]`; with no tick pending it closes the rest unanswered. */
+function oneWake(answers: Record<number, string>, ticks: Record<string, Promise<EmittedEvent[]>>, tickPending: boolean) {
+  const open = new Map(Object.entries(answers).map(([id, event]) => [Number(id), event]));
+  let driven = false;
+  const kernel: ClockKernel = {
+    nextWakeInMs: () => (driven ? undefined : 0),
+    driveDue: () => {
+      driven = true;
+      return { requests: { Main: Object.keys(ticks).map((event) => ({ event })) }, relayed: [], completions: [], nextWakeInMs: undefined };
+    },
+    inboundSettle: (emitted, _nowMs, failure) => {
+      const settled: { id: number; answer: InboundAnswer }[] = [];
+      for (const [id, event] of open) {
+        if (emitted.some((e) => e.event === event)) settled.push({ id, answer: { status: 200, body: event } });
+        else if (!tickPending) settled.push({ id, answer: failure === undefined ? { status: 504, body: 'unanswered' } : { status: 500, body: failure } });
+      }
+      for (const { id } of settled) open.delete(id);
+      return settled;
+    },
+  };
+  const waits = new InboundWaits(() => undefined);
+  const clock = new WakeClock(
+    () => kernel,
+    (_orbital, request) => ticks[request.event],
+    () => undefined,
+    waits,
+  );
+  return { waits, clock };
+}
+
+describe('the Node host settles a wake once its ticks ended', () => {
+  it('a failing tick leaves the delivery another tick answers, and fails the one left open', async () => {
+    const later = new Promise<EmittedEvent[]>((resolve) => { setTimeout(() => resolve([{ event: 'FAST_DONE' }]), 20); });
+    const broken = new Promise<EmittedEvent[]>((_resolve, reject) => { setTimeout(() => reject(new Error('tick broke')), 0); });
+    const { waits, clock } = oneWake({ 1: 'FAST_DONE', 2: 'BROKEN_DONE' }, { BROKEN: broken, FAST: later }, false);
+    const fast = waits.wait(1);
+    const failed = waits.wait(2);
+    clock.arm();
+    try {
+      expect(await fast).toEqual({ status: 200, body: 'FAST_DONE' });
+      expect(await failed).toEqual({ status: 500, body: 'tick broke' });
+    } finally {
+      clock.close();
+    }
+  }, 5_000);
+
+  it('control: a wake with no tick due still settles, so a delivery no tick answers ends unanswered', async () => {
+    const { waits, clock } = oneWake({ 1: 'NEVER' }, {}, false);
+    const held = waits.wait(1);
+    clock.arm();
+    try {
+      expect(await held).toEqual({ status: 504, body: 'unanswered' });
+    } finally {
+      clock.close();
+    }
+  }, 5_000);
 });

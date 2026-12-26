@@ -107,7 +107,7 @@ export const Carousel = <T = CarouselItem,>({
   ...rest
 }: CarouselProps<T>): React.ReactElement | null => {
   const vertical = orientation === 'vertical';
-  const loadRequestedAt = useRef<number | null>(null);
+  const loadRequest = useRef<{ total: number; loading: boolean; endedAt: number | null } | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -182,6 +182,10 @@ export const Carousel = <T = CarouselItem,>({
     { threshold: 40 },
   );
 
+  // Read through a ref: a repaint's new payload object must not restart the interval.
+  const emitSlideChangeRef = useRef(emitSlideChange);
+  emitSlideChangeRef.current = emitSlideChange;
+
   // Auto-play
   useEffect(() => {
     if (!autoPlay || totalSlides <= 1) return;
@@ -192,7 +196,7 @@ export const Carousel = <T = CarouselItem,>({
         // Scroll and emit outside the state updater via setTimeout to avoid stale closure
         setTimeout(() => {
           scrollToSlide(next);
-          emitSlideChange(next);
+          emitSlideChangeRef.current(next);
         }, 0);
         return next;
       });
@@ -204,7 +208,7 @@ export const Carousel = <T = CarouselItem,>({
         autoPlayRef.current = null;
       }
     };
-  }, [autoPlay, autoPlayInterval, loop, totalSlides, scrollToSlide, emitSlideChange]);
+  }, [autoPlay, autoPlayInterval, loop, totalSlides, scrollToSlide]);
 
   // Sync activeIndex when the scroll container is scrolled manually (e.g. native snap)
   const handleScroll = useCallback(() => {
@@ -223,10 +227,16 @@ export const Carousel = <T = CarouselItem,>({
   }, [totalSlides, vertical, emitSlideChange]);
 
   useEffect(() => {
+    const asked = loadRequest.current?.total === totalSlides ? loadRequest.current : null;
+    if (asked) {
+      if (isLoadingMore) asked.loading = true;
+      else if (asked.loading && asked.endedAt === null) asked.endedAt = activeIndex;
+    }
     if (!loadMoreEvent || !hasMore || isLoadingMore || totalSlides === 0) return;
     if (activeIndex < totalSlides - 1 - loadMoreAhead) return;
-    if (loadRequestedAt.current === totalSlides) return;
-    loadRequestedAt.current = totalSlides;
+    // A load that ended without new slides is asked again only once the viewer moves.
+    if (asked && (asked.endedAt === null || asked.endedAt === activeIndex)) return;
+    loadRequest.current = { total: totalSlides, loading: false, endedAt: null };
     eventBus.emit(`UI:${loadMoreEvent}`, { index: activeIndex });
   }, [activeIndex, totalSlides, loadMoreEvent, hasMore, isLoadingMore, loadMoreAhead, eventBus]);
 

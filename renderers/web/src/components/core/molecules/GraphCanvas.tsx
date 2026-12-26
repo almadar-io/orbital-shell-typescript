@@ -389,12 +389,14 @@ const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
     const measured = logicalW > 0;
     // Ambient pulse for proposed (uncommitted) nodes — a rAF phase, advanced only while any is visible.
     const hasProposed = useMemo(() => propNodes.some(n => n.mark?.kind === 'proposed'), [propNodes]);
-    const [pulseTick, setPulseTick] = useState(0);
+    const pulseTickRef = useRef(0);
+    const drawRef = useRef<() => void>(() => {});
     const motionOn = canvasTheme?.motion.enabled !== false;
     useEffect(() => {
         if (!hasProposed || !motionOn) return;
         let raf = 0;
-        const loop = () => { setPulseTick(t => (t + 1) % 1_000_000); raf = requestAnimationFrame(loop); };
+        // The pulse repaints the canvas only; it never re-renders the component.
+        const loop = () => { pulseTickRef.current = (pulseTickRef.current + 1) % 1_000_000; drawRef.current(); raf = requestAnimationFrame(loop); };
         raf = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(raf);
     }, [hasProposed, motionOn]);
@@ -696,7 +698,7 @@ const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
     }, [nodesKey, edgesKey, propSimilarity, layout, repulsion, linkDistance, nodeSpacing, showLabels, canvasMounted, measured]);
 
     // Render
-    useEffect(() => {
+    const draw = () => {
         const canvas = canvasRef.current;
         if (!canvas) return;
 
@@ -835,7 +837,7 @@ const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
                 ctx.fill();
             } else if (mark?.kind === 'proposed') {
                 // Ambient pulse ring — phase advances only while a proposed node is on screen.
-                const phase = (pulseTick % 60) / 60;
+                const phase = (pulseTickRef.current % 60) / 60;
                 const baseAlpha = hoveredNode && !neighbors.has(node.id) ? 0.2 : 0.55;
                 ctx.globalAlpha = baseAlpha * (0.4 + 0.4 * (1 - Math.abs(phase * 2 - 1)));
                 ctx.beginPath();
@@ -881,6 +883,10 @@ const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
         }
 
         ctx.restore();
+    };
+    useEffect(() => {
+        drawRef.current = draw;
+        draw();
     });
 
     const handleZoomIn = useCallback(() => { userMovedRef.current = true; setZoom((z) => Math.min(z * 1.2, 3)); }, []);

@@ -285,6 +285,7 @@ export const HostAskCompletionSchema = z.object({
   success: z.string().optional(),
   failure: z.string().optional(),
   onMessage: z.string().optional(),
+  osAnswer: z.boolean().optional(),
 }).strict();
 
 export const ClientHostAskTupleSchema = z.union([

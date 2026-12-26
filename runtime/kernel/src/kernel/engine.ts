@@ -73,6 +73,7 @@ type Running = { progress: Exclude<ServerProgressWire, { status: 'queued' }>; st
 
 /** Work the kernel queued behind the lane: settled when the kernel runs it (`next`). */
 interface Turn {
+  readonly what: string;
   readonly streams: boolean;
   readonly ran: (running: Running) => void;
   readonly failed: (error: Error) => void;
@@ -108,6 +109,8 @@ export function inputAdmissionQuery(orbital: string, request: ExternalInputReque
     kind: 'admitInput', orbital, trait: request.targetTrait, event: request.event,
     ...(request.payload !== undefined ? { payload: request.payload } : {}),
     ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
+    ...(request.askedUnder !== undefined ? { askedUnder: request.askedUnder } : {}),
+    ...(request.clientId !== undefined ? { clientId: request.clientId } : {}),
   };
 }
 
@@ -165,6 +168,9 @@ export class KernelEngine {
   /** Which handle a wake was registered on: a wake of a freed one is dropped. */
   private generation = 0;
   private stateful = false;
+  private disposed = false;
+  /** Rejects each wait on a host answer for the current handle. */
+  private readonly unsettled = new Set<() => void>();
 
   constructor(
     private readonly kernel: KernelModule,
@@ -290,6 +296,8 @@ export class KernelEngine {
   /** A fresh kernel on the same program: every trait back at its initial state. */
   reset(): void {
     const contextual = this.preserveProgramContext ? this.forked() : undefined;
+    this.generation++;
+    this.settleWaiting();
     this.handle.free();
     ({ handle: this.handle, gpu: this.gpu } = contextual ?? this.openServer());
     this.declare();
@@ -362,9 +370,9 @@ export class KernelEngine {
     return InboundHeldSchema.parse(JSON.parse(this.handle.inboundHold(JSON.stringify({ route, emitted, ...(error !== undefined ? { error } : {}) }), nowMs)));
   }
 
-  /** The events a wake evaluated, added to every open inbound delivery: the deliveries the kernel closed, each with its answer. */
-  inboundSettle(emitted: readonly { event: string; payload?: EventPayload }[], nowMs: number): { id: number; answer: InboundAnswer }[] {
-    return InboundSettledSchema.array().parse(JSON.parse(this.handle.inboundSettle(JSON.stringify({ emitted }), nowMs)));
+  /** The events a wake evaluated, added to every open inbound delivery: the deliveries the kernel closed, each with its answer. `failure` is why one of the wake's requests failed. */
+  inboundSettle(emitted: readonly { event: string; payload?: EventPayload }[], nowMs: number, failure?: string): { id: number; answer: InboundAnswer }[] {
+    return InboundSettledSchema.array().parse(JSON.parse(this.handle.inboundSettle(JSON.stringify({ emitted, ...(failure !== undefined ? { failure } : {}) }), nowMs)));
   }
 
   /** How long after monotonic `nowMs` the host wakes the clock next; `undefined` while nothing is ever due. */
@@ -473,8 +481,34 @@ export class KernelEngine {
 
   dispose(): void {
     this.generation++;
-    awaitingTickets.delete(this);
+    this.disposed = true;
+    this.settleWaiting();
     this.handle.free();
+  }
+
+  private dropped(what: string): Error {
+    return new Error(`KernelEngine ${this.disposed ? 'disposed' : 'reset'}: ${what} was still waiting`);
+  }
+
+  /** The handle is going away: nothing waiting on it will be answered by the kernel. */
+  private settleWaiting(): void {
+    const turns = [...this.turns.values()];
+    this.turns.clear();
+    awaitingTickets.delete(this);
+    for (const turn of turns) turn.failed(this.dropped(turn.what));
+    for (const drop of this.unsettled) drop();
+    this.unsettled.clear();
+  }
+
+  private untilDropped<T>(what: string, work: Promise<T>): Promise<T> {
+    return new Promise<T>((done, failed) => {
+      const drop = () => failed(this.dropped(what));
+      this.unsettled.add(drop);
+      work.then(
+        (value) => { this.unsettled.delete(drop); done(value); },
+        (error: Error) => { this.unsettled.delete(drop); failed(error); },
+      );
+    });
   }
 
   private readonly answers = contractAnswers((schema, query) => this.contract(schema, query));
@@ -631,17 +665,20 @@ export class KernelEngine {
 
   private async settleResolve(first: ResolveProgressWire, scope: KernelAnswerScope): Promise<RowQueryPage> {
     const handle = this.handle;
+    const generation = this.generation;
     let progress = first;
     while (progress.status === 'await') {
       const { flight, requests } = progress;
+      const what = `row resolve ${flight}`;
       let replies: IoReplyWire[];
       try {
-        if (requests.length === 0) await new Promise<void>((ready) => { if (!handle.resolveReady(flight, ready)) ready(); });
-        replies = await Promise.all(
+        if (requests.length === 0) await this.untilDropped(what, new Promise<void>((ready) => { if (!handle.resolveReady(flight, ready)) ready(); }));
+        replies = await this.untilDropped(what, Promise.all(
           requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, scope) })),
-        );
+        ));
+        if (generation !== this.generation) throw this.dropped(what);
       } catch (error) {
-        handle.abandon(flight);
+        if (generation === this.generation) handle.abandon(flight);
         throw error;
       }
       progress = decodeResolveProgress(handle.resumeResolve(flight, JSON.stringify(replies)));
@@ -657,20 +694,25 @@ export class KernelEngine {
   async evaluate(orbital: string, request: EventRequest, scope: KernelAnswerScope, caller: KernelRequestCaller = { input: false, wire: false }): Promise<EventResponse> {
     const handle = this.handle;
     const streams = scope.onStream !== undefined;
-    let running = await this.ran(handle.startAs(orbital, JSON.stringify(request), JSON.stringify(caller)), streams);
+    const generation = this.generation;
+    const what = `dispatch ${orbital} ${request.event}`;
+    let running = await this.ran(handle.startAs(orbital, JSON.stringify(request), JSON.stringify(caller)), streams, what);
     try {
       while (running.progress.status === 'await') {
         const { flight, requests } = running.progress;
+        // Replaced between the kernel's answer and this turn of the loop: nothing is asked of the host.
+        if (generation !== this.generation) throw this.dropped(what);
         let replies: IoReplyWire[];
         try {
-          replies = await Promise.all(
+          replies = await this.untilDropped(what, Promise.all(
             requests.map(async (pending) => ({ id: pending.id, answer: await answerRequest(this.ports, pending.request, { ...scope, flight }) })),
-          );
+          ));
+          if (generation !== this.generation) throw this.dropped(what);
         } catch (error) {
-          handle.abandon(flight);
+          if (generation === this.generation) handle.abandon(flight);
           throw error;
         }
-        running = await this.ran(handle.resume(flight, JSON.stringify(replies)), streams);
+        running = await this.ran(handle.resume(flight, JSON.stringify(replies)), streams, what);
       }
     } finally {
       this.takeReady();
@@ -684,11 +726,11 @@ export class KernelEngine {
   }
 
   /** The kernel's answer to a start or resume, once it has run: at once, or when its process's mailbox ran it. */
-  private ran(json: string, streams: boolean): Running | Promise<Running> {
+  private ran(json: string, streams: boolean, what: string): Running | Promise<Running> {
     const progress = decodeProgress(json);
     if (progress.status !== 'queued') return this.running(progress, streams);
     return new Promise<Running>((ran, failed) => {
-      this.turns.set(progress.ticket, { streams, ran, failed });
+      this.turns.set(progress.ticket, { what, streams, ran, failed });
       awaitingTickets.add(this);
       // A flight the kernel started may be what holds the process: its asks are answered now, not after this call.
       this.takeReady();
@@ -705,6 +747,7 @@ export class KernelEngine {
    */
   private takeReady(): void {
     for (;;) {
+      if (this.disposed) return;
       const next = this.nextReady();
       if (next === null) return;
       const turn = this.turns.get(next.ticket);
@@ -751,12 +794,19 @@ export class KernelEngine {
   /** Answer the asks of a flight no call of this host started; the kernel queues any further ones on `next` again. */
   private async answerUnstarted(flight: number, requests: PendingRequestWire[]): Promise<void> {
     const handle = this.handle;
+    const generation = this.generation;
+    const what = `kernel-started flight ${flight}`;
     try {
-      const replies: IoReplyWire[] = await Promise.all(
+      const replies: IoReplyWire[] = await this.untilDropped(what, Promise.all(
         requests.map(async (pending) => ({ id: pending.id, answer: await this.answerUnstartedAsk(pending.request, flight) })),
-      );
+      ));
+      if (generation !== this.generation) throw this.dropped(what);
       decodeProgress(handle.resume(flight, JSON.stringify(replies)));
     } catch (error) {
+      if (generation !== this.generation) {
+        log.error('a kernel-started flight was dropped', { flight, error: error instanceof Error ? error.message : String(error) });
+        return;
+      }
       handle.abandon(flight);
       log.error('a kernel-started flight could not be answered', { flight, error: error instanceof Error ? error.message : String(error) });
     }

@@ -147,8 +147,7 @@ describe('a view of a program its host runs entirely', () => {
       },
     });
     const [viewEnd, hostEnd] = pair();
-    const served = serveChannel(hostEnd, host, { schemaName: program.name });
-    host.onInputDispatched((orbital, request, response) => served.pushDispatch(orbital, request, response));
+    serveChannel(hostEnd, host, { schemaName: program.name });
 
     render(<OrbPreview schema={program} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true })} initialPagePath="/" />);
     await waitFor(() => expect(screen.getByText('Watching')).toBeTruthy());
@@ -175,11 +174,10 @@ describe('a view of a program its host runs entirely', () => {
   it('leaves a client trait\'s ticks to the view: the split host fires none', async () => {
     const host = await openBrowserHost({ kernel: await loadTestKernel(), halves: 'split', databaseName: 'almadar:host-runs-ticks', schema: ticking, callService: async () => ({}) });
     const [viewEnd, hostEnd] = pair();
-    const served = serveChannel(hostEnd, host, { schemaName: ticking.name });
+    serveChannel(hostEnd, host, { schemaName: ticking.name });
     let hostPulses = 0;
-    host.onInputDispatched((orbital, request, response) => {
+    host.onInputDispatched((_orbital, request) => {
       if (request.runTick?.tick === 'pulse') hostPulses++;
-      served.pushDispatch(orbital, request, response);
     });
     let viewPulses = 0;
     render(<OrbPreview schema={ticking} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true })} onTransition={(trace) => { if (trace.event === 'PULSE') viewPulses++; }} initialPagePath="/" />);
@@ -220,11 +218,10 @@ orbital Pulse {
 `);
     const host = await openBrowserHost({ kernel: await loadTestKernel(), halves: 'split', databaseName: 'almadar:host-runs-failing-tick', schema: failing, callService: async () => ({}) });
     const [viewEnd, hostEnd] = pair();
-    const served = serveChannel(hostEnd, host, { schemaName: failing.name });
+    serveChannel(hostEnd, host, { schemaName: failing.name });
     const heard: boolean[] = [];
-    host.onInputDispatched((orbital, request, response) => {
+    host.onInputDispatched((_orbital, request, response) => {
       if (request.runTick?.tick === 'pulse') heard.push(response.transitioned);
-      served.pushDispatch(orbital, request, response);
     });
     render(<OrbPreview schema={failing} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd, hostsBrowserStore: true })} initialPagePath="/" />);
     await waitFor(() => expect(heard).toContain(false));

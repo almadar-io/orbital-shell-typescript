@@ -41,6 +41,8 @@ export interface KernelCanvas3D {
   render(): void;
   /** Advances the canvas clock to `nowMs` (`performance.now()`) with the page clock `epochMs` (`performance.timeOrigin + now`), eases a following camera and the orbit damping; true when the frame changed. */
   frame(nowMs: number, epochMs: number): boolean;
+  /** 0 while the page must call `frame` again with nothing written (an asset on its way); asked after drawing. */
+  again(): number | undefined;
   /** False on the WebGL2 fallback, where GPU drawables are refused. */
   webgpu(): boolean;
   pointerDown(id: number, x: number, y: number, button: number, touch: boolean): void;
@@ -71,8 +73,10 @@ export interface KernelSceneCanvas {
   releaseHeld(idsJson: string): void;
   resize(cssWidth: number, cssHeight: number, pixelRatio: number): void;
   setMotion(enabled: boolean): void;
-  /** Advances the scene clock to `nowMs` (`performance.now()`) with the page clock `epochMs` (`performance.timeOrigin + now`); true while the page should keep drawing. */
+  /** Advances the scene clock to `nowMs` (`performance.now()`) with the page clock `epochMs` (`performance.timeOrigin + now`); true when a frame is due. */
   frame(nowMs: number, epochMs: number): boolean;
+  /** When the page must call `frame` again with nothing written: 0 the next animation frame, more after that many ms, `undefined` not until a write; asked after drawing. */
+  again(): number | undefined;
   render(): void;
   /** Material pipelines built so far: each is a shader compile on the GPU. */
   materialsMade(): number;

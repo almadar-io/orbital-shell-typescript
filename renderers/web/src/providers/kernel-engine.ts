@@ -40,12 +40,23 @@ export interface KernelEngineHost {
   sceneCanvas?: KernelSceneCanvasFactory;
 }
 
+/** A wasm32 trap leaves its module instance unusable for good, whichever view or engine reaches it next. */
+const trappedModules = new WeakMap<KernelModule, Error>();
+
+export function kernelModuleTrapped(module: KernelModule, error: Error): void {
+  trappedModules.set(module, error);
+}
+
 /** The engine whose circuits run on the module `loadModule` resolves; `isolated()` is the same engine on a new instance of it. */
 export function kernelEngine(loadModule: () => Promise<KernelModule>, host: KernelEngineHost = {}, isolatedModule = false): KernelEngineValue {
   const { clock, os, gpu, canvas3d, sceneCanvas } = host;
   let loaded: KernelModule | undefined;
   let gpuHost: KernelGpuHost | undefined;
-  const ready = (): Promise<KernelModule> => loadModule().then((module) => (loaded = module));
+  const ready = (): Promise<KernelModule> => loadModule().then((module) => {
+    const trap = trappedModules.get(module);
+    if (trap !== undefined) throw trap;
+    return (loaded = module);
+  });
   const loadedModule = (): KernelModule => {
     if (loaded === undefined) throw new Error("the GPU answerer is made once the kernel module has loaded");
     return loaded;

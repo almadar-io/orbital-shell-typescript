@@ -93,16 +93,6 @@ export { claimDelivery } from '../lib/bus-claim';
 // that need mutation helpers (e.g., `apps/builder/client`) ship their own
 // copies keyed by their own cache layer.
 
-// Query singleton hook for filter/search state management
-export {
-  useQuerySingleton,
-  parseQueryBinding,
-  type QueryState,
-  type QuerySingletonEntity,
-  type QuerySingletonResult,
-  type QuerySingletonState,
-} from './useQuerySingleton';
-
 // Entity store hooks (for game/runtime entities)
 
 // i18n — translation hook + provider

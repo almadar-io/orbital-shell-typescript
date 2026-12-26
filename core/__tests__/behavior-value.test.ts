@@ -17,6 +17,7 @@ import {
   BehaviorDescriptionSchema,
   TraitDescriptionSchema,
   DescribeTargetSchema,
+  DescribeAskSchema,
   KnobFieldSchema,
   type OrbitalValue,
 } from '../src/types/behavior-value';
@@ -341,6 +342,18 @@ describe('behavior description (orb behaviors describe on a behavior or orbital)
     expect(DescribeTargetSchema.parse(kanban)).toEqual(kanban);
     expect(DescribeTargetSchema.parse({ behavior: 'std/std-kanban', orbital: 'KanbanOrbital' })).toEqual({ behavior: 'std/std-kanban', orbital: 'KanbanOrbital' });
     expect(DescribeTargetSchema.parse({ behavior: 'almadar-behaviors/std-store-solution' })).toEqual({ behavior: 'almadar-behaviors/std-store-solution' });
+  });
+
+  it('the kernel ask of a file target carries the judged path', () => {
+    for (const member of [{}, { trait: 'Greet' }, { orbital: 'Hello' }]) {
+      const ask = { behavior: './orbitals/app', ...member, judgedPath: '/srv/orbitals/app.orb' };
+      expect(DescribeAskSchema.parse(ask)).toEqual(ask);
+    }
+  });
+
+  it('control: a value is not an ask, and an ask takes no other key', () => {
+    expect(DescribeTargetSchema.safeParse({ behavior: './orbitals/app', judgedPath: '/srv/orbitals/app.orb' }).success).toBe(false);
+    expect(DescribeAskSchema.safeParse({ behavior: './orbitals/app', bogus: 1 }).success).toBe(false);
   });
 
   it('control: an unknown key or a missing behavior is refused', () => {

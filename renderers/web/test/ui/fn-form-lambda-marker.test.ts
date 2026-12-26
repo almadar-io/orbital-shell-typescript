@@ -68,7 +68,7 @@ describe('convertFnFormLambdasInProps × i18n inside a lambda', () => {
     const props = childProps({ renderItem: ['fn', 'item', { type: 'box', children: [['if', ['==', '@item.key', 'todo'], branch, null]] }] });
     const child = (props.children as RenderBindingMarker[])[0];
     expect(child[RENDER_BINDING_MARKER]).toBe(true);
-    expect(child.expression).toEqual(['if', true, branch, null]);
+    expect(child.expression).toEqual(['if', ['==', 'todo', 'todo'], branch, null]);
   });
 
   it('control: a conditional whose branches carry no i18n is still evaluated in place', () => {

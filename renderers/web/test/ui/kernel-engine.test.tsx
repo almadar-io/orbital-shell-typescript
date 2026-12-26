@@ -2,9 +2,10 @@
 // The kernel engine (`@almadar/kernel`, the Rust client-role kernel as WebAssembly), the one client engine: a
 // `KernelEngineProvider` supplies its loader, and a circuit with none above it refuses to run.
 import React from 'react';
-import { beforeAll, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { OrbitalSchema } from '@almadar/core';
+import type { Effect, OrbitalSchema } from '@almadar/core';
 import { registeredInProcess, replyOf, type EventTransport, type EventTransportRegisterResult, type LegReply } from '../../src';
 import type { EventRequest, EventResponse } from '@almadar/core';
 import { useCircuitKernel } from '../../src/hooks/circuit/useCircuitKernel';
@@ -300,6 +301,24 @@ describeKernel('useCircuitKernel on the kernel engine', () => {
     await circuitReady(result);
     await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }); });
     expect(hops).toEqual([{ traitName: 'Driver', from: 'idle', to: 'busy', event: 'BUMP' }]);
+  });
+
+  it('a hop of a mount is not told to the observer as a dispatch', async () => {
+    const opened: string[] = [];
+    const observer = { onTransition: (trace: { openedBy: string }) => { opened.push(trace.openedBy); } };
+    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', []), observer, engine: KERNEL_ENGINE }));
+    await circuitReady(result);
+    await act(async () => { await result.current.kernel.dispatchMount([{ trait: 'Driver', event: 'INIT' }], undefined, {}); });
+    expect(opened).toEqual(['mount']);
+  });
+
+  it('control: a hop of a dispatch is told as a dispatch', async () => {
+    const opened: string[] = [];
+    const observer = { onTransition: (trace: { openedBy: string }) => { opened.push(trace.openedBy); } };
+    const { result } = renderHook(() => useCircuitKernel({ stamp: TEST_STAMP, orbitals: orbitals('runtime', []), observer, engine: KERNEL_ENGINE }));
+    await circuitReady(result);
+    await act(async () => { await result.current.kernel.dispatch({ event: 'BUMP', targetTrait: 'Driver' }); });
+    expect(opened).toEqual(['dispatch']);
   });
 
   it('control: a rejected dispatch leaves the observer silent', async () => {
@@ -627,5 +646,103 @@ describeKernel('kernel engine parity', () => {
       await act(async () => { await result.current.kernel.dispatch({ event: 'UP', targetTrait: 'Play' }); });
       expect(result.current.store.frames.get('Mechanic')?.dir).toBe('up');
     });
+  });
+});
+
+describeKernel('a kv ask is answered from its own kernel\'s store', () => {
+  beforeAll(warmKernel);
+  beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function stubSlots(): UISlotManager {
+    return {
+      slots: {}, render: vi.fn(() => 'id'), clear: vi.fn(), clearBySource: vi.fn(), clearById: vi.fn(), clearAll: vi.fn(),
+      subscribe: vi.fn(() => () => undefined), hasContent: vi.fn(() => false), getContent: vi.fn(() => null),
+      getTraitContent: vi.fn(() => null), subscribeTrait: vi.fn(() => () => undefined), setDeclaredTraitOrder: vi.fn(), notePaint: vi.fn(), traitPaints: vi.fn(() => 0), subscribeTraitPaints: vi.fn(() => () => undefined), updateTraitContent: vi.fn(() => 'id'),
+    };
+  }
+
+  /** One client trait: SAVE keeps the orbital's own word under `themes/theme`, RECALL reads it, and the state names what was read. */
+  const keeper = (orbital: string, word: string): OrbitalSchema['orbitals'] => {
+    const put: Effect = ['kv/put', 'themes', 'theme', word, { emit: { success: 'KEPT', failure: 'REFUSED' } }];
+    const get: Effect = ['kv/get', 'themes', 'theme', { key: 'theme', emit: { success: 'READ', failure: 'REFUSED' } }];
+    const reads = (from: string) => [
+      { from, to: 'empty', event: 'READ', guard: ['=', '@payload.value.found', false], effects: [] },
+      { from, to: 'alpha', event: 'READ', guard: ['=', '@payload.value.value', 'alpha'], effects: [] },
+      { from, to: 'beta', event: 'READ', guard: ['=', '@payload.value.value', 'beta'], effects: [] },
+    ];
+    return [{
+      name: orbital,
+      osGrants: { kv: { themes: ['read', 'write'] } },
+      pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Keeper' }] }],
+      entity: { name: 'Board', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+      traits: [{
+        name: 'Keeper',
+        dispatch: 'client',
+        linkedEntity: 'Board',
+        stateMachine: {
+          states: [{ name: 'idle', isInitial: true }, { name: 'kept' }, { name: 'empty' }, { name: 'alpha' }, { name: 'beta' }, { name: 'refused' }],
+          events: [],
+          transitions: [
+            { from: 'idle', to: 'idle', event: 'INIT', effects: [] },
+            { from: 'idle', to: 'idle', event: 'SAVE', effects: [put] },
+            { from: 'idle', to: 'kept', event: 'KEPT', effects: [] },
+            { from: 'idle', to: 'idle', event: 'RECALL', effects: [get] },
+            { from: 'kept', to: 'kept', event: 'RECALL', effects: [get] },
+            { from: 'idle', to: 'refused', event: 'REFUSED', effects: [] },
+            { from: 'kept', to: 'refused', event: 'REFUSED', effects: [] },
+            ...reads('idle'),
+            ...reads('kept'),
+          ],
+        },
+      }],
+    }];
+  };
+
+  const open = async (app: string, orbital: string, word: string) => {
+    const orbs = keeper(orbital, word);
+    const slots = stubSlots();
+    const options = { stamp: TEST_STAMP, orbitals: orbs, programName: app };
+    let bus!: ReturnType<typeof useEventBus>;
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <KernelEngineProvider loader={() => KERNEL_ENGINE.loadModule!()}>{children}</KernelEngineProvider>
+    );
+    const { result } = renderHook(() => {
+      bus = useEventBus();
+      return usePortedTraitStateMachine(slots, options, { path: '/' });
+    }, { wrapper });
+    await mountsSettled(result, 1);
+    return {
+      send: async (event: 'SAVE' | 'RECALL') => { await act(async () => { bus.emit(`UI:${orbital}.Keeper.${event}`, {}); }); },
+      reaches: (state: string) => waitFor(() => expect(result.current.getTraitState('Keeper')?.currentState).toBe(state)),
+    };
+  };
+
+  it('an app reads back its own value after a second app is opened, which does not see it', async () => {
+    const a = await open('alpha-app', 'Alpha', 'alpha');
+    await a.send('SAVE');
+    await a.reaches('kept');
+    const b = await open('beta-app', 'Beta', 'beta');
+    await a.send('RECALL');
+    await a.reaches('alpha');
+    await b.send('RECALL');
+    await b.reaches('empty');
+  });
+
+  it('a write made while a second app is open stays out of that app\'s store', async () => {
+    const a = await open('alpha-app', 'Alpha', 'alpha');
+    const b = await open('beta-app', 'Beta', 'beta');
+    await a.send('SAVE');
+    await a.reaches('kept');
+    await b.send('RECALL');
+    await b.reaches('empty');
+  });
+
+  it('control: one app reads back what it wrote', async () => {
+    const a = await open('alpha-app', 'Alpha', 'alpha');
+    await a.send('SAVE');
+    await a.reaches('kept');
+    await a.send('RECALL');
+    await a.reaches('alpha');
   });
 });

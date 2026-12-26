@@ -31,9 +31,9 @@ import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
 import { decodeHeldCompletion } from '@almadar/shell-runtime/kernel/decode';
 import { blobs } from '@almadar/shell-runtime/kernel/blobs';
 import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
-import { createKvWebPort } from '@almadar/shell-browser/kv';
+import { createKvWebPort, type KvHostPort } from '@almadar/shell-browser/kv';
 import { keepIdentity, keepLocale, readKept, viewerReader, type SessionViewer } from './identity-cache';
-import { kvHostAction, registerHostKv, type TraceStreamOptions } from './host-actions';
+import { closeHostStreams, hostStreams, kvHostAction, type HostAsker, type HostStreams, type TraceStreamOptions } from './host-actions';
 import { PortDriver, trapGuarded, type InputOut, type InputSink, type PortHost } from './kernel-port';
 
 const log = createLogger('almadar:ui:kernel-client');
@@ -98,6 +98,8 @@ export interface KernelClient extends ClientKernel {
   pageCircuit(page?: string, route?: string): Promise<PageCircuit>;
   /** The kernel's current state of a trait; `undefined` until the WebAssembly is loaded. */
   traitState(traitName: string): string | undefined;
+  /** What this kernel's host asks reach that is its own: its program's browser kv store (none without a `kvStore`) and the streams it opened. */
+  hostAsker(): HostAsker;
   /** The theme key the server bound to this session with `theme/set`; `undefined` when none is, or until the WebAssembly is loaded. */
   sessionTheme(): string | undefined;
   /** The locale bound to this session with `locale/set`; `undefined` when none is, or until the WebAssembly is loaded. */
@@ -252,7 +254,7 @@ export interface KernelClientOptions {
   readLazy?: (file: string) => Promise<LazyAnswer>;
   /** Keeps the kernel's trails where the next start reads them; absent, they last as long as the kernel. */
   keepTrails?: (trails: Record<string, TrailEntry[]>) => void;
-  /** The kernel trapped (a panic aborted it): the owner discards this instance and builds a fresh one. */
+  /** The kernel trapped (a panic aborted it): the owner fails the page and uses its module no more. */
   onTrap?: (error: Error) => void;
 }
 
@@ -334,7 +336,7 @@ interface KernelShared {
   store: CircuitStore;
   /** Move to a successor client's store, seeded with what the kernel holds now, so a trait that stays mounted keeps its state and rows. */
   adopt(store: CircuitStore): void;
-  paint(response: EventResponse): void;
+  paint(response: EventResponse, openedBy: ClientIn['kind']): void;
   /** What the kernel was last told the views hold. */
   sent: { frames: boolean; feed: boolean };
   /** A stop is checked once the commit that may hand the views to a successor client is over. */
@@ -346,6 +348,46 @@ interface KernelShared {
 const sharedByKernel = new WeakMap<KernelInstance, KernelShared>();
 /** The shared state of each kernel promise a client was made over: a successor client over the same kernel joins it at once. */
 const sharedByInstance = new WeakMap<Promise<KernelInstance>, KernelShared>();
+
+/** A kernel's browser kv ports, shared by every client over it, so one database has one lane. */
+interface KvPorts {
+  app: string;
+  page: KvHostPort;
+  session: KvHostPort;
+}
+const kvByInstance = new WeakMap<Promise<KernelInstance>, KvPorts>();
+const streamsByInstance = new WeakMap<Promise<KernelInstance>, HostStreams>();
+
+function kvPortsOf(instance: Promise<KernelInstance>, app: string): KvPorts {
+  const known = kvByInstance.get(instance);
+  if (known !== undefined && known.app === app) return known;
+  const ports: KvPorts = {
+    app,
+    page: createKvWebPort({ app, locale: 'device' }),
+    // The kept locale chooses the language, so it lives in the app's store that no locale owns.
+    session: createKvWebPort({ app, locale: 'session' }),
+  };
+  kvByInstance.set(instance, ports);
+  return ports;
+}
+
+function streamsOf(instance: Promise<KernelInstance>): HostStreams {
+  let streams = streamsByInstance.get(instance);
+  if (streams === undefined) {
+    streams = hostStreams();
+    streamsByInstance.set(instance, streams);
+  }
+  return streams;
+}
+
+/** Instances whose kernel trapped: nothing calls into them again. */
+const trappedInstances = new WeakSet<Promise<KernelInstance>>();
+
+/** Ends the streams `instance`'s host asks opened: its owner discarded it. */
+export function closeInstanceStreams(instance: Promise<KernelInstance>): void {
+  const streams = streamsByInstance.get(instance);
+  if (streams !== undefined) closeHostStreams(streams);
+}
 
 export function createKernelClient(opts: KernelClientOptions): KernelClient {
   const { transport } = opts;
@@ -386,11 +428,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     }
   };
 
-  const kvPorts = opts.kvStore === undefined ? undefined : {
-    page: createKvWebPort({ app: opts.kvStore.app, locale: 'device' }),
-    // The kept locale chooses the language, so it lives in the app's store that no locale owns.
-    session: createKvWebPort({ app: opts.kvStore.app, locale: 'session' }),
-  };
+  const kvPorts = opts.kvStore === undefined ? undefined : kvPortsOf(opts.instance, opts.kvStore.app);
+  const streams = streamsOf(opts.instance);
+  const { onTrap } = opts;
 
   const host = (): PortHost => ({
     now: () => clock.now(),
@@ -453,8 +493,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         store.applyFrames(framesSince(0));
         store.notify();
       },
-      paint: (response) => {
-        traceResponse(opts.observer, response);
+      paint: (response, openedBy) => {
+        traceResponse(opts.observer, response, openedBy);
         paintResponse(shared.store, framesSince, response);
         shared.store.notify();
       },
@@ -474,7 +514,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           report(holding());
         });
       },
-      driver: new PortDriver(opts.onTrap === undefined ? k : trapGuarded(k, opts.onTrap), host(), (text) => readAnswer(k, text, listOf(decodeClientOut)), {
+      driver: new PortDriver(onTrap === undefined ? k : trapGuarded(k, (error) => { trappedInstances.add(opts.instance); closeHostStreams(streams); onTrap(error); }), host(), (text) => readAnswer(k, text, listOf(decodeClientOut)), {
         unclaimed: (out) => {
           log.debug('port:unclaimed', { kind: out.kind, input: out.input, ...(out.kind === 'folded' ? { paints: paintsOf(out.response), states: statesOf(out.response) } : {}) });
           if (out.kind === 'folded' || out.kind === 'done') log.error('port-output-unclaimed', { kind: out.kind, input: out.input });
@@ -486,7 +526,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     };
     opts.store.states.readFrom((trait, entity) => k.getState(trait, entity));
     presence?.onChange(() => shared.driver.send({ kind: 'presence', away: presence.away() }));
-    shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly');
+    shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly', 'wake');
     shared.driver.feedSink = () => feedSink(shared);
     shared.driver.watchSink = outputs.watch;
     shared.driver.tracedSink = opts.onTraced;
@@ -521,14 +561,14 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   };
 
   /** The sink of unasked work a view paints as frames: a tick, a GPU completion. */
-  const frameSink = (shared: KernelShared, mode: DispatchMode): InputSink => (out) => {
+  const frameSink = (shared: KernelShared, mode: DispatchMode, openedBy: ClientIn['kind']): InputSink => (out) => {
     shared.recorders = shared.recorders.filter((recorder) => !recorder.attached());
     const behind = [...shared.recorders].reverse().find((recorder) => recorder.pending());
-    if (out.kind === 'failed' || behind === undefined) paintFrame(shared, mode, out);
-    else behind.defer(() => paintFrame(shared, mode, out));
+    if (out.kind === 'failed' || behind === undefined) paintFrame(shared, mode, openedBy, out);
+    else behind.defer(() => paintFrame(shared, mode, openedBy, out));
   };
 
-  const paintFrame = (shared: KernelShared, mode: DispatchMode, out: InputOut): void => {
+  const paintFrame = (shared: KernelShared, mode: DispatchMode, openedBy: ClientIn['kind'], out: InputOut): void => {
     const responses = out.kind === 'local' ? out.responses : out.kind === 'folded' ? [out.response] : out.kind === 'done' ? out.responses : [];
     if (out.kind === 'failed') {
       log.error('kernel-frame-failed', { ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), error: out.message });
@@ -536,7 +576,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     }
     if (responses.length === 0) return;
     for (const response of responses) log.debug('frame:paint', { kind: out.kind, paints: paintsOf(response), states: statesOf(response) });
-    for (const response of responses) shared.paint(response);
+    for (const response of responses) shared.paint(response, openedBy);
     const outcomes = responses.map((response): ClientKernelOutcome => ({ response, mode }));
     for (const onFrame of shared.framePainters) onFrame(outcomes);
   };
@@ -553,13 +593,13 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       }
       if (out.kind === 'folded') {
         log.debug('feed:folded', { paints: paintsOf(out.response), states: statesOf(out.response) });
-        shared.paint(out.response);
+        shared.paint(out.response, 'feedFrame');
         painted.push(out.response);
         return;
       }
       if (out.kind !== 'done') return;
       for (const response of out.responses) log.debug('feed:done', { paints: paintsOf(response), states: statesOf(response) });
-      for (const response of out.responses) shared.paint(response);
+      for (const response of out.responses) shared.paint(response, 'feedFrame');
       painted.push(...out.responses);
       reportRejections(out.rejections);
       if (painted.length === 0 && out.rejections.length === 0 && out.item === undefined) return;
@@ -577,8 +617,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     if (fresh || opts.observer !== undefined) k.setObservesTransitions(opts.observer !== undefined);
     if (!fresh) return { k, shared };
     if (kvPorts !== undefined) {
-      // The kernel asks only what the asking orbital's `kv` grant covers (EXEC-DIST-13), so the store answers every ask it is handed.
-      registerHostKv(kvHostAction(kvPorts.page));
       // An unreadable store is the kernel's to decide, so it goes in raw, never as nothing kept.
       // The kernel holds the page until the answer or its own deadline (G-CROSS-1302): nothing here waits on the store.
       const heard: InputSink = (out) => {
@@ -600,7 +638,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           event: completion.event,
           held: completion.heldPayload,
           ...(completion.entityId !== undefined ? { entityId: completion.entityId } : {}),
-        }, frameSink(shared, 'hybridClientOnly'));
+        }, frameSink(shared, 'hybridClientOnly', 'dispatchHeld'));
       };
       k.installGpu(gpu, weakRoute(gpuCompletion));
     }
@@ -661,7 +699,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         }
         if (out.kind === 'mounted') {
           mounted = out.seeds;
-          for (const seed of mounted) shared.paint(seed.response);
+          for (const seed of mounted) shared.paint(seed.response, 'mount');
           awaiting = out.awaiting;
           shared.store.awaiting.begin(awaiting);
           for (const seed of mounted) hooks?.onLocal?.(seed.trait, seed.response);
@@ -671,12 +709,12 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         } else if (out.kind === 'folded') {
           folds += 1;
           log.debug('mount:folded', { input: out.input, paints: paintsOf(out.response), states: statesOf(out.response) });
-          shared.paint(out.response);
+          shared.paint(out.response, 'mount');
           served.push(out.response);
           hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
         } else if (out.kind === 'done') {
           for (const response of out.responses) {
-            shared.paint(response);
+            shared.paint(response, 'mount');
             hooks?.onServer?.(response.clientEffectsByTrait ?? []);
           }
           served.push(...out.responses);
@@ -727,7 +765,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         }, (out) => {
           if (out.kind === 'local') {
             for (const response of out.responses) log.debug('dispatch:local', { trait: traitName, event: request.event, paints: paintsOf(response), states: statesOf(response) });
-            for (const response of out.responses) shared.paint(response);
+            for (const response of out.responses) shared.paint(response, 'dispatch');
             painted.push(...out.responses);
             awaiting = out.awaiting;
             shared.store.awaiting.begin(awaiting);
@@ -738,12 +776,12 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
             shared.store.awaiting.begin(out.awaiting);
           } else if (out.kind === 'folded') {
             log.debug('dispatch:folded', { input: out.input, trait: traitName, paints: paintsOf(out.response), states: statesOf(out.response) });
-            shared.paint(out.response);
+            shared.paint(out.response, 'dispatch');
             served.push(out.response);
             hooks?.onServer?.(out.response.clientEffectsByTrait ?? []);
           } else if (out.kind === 'done') {
             for (const response of out.responses) {
-              shared.paint(response);
+              shared.paint(response, 'dispatch');
               hooks?.onServer?.(response.clientEffectsByTrait ?? []);
             }
             served.push(...out.responses);
@@ -804,6 +842,8 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     prefetch: (path) => {
       void ready.then(({ shared }) => shared.driver.send({ kind: 'prefetch', path }, () => undefined)).catch((error: Error) => log.error('prefetch-failed', { path, error: error.message }));
     },
+    // The kernel asks only what the asking orbital's `kv` grant covers (EXEC-DIST-13), so the store answers every ask it is handed.
+    hostAsker: () => ({ kv: kvPorts === undefined ? undefined : kvHostAction(kvPorts.page), streams }),
     hostAsked: (op, succeeded) => {
       void ready.then(({ shared }) => shared.driver.send({ kind: 'hostAsked', op, succeeded }, () => undefined)).catch((error: Error) => log.error('host-asked-failed', { op, error: error.message }));
     },
@@ -859,7 +899,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     emit: async (emitted, onResponse) => {
       const { shared } = await ready;
       const hand = (response: EventResponse): void => {
-        shared.paint(response);
+        shared.paint(response, 'emit');
         onResponse(response);
       };
       await settle<void>(shared, {
@@ -914,6 +954,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       void ready.then(({ k }) => { k.setTraceOn(true); k.setTraceCost(costed()); k.setTraceSteps(stepped()); }).catch((error: Error) => log.error('trace-stream-failed', { error: error.message }));
       return () => {
         traceStreams.delete(stream);
+        if (trappedInstances.has(opts.instance)) return;
         loaded?.setTraceCost(costed());
         loaded?.setTraceSteps(stepped());
         if (traceStreams.size === 0) loaded?.setTraceOn(false);

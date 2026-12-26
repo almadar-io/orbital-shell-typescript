@@ -861,8 +861,13 @@ export const Form: React.FC<FormProps> = ({
     );
   }, [rules, formData, externalContext, relationsData, relationsLoading]);
 
+  // The fields the viewer changed, and the row (by id) the form was bound to when they did.
+  const typedRef = React.useRef(new Set<string>());
+  const boundRowRef = React.useRef(normalizedInitialData.id);
+
   // Sync form data when initialData changes (e.g., when data loads from
   // API) OR when entity-as-row changes (V2 edit path: @payload.row).
+  // A write to the bound row leaves what the viewer changed; another row replaces all of it.
   React.useEffect(() => {
     debug('forms', 'initialData-sync', {
       mode: formMode,
@@ -870,9 +875,23 @@ export const Form: React.FC<FormProps> = ({
       prevFormData: formData,
       willSet: Object.keys(normalizedInitialData).length > 0,
     });
-    if (Object.keys(normalizedInitialData).length > 0) {
-      setFormData(normalizedInitialData);
+    if (Object.keys(normalizedInitialData).length === 0) return;
+    const typed = typedRef.current;
+    if (boundRowRef.current !== normalizedInitialData.id) {
+      boundRowRef.current = normalizedInitialData.id;
+      typed.clear();
     }
+    setFormData((prev) => {
+      const next: EntityRow = { ...normalizedInitialData };
+      for (const name of typed) {
+        // The row holds what the viewer entered: the field follows the row again.
+        if (JSON.stringify(prev[name]) === JSON.stringify(next[name])) typed.delete(name);
+        else if (prev[name] === undefined) delete next[name];
+        else next[name] = prev[name];
+      }
+      // Nothing typed to keep: the row itself, so React skips an unchanged value.
+      return typed.size === 0 ? normalizedInitialData : next;
+    });
   }, [normalizedInitialData]);
 
   // A transition of the owning trait that painted this form again shows what it rendered, typed values dropped (EXEC-RENDER-4).
@@ -881,6 +900,7 @@ export const Form: React.FC<FormProps> = ({
   React.useEffect(() => {
     if (seenPaints.current === paints) return;
     seenPaints.current = paints;
+    typedRef.current.clear();
     setFormData(normalizedInitialData);
     setFieldErrors({});
     setInvalidFields([]);
@@ -910,6 +930,7 @@ export const Form: React.FC<FormProps> = ({
     const newFormData: EntityRow = { ...formData };
     if (value === undefined) delete newFormData[name];
     else newFormData[name] = value;
+    typedRef.current.add(name);
     debug('forms', 'field-change', { mode: formMode, name, value, prevFormData: formData, newFormData });
     setFormData(newFormData);
     if (fieldErrors[name] !== undefined) queueMicrotask(() => validateField(name));
@@ -928,7 +949,10 @@ export const Form: React.FC<FormProps> = ({
   };
 
   React.useEffect(() => {
-    for (const name of outcomes.cleared) handleChange(name, undefined);
+    for (const name of outcomes.cleared) {
+      handleChange(name, undefined);
+      typedRef.current.delete(name); // cleared by a rule, not by the viewer
+    }
   }, [outcomes]);
 
   const isFieldVisible = React.useCallback(

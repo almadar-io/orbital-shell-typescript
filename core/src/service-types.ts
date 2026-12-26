@@ -351,8 +351,8 @@ export interface PersistenceAdapter {
   listPage?(entityType: string, request: RowPageRequest<EntityRow>): Promise<RowPage<EntityRow>>;
   /** The page of rows matching `query.policy AND query.filter`, ordered and windowed; only queries within `queryCapabilities`. */
   queryPage?(entityType: string, query: RowQuery): Promise<RowQueryPage>;
-  /** What `queryPage` honours; absent = the host cannot push a query down. */
-  queryCapabilities?(entityType: string): QueryCapabilities;
+  /** What `queryPage` honours; absent or `undefined` = the host cannot push this entity's query down. */
+  queryCapabilities?(entityType: string): QueryCapabilities | undefined;
   /** The ids of the page `queryPage` would return, without the rows; only when `queryCapabilities.idsOnly`. */
   queryIds?(entityType: string, query: RowQuery): Promise<RowIdPage>;
   /** One conditional write; only ops within `writeCapabilities`. */

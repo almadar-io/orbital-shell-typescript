@@ -493,6 +493,19 @@ describe.skipIf(!hasOrb)('reflection + print + mount (real orb)', () => {
     expect(await runProgramEffect('behavior/dependencies', [program], { cwd: project(), orbBin: ORB })).toEqual({ ok: true, result: { orbitals: { Shop: [] }, behaviors: {} } });
   }, 30000);
 
+  it('a timer fires while behavior/dependencies runs orb', async () => {
+    const program = { name: 'App', orbitals: [{ name: 'Shop', entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] }, traits: [IDLE], pages: [] }] };
+    const opts = { cwd: project(), orbBin: ORB };
+    let fired = false;
+    const timer = setTimeout(() => { fired = true; }, 0);
+    try {
+      await runProgramEffect('behavior/dependencies', [program], opts);
+      expect(fired).toBe(true);
+    } finally {
+      clearTimeout(timer);
+    }
+  }, 30000);
+
   it('edge: an import that is not installed is listed with layer unknown and no imports', async () => {
     const program = { name: 'App', orbitals: [{ name: 'Shop', entity: { name: 'Item', fields: [{ name: 'id', type: 'string' }] }, uses: [{ as: 'Ghost', from: 'almadar-std/std-no-such-behavior' }], traits: [], pages: [] }] };
     const out = await runProgramEffect('behavior/dependencies', [program], { cwd: project(), orbBin: ORB });
@@ -878,6 +891,21 @@ describe('runProgramEffect — argument validation (no orb needed)', () => {
   it('a host failure (no orb) comes back as data', async () => {
     const out = await runProgramEffect('behavior/catalog', [{ paths: ['almadar-std/ui/core'] }], opts);
     expect(out.ok).toBe(false);
+  });
+
+  it('a file ask carrying the judged path reaches orb as written; control: a path judged elsewhere is refused before orb runs', async () => {
+    const dir = project();
+    const argvFile = join(dir, 'argv');
+    const stub = join(dir, 'orb');
+    writeFileSync(stub, `#!/bin/sh\nprintf '%s\\n' "$@" > '${argvFile}'\nexit 1\n`, { mode: 0o755 });
+    const stubbed = { cwd: dir, orbBin: stub };
+
+    const elsewhere = await runProgramEffect('behavior/source', [{ behavior: './orbitals/app', judgedPath: join(dir, 'other', 'orbitals', 'app.orb') }], stubbed);
+    expect(elsewhere).toMatchObject({ ok: false, error: expect.stringMatching(/was judged as/) });
+    expect(existsSync(argvFile)).toBe(false);
+
+    await runProgramEffect('behavior/source', [{ behavior: './orbitals/app', judgedPath: join(dir, 'orbitals', 'app.orb') }], stubbed);
+    expect(readFileSync(argvFile, 'utf8').trim().split('\n')).toEqual(['behaviors', 'source', '--json', './orbitals/app']);
   });
 
   it('isProgramEffect names exactly the program effects', () => {

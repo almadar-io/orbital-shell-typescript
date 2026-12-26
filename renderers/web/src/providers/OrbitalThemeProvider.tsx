@@ -35,7 +35,7 @@
 import React, { useEffect, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { isThemeRegistryKey, type ThemeRef } from '@almadar/core';
 import { useTheme, useThemeScope, ThemeScopeContext, keyInViewerMode, registryKeyTheme } from '../core';
-import { themeTokensToCssVars, resolveThemeForRuntime } from '../lib/themeTokens';
+import { themeTokensToCssVars, resolveThemeForRuntime, TYPE_FAMILY_VARS } from '../lib/themeTokens';
 import { Box } from '../core';
 import { cn } from '../core';
 
@@ -71,23 +71,76 @@ function useFontImport(href: string | undefined): void {
   }, [href]);
 }
 
-export function OrbitalThemeProvider({ theme: declared, override, children }: OrbitalThemeProviderProps): ReactElement {
+const FONT_FILE_VARS = TYPE_FAMILY_VARS.map((entry) => entry.cssVar).filter((name) => name.startsWith('--font-file-'));
+
+/** A registry theme's font files, as its own stylesheet block declares them. */
+function registryFontFiles(key: string): string[] {
+  // The wrapper unsets what the probe would inherit, so a key with no block of its own names no file.
+  const wrapper = document.createElement('div');
+  for (const name of FONT_FILE_VARS) wrapper.style.setProperty(name, 'initial');
+  const probe = document.createElement('div');
+  probe.setAttribute('data-theme', key);
+  wrapper.appendChild(probe);
+  document.body.appendChild(wrapper);
+  const style = getComputedStyle(probe);
+  const files = FONT_FILE_VARS.map((name) => style.getPropertyValue(name).trim());
+  wrapper.remove();
+  return files;
+}
+
+/** The theme applied at this point of the tree: a registry key to scope, inline variables to set, or neither. */
+function useAppliedTheme(declared: ThemeRef | undefined, override: string | undefined) {
   const parent = useThemeScope();
-  const hostOverride = override || parent.override || undefined;
-  const theme = hostOverride ?? declared;
-  const resolved = resolveThemeForRuntime(theme);
   // useTheme provides the document-level resolved color mode. Per-orbital
   // overrides ride on top of that mode's variant.
   const { resolvedMode, availableThemes } = useTheme();
+  const hostOverride = override || parent.override || undefined;
+  const theme = hostOverride ?? declared;
+  const resolved = resolveThemeForRuntime(theme);
+  // An override inherited from an outer scope is already the key to paint, in that scope's mode.
+  const inherited = !override && parent.override ? { key: parent.override, mode: parent.mode } : undefined;
+  // A host's own pick names an exact theme and mode (owner 2026-11-16); only a declared theme follows the viewer's mode.
+  const picked = override ? { key: override, mode: registryKeyTheme(override, availableThemes)?.mode } : undefined;
+  const registry = isThemeRegistryKey(theme)
+    ? inherited ?? picked ?? keyInViewerMode(theme, availableThemes, resolvedMode)
+    : undefined;
+  const vars = registry === undefined && resolved
+    ? themeTokensToCssVars(resolved.tokens, resolvedMode, resolved.variants?.dark)
+    : undefined;
+  return { parent, hostOverride, resolved, resolvedMode, registry, vars };
+}
+
+/**
+ * Starts the download of a theme's font files as soon as the theme is known, ahead of the canvas that draws with
+ * them. `as="fetch"` anonymous, which is how the canvas fetches them.
+ */
+export function useThemeFontPreload(declared: ThemeRef | undefined, override?: string): void {
+  const { registry, vars } = useAppliedTheme(declared, override);
+  const key = registry?.key;
+  // One string, so the effect reruns when the files change and not on every new variable map.
+  const inlineFiles = FONT_FILE_VARS.map((name) => vars?.[name] ?? '').join('\n');
+  useEffect(() => {
+    const files = key === undefined ? inlineFiles.split('\n') : registryFontFiles(key);
+    const held = new Set(Array.from(document.head.querySelectorAll('link[rel="preload"][as="fetch"]'), (el) => el.getAttribute('href')));
+    for (const href of new Set(files)) {
+      if (href === '' || held.has(href)) continue;
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.setAttribute('as', 'fetch');
+      link.crossOrigin = 'anonymous';
+      link.setAttribute('href', href);
+      document.head.appendChild(link);
+    }
+  }, [key, inlineFiles]);
+}
+
+export function OrbitalThemeProvider({ theme: declared, override, children }: OrbitalThemeProviderProps): ReactElement {
+  const { parent, hostOverride, resolved, resolvedMode, registry, vars } = useAppliedTheme(declared, override);
   const darkTypeScale = resolvedMode === 'dark' ? resolved?.variants?.dark?.typeScale : undefined;
   useFontImport(darkTypeScale?.fontImport ?? resolved?.tokens.typeScale?.fontImport);
 
-  if (isThemeRegistryKey(theme)) {
-    // An override inherited from an outer scope is already the key to paint, in that scope's mode.
-    const inherited = !override && parent.override ? { key: parent.override, mode: parent.mode } : undefined;
-    // A host's own pick names an exact theme and mode (owner 2026-11-16); only a declared theme follows the viewer's mode.
-    const picked = override ? { key: override, mode: registryKeyTheme(override, availableThemes)?.mode } : undefined;
-    const { key, mode: keyMode } = inherited ?? picked ?? keyInViewerMode(theme, availableThemes, resolvedMode);
+  if (registry) {
+    const { key, mode: keyMode } = registry;
     const mode = keyMode ?? parent.mode;
     return (
       <ThemeScopeContext.Provider
@@ -100,11 +153,9 @@ export function OrbitalThemeProvider({ theme: declared, override, children }: Or
     );
   }
 
-  if (!resolved) {
+  if (!resolved || !vars) {
     return <>{children}</>;
   }
-
-  const vars = themeTokensToCssVars(resolved.tokens, resolvedMode, resolved.variants?.dark);
 
   // The CSSProperties cast is required because TS doesn't include `--var`
   // keys in the React CSS type. Plain `as` (not `as unknown as`) — matches

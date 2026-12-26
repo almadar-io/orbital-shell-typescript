@@ -104,15 +104,22 @@ export const NumberStepper: React.FC<NumberStepperProps> = ({
     [onChange, action, actionPayload, eventBus, min, max, step],
   );
 
+  // A held button repeats across renders, so each repeat reads the current props.
+  const latestRef = useRef({ value, isAtMin, isAtMax, disabled, emitChange });
+  latestRef.current = { value, isAtMin, isAtMax, disabled, emitChange };
+
   const startLongPress = useCallback(
     (delta: number) => {
       timeoutRef.current = setTimeout(() => {
         intervalRef.current = setInterval(() => {
-          emitChange(value + delta);
+          const latest = latestRef.current;
+          // A button that became disabled under the pointer may never report the release.
+          if (latest.disabled || (delta < 0 ? latest.isAtMin : latest.isAtMax)) return;
+          latest.emitChange(latest.value + delta);
         }, LONG_PRESS_INTERVAL);
       }, LONG_PRESS_DELAY);
     },
-    [emitChange, value],
+    [],
   );
 
   const stopLongPress = useCallback(() => {

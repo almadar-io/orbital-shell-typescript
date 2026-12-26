@@ -79,6 +79,130 @@ describe('a deferred call-service completion is the request the kernel builds', 
   });
 });
 
+describe('a key names one open call-service', () => {
+  const held = () => {
+    const open: Array<(value: EventPayload) => void> = [];
+    const callService: KernelCallService = () => new Promise((resolve) => { open.push(resolve); });
+    return { callService, open };
+  };
+  const refused = { kind: 'service', result: { error: 'key job already has a completion pending' } };
+
+  it('a second deferred call under an open key is refused and the first is kept', async () => {
+    const { callService, open } = held();
+    const { host, asked } = hostWith(callService, made('OK', { answer: 1 }));
+    expect(await answerRequest(host, request('job'), { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
+    expect(await answerRequest(host, request('job'), { orbital: 'Main' })).toEqual(refused);
+    expect(open).toHaveLength(1);
+    open[0]({ answer: 1 });
+    await flush();
+    expect(asked).toEqual([{ key: 'job', outcome: { ok: { answer: 1 } } }]);
+  });
+
+  it('a second in-place call under an open key is refused and the first is kept', async () => {
+    const { callService, open } = held();
+    const { host } = hostWith(callService, null, false);
+    const first = answerRequest(host, request('job'), { orbital: 'Main' });
+    expect(await answerRequest(host, request('job'), { orbital: 'Main' })).toEqual(refused);
+    expect(open).toHaveLength(1);
+    open[0]({ answer: 1 });
+    expect(await first).toEqual({ kind: 'service', result: { ok: { answer: 1 } } });
+  });
+
+  it('control: two different keys both run', async () => {
+    const { callService, open } = held();
+    const { host } = hostWith(callService, made('OK', { answer: 1 }));
+    expect(await answerRequest(host, request('job'), { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
+    expect(await answerRequest(host, request('other'), { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
+    expect(open).toHaveLength(2);
+  });
+
+  // The kernel hands the host its scoped key (`host_call_key`): session, trait and row, length-prefixed, then the program's key.
+  it('control: the same authored key in two sessions both run', async () => {
+    const { callService, open } = held();
+    const { host } = hostWith(callService, made('OK', { answer: 1 }));
+    expect(await answerRequest(host, request('5:tab-16:Helper0:job'), { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
+    expect(await answerRequest(host, request('5:tab-26:Helper0:job'), { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
+    expect(open).toHaveLength(2);
+  });
+});
+
+const ownCall = (key: string | undefined) => decodeRequest({
+  kind: 'callService', service: 'svc', method: 'work', args: {},
+  ...(key !== undefined ? { key } : {}),
+  site: { orbital: 'Main', trait: 'Helper', followOn: false, emit: { success: 'OK' } },
+});
+
+describe('EXEC-CONC-8: a keyed ask crosses the dispatch boundary', () => {
+  it('a keyed call of the request\'s own step is deferred', async () => {
+    const built = made('OK', { answer: 1, key: 'job' });
+    const { host, delivered } = hostWith(answer({ answer: 1 }), built);
+    expect(await answerRequest(host, ownCall('job'), { orbital: 'Main' })).toEqual({ kind: 'serviceDeferred' });
+    await flush();
+    expect(delivered).toEqual([built]);
+  });
+
+  it('control: an unkeyed call of the request\'s own step is answered in place', async () => {
+    const { host } = hostWith(answer({ answer: 1 }), null);
+    expect(await answerRequest(host, ownCall(undefined), { orbital: 'Main' })).toEqual({ kind: 'service', result: { ok: { answer: 1 } } });
+  });
+});
+
+describe('EXEC-QUEUE-10: a keyed ask with no route for its outcome still ends', () => {
+  it('a keyed outcome the site declares no route for ends the ask', async () => {
+    const { host } = hostWith(down, null);
+    const endKeyedAsk = vi.fn();
+    await answerRequest({ ...host, endKeyedAsk }, request('job'), { orbital: 'Main' });
+    await flush();
+    expect(endKeyedAsk).toHaveBeenCalledWith(expect.objectContaining({ trait: 'Helper' }), 'job');
+  });
+
+  it('control: a routed outcome is ended by its delivery alone', async () => {
+    const { host } = hostWith(down, made('BAD', { error: 'down', key: 'job' }));
+    const endKeyedAsk = vi.fn();
+    await answerRequest({ ...host, endKeyedAsk }, request('job'), { orbital: 'Main' });
+    await flush();
+    expect(endKeyedAsk).not.toHaveBeenCalled();
+  });
+});
+
+describe('EXEC-CALL-1: a second ask under an open key is refused', () => {
+  const refusal = { error: { kind: 'failed', message: 'key job already has a completion pending' } };
+  const tabs = () => {
+    const open: Array<() => void> = [];
+    const port: NonNullable<KernelHostPorts['tabs']> = { perform: () => new Promise((resolve) => { open.push(() => resolve(null)); }) };
+    return { port, open };
+  };
+  const close = (key: string) => decodeRequest({ kind: 'tab', ask: { kind: 'close', tab: 4 }, key });
+
+  it('a second tab ask under an open key never reaches the port', async () => {
+    const { port, open } = tabs();
+    const host = { ...hostWith(answer(null), null).host, tabs: port };
+    const first = answerRequest(host, close('job'), { orbital: 'Main' });
+    const second = answerRequest(host, close('job'), { orbital: 'Main' });
+    await flush();
+    expect(open).toHaveLength(1);
+    expect(await second).toEqual({ kind: 'tab', result: refusal });
+    open[0]();
+    expect(await first).toEqual({ kind: 'tab', result: { ok: null } });
+  });
+
+  it('a prompt under an open key is refused', async () => {
+    const { host } = hostWith(answer(null), null);
+    host.inFlightCalls.reserve('job');
+    const prompt = decodeRequest({ kind: 'prompt', text: 'hi', schema: '{}', key: 'job' });
+    expect(await answerRequest(host, prompt, { orbital: 'Main' })).toEqual({ kind: 'prompt', result: refusal });
+  });
+
+  it('control: two tab asks under different keys both reach the port', async () => {
+    const { port, open } = tabs();
+    const host = { ...hostWith(answer(null), null).host, tabs: port };
+    void answerRequest(host, close('job'), { orbital: 'Main' });
+    void answerRequest(host, close('other'), { orbital: 'Main' });
+    await flush();
+    expect(open).toHaveLength(2);
+  });
+});
+
 describe('kernelEventRequestParser', () => {
   const parser = kernelEventRequestParser({
     parseEventRequest: (payloadJson, optionsJson) => {

@@ -14,6 +14,7 @@ export const AUDIO_BUFFER_LIMIT = 32;
 export const AUDIO_ENDED_VOICE_LIMIT = 64;
 const buffers = new BoundedCache<string, Promise<AudioBuffer>>(AUDIO_BUFFER_LIMIT);
 const voices = new Map<string, Voice>();
+const tails = new Map<string, Promise<void>>();
 
 function audioContext(): AudioContext | undefined {
   if (context !== undefined) return context;
@@ -27,6 +28,7 @@ export function resetAudioScheduler(): void {
   context = undefined;
   buffers.clear();
   voices.clear();
+  tails.clear();
 }
 
 function load(ctx: AudioContext, source: string): Promise<AudioBuffer> {
@@ -68,13 +70,20 @@ function begin(ctx: AudioContext, buffer: AudioBuffer, spec: { key: string; at: 
   else source.start(spec.at, spec.offset);
 }
 
-async function execute(ctx: AudioContext, commands: readonly AudioScheduleCommand[]): Promise<void> {
+function keyOf(command: AudioScheduleCommand): string {
+  if ('start' in command) return command.start.key;
+  return 'stop' in command ? command.stop.key : command.ramp.key;
+}
+
+/** Loads at once, then applies the ask after the earlier asks that name one of its keys. */
+async function execute(ctx: AudioContext, commands: readonly AudioScheduleCommand[], before: readonly Promise<void>[]): Promise<void> {
   try {
-    await ctx.resume();
-    const decoded = new Map<string, AudioBuffer>();
-    for (const command of commands) {
-      if ('start' in command && !decoded.has(command.start.source)) decoded.set(command.start.source, await load(ctx, command.start.source));
-    }
+    const resumed = ctx.resume();
+    const sources = new Set(commands.flatMap((command) => ('start' in command ? [command.start.source] : [])));
+    const loading = Promise.all([...sources].map(async (source): Promise<[string, AudioBuffer]> => [source, await load(ctx, source)]));
+    await Promise.allSettled([resumed, loading, ...before]);
+    await resumed;
+    const decoded = new Map(await loading);
     for (const command of commands) {
       if ('start' in command) {
         const buffer = decoded.get(command.start.source);
@@ -82,7 +91,7 @@ async function execute(ctx: AudioContext, commands: readonly AudioScheduleComman
         begin(ctx, buffer, command.start);
         continue;
       }
-      const key = 'stop' in command ? command.stop.key : command.ramp.key;
+      const key = keyOf(command);
       const voice = voices.get(key);
       if (voice === undefined) continue;
       if ('stop' in command) {
@@ -105,11 +114,18 @@ async function execute(ctx: AudioContext, commands: readonly AudioScheduleComman
   }
 }
 
-/** `audio/schedule`: plays exactly the declared commands on the audio-clock timeline; a stop or ramp for a key with no voice is a no-op, and the program issues asks in the order it wants them played. */
+/** `audio/schedule`: plays exactly the declared commands on the audio-clock timeline, per key in the order they were asked; a stop or ramp for a key with no voice is a no-op. */
 export async function scheduleAudio(commands: readonly AudioScheduleCommand[]): Promise<void> {
   const ctx = audioContext();
   if (ctx === undefined) throw new HostAskError('unavailable', 'audio/schedule: this environment has no AudioContext');
-  await execute(ctx, commands);
+  const keys = new Set(commands.map(keyOf));
+  const run = execute(ctx, commands, [...keys].flatMap((key) => tails.get(key) ?? []));
+  const release = (): void => {
+    for (const key of keys) if (tails.get(key) === tail) tails.delete(key);
+  };
+  const tail: Promise<void> = run.then(release, release);
+  for (const key of keys) tails.set(key, tail);
+  await run;
 }
 
 /** `audio/clock`: the audio clock and the wall clock (epoch ms on `performance.timeOrigin + performance.now()`, the canvas clock), read at one instant. */

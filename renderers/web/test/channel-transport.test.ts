@@ -24,8 +24,8 @@ const schema: OrbitalSchema = { name: 'app', version: '1.0.0', orbitals: [] };
 
 function host(handle: (orbital: string, req: EventRequest) => Promise<EventResponse>) {
   const [viewEnd, hostEnd] = pair();
-  const served = serveChannel(hostEnd, createInProcessTransport(handle), { schemaName: 'app' });
-  return { view: createChannelTransport(viewEnd, { refusalOf: noSessionEnd }), served };
+  serveChannel(hostEnd, createInProcessTransport(handle), { schemaName: 'app' });
+  return { view: createChannelTransport(viewEnd, { refusalOf: noSessionEnd }) };
 }
 
 const ok = (event: string): EventResponse => ({ success: true, transitioned: true, states: { T: event }, emittedEvents: [] });
@@ -75,47 +75,71 @@ describe('channel transport', () => {
     const { view } = host(async (_o, req) => ok(req.event));
     expect(await view.post('O', { event: 'A', payload: {} })).toEqual({ kind: 'answered', status: 200, body: JSON.stringify(ok('A')) });
   });
-
-  it('host pushes reach an open feed as bus frames until it closes', async () => {
-    const { view, served } = host(async () => ok('x'));
-    const feed = feedRecorder();
-    const stop = view.openFeed?.(undefined, {}, feed.sink);
-    expect(feed.opened).toBe(1);
-    served.push({ event: 'ITEM_SEEN', payload: { id: 1 } }, 'peers');
-    await new Promise((r) => setTimeout(r, 0));
-    stop?.();
-    served.push({ event: 'ITEM_SEEN', payload: { id: 2 } }, 'peers');
-    await new Promise((r) => setTimeout(r, 0));
-    expect(feed.frames.map((f) => JSON.parse(f))).toEqual([{ type: 'bus', event: 'ITEM_SEEN', payload: { id: 1 }, target: 'peers' }]);
-  });
 });
 
 describe('channel transport: a host that runs the whole program', () => {
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  it('a view hears the results of dispatches the host ran on its own as dispatch frames, until the feed closes', async () => {
-    const { view, served } = host(async () => ok('x'));
+  function feeding() {
+    const opened: Array<{ since: string | undefined; params: Record<string, string>; sink: FeedSink; closed: boolean }> = [];
+    const [viewEnd, hostEnd] = pair();
+    serveChannel(hostEnd, {
+      ...createInProcessTransport(async () => ok('x')),
+      openFeed: (since, params, sink) => {
+        const feed = { since, params, sink, closed: false };
+        opened.push(feed);
+        return () => { feed.closed = true; };
+      },
+    }, { schemaName: 'app' });
+    return { view: createChannelTransport(viewEnd, { refusalOf: noSessionEnd }), opened };
+  }
+
+  it('a view\'s feed is opened on the host with the view\'s client id, and its frames come back', async () => {
+    const { view, opened } = feeding();
     const feed = feedRecorder();
-    const stop = view.openFeed?.(undefined, {}, feed.sink);
-    served.pushDispatch('Feed', { event: 'ITEM_SEEN', targetTrait: 'Watch', payload: {} }, ok('seen'));
+    view.openFeed?.('boot-3', { clientId: 'panel' }, feed.sink);
     await flush();
-    expect(feed.frames.map((f) => JSON.parse(f))).toEqual([
-      { type: 'dispatch', orbitalName: 'Feed', request: { event: 'ITEM_SEEN', targetTrait: 'Watch', payload: {} }, response: ok('seen') },
-    ]);
-    stop?.();
-    served.pushDispatch('Feed', { event: 'ITEM_SEEN', targetTrait: 'Watch', payload: {} }, ok('again'));
+    expect(opened).toMatchObject([{ since: 'boot-3', params: { clientId: 'panel' } }]);
+    opened[0]?.sink.frame('boot-4', '{"type":"dispatch"}');
     await flush();
-    expect(feed.frames).toHaveLength(1);
+    expect(feed.frames).toEqual(['{"type":"dispatch"}']);
   });
 
-  it('control: an event push is a bus frame and a host dispatch is a dispatch frame', async () => {
-    const { view, served } = host(async () => ok('x'));
+  it('control: a closed feed is closed on the host and hears no more', async () => {
+    const { view, opened } = feeding();
     const feed = feedRecorder();
-    view.openFeed?.(undefined, {}, feed.sink);
-    served.push({ event: 'PUSHED', payload: {} }, 'peers');
-    served.pushDispatch('Feed', { event: 'RAN', payload: {} }, ok('x'));
+    const stop = view.openFeed?.(undefined, { clientId: 'panel' }, feed.sink);
     await flush();
-    expect(feed.frames.map((f) => JSON.parse(f).type)).toEqual(['bus', 'dispatch']);
+    stop?.();
+    await flush();
+    expect(opened[0]?.closed).toBe(true);
+    opened[0]?.sink.frame(undefined, '{}');
+    await flush();
+    expect(feed.frames).toEqual([]);
+  });
+
+  it('a feed is opened in the view only when the host\'s stream opened', async () => {
+    const { view, opened } = feeding();
+    const feed = feedRecorder();
+    view.openFeed?.(undefined, { clientId: 'panel' }, feed.sink);
+    await flush();
+    expect(feed.opened).toBe(0);
+    opened[0]?.sink.opened();
+    await flush();
+    expect(feed.opened).toBe(1);
+  });
+
+  it('two refusals in a row reach the view with no open between them', async () => {
+    const { view, opened } = feeding();
+    const heard: string[] = [];
+    const sink: FeedSink = { opened: () => { heard.push('opened'); }, closed: () => { heard.push('closed'); }, frame: () => undefined };
+    for (const attempt of [0, 1]) {
+      view.openFeed?.(undefined, { clientId: 'panel' }, sink);
+      await flush();
+      opened[attempt]?.sink.closed(true);
+      await flush();
+    }
+    expect(heard).toEqual(['closed', 'closed']);
   });
 
   it('a view says whether its host keeps the browser store, as its creator declared', () => {
@@ -169,6 +193,69 @@ describe('channel transport: the host goes away', () => {
   it('control: a channel that never reports closing behaves as before', async () => {
     const { view } = host(async (_o, req) => ok(req.event));
     expect((await view.send('O', { event: 'C', payload: {} })).states).toEqual({ T: 'C' });
+  });
+});
+
+describe('channel transport: a view that leaves, and a feed that fails', () => {
+  function served(leaves: boolean) {
+    const [viewEnd, hostEnd] = pair();
+    let close: () => void = () => undefined;
+    const held = holdUntilServed({ ...hostEnd, onClose: (l) => { close = l; return () => undefined; } });
+    const feeds: FeedSink[] = [];
+    let stopped = 0;
+    const view = createChannelTransport(viewEnd, { refusalOf: noSessionEnd });
+    const serve = () => serveChannel(held, {
+      ...createInProcessTransport(async () => ok('x')),
+      openFeed: (_since, _params, sink) => { feeds.push(sink); return () => { stopped += 1; }; },
+    }, { schemaName: 'app' });
+    const leave = () => { if (leaves) close(); };
+    return { view, serve, leave, feeds, stopped: () => stopped };
+  }
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it('a view that left before the host served the channel has no feed opened for it', async () => {
+    const { view, serve, leave, feeds } = served(true);
+    view.openFeed?.(undefined, { clientId: 'panel' }, feedRecorder().sink);
+    await flush();
+    leave();
+    serve();
+    await flush();
+    expect(feeds).toHaveLength(0);
+  });
+
+  it('control: a view still there has its held feed opened', async () => {
+    const { view, serve, feeds } = served(false);
+    view.openFeed?.(undefined, { clientId: 'panel' }, feedRecorder().sink);
+    await flush();
+    serve();
+    await flush();
+    expect(feeds).toHaveLength(1);
+  });
+
+  it('a view that leaves a served channel has its feed closed', async () => {
+    const { view, serve, leave, stopped } = served(true);
+    serve();
+    view.openFeed?.(undefined, { clientId: 'panel' }, feedRecorder().sink);
+    await flush();
+    leave();
+    expect(stopped()).toBe(1);
+  });
+
+  it('a feed the host refuses or fails reaches the view as closed, and is closed on the host', async () => {
+    const { view, serve, feeds, stopped } = served(false);
+    serve();
+    const closed: boolean[] = [];
+    const feed = feedRecorder();
+    view.openFeed?.(undefined, { clientId: 'panel' }, { ...feed.sink, closed: (refused) => { closed.push(refused); } });
+    await flush();
+    expect(closed).toEqual([]);
+    feeds[0]?.closed(true);
+    await flush();
+    expect(closed).toEqual([true]);
+    expect(stopped()).toBe(1);
+    feeds[0]?.frame(undefined, '{}');
+    await flush();
+    expect(feed.frames).toEqual([]);
   });
 });
 

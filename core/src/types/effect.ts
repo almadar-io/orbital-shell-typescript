@@ -375,7 +375,7 @@ export type PersistEffect =
 /** Trailing config on `call-service`: outcome events, plus `onMessage` for
  *  the live messages a running call delivers to the requesting client. */
 export type CallServiceEmitConfig = {
-    /** Expression evaluated at call time to a string; names the call for `cancel-call`. */
+    /** Expression evaluated at call time to a string; names the call for `cancel-call`. A key names one open call: a second call under it fails on its failure route and the first is kept. */
     key?: SExpr;
     emit?: { success?: string; failure?: string; cancelled?: string; onMessage?: string };
 };

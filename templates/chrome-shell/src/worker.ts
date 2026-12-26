@@ -5,7 +5,7 @@
  * At start it mounts the program's `/` page, as a view would, so its traits run with no view open;
  * the side panel connects over a port and renders the same running program.
  */
-import { getTraitName, readValidatedProgram } from '@almadar/core';
+import { readValidatedProgram } from '@almadar/core';
 import { createFetchOsHost, holdUntilServed, serveChannel } from '@almadar/shell-web';
 import { browserStoreName, openBrowserHost, type BrowserHost } from '@almadar/shell-web';
 import { chromePromptModel, chromeTabPort, type ChromeLanguageModel } from '@almadar/shell-chrome';
@@ -43,31 +43,13 @@ const hostReady: Promise<BrowserHost> = kernelReady.then((kernel) => {
   });
 });
 
-async function mountRootPage(host: BrowserHost): Promise<void> {
-  const seeds = host.routeMounts('/');
-  for (const orbital of schema.orbitals) {
-    const owned = new Set((orbital.traits ?? []).map(getTraitName));
-    const mount = seeds.filter((seed) => owned.has(seed.trait));
-    const first = mount[0];
-    if (first !== undefined) await host.send(orbital.name, { event: first.event, mount, payload: {} });
-  }
-}
-
-void hostReady.then(mountRootPage);
+void hostReady.then((host) => host.mountRoute('/'));
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== VIEW_PORT) return;
   // A view can connect while the worker is still starting; its first messages wait for the host.
   const channel = holdUntilServed(portChannel(port));
-  void hostReady.then((host) => {
-    const served = serveChannel(channel, host, { schemaName: schema.name });
-    // What the worker runs on its own (a watched page's elements) shows in the open panel.
-    const stopReporting = host.onInputDispatched((orbital, request, response) => served.pushDispatch(orbital, request, response));
-    port.onDisconnect.addListener(() => {
-      stopReporting();
-      served.stop();
-    });
-  });
+  void hostReady.then((host) => serveChannel(channel, host, { schemaName: schema.name }));
 });
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });

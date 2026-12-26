@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { GraphCanvas, fitView, labelReserve, labelScale } from '../GraphCanvas';
 import { EventBusProvider } from '../../../../core';
 
@@ -21,6 +21,43 @@ function mount(props: Partial<React.ComponentProps<typeof GraphCanvas>>) {
     </EventBusProvider>,
   );
 }
+
+describe('GraphCanvas proposal pulse', () => {
+  function run(mark: React.ComponentProps<typeof GraphCanvas>['nodes']) {
+    const frames = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { frames.set(++id, cb); return id; });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((h) => { frames.delete(h); });
+    const paint = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const commits = vi.fn();
+    render(
+      <EventBusProvider debug={false}>
+        <React.Profiler id="graph" onRender={commits}>
+          <GraphCanvas nodes={mark} edges={[]} />
+        </React.Profiler>
+      </EventBusProvider>,
+    );
+    const tick = () => act(() => {
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach((cb) => cb(0));
+    });
+    for (let i = 0; i < 3; i++) tick();
+    const before = { commits: commits.mock.calls.length, paints: paint.mock.calls.length };
+    for (let i = 0; i < 5; i++) tick();
+    return { commits: commits.mock.calls.length - before.commits, paints: paint.mock.calls.length - before.paints };
+  }
+
+  it('repaints each frame without re-rendering the component', () => {
+    const after = run([{ id: 'a', label: 'A', mark: { kind: 'proposed', suggestionId: 's' } }]);
+    expect(after.commits).toBe(0);
+    expect(after.paints).toBeGreaterThanOrEqual(5);
+  });
+
+  it('control: without a proposed node no frame repaints', () => {
+    expect(run(nodes)).toEqual({ commits: 0, paints: 0 });
+  });
+});
 
 describe('GraphCanvas frame', () => {
   it('puts the zoom controls inside the canvas area, with no header bar', () => {

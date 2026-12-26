@@ -1,13 +1,13 @@
 /**
  * Opens the browser store for a program's `[persistent: x, browser]`
- * entities, one database per app and viewer locale. `none` when the program declares none; the kernel's native memory store holds and queries the rows, the database persists them; a failure to open is a state
+ * entities, one database per app and viewer locale. `none` when the program declares none; the database holds the rows, the kernel reads, queries and decides every write; a failure to open is a state
  * the host shows, never a silent fallback to another store.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { OrbitalSchema } from '@almadar/core';
 import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import { browserStoreName, openBrowserStore } from '../../runtime';
-import { persistedMemory } from '../../runtime/evaluation/persisted-memory';
+import { seedBrowserStore } from '../../runtime/evaluation/persisted-memory';
 import { KernelLoaderMissingError, useKernelEngine } from '../../providers/KernelEngineContext';
 import type { BrowserStore } from '../../runtime/evaluation/browser-store-transport';
 import type { PersistenceAdapter } from '@almadar/core';
@@ -39,8 +39,8 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
         const database = await openBrowserStore(browserStoreName(appName, locale), schema, kernel);
         if (database === null) return;
         opened = database;
-        const store = await persistedMemory(kernel, database, entities, database.stores, locale);
-        if (!cancelled) setState({ status: 'ready', store, entityTypes: new Set(Object.keys(database.stores)) });
+        await seedBrowserStore(kernel, database, entities, database.stores, locale);
+        if (!cancelled) setState({ status: 'ready', store: database, entityTypes: new Set(Object.keys(database.stores)) });
       } catch (err: unknown) {
         if (!cancelled) setState({ status: 'failed', error: err instanceof Error ? err : new Error(String(err)) });
       }

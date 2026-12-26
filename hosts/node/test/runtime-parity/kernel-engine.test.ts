@@ -390,7 +390,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     vi.spyOn(runtime['requireKernelEngine']()['handle'], 'liveItemForClient').mockReturnValue(answer);
     const heard: unknown[] = [];
     runtime['kernelPorts']().substrateStream?.('program/live', [{}])?.subscribe((frame) => heard.push(frame));
-    runtime['sendLive']([{ event: 'SAVED', payload: { id: 'held-by-the-host' }, source: {} }]);
+    runtime['liveFeeds'].publish(null, { event: 'SAVED', payload: { id: 'held-by-the-host' }, source: {} });
     return heard;
   };
 

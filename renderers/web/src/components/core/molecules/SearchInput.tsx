@@ -4,11 +4,9 @@
  *
  * A search input component with icon, clear button, and loading state.
  * Uses Input, Icon, Button, and Spinner atoms.
- *
- * Supports Query Singleton pattern via `query` prop for std/Search behavior.
  */
 
-import React, { useState, useCallback, useEffect, useId } from 'react';
+import React, { useState, useCallback, useEffect, useId, useRef } from 'react';
 import type { A11yProps, EventEmit, ClassString } from '@almadar/core';
 import { Search } from 'lucide-react';
 import { Input } from '../../../core';
@@ -16,7 +14,6 @@ import { Spinner } from '../../../core';
 import { Box } from '../../../core';
 import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
-import { useQuerySingleton } from '../../../hooks/useQuerySingleton';
 import { useTranslate } from '../../../core';
 import { Button } from '../../../core';
 import { SuggestionListbox, type InputSuggestion } from '../../../core/lib/suggestionList';
@@ -78,11 +75,7 @@ export interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
    */
   entity?: string;
 
-  /**
-   * Query singleton binding for state management.
-   * When provided, syncs search state with the query singleton.
-   * Example: "@TaskQuery"
-   */
+  /** Query name carried in the search events' payload. */
   query?: string;
 
   /**
@@ -135,24 +128,20 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   const eventBus = useEventBus();
   const { t } = useTranslate();
   const resolvedPlaceholder = placeholder ?? t('common.search');
-  const queryState = useQuerySingleton(query);
 
-  // Initialize from query singleton or controlled value
-  const initialValue = queryState?.search ?? value ?? '';
-  const [searchValue, setSearchValue] = useState(initialValue);
-  const [debounceTimer, setDebounceTimer] = useState<NodeJS.Timeout | null>(null);
+  const [searchValue, setSearchValue] = useState(value ?? '');
+  const pendingRef = useRef<{ term: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  /** Terms sent to the program that `value` has not yet come back with, oldest first. */
+  const sentRef = useRef<string[]>([]);
 
-  // Sync with query singleton changes
-  useEffect(() => {
-    if (queryState && queryState.search !== searchValue) {
-      setSearchValue(queryState.search);
-    }
-  }, [queryState?.search]);
+  const cancelPending = useCallback(() => {
+    if (pendingRef.current) clearTimeout(pendingRef.current.timer);
+    pendingRef.current = null;
+  }, []);
 
   const submit = useCallback((term: string) => {
-    if (queryState) {
-      queryState.setSearch(term);
-    }
+    const sent = sentRef.current;
+    if (term !== (sent.length > 0 ? sent[sent.length - 1] : value)) sent.push(term);
     onSearch?.(term);
     // A knob left at the canonical default emits once via the generic UI:SEARCH below, not twice.
     if (event && event !== 'SEARCH') {
@@ -162,34 +151,34 @@ export const SearchInput: React.FC<SearchInputProps> = ({
     if (event || entity || query) {
       eventBus.emit('UI:SEARCH', { searchTerm: term, ...(entity !== undefined ? { entity } : {}), ...(query !== undefined ? { query } : {}) });
     }
-  }, [onSearch, event, entity, query, eventBus, queryState]);
+  }, [value, onSearch, event, entity, query, eventBus]);
+
+  const flushPending = useCallback(() => {
+    const pending = pendingRef.current;
+    if (!pending) return;
+    cancelPending();
+    submit(pending.term);
+  }, [cancelPending, submit]);
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value;
     setSearchValue(newValue);
 
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
+    cancelPending();
 
     setListOpen(true);
     setActive(-1);
-    const timer = setTimeout(() => submit(newValue), debounceMs);
-
-    setDebounceTimer(timer);
-  }, [submit, debounceMs, debounceTimer]);
+    const timer = setTimeout(() => {
+      pendingRef.current = null;
+      submit(newValue);
+    }, debounceMs);
+    pendingRef.current = { term: newValue, timer };
+  }, [submit, debounceMs, cancelPending]);
 
   const handleClear = useCallback(() => {
     setSearchValue('');
 
-    // Update query singleton if connected
-    if (queryState) {
-      queryState.setSearch('');
-    }
-
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
+    cancelPending();
     setListOpen(false);
     setActive(-1);
     // A cleared box searches for nothing, so a list the search narrowed shows everything again.
@@ -198,7 +187,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
     if (event || query) {
       eventBus.emit('UI:CLEAR_SEARCH', { searchTerm: '', ...(entity !== undefined ? { entity } : {}), ...(query !== undefined ? { query } : {}) });
     }
-  }, [submit, debounceTimer, event, query, entity, eventBus]);
+  }, [submit, cancelPending, event, query, entity, eventBus]);
 
   const shown = suggestions ?? [];
   const listVisible = listOpen && shown.length > 0 && searchValue.trim() !== '';
@@ -228,31 +217,29 @@ export const SearchInput: React.FC<SearchInputProps> = ({
         pick(shown[active]);
         return;
       }
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-      }
+      cancelPending();
       setListOpen(false);
       submit(searchValue);
       if (submitEvent && searchValue.trim() !== '') {
         eventBus.emit(`UI:${submitEvent}`, { searchTerm: searchValue.trim() });
       }
     }
-  }, [listVisible, shown, active, pick, debounceTimer, submit, searchValue, submitEvent, eventBus]);
+  }, [listVisible, shown, active, pick, cancelPending, submit, searchValue, submitEvent, eventBus]);
 
-  // Sync with controlled value prop
+  // A value the box itself sent is the program answering late, so newer typing stays.
   useEffect(() => {
-    if (value !== undefined && value !== searchValue && !query) {
-      setSearchValue(value);
+    if (value === undefined) return;
+    const echoed = sentRef.current.indexOf(value);
+    if (echoed >= 0) {
+      sentRef.current.splice(0, echoed + 1);
+      return;
     }
-  }, [value, query]);
+    sentRef.current = [];
+    cancelPending();
+    setSearchValue(value);
+  }, [value]);
 
-  useEffect(() => {
-    return () => {
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-      }
-    };
-  }, [debounceTimer]);
+  useEffect(() => cancelPending, [cancelPending]);
 
   const renderBox = (fullScreen: boolean) => (
     <Box className={cn('relative', fullScreen ? 'w-full' : className)}>
@@ -301,6 +288,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
         }}
         onBlur={(e: React.FocusEvent<HTMLInputElement>) => {
           setListOpen(false);
+          flushPending();
           props.onBlur?.(e);
         }}
       />

@@ -4,9 +4,13 @@ import React from 'react';
 import { UISlotComponent } from '../UISlotRenderer';
 import { UISlotProvider, useUISlots } from '../../../../providers/UISlotContext';
 import { axeViolations, describeViolations } from '../../../../../test/ui/axe';
+import { useEventBus } from '../../../../core';
 
-function Harness({ slot }: { slot: 'modal' | 'drawer' }) {
+/** `closes` stands for the program's CLOSE transition; without it a guard says no. */
+function Harness({ slot, closes }: { slot: 'modal' | 'drawer'; closes: boolean }) {
   const { render: renderSlot, clear } = useUISlots();
+  const bus = useEventBus();
+  React.useEffect(() => (closes ? bus.on('UI:CLOSE', () => clear(slot)) : undefined), [bus, clear, slot, closes]);
   return (
     <>
       <button
@@ -29,10 +33,10 @@ function Harness({ slot }: { slot: 'modal' | 'drawer' }) {
   );
 }
 
-const mount = (slot: 'modal' | 'drawer' = 'modal') =>
+const mount = (slot: 'modal' | 'drawer' = 'modal', closes = true) =>
   render(
     <UISlotProvider>
-      <Harness slot={slot} />
+      <Harness slot={slot} closes={closes} />
     </UISlotProvider>,
   );
 
@@ -59,6 +63,17 @@ describe('UISlotRenderer modal slot is a real dialog', () => {
     await act(async () => {});
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+
+  it.each(['modal', 'drawer'] as const)('B3: Escape leaves the %s when the program does not close it', async (slot) => {
+    mount(slot, false);
+    fireEvent.click(screen.getByTestId('open'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await act(async () => {});
+    fireEvent.animationEnd(dialog);
+    await act(async () => {});
+    expect(screen.queryByRole('dialog')).not.toBeNull();
   });
 
   it('control: nothing is a dialog before the slot is filled', () => {

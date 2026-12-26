@@ -11,13 +11,9 @@
  */
 
 import React from "react";
-import { isSExpr, isEventPayloadValue, quoteExpr, toWireValue, isRenderBindingMarker, containsEntityBinding, RENDER_BINDING_MARKER, type RenderBindingMarker, type SExpr, type EntityRow, type EventPayloadValue, type RenderItemLambda, type RuntimeValue } from "@almadar/core";
+import { kernelEvaluator, toWireValue, isRenderBindingMarker, type EntityRow, type RenderItemLambda, type WireInput } from "@almadar/core";
 import { getPatternRuntimeDefinition, type AnyPatternConfig, type PatternPropDef, type PatternPropTypeSchema } from "@almadar/core/patterns";
 import type { SlotProps, SlotPropValue } from "../hooks/useUISlots";
-import { evaluateBindings } from '../core';
-// Browser-safe subpath (pure operator metadata) — same import the runtime's
-// BindingResolver uses; the `@almadar/std` index bundles a node-only loader.
-import { isKnownStdOperator } from "@almadar/std/registry";
 import { createLogger } from '@almadar/logger';
 // A live ESM binding: SlotContentRenderer is read only when a lambda renders, so the import cycle never touches it during module init.
 import { SlotContentRenderer } from "../components/core/organisms/UISlotRenderer";
@@ -27,23 +23,6 @@ const lambdaLog = createLogger("almadar:ui:fn-form-lambda");
 export type PropSchemaNode = PatternPropDef | PatternPropTypeSchema;
 export type PropSchemaMap = Record<string, PropSchemaNode | undefined>;
 
-// The lambda's evaluation context has no entity, locale or messages, so these expressions resolve at render time instead.
-function readsI18n(value: SlotPropValue): boolean {
-  if (typeof value === "string") return value === "@locale" || value.startsWith("@locale.");
-  if (Array.isArray(value)) {
-    const arr = value as ReadonlyArray<SlotPropValue>;
-    return arr[0] === "i18n/t" || arr.some((v) => readsI18n(v));
-  }
-  if (value !== null && typeof value === "object" && !React.isValidElement(value) && !(value instanceof Date) && typeof value !== "function") {
-    return Object.values(value as Record<string, SlotPropValue>).some((v) => readsI18n(v));
-  }
-  return false;
-}
-
-function needsRenderContext(value: SlotPropValue): boolean {
-  return readsI18n(value) || ((typeof value === "string" || Array.isArray(value)) && containsEntityBinding(value as SExpr));
-}
-
 export function patternPropsSchema(patternType: SlotPropValue): PropSchemaMap | undefined {
   return typeof patternType === "string" ? getPatternRuntimeDefinition(patternType)?.propsSchema : undefined;
 }
@@ -52,18 +31,6 @@ export function patternPropsSchema(patternType: SlotPropValue): PropSchemaMap | 
 // action item's `when`) `sexpr`; only the former compile to render functions.
 function isDeclaredSExpr(def: PropSchemaNode | undefined): boolean {
   return def?.types?.includes("sexpr") ?? false;
-}
-
-/**
- * Operator-call predicate for substituted arrays, mirroring
- * `BindingResolver.isSExpression` in @almadar/runtime: a string head that is
- * a known std operator (`fn` and `let` included) or a namespaced `topic/op`. Literal
- * data arrays (`["static", ...]`) fail this and pass through raw.
- */
-function isOperatorCall(value: ReadonlyArray<SlotPropValue>): boolean {
-  const first = value[0];
-  if (typeof first !== "string") return false;
-  return isKnownStdOperator(first) || first.includes("/");
 }
 
 export function isFnFormLambda(value: SlotPropValue): value is RenderItemLambda {
@@ -94,183 +61,14 @@ function fnFormParams(value: ReadonlyArray<SlotPropValue>): string[] {
   return [];
 }
 
-/**
- * Walk a pattern body replacing every `@<argName>.path` string with the
- * value at `path` of `arg`, then evaluating every operator call that needs no
- * render context. Mirrors the compiler's inline substitution for
- * `renderItem` lambda bodies; the calls of one body are evaluated in one
- * kernel crossing.
- */
+/** The lambda body for one row, painted by the kernel; throws when a row expression fails. */
 export function resolveLambdaBindings(
   body: SlotPropValue,
   params: readonly string[],
   item: EntityRow,
   index: number,
 ): SlotPropValue {
-  return evaluateStandaloneCalls(substituteLambdaBindings(body, params, item, index));
-}
-
-/** Row data is inserted quoted, so an array whose head names an operator is never evaluated as a call. */
-function asData(value: EventPayloadValue): SlotPropValue {
-  return value !== null && typeof value === "object" ? quoteExpr(toWireValue(value)) : value;
-}
-
-function substituteLambdaBindings(
-  body: SlotPropValue,
-  params: readonly string[],
-  item: EntityRow,
-  index: number,
-): SlotPropValue {
-  // params[0] = the row (`item`); params[1] (optional) = the loop position
-  // (`index`). `@<item>` / `@<item>.path` resolve against the row; a bare
-  // `@<index>` resolves to the numeric loop position.
-  const itemName = params[0];
-  const indexName = params[1];
-  const itemPrefix = itemName ? `@${itemName}.` : null;
-  const lookup = (path: string): EventPayloadValue | undefined => {
-    let cur: EventPayloadValue | undefined = item;
-    for (const seg of path.split(".")) {
-      if (cur === null || cur === undefined) return undefined;
-      if (typeof cur !== "object" || Array.isArray(cur)) return undefined;
-      cur = (cur as Record<string, EventPayloadValue>)[seg];
-    }
-    return cur;
-  };
-  const recur = (b: SlotPropValue): SlotPropValue => substituteLambdaBindings(b, params, item, index);
-  if (typeof body === "string") {
-    if (indexName && body === `@${indexName}`) return index;
-    if (itemName && body === `@${itemName}`) return asData(item as EventPayloadValue);
-    if (itemPrefix && body.startsWith(itemPrefix)) {
-      const v = lookup(body.slice(itemPrefix.length));
-      return v === undefined || v === null ? null : asData(v);
-    }
-    return body;
-  }
-  if (Array.isArray(body)) {
-    // Fn-form lambdas stay raw: `convertObjectProps` compiles them into
-    // render-prop functions after substitution (see makeLambdaFn).
-    if (isFnFormLambda(body)) return body;
-    // TS narrows the array union to `never` above (RenderItemLambda is a
-    // subtype of the readonly-array member) — re-widen for the element map.
-    const arr = body as ReadonlyArray<SlotPropValue>;
-    return arr.map((b) => recur(b));
-  }
-  if (body !== null && typeof body === "object" && !React.isValidElement(body) && !(body instanceof Date) && typeof body !== "function") {
-    const out: Record<string, SlotPropValue> = {};
-    for (const [k, v] of Object.entries(body as Record<string, SlotPropValue>)) {
-      out[k] = recur(v);
-    }
-    return out as SlotPropValue;
-  }
-  return body;
-}
-
-/**
- * Operator calls inside a lambda body (e.g. `(str/concat "⚔" @c.attack)` →
- * `["str/concat","⚔",5]`) must be EVALUATED, not joined as text — substitution
- * only replaces `@arg.path` leaves. Mirrors BindingResolver.isSExpression;
- * literal data arrays fail the predicate and pass through unchanged.
- *
- * An expression still referencing `@entity` after row substitution (e.g. the
- * selected-row highlight `(if (== @item.channel @entity.openChannel) …)`)
- * cannot be evaluated here — there is no entity, so the ref would compare as
- * a literal string and freeze the branch. It is left RAW for
- * `deferLambdaEntityExprs` (top-down, so the OUTERMOST such node becomes one
- * marker — a bottom-up marker here left marker objects inside parent `if`
- * conditions, always truthy, highlighting every row). Its independent
- * sub-calls are still evaluated.
- */
-function evaluableCall(node: ReadonlyArray<SlotPropValue>): boolean {
-  return isOperatorCall(node) && isSExpr(node) && !needsRenderContext(node);
-}
-
-function isPlainContainer(body: SlotPropValue): body is Record<string, SlotPropValue> {
-  return body !== null && typeof body === "object" && !Array.isArray(body) && !React.isValidElement(body) && !(body instanceof Date) && typeof body !== "function";
-}
-
-// Special forms evaluate only the operand that decides the branch; a sub-call in any other operand may be one the kernel never reaches (a null field behind an `if`), so it is not evaluated here.
-const GUARDED_FORMS: ReadonlySet<string> = new Set(['if', 'when', 'and', 'or']);
-const LAZY_FORMS: ReadonlySet<string> = new Set(['cond', 'let', 'match']);
-
-function operandIsEager(arr: ReadonlyArray<SlotPropValue>, index: number): boolean {
-  const head = arr[0];
-  if (typeof head !== 'string') return true;
-  if (GUARDED_FORMS.has(head)) return index <= 1;
-  return !LAZY_FORMS.has(head);
-}
-
-function gatherCalls(body: SlotPropValue, sink: SExpr[]): void {
-  if (Array.isArray(body)) {
-    if (isFnFormLambda(body)) return;
-    const arr = body as ReadonlyArray<SlotPropValue>;
-    if (evaluableCall(arr)) {
-      if (isSExpr(arr)) sink.push(arr);
-      return;
-    }
-    arr.forEach((b, i) => { if (operandIsEager(arr, i)) gatherCalls(b, sink); });
-    return;
-  }
-  if (isPlainContainer(body)) Object.values(body).forEach((v) => gatherCalls(v, sink));
-}
-
-function replaceCalls(body: SlotPropValue, results: Iterator<SlotPropValue>): SlotPropValue {
-  if (Array.isArray(body)) {
-    if (isFnFormLambda(body)) return body;
-    const arr = body as ReadonlyArray<SlotPropValue>;
-    if (evaluableCall(arr)) return results.next().value;
-    return arr.map((b, i) => (operandIsEager(arr, i) ? replaceCalls(b, results) : b));
-  }
-  if (isPlainContainer(body)) {
-    const out: Record<string, SlotPropValue> = {};
-    for (const [k, v] of Object.entries(body)) out[k] = replaceCalls(v, results);
-    return out as SlotPropValue;
-  }
-  return body;
-}
-
-function evaluateStandaloneCalls(body: SlotPropValue): SlotPropValue {
-  const calls: SExpr[] = [];
-  gatherCalls(body, calls);
-  if (calls.length === 0) return body;
-  const values = evaluateBindings({}, calls).map((evaluated) => (isEventPayloadValue(evaluated) ? evaluated : String(evaluated)));
-  return replaceCalls(body, values[Symbol.iterator]());
-}
-
-
-/**
- * Top-down twin of the flush-side `deferEntityBindings` for lambda bodies:
- * after `@item` substitution, the OUTERMOST node still referencing
- * `@entity` (string leaf or operator-call expression) becomes ONE
- * `RenderBindingMarker` for SlotContentRenderer to resolve against the
- * ambient trait's live snapshot. Top-down is load-bearing — a bottom-up
- * pass wraps inner sub-expressions first, and a marker object inside a
- * parent `if` condition is always truthy.
- */
-function deferLambdaEntityExprs(value: SlotPropValue): SlotPropValue {
-  if (typeof value === "string") {
-    if (needsRenderContext(value)) {
-      const marker: RenderBindingMarker = { [RENDER_BINDING_MARKER]: true, expression: value };
-      return marker as SlotPropValue;
-    }
-    return value;
-  }
-  if (Array.isArray(value)) {
-    if (isFnFormLambda(value)) return value;
-    const arr = value as ReadonlyArray<SlotPropValue>;
-    if (isOperatorCall(arr) && isSExpr(arr) && needsRenderContext(arr)) {
-      const marker: RenderBindingMarker = { [RENDER_BINDING_MARKER]: true, expression: arr as SExpr };
-      return marker as SlotPropValue;
-    }
-    return arr.map((v) => deferLambdaEntityExprs(v));
-  }
-  if (value !== null && typeof value === "object" && !React.isValidElement(value) && !(value instanceof Date) && typeof value !== "function" && !isRenderBindingMarker(value as RuntimeValue)) {
-    const out: Record<string, SlotPropValue> = {};
-    for (const [k, v] of Object.entries(value as Record<string, SlotPropValue>)) {
-      out[k] = deferLambdaEntityExprs(v);
-    }
-    return out as SlotPropValue;
-  }
-  return value;
+  return kernelEvaluator().rowTemplate(toWireValue(["fn", [...params], body] as WireInput), toWireValue(item), index);
 }
 
 function makeLambdaFn(
@@ -279,9 +77,7 @@ function makeLambdaFn(
   callerKey: string,
 ): (item: EntityRow, index: number) => React.ReactNode {
   return (item, index) => {
-    const resolvedBody = deferLambdaEntityExprs(
-      resolveLambdaBindings(lambdaBody as SlotPropValue, params, item, index),
-    );
+    const resolvedBody = resolveLambdaBindings(lambdaBody as SlotPropValue, params, item, index);
     if (
       resolvedBody === null ||
       typeof resolvedBody !== "object" ||

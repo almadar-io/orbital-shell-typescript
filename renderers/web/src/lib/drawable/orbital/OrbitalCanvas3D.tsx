@@ -19,7 +19,7 @@ import { markColor, withSeries } from '../../canvasTheme';
 import type { CanvasTheme } from '@almadar/core';
 import { resolveDrawableColors } from '../themeDrawables';
 import type { DrawableNode } from '../paintDispatch';
-import { createViewGuard, type ViewGuard } from './viewGuard';
+import { createFrameLoop, createViewGuard, wakingCanvas3D, type FrameLoop, type ViewGuard } from './viewGuard';
 import { keyMapCode, resolveKeyMapEvent } from '../../keyMapEvent';
 import { createWheelGesture, mapsSwipe, mapsWheel, swipeGesture, wheelPixels } from '../../gestureMapEvent';
 import './OrbitalCanvas3D.css';
@@ -82,7 +82,7 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const viewRef = useRef<KernelCanvas3D | null>(null);
     const guardRef = useRef<ViewGuard>(createViewGuard());
-    const drawRef = useRef<() => void>(() => undefined);
+    const loopRef = useRef<FrameLoop | null>(null);
     const [ready, setReady] = useState(false);
     const [error, setError] = useState<string | null>(factory ? null : 'no 3D renderer: the host supplies no canvas3d factory to KernelEngineProvider');
 
@@ -101,7 +101,7 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
                     return;
                 }
                 guardRef.current = createViewGuard();
-                viewRef.current = view;
+                viewRef.current = wakingCanvas3D(view, { asleep: () => loopRef.current?.asleep() ?? false, wake: () => loopRef.current?.wake() });
                 setReady(true);
             },
             (cause: Error) => setError(cause.message),
@@ -118,26 +118,25 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
     // One frame loop: draws when something changed or while damping still moves the camera.
     useEffect(() => {
         if (!ready) return;
-        let pending = true;
-        let frame = 0;
-        const tick = (now: number): void => {
+        const tick = (now: number, written: boolean): number | undefined => {
+            let wait: number | undefined;
             const view = viewRef.current;
             const guard = guardRef.current;
             if (view) {
                 const moving = guard.call(() => view.frame(now, performance.timeOrigin + now), setError) ?? false;
-                if (pending || moving) {
+                if (written || moving) {
                     guard.call(() => view.render(), setError);
-                    pending = false;
                 }
+                wait = guard.call(() => view.again(), setError);
             }
-            if (guard.dead) return;
-            frame = requestAnimationFrame(tick);
+            return guard.dead ? undefined : wait;
         };
-        drawRef.current = () => {
-            pending = true;
+        const loop = createFrameLoop(tick);
+        loopRef.current = loop;
+        return () => {
+            loopRef.current = null;
+            loop.stop();
         };
-        frame = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(frame);
     }, [ready]);
 
     useEffect(() => {
@@ -160,7 +159,6 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
             view.setScene(nodeJson, themeJson);
             return true;
         }, setError) === true) setError(null);
-        drawRef.current();
     }, [ready, nodeJson, themeJson]);
 
     useEffect(() => {
@@ -181,7 +179,6 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
             }
             const view = viewRef.current;
             if (view) guardRef.current.call(() => view.resize(box.width, box.height, ratio), setError);
-            drawRef.current();
         };
         fit();
         const observer = new ResizeObserver(fit);
@@ -228,7 +225,6 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
             const view = viewRef.current;
             if (view && guardRef.current.call(() => view.wheel(e.deltaY), setError)) {
                 e.preventDefault();
-                drawRef.current();
                 return;
             }
             if (!mapsWheel(gestures)) return;
@@ -270,7 +266,6 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
                     if (view && guardRef.current.call(() => view.pointerMove(e.pointerId, x, y), setError)) {
                         // The camera moved with this pointer, so the drag is the camera's and no swipe.
                         if (touch.current?.id === e.pointerId) touch.current.taken = true;
-                        drawRef.current();
                     }
                 }}
                 onPointerUp={(e) => {
@@ -294,7 +289,6 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
                     } else if (pick && 'shape' in pick) onShapeClick?.(pick.shape);
                     else if (pick && 'unit' in pick && unitClickEvent) eventBus.emit(`UI:${unitClickEvent}`, { unitId: pick.unit.id, x: pick.unit.x, z: pick.unit.z });
                     else if (pick && 'tile' in pick && tileClickEvent) eventBus.emit(`UI:${tileClickEvent}`, { x: pick.tile.x, z: pick.tile.z });
-                    drawRef.current();
                 }}
             />
         </div>

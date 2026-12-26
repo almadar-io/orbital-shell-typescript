@@ -27,6 +27,7 @@ interface FakeView extends KernelSceneCanvas {
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
     frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
+    again: ReturnType<typeof vi.fn<() => number | undefined>>;
     render: ReturnType<typeof vi.fn<() => void>>;
     input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
     inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
@@ -61,6 +62,7 @@ function fakeView(): FakeView {
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
         frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
+        again: vi.fn<() => number | undefined>(() => undefined),
         render: vi.fn<() => void>(),
         input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
         inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),
@@ -151,6 +153,96 @@ describe("the scene canvas says when the program has laid the scene out", () => 
     it("control: a scene the program has not marked ready is never marked, however many frames it draws", async () => {
         const { box } = await mount(false, 3);
         expect(box?.hasAttribute("data-orb-ready")).toBe(false);
+    });
+});
+
+describe('the scene canvas ticks only while a frame is due', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const ui = (s: number) => <OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', unitScale: s }} width={400} height={300} />;
+
+    async function idle(set: (view: FakeView) => void = () => undefined) {
+        install();
+        const view = fakeView();
+        set(view);
+        current = { loadModule: () => Promise.reject(new Error('no module in this test')), keepsScenes: false,
+            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view) };
+        const result = render(ui(1));
+        await act(async () => {
+            await Promise.resolve();
+        });
+        await runFrames(4);
+        const counts = () => ({ ticks: view.frame.mock.calls.length, paints: view.render.mock.calls.length });
+        return { view, result, counts };
+    }
+
+    it('an unchanged page asks for no frame and calls the crate no more', async () => {
+        const { counts } = await idle();
+        const before = counts();
+        await runFrames(5);
+        expect(frames).toHaveLength(0);
+        expect(counts()).toEqual(before);
+    });
+
+    it('control: while the crate says again now, it ticks every frame and paints none', async () => {
+        const { counts } = await idle((view) => view.again.mockReturnValue(0));
+        const before = counts();
+        await runFrames(5);
+        expect(counts()).toEqual({ ticks: before.ticks + 5, paints: before.paints });
+    });
+
+    it('control: an animated scene paints every frame', async () => {
+        const { counts } = await idle((view) => {
+            view.frame.mockReturnValue(true);
+            view.again.mockReturnValue(0);
+        });
+        const before = counts();
+        await runFrames(5);
+        expect(counts().paints).toBe(before.paints + 5);
+    });
+
+    it('a paced material asks for no frame until the instant the crate named, then paints', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const { view, counts } = await idle((made) => made.again.mockReturnValue(50));
+        const before = counts();
+        await act(async () => {
+            vi.advanceTimersByTime(49);
+        });
+        expect(frames).toHaveLength(0);
+        view.frame.mockReturnValueOnce(true);
+        await act(async () => {
+            vi.advanceTimersByTime(1);
+        });
+        expect(frames).toHaveLength(1);
+        await runFrames(1);
+        expect(counts().paints).toBe(before.paints + 1);
+    });
+
+    it('a resize wakes it for one paint, the clock told first, and it sleeps again', async () => {
+        const { view, counts } = await idle();
+        const before = counts();
+        view.frame.mockClear();
+        view.resize.mockClear();
+        await act(async () => {
+            for (const fit of [...fitters]) fit([], observerOf);
+        });
+        expect(view.frame.mock.invocationCallOrder[0]).toBeLessThan(view.resize.mock.invocationCallOrder[0] ?? 0);
+        await runFrames(4);
+        expect(counts().paints).toBe(before.paints + 1);
+        expect(frames).toHaveLength(0);
+    });
+
+    it('a new scene wakes it, and the events its write queued are taken', async () => {
+        const { view, result, counts } = await idle();
+        const before = counts();
+        view.takeEvents.mockClear();
+        await act(async () => {
+            result.rerender(ui(2));
+        });
+        await runFrames(4);
+        expect(counts().paints).toBe(before.paints + 1);
+        expect(view.takeEvents).toHaveBeenCalled();
+        expect(frames).toHaveLength(0);
     });
 });
 

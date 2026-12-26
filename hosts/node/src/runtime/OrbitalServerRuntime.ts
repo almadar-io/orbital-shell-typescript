@@ -84,7 +84,8 @@ import type { LiveBroadcastItem, OrbitalSurface, ProgramSurface, TraitSurface } 
 import { decodeEventRequest, decodeEventResponse } from "@almadar/core/kernel-wire";
 import { dispatchInbound, InboundWaits } from "@almadar/shell-runtime";
 import { defaultCallService } from "@almadar/shell-runtime";
-import { KernelEngine, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelReleased, type KernelRequestCaller } from "@almadar/shell-runtime";
+import { KernelEngine, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelRequestCaller } from "@almadar/shell-runtime";
+import { LiveFeeds } from "@almadar/shell-runtime";
 import { nativeOsHost } from "../os-native.js";
 import { kernelEventRequestParser, kernelOsCompletions, kernelOsGrants, kernelOsTls, type OsGrantPort, type OsHostPort } from "@almadar/shell-runtime";
 import { createSecretPorts, createSecretStore, InFlightCalls, type SecretPorts, type SecretPortsOptions, type KernelModule } from "@almadar/shell-runtime";
@@ -308,9 +309,7 @@ export class OrbitalServerRuntime {
 
   /** The folder the program's lazy files sit beside; the pages that name them are on `resolvedSchema.lazyPages`. */
   private lazyDir: string | undefined;
-  private readonly liveSubscribers = new Set<(item: LiveBroadcastItem) => void>();
-  /** The sockets of the kernel's open client live streams, by stream id. */
-  private readonly liveStreams = new Map<number, { message: (frame: ReturnType<typeof toPayloadValue>) => void; failed: (error: Error) => void }>();
+  private readonly liveFeeds = new LiveFeeds();
   /** The completions this host runs as their own dispatch, by the request that runs them. */
   private readonly completionRuns = new WeakMap<EventRequest, KernelHostRan>();
   private hostDispatchSink: ((item: HostDispatchItem) => void) | null = null;
@@ -524,27 +523,7 @@ export class OrbitalServerRuntime {
         return {
           subscribe: (message, _ended, failed) => {
             const engine = this.requireKernelEngine();
-            if (clientId === undefined) {
-              const receive = (item: LiveBroadcastItem): void => {
-                let frame: ReturnType<typeof engine.liveItemForClient>;
-                try {
-                  frame = engine.liveItemForClient(item);
-                } catch (error) {
-                  failed(error instanceof Error ? error : new Error(String(error)));
-                  return;
-                }
-                if (frame !== undefined) message(frame);
-              };
-              this.liveSubscribers.add(receive);
-              return () => { this.liveSubscribers.delete(receive); };
-            }
-            const stream = engine.openLiveStream(clientId, since);
-            this.liveStreams.set(stream, { message, failed });
-            this.drainLive(engine, stream);
-            return () => {
-              this.liveStreams.delete(stream);
-              engine.closeLiveStream(stream);
-            };
+            return this.liveFeeds.open(() => engine, clientId, since, { message: (frame) => message(toPayloadValue(frame)), failed });
           },
         };
       },
@@ -776,48 +755,14 @@ export class OrbitalServerRuntime {
   }
 
   private publishLiveItem(item: LiveBroadcastItem): void {
-    const engine = this.kernelEngine;
-    if (engine === null) {
-      this.sendLive([item]);
-      return;
-    }
-    this.sendReleased(engine, engine.liveRelease(item));
-  }
-
-  /** Send exactly the items the kernel released, in the order it released them, and drain the windows with a frame to read. */
-  private sendReleased(engine: KernelEngine, released: KernelReleased): void {
-    this.sendLive(released.items);
-    for (const stream of released.streams) this.drainLive(engine, stream);
-  }
-
-  private sendLive(items: LiveBroadcastItem[]): void {
-    for (const item of items) {
-      for (const receive of this.liveSubscribers) receive(item);
-    }
+    this.liveFeeds.publish(this.kernelEngine, item);
   }
 
   /** A response answered straight to its tab moved its session's versions on: the kernel releases the pushes waiting behind them. */
   private noteDirectAnswer(response: EventResponse): void {
     const engine = this.kernelEngine;
     if (engine === null || response.frames === undefined) return;
-    this.sendReleased(engine, engine.liveDirectAnswered(response.frames));
-  }
-
-  /** Hand live stream `stream`'s reader the frames the kernel has for it. A failed read is that stream's failure alone. */
-  private drainLive(engine: KernelEngine, stream: number): void {
-    const reader = this.liveStreams.get(stream);
-    if (reader === undefined) return;
-    for (;;) {
-      let frame: ReturnType<KernelEngine['liveStreamNext']>;
-      try {
-        frame = engine.liveStreamNext(stream);
-      } catch (error) {
-        reader.failed(error instanceof Error ? error : new Error(String(error)));
-        return;
-      }
-      if (frame === undefined) return;
-      reader.message(toPayloadValue(frame));
-    }
+    this.liveFeeds.directAnswered(engine, response.frames);
   }
 
   /** One item the kernel made for a response: to the live sinks, and a dispatch it carries also to the host-dispatch sink. */
@@ -862,7 +807,9 @@ export class OrbitalServerRuntime {
     }).catch(
       (error: Error) => {
         effectLog.error('deferred-outcome:failed', { orbitalName, event: request.event, trait: request.targetTrait, error: error.message });
-        if (engine !== null && this.kernelEngine === engine) this.inboundWaits.fail(engine, error.message);
+        if (engine === null || this.kernelEngine !== engine) return;
+        this.inboundWaits.settle(engine, [], performance.now(), error.message);
+        this.armWake();
       },
     );
   }
@@ -985,18 +932,8 @@ export class OrbitalServerRuntime {
     request: ExternalInputRequest,
     onPush?: (item: PushItem) => void,
   ): Promise<EventResponse> {
-    if (this.kernelEngine === null) {
-      const verdict = (await this.contractEngine()).admitInput(orbitalName, request);
-      return 'refused' in verdict ? verdict.refused : this.dispatchInputRequest(orbitalName, verdict.admitted, onPush);
-    }
-    return this.dispatchInputRequest(orbitalName, {
-      event: request.event,
-      targetTrait: request.targetTrait,
-      payload: request.payload ?? {},
-      ...(request.entityId !== undefined ? { entityId: request.entityId } : {}),
-      ...(request.askedUnder !== undefined ? { askedUnder: request.askedUnder } : {}),
-      ...(request.clientId !== undefined ? { clientId: request.clientId } : {}),
-    }, onPush);
+    const verdict = (this.kernelEngine ?? await this.contractEngine()).admitInput(orbitalName, request);
+    return 'refused' in verdict ? verdict.refused : this.dispatchInputRequest(orbitalName, verdict.admitted, onPush);
   }
 
   /** An input request is an outside call: the kernel admits only a declared input a route page offers, and runs it as the client it names, else the signed-out visitor (EXEC-SEED-5). */

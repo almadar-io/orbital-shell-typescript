@@ -23,6 +23,7 @@ interface FakeView extends KernelSceneCanvas {
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
     frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
+    again: ReturnType<typeof vi.fn<() => number | undefined>>;
     render: ReturnType<typeof vi.fn<() => void>>;
     input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
     inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
@@ -57,6 +58,7 @@ function fakeView(): FakeView {
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setMotion: vi.fn<(enabled: boolean) => void>(),
         frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
+        again: vi.fn<() => number | undefined>(() => undefined),
         render: vi.fn<() => void>(),
         input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
         inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),
@@ -282,6 +284,7 @@ async function mountMoving(first: Node[]) {
     const view = fakeView();
     let nodes = first;
     view.frame.mockImplementation(() => true);
+    view.again.mockReturnValue(0);
     view.semanticTree.mockImplementation(() => tree(nodes));
     current = { loadModule: () => Promise.reject(new Error("no module in this test")),
         keepsScenes: false,
@@ -413,6 +416,33 @@ describe("G-CROSS-684 the tree is read again only when the canvas says it change
         });
         await runFrames(4);
         expect(view.semanticTree).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('an assistive technology wakes the sleeping canvas', () => {
+    it('a mirrored link activated on a resting page paints it once', async () => {
+        install();
+        const view = fakeView();
+        view.semanticRevision.mockImplementation(() => 7);
+        view.semanticTree.mockImplementation(() => tree([{ id: 'l', role: 'link', name: 'About', href: '/about', order: 0 }]));
+        current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+            isolated: () => { throw new Error('no isolated engine in this test'); }, sceneCanvas: () => Promise.resolve(view), keepsScenes: false };
+        const { container } = render(<OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d', unitScale: 1 }} width={400} height={300} />);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        await runFrames(4);
+        expect(frames).toHaveLength(0);
+        const paints = view.render.mock.calls.length;
+        const link = container.querySelector('a');
+        if (link === null) throw new Error('no link');
+        await act(async () => {
+            fireEvent.click(link);
+        });
+        await runFrames(4);
+        expect(view.accessAction).toHaveBeenCalledWith('l', 'activate');
+        expect(view.render.mock.calls.length).toBe(paints + 1);
+        expect(frames).toHaveLength(0);
     });
 });
 

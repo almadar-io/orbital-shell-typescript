@@ -8,12 +8,14 @@ import type { EmittedEvent, EventRequest } from '@almadar/core';
 import type { LiveBroadcastItem } from '@almadar/core/kernel-wire';
 import type { InboundWaits, KernelEngine } from '@almadar/shell-runtime';
 
+type WakeKernel = Pick<KernelEngine, 'nextWakeInMs' | 'driveDue' | 'inboundSettle'>;
+
 export class WakeClock {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
 
   constructor(
-    private readonly engine: () => KernelEngine | null,
+    private readonly engine: () => WakeKernel | null,
     private readonly run: (orbital: string, request: EventRequest) => Promise<EmittedEvent[]>,
     private readonly relayed: (items: LiveBroadcastItem[]) => void,
     private readonly waits: InboundWaits,
@@ -49,15 +51,13 @@ export class WakeClock {
     const ran = Object.entries(woke.requests).flatMap(([orbital, requests]) => requests.map((request) => this.run(orbital, request)));
     this.relayed(woke.relayed);
     this.arm();
-    void Promise.all(ran).then(
-      (emitted) => {
-        if (this.closed || this.engine() !== engine) return;
-        this.waits.settle(engine, emitted.flat(), performance.now());
-        this.arm();
-      },
-      (failure) => {
-        if (!this.closed && this.engine() === engine) this.waits.fail(engine, failure instanceof Error ? failure.message : String(failure));
-      },
-    );
+    // Settled once, when every tick of this wake ended: until then the kernel cannot tell a delivery a running tick will answer.
+    void Promise.allSettled(ran).then((outcomes) => {
+      if (this.closed || this.engine() !== engine) return;
+      const failed = outcomes.find((outcome) => outcome.status === 'rejected');
+      const failure = failed === undefined ? undefined : failed.reason instanceof Error ? failed.reason.message : String(failed.reason);
+      this.waits.settle(engine, outcomes.flatMap((outcome) => (outcome.status === 'fulfilled' ? outcome.value : [])), performance.now(), failure);
+      this.arm();
+    });
   }
 }

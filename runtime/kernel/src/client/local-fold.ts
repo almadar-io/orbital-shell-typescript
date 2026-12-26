@@ -5,7 +5,7 @@
  * a tick frame).
  */
 import type { EventResponse } from '@almadar/core';
-import type { FrameDelta } from '@almadar/core/kernel-wire';
+import type { ClientIn, FrameDelta } from '@almadar/core/kernel-wire';
 import type { CircuitStore } from './circuit-store.js';
 import type { TransitionObserver } from './trait-types.js';
 
@@ -23,11 +23,12 @@ export function paintResponse(store: CircuitStore, framesSince: FramesSince, res
   paintFrames(store, response.frames, framesSince);
 }
 
-export function traceResponse(observer: TransitionObserver | undefined, response: EventResponse): void {
+export function traceResponse(observer: TransitionObserver | undefined, response: EventResponse, openedBy: ClientIn['kind']): void {
   if (observer === undefined) return;
   for (const hop of response.transitions ?? []) {
     observer.onTransition({
       traitName: hop.trait,
+      openedBy,
       from: hop.from,
       to: hop.to,
       ...(hop.event !== undefined ? { event: hop.event } : {}),

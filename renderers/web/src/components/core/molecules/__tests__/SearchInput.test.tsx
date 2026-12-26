@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SearchInput } from '../SearchInput';
 import { EventBusProvider } from '../../../../core';
@@ -178,5 +178,72 @@ describe('SearchInput', () => {
       </TestWrapper>
     );
     expect(screen.getByPlaceholderText('Find').getAttribute('aria-busy')).not.toBe('true');
+  });
+});
+
+describe('SearchInput and the program value', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const box = (value: string, onSearch?: (term: string) => void) => (
+    <TestWrapper>
+      <SearchInput value={value} query="TaskQuery" debounceMs={100} onSearch={onSearch} />
+    </TestWrapper>
+  );
+  const type = (text: string) => {
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: text } });
+  };
+  const shown = () => screen.getByRole<HTMLInputElement>('searchbox').value;
+
+  it('keeps newer typing when a slow echo of an earlier term lands', () => {
+    const { rerender } = render(box(''));
+    type('inv');
+    act(() => { vi.advanceTimersByTime(100); });
+    type('invoice');
+    act(() => { vi.advanceTimersByTime(100); });
+    rerender(box('inv'));
+    expect(shown()).toBe('invoice');
+    rerender(box('invoice'));
+    expect(shown()).toBe('invoice');
+  });
+
+  it('control: a value the box never sent replaces the text and cancels the pending search', () => {
+    const onSearch = vi.fn();
+    const { rerender } = render(box('', onSearch));
+    type('inv');
+    rerender(box('receipts', onSearch));
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(shown()).toBe('receipts');
+    expect(onSearch).not.toHaveBeenCalled();
+  });
+
+  it('sends the pending term once when the box loses focus', () => {
+    const onSearch = vi.fn();
+    render(box('', onSearch));
+    type('inv');
+    fireEvent.blur(screen.getByRole('searchbox'));
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(onSearch.mock.calls).toEqual([['inv']]);
+  });
+
+  it('control: blur with nothing pending sends nothing', () => {
+    const onSearch = vi.fn();
+    render(box('', onSearch));
+    fireEvent.blur(screen.getByRole('searchbox'));
+    expect(onSearch).not.toHaveBeenCalled();
+  });
+
+  it('shows the program value on return, not an earlier term of the same query name', () => {
+    const first = render(box(''));
+    type('inv');
+    act(() => { vi.advanceTimersByTime(100); });
+    first.unmount();
+    render(box(''));
+    expect(shown()).toBe('');
   });
 });

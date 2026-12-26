@@ -75,9 +75,23 @@ pub fn client_runtime_files(
     let mut files = vec![
         ("client.json".to_string(), serde_json::to_string_pretty(&manifest).unwrap_or_default()),
         ("themes.css".to_string(), themes.css.clone()),
+        ("font-preload.html".to_string(), font_preload_html(&themes.definitions, default_theme.as_deref())),
     ];
     files.extend(assets);
     files
+}
+
+/// `font-preload.html`: one preload per font file of the theme the client applies, put into the client's pages by
+/// whoever builds them. `as="fetch"` anonymous, which is how the canvas fetches them.
+fn font_preload_html(definitions: &[orbital_core_base::schema::types::ThemeDefinition], default_theme: Option<&str>) -> String {
+    let applied: Vec<_> = definitions.iter().filter(|t| Some(&*t.name) == default_theme).cloned().collect();
+    orbital_core_base::theme::theme_font_files(&applied)
+        .iter()
+        .map(|url| {
+            let href = url.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;");
+            format!("<link rel=\"preload\" as=\"fetch\" href=\"{href}\" crossorigin=\"anonymous\">\n")
+        })
+        .collect()
 }
 
 /// `program.client.orb`: the resolved program as the web client fetches it (keys sorted, without what no
@@ -285,6 +299,30 @@ mod client_theme_tests {
         assert_eq!(manifest["defaultTheme"], "clay");
         assert!(file(&files, "themes.css").contains("[data-theme=\"clay-light\"]"));
         assert!(!file(&files, "themes.css").contains("[data-theme=\"minimalist-light\"]"));
+    }
+
+    fn with_body_file(name: &str, url: Option<&str>) -> orbital_core_base::schema::types::ThemeDefinition {
+        let mut theme = orbital_core_base::theme::ThemePresets::installed().get(name).cloned().expect(name);
+        let scale = theme.tokens.type_scale.get_or_insert_with(Default::default);
+        (scale.display_file, scale.body_file, scale.mono_file) = (None, url.map(String::from), None);
+        theme.variants = None;
+        theme
+    }
+
+    #[test]
+    fn the_applied_themes_font_files_are_preloaded_and_no_other_themes() {
+        let themes = [with_body_file("clay", Some("https://fonts.test/A.ttf?a=1&b=2")), with_body_file("minimalist", Some("https://fonts.test/Other.ttf"))];
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true, &ThemeSheet::painted(&themes));
+        assert_eq!(
+            file(&files, "font-preload.html"),
+            "<link rel=\"preload\" as=\"fetch\" href=\"https://fonts.test/A.ttf?a=1&amp;b=2\" crossorigin=\"anonymous\">\n"
+        );
+    }
+
+    #[test]
+    fn control_a_theme_naming_no_font_file_preloads_nothing() {
+        let files = client_runtime_files(&OirModule::new("app", "1.0.0"), "en", None, None, true, &ThemeSheet::painted(&[with_body_file("clay", None)]));
+        assert_eq!(file(&files, "font-preload.html"), "");
     }
 }
 

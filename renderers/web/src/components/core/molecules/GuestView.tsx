@@ -32,7 +32,7 @@ import { UISlotProvider, useUISlots } from '../../../providers/UISlotContext';
 import { UISlotRenderer } from '../organisms/UISlotRenderer';
 import { HostHrefBaseProbe, useInAppLinkInterceptor } from '../../../lib/inAppLinks';
 import { CurrentPagePathProvider } from '../../../providers/CurrentPagePathContext';
-import { OrbitalThemeProvider } from '../../../providers/OrbitalThemeProvider';
+import { OrbitalThemeProvider, useThemeFontPreload } from '../../../providers/OrbitalThemeProvider';
 import { kernelRefusalOf } from '../../../lib/kernel-refusal';
 import { KernelEngineContext, useKernelEngine } from '../../../providers/KernelEngineContext';
 import type { SlotProps } from '../../../providers/UISlotContext';
@@ -116,8 +116,8 @@ export interface GuestViewProps {
   theme?: ThemeRef;
   /** A theme the opener's viewer picked (a registry key): it replaces the guest's own theme. */
   themeOverride?: string;
-  /** The guest's client program, when it was opened split: the view runs its `[client]` traits itself and paints them. A blob (EXEC-DIST-16b) is read from the host's table. */
-  program?: OrbitalSchema | BlobMarker;
+  /** The guest's client program as the JSON text `program/open` answered, when it was opened split: the view runs its `[client]` traits itself and paints them. */
+  program?: string | BlobMarker;
   /** The opener trait's declared event a split guest's server leg is emitted as, with { guest, leg, orbital, body }: `body` is the events request as JSON text. */
   leg?: EventKey;
   /** The opener trait's declared event emitted with { guest, leg } once the view has taken that leg's answer. */
@@ -193,10 +193,15 @@ function emittedEventOf(value: EventPayload | null | undefined): EmittedEvent | 
   return isEventResponse(wrapped) ? wrapped.emittedEvents[0] : undefined;
 }
 
-/** A program the opener handed: as it is, or read from the bytes its blob marker carries (EXEC-DIST-16b). */
+/** A lazy page's program the opener handed: as it is, or read from the bytes its blob marker carries (EXEC-DIST-16b). */
 function programOf(program: OrbitalSchema | BlobMarker): OrbitalSchema {
   if (!isBlobMarker(program)) return program;
   return readBlob<OrbitalSchema>(program);
+}
+
+/** The guest's client program text: as it is, or read from the bytes its blob marker carries (EXEC-DIST-16b). */
+function programTextOf(program: string | BlobMarker): string {
+  return isBlobMarker(program) ? readBlob<string>(program) : program;
 }
 
 /** A split guest: its client program runs here, its server legs travel to the opener as `leg` events. */
@@ -212,7 +217,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
   traced?: EventKey;
   signIn?: EventKey;
   signedIn: boolean;
-  program: OrbitalSchema | BlobMarker;
+  program: string | BlobMarker;
   leg: EventKey;
   legTaken?: EventKey;
   legAnswers: ReadonlyArray<GuestLegAnswer>;
@@ -225,9 +230,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
   const bus = useRef(eventBus);
   bus.current = eventBus;
   // The view is keyed by guest, so this is one opened program: a repaint of the stage hands an equal program anew, which must not restart it.
-  const opened = useRef<OrbitalSchema | undefined>(undefined);
-  opened.current ??= programOf(program);
-  const guestProgram = opened.current;
+  const [guestProgram] = useState(() => programTextOf(program));
   const lazyLoader = useMemo(
     () => (lazy === undefined ? undefined : new AskedLoader((file) => bus.current.emit(`UI:${lazy}`, { guest, file }))),
     [lazy, guest],
@@ -240,12 +243,22 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
     }
   }, [lazyAnswers, lazyLoader, lazyTaken, guest]);
   const listeners = useRef(new Set<(message: ChannelMessage) => void>());
+  const feeds = useRef(new Set<number>());
   const transport = useMemo(() => {
     const hear = (message: ChannelMessage) => listeners.current.forEach((listener) => listener(message));
     return createChannelTransport({
       post(message) {
         if (message.almadarChannel === 'register') {
           queueMicrotask(() => hear({ almadarChannel: 'registered', id: message.id, held: true }));
+          return;
+        }
+        if (message.almadarChannel === 'open-feed') {
+          feeds.current.add(message.id);
+          queueMicrotask(() => hear({ almadarChannel: 'feed-opened', id: message.id }));
+          return;
+        }
+        if (message.almadarChannel === 'close-feed') {
+          feeds.current.delete(message.id);
           return;
         }
         if (message.almadarChannel !== 'send') return;
@@ -271,6 +284,9 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
   }, [legAnswers, legTaken, guest, epoch]);
   const foldedSeq = useRef(0);
   useEffect(() => {
+    const feedFrame = (data: string) => {
+      for (const id of feeds.current) listeners.current.forEach((listener) => listener({ almadarChannel: 'frame', id, data }));
+    };
     let highest = foldedSeq.current;
     for (const dispatched of hostDispatches) {
       if (dispatched.seq <= foldedSeq.current) continue;
@@ -281,7 +297,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
           log.error('push:malformed', { guest, seq: dispatched.seq });
           continue;
         }
-        listeners.current.forEach((listener) => listener({ almadarChannel: 'push', emitted, target: dispatched.target }));
+        feedFrame(JSON.stringify({ type: 'bus', event: emitted.event, payload: emitted.payload, source: emitted.source, target: dispatched.target }));
         continue;
       }
       const { orbitalName, request, response } = dispatched;
@@ -289,24 +305,29 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
         log.error('dispatch:malformed', { guest, orbital: orbitalName, seq: dispatched.seq });
         continue;
       }
-      listeners.current.forEach((listener) => listener({ almadarChannel: 'dispatched', orbitalName, request, response }));
+      feedFrame(JSON.stringify({ type: 'dispatch', orbitalName, request, response }));
     }
     if (highest === foldedSeq.current) return;
     foldedSeq.current = highest;
     if (dispatchesTaken !== undefined) bus.current.emit(`UI:${dispatchesTaken}`, { guest, seq: highest });
   }, [hostDispatches, dispatchesTaken, guest]);
-  const pendingMoves = useRef<GuestMove[]>([]);
-  // The view loads until the viewer first presses or types in it; from then on its moves are the viewer's own.
-  const acted = useRef(false);
-  const onViewerInput = useCallback(() => { acted.current = true; }, []);
+  const pendingMoves = useRef<Array<{ input: boolean; move: GuestMove }>>([]);
   const onTransition = useCallback((trace: TransitionTrace) => {
     if (moved === undefined) return;
-    pendingMoves.current.push({ trait: trace.traitName, ...(trace.event !== undefined ? { event: trace.event } : {}), from: trace.from, to: trace.to, fired: trace.firedArm !== undefined });
+    pendingMoves.current.push({
+      input: trace.openedBy === 'dispatch' || trace.openedBy === 'emit',
+      move: { trait: trace.traitName, ...(trace.event !== undefined ? { event: trace.event } : {}), from: trace.from, to: trace.to, fired: trace.firedArm !== undefined },
+    });
     if (pendingMoves.current.length > 1) return;
     queueMicrotask(() => {
-      const moves = pendingMoves.current;
+      const pending = pendingMoves.current;
       pendingMoves.current = [];
-      bus.current.emit(`UI:${moved}`, { guest, moves, input: acted.current });
+      let start = 0;
+      for (let end = 1; end <= pending.length; end += 1) {
+        if (end < pending.length && pending[end].input === pending[start].input) continue;
+        bus.current.emit(`UI:${moved}`, { guest, moves: pending.slice(start, end).map((entry) => entry.move), input: pending[start].input });
+        start = end;
+      }
     });
   }, [moved, guest]);
   const onTraced = useCallback((batch: HopBatch) => {
@@ -319,8 +340,12 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
   // Every guest runs on its own kernel instance, so the memory a large guest grows is freed once it closes (G-ORBITAL-WASM-009).
   const engine = useKernelEngine();
   const ownEngine = useMemo(() => (engine === null ? null : engine.isolated()), [engine]);
+  // Loaded beside the preview chunk, not after it; the circuit awaits the same promise and takes its failure.
+  useEffect(() => {
+    ownEngine?.loadModule().catch((error: Error) => log.error('engine:load-failed', { guest, error: error.message }));
+  }, [ownEngine, guest]);
   return (
-    <Box fullWidth fullHeight onPointerDownCapture={onViewerInput} onKeyDownCapture={onViewerInput}>
+    <Box fullWidth fullHeight>
     <KernelEngineContext.Provider value={ownEngine}>
     <Suspense fallback={null}>
       <OrbPreview schema={guestProgram} transport={transport} {...(lazyLoader === undefined ? {} : { lazyLoader })} onTransition={onTransition} onTraced={onTraced} onSignIn={onSignIn} authority={signedIn ? 'authenticated' : 'anonymous'} isolated frame="contained" height="100%" initialPagePath={route} themeOverride={themeOverride} />
@@ -338,6 +363,7 @@ export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navi
   const inHostRouter = useInRouterContext();
   const [hostHrefBase, setHostHrefBase] = useState('/');
   const frameRef = useRef<HTMLDivElement>(null);
+  useThemeFontPreload(theme, themeOverride);
   const onPath = useCallback((route: string) => {
     if (navigate !== undefined) eventBus.emit(`UI:${navigate}`, { guest, route });
   }, [eventBus, navigate, guest]);
@@ -368,7 +394,7 @@ export const GuestView: React.FC<GuestViewProps> = ({ guest, source, roots, navi
       })
     : children;
   return (
-    <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait}>
+    <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait} guest>
     <UISlotProvider>
       {paints !== undefined && <SeedGuestPaints paints={paints} />}
       {inHostRouter ? <HostHrefBaseProbe onBase={setHostHrefBase} /> : null}

@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { KernelCanvas3D } from '@almadar/shell-runtime/kernel/wire';
 import type { KernelEngineValue } from '../../../../providers/KernelEngineContext';
 
@@ -20,6 +20,7 @@ interface FakeView extends KernelCanvas3D {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string, themeJson: string) => void>>;
     resize: ReturnType<typeof vi.fn<(w: number, h: number, r: number) => void>>;
     setReducedMotion: ReturnType<typeof vi.fn<(reduced: boolean) => void>>;
+    again: ReturnType<typeof vi.fn<() => number | undefined>>;
     render: ReturnType<typeof vi.fn<() => void>>;
     frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
     free: ReturnType<typeof vi.fn<() => void>>;
@@ -30,6 +31,7 @@ function fakeView(): FakeView {
         setScene: vi.fn<(nodeJson: string, themeJson: string) => void>(),
         resize: vi.fn<(w: number, h: number, r: number) => void>(),
         setReducedMotion: vi.fn<(reduced: boolean) => void>(),
+        again: vi.fn<() => number | undefined>(() => undefined),
         render: vi.fn<() => void>(),
         frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
         webgpu: () => true,
@@ -100,6 +102,74 @@ async function mount(view: FakeView, scale: number) {
     });
     return { ...result, rerenderWith: (s: number) => result.rerender(ui(s)) };
 }
+
+describe('OrbitalCanvas3D ticks only while a frame is due', () => {
+    it('an unchanged page stops; a resize and a new scene each wake it and it stops again', async () => {
+        const view = fakeView();
+        const { rerenderWith } = await mount(view, 2);
+        await runFrames(4);
+        expect(frames).toHaveLength(0);
+        const paints = view.render.mock.calls.length;
+        await act(async () => {
+            for (const fit of [...fitters]) fit([], observerOf);
+        });
+        await runFrames(4);
+        await act(async () => {
+            rerenderWith(3);
+        });
+        await runFrames(4);
+        expect(view.render.mock.calls.length).toBe(paints + 2);
+        expect(frames).toHaveLength(0);
+    });
+
+    it('control: a camera or animation still moving keeps it painting', async () => {
+        const view = fakeView();
+        view.frame.mockReturnValue(true);
+        view.again.mockReturnValue(0);
+        await mount(view, 2);
+        const before = view.render.mock.calls.length;
+        await runFrames(5);
+        expect(view.render.mock.calls.length).toBe(before + 5);
+    });
+
+    it('a pointer move that answers false does not wake it; one that answers true paints', async () => {
+        const view = fakeView();
+        const pointerMove = vi.fn<(id: number, x: number, y: number) => boolean>(() => false);
+        view.pointerMove = pointerMove;
+        const { container } = await mount(view, 2);
+        await runFrames(4);
+        const canvas = container.querySelector('canvas');
+        if (canvas === null) throw new Error('no canvas');
+        const paints = view.render.mock.calls.length;
+        await act(async () => {
+            fireEvent.pointerMove(canvas);
+        });
+        expect(pointerMove).toHaveBeenCalledTimes(1);
+        expect(frames).toHaveLength(0);
+        pointerMove.mockReturnValue(true);
+        await act(async () => {
+            fireEvent.pointerMove(canvas);
+        });
+        await runFrames(4);
+        expect(view.render.mock.calls.length).toBe(paints + 1);
+    });
+
+    it('while an asset is on its way it ticks without painting, and paints when it lands', async () => {
+        const view = fakeView();
+        view.again.mockReturnValue(0);
+        await mount(view, 2);
+        await runFrames(3);
+        const paints = view.render.mock.calls.length;
+        await runFrames(3);
+        expect(frames).toHaveLength(1);
+        expect(view.render.mock.calls.length).toBe(paints);
+        view.frame.mockReturnValueOnce(true);
+        view.again.mockReturnValue(undefined);
+        await runFrames(4);
+        expect(view.render.mock.calls.length).toBe(paints + 1);
+        expect(frames).toHaveLength(0);
+    });
+});
 
 describe('OrbitalCanvas3D through a wasm trap', () => {
     it('a view that traps is never called again and the page stays up', async () => {

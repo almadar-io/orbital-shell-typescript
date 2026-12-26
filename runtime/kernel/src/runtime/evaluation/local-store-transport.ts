@@ -46,7 +46,8 @@ export interface LocalKernelOptions {
 
 /** A local store's rows as the kernel holds them: browser-stored entities (`stores`, the kernel's map) in `store`, every other entity in `memory` (a native `MemoryStore` adapter). */
 export function localStorePersistence(stores: Readonly<Record<string, string>>, store: PersistenceAdapter, memory: PersistenceAdapter): PersistenceAdapter {
-  return routeByEntity(new Set(Object.values(stores)), store, memory);
+  // The kernel declares capabilities by entity name and asks for rows by store name.
+  return routeByEntity(new Set([...Object.keys(stores), ...Object.values(stores)]), store, memory);
 }
 
 /** A kernel over a local store, answering its I/O with `persistence` and the given ports. */

@@ -49,6 +49,23 @@ class FakeContext {
 
 const start = (key: string, extra: Record<string, number> = {}): AudioScheduleCommand => ({ start: { key, source: '/a.ogg', at: 2, offset: 1.5, rate: 0.5, gain: 0.8, ...extra } });
 
+const from = (key: string, source: string): AudioScheduleCommand => ({ start: { key, source, at: 2, offset: 1.5, rate: 1, gain: 1 } });
+
+/** Every fetch stays open until the test releases its source. */
+function holdLoads(): (source: string, status?: number) => void {
+  const gates = new Map<string, (status: number) => void>();
+  vi.stubGlobal('fetch', vi.fn((source: string) => new Promise((resolve) => {
+    gates.set(source, (status) => resolve({ ok: status === 200, status, arrayBuffer: async () => new ArrayBuffer(4) }));
+  })));
+  return (source, status = 200) => gates.get(source)?.(status);
+}
+
+/** A source stopped at or before the current audio time produces no sound. */
+function heard(): FakeSource[] {
+  const [ctx] = FakeContext.made;
+  return ctx.sources.filter((s) => !s.stops.some((at) => at <= ctx.currentTime));
+}
+
 async function failure(run: Promise<unknown>): Promise<{ kind: HostAskFailureKind; message: string } | undefined> {
   try {
     await run;
@@ -84,17 +101,59 @@ describe('audio/schedule and audio/clock host asks', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('the host orders nothing: a stop that arrives while the start is still loading is a no-op and the start then plays', async () => {
-    let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    vi.stubGlobal('fetch', vi.fn(async () => { await gate; return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) }; }));
+  it('the sources of one ask load at the same time', async () => {
+    const release = holdLoads();
+    const run = scheduleAudio([start('a'), from('b', '/b.ogg')]);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/a.ogg', '/b.ogg']);
+    release('/b.ogg');
+    release('/a.ogg');
+    await run;
+    expect(FakeContext.made[0].sources.map((s) => s.starts)).toEqual([[[2, 1.5]], [[2, 1.5]]]);
+  });
+
+  it('a stop sent while its start is loading is applied after it: the voice is never heard', async () => {
+    const release = holdLoads();
     const first = scheduleAudio([start('a')]);
-    await scheduleAudio([{ stop: { key: 'a', at: 9 } }]);
-    release();
-    await first;
-    const [source] = FakeContext.made[0].sources;
-    expect(source.starts).toEqual([[2, 1.5]]);
-    expect(source.stops).toEqual([]);
+    const second = scheduleAudio([{ stop: { key: 'a', at: 9 } }]);
+    release('/a.ogg');
+    await Promise.all([first, second]);
+    expect(FakeContext.made[0].sources[0].stops).toEqual([9]);
+    expect(heard()).toEqual([]);
+  });
+
+  it('start, stop, start while loading plays once: the later start', async () => {
+    const release = holdLoads();
+    const runs = [
+      scheduleAudio([start('a')]),
+      scheduleAudio([{ stop: { key: 'a', at: 9 } }]),
+      scheduleAudio([start('a', { at: 14 })]),
+    ];
+    release('/a.ogg');
+    await Promise.all(runs);
+    expect(heard().map((s) => s.starts)).toEqual([[[14, 1.5]]]);
+  });
+
+  it('an ask for another key is not held by a slow load', async () => {
+    const release = holdLoads();
+    const slow = scheduleAudio([start('a')]);
+    const quick = scheduleAudio([from('b', '/b.ogg')]);
+    release('/b.ogg');
+    await quick;
+    expect(FakeContext.made[0].sources).toHaveLength(1);
+    release('/a.ogg');
+    await slow;
+    expect(FakeContext.made[0].sources).toHaveLength(2);
+  });
+
+  it('a failed load fails its ask and does not hold the next ask for the same key', async () => {
+    const release = holdLoads();
+    const bad = failure(scheduleAudio([from('a', '/missing.ogg')]));
+    const next = scheduleAudio([start('a')]);
+    release('/a.ogg');
+    release('/missing.ogg', 404);
+    expect(await bad).toEqual({ kind: 'unavailable', message: 'audio/schedule: /missing.ogg did not load (404)' });
+    await next;
+    expect(heard().map((s) => s.starts)).toEqual([[[2, 1.5]]]);
   });
 
   it('starting a playing key stops the old voice at the new at', async () => {

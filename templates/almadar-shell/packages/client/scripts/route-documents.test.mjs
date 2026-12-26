@@ -175,6 +175,38 @@ describe('a route share image', () => {
   });
 });
 
+describe('theme font preloads', () => {
+  const link = '<link rel="preload" as="fetch" href="https://fonts.test/A.ttf" crossorigin="anonymous">\n';
+  const built = (fragment) => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'fonts-'));
+    fs.writeFileSync(path.join(dist, 'index.html'), INDEX);
+    if (fragment !== undefined) fs.writeFileSync(path.join(dist, 'font-preload.html'), fragment);
+    const manifest = { routes: [{ path: '/terms', page: 'Terms', access: 'public' }] };
+    writeRouteDocuments(manifest, dist);
+    writeRouteDocuments(manifest, dist);
+    return ['index.html', 'app-shell.html', 'terms/index.html'].map((file) => fs.readFileSync(path.join(dist, file), 'utf8'));
+  };
+
+  it('every page carries the compiler font preload once', () => {
+    for (const html of built(link)) expect(html.split(link)).toHaveLength(2);
+  });
+
+  it('control: without the fragment no preload is written', () => {
+    for (const html of built(undefined)) expect(html).not.toContain('rel="preload"');
+  });
+
+  it('a built page without </head> is refused when there are preloads to put in it', () => {
+    const headless = (fragment) => {
+      const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'fonts-'));
+      fs.writeFileSync(path.join(dist, 'index.html'), '<div id="root"></div>');
+      fs.writeFileSync(path.join(dist, 'font-preload.html'), fragment);
+      return () => writeRouteDocuments({ routes: [] }, dist);
+    };
+    expect(headless(link)).toThrow('no </head>');
+    expect(headless('')).not.toThrow();
+  });
+});
+
 describe('documentFiles', () => {
   it('the route declared notFound is also written as 404.html, which static hosts answer with status 404', () => {
     expect(documentFiles({ path: '/not-found', notFound: true })).toEqual(['not-found/index.html', '404.html']);

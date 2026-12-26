@@ -47,12 +47,13 @@ import { memoryTraitDefinitions, NO_CIRCUIT, programFacts, resolveCircuit, type 
 import type { OrbitalSchema, PersistenceAdapter, ThemeRef } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 import { recordingTransport, verifierAttached } from '../../lib/verificationRegistry';
-import { createLazyKernelClient } from '../../lib/kernel-client-lazy';
+import { closeKernelStreams, createLazyKernelClient } from '../../lib/kernel-client-lazy';
 import type { KernelClient } from '../../lib/kernel-client';
 import type { KernelInstance, KernelModule, KernelProgram } from '../../lib/kernel-wire';
 import { kernelOrbitals } from '../../lib/kernel-schema';
 import { KernelLoaderMissingError, type KernelEngineValue } from '../../providers/KernelEngineContext';
 import { KernelEngine } from '../../kernel/engine.js';
+import { kernelModuleTrapped } from '../../providers/kernel-engine';
 import { useTranslate, useRenderI18n } from '../../core';
 
 /** A program's type-contract stamp: the kernel refuses to register a program carrying neither field. */
@@ -209,15 +210,15 @@ export function useCircuitKernel(
   // A view given a browser store opens a `store` kernel over it for the legs whose rows live there.
   const storesRows = options.browserStore !== undefined;
 
-  const [generation, setGeneration] = useState(0);
-  const rebuildKernel = useCallback((error: Error) => {
-    log.error('kernel-rebuilt', { error: error.message });
-    setGeneration((g) => g + 1);
-  }, []);
+  // A trap is the page's failure: the module it happened in is not used again, and only a reload loads a fresh one.
+  const [trap, setTrap] = useState<{ loadModule: typeof loadModule; error: Error } | undefined>(undefined);
+  const trapError = trap?.loadModule === loadModule ? trap.error : undefined;
 
-  const kernelInstance = useMemo<Promise<KernelInstance>>(() => {
+  const { kernelInstance, trapped } = useMemo(() => {
+    let module: KernelModule | undefined;
     const program = (): string => writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) });
     const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
+      module = mod;
       const kernel = openKernel(mod, program(), getTabClientId(), halves);
       if (storesRows) kernel.stateBrowserStore();
       if (keepsScenes) kernel.keepScenes(KEPT_SCENES);
@@ -232,8 +233,14 @@ export function useCircuitKernel(
     const instance = make();
     // A failure surfaces on the first dispatch that awaits it; a circuit with nothing to run never does.
     instance.catch((err) => log.error('kernel-load-failed', { error: String(err) }));
-    return instance;
-  }, [loadModule, keepsScenes, orbitalName, orbitals, metadata, stamp, halves, storesRows, generation]);
+    const onTrap = (error: Error): void => {
+      if (module !== undefined) kernelModuleTrapped(module, error);
+      setTrap({ loadModule, error });
+    };
+    return { kernelInstance: instance, trapped: onTrap };
+  }, [loadModule, keepsScenes, orbitalName, orbitals, metadata, stamp, halves, storesRows]);
+  // A rebuild or the view's end discards the instance, and no other instance can name its stream keys.
+  useEffect(() => () => closeKernelStreams(kernelInstance), [kernelInstance]);
 
   // The kernel's answer for the page, asked of the one instance: the traits it mounts and what it holds of each.
   const [answered, setAnswered] = useState<{ instance: Promise<KernelInstance>; page: string | undefined; route: string | undefined; state: { status: 'ready'; resolved: ResolvedCircuit } | { status: 'failed'; error: Error } } | undefined>(undefined);
@@ -274,11 +281,12 @@ export function useCircuitKernel(
   const appTraitNames = program?.appTraitNames ?? NO_TRAIT_NAMES;
   const browserEntities = program?.browserEntities;
   const circuit = useMemo<CircuitState>(() => {
+    if (trapError !== undefined) return { status: 'failed', error: trapError };
     if (current === undefined) return { status: 'pending' };
     if (current.status !== 'ready') return current;
     const { page, theme } = current.resolved;
     return { status: 'ready', page, ...(theme !== undefined ? { theme } : {}) };
-  }, [current]);
+  }, [current, trapError]);
 
   const { locale } = useTranslate();
   const i18n = useRenderI18n();
@@ -366,7 +374,7 @@ export function useCircuitKernel(
     store,
     registered: registered.promise,
     clientId: getTabClientId(),
-    onTrap: rebuildKernel,
+    onTrap: trapped,
     ...(clock !== undefined ? { clock } : {}),
     ...(options.observer !== undefined ? { observer: options.observer } : {}),
     ...(options.onTraced !== undefined ? { onTraced: options.onTraced } : {}),
@@ -375,7 +383,7 @@ export function useCircuitKernel(
     ...(readLazy !== undefined ? { readLazy } : {}),
     // The kv store is keyed by the program's name alone, so a locale switch keeps this client (and its local legs) open and its kept data in place.
     ...(programName !== '' ? { kvStore: { app: programName } } : {}),
-  }), [kernelInstance, store, registered, clock, effectiveTransport, options.observer, options.onTraced, gpu, programName, readLazy, rebuildKernel]);
+  }), [kernelInstance, store, registered, clock, effectiveTransport, options.observer, options.onTraced, gpu, programName, readLazy, trapped]);
   useEffect(() => {
     if (viewerLocale === undefined) return;
     kernelClient.viewerLocale(viewerLocale).catch((err: Error) => log.error('locale:refused', { locale: viewerLocale, error: err.message }));

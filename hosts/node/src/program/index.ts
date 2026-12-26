@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 
-import { execFile, spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
@@ -39,7 +39,7 @@ import {
   readValidatedProgram,
   TraitDescriptionSchema,
   BehaviorDescriptionSchema,
-  DescribeTargetSchema,
+  DescribeAskSchema,
   formatTraitValueLiteral,
   dependencyGraphOf,
   importsOf,
@@ -89,20 +89,12 @@ function runOrb(args: readonly string[], opts: ProgramHostOptions): Promise<OrbR
   return new Promise((done) => {
     execFile(bin, [...args], { cwd: opts.cwd, maxBuffer: 1024 * 1024 * 512 }, (error, stdout, stderr) => {
       const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
-      if (code !== 0) log.warn('orb exited non-zero', { args: args.join(' '), code, stderr });
-      done({ stdout, stderr, code });
+      // A string code is a failure to run `orb` at all: it wrote nothing, so the reason is the error's.
+      const reason = typeof error?.code === 'string' ? error.message : stderr;
+      if (code !== 0) log.warn('orb exited non-zero', { args: args.join(' '), code, stderr: reason });
+      done({ stdout, stderr: reason, code });
     });
   });
-}
-
-/** {@link runOrb} for a caller that cannot await (a prompt builder, a module-level allowlist). */
-function runOrbSync(args: readonly string[], opts: ProgramHostOptions): OrbRun {
-  const bin = opts.orbBin ?? resolveOrbBinary(opts.cwd);
-  const res = spawnSync(bin, [...args], { cwd: opts.cwd, maxBuffer: 1024 * 1024 * 512, encoding: 'utf-8' });
-  const code = res.error !== undefined ? 1 : (res.status ?? 1);
-  const stderr = res.error !== undefined ? res.error.message : res.stderr;
-  if (code !== 0) log.warn('orb exited non-zero', { args: args.join(' '), code, stderr });
-  return { stdout: res.stdout, stderr, code };
 }
 
 /** Any schema with zod's `safeParse` — core's schemas come from core's own zod instance. */
@@ -468,13 +460,13 @@ export async function behaviorResolve(value: Pick<TraitValue, 'behavior'>, opts:
 }
 
 /** Each installed behavior by name: its package's tier and prefix, and the UI pattern it is the factory of (the index `orb` derives, with no vectors read). */
-function installedBehaviorIndex(opts: ProgramHostOptions): Map<string, { tier: BehaviorTier; prefix: string; pattern?: string }> {
+async function installedBehaviorIndex(opts: ProgramHostOptions): Promise<Map<string, { tier: BehaviorTier; prefix: string; pattern?: string }>> {
   const out = new Map<string, { tier: BehaviorTier; prefix: string; pattern?: string }>();
   for (const pkg of discoverBehaviorPackages(opts.cwd)) {
     const tier: BehaviorTier = pkg.name === '@almadar/std' ? 'std' : pkg.name === '@almadar-io/behaviors' ? 'io' : 'unknown';
     // Only the two fields the index reads: the Rust host never lists a catalog here, so another row's values cannot fail a graph.
     const listed = CatalogEntrySchema.pick({ behavior: true, pattern: true }).strip().array();
-    const catalog = parseJson(listed, runOrbSync(['behaviors', 'catalog', '--json', '--no-vectors', '--no-traits', pkg.orb.prefix], opts), 'behavior/dependencies');
+    const catalog = parseJson(listed, await runOrb(['behaviors', 'catalog', '--json', '--no-vectors', '--no-traits', pkg.orb.prefix], opts), 'behavior/dependencies');
     for (const entry of catalog) {
       const name = entry.behavior.slice(pkg.orb.prefix.length + 1);
       if (!out.has(name)) out.set(name, { tier, prefix: pkg.orb.prefix, ...(entry.pattern !== undefined ? { pattern: entry.pattern } : {}) });
@@ -485,7 +477,7 @@ function installedBehaviorIndex(opts: ProgramHostOptions): Map<string, { tier: B
 
 /** `behavior/dependencies`: a program's dependency graph — each orbital's imports, then every installed behavior they reach, with its layer and its own imports. */
 export async function behaviorDependencies(program: OrbitalSchema, opts: ProgramHostOptions): Promise<DependencyGraph> {
-  const index = installedBehaviorIndex(opts);
+  const index = await installedBehaviorIndex(opts);
   const orbs = new Map<string, OrbitalSchema | null>();
   let frontier = [...new Set(importsOf(program, () => 'unknown').map((i) => i.behavior))];
   while (frontier.length > 0) {
@@ -604,6 +596,17 @@ async function programArg(op: string, value: EffectArg, opts: ProgramHostOptions
   }
 }
 
+/** A `behavior/describe|source|resolve` ask: `orb` reads the written specifier from `cwd`, so that must be the file the kernel judged. */
+function behaviorAsk(value: EffectArg | undefined, opts: ProgramHostOptions, context: ProgramCallContext | undefined): DescribeTarget | string {
+  const ask = DescribeAskSchema.safeParse(value);
+  if (!ask.success) return issuesOf(ask.error);
+  const { judgedPath, ...target } = ask.data;
+  if (judgedPath !== undefined && judgedPath !== `${resolve(opts.cwd, target.behavior)}.orb`) {
+    return `behavior "${target.behavior}" was judged as ${judgedPath}, which is not the file it names under ${opts.cwd}`;
+  }
+  return workspaceAccessError(target.behavior, opts, context) ?? target;
+}
+
 /**
  * Parse one program effect's positional arguments (the trailing emit config
  * already removed) and run it. Both execution paths call this — the
@@ -622,27 +625,21 @@ export async function runProgramEffect(op: ProgramEffectName, args: readonly Eff
         return { ok: true, result: await behaviorCatalog(scope.data, opts, options.traits === undefined ? {} : { traits: options.traits }) };
       }
       case 'behavior/describe': {
-        const value = DescribeTargetSchema.safeParse(args[0]);
-        if (!value.success) return fail(`${op}: ${issuesOf(value.error)}`);
+        const target = behaviorAsk(args[0], opts, context);
+        if (typeof target === 'string') return fail(`${op}: ${target}`);
         const none = booleanOptions(op, args[1], [] as const);
         if (typeof none === 'string') return fail(none);
-        const denied = workspaceAccessError(value.data.behavior, opts, context);
-        if (denied !== undefined) return fail(`${op}: ${denied}`);
-        return { ok: true, result: await behaviorDescribe(value.data, opts) };
+        return { ok: true, result: await behaviorDescribe(target, opts) };
       }
       case 'behavior/source': {
-        const value = DescribeTargetSchema.safeParse(args[0]);
-        if (!value.success) return fail(`${op}: ${issuesOf(value.error)}`);
-        const denied = workspaceAccessError(value.data.behavior, opts, context);
-        if (denied !== undefined) return fail(`${op}: ${denied}`);
-        return { ok: true, result: await behaviorSource(value.data, opts) };
+        const target = behaviorAsk(args[0], opts, context);
+        if (typeof target === 'string') return fail(`${op}: ${target}`);
+        return { ok: true, result: await behaviorSource(target, opts) };
       }
       case 'behavior/resolve': {
-        const value = DescribeTargetSchema.safeParse(args[0]);
-        if (!value.success) return fail(`${op}: ${issuesOf(value.error)}`);
-        const denied = workspaceAccessError(value.data.behavior, opts, context);
-        if (denied !== undefined) return fail(`${op}: ${denied}`);
-        const resolved = await behaviorResolve(value.data, opts);
+        const target = behaviorAsk(args[0], opts, context);
+        if (typeof target === 'string') return fail(`${op}: ${target}`);
+        const resolved = await behaviorResolve(target, opts);
         return 'error' in resolved ? fail(`${op}: ${resolved.error}`) : { ok: true, result: resolved };
       }
       case 'program/step': {

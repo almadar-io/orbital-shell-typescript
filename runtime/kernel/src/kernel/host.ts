@@ -422,7 +422,10 @@ async function callService(
     const result = await ports.callService(service, method, serviceParams(args), context);
     return result;
   };
-  const deferred = site?.followOn === true ? ports.deferCallOutcome(key !== undefined) : undefined;
+  if (key !== undefined && ports.inFlightCalls.inFlight(key)) {
+    return { kind: 'service', result: { error: `key ${key} already has a completion pending` } };
+  }
+  const deferred = site !== undefined && (key !== undefined || site.followOn) ? ports.deferCallOutcome(key !== undefined) : undefined;
   const complete = ports.completionRequest;
   if (site !== undefined && deferred !== undefined && complete !== undefined) {
     startDeferredCall(deferred, site, key, call, { ports, complete });
@@ -443,7 +446,7 @@ async function callService(
 /** How a deferred `call-service` settled, as the kernel's `completionRequest` reads it. */
 export type CallOutcomeWire = { ok: JsonValue } | { error: string } | { cancelled: true };
 
-/** A follow-on step's call: started, not awaited; the request its outcome starts, built by the kernel with the program's key (EXEC-QUEUE-10), goes to the host as a dispatch of its own. */
+/** A keyed or follow-on call: started, not awaited; the request its outcome starts, built by the kernel with the program's key (EXEC-QUEUE-10), goes to the host as a dispatch of its own. */
 function startDeferredCall(
   defer: (call: DeferredCallOutcome) => void,
   site: CallSiteWire,
@@ -455,6 +458,7 @@ function startDeferredCall(
   const deliver = (outcome: CallOutcomeWire): void => {
     const made = complete({ kind: 'call', site, ...(key !== undefined ? { key } : {}), outcome });
     if (made !== null) defer(made);
+    else if (key !== undefined) ports.endKeyedAsk?.(site, key);
   };
   const outcome = key === undefined
     ? call(undefined, true).then((value) => ({ cancelled: false as const, value }))
@@ -495,7 +499,9 @@ async function substrate(
     })).catch(failed);
     return { kind: 'serviceDeferred' };
   }
-  const pending = ports.inFlightCalls.run(key, (signal) => untilAborted(signal, substrateInPlace(ports, request, scope)));
+  // A keyed ask crossed the dispatch boundary (EXEC-CONC-8): the asking dispatch no longer waits on it.
+  const { flight: _answered, ...after } = scope;
+  const pending = ports.inFlightCalls.run(key, (signal) => untilAborted(signal, substrateInPlace(ports, request, after)));
   void pending.then((outcome) => {
     if (outcome.cancelled || outcome.value.kind !== 'substrate') return;
     deliver(complete({ kind: 'substrate', site, key, op: request.op, args: request.args, outcome: outcome.value.result }));
@@ -929,7 +935,7 @@ async function substrateInPlace(
   if (request.op === 'program/dispatch' || request.op === 'program/inputs' || request.op === 'program/resolve-rows') {
     const lent = ports.servicePorts({ orbital: scope.orbital, trait: '' }, undefined, () => {});
     try {
-      const delivered = await deliverAgentAsk(request.op, request.args, lent, ports, scope.originClientId);
+      const delivered = await deliverAgentAsk(request.op, request.args, lent, ports, scope);
       if (delivered.ok) return { kind: 'substrate', result: { ok: delivered.result } };
       return failure(delivered.error, delivered.errors ?? []);
     } catch (error) {
@@ -960,8 +966,10 @@ function present(value: JsonValue | undefined): value is JsonValue {
  * The asks the kernel plans for `program/dispatch` and `program/inputs` (EXEC-AGENT-1), delivered raw: a
  * declared input, an event request, or the trace. The kernel checks and shapes; the host only delivers.
  */
-async function deliverAgentAsk(op: 'program/dispatch' | 'program/inputs' | 'program/resolve-rows', args: readonly JsonValue[], host: ServiceHostPorts, ports: Pick<KernelHostPorts, 'parseEventRequest'>, clientId: string | undefined): Promise<Delivered> {
+async function deliverAgentAsk(op: 'program/dispatch' | 'program/inputs' | 'program/resolve-rows', args: readonly JsonValue[], host: ServiceHostPorts, ports: Pick<KernelHostPorts, 'parseEventRequest'>, scope: KernelAnswerScope): Promise<Delivered> {
   const [first, second, third] = args;
+  const { originClientId: clientId, flight } = scope;
+  const askedUnder = flight !== undefined ? { askedUnder: flight } : {};
   if (op === 'program/resolve-rows') {
     if (args.length !== 2 || first === undefined || second === undefined) return { ok: false, error: 'program/resolve-rows: the host is asked for a row-set reference and the viewer slot, which is null: a program names no viewer' };
     const reference = RowSetRefSchema.safeParse(first);
@@ -1003,7 +1011,7 @@ async function deliverAgentAsk(op: 'program/dispatch' | 'program/inputs' | 'prog
       return { ok: false, error, errors: [{ code: 'INVALID_REQUEST', message: error, status: 400 }] };
     }
     const client = typeof third['client'] === 'boolean' ? third['client'] : undefined;
-    const answered = await host.dispatchRequest(orbital, parsed.ok, third['input'] === true, stream, third['wire'] === true, client);
+    const answered = await host.dispatchRequest(orbital, { ...parsed.ok, ...askedUnder }, third['input'] === true, stream, third['wire'] === true, client);
     if (!answered.ok) return { ok: false, error: answered.error, errors: [{ code: answered.code, message: answered.error, status: answered.status }] };
     if (!stream) return { ok: true, result: answered.response };
     if (answered.streamItems === undefined) return { ok: false, error: 'program/dispatch: this host does not answer stream items' };
@@ -1012,7 +1020,7 @@ async function deliverAgentAsk(op: 'program/dispatch' | 'program/inputs' | 'prog
   const event = first.lastIndexOf('.');
   const trait = first.lastIndexOf('.', event - 1);
   if (event < 0 || trait < 0) return { ok: false, error: `program/dispatch: '${first}' is not a qualified address` };
-  const response = await host.dispatchInput(first.slice(0, trait), { targetTrait: first.slice(trait + 1, event), event: first.slice(event + 1), payload });
+  const response = await host.dispatchInput(first.slice(0, trait), { targetTrait: first.slice(trait + 1, event), event: first.slice(event + 1), payload, ...askedUnder, ...(clientId !== undefined ? { clientId } : {}) });
   return { ok: true, result: response };
 }
 
@@ -1025,6 +1033,10 @@ async function onDeviceModel(ports: KernelHostPorts, request: Extract<IoRequestW
     request.kind === 'prompt'
       ? { kind: 'prompt', result: { ok: await promptOnDevice(ports.onDevice, request.text, request.schema, key ?? null, signal) } }
       : { kind: 'embed', result: { ok: await embedOnDevice(ports.onDevice, request.texts, key ?? null, signal) } };
+  if (key !== undefined && ports.inFlightCalls.inFlight(key)) {
+    const error = { kind: 'failed' as const, message: `key ${key} already has a completion pending` };
+    return request.kind === 'prompt' ? { kind: 'prompt', result: { error } } : { kind: 'embed', result: { error } };
+  }
   const run = async (): Promise<IoAnswerWire> => {
     if (key === undefined) return ask();
     const outcome = await ports.inFlightCalls.run(key, (signal) => untilAborted(signal, ask(signal)));
@@ -1047,11 +1059,15 @@ async function tab(ports: KernelHostPorts, request: Extract<IoRequestWire, { kin
   const { ask, key } = request;
   const port = ports.tabs;
   if (port === undefined) return UNPROVIDED;
+  if (key !== undefined && ports.inFlightCalls.inFlight(key)) {
+    return { kind: 'tab', result: { error: { kind: 'failed', message: `key ${key} already has a completion pending` } } };
+  }
   const deliver = (payload: EventPayload): void => {
     if (ask.kind !== 'watch') return;
     const target = ask.deliver;
     const lent = ports.servicePorts({ orbital: target.orbital, trait: target.trait }, undefined, () => {});
-    void lent.dispatchInput(target.orbital, { targetTrait: target.trait, event: target.event, payload });
+    const clientId = scope.originClientId;
+    void lent.dispatchInput(target.orbital, { targetTrait: target.trait, event: target.event, payload, ...(clientId !== undefined ? { clientId } : {}) });
   };
   const perform = async (signal?: AbortSignal): Promise<IoAnswerWire> => {
     try {

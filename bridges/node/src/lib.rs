@@ -1026,6 +1026,11 @@ pub fn map_listen_payload(mapping_json: String, payload_json: String) -> napi::R
 }
 
 #[napi]
+pub fn row_template(lambda_json: String, row_json: String, index: u32) -> napi::Result<String> {
+    api::row_template(&lambda_json, &row_json, index).map_err(js)
+}
+
+#[napi]
 pub fn row_actions_shown(actions_json: String, row_json: String, bindings_json: String) -> napi::Result<String> {
     api::row_actions_shown(&actions_json, &row_json, &bindings_json).map_err(js)
 }

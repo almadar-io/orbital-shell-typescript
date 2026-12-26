@@ -24,19 +24,12 @@ export class InboundWaits {
     });
   }
 
-  /** The events a wake evaluated: the kernel closes the deliveries they answer, and each is answered here. */
-  settle(contract: Pick<InboundContract, 'inboundSettle'>, emitted: readonly { event: string; payload?: EventPayload }[], nowMs: number): void {
-    for (const { id, answer } of contract.inboundSettle(emitted, nowMs)) {
+  /** The events a wake evaluated, and why one of its requests failed: the kernel closes the deliveries that settles, and each is answered here. */
+  settle(contract: Pick<InboundContract, 'inboundSettle'>, emitted: readonly { event: string; payload?: EventPayload }[], nowMs: number, failure?: string): void {
+    for (const { id, answer } of contract.inboundSettle(emitted, nowMs, failure)) {
       this.waiting.get(id)?.(answer);
       this.waiting.delete(id);
     }
-  }
-
-  /** A wake whose due requests failed: every open delivery is answered with the kernel's failed-dispatch answer. */
-  fail(contract: Pick<InboundContract, 'dispatchFailed'>, message: string): void {
-    const answer = contract.dispatchFailed(message);
-    for (const resolve of this.waiting.values()) resolve(answer);
-    this.waiting.clear();
   }
 }
 

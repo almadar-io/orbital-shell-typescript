@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { HostAskError } from '@almadar/shell-runtime/kernel/host';
 import { consentByPopup, type ConsentPopup, type ConsentPopupEnv } from '../consent-popup';
-import { answerHostAsk, registerHostConsent, webHostActions } from '../host-actions';
+import { answerHostAsk as answerFor, hostStreams, registerHostConsent, webHostActions, type HostAsker, type HostTraceSource } from '../host-actions';
+
+const asker: HostAsker = { kv: undefined, streams: hostStreams() };
+const answerHostAsk = (op: string, args: Parameters<typeof answerFor>[1], completion: Parameters<typeof answerFor>[2], dispatch: Parameters<typeof answerFor>[3], trace?: HostTraceSource) =>
+  answerFor(op, args, completion, dispatch, asker, trace);
 
 const AUTHORIZE = 'https://idp.example/authorize?state=s1';
 

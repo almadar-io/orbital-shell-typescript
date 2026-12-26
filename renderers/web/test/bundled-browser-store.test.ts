@@ -250,6 +250,91 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
     }
   }, 20_000);
 
+  async function watching(clientId: string) {
+    const { host, answer, asked } = await hosted(deadlineProgram({ onInit: [], onAnswer: [], ticking: false }));
+    const frames: string[] = [];
+    host.openFeed?.(undefined, { clientId }, { opened: () => undefined, closed: () => undefined, frame: (_id, data) => { frames.push(data); } });
+    const run = async () => {
+      await host.send('Desk', { event: 'INIT', mount: [{ trait: 'Asker', event: 'INIT' }, { trait: 'Target', event: 'INIT' }], payload: {}, clientId: 'panel' });
+      await host.send('Desk', { targetTrait: 'Asker', event: 'GO', clientId: 'other' });
+      await vi.waitFor(() => expect(asked()).toBe(true));
+      answer();
+    };
+    return { host, frames, run };
+  }
+
+  it('an item the kernel publishes on a wake reaches the feed of the client that mounted the page', async () => {
+    const { host, frames, run } = await watching('panel');
+    try {
+      await run();
+      await vi.waitFor(() => expect(frames.some((data) => data.includes('"type":"dispatch"'))).toBe(true), { timeout: 5_000 });
+    } finally {
+      host.close();
+    }
+  }, 20_000);
+
+  it('control: the feed of a client that mounted nothing is sent none of it', async () => {
+    const { host, frames, run } = await watching('bystander');
+    try {
+      await run();
+      await new Promise((resolve) => { setTimeout(resolve, 200); });
+      expect(frames.filter((data) => data.includes('"type":"dispatch"'))).toEqual([]);
+    } finally {
+      host.close();
+    }
+  }, 20_000);
+
+  it('a feed whose sink throws is closed alone, and the wake goes on for the others', async () => {
+    const { host, frames, run } = await watching('panel');
+    const closed: boolean[] = [];
+    const streamClosed = vi.spyOn(KernelEngine.prototype, 'closeLiveStream');
+    host.openFeed?.(undefined, { clientId: 'panel' }, {
+      opened: () => undefined,
+      closed: (refused) => { closed.push(refused); },
+      frame: () => { throw new Error('a dead port'); },
+    });
+    const later: string[] = [];
+    host.openFeed?.(undefined, { clientId: 'panel' }, { opened: () => undefined, closed: () => undefined, frame: (_id, data) => { later.push(data); } });
+    try {
+      await run();
+      await vi.waitFor(() => expect(later.some((data) => data.includes('"type":"dispatch"'))).toBe(true), { timeout: 5_000 });
+      expect(closed).toEqual([true]);
+      // Only the failed feed's stream, before the host closes anything.
+      expect(streamClosed).toHaveBeenCalledTimes(1);
+      expect(frames.some((data) => data.includes('"type":"dispatch"'))).toBe(true);
+    } finally {
+      host.close();
+    }
+  }, 20_000);
+
+  it('a feed the kernel refuses is told it is closed', async () => {
+    const { host } = await hosted(deadlineProgram({ onInit: [], onAnswer: [], ticking: false }));
+    const closed: boolean[] = [];
+    try {
+      await host.send('Desk', { targetTrait: 'Target', event: 'INIT', clientId: 'tab-1' });
+      // The empty string is a reserved session id, so the kernel opens no live stream for it.
+      let opens = 0;
+      const sink = { opened: () => { opens += 1; }, closed: (refused: boolean) => { closed.push(refused); }, frame: () => undefined };
+      host.openFeed?.(undefined, { clientId: '' }, sink);
+      host.openFeed?.(undefined, { clientId: '' }, sink);
+      expect(closed).toEqual([true, true]);
+      expect(opens).toBe(0);
+    } finally {
+      host.close();
+    }
+  }, 20_000);
+
+  it('control: a feed the kernel opens is told it is opened, once', async () => {
+    const { host } = await hosted(deadlineProgram({ onInit: [], onAnswer: [], ticking: false }));
+    let opens = 0;
+    try {
+      host.openFeed?.(undefined, { clientId: 'tab-1' }, { opened: () => { opens += 1; }, closed: () => undefined, frame: () => undefined });
+      expect(opens).toBe(1);
+    } finally {
+      host.close();
+    }
+  }, 20_000);
+
   it('control: with nothing due no wake is driven', async () => {
     const drive = vi.spyOn(KernelEngine.prototype, 'driveDue');
     const { host, fired } = await hosted(deadlineProgram({ onInit: [], onAnswer: [], ticking: false }));
@@ -265,6 +350,35 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
 });
 
 describe.skipIf(!KERNEL_AVAILABLE)('a clocked local transport hosts its server traits', () => {
+  async function dispatchedTwice(throws: boolean) {
+    const kernel = await loadTestKernel();
+    const schema = deadlineProgram({ onInit: [], onAnswer: [], ticking: false });
+    const transport = createClockedLocalTransport({
+      open: (ports) => openLocalKernel({ kernel, schema, halves: 'whole', persistence: nativeMemoryPersistence(kernel), ...ports }),
+    });
+    let frames = 0;
+    const closed: boolean[] = [];
+    transport.openFeed?.(undefined, {}, {
+      opened: () => undefined,
+      closed: (refused) => { closed.push(refused); },
+      frame: () => {
+        frames += 1;
+        if (throws) throw new Error('a dead port');
+      },
+    });
+    await transport.dispatchOwn('Desk', { targetTrait: 'Target', event: 'INIT', clientId: 'tab-1' });
+    await transport.dispatchOwn('Desk', { targetTrait: 'Target', event: 'RING', clientId: 'tab-1' });
+    return { frames, closed };
+  }
+
+  it('a feed that failed hears no later dispatch and is told it closed once', async () => {
+    expect(await dispatchedTwice(true)).toEqual({ frames: 1, closed: [true] });
+  }, 20_000);
+
+  it('control: a feed that takes its frames hears every dispatch', async () => {
+    expect(await dispatchedTwice(false)).toEqual({ frames: 2, closed: [] });
+  }, 20_000);
+
   it('fires the tick of a mounted server trait and hands the run to its feed', async () => {
     const kernel = await loadTestKernel();
     const schema = deadlineProgram({ onInit: [], onAnswer: [], ticking: false });
@@ -282,6 +396,66 @@ describe.skipIf(!KERNEL_AVAILABLE)('a clocked local transport hosts its server t
       await vi.waitFor(() => expect(frames.some((data) => data.includes('"tick":"beat"'))).toBe(true), { timeout: 5_000 });
     } finally {
       stop();
+    }
+  }, 20_000);
+});
+
+/** Two orbitals on the `/` page, each trait's `INIT` asking its own service. */
+const twoRootOrbitals = (): OrbitalSchema => JSON.parse(JSON.stringify({
+  name: 'host-root-mount',
+  typeContractVersion: 1,
+  orbitals: ['First', 'Second'].map((name) => ({
+    name,
+    entity: { name: `${name}Note`, persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+    traits: [{ name: `${name}Boot`, linkedEntity: `${name}Note`, stateMachine: {
+      states: [{ name: 'idle', isInitial: true }],
+      transitions: [
+        { from: 'idle', to: 'idle', event: 'INIT', effects: [['call-service', name, 'run', {}, { emit: { success: 'OK', failure: 'BAD' } }]] },
+        { from: 'idle', to: 'idle', event: 'OK' },
+        { from: 'idle', to: 'idle', event: 'BAD' },
+      ],
+    } }],
+    pages: [{ name: `${name}Home`, path: '/', traits: [{ ref: `${name}Boot` }] }],
+  })),
+}));
+
+describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost mounts a route', () => {
+  async function mounting(first: Promise<void>) {
+    const asked: string[] = [];
+    const host = await openBrowserHost({
+      kernel: await loadTestKernel(),
+      databaseName: dbName(),
+      schema: twoRootOrbitals(),
+      halves: 'whole',
+      callService: async (service) => {
+        asked.push(service);
+        if (service === 'First') await first;
+        return {};
+      },
+    });
+    return { host, asked };
+  }
+
+  it('a slow INIT in the first orbital does not hold back the next orbital\'s mount', async () => {
+    let answer: () => void = () => undefined;
+    const { host, asked } = await mounting(new Promise<void>((resolve) => { answer = resolve; }));
+    const mounted = host.mountRoute('/');
+    try {
+      await vi.waitFor(() => expect(asked).toEqual(['First', 'Second']), { timeout: 5_000 });
+    } finally {
+      answer();
+      await mounted;
+      host.close();
+    }
+  }, 20_000);
+
+  it('control: with every INIT answered at once, each orbital is mounted once, in program order', async () => {
+    const { host, asked } = await mounting(Promise.resolve());
+    try {
+      expect(await host.mountRoute('/')).toHaveLength(2);
+      expect(asked).toEqual(['First', 'Second']);
+    } finally {
+      host.close();
     }
   }, 20_000);
 });

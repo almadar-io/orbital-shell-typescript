@@ -257,6 +257,18 @@ export function isAnimatedShape(node: DrawShapeProps): boolean {
     return Boolean(node.animation && node.animation.durationMs > 0 && node.animation.keyframes.length > 0);
 }
 
+/** How far into its timeline an animation is at page-clock `timeMs`; `startMs` is on the epoch clock. */
+function animationElapsed(anim: DrawShapeAnimation, timeMs: number): number {
+    return anim.startMs === undefined ? timeMs : Math.max(0, performance.timeOrigin + timeMs - anim.startMs);
+}
+
+/** True while a paint later than `timeMs` would still differ. */
+export function isShapeMoving(node: DrawShapeProps, timeMs: number): boolean {
+    const anim = node.animation;
+    if (!anim || !isAnimatedShape(node)) return false;
+    return anim.loop !== false || animationElapsed(anim, timeMs) < anim.durationMs;
+}
+
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /**
@@ -269,7 +281,7 @@ export function applyShapeAnimation(node: DrawShapeProps, timeMs: number): DrawS
     const anim = node.animation;
     if (!anim || !(anim.durationMs > 0) || anim.keyframes.length === 0) return node;
     const frames = [...anim.keyframes].sort((a, b) => a.at - b.at);
-    const cycle = timeMs / anim.durationMs;
+    const cycle = animationElapsed(anim, timeMs) / anim.durationMs;
     const t = anim.loop === false ? Math.min(cycle, 1) : cycle - Math.floor(cycle);
 
     const out: DrawShapeProps = { ...node };

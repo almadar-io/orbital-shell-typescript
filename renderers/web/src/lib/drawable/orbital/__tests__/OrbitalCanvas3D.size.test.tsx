@@ -28,6 +28,7 @@ function fakeView(failFirst: boolean): KernelCanvas3D & { scenes: string[] } {
         },
         resize: () => undefined,
         setReducedMotion: () => undefined,
+        again: () => undefined,
         render: () => undefined,
         frame: () => false,
         webgpu: () => true,

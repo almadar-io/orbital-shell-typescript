@@ -19,8 +19,8 @@
  */
 import { useRowSetResolverHandle } from '../../providers/RowSetResolverContext';
 import { notifyRowsChanged } from '../../lib/rows-changed';
-import { answerHostAsk, type HostAskDispatch, type HostAskReport, type HostTraceSource } from '../../lib/host-actions';
-import { useCallback, useMemo, useRef } from 'react';
+import { answerHostAsk, closeHostStreams, hostStreams, type HostAskDispatch, type HostAsker, type HostAskReport, type HostTraceSource } from '../../lib/host-actions';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ClientEffectByTrait, EventPayload, PatternNode } from '@almadar/core';
 import { paintsInTraitFrame } from '../../lib/slot-definitions';
 import { createLogger } from '@almadar/logger';
@@ -60,7 +60,13 @@ export function useSlotFlush(
   returnHostAsk?: HostAskDispatch,
   traceSource?: HostTraceSource,
   report?: HostAskReport,
+  asker?: () => HostAsker,
 ): SlotFlushHandle {
+  // A flush over no kernel is its own asker: it holds no kv store and only its own streams.
+  const ownAsker = useRef<HostAsker | undefined>(undefined);
+  useEffect(() => () => { if (ownAsker.current !== undefined) closeHostStreams(ownAsker.current.streams); }, []);
+  const askerRef = useRef(asker);
+  askerRef.current = asker;
   const reportRef = useRef(report);
   reportRef.current = report;
   const returnHostAskRef = useRef(returnHostAsk);
@@ -162,7 +168,8 @@ export function useSlotFlush(
         onNavigateBack?.();
       } else if (kind === 'host-ask') {
         const [, op, args, completion] = effect;
-        void answerHostAsk(op, args, completion, returnHostAskRef.current, traceSourceRef.current, reportRef.current).catch((error: Error) => flushLog.error('host-ask return failed', { op, error: error.message }));
+        const asking = askerRef.current?.() ?? (ownAsker.current ??= { kv: undefined, streams: hostStreams() });
+        void answerHostAsk(op, args, completion, returnHostAskRef.current, asking, traceSourceRef.current, reportRef.current).catch((error: Error) => flushLog.error('host-ask return failed', { op, error: error.message }));
       }
     }
     perfEnd('react.applyEffects', applyStart, { effects: clientEffectsByTrait?.length ?? 0 });

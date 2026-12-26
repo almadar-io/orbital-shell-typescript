@@ -25,6 +25,9 @@ import type { LegAnswer } from '@almadar/core/kernel-wire';
 import type { EventTransport, AccessTokenProvider } from '../index';
 import { kernelRefusalOf } from '../lib/kernel-refusal';
 import { createHttpTransport as createRuntimeHttpTransport } from '@almadar/shell-runtime/client/EventTransport';
+import { createLogger } from '@almadar/logger';
+
+const log = createLogger('almadar:ui:server-bridge');
 
 // `EventTransport` (plan P5, `docs/Almadar_Runtime_Stateless_Stateful_PLAN.md`
 // §4.2) is the ONE owner of the HTTP request/response leg. This provider is
@@ -70,26 +73,28 @@ export type { AccessTokenProvider };
 
 const ServerBridgeContext = createContext<ServerBridgeContextValue | null>(null);
 
+// One identity for every render: callers memoize on the transport.
+const NO_BRIDGE: ServerBridgeContextValue = {
+  connected: false,
+  registered: undefined,
+  topologyKnown: false,
+  transport: {
+    async register() { return { success: false, answer: { kind: 'unreachable', message: 'useServerBridge: no ServerBridgeProvider in the component tree' } }; },
+    async unregister() {},
+    async send() { throw new Error('useServerBridge: no ServerBridgeProvider in the component tree'); },
+    async post() { return { kind: 'unreachable', message: 'useServerBridge: no ServerBridgeProvider in the component tree' }; },
+  },
+};
+
+/** Unregisters still in flight, per host: a register sent before one lands could be deleted by it. */
+const leaving = new Map<EventTransport | string, Promise<void>>();
+
 /**
  * Access the server bridge. Returns a no-op stub when outside the provider —
  * `useCircuitKernel` treats an absent/no-op transport as offline (plan G7).
  */
 export function useServerBridge(): ServerBridgeContextValue {
-  const ctx = useContext(ServerBridgeContext);
-  if (!ctx) {
-    return {
-      connected: false,
-      registered: undefined,
-      topologyKnown: false,
-      transport: {
-        async register() { return { success: false, answer: { kind: 'unreachable', message: 'useServerBridge: no ServerBridgeProvider in the component tree' } }; },
-        async unregister() {},
-        async send() { throw new Error('useServerBridge: no ServerBridgeProvider in the component tree'); },
-        async post() { return { kind: 'unreachable', message: 'useServerBridge: no ServerBridgeProvider in the component tree' }; },
-      },
-    };
-  }
-  return ctx;
+  return useContext(ServerBridgeContext) ?? NO_BRIDGE;
 }
 
 // ---------------------------------------------------------------------------
@@ -161,21 +166,31 @@ export function ServerBridgeProvider({
     if (!schema) return;
 
     let cancelled = false;
-    registerSchema().then((result) => {
+    const host = customTransport ?? serverUrl!;
+    const register = async (): Promise<void> => {
+      if (cancelled) return;
+      const result = await registerSchema();
       if (cancelled) return;
       setConnected(result.success);
       setRegistered(result.answer);
       setTopologyKnown(true);
-    });
+    };
+    const pending = leaving.get(host);
+    void (pending === undefined ? register() : pending.then(register));
 
     return () => {
       cancelled = true;
       setConnected(false);
       setTopologyKnown(false);
       setRegistered(undefined);
-      unregisterSchema();
+      const gone: Promise<void> = Promise.all([leaving.get(host), unregisterSchema().catch((error: Error) => {
+        log.warn('unregister-failed', { error: error.message });
+      })]).then(() => {
+        if (leaving.get(host) === gone) leaving.delete(host);
+      });
+      leaving.set(host, gone);
     };
-  }, [schema, registerSchema, unregisterSchema]);
+  }, [schema, registerSchema, unregisterSchema, customTransport, serverUrl]);
 
   return (
     <ServerBridgeContext.Provider value={{ connected, registered, topologyKnown, transport }}>

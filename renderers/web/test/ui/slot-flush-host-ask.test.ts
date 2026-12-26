@@ -77,4 +77,17 @@ describe('useSlotFlush.applyClientEffects — host-ask', () => {
       ['SignIn', 'SIGN_IN_FAILED', { error: 'no host sign-in is configured for auth/sign-in', kind: 'unavailable', key: 'k1' }],
     ]);
   });
+
+  it('closes the streams it opened as its own asker when it unmounts, and not on a rerender', () => {
+    const stop = vi.fn();
+    const slots = stubSlots();
+    const { result, rerender, unmount } = renderHook(() => useSlotFlush(slots, undefined, async () => undefined, () => stop));
+    result.current.applyClientEffects([
+      { traitName: 'Watch', effect: ['host-ask', 'program/live', [{ traits: ['Driver'] }], { trait: 'Watch', key: 'k1', onMessage: 'ITEM' }] },
+    ]);
+    rerender();
+    expect(stop).not.toHaveBeenCalled();
+    unmount();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
 });

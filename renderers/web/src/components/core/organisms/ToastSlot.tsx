@@ -7,18 +7,16 @@
  *
  * Handles:
  * - Auto-show when content is present
- * - Dispatches DISMISS event when dismissed
+ * - Hides on dismiss or timeout; sends the program no event
  * - Fixed positioning in corner of screen
  */
 
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { Toast, type ToastVariant } from '../molecules/Toast';
 import { Box } from '../../../core';
 import { ThemedPortal } from '../../../lib/ThemedPortal';
 import { SlotContainedContext } from '../../../lib/slotContained';
-import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
-import { useEntitySchemaOptional } from '../../../providers/EntitySchemaContext';
 import type { UiError } from '../../../core';
 import type { A11yProps, ClassString } from '@almadar/core';
 import { domPassthrough } from '../../../core';
@@ -79,7 +77,7 @@ function extractToastProps(children: React.ReactNode): {
  * ToastSlot - Wrapper for toast slot content
  *
  * Automatically shows toast when children are present,
- * and dispatches dismiss events when toast is dismissed.
+ * and hides it when dismissed (EXEC-RENDER-5).
  */
 export const ToastSlot: React.FC<ToastSlotProps> = ({
   children,
@@ -87,13 +85,11 @@ export const ToastSlot: React.FC<ToastSlotProps> = ({
   title: overrideTitle,
   duration = 5000,
   className,
-  sourceTrait,
+  sourceTrait: _sourceTrait,
   ...rest
 }) => {
-  const eventBus = useEventBus();
   const { t } = useTranslate();
   const contained = useContext(SlotContainedContext);
-  const schemaCtx = useEntitySchemaOptional();
   const isVisible = Boolean(children);
 
   // Extract props from children if not explicitly provided
@@ -102,18 +98,12 @@ export const ToastSlot: React.FC<ToastSlotProps> = ({
   const title = overrideTitle || extracted.title;
   const message = extracted.message || (typeof children === 'string' ? children : '');
 
-  const handleDismiss = () => {
-    const orbital = sourceTrait !== undefined && schemaCtx !== null
-      ? schemaCtx.orbitalsByTrait.get(sourceTrait)
-      : undefined;
-    const prefix = orbital !== undefined && sourceTrait !== undefined
-      ? `UI:${orbital}.${sourceTrait}.`
-      : 'UI:';
-    eventBus.emit(`${prefix}DISMISS`);
-    eventBus.emit(`${prefix}CLOSE`);
-  };
+  // A dismissed toast stays gone until the program shows a different one.
+  const shownKey = isVisible ? JSON.stringify([variant, title, message]) : null;
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  if (dismissedKey !== null && dismissedKey !== shownKey) setDismissedKey(null);
 
-  if (!isVisible) return null;
+  if (shownKey === null || shownKey === dismissedKey) return null;
 
   // If children is a React element (custom toast content), render it directly
   // Otherwise render a standard Toast with the message
@@ -129,7 +119,7 @@ export const ToastSlot: React.FC<ToastSlotProps> = ({
             title={title}
             message={message || t('toast.notification')}
             duration={duration}
-            onDismiss={handleDismiss}
+            onDismiss={() => setDismissedKey(shownKey)}
             className={className}
           />
         )}

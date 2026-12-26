@@ -27,6 +27,7 @@ export * from './loader/asked-loader.js';
 export * from './loader/fetch-loader.js';
 export * from './loader/schema-loader.js';
 export * from './runtime/entities/declaredCollections.js';
+export * from './runtime/evaluation/live-feeds.js';
 export * from './runtime/evaluation/local-store-transport.js';
 export * from './runtime/evaluation/residence-transport.js';
 export * from './runtime/evaluation/routed-persistence.js';

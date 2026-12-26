@@ -23,7 +23,7 @@ describe('local paint', () => {
     expect(hops).toEqual([]);
     expect(store.frames.get('T-frame')).toEqual({ n: 2 });
     expect(store.frameVersion).toBe(1);
-    traceResponse(observer, response);
+    traceResponse(observer, response, 'dispatch');
     expect(hops).toEqual(['GO']);
   });
 

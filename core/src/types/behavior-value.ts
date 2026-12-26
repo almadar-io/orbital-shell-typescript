@@ -470,6 +470,10 @@ export type MountedOrbital = { page: string; traits: MountedTrait[]; wires: Moun
 export const DescribeTargetSchema = z.union([TraitValueSchema, OrbitalValueSchema, BehaviorRefSchema]);
 export type DescribeTarget = TraitValue | OrbitalValue | BehaviorRef;
 
+/** What the kernel asks a host for `behavior/describe|source|resolve`: a target, and the file it judged when the target names one. */
+const judged = { judgedPath: z.string().optional() };
+export const DescribeAskSchema = z.union([TraitValueSchema.extend(judged), OrbitalValueSchema.extend(judged), BehaviorRefSchema.extend(judged)]);
+
 /** One knob as a payload field (`orb behaviors describe`): its struct and list shapes resolved, plus its declared docs. */
 export interface KnobField {
   readonly name: string;

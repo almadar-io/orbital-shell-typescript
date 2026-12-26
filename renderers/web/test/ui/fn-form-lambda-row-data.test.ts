@@ -28,6 +28,11 @@ describe('resolveLambdaBindings keeps row data as data', () => {
     expect(out).toEqual({ type: 'typography', content: '@entity.secret' });
   });
 
+  it('a slash-headed literal list in the template stays data', () => {
+    const out = resolveLambdaBindings({ type: 'nav', paths: ['/home', '/about'] }, ['item'], { id: 'r1' }, 0);
+    expect(out).toEqual({ type: 'nav', paths: ['/home', '/about'] });
+  });
+
   it('control: an authored call over row values still evaluates', () => {
     const out = resolveLambdaBindings({ type: 'typography', content: ['str/concat', '⚔', '@item.attack'] }, ['item'], { id: 'r1', attack: 5 }, 0);
     expect(out).toEqual({ type: 'typography', content: '⚔5' });
@@ -37,13 +42,13 @@ describe('resolveLambdaBindings keeps row data as data', () => {
 describe('resolveLambdaBindings keeps special forms lazy', () => {
   const dueLine = ['if', ['validate/required', '@item.dueDate'], ['str/concat', ' · ', ['i18n/t', 'task.due'], ' ', ['time/format-locale', '@item.dueDate', 'date']], ''];
 
-  it('an untaken branch that would raise on a null field is not evaluated', () => {
+  it('an expression needing the locale is marked whole, so no branch of it is evaluated', () => {
     const out = resolveLambdaBindings({ type: 'typography', content: dueLine }, ['item'], { id: 'r1', dueDate: null }, 0);
-    expect(out).toEqual({ type: 'typography', content: ['if', false, ['str/concat', ' · ', ['i18n/t', 'task.due'], ' ', ['time/format-locale', null, 'date']], ''] });
+    expect(out).toEqual({ type: 'typography', content: { $renderBinding: true, expression: ['if', ['validate/required', null], ['str/concat', ' · ', ['i18n/t', 'task.due'], ' ', ['time/format-locale', null, 'date']], ''] } });
   });
 
-  it('control: the taken branch still has its independent sub-calls evaluated', () => {
-    const out = resolveLambdaBindings({ type: 'typography', content: ['if', ['validate/required', '@item.n'], ['str/concat', ['i18n/t', 'k'], ['+', 1, '@item.n']], ''] }, ['item'], { id: 'r1', n: 2 }, 0);
-    expect(out).toEqual({ type: 'typography', content: ['if', true, ['str/concat', ['i18n/t', 'k'], ['+', 1, 2]], ''] });
+  it('control: without the locale the same guard is evaluated in place', () => {
+    const out = resolveLambdaBindings({ type: 'typography', content: ['if', ['validate/required', '@item.n'], ['+', 1, '@item.n'], ''] }, ['item'], { id: 'r1', n: 2 }, 0);
+    expect(out).toEqual({ type: 'typography', content: 3 });
   });
 });

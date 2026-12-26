@@ -18,6 +18,7 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   2026-12-23 sweep: stale suspect, to confirm before work: named test edited in working tree to await; empty pending store remains (useCircuitKernel.ts:291); unrun.
   2026-12-23 severity re-judged by one rubric, high to medium: in-app switch leaves a transient empty store; finding only, state now reads from kernel.
 - **G-ORBITAL-SHELL-TYPESCRIPT-232** [mechanical] — While its server is down, a page's live feed retries `GET /api/events?clientId=…&ticket=…` with no backoff: on 2026-12-14 the erlang launchpad tab (:4795, server killed by orb-guard) made over 5,800 refused requests in a few minutes (about one every 50 ms), each logging a console error. Owner: shell-typescript `runtime/kernel/src/client/EventTransport.ts` `openFeed` and the feed's reopen after `sink.closed` (a ticket is single-use, so a browser's own EventSource retry of the old URL can never succeed either). Reproduce: open a page on a served program, stop the server, read the tab's network log. Prevention rung: (3) the verifiers: a twin that stops the server under an open feed and counts the reconnects in a fixed window. Pillar: 2. Severity: medium. Root cause: one-off. Evidence: observed. Validate-preventable: no.
+  2026-12-26 (audit TN27, by reading): the channel transport queues in the host before the worker is ready (channel-transport.ts:181-204) and the extension panel reconnects at once (chrome-shell panel.tsx:27-35).
 - **G-ORBITAL-SHELL-TYPESCRIPT-223** [mechanical] — The browser's `[runtime]` entity row leaves out fields' declared defaults: kflow-path's PathView had no `selectedIds`/`values`/`expandSteps` in the browser, so `array/includes` got null and the page crashed, while goldens (which fill defaults) passed. Workaround in .lolo: INIT sets the lists. Host drift from the kernel. Seen 2026-12-12 (P-078). Prevention: verifier twin (a [runtime] entity's first frame holds every declared default).
   Pillar: 3. Severity: medium.
   Root cause: one-off.
@@ -134,6 +135,7 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: finding.
   Validate-preventable: no.
   2026-12-24 state (by reading): the kernel lane that split the ancestors' legs (lab `k-w7b`, not on main) cannot land. A client ancestor's server listener would run twice when the browser posts both the seed leg and the ancestor's own leg; any `source.trait` in a caller-written delivery would switch off bubbling to ancestors (`kernel/dispatch_run/units.rs`); and the `.lolo` planner (`std-kernel-client`, `std-kernel-dispatch`) posts different legs from the Rust one. Closing the first two needs a fact the server itself issued or a seed leg that carries the owed work; neither exists. Parity compares no split legs.
+  2026-12-26 (audit TN26, by reading): the runtime EventBus routes in the host with a silent drop at depth 10 (runtime/kernel/src/events/EventBus.ts:65, 96); emit-stamp.ts has no caller.
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-266** [owner-decision] — The web shell paints its own error box when a mount fails or the server refuses the page; no `.lolo` line states it. Owner: orbital-shell-typescript renderers/web (`src/hooks/useTraitStateMachine.ts` ~478-508). Symptom: the host, not the program, decides what a failed page shows. Removing it would change what a user sees: a failed or refused page would be blank unless the program declares a failure render, and none does today. Reproduction: by reading, not run. Prevention rung: none in validate; a renderer guard test.
   Pillar: 3. Severity: medium.
@@ -169,9 +171,70 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Root cause: one-off.
   Evidence: observed.
   Validate-preventable: no.
-- **G-ORBITAL-SHELL-TYPESCRIPT-277** [architectural] — In a browser an `os/fetch` answer reaches the asking trait without its `value`: the success event carries `{ status, headers, body, key }` where the kernel's own contract (`orbital-core/crates/runtime/tests/host_effects.rs`, a_fetch_of_a_declared_origin...) and `std-http-fetch` have `{ value: { status, headers, body }, key }`. Observed 2026-12-26: `Payload validation failed for event 'HF_REPLIED': value (missing, expected object)`. Path: `renderers/web/src/lib/host-actions.ts` fetchHostAction returns the bare record, `host_ask_route` spreads it. Every program with `std-http-fetch` in a browser is affected. Owner: the kernel's host-ask return (one shape for both hosts). Reproduction: a [client] `HttpFetch` and any GET. Prevention rung: (3) one test that plays the same answer through the native and the browser route. Pillar: 1.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-278`
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-290`
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-289** [mechanical] — A key held on an orbital board stays down when the window loses focus. Owner: orbital-shell-typescript renderers/web (`lib/drawable/orbital/OrbitalSceneCanvas.tsx`, `OrbitalCanvas3D.tsx` keep their own key listeners with no `blur` release; `useKeyMapEvents` is the owner). Reproduction: nextlist.md N1 (B20), by reading: keydown, then window blur; no keyUpMap event. Coordinate with the canvas session. Prevention rung: (3) a renderer test.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-278** [mechanical] — Lists of lazy-page entities may be slow because their queries may not be pushed down. Owner: orbital-shell-typescript runtime/kernel (`src/kernel/engine.ts` 81-84, 240-278) with the kernel. Reproduction: audit TN19, not re-read; compare the query plan for a lazy and a boot entity. Prevention rung: none in validate; an engine test.
+  Pillar: 3. Severity: medium.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-279** [owner-decision] — A guest's sign-out or consent is answered by the opener's handler, and unmounting one preview leaves the other with none. Owner: orbital-shell-typescript renderers/web/src (`preview/OrbPreview.tsx` 627-641, 905-907, `lib/host-actions.ts` 21-25); what a guest may do to the opener's session is an owner call. Reproduction: audit WK1/KVSLOT, not re-read; inferred, a guest asks auth/sign-out. Prevention rung: none in validate; a preview test.
+  Pillar: 1. Severity: critical.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-280** [owner-decision] — Switching language shows only seed rows in a browser store: saved records look gone and page state resets. Owner: orbital-shell-typescript renderers/web/src (`hooks/circuit/useBrowserStore.ts` 39, `preview/OrbPreview.tsx` 378, 458); a per-locale split may be deliberate. Reproduction: by reading (audit WK4). Related: G-CROSS-1157. Prevention rung: none in validate.
+  Pillar: 3. Severity: high.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-281** [mechanical] — On 3D or orbital 2D boards a held key stays down after switching window. Owner: orbital-shell-typescript renderers/web/src (`lib/drawable/orbital/OrbitalSceneCanvas.tsx` 601-626, `OrbitalCanvas3D.tsx` keyMap effect; use useKeyMapEvents). Reproduction: audit WC10, not re-read. Related: G-CROSS-1169. Prevention rung: none in validate; a renderer test.
+  Pillar: 3. Severity: medium.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-282** [mechanical] — The host decides which entities get a browser store, so a non-inline entity would open none. Owner: orbital-shell-typescript renderers/web/src (`hooks/circuit/useBrowserStore.ts` 23-28). Reproduction: audit WK15, by reading; narrow, none run. Prevention rung: none in validate.
+  Pillar: 3. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-283** [mechanical] — A missing locale catalog defaults to empty in the preview, although the kernel refuses undeclared locales at admission. Owner: orbital-shell-typescript renderers/web/src (`preview/OrbPreview.tsx` 225). Reproduction: audit WK16, by reading. Prevention rung: none.
+  Pillar: 3. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-284** [mechanical] — The loading skeleton guesses the transition and can briefly show the wrong placeholder. Owner: orbital-shell-typescript renderers/web/src (`hooks/circuit/useAwaitingSkeletonSource.ts` 27); the kernel should state it. Reproduction: audit WK17, by reading. Prevention rung: none.
+  Pillar: 3. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-285** [mechanical] — The TypeScript host has a second copy of credential segment resolution that could drift from the kernel's. Owner: orbital-shell-typescript runtime/kernel (`src/kernel/host.ts` 1107-1156). Reproduction: audit TN13, by reading. Related: G-ORBITAL-SHELL-TYPESCRIPT-269. Prevention rung: none.
+  Pillar: 3. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-286** [architectural] — An unknown instance renders as its initial state, and the client keeps a second copy of fold ordering. Owner: orbital-shell-typescript runtime/kernel (`src/client/state-book.ts` 14-46, `circuit-store.ts` 86-121). Reproduction: audit TN20/21, by reading; no user-visible effect found. Related: G-ORBITAL-CORE-541. Prevention rung: none in validate.
+  Pillar: 3. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-287** [mechanical] — Host code holds values and routing it should be told: a hard-coded 403, host-routed resolveRows, a copy of the lazy-path join, and `?? ''` defaults. Owner: orbital-shell-typescript (`EventTransport.ts` 324, `residence-transport.ts` 48, `asked-loader.ts` 36-76, template `locale.tsx`, `client-program.ts`). Reproduction: audit TN23/24/28/29, by reading. Prevention rung: none.
+  Pillar: 3. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-288** [mechanical] — Exported stub hooks report success (useValidation, useAgentChat, useDeepAgentGeneration, useFileSystem); no caller is established. Owner: orbital-shell-typescript renderers/web/src. Reproduction: audit WK, by reading. Prevention rung: none.
+  Pillar: none. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-262** [mechanical] — A browser that keeps a session for a person the app has no row for shows "The server refused this page / Unauthorized" on every page, settings included, with no way to sign out. Owner: orbital-shell-typescript web client (to check: whether it should drop the refused session). Seen 2026-12-23: signed in to Inventory on 127.0.0.1:4790, then Time Tracking served on the same address. Workaround: clear the site's storage. Prevention rung: (3) a renderer test with a kept session the server refuses.
   Pillar: none. Severity: medium.
@@ -238,6 +301,8 @@ Next code: `G-ORBITAL-SHELL-TYPESCRIPT-278`
   Root cause: one-off.
   Evidence: finding.
   Validate-preventable: no.
+  2026-12-26 (audit TN16/25, by reading): the host words refusals, defaults and field admission (runtime/kernel/src/kernel/host.ts:572-617, 663-672, 750-780).
+  2026-12-26 (audit TN17/18/22, by reading): Node reads the program or options to route and refuse, and thrown refusals lose code and status (OrbitalServerRuntime.ts:459-616, 1028-1074).
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-238** [mechanical] — renderers/web `test/runtime/persisted-memory.test.ts` is stale against the browser store names: 3 of its tests fail at run time (`IndexedDbPersistence: not opened with entity type "invoices"`; a second visit re-seeds the `ar` instances), because the stores are now named by collection while the tests open IndexedDB by entity name (`entityTypes: ['Invoice', 'Ticket']`). Three calls also missed the `stores` argument `persistedMemory` gained (typed 2026-12-18, P-086; the run-time failures were there before). Owner: orbital-shell-typescript renderers/web tests. Reproduce: `npx vitest run test/runtime/persisted-memory.test.ts` in renderers/web. Prevention rung: none for the stale names (non-structural); the type errors are caught by `pnpm typecheck`, which no gate runs on renderers/web tests. Pillar: none. Severity: medium. Root cause: one-off. Evidence: observed. Validate-preventable: no.
   2026-12-23 sweep: stale suspect, to confirm before work: tests now open 'invoices' stores and pass the stores argument.
@@ -319,6 +384,7 @@ Next code: `G-ORBITAL-SHELL-TYPESCRIPT-278`
   2026-12-09 (H1 wave): `sortRows` and `data-resolver` are gone. Left: `groupRows` (DataList, TableView) buckets rows by the declared `groupBy`/`groupFormat`; the date bucket needs the locale-formatted label, so the move needs a `groups` prop on the patterns and the std call sites stating it. Tried 2026-12-09 and reverted: no kernel operator change is needed for array-valued call sites (`array/groupBy` takes a key lambda and `time/format-locale` writes the date label; std-calendar and std-chat-workspace validated with `groups: (array/map (object/entries (array/groupBy ROWS (fn row KEY))) (fn t {label, items}))`), but ui-data-list and ui-table-view bind `entity: @entity`, a row-set marker the host resolves, so the program never holds the rows and cannot group them (validate: `array/groupBy` argument 1 is an object). The blocker is a kernel operator that groups a row-set marker (answering a `groups` marker the host resolves as it does `entity`); with it, `DataList`/`TableView` take `groups` and `groupRows.ts` goes. Native renderers do not group today.
   2026-12-23 sweep: stale suspect, to confirm before work: lib/groupRows.ts gone; DataList and TableView import lib/rowGroup.
   2026-12-23 severity re-judged by one rubric, low to medium: host still groups rows; duplicate mechanism, results match.
+  2026-12-26 (audit WC17, by reading): the shell also filters type-ahead options and computes the unread badge (RelationSelect.tsx:157-165, CommandPalette.tsx:130, DashboardLayout.tsx:273).
 - **G-ORBITAL-SHELL-TYPESCRIPT-111** [architectural] — core i18n logic is still a TS mirror of Rust (remainder after R2a-L1: en.json, orb-notation.json, RTL_LOCALES, LOLO_FIRST_TOKEN_KEYWORDS and the lexer character classes are now generated from Rust, with is-current tests `ts_i18n_data_is_current` (orbital-core-base) and `ts_lexer_tables_is_current` (orbital-lolo)): `core/src/i18n/{localize,index,lolo-lexer}.ts` (~1,400 lines) re-implement orbital-core `lang/i18n/{localize,coverage,packs,translate}` and the orbital-lolo lexer algorithm; consumers are tooling/syntax (translateLolo, Prism word lists), renderers/web (locale helpers) and one std test. The TS `localeOfPath`/`pathLocale` twin is archived (C3 cleanup 2026-12-06) and the kernel answers it; the three files stay. Serve them from the kernel (wasm/napi localize + lex asks) or retire with tooling/syntax. Rung: (3). Pillar: 3. Severity: medium. Root cause: H3.
   2026-12-23 sweep: stale suspect, to confirm before work: core/src/i18n/localize.ts and lolo-lexer.ts gone; index.ts remains.
 - **G-ORBITAL-SHELL-TYPESCRIPT-112** [architectural] — Files in @almadar/core that declare themselves JS mirrors of orbital-core (R2 shell survey 2026-10-29; R2d-L1 2026-10-29 retired access/{entityAccess policies,inbound}, the externalInputsOf/readableEntitiesOf/findExternalInput half of access/externalInputs, mock/identityOwners and expectation-shape: the kernel answers them through `Server.contractQuery`, consumers ask `KernelEngine`). R3o-L1 2026-10-30 retired types/dispatch-memory.ts (no consumer; Rust `DispatchMemory` is the owner), `deliveryRecordValue`, types/identity.ts `deriveId` (orbital-core-base `derive_id` + tests/fixtures/derive_id.json own it) and the resolver's dead exports (`clearSchemaCache`, `getSchemaCacheStats`, `getPages`, `getEntity`, `getTrait`; `pageModifiers` is module-private). Remaining, each with its Rust twin or none: resolver.ts (474 lines: `schemaToIR` + `getPage`; no Rust twin of `ResolvedIR` exists; the only live consumers are renderers/web `useResolvedSchema` + `OrbPreview` (getPage), and the Map-shaped ResolvedIR types flow through useCircuitKernel/TraitProvider/embedded-traits/slots/traitLinkedEntities/orbitalsByTrait/EntitySchemaContext; serving it needs a pure kernel `resolve` answer plus an async gate before OrbPreview's first circuit render: owner call), the rest of embedded-trait-config.ts (`orbitalFileOf`, `collectOrbitalForwardedConfigKeys`, `filterConfigToForwardedKeys`, `collectForwardedConfigKeys`, `configForwardTokens`, `collectTraitEmbedAdjacency`, `collectTraitConfigRefAdjacency`, `traitsEmbeddedByEvent|Effects`, `traitDeclaresConfigForward` have no consumer outside core's own tests; `traitReferencesCallsitePayload`, `configReferencesCallsitePayload`, `collectCallsiteCaptureChildren` are read by renderers/web, gap 105), behavior-package.ts (R2d-L1: `discoverBehaviorPackages` / `findInstalledBehaviorPackage` now read `orb list --json --ancestors`, rows carrying root, prefix, registry/source/vectors/compiler and the parsed sidecars.lock.json; still TS: `readBehaviorPackage` (a manifest read at a known root), the sidecar cache fetch/verify, the mirror's cache policy (`mirrorDir` key = root + orb binary bytes + language data files, `evictOldMirrors`, `pruneRegistryMirrors`; the lowering itself is now `orb materialize`, R3d-L1) and `installedPackageDirs`, which `language-data.ts` still walks for language packs) and language-data.ts (R3d-L1: the file assembly is the TS twin of `language_bundle_json`, and `readVocabularyPacks` parses packs with the TS i18n mirror (gap 111) because generate-tokens and the language-pack tests read the typed vocabulary; it retires with 111 and 125 by an `orb language bundle` std command whose JSON the kernel's own `install_language_bundle` validates; no operator reads the installed language data today, so that command needs an owner ruling on a language-data port). Rung: (3). Update 2026-11-07 (re-verified against source): resolver retired; remaining 3 twins. Pillar: 3. Severity: medium. Root cause: H3.

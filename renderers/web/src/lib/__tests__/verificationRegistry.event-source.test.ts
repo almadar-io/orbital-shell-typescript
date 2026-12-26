@@ -49,12 +49,12 @@ describe('a hop the kernel observed for a verifier', () => {
   afterEach(() => detach());
   const observed = { payload: { amount: 3 }, entityBefore: { balance: 10 }, entityAfter: { balance: 7 } };
   it('is recorded on the transition the bridge returns', () => {
-    createCircuitVerificationObserver().onTransition({ traitName: 'Wallet', from: 'active', to: 'active', event: 'SPEND', effects: [], observed });
+    createCircuitVerificationObserver().onTransition({ traitName: 'Wallet', from: 'active', to: 'active', event: 'SPEND', openedBy: 'dispatch', effects: [], observed });
     const recorded = window.__orbitalVerification?.getTransitions().filter((t) => t.event === 'SPEND');
     expect(recorded?.at(-1)?.observed).toEqual(observed);
   });
   it('control: a hop recorded without one carries none', () => {
-    createCircuitVerificationObserver().onTransition({ traitName: 'Wallet', from: 'active', to: 'active', event: 'TOP_UP', effects: [] });
+    createCircuitVerificationObserver().onTransition({ traitName: 'Wallet', from: 'active', to: 'active', event: 'TOP_UP', openedBy: 'dispatch', effects: [] });
     const recorded = window.__orbitalVerification?.getTransitions().filter((t) => t.event === 'TOP_UP');
     expect(recorded?.at(-1)?.observed).toBeUndefined();
   });
@@ -65,11 +65,11 @@ describe('the arm a hop fired', () => {
   beforeEach(() => { detach = attachTimelineReader(); });
   afterEach(() => detach());
   it('is recorded for a timeline reader', () => {
-    createCircuitVerificationObserver().onTransition({ traitName: 'Wallet', from: 'active', to: 'active', event: 'REFUND', firedArm: 1, effects: [] });
+    createCircuitVerificationObserver().onTransition({ traitName: 'Wallet', from: 'active', to: 'active', event: 'REFUND', openedBy: 'dispatch', firedArm: 1, effects: [] });
     expect(window.__orbitalVerification?.getTransitions().filter((t) => t.event === 'REFUND').at(-1)?.firedArm).toBe(1);
   });
   it('control: an unreported arm stays absent', () => {
-    createCircuitVerificationObserver().onTransition({ traitName: 'Wallet', from: 'active', to: 'active', event: 'CLOSE', effects: [] });
+    createCircuitVerificationObserver().onTransition({ traitName: 'Wallet', from: 'active', to: 'active', event: 'CLOSE', openedBy: 'dispatch', effects: [] });
     expect(window.__orbitalVerification?.getTransitions().filter((t) => t.event === 'CLOSE').at(-1)?.firedArm).toBeUndefined();
   });
 });

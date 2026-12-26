@@ -1,37 +1,40 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { EmittedEvent, EventPayload, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
 import type { HopBatch } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import type { SchemaLoader } from '@almadar/shell-runtime';
 import { GuestView, type GuestHostDispatch, type GuestLazyAnswer, type GuestPaintEntry } from '../GuestView';
-import { EventBusProvider, useEventBus } from '../../../../core';
+import { EventBusProvider, TraitScopeProvider, useEventBus } from '../../../../core';
+import { guestPainterOf } from '../../../../core/lib/guestEmit';
 import { blobs, type BlobMarker } from '@almadar/shell-runtime/kernel/blobs';
 import { HeldValues } from '@almadar/shell-runtime/kernel/held-values';
 
 const previewHeard: Array<{ orbitalName: string; request: EventRequest; response: EventResponse }> = [];
 const previewPushed: Array<{ emitted: EmittedEvent; target: string }> = [];
 let previewSubscribed = 0;
+let previewOpened = 0;
 type FeedFrame =
   | { type: 'dispatch'; orbitalName: string; request: EventRequest; response: EventResponse }
   | { type: 'bus'; event: string; payload?: EmittedEvent['payload']; source?: EmittedEvent['source']; target: string };
+let previewSchema: OrbitalSchema | string | undefined;
+const schemaShown = (): OrbitalSchema | string | undefined => previewSchema;
 let previewLoader: SchemaLoader | undefined;
-let previewSchema: OrbitalSchema | undefined;
-const schemaShown = (): OrbitalSchema | undefined => previewSchema;
+const loaderGiven = (): SchemaLoader | undefined => previewLoader;
 let previewTraced: ((batch: HopBatch) => void) | undefined;
 
 vi.mock('../../../../preview/OrbPreview', async () => {
   const react = await import('react');
   return {
-    OrbPreview: ({ schema, transport, lazyLoader, onTraced }: { schema?: OrbitalSchema; transport?: EventTransport; lazyLoader?: SchemaLoader; onTraced?: (batch: HopBatch) => void }) => {
+    OrbPreview: ({ schema, transport, lazyLoader, onTraced }: { schema?: OrbitalSchema | string; transport?: EventTransport; lazyLoader?: SchemaLoader; onTraced?: (batch: HopBatch) => void }) => {
       previewTraced = onTraced;
       previewLoader = lazyLoader;
       previewSchema = schema;
       react.useEffect(() => {
         const stop = transport?.openFeed?.(undefined, {}, {
-          opened: () => undefined,
+          opened: () => { previewOpened += 1; },
           closed: () => undefined,
           frame: (_id, data) => {
             const frame: FeedFrame = JSON.parse(data);
@@ -140,6 +143,25 @@ describe('GuestView keeps the guest inside its frame', () => {
     );
     expect(container.textContent).toContain('guest dialog');
     expect(document.getElementById('ui-slot-portal-root')?.textContent ?? '').not.toContain('guest dialog');
+  });
+
+  it("a guest dialog's close is known as the guest's, so its opener hands it to the painter", async () => {
+    const heard: Array<{ type: string; painter?: string }> = [];
+    const Listen = (): null => {
+      const bus = useEventBus();
+      React.useEffect(() => bus.onAny?.((event) => { heard.push({ type: event.type, painter: guestPainterOf(event.source) }); }), [bus]);
+      return null;
+    };
+    wrap(
+      <TraitScopeProvider orbital="Host" trait="Opener">
+        <Listen />
+        <GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" paints={[{ slot: 'modal', trait: 'Dialog', embedded: false, content: { type: 'typography', content: 'guest dialog' } }]}>
+          <span>page</span>
+        </GuestView>
+      </TraitScopeProvider>,
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(heard).toContainEqual({ type: 'UI:Host.Opener.CLOSE', painter: 'Dialog' }));
   });
 
   it('control: the main paint shows once, from children', () => {
@@ -413,7 +435,7 @@ describe('GuestView theme', () => {
 });
 
 describe('GuestView folds the host-run dispatches of a split guest', () => {
-  const program: OrbitalSchema = { name: 'Guest', orbitals: [] };
+  const program = JSON.stringify({ name: 'Guest', orbitals: [] });
   const dispatch = (seq: number): GuestHostDispatch => ({
     kind: 'dispatch',
     target: 'origin',
@@ -448,6 +470,12 @@ describe('GuestView folds the host-run dispatches of a split guest', () => {
     await waitFor(() => expect(previewSubscribed).toBeGreaterThan(0));
     return out;
   };
+
+  it('tells the guest kernel its feed is opened', async () => {
+    previewOpened = 0;
+    await mounted([]);
+    await waitFor(() => expect(previewOpened).toBe(1));
+  });
 
   it('posts a dispatch to the guest kernel once and reports the seq it folded', async () => {
     const { rerender } = await mounted([]);
@@ -536,7 +564,7 @@ describe('GuestView folds the host-run dispatches of a split guest', () => {
 });
 
 describe('GuestView forwards a split guest\'s traced hops', () => {
-  const program: OrbitalSchema = { name: 'Guest', orbitals: [] };
+  const program = JSON.stringify({ name: 'Guest', orbitals: [] });
   const batch: HopBatch = JSON.parse('{"type":"trace","hops":[{"seq":1},{"seq":2}]}');
   const emitted: Array<{ type: string; payload?: EventPayload }> = [];
   const Listen = () => {
@@ -570,7 +598,7 @@ describe('GuestView forwards a split guest\'s traced hops', () => {
 });
 
 describe('GuestView asks for a split guest\'s lazy page when its route needs it', () => {
-  const program: OrbitalSchema = { name: 'Guest', orbitals: [] };
+  const program = JSON.stringify({ name: 'Guest', orbitals: [] });
   const late: OrbitalSchema = { name: 'Late', orbitals: [{ name: 'Late', entity: { name: 'LateRow', fields: [] }, traits: [], pages: [] }] };
   const heard: Array<{ type: string; payload: Record<string, unknown> | undefined }> = [];
   const Listen = () => {
@@ -622,7 +650,7 @@ describe('GuestView asks for a split guest\'s lazy page when its route needs it'
   });
 });
 
-describe('GuestView reads a program its paint names after the kernel let go of it (EXEC-DIST-16b)', () => {
+describe('GuestView reads a lazy page\'s program its paint names after the kernel let go of it (EXEC-DIST-16b)', () => {
   const framed = (head: string, blob: string): Uint8Array => {
     const parts = [head, blob].map((part) => new TextEncoder().encode(part));
     const body = new Uint8Array(parts.reduce((n, part) => n + 4 + part.length, 0));
@@ -640,10 +668,14 @@ describe('GuestView reads a program its paint names after the kernel let go of i
     return { id, program: new HeldValues(undefined, blobs).read<{ program: BlobMarker }>(JSON.stringify({ program: { $blob: id } })).program };
   };
   const shown = async (program: BlobMarker): Promise<string | undefined> => {
-    previewSchema = undefined;
-    wrap(<GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" program={program} leg="GUEST_LEG_SENT"><span>x</span></GuestView>);
-    await waitFor(() => expect(previewSchema).toBeDefined());
-    return schemaShown()?.name;
+    previewLoader = undefined;
+    const view = (lazyAnswers: GuestLazyAnswer[]) => <EventBusProvider debug={false}><GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" program={JSON.stringify({ name: 'Guest', orbitals: [] })} leg="GUEST_LEG_SENT" lazy="GUEST_LAZY_SENT" lazyTaken="GUEST_LAZY_TAKEN" lazyAnswers={lazyAnswers}><span>x</span></GuestView></EventBusProvider>;
+    const { rerender } = render(view([]));
+    await waitFor(() => expect(previewLoader).toBeDefined());
+    const loading = loaderGiven()?.load('lazy/Late.orb');
+    rerender(view([{ file: 'lazy/Late.orb', program }]));
+    const loaded = await loading;
+    return loaded?.success ? loaded.data.schema.name : undefined;
   };
 
   it('a second change that lands before the first one is drawn leaves the first one readable', async () => {
@@ -653,9 +685,73 @@ describe('GuestView reads a program its paint names after the kernel let go of i
     expect(blobs.size).toBe(0);
   });
 
+  it("the guest's own client program text, handed as a blob, is given to the preview as that text", async () => {
+    const text = JSON.stringify({ name: 'Guest', orbitals: [] });
+    const { handed: [id] } = blobs.readFramed(framed('{"program":{"$blob":0}}', JSON.stringify(text)));
+    const { program } = new HeldValues(undefined, blobs).read<{ program: BlobMarker }>(JSON.stringify({ program: { $blob: id } }));
+    previewSchema = undefined;
+    wrap(<GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" program={program} leg="GUEST_LEG_SENT"><span>x</span></GuestView>);
+    await waitFor(() => expect(previewSchema).toBeDefined());
+    expect(schemaShown()).toBe(text);
+    blobs.release(JSON.stringify([id]));
+  });
+
   it('control: a program the kernel still holds is shown', async () => {
     const { program, id } = painted('Held');
     expect(await shown(program)).toBe('Held');
     blobs.release(JSON.stringify([id]));
+  });
+});
+
+describe("GuestView theme font preload", () => {
+  const preloads = () => Array.from(document.head.querySelectorAll('link[rel="preload"][as="fetch"]'), (el) => el.getAttribute('href'));
+  const view = (bodyFile?: string) => (
+    <GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" theme={{ name: 'guest-theme', tokens: { typeScale: bodyFile === undefined ? {} : { bodyFile } } }}>
+      <span>x</span>
+    </GuestView>
+  );
+
+  it('control: a theme naming no font file preloads nothing', () => {
+    const before = preloads();
+    wrap(view());
+    expect(preloads()).toEqual(before);
+  });
+
+  it("asks for the guest theme's font file as soon as the theme is known, once", () => {
+    const file = 'https://fonts.test/GuestBody.ttf';
+    wrap(view(file));
+    wrap(view(file));
+    expect(preloads().filter((href) => href === file)).toHaveLength(1);
+  });
+
+  // jsdom's custom-property cascade is not the browser's: the probe's computed style is modelled here. A key's own
+  // block wins; otherwise the probe inherits the root's file unless its parent unsets it.
+  const registryView = (key: string, root: string, block?: string) => {
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      if (el.getAttribute('data-theme') !== key) return real(el, pseudo);
+      const unset = el.parentElement?.style.getPropertyValue('--font-file-body') === 'initial';
+      const style = document.createElement('div').style;
+      style.setProperty('--font-file-body', block ?? (unset ? '' : root));
+      return style;
+    });
+    wrap(
+      <GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" theme={key}>
+        <span>x</span>
+      </GuestView>,
+    );
+    spy.mockRestore();
+  };
+
+  it('preloads nothing for a registry key with no theme block of its own', () => {
+    const root = 'https://fonts.test/HostBody.ttf';
+    registryView('probe-without-block', root);
+    expect(preloads()).not.toContain(root);
+  });
+
+  it("control: a registry key's own block names the file preloaded", () => {
+    const block = 'https://fonts.test/BlockBody.ttf';
+    registryView('probe-with-block', 'https://fonts.test/HostBody.ttf', block);
+    expect(preloads()).toContain(block);
   });
 });

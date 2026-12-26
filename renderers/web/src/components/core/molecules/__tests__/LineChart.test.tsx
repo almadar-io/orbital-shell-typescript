@@ -33,7 +33,7 @@ describe('LineChart numeric x-axis', () => {
     expect(cx[1]).toBeCloseTo(20 + 0.1 * 60, 5);
   });
 
-  it('sorts by numeric x before plotting, same as it already does for date', () => {
+  it('draws numeric-x points in the order given, positioned by x', () => {
     const { container } = render(
       <LineChart
         data={[
@@ -45,8 +45,23 @@ describe('LineChart numeric x-axis', () => {
       />
     );
     const cx = Array.from(container.querySelectorAll('circle')).map((c) => Number(c.getAttribute('cx')));
-    // x=0 (value 20) plots first even though it was given second.
-    expect(cx[0]).toBeLessThan(cx[1]);
+    expect(cx).toEqual([80, 20]);
+  });
+
+  it('draws dated points in the order given (a ranked list stays ranked)', () => {
+    const { container } = render(
+      <LineChart
+        data={[
+          { date: '2024-03-01', value: 30 },
+          { date: '2024-01-01', value: 20 },
+          { date: '2024-02-01', value: 10 },
+        ]}
+        width={100}
+        height={100}
+      />
+    );
+    const cy = Array.from(container.querySelectorAll('circle')).map((c) => Number(c.getAttribute('cy')));
+    expect(cy).toEqual([20, 50, 80]);
   });
 
   it('ignores x when date is also present (date wins)', () => {
@@ -61,9 +76,10 @@ describe('LineChart numeric x-axis', () => {
       />
     );
     const cx = Array.from(container.querySelectorAll('circle')).map((c) => Number(c.getAttribute('cx')));
-    // Sorted by date (2024-01-01 first), and spaced by index (date does not
-    // space linearly) rather than by the x field.
+    // Spaced by index, not by the x field, in the order given.
     expect(cx).toEqual([20, 80]);
+    const cy = Array.from(container.querySelectorAll('circle')).map((c) => Number(c.getAttribute('cy')));
+    expect(cy).toEqual([80, 20]);
   });
 });
 

@@ -1,7 +1,85 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EventPayload } from '@almadar/core';
-import { answerHostAsk, registerHostSignOut, webHostActions } from '../host-actions';
+import { answerHostAsk as answerFor, hostStreams, registerHostSignOut, webHostActions, type HostAsker, type HostAskReport } from '../host-actions';
 import { answerAudioAsk } from '../audio-out';
+
+const asker: HostAsker = { kv: undefined, streams: hostStreams() };
+const answerHostAsk = (op: string, args: Parameters<typeof answerFor>[1], completion: Parameters<typeof answerFor>[2], dispatch: Parameters<typeof answerFor>[3], trace?: undefined, report?: HostAskReport) =>
+  answerFor(op, args, completion, dispatch, asker, trace, report);
+
+describe('os/audio-in streams belong to the asking kernel and hold their key while opening', () => {
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+  const route = { trait: 'Mic', key: 'held-mic', success: 'MIC_OPEN', failure: 'MIC_FAILED', onMessage: 'MIC_FRAME' };
+  const ask = [{ sampleRate: 16000, channels: 1 }];
+
+  const microphone = () => {
+    const tracks = { opened: 0, stopped: 0 };
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: async () => {
+          tracks.opened += 1;
+          const track = Object.assign(new EventTarget(), { stop: () => { tracks.stopped += 1; } });
+          return { getTracks: () => [track], getAudioTracks: () => [track] };
+        },
+      },
+    });
+    vi.stubGlobal('AudioContext', class {
+      sampleRate = 16000;
+      audioWorklet = { addModule: async () => undefined };
+      createMediaStreamSource() { return { connect: () => undefined, disconnect: () => undefined }; }
+      async close() { return undefined; }
+    });
+    vi.stubGlobal('AudioWorkletNode', class { port = { onmessage: null }; disconnect() { return undefined; } });
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined });
+    return tracks;
+  };
+  const collect = () => {
+    const seen: string[] = [];
+    return { seen, dispatch: async (_trait: string, event: string): Promise<void> => { seen.push(event); } };
+  };
+  const own = (): HostAsker => ({ kv: undefined, streams: hostStreams() });
+
+  it('a cancel sent before the microphone opens closes it and answers nothing', async () => {
+    const tracks = microphone();
+    const { seen, dispatch } = collect();
+    const mine = own();
+    await answerFor('os/audio-in', ask, route, dispatch, mine);
+    await answerFor('cancel-call', ['held-mic'], undefined, dispatch, mine);
+    await settle();
+    expect(tracks).toEqual({ opened: 1, stopped: 1 });
+    expect(seen).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+
+  it('a second ask of a key still opening is refused and opens nothing', async () => {
+    const tracks = microphone();
+    const { seen, dispatch } = collect();
+    const mine = own();
+    await answerFor('os/audio-in', ask, route, dispatch, mine);
+    await answerFor('os/audio-in', ask, route, dispatch, mine);
+    await settle();
+    expect(tracks.opened).toBe(1);
+    expect(seen).toEqual(['MIC_FAILED', 'MIC_OPEN']);
+    await answerFor('cancel-call', ['held-mic'], undefined, dispatch, mine);
+    vi.unstubAllGlobals();
+  });
+
+  it('two kernels use one key without refusing or closing each other; control: each closes its own', async () => {
+    const tracks = microphone();
+    const { seen, dispatch } = collect();
+    const first = own();
+    const second = own();
+    await answerFor('os/audio-in', ask, route, dispatch, first);
+    await answerFor('os/audio-in', ask, route, dispatch, second);
+    await settle();
+    expect(seen).toEqual(['MIC_OPEN', 'MIC_OPEN']);
+    await answerFor('cancel-call', ['held-mic'], undefined, dispatch, first);
+    expect(tracks.stopped).toBe(1);
+    await answerFor('cancel-call', ['held-mic'], undefined, dispatch, second);
+    expect(tracks.stopped).toBe(2);
+    vi.unstubAllGlobals();
+  });
+});
 
 describe('web host actions', () => {
   it('answers the audio asks on the shell audio, installed with no registration, and routes sign-out to what the shell installed', () => {

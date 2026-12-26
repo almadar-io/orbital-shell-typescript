@@ -6,10 +6,16 @@
  * @packageDocumentation
  */
 import type { KernelClient, KernelClientOptions, Opened } from './kernel-client';
+import type { KernelInstance } from './kernel-wire';
 
 type KernelClientModule = typeof import('./kernel-client');
 
 let fetched: KernelClientModule | undefined;
+
+/** Ends the streams a discarded instance opened; before the chunk arrives no client exists to have opened one. */
+export function closeKernelStreams(instance: Promise<KernelInstance>): void {
+  fetched?.closeInstanceStreams(instance);
+}
 
 export function createLazyKernelClient(opts: KernelClientOptions): KernelClient {
   // Once the chunk is here a client is made at once, so a page's successor client takes over its views in the same commit.
@@ -56,6 +62,10 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     onOpened: (listener) => hold((c) => c.onOpened(listener)),
     navLabel: (label) => { void client.then((c) => c.navLabel(label)); },
     prefetch: (path) => { void client.then((c) => c.prefetch(path)); },
+    hostAsker: () => {
+      if (loaded === undefined) throw new Error('a host ask before the kernel client loaded');
+      return loaded.hostAsker();
+    },
     hostAsked: (op, succeeded) => { void client.then((c) => c.hostAsked(op, succeeded)); },
     navItems: (items) => { void client.then((c) => c.navItems(items)); },
     onTrail: (listener) => hold((c) => c.onTrail(listener)),

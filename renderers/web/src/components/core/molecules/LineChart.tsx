@@ -14,15 +14,13 @@ import { useTranslate } from '../../../core';
 
 import { domPassthrough } from '../../../core';
 export interface ChartDataPoint {
-  /** Optional: chronological x-axis. Absent for a categorical line chart
-   * (label-as-x), which plots points in author order. Sorts the points but
-   * does NOT space them proportionally to elapsed time — use `x` for a
-   * numeric axis that needs true linear spacing. */
+  /** Optional: the point's date. Points are always drawn in the order given
+   * (order with `array/sort` in the program) and dated points are spaced by
+   * index — use `x` for a numeric axis that needs true linear spacing. */
   date?: string | Date;
   /** Optional: numeric x-axis (e.g. volume, distance, dosage). Points are
-   * sorted AND spaced proportionally to their true numeric position, unlike
-   * `date` (sort only) or the index-based categorical fallback. Ignored
-   * when `date` is present. */
+   * spaced proportionally to their true numeric position, in the order given.
+   * Ignored when `date` is present. */
   x?: number;
   value: number;
   label?: string;
@@ -73,26 +71,10 @@ export const LineChart: React.FC<LineChartProps> = ({
 
   const safeData = data ?? [];
 
-  const sortedData = useMemo(() => {
-    if (safeData.length === 0) return [];
-    // Chronological x-axis wins when present. Otherwise a numeric x-axis
-    // sorts by value. A categorical line chart (neither) plots in author
-    // order (x is the point index).
-    if (safeData.some((d) => d.date != null)) {
-      return [...safeData].sort(
-        (a, b) => new Date(a.date ?? 0).getTime() - new Date(b.date ?? 0).getTime()
-      );
-    }
-    if (safeData.some((d) => d.x != null)) {
-      return [...safeData].sort((a, b) => (a.x ?? 0) - (b.x ?? 0));
-    }
-    return [...safeData];
-  }, [safeData]);
-
   const points: NormalizedPoint[] = useMemo(() => {
-    if (sortedData.length === 0) return [];
+    if (safeData.length === 0) return [];
 
-    const values = sortedData.map((d) => d.value);
+    const values = safeData.map((d) => d.value);
     const minVal = Math.min(...values);
     const maxVal = Math.max(...values);
     const range = maxVal - minVal || 1;
@@ -101,30 +83,27 @@ export const LineChart: React.FC<LineChartProps> = ({
     const chartWidth = width - padding * 2;
     const chartHeight = height - padding * 2;
 
-    // A numeric `x` (and no `date`, which only sorts) spaces points at their
-    // true linear position instead of evenly by index — a titration curve
-    // mixing 1mL/0.1mL increments needs volume-linear spacing, not just
-    // volume-correct order.
-    const hasNumericX = !sortedData.some((d) => d.date != null) && sortedData.some((d) => d.x != null);
-    const xValues = hasNumericX ? sortedData.map((d) => d.x ?? 0) : [];
+    // A numeric `x` (and no `date`) spaces points at their true linear position.
+    const hasNumericX = !safeData.some((d) => d.date != null) && safeData.some((d) => d.x != null);
+    const xValues = hasNumericX ? safeData.map((d) => d.x ?? 0) : [];
     const minX = hasNumericX ? Math.min(...xValues) : 0;
     const xRange = hasNumericX ? Math.max(...xValues) - minX || 1 : 1;
 
     // A lone point has no line or scale to place it by: it sits mid-plot and carries its value.
-    if (sortedData.length === 1) {
-      const only = sortedData[0];
+    if (safeData.length === 1) {
+      const only = safeData[0];
       return [{ x: width / 2, y: height / 2, value: only.value, label: only.label }];
     }
 
-    return sortedData.map((point, index) => ({
+    return safeData.map((point, index) => ({
       x: hasNumericX
         ? padding + ((point.x ?? 0) - minX) / xRange * chartWidth
-        : padding + (index / (sortedData.length - 1 || 1)) * chartWidth,
+        : padding + (index / (safeData.length - 1 || 1)) * chartWidth,
       y: padding + chartHeight - ((point.value - minVal) / range) * chartHeight,
       value: point.value,
       label: point.label,
     }));
-  }, [sortedData, width, height]);
+  }, [safeData, width, height]);
 
   const linePath = useMemo(() => {
     if (points.length === 0) return '';

@@ -296,3 +296,39 @@ describe('KernelEngine on a GPU port', () => {
     expect(log).toEqual(['open plain server']);
   });
 });
+
+describe('KernelEngine dispose and reset with work waiting (B9)', () => {
+  const never = <T>(): Promise<T> => new Promise<T>(() => {});
+  const silent = (): KernelHostPorts => ({ ...ports(untouchedPersistence()), callService: () => never() });
+
+  for (const [end, cause] of [['dispose', 'disposed'], ['reset', 'reset']] as const) {
+    it(`${end} rejects the parked dispatch and the queued one by name`, async () => {
+      const engine = new KernelEngine(scripted([], true), '{}', silent(), 'whole');
+      const waiting = Promise.allSettled([
+        engine.evaluate('Main', { event: 'FIRST' }, { orbital: 'Main' }),
+        engine.evaluate('Main', { event: 'SECOND' }, { orbital: 'Main' }),
+      ]);
+      engine[end]();
+      const reasons = (await waiting).map((settled) => (settled.status === 'rejected' ? String(settled.reason) : 'fulfilled'));
+      expect(reasons).toEqual([
+        `Error: KernelEngine ${cause}: dispatch Main FIRST was still waiting`,
+        `Error: KernelEngine ${cause}: dispatch Main SECOND was still waiting`,
+      ]);
+    }, 5000);
+  }
+
+  it('dispose rejects a row resolve whose store has not answered', async () => {
+    const persistence: PersistenceAdapter = { ...untouchedPersistence(), list: () => never() };
+    const engine = new KernelEngine(scripted([]), '{}', ports(persistence), 'whole');
+    const page = engine.resolveRows(reference, { orbital: 'Main' });
+    engine.dispose();
+    await expect(page).rejects.toThrow('KernelEngine disposed: row resolve 7 was still waiting');
+  }, 5000);
+
+  it('control: a dispatch answered before dispose keeps its response', async () => {
+    const engine = new KernelEngine(scripted([]), '{}', ports(fixtureRows('Ticket', ROWS)), 'whole');
+    const response = await engine.evaluate('Main', { event: 'FIRST' }, { orbital: 'Main' });
+    engine.dispose();
+    expect(response.success).toBe(true);
+  });
+});

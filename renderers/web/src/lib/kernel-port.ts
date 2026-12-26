@@ -24,7 +24,7 @@ export interface PortKernel {
 
 /**
  * A wasm32 panic aborts as a trap that cannot be caught, and every later call into that instance throws. The first
- * trap, and each throw after it, is reported once to `onTrap` so the host can discard the instance and build a fresh one.
+ * trap is reported to `onTrap`, once, so the page shows it as its failure; each call still throws.
  */
 export function trapGuarded(kernel: PortKernel, onTrap: (error: Error) => void): PortKernel {
   let trapped = false;

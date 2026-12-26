@@ -118,10 +118,25 @@ export function appShell(indexHtml, site = {}) {
   return html;
 }
 
+/** The compiler's `font-preload.html` put into the built index.html's head. */
+function preloadFonts(dist) {
+  const fragment = path.join(dist, 'font-preload.html');
+  if (!fs.existsSync(fragment)) return;
+  const links = fs.readFileSync(fragment, 'utf8');
+  if (links === '') return;
+  const index = path.join(dist, 'index.html');
+  const html = fs.readFileSync(index, 'utf8');
+  if (!/<\/head>/i.test(html)) throw new Error(`${index}: no </head> to put the font preloads before`);
+  fs.writeFileSync(index, html.replace(/<\/head>/i, () => `${links}</head>`));
+}
+
 /** Writes every public route's document plus sitemap.xml/robots.txt into `dist`. Returns the files written. */
 export function writeRouteDocuments(manifest, dist) {
   const shellPath = path.join(dist, APP_SHELL);
-  if (!fs.existsSync(shellPath)) fs.copyFileSync(path.join(dist, 'index.html'), shellPath);
+  if (!fs.existsSync(shellPath)) {
+    preloadFonts(dist);
+    fs.copyFileSync(path.join(dist, 'index.html'), shellPath);
+  }
   const indexHtml = appShell(fs.readFileSync(shellPath, 'utf8'), manifest.site);
   fs.writeFileSync(shellPath, indexHtml);
   const written = [APP_SHELL];

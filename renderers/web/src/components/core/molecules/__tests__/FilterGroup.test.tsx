@@ -291,3 +291,24 @@ describe('FilterGroup filter type inference', () => {
         expect(select).not.toBeInTheDocument();
     });
 });
+
+describe('FilterGroup applied values', () => {
+    const filters: FilterDefinition[] = [{ primary: true, field: 'status', label: 'Status', options: ['active', 'dormant'] }];
+    const bar = (selections?: { field: string; value: string }[]) => (
+        <FilterGroup entity="Task" query="TaskQuery" filters={filters} selections={selections} />
+    );
+    const chosen = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Status' }).value;
+
+    it('does not show an earlier choice of the same query name after a remount', () => {
+        const first = renderWithProvider(bar());
+        fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'active' } });
+        first.unmount();
+        renderWithProvider(bar());
+        expect(chosen()).not.toBe('active');
+    });
+
+    it('control: a remounted bar shows the selections the program passes', () => {
+        renderWithProvider(bar([{ field: 'status', value: 'active' }]));
+        expect(chosen()).toBe('active');
+    });
+});

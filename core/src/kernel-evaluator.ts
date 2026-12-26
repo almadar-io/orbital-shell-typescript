@@ -76,6 +76,7 @@ export interface KernelEvaluatorExports {
   localizeMap(lang: string): string;
   localizeOrb(valueJson: string, lang: string): string;
   kvOrderScan(entriesJson: string, prefix: string, limit?: number): string;
+  rowTemplate(lambdaJson: string, rowJson: string, index: number): string;
   rowActionsShown(actionsJson: string, rowJson: string, bindingsJson: string): string;
   rowActionPayload(actionJson: string, rowJson: string, bindingsJson: string): string;
   rowActionRoute(destinationJson: string, rowJson: string, bindingsJson: string): string;
@@ -147,6 +148,8 @@ export interface KernelEvaluator {
   kvCheckRequest(op: string, args: readonly JsonValue[]): KvCheckWire;
   /** The entries a kv scan returns: under `prefix`, in UTF-8 byte order of the key, cut to `limit`. */
   kvOrderScan(entries: readonly KvEntryWire[], prefix: string, limit: number | null): KvEntryWire[];
+  /** A `renderItem` lambda's body for `row` at `index`, with `$renderBinding` markers for what render time resolves. */
+  rowTemplate(lambda: JsonValue, row: JsonValue, index: number): JsonValue;
   /** Whether each row action is drawn for `row` (its `when`), in order; a failing or non-boolean `when` hides it. */
   rowActionsShown(actions: readonly JsonValue[], row: JsonValue, bindings: RowActionBindingsWire): boolean[];
   /** The event payload `action` sends for `row`: `{ id, row }` plus its declared `payload`, or why it cannot be built. */
@@ -305,6 +308,10 @@ export function createKernelEvaluator(kernel: KernelEvaluatorExports): KernelEva
     kvOrderScan(entries, prefix, limit) {
       return answerList(kernel.kvOrderScan(JSON.stringify(entries), prefix, limit ?? undefined), 'kvOrderScan', (item) => decodeKvEntryWire(item));
     },
+    rowTemplate(lambda, row, index) {
+      const painted: JsonValue = JSON.parse(kernel.rowTemplate(JSON.stringify(lambda), JSON.stringify(row), index));
+      return painted;
+    },
     rowActionsShown(actions, row, bindings) {
       return answerList(kernel.rowActionsShown(JSON.stringify(actions), JSON.stringify(row), JSON.stringify(bindings)), 'rowActionsShown', answerBoolean);
     },
@@ -424,6 +431,7 @@ export function lazyKernelExports(load: () => KernelEvaluatorExports): KernelEva
     localizeOrb: (value, lang) => kernel().localizeOrb(value, lang),
     kvCheckRequest: (op, args) => kernel().kvCheckRequest(op, args),
     kvOrderScan: (entries, prefix, limit) => kernel().kvOrderScan(entries, prefix, limit),
+    rowTemplate: (lambda, row, index) => kernel().rowTemplate(lambda, row, index),
     rowActionsShown: (actions, row, bindings) => kernel().rowActionsShown(actions, row, bindings),
     rowActionPayload: (action, row, bindings) => kernel().rowActionPayload(action, row, bindings),
     rowActionRoute: (destination, row, bindings) => kernel().rowActionRoute(destination, row, bindings),
