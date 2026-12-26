@@ -13,7 +13,6 @@ import type { AsyncLocalStorage as BracketAsyncLocalStorage } from "node:async_h
 import { EventBus } from "@almadar/shell-runtime";
 import { eventRouteKey } from "@almadar/shell-runtime";
 import { evaluateOnKernel, kernelRequest } from "@almadar/shell-runtime";
-import { toPayloadValue } from "@almadar/core";
 import { createLogger } from '@almadar/logger';
 import type { createProgramHandlers as CreateProgramHandlersFn } from "../program/createProgramHandlers.js";
 import { refusalOf } from "./kernelRefusal.js";
@@ -523,7 +522,7 @@ export class OrbitalServerRuntime {
         return {
           subscribe: (message, _ended, failed) => {
             const engine = this.requireKernelEngine();
-            return this.liveFeeds.open(() => engine, clientId, since, { message: (frame) => message(toPayloadValue(frame)), failed });
+            return this.liveFeeds.open(() => engine, clientId, since, { message, failed });
           },
         };
       },

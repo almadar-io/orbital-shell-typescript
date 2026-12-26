@@ -6,6 +6,7 @@ function kernelAnswering(answer: string): KernelEvaluatorExports {
   return {
     evaluateMany: text,
     resolveValues: text,
+    rowTemplate: text,
     evaluateGuards: text,
     evaluateTraced: text,
     mapListenPayload: text,
