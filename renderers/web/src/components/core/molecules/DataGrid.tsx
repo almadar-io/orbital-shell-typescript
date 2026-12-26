@@ -43,6 +43,7 @@ import { Box } from '../../../core';
 import { ErrorState } from './ErrorState';
 import { useDragScrollX } from '../../../core/hooks/useDragScrollX';
 import { useFillToViewportBottom } from '../../../core/hooks/useFillToViewportBottom';
+import { equalColumnTracks } from '../../../lib/gridTracks';
 import { VStack, HStack } from '../../../core';
 import { Typography } from '../../../core';
 import { EmptyState, type EmptyStateSlotProps } from './EmptyState';
@@ -122,7 +123,7 @@ export interface DataGridProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   /** With scrollX: the board runs from its top to the bottom of the screen and each column keeps to that height, scrolling its own items (Trello style). */
   fillHeight?: boolean;
   /** Number of columns (uses auto-fit if omitted) */
-  cols?: 1 | 2 | 3 | 4 | 5 | 6;
+  cols?: number;
   /** Gap between cards */
   gap?: 'none' | 'sm' | 'md' | 'lg' | 'xl';
   /** Minimum card width in pixels (used when cols is not set, default 280) */
@@ -387,24 +388,21 @@ export function DataGrid({
     }
   }, [data, hasRenderProp, schemaRenderItem, fieldDefs]);
 
-  // Grid template
-  const gridTemplateColumns = cols
-    ? undefined
-    : `repeat(auto-fit, minmax(min(${minCardWidth}px, 100%), 1fr))`;
-
   // Columns follow the grid's own width (container queries on the grid root), not the
   // viewport: a board in a 950px area shows four columns on any screen, and a grid in a
   // scaled desktop-size demo or a simulated device keeps the layout its width allows.
-  const colsClass = cols
-    ? {
-        1: 'grid-cols-1',
-        2: '@[30rem]:grid-cols-2',
-        3: '@[30rem]:grid-cols-2 @[42rem]:grid-cols-3',
-        4: '@[30rem]:grid-cols-2 @[42rem]:grid-cols-3 @[56rem]:grid-cols-4',
-        5: '@[30rem]:grid-cols-2 @[42rem]:grid-cols-3 @[64rem]:grid-cols-5',
-        6: '@[30rem]:grid-cols-2 @[42rem]:grid-cols-3 @[72rem]:grid-cols-6',
-      }[cols]
-    : undefined;
+  const colLadders: Record<number, string> = {
+    1: 'grid-cols-1',
+    2: '@[30rem]:grid-cols-2',
+    3: '@[30rem]:grid-cols-2 @[42rem]:grid-cols-3',
+    4: '@[30rem]:grid-cols-2 @[42rem]:grid-cols-3 @[56rem]:grid-cols-4',
+    5: '@[30rem]:grid-cols-2 @[42rem]:grid-cols-3 @[64rem]:grid-cols-5',
+    6: '@[30rem]:grid-cols-2 @[42rem]:grid-cols-3 @[72rem]:grid-cols-6',
+  };
+  const colsClass = cols ? colLadders[cols] : undefined;
+  const gridTemplateColumns = !cols
+    ? `repeat(auto-fit, minmax(min(${minCardWidth}px, 100%), 1fr))`
+    : colsClass ? undefined : equalColumnTracks(cols);
 
   // One column is a list, not a gallery: one surface, divided rows.
   const asRows = cols === 1 && !scrollX && !hasRenderProp;

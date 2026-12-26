@@ -9,6 +9,7 @@ import React from 'react';
 import { Box } from '../../../core';
 import { cn } from '../../../core';
 import { domPassthrough } from '../../../core';
+import { equalColumnTracks } from '../../../lib/gridTracks';
 
 export type SimpleGridGap = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
@@ -20,8 +21,8 @@ export interface SimpleGridProps extends A11yProps {
   minChildWidth?: number | string;
   /** Maximum number of columns */
   maxCols?: 1 | 2 | 3 | 4 | 5 | 6;
-  /** Exact number of columns (disables auto-fit) */
-  cols?: 1 | 2 | 3 | 4 | 5 | 6;
+  /** Exact number of columns (disables auto-fit). Up to six step down on narrow screens; more are drawn as asked. */
+  cols?: number;
   /** Gap between items */
   gap?: SimpleGridGap;
   /** Custom class name */
@@ -65,7 +66,7 @@ const gapLengths: Record<SimpleGridGap, string> = {
 // "Mobile/Tablet/Laptop/Wide" simulation case. The `!` keeps them
 // winning over the matching viewport rule when both fire. Ordered
 // largest-to-smallest so the smallest matching tier wins via source order.
-const colStyles = {
+const colStyles: Record<number, string> = {
   1: 'grid-cols-1',
   2: 'grid-cols-1 sm:grid-cols-2 @max-sm:!grid-cols-1',
   3: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 @max-lg:!grid-cols-2 @max-sm:!grid-cols-1',
@@ -89,8 +90,13 @@ export const SimpleGrid: React.FC<SimpleGridProps> = ({
   const passthrough = domPassthrough(rest);
   // If exact cols specified, use fixed grid
   if (cols) {
+    const ladder = colStyles[cols];
     return (
-      <Box className={cn('grid', colStyles[cols], gapStyles[gap], className)} {...passthrough}>
+      <Box
+        className={cn('grid', ladder, gapStyles[gap], className)}
+        style={ladder ? undefined : { gridTemplateColumns: equalColumnTracks(cols) }}
+        {...passthrough}
+      >
         {children}
       </Box>
     );
