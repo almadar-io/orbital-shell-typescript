@@ -17,7 +17,7 @@ function heldKernel() {
   let release = false;
   const kernel: KernelInstance = {
     keepScenes: () => undefined,
-    openedDigest: () => "",
+    openedProgram: () => ({ boot: () => { throw new Error('this test opens one kernel'); }, free: () => undefined }),
     post: (message) => {
       posted += 1;
       if (message.includes('"dispatch"')) waiting.push(posted);

@@ -146,6 +146,15 @@ async function mountWith(nodes: Node[]) {
     return { ...result, mirror };
 }
 
+describe('a focused mirror node below the view cannot scroll the scene away', () => {
+    it('the box holding the canvas and the mirror clips without being a scroll container', async () => {
+        const { container } = await mountWith([{ id: 'b', role: 'button', name: 'Far down', order: 0, rect: { x: 0, y: 5000, w: 10, h: 10 } }]);
+        const box = container.querySelector('.orbital-scene-canvas');
+        expect(box?.classList.contains('overflow-clip')).toBe(true);
+        expect(box?.classList.contains('overflow-hidden')).toBe(false);
+    });
+});
+
 describe('G-CROSS-674 the canvas semantic mirror is real document content', () => {
     it('a heading is a heading element holding its text, at its level', async () => {
         const { mirror } = await mountWith([{ id: 'h', role: 'heading', name: 'We build intelligence', level: 1, order: 0 }]);

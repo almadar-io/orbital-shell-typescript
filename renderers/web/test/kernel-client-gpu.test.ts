@@ -29,7 +29,7 @@ function fakeKernel(seen: Seen, heldFails = false): KernelInstance {
   let outs: string[] = [];
   return {
     keepScenes: () => undefined,
-    openedDigest: () => "",
+    openedProgram: () => ({ boot: () => { throw new Error('this test opens one kernel'); }, free: () => undefined }),
     post: (message) => {
       const posted: Posted = JSON.parse(message);
       seen.posted.push(posted);

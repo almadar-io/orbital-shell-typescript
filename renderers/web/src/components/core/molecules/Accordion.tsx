@@ -169,7 +169,7 @@ export const Accordion: React.FC<AccordionProps> = ({
       newOpenItems.add(itemId);
     }
 
-    if (controlledOpenItems === undefined) {
+    if (!controlledOpenItems) {
       setInternalOpenItems(newOpenItems);
     }
 

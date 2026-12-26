@@ -9,12 +9,18 @@ import type { KernelModule as RuntimeKernelModule } from '../index';
 import type { IslandLearn, IslandRun, KernelIslands } from '@almadar/shell-browser/kernel-loader';
 import type { KernelGpuHost, KernelGpuServerClass, ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 
+/** A program a kernel module opened; `free` lets go of it. */
+export interface KernelProgram {
+  boot(clientId: string, halves: ProgramHalves): KernelInstance;
+  free(): void;
+}
+
 /** The `Kernel` class `@almadar/kernel` exports: JSON strings in, JSON strings out. */
 export interface KernelInstance {
   /** Post one `ClientIn` (JSON) into the client port; answers the input number every `ClientOut` it causes carries. */
   post(messageJson: string): number;
-  /** The content hash of the program this kernel opened. */
-  openedDigest(): string;
+  /** The program this kernel opened: it boots another kernel of the same module without parsing it again. */
+  openedProgram(): KernelProgram;
   /** Run what was posted, at the host's monotonic `nowMs`, until every job waits on an answer. */
   run(nowMs: number): void;
   /** Everything the port asks of the host now: a JSON array of `ClientOut`, held values by reference. */
@@ -94,14 +100,7 @@ export interface KernelModule extends RuntimeKernelModule {
   /** Absent when the program has no compiled islands; else every kernel built from this module takes them in once, right after it is built. */
   islands?: KernelIslands;
   /** The resolved program's JSON as UTF-8 bytes, which the kernel copies at their size (a string is reserved at three times its length). */
-  Kernel: (new (resolvedSchemaJson: Uint8Array, clientId: string, halves: ProgramHalves) => KernelInstance) & {
-    /** A kernel for a program this module already holds, named by its hash; `undefined` for a hash it does not hold. */
-    fromHeld(digest: string, clientId: string, halves: ProgramHalves): KernelInstance | undefined;
-    /** The content hash of a program document. */
-    programDigest(resolvedSchemaJson: Uint8Array): string;
-    /** Whether this module holds the program with this hash. */
-    holdsProgram(digest: string): boolean;
-  };
+  Kernel: new (resolvedSchemaJson: Uint8Array, clientId: string, halves: ProgramHalves) => KernelInstance;
   /** The module's GPU answerer: a kernel installs only a `GpuHost` of its own instance. */
   GpuHost: new () => KernelGpuHost;
   /** One more instance of this module with its own memory and the language installed (`@almadar/kernel/client/instance`); each guest's kernel runs on one, freed once nothing references it (G-ORBITAL-WASM-009). */

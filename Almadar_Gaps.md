@@ -159,7 +159,18 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: finding.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-275`
+- **G-ORBITAL-SHELL-TYPESCRIPT-275** [mechanical] — The graph canvas and chart cannot show a dependency graph legibly. Owner: orbital-shell-typescript renderers/web (graph-canvas, chart). Symptom: graph-canvas draws no arrowheads, does not auto-fit (outside the force layout) and cuts node labels over 22 characters (full text only on hover); the chart's category column is fixed at 80 px and truncates longer labels. Workaround: the table beside the graph states direction and full names. Reproduction: open the dependency graph on the launchpad's Traces page. Prevention rung: (3) a renderer test or screenshot check with a long label.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-276** [mechanical] — The web renderer declines to scope a subtree whose `sourceTrait` is not in `orbitalsByTrait`, renders the children unscoped, and says so only in the console. Owner: orbital-shell-typescript renderers/web (scope wrap). Symptom: 214 `[almadar:ui:scope-wrap] decline` warnings while clicking through std-accounting in the playground (HomeShell, *AppLayout, *AssistantDock); cause not read. Reproduction: click through std-accounting and read the console. Prevention rung: none in validate; a renderer test.
+  Pillar: 3. Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-277`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-262** [mechanical] — A browser that keeps a session for a person the app has no row for shows "The server refused this page / Unauthorized" on every page, settings included, with no way to sign out. Owner: orbital-shell-typescript web client (to check: whether it should drop the refused session). Seen 2026-12-23: signed in to Inventory on 127.0.0.1:4790, then Time Tracking served on the same address. Workaround: clear the site's storage. Prevention rung: (3) a renderer test with a kept session the server refuses.
   Pillar: none. Severity: medium.

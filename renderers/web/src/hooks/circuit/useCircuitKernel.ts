@@ -49,7 +49,7 @@ import { createLogger } from '@almadar/logger';
 import { recordingTransport, verifierAttached } from '../../lib/verificationRegistry';
 import { createLazyKernelClient } from '../../lib/kernel-client-lazy';
 import type { KernelClient } from '../../lib/kernel-client';
-import type { KernelInstance, KernelModule } from '../../lib/kernel-wire';
+import type { KernelInstance, KernelModule, KernelProgram } from '../../lib/kernel-wire';
 import { kernelOrbitals, linkedProgram } from '../../lib/kernel-schema';
 import { KernelLoaderMissingError, type KernelEngineValue } from '../../providers/KernelEngineContext';
 import { KernelEngine } from '../../kernel/engine.js';
@@ -154,32 +154,26 @@ export function getTabClientId(): string {
 
 const log = createLogger('almadar:ui:circuit-kernel');
 
-/** The last program text each kernel module opened whole, with its hash once known: the next open of that text names it by the hash. */
-const openedPrograms = new WeakMap<object, { text: string; digest: string }>();
+/** The last program text each kernel module opened whole, with the program the module read from it. */
+const openedPrograms = new WeakMap<object, { text: string; program: KernelProgram }>();
 
-/** What [`openKernel`] reads of a kernel module: its kernel class, and of each kernel only the program it opened. */
-export interface KernelOpening<I extends { openedDigest(): string }> {
-  Kernel: {
-    new (resolvedSchemaJson: Uint8Array, clientId: string, halves: ProgramHalves): I;
-    fromHeld(digest: string, clientId: string, halves: ProgramHalves): I | undefined;
-    holdsProgram(digest: string): boolean;
-  };
-  islands?: { installOn(kernel: NoInfer<I>): void };
+/** What [`openKernel`] reads of a kernel module. */
+export interface KernelOpening {
+  Kernel: new (resolvedSchemaJson: Uint8Array, clientId: string, halves: ProgramHalves) => KernelInstance;
+  islands?: { installOn(kernel: KernelInstance): void };
 }
 
-export function openKernel<I extends { openedDigest(): string } = KernelInstance>(mod: KernelOpening<I>, text: string, clientId: string, halves: ProgramHalves): I {
+export function openKernel(mod: KernelOpening, text: string, clientId: string, halves: ProgramHalves): KernelInstance {
   const known = openedPrograms.get(mod);
-  if (known !== undefined && known.text === text && mod.Kernel.holdsProgram(known.digest)) {
-    const revived = mod.Kernel.fromHeld(known.digest, clientId, halves);
-    if (revived !== undefined) {
-      mod.islands?.installOn(revived);
-      return revived;
-    }
+  if (known !== undefined && known.text === text) {
+    const sibling = known.program.boot(clientId, halves);
+    mod.islands?.installOn(sibling);
+    return sibling;
   }
-  const bytes = new TextEncoder().encode(text);
-  const kernel = new mod.Kernel(bytes, clientId, halves);
+  const kernel = new mod.Kernel(new TextEncoder().encode(text), clientId, halves);
   mod.islands?.installOn(kernel);
-  openedPrograms.set(mod, { text, digest: kernel.openedDigest() });
+  known?.program.free();
+  openedPrograms.set(mod, { text, program: kernel.openedProgram() });
   return kernel;
 }
 

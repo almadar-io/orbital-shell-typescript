@@ -6,7 +6,7 @@ export function recordingKernel(outs: (message: string, input: number) => object
   const queue: object[] = [];
   const kernel: KernelInstance = {
     keepScenes: () => undefined,
-    openedDigest: () => '',
+    openedProgram: () => ({ boot: () => kernel, free: () => undefined }),
     installIslands: () => undefined,
     sessionViewer: () => '{"user":{"id":"anonymous"},"signedIn":false}',
     post: (message) => {

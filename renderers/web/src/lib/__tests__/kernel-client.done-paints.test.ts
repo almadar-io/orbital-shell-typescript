@@ -20,7 +20,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
   let ready = false;
   return {
     keepScenes: () => undefined,
-    openedDigest: () => "",
+    openedProgram: () => ({ boot: () => { throw new Error('this test opens one kernel'); }, free: () => undefined }),
     post: (message) => {
       if (message.includes('"dispatch"')) ready = true;
       return 1;

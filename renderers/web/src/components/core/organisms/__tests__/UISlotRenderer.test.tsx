@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { UISlotRenderer, UISlotComponent, SlotContentRenderer } from '../UISlotRenderer';
 import { UISlotProvider } from '../../../../providers/UISlotContext';
@@ -313,6 +313,22 @@ describe('SlotContentRenderer: patterns inside a declared item array', () => {
       items: [{ id: 'x', title: 'Plain', defaultOpen: true, content: 'Just text' }],
     });
     expect(screen.getByText('Just text')).toBeInTheDocument();
+  });
+
+  it('an event prop left at its empty default is no handler: an accordion item opens when pressed', () => {
+    const items = [{ id: 'q', title: 'Question', content: 'Answer' }];
+    renderContent('accordion', { items, onItemToggle: '', toggleEvent: '', openItems: null });
+    const question = screen.getByRole('button', { name: /Question/ });
+    expect(question).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(question);
+    expect(question).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('control: an accordion given its open items opens nothing by itself', () => {
+    renderContent('accordion', { items: [{ id: 'q', title: 'Question', content: 'Answer' }], openItems: [] });
+    const question = screen.getByRole('button', { name: /Question/ });
+    fireEvent.click(question);
+    expect(question).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

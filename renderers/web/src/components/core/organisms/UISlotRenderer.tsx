@@ -2015,7 +2015,10 @@ function SlotContentRenderer({
         if (typeof propValue !== 'string') continue;
         const propDef = propsSchema[propKey];
         if (!propDef || propDef.kind !== 'callback') continue;
-        if (propValue === '') continue;
+        if (propValue === '') {
+          delete renderedProps[propKey];
+          continue;
+        }
         renderedProps[propKey] = wrapCallbackForEvent(
           `UI:${propValue}`,
           propDef.callbackArgs,
