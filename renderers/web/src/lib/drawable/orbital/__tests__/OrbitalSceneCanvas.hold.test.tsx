@@ -16,6 +16,8 @@ vi.mock('../../../../providers/KernelEngineContext', async (importOriginal) => {
 });
 
 import { OrbitalSceneCanvas, HOLD_MS, HOLD_SLOP_PX } from '../OrbitalSceneCanvas';
+import { OrbitalCanvas3D } from '../OrbitalCanvas3D';
+import { EventBusProvider, useEventBus } from '../../../../core';
 
 interface FakeView extends KernelSceneCanvas {
     setScene: ReturnType<typeof vi.fn<(nodeJson: string) => void>>;
@@ -327,5 +329,56 @@ describe('OrbitalSceneCanvas first scene', () => {
         });
         expect(view.setScene).toHaveBeenCalledTimes(2);
         expect(view.resize).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('orbital canvas keyMap', () => {
+    function Heard({ event, on }: { event: string; on: () => void }): null {
+        const bus = useEventBus();
+        React.useEffect(() => bus.on(`UI:${event}`, on), [bus, event, on]);
+        return null;
+    }
+
+    const keys = { keyMap: { KeyA: 'GO' }, keyUpMap: { KeyA: 'STOP' } };
+    const canvases: [string, React.ReactElement][] = [
+        ['2d', <OrbitalSceneCanvas pattern="canvas" config={{ type: 'canvas', mode: '2d' }} width={320} height={200} {...keys} />],
+        ['3d', <OrbitalCanvas3D pattern="canvas" config={{ type: 'canvas', mode: '3d' }} {...keys} />],
+    ];
+
+    function listen(canvas: React.ReactElement) {
+        install();
+        current = { loadModule: () => Promise.reject(new Error('no module in this test')),
+            keepsScenes: false,
+            isolated: () => { throw new Error('no isolated engine in this test'); },
+            sceneCanvas: () => new Promise(() => undefined),
+            canvas3d: () => new Promise(() => undefined) };
+        const go = vi.fn();
+        const stop = vi.fn();
+        render(
+            <EventBusProvider debug={false}>
+                <Heard event="GO" on={go} />
+                <Heard event="STOP" on={stop} />
+                {canvas}
+            </EventBusProvider>,
+        );
+        return { go, stop };
+    }
+
+    it.each(canvases)('a %s board releases a held key when the window loses the keyboard', (_mode, canvas) => {
+        const { stop } = listen(canvas);
+        fireEvent.keyDown(window, { code: 'KeyA' });
+        fireEvent.blur(window);
+        fireEvent.blur(window);
+        expect(stop).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(canvases)('control: a %s board emits a held key once and its release once', (_mode, canvas) => {
+        const { go, stop } = listen(canvas);
+        fireEvent.keyDown(window, { code: 'KeyA' });
+        fireEvent.keyDown(window, { code: 'KeyA', repeat: true });
+        fireEvent.keyUp(window, { code: 'KeyA' });
+        fireEvent.blur(window);
+        expect(go).toHaveBeenCalledTimes(1);
+        expect(stop).toHaveBeenCalledTimes(1);
     });
 });

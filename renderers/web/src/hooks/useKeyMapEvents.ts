@@ -3,6 +3,13 @@ import type { EventKey } from '@almadar/core';
 import { useEventBus } from '../core/hooks/useEventBus';
 import { resolveKeyMapEvent } from '../lib/keyMapEvent';
 
+export interface KeyMapOptions {
+  /** A held key emits once: the browser's auto-repeat keydowns are dropped. */
+  ignoreRepeat?: boolean;
+  /** A keydown a nearer handler already prevented is not routed. */
+  ignoreHandled?: boolean;
+}
+
 /**
  * Keyboard → semantic events: a keydown/keyup whose `e.code` (optionally `Mod+`/`Shift+`/`Alt+`
  * prefixed) is in the map emits `UI:{event}` on the bus — the same contract as the game canvases'
@@ -10,8 +17,9 @@ import { resolveKeyMapEvent } from '../lib/keyMapEvent';
  * A window that loses the keyboard never hears the release of a held key, so its key-up event is
  * sent when that happens: nobody keeps walking behind another window.
  */
-export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, keyUpMap: Record<string, EventKey> | undefined): void {
+export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, keyUpMap: Record<string, EventKey> | undefined, options: KeyMapOptions = {}): void {
   const eventBus = useEventBus();
+  const { ignoreRepeat = false, ignoreHandled = false } = options;
   // Keyed by content: a parent passing a fresh literal each render must not re-attach the
   // listeners every frame and drop the keys that land in the gap.
   const keyMapKey = keyMap ? JSON.stringify(keyMap) : null;
@@ -23,11 +31,12 @@ export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, ke
     if (!stableKeyMap && !stableKeyUpMap) return;
     const held = new Map<string, EventKey>();
     const onDown = (e: KeyboardEvent) => {
+      if (ignoreHandled && e.defaultPrevented) return;
       const up = resolveKeyMapEvent(stableKeyUpMap, e);
       if (up) held.set(e.code, up);
       const ev = resolveKeyMapEvent(stableKeyMap, e);
       if (ev) {
-        eventBus.emit(`UI:${ev}`, {});
+        if (!(ignoreRepeat && e.repeat)) eventBus.emit(`UI:${ev}`, {});
         e.preventDefault();
       }
     };
@@ -48,5 +57,5 @@ export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, ke
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
-  }, [stableKeyMap, stableKeyUpMap, eventBus]);
+  }, [stableKeyMap, stableKeyUpMap, ignoreRepeat, ignoreHandled, eventBus]);
 }

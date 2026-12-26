@@ -20,7 +20,7 @@ import type { CanvasTheme } from '@almadar/core';
 import { resolveDrawableColors } from '../themeDrawables';
 import type { DrawableNode } from '../paintDispatch';
 import { createFrameLoop, createViewGuard, wakingCanvas3D, type FrameLoop, type ViewGuard } from './viewGuard';
-import { keyMapCode, resolveKeyMapEvent } from '../../keyMapEvent';
+import { useKeyMapEvents } from '../../../hooks/useKeyMapEvents';
 import { createWheelGesture, mapsSwipe, mapsWheel, swipeGesture, wheelPixels } from '../../gestureMapEvent';
 import './OrbitalCanvas3D.css';
 
@@ -186,31 +186,7 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
         return () => observer.disconnect();
     }, [ready]);
 
-    useEffect(() => {
-        if (!keyMap && !keyUpMap) return;
-        const held = new Set<string>();
-        const down = (e: KeyboardEvent): void => {
-            const code = keyMapCode(e);
-            if (held.has(code)) return;
-            held.add(code);
-            const ev = resolveKeyMapEvent(keyMap, e);
-            if (ev) {
-                eventBus.emit(`UI:${ev}`, {});
-                e.preventDefault();
-            }
-        };
-        const up = (e: KeyboardEvent): void => {
-            held.delete(keyMapCode(e));
-            const ev = resolveKeyMapEvent(keyUpMap, e);
-            if (ev) eventBus.emit(`UI:${ev}`, {});
-        };
-        window.addEventListener('keydown', down);
-        window.addEventListener('keyup', up);
-        return () => {
-            window.removeEventListener('keydown', down);
-            window.removeEventListener('keyup', up);
-        };
-    }, [keyMap, keyUpMap, eventBus]);
+    useKeyMapEvents(keyMap, keyUpMap, { ignoreRepeat: true });
 
     // Keyed by content: a fresh literal each render must not restart a wheel stream halfway through.
     const gestureKey = gestureMap ? JSON.stringify(gestureMap) : null;

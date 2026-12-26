@@ -19,7 +19,7 @@ import { useCanvasTheme } from '../../../hooks/useCanvasTheme';
 import { useKernelEngine } from '../../../providers/KernelEngineContext';
 import { usePageMount } from '../../../providers/PageMountContext';
 import { createFrameLoop, createViewGuard, wakingSceneCanvas, type FrameLoop, type ViewGuard } from './viewGuard';
-import { keyMapCode, resolveKeyMapEvent } from '../../keyMapEvent';
+import { useKeyMapEvents } from '../../../hooks/useKeyMapEvents';
 import { perfCanvasFrame, perfEnabled, perfGauge, perfTime, type CanvasFrameSeen } from '../../../runtime/ui/perf';
 
 export interface OrbitalSceneCanvasProps<P extends PatternType> {
@@ -597,32 +597,7 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
         if (view) guardRef.current.call(() => view.setMotion(!reducedMotion), setError);
     }, [ready, reducedMotion]);
 
-    useEffect(() => {
-        if (!keyMap && !keyUpMap) return;
-        const held = new Set<string>();
-        const down = (e: KeyboardEvent): void => {
-            if (e.defaultPrevented) return;
-            const code = keyMapCode(e);
-            if (held.has(code)) return;
-            held.add(code);
-            const ev = resolveKeyMapEvent(keyMap, e);
-            if (ev) {
-                eventBus.emit(`UI:${ev}`, {});
-                e.preventDefault();
-            }
-        };
-        const up = (e: KeyboardEvent): void => {
-            held.delete(keyMapCode(e));
-            const ev = resolveKeyMapEvent(keyUpMap, e);
-            if (ev) eventBus.emit(`UI:${ev}`, {});
-        };
-        window.addEventListener('keydown', down);
-        window.addEventListener('keyup', up);
-        return () => {
-            window.removeEventListener('keydown', down);
-            window.removeEventListener('keyup', up);
-        };
-    }, [keyMap, keyUpMap, eventBus]);
+    useKeyMapEvents(keyMap, keyUpMap, { ignoreRepeat: true, ignoreHandled: true });
 
     useEffect(() => {
         const surface = canvasRef.current;
