@@ -9,6 +9,8 @@ import { EventBusProvider } from '../../../../core';
 import { KernelEngineContext } from '../../../../providers/KernelEngineContext';
 import { kernelEngine } from '../../../../providers/kernel-engine';
 
+// The render setup answers every view with one shared engine; here the provider's own is under test.
+vi.unmock('../../../../providers/KernelEngineContext');
 vi.mock('../../../../preview/OrbPreview', () => ({ OrbPreview: () => null }));
 
 function engine() {

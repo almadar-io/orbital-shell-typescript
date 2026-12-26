@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { vi, afterAll, afterEach, describe, expect, it } from 'vitest';
 import { isProgramEffect } from '@almadar/shell-runtime';
 import { behaviorCatalog, behaviorDescribe, behaviorResolve, behaviorSource, programCompose, programEval, programPrint, programRead, programValidate, runProgramEffect } from '../src/program/index.js';
 import { BehaviorDescriptionSchema, readValidatedProgram, readValidatedProgramValue, toPayloadValue, type JsonValue } from '@almadar/core';
 import { installWorkspaceHost, installedWorkspaceHost, uninstallWorkspaceHost, workspaceOwnerSegment, type WorkspaceHost } from '../src/program/workspace-host.js';
+
+// Each case starts a real `orb`, which compiles its program.
+vi.setConfig({ testTimeout: 30_000 });
 
 // The program host runs the real `orb` (no mock of the thing under test). It
 // needs an installed binary; ORB_BIN names it explicitly in CI.

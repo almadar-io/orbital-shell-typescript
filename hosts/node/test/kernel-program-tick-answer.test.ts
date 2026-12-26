@@ -116,6 +116,8 @@ describe('the Node host settles a wake once its ticks ended', () => {
   it('a failing tick leaves the delivery another tick answers, and fails the one left open', async () => {
     const later = new Promise<EmittedEvent[]>((resolve) => { setTimeout(() => resolve([{ event: 'FAST_DONE' }]), 20); });
     const broken = new Promise<EmittedEvent[]>((_resolve, reject) => { setTimeout(() => reject(new Error('tick broke')), 0); });
+    // It may break before the wake that awaits it has fired.
+    broken.catch(() => undefined);
     const { waits, clock } = oneWake({ 1: 'FAST_DONE', 2: 'BROKEN_DONE' }, { BROKEN: broken, FAST: later }, false);
     const fast = waits.wait(1);
     const failed = waits.wait(2);

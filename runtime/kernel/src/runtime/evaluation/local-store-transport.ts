@@ -12,7 +12,8 @@ import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '../../kernel/os-port.js';
 import type { SecretPorts } from '../../kernel/secret-ports.js';
 import type { KernelModule, ServerHalves } from '../../kernel/wire.js';
-import { createInProcessTransport, type EventTransport } from '../../client/EventTransport.js';
+import { createInProcessTransport, type EventTransport, type FeedSink } from '../../client/EventTransport.js';
+import { LiveFeeds } from './live-feeds.js';
 import { InFlightCalls } from '../../effects/in-flight-calls.js';
 import { defaultCallService } from '../../service/default-call-service.js';
 import { routeByEntity } from './routed-persistence.js';
@@ -90,15 +91,21 @@ export interface LocalStoreTransportOptions {
   schema?: OrbitalSchema;
   /** The page's locale, read per request: a request naming none runs in it, as a server request carries its viewer's. */
   locale?: () => string | undefined;
+  /** Hears every answer the kernel gave a request. */
+  answered?: (response: EventResponse) => void;
 }
 
 export function createLocalStoreTransport(options: LocalStoreTransportOptions): EventTransport {
   return createInProcessTransport(
-    async (orbital: string, request: EventRequest) => evaluateOnKernel(
-      { engine: await options.kernelEngine, orbital },
-      request,
-      request.locale ?? options.locale?.(),
-    ),
+    async (orbital: string, request: EventRequest) => {
+      const response = await evaluateOnKernel(
+        { engine: await options.kernelEngine, orbital },
+        request,
+        request.locale ?? options.locale?.(),
+      );
+      options.answered?.(response);
+      return response;
+    },
     {
       ...(options.schema !== undefined ? { resolveRows: resolveOn(options) } : {}),
     },
@@ -146,6 +153,7 @@ export function createClockedLocalTransport(options: ClockedLocalTransportOption
   let engine: KernelEngine | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
+  const feeds = new LiveFeeds();
 
   function arm(): void {
     if (timer !== undefined) clearTimeout(timer);
@@ -157,7 +165,9 @@ export function createClockedLocalTransport(options: ClockedLocalTransportOption
   function wake(): void {
     timer = undefined;
     if (engine === undefined) return;
-    for (const [orbital, requests] of Object.entries(engine.driveDue(performance.now()).requests)) {
+    const drive = engine.driveDue(performance.now());
+    for (const item of drive.relayed) feeds.publish(engine, item);
+    for (const [orbital, requests] of Object.entries(drive.requests)) {
       for (const request of requests) run(orbital, request);
     }
     arm();
@@ -185,6 +195,9 @@ export function createClockedLocalTransport(options: ClockedLocalTransportOption
     kernelEngine: opened,
     ...(options.schema !== undefined ? { schema: options.schema } : {}),
     ...(options.locale !== undefined ? { locale: options.locale } : {}),
+    answered: (response) => {
+      if (engine !== undefined && response.frames !== undefined) feeds.directAnswered(engine, response.frames);
+    },
   });
 
   const send: EventTransport['send'] = async (orbital, request) => {
@@ -204,16 +217,82 @@ export function createClockedLocalTransport(options: ClockedLocalTransportOption
     return () => listeners.delete(listener);
   }
 
+  /** The kernel's live stream of `clientId`, as the SSE frames a server would send. */
+  function openLive(ready: KernelEngine, clientId: string | undefined, since: string | undefined, sink: FeedSink, failed: (error: Error) => void): () => void {
+    return feeds.open(() => ready, clientId, since, {
+      message: (frame) => {
+        if (typeof frame !== 'object' || frame === null || Array.isArray(frame) || typeof frame['text'] !== 'string') {
+          throw new Error(`kernel wire: a live frame carries no text: ${JSON.stringify(frame)}`);
+        }
+        sink.frame(typeof frame['id'] === 'string' ? frame['id'] : undefined, frame['text']);
+      },
+      failed,
+    });
+  }
+
   return {
     ...inner,
     send,
     post: (orbital, request) => inner.post(orbital, request).finally(() => arm()),
     dispatchOwn,
     onDispatched,
-    openFeed(_since, _params, sink) {
-      const stop = onDispatched((orbitalName, request, response) => sink.frame(undefined, JSON.stringify({ type: 'dispatch', orbitalName, request, response })));
-      sink.opened();
-      return stop;
+    openFeed(since, params, sink) {
+      let closed = false;
+      let stopLive: (() => void) | undefined;
+      const shut = (): void => {
+        closed = true;
+        stop();
+        stopLive?.();
+        stopLive = undefined;
+      };
+      const failed = (error: Error): void => {
+        if (closed) return;
+        clockLog.error('feed:failed', { client: params['clientId'], error: error.message });
+        shut();
+        sink.closed(true);
+      };
+      // Opened is told only once the stream exists, before its first frame: the view's reopen backoff resets on it.
+      let told = false;
+      const tellOpened = (): void => {
+        if (told) return;
+        told = true;
+        sink.opened();
+      };
+      const feed: FeedSink = {
+        opened: tellOpened,
+        closed: (refused) => sink.closed(refused),
+        frame: (eventId, data) => {
+          tellOpened();
+          sink.frame(eventId, data);
+        },
+      };
+      const stop = onDispatched((orbitalName, request, response) => {
+        // A session's answer is its own; a request that names none is the program's.
+        if (request.clientId !== undefined && request.clientId !== params['clientId']) return;
+        try {
+          feed.frame(undefined, JSON.stringify({ type: 'dispatch', orbitalName, request, response }));
+        } catch (error) {
+          failed(error instanceof Error ? error : new Error(String(error)));
+        }
+      });
+      const start = (ready: KernelEngine): void => {
+        if (closed) return;
+        try {
+          const close = openLive(ready, params['clientId'], since, feed, failed);
+          // It failed while its first frames were read: the stream opened above is closed here.
+          if (closed) {
+            close();
+            return;
+          }
+          stopLive = close;
+          tellOpened();
+        } catch (error) {
+          failed(error instanceof Error ? error : new Error(String(error)));
+        }
+      };
+      if (engine !== undefined) start(engine);
+      else if (opened instanceof Promise) opened.then(start, failed);
+      return shut;
     },
     runClock() {
       running = true;

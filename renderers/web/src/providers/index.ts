@@ -16,7 +16,7 @@ export { OrbitalProvider, type OrbitalProviderProps } from './OrbitalProvider';
 
 
 // Orbital theme provider
-export { OrbitalThemeProvider, type OrbitalThemeProviderProps } from './OrbitalThemeProvider';
+export { OrbitalThemeProvider, useThemeFontPreload, type OrbitalThemeProviderProps } from './OrbitalThemeProvider';
 
 // Design theme provider
 export { DesignThemeProvider, useDesignTheme } from './DesignThemeContext';
@@ -85,6 +85,7 @@ export { EntityBindingContext, useEntityBindingSnapshot } from './EntityBindingC
 export type { EntityBindingSource } from './EntityBindingContext';
 export { KernelEngineContext, KernelEngineProvider, KernelLoaderMissingError, kernelEngine, useKernelEngine } from './KernelEngineContext';
 export type { KernelEngineHost, KernelEngineValue, KernelEngineProviderProps } from './KernelEngineContext';
+export { kernelModuleTrapped } from './kernel-engine';
 export type { KernelLoader, KernelModule, KernelInstance } from '../lib/kernel-wire';
 export { PageMountContext, usePageMount } from './PageMountContext';
 export { AwaitingSkeletonContext, useAwaitingSkeleton } from './AwaitingSkeletonContext';

@@ -265,7 +265,8 @@ export function OrbitalCanvas3D<P extends Pattern3D>({
                     const view = viewRef.current;
                     if (view && guardRef.current.call(() => view.pointerMove(e.pointerId, x, y), setError)) {
                         // The camera moved with this pointer, so the drag is the camera's and no swipe.
-                        if (touch.current?.id === e.pointerId) touch.current.taken = true;
+                        const started = touch.current;
+                        if (started !== null && started.id === e.pointerId) started.taken = true;
                     }
                 }}
                 onPointerUp={(e) => {

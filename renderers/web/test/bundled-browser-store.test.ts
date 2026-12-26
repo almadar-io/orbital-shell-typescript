@@ -256,14 +256,14 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
     host.openFeed?.(undefined, { clientId }, { opened: () => undefined, closed: () => undefined, frame: (_id, data) => { frames.push(data); } });
     const run = async () => {
       await host.send('Desk', { event: 'INIT', mount: [{ trait: 'Asker', event: 'INIT' }, { trait: 'Target', event: 'INIT' }], payload: {}, clientId: 'panel' });
-      await host.send('Desk', { targetTrait: 'Asker', event: 'GO', clientId: 'other' });
+      await host.send('Desk', { targetTrait: 'Asker', event: 'GO', clientId: 'panel' });
       await vi.waitFor(() => expect(asked()).toBe(true));
       answer();
     };
     return { host, frames, run };
   }
 
-  it('an item the kernel publishes on a wake reaches the feed of the client that mounted the page', async () => {
+  it('the answer a wake releases for a client reaches that client\'s feed', async () => {
     const { host, frames, run } = await watching('panel');
     try {
       await run();
@@ -273,7 +273,7 @@ describe.skipIf(!KERNEL_AVAILABLE)('openBrowserHost keeps one wake timer at the 
     }
   }, 20_000);
 
-  it('control: the feed of a client that mounted nothing is sent none of it', async () => {
+  it('control: another client\'s feed is sent none of it', async () => {
     const { host, frames, run } = await watching('bystander');
     try {
       await run();
@@ -358,7 +358,9 @@ describe.skipIf(!KERNEL_AVAILABLE)('a clocked local transport hosts its server t
     });
     let frames = 0;
     const closed: boolean[] = [];
-    transport.openFeed?.(undefined, {}, {
+    // A client whose only feed closes has left; this one stays, so the tab is still there for the second dispatch.
+    transport.openFeed?.(undefined, { clientId: 'tab-1' }, { opened: () => undefined, closed: () => undefined, frame: () => undefined });
+    transport.openFeed?.(undefined, { clientId: 'tab-1' }, {
       opened: () => undefined,
       closed: (refused) => { closed.push(refused); },
       frame: () => {
