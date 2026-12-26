@@ -17,7 +17,8 @@
  */
 
 import { useItemMoves } from "../../../lib/item-move";
-import React, { useMemo, useCallback } from "react";
+import { useContainerWidth } from "../../../hooks/useContainerWidth";
+import React, { useMemo, useCallback, useRef } from "react";
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
 import type { A11yProps, SkeletonSpec, ClassString } from "@almadar/core";
@@ -186,7 +187,29 @@ const seriesColor = (series: ChartSeries, idx: number): string =>
 
 // Bar length already encodes the category; hue encodes only series identity, so
 // one series is one colour (a rainbow implies a legend that isn't there).
-const barColor = (series: ChartSeries, sIdx: number): string => seriesColor(series, sIdx);
+// A colour the program states on a point wins.
+const barColor = (series: ChartSeries, sIdx: number, label: string): string =>
+    series.data.find((d) => d.label === label)?.color ?? seriesColor(series, sIdx);
+
+/** Up to this many categories wrap their labels; more are thinned to every n-th, whole. */
+const WRAPPED_LABELS = 8;
+
+const LABEL_ALIGN = { start: "self-start", middle: "text-center", end: "self-end" } as const;
+
+/** How a label centred on `x` is anchored so that it stays inside `width`. */
+function labelAnchor(label: string, x: number, width: number | null, charWidth: number): "start" | "middle" | "end" {
+    if (width === null) return "middle";
+    const half = (label.length * charWidth) / 2;
+    if (x + half > width) return "end";
+    return x - half < 0 ? "start" : "middle";
+}
+
+/** Every n-th label is drawn so the longest one fits its share of `width`; 1 draws them all. */
+const labelStep = (labels: readonly string[], width: number | null, charWidth: number): number => {
+    if (!width || labels.length === 0) return 1;
+    const longest = Math.max(...labels.map((l) => l.length)) * charWidth + 8;
+    return Math.max(1, Math.ceil((longest * labels.length) / width));
+};
 
 /** Granularity of a time-axis bucket — the `period` a bucketing atom grouped by. */
 export type ChartTimePeriod = "day" | "week" | "month" | "quarter" | "year";
@@ -272,7 +295,6 @@ const BarChart: React.FC<{
 }> = ({ series, height, showValues, stack, timeAxis, period, histogram = false, horizontal = false, referenceLine, onPointClick }) => {
     const i18n = useTranslate();
     const formatLocale = useFormatLocale();
-    const formatI18n = { t: i18n.t, locale: formatLocale };
     const categories = useMemo(() => {
         const set: string[] = [];
         const seen = new Set<string>();
@@ -317,22 +339,41 @@ const BarChart: React.FC<{
 
     // A category that joins or leaves slides the others along with a glide.
     const moves = useItemMoves(true);
+    const plotRef = useRef<HTMLDivElement>(null);
+    const plotWidth = useContainerWidth(plotRef);
+    const shownLabels = useMemo(
+        () => categories.map((label) => (timeAxis ? formatTimeLabel(label, period, { t: i18n.t, locale: formatLocale }) : label)),
+        [categories, timeAxis, period, i18n.t, formatLocale],
+    );
+    const wrapped = categories.length <= WRAPPED_LABELS;
+    const step = wrapped ? 1 : labelStep(shownLabels, plotWidth, 7);
+    const axisLabel = (catIdx: number) => (
+        <Typography
+            variant="caption"
+            color="secondary"
+            className={wrapped ? "w-full text-center line-clamp-2 break-words" : cn("whitespace-nowrap", LABEL_ALIGN[labelAnchor(shownLabels[catIdx], ((catIdx + 0.5) * (plotWidth ?? 0)) / categories.length, plotWidth, 7)])}
+            {...(catIdx % step !== 0 && { "aria-hidden": true })}
+        >
+            {catIdx % step === 0 ? shownLabels[catIdx] : "\u00a0"}
+        </Typography>
+    );
 
     if (horizontal) {
+        const valueWidth = `max(${Math.max(...categories.map((label) => String(valueAt(series[0], label)).length), 1)}ch, 40px)`;
+        const nameWidth = `min(${Math.max(...shownLabels.map((l) => l.length), 1)}ch, 45%)`;
         return (
             <VStack gap="xs" align="stretch" className="w-full" style={{ minHeight: height }} data-item-move-root={moves.root}>
                 {categories.map((label, catIdx) => {
-                    const displayLabel = timeAxis ? formatTimeLabel(label, period, formatI18n) : label;
                     const total = columnTotals?.[catIdx] ?? 1;
                     return (
                         <HStack key={label} gap="sm" align="center" className="w-full" data-item-key={label} data-item-move={moves.row}>
                             <Typography
                                 variant="caption"
                                 color="secondary"
-                                className="truncate text-right"
-                                style={{ width: 80, flexShrink: 0 }}
+                                className="text-right line-clamp-2 break-words"
+                                style={{ width: nameWidth, flexShrink: 0 }}
                             >
-                                {displayLabel}
+                                {shownLabels[catIdx]}
                             </Typography>
                             <HStack
                                 gap={stack === "none" ? "xs" : "none"}
@@ -349,7 +390,7 @@ const BarChart: React.FC<{
                                                 ? 0
                                                 : (value / total) * 100
                                             : (value / maxValue) * 100;
-                                    const color = barColor(s, sIdx);
+                                    const color = barColor(s, sIdx, label);
                                     return (
                                         <Box
                                             key={s.name}
@@ -373,8 +414,8 @@ const BarChart: React.FC<{
                                 <Typography
                                     variant="caption"
                                     color="secondary"
-                                    className="tabular-nums"
-                                    style={{ width: 40, flexShrink: 0 }}
+                                    className="tabular-nums whitespace-nowrap"
+                                    style={{ width: valueWidth, flexShrink: 0 }}
                                 >
                                     {valueAt(series[0], label)}
                                 </Typography>
@@ -387,6 +428,7 @@ const BarChart: React.FC<{
     }
 
     return (
+        <div ref={plotRef} className="w-full">
         <HStack
             gap={histogram ? "none" : "xs"}
             align="end"
@@ -395,7 +437,6 @@ const BarChart: React.FC<{
             data-item-move-root={moves.root}
         >
             {categories.map((label, catIdx) => {
-                const displayLabel = timeAxis ? formatTimeLabel(label, period, formatI18n) : label;
                 if (stack === "none") {
                     return (
                         <VStack
@@ -413,7 +454,7 @@ const BarChart: React.FC<{
                                 {series.map((s, sIdx) => {
                                     const value = valueAt(s, label);
                                     const barHeight = (value / maxValue) * 100;
-                                    const color = barColor(s, sIdx);
+                                    const color = barColor(s, sIdx, label);
                                     return (
                                         <Box
                                             key={s.name}
@@ -443,13 +484,7 @@ const BarChart: React.FC<{
                                     {valueAt(series[0], label)}
                                 </Typography>
                             )}
-                            <Typography
-                                variant="caption"
-                                color="secondary"
-                                className="truncate w-full text-center"
-                            >
-                                {displayLabel}
-                            </Typography>
+                            {axisLabel(catIdx)}
                         </VStack>
                     );
                 }
@@ -476,7 +511,7 @@ const BarChart: React.FC<{
                                             ? 0
                                             : (value / total) * 100
                                         : (value / maxValue) * 100;
-                                const color = barColor(s, sIdx);
+                                const color = barColor(s, sIdx, label);
                                 return (
                                     <Box
                                         key={s.name}
@@ -496,17 +531,12 @@ const BarChart: React.FC<{
                                 );
                             })}
                         </VStack>
-                        <Typography
-                            variant="caption"
-                            color="secondary"
-                            className="truncate w-full text-center"
-                        >
-                            {displayLabel}
-                        </Typography>
+                        {axisLabel(catIdx)}
                     </VStack>
                 );
             })}
         </HStack>
+        </div>
     );
 };
 
@@ -641,8 +671,9 @@ const LineChart: React.FC<{
 }> = ({ series, height, showValues, fill = false, timeAxis, period, onPointClick }) => {
     const i18n = useTranslate();
     const formatLocale = useFormatLocale();
-    const formatI18n = { t: i18n.t, locale: formatLocale };
-    const width = 400;
+    const plotRef = useRef<HTMLDivElement>(null);
+    const plotWidth = useContainerWidth(plotRef);
+    const width = plotWidth || 400;
     const padding = { top: 20, right: 20, bottom: 30, left: 40 };
     const chartWidth = width - padding.left - padding.right;
     const chartHeight = height - padding.top - padding.bottom;
@@ -692,7 +723,11 @@ const LineChart: React.FC<{
         [maxValue, chartHeight, padding.top],
     );
 
+    const shownLabels = labels.map((label) => (timeAxis ? formatTimeLabel(label, period, { t: i18n.t, locale: formatLocale }) : label));
+    const step = labelStep(shownLabels, plotWidth ? chartWidth : null, 6);
+
     return (
+        <div ref={plotRef} className="w-full">
         <svg
             width="100%"
             height={height}
@@ -822,19 +857,20 @@ const LineChart: React.FC<{
                     {formatValue(v, "number", { locale: formatLocale })}
                 </text>
             ))}
-            {labels.map((label, idx) => (
+            {labels.map((label, idx) => idx % step === 0 && (
                 <text
                     key={label}
                     x={xFor(idx)}
                     y={height - 8}
-                    textAnchor="middle"
+                    textAnchor={labelAnchor(shownLabels[idx], xFor(idx), width, 6)}
                     fill="var(--color-muted-foreground)"
                     fontSize="9"
                 >
-                    {timeAxis ? formatTimeLabel(label, period, formatI18n) : label}
+                    {shownLabels[idx]}
                 </text>
             ))}
         </svg>
+        </div>
     );
 };
 
