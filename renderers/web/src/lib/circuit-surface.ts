@@ -62,12 +62,18 @@ export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): Pro
   };
 }
 
+/** `next` with `held`'s set of browser entities when both name the same ones: the store transport is built on that set. */
+function factsAfter(held: ProgramFacts, next: ProgramFacts): ProgramFacts {
+  const same = held.browserEntities.size === next.browserEntities.size && [...next.browserEntities].every((name) => held.browserEntities.has(name));
+  return same ? { ...next, browserEntities: held.browserEntities } : next;
+}
+
 /** Ask the kernel which traits `page` (or `route`; neither: the initial page) mounts, with what `program` holds of each. */
 export function resolveCircuit(kernel: Pick<KernelInstance, 'pageCircuit' | 'contractQuery'>, held: ProgramFacts, page?: string, route?: string): ResolvedCircuit {
   const circuit = decodePageCircuit(JSON.parse(kernel.pageCircuit(page, route)));
   // A lazy page's program loads into the kernel when it opens; the kernel says so by the programs it holds.
   const programs = registeredPrograms(kernel);
-  const program = programs.length === held.programs.length && programs.every((name, at) => name === held.programs[at]) ? held : programFacts(kernel);
+  const program = programs.length === held.programs.length && programs.every((name, at) => name === held.programs[at]) ? held : factsAfter(held, programFacts(kernel));
   const theme = circuit.orbital === undefined ? undefined : orbitalTheme(kernel, circuit.orbital);
   const byName = new Map<string, TraitSurface>();
   for (const [name, trait] of program.traits) {

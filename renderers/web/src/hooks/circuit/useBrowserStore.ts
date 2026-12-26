@@ -4,7 +4,7 @@
  * the host shows, never a silent fallback to another store.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { OrbitalSchema } from '@almadar/core';
+import type { OrbitalEntity, OrbitalSchema } from '@almadar/core';
 import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
 import { browserStoreName, openBrowserStore } from '../../runtime';
 import { seedBrowserStore } from '../../runtime/evaluation/persisted-memory';
@@ -15,17 +15,23 @@ import type { PersistenceAdapter } from '@almadar/core';
 export type BrowserStoreState =
   | { status: 'none' }
   | { status: 'opening' }
-  /** `entityTypes`: the entities the kernel names a browser store for. */
-  | { status: 'ready'; store: PersistenceAdapter; entityTypes: ReadonlySet<string> }
-  | { status: 'failed'; error: Error };
+  /** `entityTypes`: the entities the kernel names a browser store for. `seed`: a page's program was read; the first visit to a store it brings writes the store's declared rows. */
+  | { status: 'ready'; store: PersistenceAdapter; entityTypes: ReadonlySet<string>; seed: (program: OrbitalSchema) => Promise<void> }
+  /** `needed`: the program runs entities of the store from its start; otherwise only a page that brings them needs it. */
+  | { status: 'failed'; error: Error; needed: boolean };
+
+function browserEntities(schema: OrbitalSchema): OrbitalEntity[] {
+  return schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser);
+}
 
 export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?: string): BrowserStoreState {
-  const entities = useMemo(() => schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser), [schema]);
+  const entities = useMemo(() => browserEntities(schema), [schema]);
+  const declares = entities.length > 0 || (schema.lazyPages ?? []).some((page) => page.browserStores !== undefined);
   const engine = useKernelEngine();
-  const [state, setState] = useState<BrowserStoreState>(() => (entities.length === 0 ? { status: 'none' } : { status: 'opening' }));
+  const [state, setState] = useState<BrowserStoreState>(() => (declares ? { status: 'opening' } : { status: 'none' }));
 
   useEffect(() => {
-    if (entities.length === 0) {
+    if (!declares) {
       setState({ status: 'none' });
       return;
     }
@@ -40,9 +46,10 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
         if (database === null) return;
         opened = database;
         await seedBrowserStore(kernel, database, entities, database.stores, locale);
-        if (!cancelled) setState({ status: 'ready', store: database, entityTypes: new Set(Object.keys(database.stores)) });
+        const seed = (program: OrbitalSchema): Promise<void> => seedBrowserStore(kernel, database, browserEntities(program), database.stores, locale);
+        if (!cancelled) setState({ status: 'ready', store: database, entityTypes: new Set(Object.keys(database.stores)), seed });
       } catch (err: unknown) {
-        if (!cancelled) setState({ status: 'failed', error: err instanceof Error ? err : new Error(String(err)) });
+        if (!cancelled) setState({ status: 'failed', error: err instanceof Error ? err : new Error(String(err)), needed: entities.length > 0 });
       }
     };
     void open();
@@ -50,7 +57,7 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
       cancelled = true;
       opened?.close();
     };
-  }, [appName, locale, entities, schema, engine]);
+  }, [appName, locale, entities, declares, schema, engine]);
 
   return state;
 }

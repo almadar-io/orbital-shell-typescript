@@ -295,6 +295,9 @@ export function useCircuitKernel(
   const pageLocale = useRef(i18n?.locale);
   pageLocale.current = i18n?.locale;
 
+  // The lazy files this program's page has read: a local kernel opened after one was read loads it too.
+  const lazyFiles = useMemo(() => new Map<string, string>(), [kernelInstance]);
+
   const store = useMemo(
     () => createMemoryCircuitStore(memoryTraitDefinitions(traitIndex), options.observer),
     [traitIndex, options.observer],
@@ -314,7 +317,10 @@ export function useCircuitKernel(
             ...ports,
             ...(options.callService !== undefined ? { callService: options.callService } : {}),
             ...(options.engine?.os !== undefined ? { os: options.engine.os } : {}),
-          }));
+          })).then((engine) => {
+            for (const [file, text] of lazyFiles) engine.loadLazyFile(file, text);
+            return engine;
+          });
           // The failure reaches the first request through the transport; a store nothing dispatches to stays quiet.
           kernelEngine.catch(() => undefined);
           return kernelEngine;
@@ -323,7 +329,7 @@ export function useCircuitKernel(
         locale: () => pageLocale.current,
       });
     },
-    [loadModule, orbitalName, orbitals, metadata, stamp, options.callService, options.engine?.os],
+    [loadModule, orbitalName, orbitals, metadata, stamp, options.callService, options.engine?.os, lazyFiles],
   );
   const offlineTransport = useMemo(
     () => (options.transport !== undefined || options.persistence === undefined ? undefined : localTransport(options.persistence)),
@@ -365,7 +371,16 @@ export function useCircuitKernel(
 
   // A transition the client paints locally resolves `i18n/t` in the page's locale, as the server leg does.
   const viewerLocale = i18n?.locale;
-  const readLazy = options.readLazy;
+  const readPart = options.readLazy;
+  // A page's program is in every local kernel before the page's first request is answered.
+  const readLazy = useMemo(() => (readPart === undefined ? undefined : async (file: string): Promise<LazyAnswer> => {
+    const answer = await readPart(file);
+    if (answer.kind === 'read') {
+      await Promise.all([offlineTransport, storeTransport].map((local) => local?.loadLazyFile(file, answer.text)));
+      lazyFiles.set(file, answer.text);
+    }
+    return answer;
+  }), [readPart, lazyFiles, offlineTransport, storeTransport]);
   const makeGpu = options.engine.gpu;
   const clock = options.engine.clock;
   const gpu = useMemo(() => (makeGpu === undefined ? undefined : kernelInstance.then(() => makeGpu())), [kernelInstance, makeGpu]);

@@ -20,7 +20,7 @@ class ResizeObserverStub {
 }
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= ResizeObserverStub;
 
-const weekPage: LazyPage = { path: '/week', orbital: 'Week', orbRef: 'lazy/Week.orb' };
+const weekPage: LazyPage = { path: '/week', name: 'WeekPage', orbital: 'Week', orbRef: 'lazy/Week.orb' };
 
 function screenOrbital(name: string, path: string, access: 'authenticated' | 'public'): OrbitalSchema['orbitals'][number] {
   return {

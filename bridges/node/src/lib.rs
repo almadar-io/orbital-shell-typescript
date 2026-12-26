@@ -502,6 +502,11 @@ impl Server {
     }
 
     #[napi]
+    pub fn load_lazy_file(&self, file: String, resolved_schema_json: String) -> napi::Result<()> {
+        self.api.get().map_err(js)?.api().load_lazy_file(&file, &resolved_schema_json).map_err(js)
+    }
+
+    #[napi]
     pub fn set_capabilities(
         &self,
         entity_type: String,

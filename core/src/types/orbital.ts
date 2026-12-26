@@ -76,10 +76,16 @@ export type LazyPage = {
   protocol?: string;
   /** The eager orbital that preceded the lazy one in the importer: where its listeners sit in fan-out order. */
   after?: string;
-  /** The traits the page places. */
+  /** The page's name; a stub without one was written by an older compiler and is refused. */
+  name: string;
+  /** The page's `access:` line as it declares it; absent means what it means on a loaded page. */
+  access?: PageAccess;
+  /** The traits the page lists. */
   places?: string[];
   /** The traits of the page's orbital the kernel registers before the behavior is loaded (EXEC-LOAD-2). */
   traits?: LazyTrait[];
+  /** The browser-stored entities the page's behavior brings, each with the store its rows live in; absent: none. */
+  browserStores?: Record<string, string>;
 };
 
 /** A trait of a lazily-used orbital as its importer records it: its name, the events it listens to, and whether it has a background tick. */
@@ -89,6 +95,8 @@ export type LazyTrait = {
   dispatchMode: DispatchMode;
   listens?: TraitEventListener[];
   backgroundTicks?: boolean;
+  /** The traits it embeds directly through `@trait.X`. */
+  embeds: string[];
 };
 
 // ============================================================================

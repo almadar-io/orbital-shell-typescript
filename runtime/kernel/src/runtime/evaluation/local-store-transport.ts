@@ -143,6 +143,8 @@ export interface ClockedLocalTransport extends EventTransport {
   onDispatched(listener: DispatchListener): () => void;
   /** Keep the one wake timer at the instant the kernel names; answers its stop. */
   runClock(): () => void;
+  /** Load the lazy `file` the page read into this transport's kernel, before a request for its traits is sent. */
+  loadLazyFile(file: string, programText: string): Promise<void>;
 }
 
 const clockLog = createLogger('almadar:runtime:local-host:clock');
@@ -293,6 +295,10 @@ export function createClockedLocalTransport(options: ClockedLocalTransportOption
       if (engine !== undefined) start(engine);
       else if (opened instanceof Promise) opened.then(start, failed);
       return shut;
+    },
+    async loadLazyFile(file, programText) {
+      (await opened).loadLazyFile(file, programText);
+      arm();
     },
     runClock() {
       running = true;

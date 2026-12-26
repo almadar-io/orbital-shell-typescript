@@ -161,7 +161,7 @@ fn every_client_ships_the_language_its_browser_kernel_installs() {
         serde_json::from_str(&orbital_core_base::language_data::language_bundle_json().unwrap()).unwrap();
     let mut lazy = schema();
     lazy.lazy_pages = Some(vec![serde_json::from_value(serde_json::json!({
-        "path": "/notes", "orbital": "Notes", "orbRef": "./notes.orb"
+        "path": "/notes", "name": "NotesPage", "orbital": "Notes", "orbRef": "./notes.orb"
     }))
     .expect("lazy page")]);
     let mut empty_lazy = schema();

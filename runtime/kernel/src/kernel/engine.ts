@@ -79,6 +79,9 @@ interface Turn {
   readonly failed: (error: Error) => void;
 }
 
+/** What a kernel asked only for the stores of pages not loaded yet holds: a program has at least one orbital. */
+const NO_ENTITY_ORBITAL = { name: 'Asked', entity: { name: 'Asked', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] }, traits: [], pages: [] };
+
 function declaredEntityTypes(schema: OrbitalSchema): string[] {
   return schema.orbitals.flatMap((orbital) =>
     [orbital.entity, ...(orbital.auxiliaryEntities ?? [])].flatMap((entity) => isEntityReferenceAny(entity) ? [] : [entity.name]));
@@ -241,6 +244,21 @@ export class KernelEngine {
     return this.gpu;
   }
 
+  private readonly lazyFiles = new Map<string, string>();
+
+  /** Load the lazy `file` the host read, `programText` its resolved program, so requests for its traits run here (EXEC-LOAD-2). */
+  loadLazyFile(file: string, programText: string): void {
+    if (this.lazyFiles.has(file)) return;
+    this.takeLazyFile(file, programText);
+    this.lazyFiles.set(file, programText);
+  }
+
+  private takeLazyFile(file: string, programText: string): void {
+    const handle = this.handle;
+    handle.loadLazyFile(file, programText);
+    declareCapabilities(this.ports.persistence, (entityType, queryJson, writeJson) => handle.setCapabilities(entityType, queryJson, writeJson), declaredEntityTypes(readDefsJson<OrbitalSchema>(programText)));
+  }
+
   private declare(): void {
     const handle = this.handle;
     declareCapabilities(this.ports.persistence, (entityType, queryJson, writeJson) => handle.setCapabilities(entityType, queryJson, writeJson), this.entityTypes);
@@ -265,10 +283,13 @@ export class KernelEngine {
   /** Every browser-stored entity of `schema` and the store its rows live in, as the kernel names them: the object stores a browser host opens. */
   static browserStores(kernel: KernelModule, schema: OrbitalSchema): Record<string, string> {
     const entities = schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser);
-    if (entities.length === 0) return {};
+    // A page not loaded yet names its stores on its own entry; the kernel reads them there.
+    const lazyPages = (schema.lazyPages ?? []).filter((page) => page.browserStores !== undefined)
+      .map(({ path, name, orbital, orbRef, browserStores }) => ({ path, name, orbital, orbRef, browserStores }));
+    if (entities.length === 0 && lazyPages.length === 0) return {};
     // The store map reads entity declarations only: the kernel asked holds those, never the whole program again.
     const declared = entities.map((entity) => ({ name: entity.name, entity, traits: [], pages: [] }));
-    const handle = new kernel.Server(JSON.stringify({ name: schema.name, typeContractVersion: schema.typeContractVersion, orbitals: declared }), 'whole');
+    const handle = new kernel.Server(JSON.stringify({ name: schema.name, typeContractVersion: schema.typeContractVersion, orbitals: declared.length > 0 ? declared : [NO_ENTITY_ORBITAL], ...(lazyPages.length > 0 ? { lazyPages } : {}) }), 'whole');
     try {
       const answer: JsonValue = JSON.parse(handle.contractQuery(JSON.stringify({ kind: 'browserStores' })));
       if (!isJsonObject(answer)) throw new Error(`kernel wire: browserStores answered ${JSON.stringify(answer)}`);
@@ -301,6 +322,7 @@ export class KernelEngine {
     this.handle.free();
     ({ handle: this.handle, gpu: this.gpu } = contextual ?? this.openServer());
     this.declare();
+    for (const [file, programText] of this.lazyFiles) this.takeLazyFile(file, programText);
     if (this.stateful) this.handle.setStateful(true);
     if (this.managedProgram !== undefined) this.handle.setManagedProgram(this.managedProgram);
   }

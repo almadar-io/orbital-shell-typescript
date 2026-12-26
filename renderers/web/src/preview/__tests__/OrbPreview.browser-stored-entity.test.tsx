@@ -4,10 +4,11 @@
  * there, and it is still there when the preview mounts again.
  */
 import 'fake-indexeddb/auto';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { OrbitalSchema } from '@almadar/core';
+import type { LazyPage, OrbitalSchema } from '@almadar/core';
+import type { LoadResult, LoadedSchema, SchemaLoader } from '@almadar/shell-runtime/loader/schema-loader';
 import { OrbPreview } from '../OrbPreview';
 import { I18nProvider, createTranslate } from '../../core';
 import { clientProgram, withInstances } from '../../test-support/lolo-program';
@@ -112,5 +113,165 @@ describe('OrbPreview — browser-stored entity, no server', () => {
     );
     expect(await screen.findByText('نور للخدمات اللوجستية')).toBeTruthy();
     expect(screen.queryByText('Noor Logistics')).toBeNull();
+  });
+});
+
+const notes = `
+app notes [
+  version: "1.0.0"
+]
+
+orbital Notes {
+  entity Note [persistent: notes, browser] {
+    @create anyone
+    @read true
+    id : string!
+    title : string = ""
+  }
+
+  trait NoteList -> Note [client] {
+    initial: loading
+
+    state loading {
+      INIT -> loading
+        (fetch Note { limit: 50, emit: { success: LOADED, failure: LOAD_FAILED } })
+      LOAD_FAILED -> loading
+        (render-ui main { type: "typography", variant: "body", content: "The notes failed to load" })
+      LOADED -> browsing
+        (render-ui main { type: "data-grid", entity: @payload.data, itemClickEvent: "OPEN", fields: [{ name: "title", label: "Title" }] })
+    }
+
+    state browsing {
+      OPEN -> browsing
+      INIT -> loading
+        (fetch Note { limit: 50, emit: { success: LOADED, failure: LOAD_FAILED } })
+    }
+
+    emits {
+      OPEN -> internal {
+        row : @entity
+        id : string
+      }
+      LOADED -> internal {
+        data : [Note]
+      }
+      LOAD_FAILED -> internal {
+        error : string
+      }
+    }
+  }
+
+  page "/" as Home -> NoteList
+}
+`;
+
+const notesProgram = clientProgram(notes);
+
+/** `module` served as a lazy page at `path`. */
+function servedAt(module: OrbitalSchema, path: string): OrbitalSchema {
+  for (const orbital of module.orbitals) {
+    if (typeof orbital === 'string' || !('pages' in orbital)) continue;
+    for (const page of orbital.pages ?? []) {
+      if (typeof page !== 'string' && 'path' in page) page.path = path;
+    }
+  }
+  return module;
+}
+
+function notesModule(): OrbitalSchema {
+  return servedAt(
+    withInstances(structuredClone(notesProgram), 'Note', [{ id: 'N-1', title: 'Pack the crates' }]),
+    '/notes',
+  );
+}
+
+function lazyPage(path: string, orbital: string, trait: string, browserStores: Record<string, string>): LazyPage {
+  return { path, name: `${orbital}Page`, orbital, orbRef: `lazy/${orbital}.orb`, traits: [{ name: trait, dispatchMode: 'hybridClientOnly', embeds: [] }], browserStores };
+}
+
+/** A boot program with one runtime-only page at `/home`. */
+function runtimeBoot(name: string, lazyPages: LazyPage[]): OrbitalSchema {
+  return {
+    typeContractVersion: program.typeContractVersion,
+    name,
+    version: '1.0.0',
+    orbitals: [
+      {
+        name: 'Home',
+        entity: { name: 'Item', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+        traits: [{
+          name: 'HomeScreen',
+          linkedEntity: 'Item', dispatch: 'client',
+          stateMachine: {
+            states: [{ name: 'idle', isInitial: true }],
+            events: [],
+            transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'typography', content: 'Home page' }]] }],
+          },
+        }],
+        pages: [{ name: 'HomePage', path: '/home', traits: [{ ref: 'HomeScreen' }] }],
+      },
+    ],
+    lazyPages,
+  } as OrbitalSchema;
+}
+
+function loaderOf(modules: Readonly<Record<string, OrbitalSchema>>): SchemaLoader {
+  return {
+    async load(importPath): Promise<LoadResult<LoadedSchema>> {
+      const module = modules[importPath];
+      if (module === undefined) return { success: false, error: `no module ${importPath}` };
+      return { success: true, data: { schema: structuredClone(module), sourcePath: importPath, importPath } };
+    },
+    resolvePath: (importPath) => ({ success: true, data: importPath }),
+    clearCache: () => undefined,
+    getCacheStats: () => ({ size: 0 }),
+  };
+}
+
+describe('OrbPreview — browser-stored entity brought by a lazy page, no server', () => {
+  it('shows the written-out rows of a lazy page whose boot program stores nothing', async () => {
+    const app = `books-${Math.random()}`;
+    const boot = runtimeBoot(app, [lazyPage('/books', 'Books', 'InvoiceList', { Invoice: 'invoices' })]);
+    const loader = loaderOf({ 'lazy/Books.orb': servedAt(schema('Books'), '/books') });
+    render(<OrbPreview schema={boot} lazyLoader={loader} initialPagePath="/books" isolated />);
+    expect(await screen.findByText('Noor Logistics')).toBeTruthy();
+  }, 20_000);
+
+  it('a browser that refuses storage loses only the page that stores rows', async () => {
+    const boot = runtimeBoot(`books-${Math.random()}`, [lazyPage('/books', 'Books', 'InvoiceList', { Invoice: 'invoices' })]);
+    const loader = loaderOf({ 'lazy/Books.orb': servedAt(schema('Books'), '/books') });
+    const refused = vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new Error('storage is refused'); });
+    try {
+      const home = render(<OrbPreview schema={boot} lazyLoader={loader} initialPagePath="/home" isolated />);
+      expect(await screen.findByText('Home page')).toBeTruthy();
+      home.unmount();
+      render(<OrbPreview schema={boot} lazyLoader={loader} initialPagePath="/books" isolated />);
+      expect(await screen.findByText(/storage is refused/)).toBeTruthy();
+    } finally {
+      refused.mockRestore();
+    }
+  }, 20_000);
+
+  it('control: a boot program and a lazy page each with their own browser entity both show and keep their rows', async () => {
+    const boot: OrbitalSchema = { ...schema(`books-${Math.random()}`), lazyPages: [lazyPage('/notes', 'Notes', 'NoteList', { Note: 'notes' })] };
+    const loader = loaderOf({ 'lazy/Notes.orb': notesModule() });
+    const open = (path: string): ReturnType<typeof render> => render(<OrbPreview schema={boot} lazyLoader={loader} initialPagePath={path} isolated />);
+    const home = open('/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add invoice' }));
+    expect(await screen.findByText('Kozolec d.o.o.')).toBeTruthy();
+    home.unmount();
+    const notes = open('/notes');
+    expect(await screen.findByText('Pack the crates')).toBeTruthy();
+    notes.unmount();
+    open('/');
+    expect(await screen.findByText('Kozolec d.o.o.')).toBeTruthy();
+  }, 40_000);
+
+  it('control: a program with no browser entity, boot or lazy, opens no store', async () => {
+    const app = `plain-${Math.random()}`;
+    render(<OrbPreview schema={runtimeBoot(app, [])} initialPagePath="/home" isolated />);
+    expect(await screen.findByText('Home page')).toBeTruthy();
+    const opened = (await indexedDB.databases()).map((database) => database.name);
+    expect(opened.filter((name) => name === `almadar:${app}` || name === `almadar:${app}:en`)).toEqual([]);
   });
 });

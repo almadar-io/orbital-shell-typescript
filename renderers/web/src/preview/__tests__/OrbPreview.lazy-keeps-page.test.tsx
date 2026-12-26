@@ -18,7 +18,7 @@ class ResizeObserverStub {
 }
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= ResizeObserverStub;
 
-const docsPage: LazyPage = { path: '/docs', orbital: 'Docs', orbRef: 'lazy/Docs.orb' };
+const docsPage: LazyPage = { path: '/docs', name: 'DocsPage', orbital: 'Docs', orbRef: 'lazy/Docs.orb' };
 
 const site: OrbitalSchema = {
   typeContractVersion: TEST_TYPE_CONTRACT_VERSION,

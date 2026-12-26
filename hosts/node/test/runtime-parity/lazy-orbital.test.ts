@@ -58,7 +58,7 @@ function importer(): OrbitalSchema {
         pages: [],
       },
     ],
-    lazyPages: [{ path: '/late', orbital: 'Late', orbRef: 'lazy/Late.orb', traits: [{ name: 'Hear', dispatchMode: 'persistedAwaited' }] }],
+    lazyPages: [{ path: '/late', name: 'LatePage', orbital: 'Late', orbRef: 'lazy/Late.orb', traits: [{ name: 'Hear', dispatchMode: 'persistedAwaited', embeds: [] }] }],
   };
 }
 
@@ -101,7 +101,7 @@ function pingingImporter(): OrbitalSchema {
       }],
       pages: [],
     }],
-    lazyPages: [{ path: '/late', orbital: 'Late', orbRef: 'lazy/Late.orb', traits: [{ name: 'Hear', dispatchMode: 'persistedAwaited', listens: heardPing }] }],
+    lazyPages: [{ path: '/late', name: 'LatePage', orbital: 'Late', orbRef: 'lazy/Late.orb', traits: [{ name: 'Hear', dispatchMode: 'persistedAwaited', listens: heardPing, embeds: [] }] }],
   };
 }
 

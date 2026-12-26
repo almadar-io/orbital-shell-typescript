@@ -65,6 +65,7 @@ function scripted(log: string[], service = false): KernelModule {
     livePublish(): string { throw new Error('not used by this test'); }
     liveRelease(): string { throw new Error('not used by this test'); }
     liveDirectAnswered(): string { throw new Error('not used by this test'); }
+    loadLazyFile(): void { throw new Error('not used by this test'); }
     dropHeldPayload(): boolean { throw new Error('not used by this test'); }
     browserRuns(_traitName: string): boolean { throw new Error('not used by this test'); }
     browserCompletionPayload(_traitName: string, _payloadJson: string): string { throw new Error('not used by this test'); }

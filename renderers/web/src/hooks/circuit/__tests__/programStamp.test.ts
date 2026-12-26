@@ -13,7 +13,7 @@ const site: OrbitalSchema = {
     traits: [{ name: 'HomeScreen', linkedEntity: 'Item', stateMachine: { states: [{ name: 'idle', isInitial: true }], events: [], transitions: [] } }],
     pages: [{ name: 'HomePage', path: '/', traits: [{ ref: 'HomeScreen' }] }],
   }],
-  lazyPages: [{ path: '/docs', orbital: 'Docs', orbRef: 'lazy/Docs.orb' }],
+  lazyPages: [{ path: '/docs', name: 'DocsPage', orbital: 'Docs', orbRef: 'lazy/Docs.orb' }],
 } as OrbitalSchema;
 
 describe('programStamp', () => {

@@ -32,6 +32,7 @@ import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTr
 import type { OrbitalSchema, EntityData, OrbitalDefinition, ViewerAuthority, SchemaMetadata, EventPayload, ClassString, JsonValue } from '@almadar/core';
 import { readValidatedProgramValue } from '@almadar/core';
 import type { HopBatch, LazyAnswer, PageSurface } from '@almadar/core/kernel-wire';
+import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
 import { usePortNavigation } from '../hooks/usePortNavigation';
 import { localeDirection } from '@almadar/core';
@@ -376,7 +377,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   // A host that runs the whole program keeps its browser-stored entities; this view opens none and resolves none.
   const hostKeepsBrowserRows = transport?.hostsBrowserStore === true;
   const storeApp = useContext(BrowserStoreApp);
-  const storeSchema = useMemo<OrbitalSchema>(() => (hostKeepsBrowserRows ? { ...schema, orbitals: [] } : schema), [hostKeepsBrowserRows, schema]);
+  const storeSchema = useMemo<OrbitalSchema>(() => (hostKeepsBrowserRows ? { ...schema, orbitals: [], lazyPages: [] } : schema), [hostKeepsBrowserRows, schema]);
   const browserStore = useBrowserStore(storeApp ?? schema.name ?? 'app', storeSchema, locale);
 
   const bridge = useServerBridge();
@@ -390,6 +391,19 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
     [hostKeepsBrowserRows, browserStore, kernelEngine, schema.name, schema.orbitals],
   );
   useEffect(() => () => browserRows?.dispose(), [browserRows]);
+  // The rows a page's program starts with are in its stores before the page asks for them.
+  const readPart = useMemo(() => (readLazy === undefined || browserStore.status === 'none' || browserStore.status === 'opening' ? readLazy : async (file: string): Promise<LazyAnswer> => {
+    if (browserStore.status === 'failed') {
+      const storesRows = schema.lazyPages?.some((page) => page.orbRef === file && page.browserStores !== undefined) === true;
+      return storesRows ? { kind: 'unreadable', message: browserStore.error.message } : readLazy(file);
+    }
+    const answer = await readLazy(file);
+    if (answer.kind === 'read') {
+      await browserStore.seed(readDefsJson<OrbitalSchema>(answer.text));
+      await browserRows?.loadLazyFile(file, answer.text);
+    }
+    return answer;
+  }), [readLazy, browserStore, browserRows, schema.lazyPages]);
   const rowSets = useMemo(() => {
     const remote = bridge.transport.resolveRows?.bind(bridge.transport);
     return createCircuitRowSetResolver({
@@ -412,7 +426,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
           {...(onClient !== undefined ? { onClient } : {})}
           {...(onTraced !== undefined ? { onTraced } : {})}
           {...(onPages !== undefined ? { onPages } : {})}
-          {...(readLazy !== undefined ? { readLazy } : {})}
+          {...(readPart !== undefined ? { readLazy: readPart } : {})}
           orbitals={schema.orbitals}
           {...(schema.name !== undefined ? { programName: schema.name } : {})}
           {...(schema._metadata !== undefined ? { metadata: schema._metadata } : {})}
@@ -458,7 +472,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   const inner = rowSets === undefined ? circuit : <RowSetResolverProvider resolver={rowSets}>{circuit}</RowSetResolverProvider>;
 
   if (browserStore.status === 'opening') return <PageOpening />;
-  if (browserStore.status === 'failed') {
+  if (browserStore.status === 'failed' && browserStore.needed) {
     return <ErrorState data-testid="browser-store-error" message={browserStore.error.message} />;
   }
 
