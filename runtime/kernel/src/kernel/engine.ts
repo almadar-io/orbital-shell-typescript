@@ -8,7 +8,7 @@ import { decodeEventRequest, decodeEventResponse, decodeProgramSurface, type Fra
 
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
-import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, NextWire, PendingRequestWire, ProgramHalves, ResolveProgressWire, ServerProgressWire } from './wire.js';
+import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, NextWire, PendingRequestWire, ServerHalves, ResolveProgressWire, ServerProgressWire } from './wire.js';
 import { createLogger } from '@almadar/logger';
 import { readDefsJson } from './blobs.js';
 
@@ -170,7 +170,7 @@ export class KernelEngine {
     private readonly kernel: KernelModule,
     private readonly schemaJson: string,
     private readonly ports: KernelHostPorts,
-    private readonly halves: ProgramHalves,
+    private readonly halves: ServerHalves,
     private readonly entityTypes: readonly string[] = [],
     opened?: OpenedServer,
     private readonly preserveProgramContext = false,
@@ -277,12 +277,12 @@ export class KernelEngine {
     }
   }
 
-  static open(kernel: KernelModule, schema: OrbitalSchema, ports: KernelHostPorts, halves: ProgramHalves, lazyDir?: string): KernelEngine {
+  static open(kernel: KernelModule, schema: OrbitalSchema, ports: KernelHostPorts, halves: ServerHalves, lazyDir?: string): KernelEngine {
     return new KernelEngine(kernel, JSON.stringify(schema), ports, halves, declaredEntityTypes(schema), undefined, false, lazyDir);
   }
 
   /** Opens on program document text as written: the kernel reads the text itself, the typed schema comes from the same text. */
-  static openDocument(kernel: KernelModule, programText: string, ports: KernelHostPorts, halves: ProgramHalves, lazyDir?: string): KernelEngine {
+  static openDocument(kernel: KernelModule, programText: string, ports: KernelHostPorts, halves: ServerHalves, lazyDir?: string): KernelEngine {
     const schema = readDefsJson<OrbitalSchema>(programText);
     return new KernelEngine(kernel, programText, ports, halves, declaredEntityTypes(schema), undefined, false, lazyDir);
   }

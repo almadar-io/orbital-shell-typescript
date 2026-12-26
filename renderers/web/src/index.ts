@@ -13,7 +13,6 @@ export * from '@almadar/shell-runtime/kernel/program-effects';
 export * from './effects/page-facts.js';
 export * from '@almadar/shell-runtime/effects/on-device-model';
 export * from '@almadar/shell-runtime/loader/schema-loader';
-export * from '@almadar/shell-runtime/loader/lazy-page';
 export * from '@almadar/shell-runtime/credentials/env-vars';
 export * from '@almadar/shell-runtime/service/service-provider';
 export * from '@almadar/shell-runtime/service/default-call-service';

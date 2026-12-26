@@ -29,12 +29,12 @@ import { UISlotProvider, useUISlots } from '../providers/UISlotContext';
 import { UISlotRenderer } from '../components/core/organisms/UISlotRenderer';
 import { useTranslate } from '../core';
 import { FormatLocale, I18nProvider, createTranslate } from '../core/hooks/useTranslate';
-import type { OrbitalSchema, EntityData, OrbitalDefinition, ThemeRef, ViewerAuthority, SchemaMetadata, EventPayload, ClassString, JsonValue } from '@almadar/core';
+import type { OrbitalSchema, EntityData, OrbitalDefinition, ViewerAuthority, SchemaMetadata, EventPayload, ClassString, JsonValue } from '@almadar/core';
 import { readValidatedProgramValue } from '@almadar/core';
 import type { HopBatch, LazyAnswer, PageSurface } from '@almadar/core/kernel-wire';
 import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
 import { usePortNavigation } from '../hooks/usePortNavigation';
-import { orbitalInlineEntities, storesRowsInBrowser, localeDirection } from '@almadar/core';
+import { localeDirection } from '@almadar/core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
 import { UserProvider } from '../providers/UserContext';
@@ -97,7 +97,7 @@ function PageOpening(): React.ReactElement {
  * its own `sendEvent`/mount-time dispatch resolves — this component only
  * decides WHICH transport (or none) the kernel dispatches through.
  */
-function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParams, opened, onClient, onPages, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, onTraced, children }: {
+function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParams, opened, onClient, onPages, readLazy, orbitals, programName, metadata, messages, stamp, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, browserStore, hasBridge, onMountSettled, onTraced, themeOverride, children }: {
   /** The page the kernel answers the circuit of; absent: the initial page. */
   pageName?: string;
   /** The locales of a program running inside another app: it reads in the one its own path names, not its host's. */
@@ -143,6 +143,8 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
   browserStore?: PersistenceAdapter;
   /** Called with the route once its traits have mounted. */
   onMountSettled?: (route: string) => void;
+  /** See OrbPreviewProps.themeOverride. */
+  themeOverride?: string;
   /**
    * Set of trait names referenced via `@trait.X` by some sibling layout
    * in the resolved schema. When an effect's `traitName` is in this set,
@@ -231,7 +233,9 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     <EntityBindingContext.Provider value={entityBindingSource}>
       <AwaitingSkeletonContext.Provider value={awaitingSkeletonSource}>
         <PageMountContext.Provider value={pageMount}>
-          <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait}>{children}</EntitySchemaProvider>
+          <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait}>
+            <OrbitalThemeProvider theme={circuit.theme} override={themeOverride}>{children}</OrbitalThemeProvider>
+          </EntitySchemaProvider>
         </PageMountContext.Provider>
       </AwaitingSkeletonContext.Provider>
     </EntityBindingContext.Provider>
@@ -365,13 +369,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   /** See OrbPreviewProps.themeOverride. */
   themeOverride?: string;
 }) {
-  // Gap #13: trait-name → owning-orbital-name map. Built from
-  // `schema.orbitals[].traits[]` so `useTraitStateMachine` can construct
-  // the qualified `UI:Orbital.Trait.EVENT` bus key at both subscribe and
-  // emit sites — same scope shape the compiled codegen produces.
   const stamp = useMemo(() => programStamp(schema), [schema]);
-
-  const activeOrbitalTheme = useMemo(() => resolvePreviewTheme(schema, pageName), [schema, pageName]);
   const { locale } = useTranslate();
   // A host that runs the whole program keeps its browser-stored entities; this view opens none and resolves none.
   const hostKeepsBrowserRows = transport?.hostsBrowserStore === true;
@@ -391,15 +389,14 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   );
   useEffect(() => () => browserRows?.dispose(), [browserRows]);
   const rowSets = useMemo(() => {
-    const inlineEntities = schema.orbitals.flatMap(orbitalInlineEntities);
     const remote = bridge.transport.resolveRows?.bind(bridge.transport);
     return createCircuitRowSetResolver({
-      ...(browserRows !== undefined
-        ? { browser: { resolve: browserRows.resolve, entityTypes: new Set(inlineEntities.filter(storesRowsInBrowser).map((e) => e.name)) } }
+      ...(browserRows !== undefined && browserStore.status === 'ready'
+        ? { browser: { resolve: browserRows.resolve, entityTypes: browserStore.entityTypes } }
         : {}),
       ...(remote !== undefined ? { remote } : {}),
     });
-  }, [browserRows, schema.orbitals, bridge.transport]);
+  }, [browserRows, browserStore, bridge.transport]);
 
   const circuit = (
     <VerificationProvider>
@@ -426,6 +423,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
           localFallbackTimeoutMs={localFallbackTimeoutMs}
           {...(browserStore.status === 'ready' ? { browserStore: browserStore.store } : {})}
           onMountSettled={setMountedRoute}
+          {...(themeOverride !== undefined ? { themeOverride } : {})}
         >
         {/* Sizing model:
             - `h-full` resolves to 100% of the parent's `style.height`. When
@@ -447,12 +445,10 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
             The HUD docks via `absolute bottom-0` inside UISlotRenderer's
             own `relative min-h-full` container, so empty layouts still
             anchor the bar at the bottom of the viewport. */}
-        <OrbitalThemeProvider theme={activeOrbitalTheme} override={themeOverride}>
-          <Box className={`h-full min-h-full overflow-auto ${frame === 'page' ? '' : 'p-4'}`} {...(mountedRoute !== undefined ? { 'data-orb-mounted': mountedRoute } : {})}>
-            {/* Slots are keyed by the page: none is drawn before the kernel opens one, so the first page builds them once. */}
-            {pageName !== undefined && <UISlotRenderer includeHud hudMode={frame === 'page' ? 'fixed' : 'inline'} includeFloating pageKey={pageName} />}
-          </Box>
-        </OrbitalThemeProvider>
+        <Box className={`h-full min-h-full overflow-auto ${frame === 'page' ? '' : 'p-4'}`} {...(mountedRoute !== undefined ? { 'data-orb-mounted': mountedRoute } : {})}>
+          {/* Slots are keyed by the page: none is drawn before the kernel opens one, so the first page builds them once. */}
+          {pageName !== undefined && <UISlotRenderer includeHud hudMode={frame === 'page' ? 'fixed' : 'inline'} includeFloating pageKey={pageName} />}
+        </Box>
         </TraitInitializer>
     </VerificationProvider>
   );
@@ -613,29 +609,6 @@ export interface OrbPreviewProps {
   onSignInAsk?: (request: HostSignInRequest) => Promise<HostSignInAnswer>;
   /** Answers `auth/consent` in place of the popup the web host opens: the shell's own authorize window. */
   onConsentAsk?: (request: HostConsentRequest) => Promise<HostConsentAnswer>;
-}
-
-/**
- * The theme a preview page's orbital declares: the orbital owning `pageName`
- * (falling back to the app theme), or the first orbital's before a page is
- * picked. Mirrors the compiled scoping where each orbital's pages resolve
- * against its own theme. A host's `themeOverride` is applied on top by
- * `OrbitalThemeProvider`.
- */
-export function resolvePreviewTheme(
-  schema: OrbitalSchema,
-  pageName: string | undefined,
-): ThemeRef | undefined {
-  if (!schema.orbitals?.length) return schema.theme;
-  if (pageName) {
-    for (const orb of schema.orbitals) {
-      for (const pageRef of orb.pages ?? []) {
-        const name = typeof pageRef === 'object' && pageRef !== null && 'name' in pageRef ? pageRef.name : undefined;
-        if (name === pageName) return orb.theme ?? schema.theme;
-      }
-    }
-  }
-  return schema.orbitals[0]?.theme ?? schema.theme;
 }
 
 /**

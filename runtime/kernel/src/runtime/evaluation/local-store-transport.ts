@@ -11,7 +11,7 @@ import { KernelEngine, evaluateOnKernel } from '../../kernel/engine.js';
 import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '../../kernel/os-port.js';
 import type { SecretPorts } from '../../kernel/secret-ports.js';
-import type { KernelModule, ProgramHalves } from '../../kernel/wire.js';
+import type { KernelModule, ServerHalves } from '../../kernel/wire.js';
 import { createInProcessTransport, type EventTransport } from '../../client/EventTransport.js';
 import { InFlightCalls } from '../../effects/in-flight-calls.js';
 import { defaultCallService } from '../../service/default-call-service.js';
@@ -22,7 +22,7 @@ export interface LocalKernelOptions {
   kernel: KernelModule;
   schema: OrbitalSchema;
   /** Whether another kernel (the view's) runs the other half of the program (EXEC-TICK-3). */
-  halves: ProgramHalves;
+  halves: ServerHalves;
   /** Every row the kernel reads and writes (`localStorePersistence` over a browser store). */
   persistence: PersistenceAdapter;
   /** The kernel's next wake may be earlier (`KernelHostPorts.clockMoved`). */

@@ -408,7 +408,11 @@ askedUnder?: number,
 /**
  * The browser's own name for the operation that posted this leg, so its hops and the server's join.
  */
-clientRef?: string, };
+clientRef?: string, 
+/**
+ * The place this request has among those its client kernel made (EXEC-CONC-8); `None`: it runs as it arrives.
+ */
+order?: RequestPlace, };
 
 export type EventResponse = { success: boolean, transitioned: boolean, 
 /**
@@ -1121,6 +1125,16 @@ props?: JsonValue,
 fault?: SlotFault, };
 
 export type RepaintReason = "rows-changed";
+
+export type RequestPlace = { 
+/**
+ * The client kernel that numbers it: a page loaded again is another one, and counts from its own first request.
+ */
+by: string, number: number, 
+/**
+ * The lowest number its client kernel had no answer to when it sent this one.
+ */
+floor: number, };
 
 export type ReseedLeg = { orbital: string, leg: EventRequest, 
 /**
@@ -1857,7 +1871,7 @@ function checkEvalTracedWire(v: JsonValue | undefined): boolean {
 }
 
 function checkEventRequest(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["event"] === 'string' && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["targetTrait"] === undefined || typeof v["targetTrait"] === 'string') && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["sourceTrait"] === undefined || typeof v["sourceTrait"] === 'string') && (v["runTick"] === undefined || checkRunTick(v["runTick"])) && (v["traits"] === undefined || (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitFrom(e)))) && (v["entityByTrait"] === undefined || (isRecord(v["entityByTrait"]) && Object.values(v["entityByTrait"]).every((e) => accepts((x, q) => entityRow(x, q), e)))) && (v["behavior"] === undefined || typeof v["behavior"] === 'string') && (v["delivery"] === undefined || checkDeliveryRecord(v["delivery"])) && (v["dispatchLog"] === undefined || checkDispatchLog(v["dispatchLog"])) && (v["mount"] === undefined || (Array.isArray(v["mount"]) && v["mount"].every((e) => checkMountSeed(e)))) && (v["unmount"] === undefined || (Array.isArray(v["unmount"]) && v["unmount"].every((e) => typeof e === 'string'))) && (v["route"] === undefined || typeof v["route"] === 'string') && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["residence"] === undefined || checkLegResidence(v["residence"])) && (v["framesSince"] === undefined || typeof v["framesSince"] === 'number') && (v["framesProtocol"] === undefined || typeof v["framesProtocol"] === 'number') && (v["heldPayload"] === undefined || typeof v["heldPayload"] === 'number') && (v["askedUnder"] === undefined || typeof v["askedUnder"] === 'number') && (v["clientRef"] === undefined || typeof v["clientRef"] === 'string'));
+  return (isRecord(v) && typeof v["event"] === 'string' && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["payload"] === undefined || accepts((x, q) => rec(x, q), v["payload"])) && (v["entityId"] === undefined || typeof v["entityId"] === 'string') && (v["targetTrait"] === undefined || typeof v["targetTrait"] === 'string') && (v["clientId"] === undefined || typeof v["clientId"] === 'string') && (v["locale"] === undefined || typeof v["locale"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["sourceTrait"] === undefined || typeof v["sourceTrait"] === 'string') && (v["runTick"] === undefined || checkRunTick(v["runTick"])) && (v["traits"] === undefined || (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitFrom(e)))) && (v["entityByTrait"] === undefined || (isRecord(v["entityByTrait"]) && Object.values(v["entityByTrait"]).every((e) => accepts((x, q) => entityRow(x, q), e)))) && (v["behavior"] === undefined || typeof v["behavior"] === 'string') && (v["delivery"] === undefined || checkDeliveryRecord(v["delivery"])) && (v["dispatchLog"] === undefined || checkDispatchLog(v["dispatchLog"])) && (v["mount"] === undefined || (Array.isArray(v["mount"]) && v["mount"].every((e) => checkMountSeed(e)))) && (v["unmount"] === undefined || (Array.isArray(v["unmount"]) && v["unmount"].every((e) => typeof e === 'string'))) && (v["route"] === undefined || typeof v["route"] === 'string') && (v["crumb"] === undefined || typeof v["crumb"] === 'string') && (v["residence"] === undefined || checkLegResidence(v["residence"])) && (v["framesSince"] === undefined || typeof v["framesSince"] === 'number') && (v["framesProtocol"] === undefined || typeof v["framesProtocol"] === 'number') && (v["heldPayload"] === undefined || typeof v["heldPayload"] === 'number') && (v["askedUnder"] === undefined || typeof v["askedUnder"] === 'number') && (v["clientRef"] === undefined || typeof v["clientRef"] === 'string') && (v["order"] === undefined || checkRequestPlace(v["order"])));
 }
 
 function checkEventResponse(v: JsonValue | undefined): boolean {
@@ -2366,6 +2380,10 @@ function checkRenderedSlot(v: JsonValue | undefined): boolean {
 
 function checkRepaintReason(v: JsonValue | undefined): boolean {
   return v === "rows-changed";
+}
+
+function checkRequestPlace(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["by"] === 'string' && typeof v["number"] === 'number' && typeof v["floor"] === 'number');
 }
 
 function checkResolveProgressWire(v: JsonValue | undefined): boolean {
@@ -2929,7 +2947,7 @@ function buildEvalTracedWire(v: JsonValue | undefined, p: string): EvalTracedWir
 }
 
 function buildEventRequest(v: JsonValue | undefined, p: string): EventRequest {
-  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["targetTrait"] === undefined || r0["targetTrait"] === null ? {} : { "targetTrait": str(r0["targetTrait"], p + '.targetTrait') }), ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["sourceTrait"] === undefined || r0["sourceTrait"] === null ? {} : { "sourceTrait": str(r0["sourceTrait"], p + '.sourceTrait') }), ...(r0["runTick"] === undefined || r0["runTick"] === null ? {} : { "runTick": buildRunTick(r0["runTick"], p + '.runTick') }), ...(r0["traits"] === undefined || r0["traits"] === null ? {} : { "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitFrom(e1, q1)) }), ...(r0["entityByTrait"] === undefined || r0["entityByTrait"] === null ? {} : { "entityByTrait": dict(r0["entityByTrait"], p + '.entityByTrait', (e1, q1) => entityRow(e1, q1)) }), ...(r0["behavior"] === undefined || r0["behavior"] === null ? {} : { "behavior": str(r0["behavior"], p + '.behavior') }), ...(r0["delivery"] === undefined || r0["delivery"] === null ? {} : { "delivery": buildDeliveryRecord(r0["delivery"], p + '.delivery') }), ...(r0["dispatchLog"] === undefined || r0["dispatchLog"] === null ? {} : { "dispatchLog": buildDispatchLog(r0["dispatchLog"], p + '.dispatchLog') }), ...(r0["mount"] === undefined || r0["mount"] === null ? {} : { "mount": list(r0["mount"], p + '.mount', (e1, q1) => buildMountSeed(e1, q1)) }), ...(r0["unmount"] === undefined || r0["unmount"] === null ? {} : { "unmount": list(r0["unmount"], p + '.unmount', (e1, q1) => str(e1, q1)) }), ...(r0["route"] === undefined || r0["route"] === null ? {} : { "route": str(r0["route"], p + '.route') }), ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["residence"] === undefined || r0["residence"] === null ? {} : { "residence": buildLegResidence(r0["residence"], p + '.residence') }), ...(r0["framesSince"] === undefined || r0["framesSince"] === null ? {} : { "framesSince": int(r0["framesSince"], p + '.framesSince', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["framesProtocol"] === undefined || r0["framesProtocol"] === null ? {} : { "framesProtocol": int(r0["framesProtocol"], p + '.framesProtocol', 0, 255, "u8") }), ...(r0["heldPayload"] === undefined || r0["heldPayload"] === null ? {} : { "heldPayload": int(r0["heldPayload"], p + '.heldPayload', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["askedUnder"] === undefined || r0["askedUnder"] === null ? {} : { "askedUnder": int(r0["askedUnder"], p + '.askedUnder', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["clientRef"] === undefined || r0["clientRef"] === null ? {} : { "clientRef": str(r0["clientRef"], p + '.clientRef') }) }));
+  return obj(v, p, null, (r0) => ({ "event": str(r0["event"], p + '.event'), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["payload"] === undefined || r0["payload"] === null ? {} : { "payload": rec(r0["payload"], p + '.payload') }), ...(r0["entityId"] === undefined || r0["entityId"] === null ? {} : { "entityId": str(r0["entityId"], p + '.entityId') }), ...(r0["targetTrait"] === undefined || r0["targetTrait"] === null ? {} : { "targetTrait": str(r0["targetTrait"], p + '.targetTrait') }), ...(r0["clientId"] === undefined || r0["clientId"] === null ? {} : { "clientId": str(r0["clientId"], p + '.clientId') }), ...(r0["locale"] === undefined || r0["locale"] === null ? {} : { "locale": str(r0["locale"], p + '.locale') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["sourceTrait"] === undefined || r0["sourceTrait"] === null ? {} : { "sourceTrait": str(r0["sourceTrait"], p + '.sourceTrait') }), ...(r0["runTick"] === undefined || r0["runTick"] === null ? {} : { "runTick": buildRunTick(r0["runTick"], p + '.runTick') }), ...(r0["traits"] === undefined || r0["traits"] === null ? {} : { "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitFrom(e1, q1)) }), ...(r0["entityByTrait"] === undefined || r0["entityByTrait"] === null ? {} : { "entityByTrait": dict(r0["entityByTrait"], p + '.entityByTrait', (e1, q1) => entityRow(e1, q1)) }), ...(r0["behavior"] === undefined || r0["behavior"] === null ? {} : { "behavior": str(r0["behavior"], p + '.behavior') }), ...(r0["delivery"] === undefined || r0["delivery"] === null ? {} : { "delivery": buildDeliveryRecord(r0["delivery"], p + '.delivery') }), ...(r0["dispatchLog"] === undefined || r0["dispatchLog"] === null ? {} : { "dispatchLog": buildDispatchLog(r0["dispatchLog"], p + '.dispatchLog') }), ...(r0["mount"] === undefined || r0["mount"] === null ? {} : { "mount": list(r0["mount"], p + '.mount', (e1, q1) => buildMountSeed(e1, q1)) }), ...(r0["unmount"] === undefined || r0["unmount"] === null ? {} : { "unmount": list(r0["unmount"], p + '.unmount', (e1, q1) => str(e1, q1)) }), ...(r0["route"] === undefined || r0["route"] === null ? {} : { "route": str(r0["route"], p + '.route') }), ...(r0["crumb"] === undefined || r0["crumb"] === null ? {} : { "crumb": str(r0["crumb"], p + '.crumb') }), ...(r0["residence"] === undefined || r0["residence"] === null ? {} : { "residence": buildLegResidence(r0["residence"], p + '.residence') }), ...(r0["framesSince"] === undefined || r0["framesSince"] === null ? {} : { "framesSince": int(r0["framesSince"], p + '.framesSince', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["framesProtocol"] === undefined || r0["framesProtocol"] === null ? {} : { "framesProtocol": int(r0["framesProtocol"], p + '.framesProtocol', 0, 255, "u8") }), ...(r0["heldPayload"] === undefined || r0["heldPayload"] === null ? {} : { "heldPayload": int(r0["heldPayload"], p + '.heldPayload', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["askedUnder"] === undefined || r0["askedUnder"] === null ? {} : { "askedUnder": int(r0["askedUnder"], p + '.askedUnder', 0, Number.MAX_SAFE_INTEGER, "u64") }), ...(r0["clientRef"] === undefined || r0["clientRef"] === null ? {} : { "clientRef": str(r0["clientRef"], p + '.clientRef') }), ...(r0["order"] === undefined || r0["order"] === null ? {} : { "order": buildRequestPlace(r0["order"], p + '.order') }) }));
 }
 
 function buildEventResponse(v: JsonValue | undefined, p: string): EventResponse {
@@ -3438,6 +3456,10 @@ function buildRenderedSlot(v: JsonValue | undefined, p: string): RenderedSlot {
 
 function buildRepaintReason(v: JsonValue | undefined, p: string): RepaintReason {
   return lit(v, p, "rows-changed");
+}
+
+function buildRequestPlace(v: JsonValue | undefined, p: string): RequestPlace {
+  return obj(v, p, ["by", "number", "floor"], (r0) => ({ "by": str(r0["by"], p + '.by'), "number": int(r0["number"], p + '.number', 0, Number.MAX_SAFE_INTEGER, "u64"), "floor": int(r0["floor"], p + '.floor', 0, Number.MAX_SAFE_INTEGER, "u64") }));
 }
 
 function buildResolveProgressWire(v: JsonValue | undefined, p: string): ResolveProgressWire {

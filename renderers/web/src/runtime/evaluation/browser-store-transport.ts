@@ -100,7 +100,7 @@ export async function openBrowserStoreTransport(options: BrowserStoreTransportOp
     kernelEngine: openLocalKernel({
       kernel: options.kernel,
       schema: options.schema,
-      halves: 'split',
+      halves: 'store',
       persistence,
       // This transport runs legs only and keeps no wake timer.
       clockMoved: () => undefined,

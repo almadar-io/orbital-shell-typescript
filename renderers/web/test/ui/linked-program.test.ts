@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { OrbitalSchema } from '@almadar/core';
+import { getTraitName, type OrbitalSchema } from '@almadar/core';
 import { linkedProgram } from '../../src/lib/kernel-schema';
 import type { KernelInstance } from '../../src/lib/kernel-wire';
-import { buildOrbitalsByTrait } from '../../src/runtime/ui/orbitalsByTrait';
 
 const linkedJson = JSON.stringify({
   name: 'App',
@@ -27,7 +26,7 @@ describe('linkedProgram', () => {
     const linked: OrbitalSchema = linkedProgram(kernel, 'App');
     expect(linkedProgram(kernel, 'App')).toBe(linked);
     expect(registeredSchema).toHaveBeenCalledTimes(1);
-    expect(buildOrbitalsByTrait(linked)).toEqual({ TaskList: 'TaskOrbital' });
+    expect(linked.orbitals.map((orbital) => [orbital.name, (orbital.traits ?? []).map(getTraitName)])).toEqual([['TaskOrbital', ['TaskList']]]);
   });
 
   it('refuses a kernel answer that is not a program', () => {

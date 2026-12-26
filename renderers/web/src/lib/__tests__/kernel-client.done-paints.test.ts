@@ -47,6 +47,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
     traitConfig: () => '{}',
     registeredSchema: () => '{}',
     getState: () => '',
+    stateBrowserStore: () => undefined,
     setViewerLocale: () => undefined,
     setRecordEntityAfter: () => undefined,
     setHopEffects: () => undefined,

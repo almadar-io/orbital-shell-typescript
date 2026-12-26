@@ -27,12 +27,6 @@ export {
 // Callback-prop wrapper for pattern event bindings
 export { wrapCallbackForEvent } from './wrapCallbackForEvent';
 
-// Trait → orbital mapping for qualified UI bus keys
-export {
-  buildOrbitalsByTrait,
-  type ResolvedPageTraits,
-} from './orbitalsByTrait';
-
 // Perf primitives (framework-free ring + timing)
 export {
   PERF_NAMESPACE,

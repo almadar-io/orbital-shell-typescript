@@ -44,7 +44,7 @@ import type { SchemaMetadata } from '@almadar/core';
 import { KEPT_SCENES } from '../../lib/drawable/orbital/kept-scenes';
 import type { PageCircuit, PageSurface } from '@almadar/core/kernel-wire';
 import { memoryTraitDefinitions, NO_CIRCUIT, programFacts, resolveCircuit, type CircuitSurface, type ProgramFacts, type ResolvedCircuit } from '../../lib/circuit-surface';
-import type { OrbitalSchema, PersistenceAdapter } from '@almadar/core';
+import type { OrbitalSchema, PersistenceAdapter, ThemeRef } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 import { recordingTransport, verifierAttached } from '../../lib/verificationRegistry';
 import { createLazyKernelClient } from '../../lib/kernel-client-lazy';
@@ -116,7 +116,7 @@ export interface UseCircuitKernelOptions {
 /** The kernel's answer for the page: nothing mounts until it is ready. */
 export type CircuitState =
   | { status: 'pending' }
-  | { status: 'ready'; page: PageCircuit }
+  | { status: 'ready'; page: PageCircuit; theme?: ThemeRef }
   | { status: 'failed'; error: Error };
 
 export interface CircuitKernelHandle {
@@ -206,6 +206,8 @@ export function useCircuitKernel(
   const programName = options.programName ?? '';
   // A view built with a transport has a server running the other half; the host's answers arrive later and change nothing.
   const halves: ProgramHalves = options.transport === undefined ? 'whole' : 'split';
+  // A view given a browser store opens a `store` kernel over it for the legs whose rows live there.
+  const storesRows = options.browserStore !== undefined;
 
   const [generation, setGeneration] = useState(0);
   const rebuildKernel = useCallback((error: Error) => {
@@ -217,6 +219,7 @@ export function useCircuitKernel(
     const program = (): string => writeDefsJson({ name: orbitalName, orbitals: kernelOrbitals(orbitals), ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) });
     const make = (): Promise<KernelInstance> => loadModule().then((mod) => {
       const kernel = openKernel(mod, program(), getTabClientId(), halves);
+      if (storesRows) kernel.stateBrowserStore();
       if (keepsScenes) kernel.keepScenes(KEPT_SCENES);
       // A verifier judges each hop's `@ensures` on the entity before and after it; the kernel records them only then.
       if (verifierAttached()) {
@@ -230,7 +233,7 @@ export function useCircuitKernel(
     // A failure surfaces on the first dispatch that awaits it; a circuit with nothing to run never does.
     instance.catch((err) => log.error('kernel-load-failed', { error: String(err) }));
     return instance;
-  }, [loadModule, keepsScenes, orbitalName, orbitals, metadata, stamp, halves, generation]);
+  }, [loadModule, keepsScenes, orbitalName, orbitals, metadata, stamp, halves, storesRows, generation]);
 
   // The kernel's answer for the page, asked of the one instance: the traits it mounts and what it holds of each.
   const [answered, setAnswered] = useState<{ instance: Promise<KernelInstance>; page: string | undefined; route: string | undefined; state: { status: 'ready'; resolved: ResolvedCircuit } | { status: 'failed'; error: Error } } | undefined>(undefined);
@@ -272,7 +275,9 @@ export function useCircuitKernel(
   const browserEntities = program?.browserEntities;
   const circuit = useMemo<CircuitState>(() => {
     if (current === undefined) return { status: 'pending' };
-    return current.status === 'ready' ? { status: 'ready', page: current.resolved.page } : current;
+    if (current.status !== 'ready') return current;
+    const { page, theme } = current.resolved;
+    return { status: 'ready', page, ...(theme !== undefined ? { theme } : {}) };
   }, [current]);
 
   const { locale } = useTranslate();
@@ -296,7 +301,7 @@ export function useCircuitKernel(
           const kernelEngine = loadModule().then((kernel) => openLocalKernel({
             kernel,
             schema,
-            halves: 'split',
+            halves: 'store',
             persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)),
             ...ports,
             ...(options.callService !== undefined ? { callService: options.callService } : {}),

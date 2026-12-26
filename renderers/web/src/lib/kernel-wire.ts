@@ -54,6 +54,8 @@ export interface KernelInstance {
   /** The linked schema the kernel registered under `name` (JSON text); throws for an unregistered program. */
   registeredSchema(name: string): string;
   getState(traitName: string, entityId?: string): string;
+  /** The host's statement, made when it creates this kernel, that it opened a `store` kernel over the browser's rows: a mount opens its session there too. */
+  stateBrowserStore(): void;
   /** The page's locale `i18n/t` paints in when a dispatch names none; the program carries its own messages. */
   setViewerLocale(locale: string | undefined): void;
   /** The `render-ui`s whose drawables this page's scene canvas reads in this module, a JSON array of `{ type, props }`: their drawables cross as `{ "$kept": n }` (EXEC-DIST-16). */

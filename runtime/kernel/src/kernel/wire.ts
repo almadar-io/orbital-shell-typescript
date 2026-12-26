@@ -261,15 +261,18 @@ export interface NativeOsHostClass {
 /** The host's statement, made when it creates a kernel, of whether another kernel runs the other half of the program (EXEC-TICK-3). */
 export type ProgramHalves = 'whole' | 'split';
 
+/** What a server-role kernel is created with: `store` is the server half that runs in the browser over its stored rows (EXEC-TICK-3). A client kernel is never one. */
+export type ServerHalves = ProgramHalves | 'store';
+
 /** The `Server` constructor of a kernel module. */
 export interface KernelServerClass {
   /** `lazyDir`: the folder the program's `uses lazy` files sit beside; the kernel loads each on the first dispatch that reaches it (EXEC-LOAD-2). */
-  new (resolvedSchemaJson: string, halves: ProgramHalves, lazyDir?: string): KernelServerHandle;
+  new (resolvedSchemaJson: string, halves: ServerHalves, lazyDir?: string): KernelServerHandle;
 }
 
 /** The wasm module's `Server` constructor. */
 export interface KernelGpuServerClass {
-  new (resolvedSchemaJson: string, halves: ProgramHalves, lazyDir?: string): KernelGpuServerHandle;
+  new (resolvedSchemaJson: string, halves: ServerHalves, lazyDir?: string): KernelGpuServerHandle;
 }
 
 /** An initialised `@almadar/kernel` module: what `OrbitalServerRuntime({ engine: 'kernel' })` is handed. */

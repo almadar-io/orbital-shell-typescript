@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrbitalSchema } from '@almadar/core';
-import { AskedLoader, loadLazyPage } from '../src/index.js';
+import { AskedLoader } from '../src/index.js';
 
 const program = (orbital: string): OrbitalSchema => ({
   name: orbital,
@@ -15,11 +15,11 @@ const asking = (): { loader: AskedLoader; asked: string[] } => {
 describe('AskedLoader', () => {
   it('asks for a lazy page by its orbRef and loads it when the answer arrives', async () => {
     const { loader, asked } = asking();
-    const loading = loadLazyPage(loader, { path: '/late', orbital: 'Late', orbRef: 'lazy/Late.orb' });
+    const loading = loader.load('lazy/Late.orb');
     expect(asked).toEqual(['lazy/Late.orb']);
     expect(loader.answer({ file: 'lazy/Late.orb', program: program('Late') })).toBe(true);
     const loaded = await loading;
-    expect(loaded.success && loaded.data.orbitals[0].name).toBe('Late');
+    expect(loaded.success && loaded.data.schema.orbitals[0].name).toBe('Late');
   });
 
   it('asks once for a file two loads wait on, and a loaded file is not asked again', async () => {
@@ -56,12 +56,5 @@ describe('AskedLoader', () => {
     const { loader } = asking();
     expect(loader.answer({ file: 'lazy/Late.orb', program: program('Late') })).toBe(false);
     expect(loader.getCacheStats().size).toBe(0);
-  });
-
-  it('edge: a page whose answered program lacks its orbital is refused by loadLazyPage', async () => {
-    const { loader } = asking();
-    const loading = loadLazyPage(loader, { path: '/late', orbital: 'Other', orbRef: 'lazy/Late.orb' });
-    loader.answer({ file: 'lazy/Late.orb', program: program('Late') });
-    expect((await loading).success).toBe(false);
   });
 });

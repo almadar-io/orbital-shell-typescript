@@ -8,7 +8,7 @@ import { type EventStreamItem, type EntityRow, type PersistenceAdapter, type Row
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
-import type { KernelGpuHost, KernelGpuServerHandle, KernelModule, KernelServerHandle, ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelGpuHost, KernelGpuServerHandle, KernelModule, KernelServerHandle, ServerHalves } from '@almadar/shell-runtime/kernel/wire';
 import { stubKernelModule } from '../src/test-support/stub-kernel-module.js';
 import { fixtureRows, untouchedPersistence } from './helpers/persistence.js';
 
@@ -247,7 +247,7 @@ describe('KernelEngine on a GPU port', () => {
   function gpuServer(log: string[]) {
     const Plain = scripted(log).Server;
     return class GpuHandle extends Plain implements KernelGpuServerHandle {
-      constructor(schemaJson: string, halves: ProgramHalves, lazyDir?: string) {
+      constructor(schemaJson: string, halves: ServerHalves, lazyDir?: string) {
         super(schemaJson, halves, lazyDir);
         log.push('open gpu server');
       }
@@ -286,7 +286,7 @@ describe('KernelEngine on a GPU port', () => {
     const log: string[] = [];
     const Plain = scripted(log).Server;
     class Watched extends Plain {
-      constructor(schemaJson: string, halves: ProgramHalves, lazyDir?: string) {
+      constructor(schemaJson: string, halves: ServerHalves, lazyDir?: string) {
         super(schemaJson, halves, lazyDir);
         log.push('open plain server');
       }

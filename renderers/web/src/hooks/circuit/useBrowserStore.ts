@@ -15,7 +15,8 @@ import type { PersistenceAdapter } from '@almadar/core';
 export type BrowserStoreState =
   | { status: 'none' }
   | { status: 'opening' }
-  | { status: 'ready'; store: PersistenceAdapter }
+  /** `entityTypes`: the entities the kernel names a browser store for. */
+  | { status: 'ready'; store: PersistenceAdapter; entityTypes: ReadonlySet<string> }
   | { status: 'failed'; error: Error };
 
 export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?: string): BrowserStoreState {
@@ -39,7 +40,7 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
         if (database === null) return;
         opened = database;
         const store = await persistedMemory(kernel, database, entities, database.stores, locale);
-        if (!cancelled) setState({ status: 'ready', store });
+        if (!cancelled) setState({ status: 'ready', store, entityTypes: new Set(Object.keys(database.stores)) });
       } catch (err: unknown) {
         if (!cancelled) setState({ status: 'failed', error: err instanceof Error ? err : new Error(String(err)) });
       }

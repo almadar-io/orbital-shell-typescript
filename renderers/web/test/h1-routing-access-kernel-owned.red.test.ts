@@ -20,8 +20,8 @@ describe('G-ORBITAL-SHELL-TYPESCRIPT-106 red: routing is the kernel circuit', ()
     expect(existsSync(src('core/lib/navStack.ts'))).toBe(false);
   });
 
-  it('keeps no route table or path matcher in the navigation provider', () => {
-    expect(text('core/providers/navigation.tsx')).not.toMatch(/matchPath|findPageByPath|getDefaultPage|comparePathSpecificity|pathMatchesPattern/);
+  it('keeps no navigation provider: the kernel lists the pages and picks the one opened', () => {
+    expect(existsSync(src('core/providers/navigation.tsx'))).toBe(false);
   });
 });
 

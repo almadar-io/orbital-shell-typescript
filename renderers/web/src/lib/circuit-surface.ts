@@ -7,7 +7,7 @@
  */
 import type { PageCircuit, PageSurface, TraitSurface } from '@almadar/core/kernel-wire';
 import { decodePageCircuit, decodeProgramSurface } from '@almadar/core/kernel-wire';
-import type { TraitDefinition } from '@almadar/core';
+import { NameListSchema, ThemeRefSchema, type JsonValue, type ThemeRef, type TraitDefinition } from '@almadar/core';
 import type { KernelInstance } from './kernel-wire';
 
 /** The page's traits (its mounts and the traits they embed), by name. */
@@ -20,14 +20,18 @@ export const NO_CIRCUIT: CircuitSurface = { byName: new Map() };
 export interface ResolvedCircuit {
   /** The kernel's answer for the page. */
   page: PageCircuit;
+  /** The theme the page's orbital declares, its own or its program's; absent when neither does or no page resolved. */
+  theme?: ThemeRef;
   /** The page's traits with their surfaces. */
   surface: CircuitSurface;
-  /** The program's facts the surface was read from: asked again when the page names a trait they lack. */
+  /** The program's facts the surface was read from: asked again once the kernel holds other programs. */
   program: ProgramFacts;
 }
 
 /** What the kernel holds of the whole program: asked again only once a lazy page's program has loaded into it. */
 export interface ProgramFacts {
+  /** The programs the kernel held when these facts were read, by name. */
+  programs: readonly string[];
   traits: ReadonlyMap<string, TraitSurface>;
   /** Every trait of the app, on any page. */
   appTraitNames: ReadonlySet<string>;
@@ -37,9 +41,20 @@ export interface ProgramFacts {
   pages: readonly PageSurface[];
 }
 
+/** The programs the kernel holds now, lazy ones it has loaded included. */
+function registeredPrograms(kernel: Pick<KernelInstance, 'contractQuery'>): string[] {
+  return NameListSchema.parse(JSON.parse(kernel.contractQuery(JSON.stringify({ kind: 'registeredPrograms' }))));
+}
+
+function orbitalTheme(kernel: Pick<KernelInstance, 'contractQuery'>, orbital: string): ThemeRef | undefined {
+  const answer: JsonValue = JSON.parse(kernel.contractQuery(JSON.stringify({ kind: 'orbitalTheme', orbital })));
+  return answer === null ? undefined : ThemeRefSchema.parse(answer);
+}
+
 export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): ProgramFacts {
   const program = decodeProgramSurface(JSON.parse(kernel.contractQuery(JSON.stringify({ kind: 'programSurface' }))));
   return {
+    programs: registeredPrograms(kernel),
     traits: new Map(program.traits.map((trait) => [trait.name, trait])),
     appTraitNames: new Set(program.traits.map((trait) => trait.name)),
     browserEntities: new Set(program.browserEntities),
@@ -50,14 +65,17 @@ export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): Pro
 /** Ask the kernel which traits `page` (or `route`; neither: the initial page) mounts, with what `program` holds of each. */
 export function resolveCircuit(kernel: Pick<KernelInstance, 'pageCircuit' | 'contractQuery'>, held: ProgramFacts, page?: string, route?: string): ResolvedCircuit {
   const circuit = decodePageCircuit(JSON.parse(kernel.pageCircuit(page, route)));
-  // A lazy page's program loads into the kernel when it opens: its traits are new to the facts held before.
-  const program = Object.keys(circuit.orbitalByTrait).every((name) => held.traits.has(name)) ? held : programFacts(kernel);
+  // A lazy page's program loads into the kernel when it opens; the kernel says so by the programs it holds.
+  const programs = registeredPrograms(kernel);
+  const program = programs.length === held.programs.length && programs.every((name, at) => name === held.programs[at]) ? held : programFacts(kernel);
+  const theme = circuit.orbital === undefined ? undefined : orbitalTheme(kernel, circuit.orbital);
   const byName = new Map<string, TraitSurface>();
   for (const [name, trait] of program.traits) {
     if (name in circuit.orbitalByTrait) byName.set(name, trait);
   }
   return {
     page: circuit,
+    ...(theme !== undefined ? { theme } : {}),
     surface: { byName },
     program,
   };

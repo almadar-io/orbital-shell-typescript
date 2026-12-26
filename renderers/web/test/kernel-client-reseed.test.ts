@@ -44,6 +44,7 @@ function heldKernel() {
     traitConfig: () => '{}',
     registeredSchema: () => '{}',
     getState: () => 'open',
+    stateBrowserStore: () => undefined,
     setViewerLocale: () => undefined,
     setRecordEntityAfter: () => undefined,
     setHopEffects: () => undefined,

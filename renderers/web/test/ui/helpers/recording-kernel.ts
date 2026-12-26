@@ -30,6 +30,7 @@ export function recordingKernel(outs: (message: string, input: number) => object
     traitConfig: () => '{}',
     registeredSchema: () => '{}',
     getState: () => '',
+    stateBrowserStore: () => undefined,
     setViewerLocale: () => undefined,
     setRecordEntityAfter: () => undefined,
     setHopEffects: () => undefined,
