@@ -148,7 +148,9 @@ describe('a call in a follow-on step', () => {
     await runtime.processOrbitalEvent('App', { event: 'SUBMIT', targetTrait: 'Starter', clientId: 'tab-1' });
     release();
     await arrived;
-    const carried = live.filter((frame) => frame !== null && typeof frame === 'object' && !Array.isArray(frame) && frame['type'] === 'dispatch');
+    // A session's stream carries a dispatch as the text its tab reads (EXEC-DIST-9).
+    const carried = live.flatMap((frame): JsonValue[] =>
+      (frame !== null && typeof frame === 'object' && !Array.isArray(frame) && frame['type'] === 'dispatch' && typeof frame['text'] === 'string' ? [JSON.parse(frame['text'])] : []));
     expect(carried).toHaveLength(1);
     expect(carried[0]).toMatchObject({ orbitalName: 'App', request: { event: 'ANSWERED', targetTrait: 'Helper' } });
     expect(carried[0]).toEqual(expect.objectContaining({ response: dispatched[0]?.response }));

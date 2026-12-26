@@ -29,6 +29,7 @@ function screenOrbital(name: string, path: string, access: 'authenticated' | 'pu
     traits: [{
       name: `${name}Screen`,
       linkedEntity: `${name}Item`,
+      dispatch: 'client',
       stateMachine: {
         states: [{ name: 'idle', isInitial: true }],
         events: [],
