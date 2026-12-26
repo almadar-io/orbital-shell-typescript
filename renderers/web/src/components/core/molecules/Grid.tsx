@@ -9,6 +9,7 @@ import React from 'react';
 import { cn } from '../../../core';
 
 import { domPassthrough } from '../../../core';
+import { equalColumnTracks } from '../../../lib/gridTracks';
 export type GridCols = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 'none';
 export type GridGap = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 export type GridAlign = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
@@ -29,7 +30,7 @@ export interface ResponsiveGridCols {
 
 export interface GridProps extends A11yProps {
   /** Number of columns (can be responsive object) */
-  cols?: GridCols | ResponsiveGridCols;
+  cols?: GridCols | number | ResponsiveGridCols;
   /** Number of rows */
   rows?: number;
   /** Gap between items */
@@ -187,9 +188,13 @@ const flowStyles = {
   'col-dense': 'grid-flow-col-dense',
 };
 
-function getColsClass(cols: GridCols | ResponsiveGridCols): string {
+function isListed(cols: GridCols | number): cols is GridCols {
+  return cols in colStyles;
+}
+
+function getColsClass(cols: GridCols | number | ResponsiveGridCols): string {
   if (typeof cols === 'number' || cols === 'none') {
-    return colStyles[cols];
+    return isListed(cols) ? colStyles[cols] : '';
   }
 
   const classes: string[] = [];
@@ -231,8 +236,14 @@ export const Grid: React.FC<GridProps> = ({
   as: Component = 'div',
   ...rest
 }) => {
-  const mergedStyle = rows
-    ? { gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`, ...style }
+  // `GridCols` stops at twelve, but a computed `.lolo` value can exceed it.
+  const unlisted = typeof cols === 'number' && !isListed(cols) ? equalColumnTracks(cols) : undefined;
+  const mergedStyle = rows || unlisted
+    ? {
+        ...(rows ? { gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` } : {}),
+        ...(unlisted ? { gridTemplateColumns: unlisted } : {}),
+        ...style,
+      }
     : style;
   // Polymorphic render via React.createElement. JSX with `<Comp />` where
   // Comp is a bare React.ElementType collapses prop inference to `never`
