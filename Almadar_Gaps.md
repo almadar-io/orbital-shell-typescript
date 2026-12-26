@@ -172,7 +172,12 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-290`
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-291`
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-290** [mechanical] — The web hook names the linked program after its first orbital (`orbitals[0]?.name ?? ''`), a name derived by the shell and empty when there is none. Owner: orbital-shell-typescript (`renderers/web/src/hooks/circuit/useCircuitKernel.ts:204`, beside `options.programName ?? ''`). Seen while reading for another gap; its consumers and any symptom were not analyzed.
+  Pillar: 3. Severity: low.
+  Root cause: one-off.
+  Evidence: latent (by reading).
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-289** [mechanical] — A key held on an orbital board stays down when the window loses focus. Owner: orbital-shell-typescript renderers/web (`lib/drawable/orbital/OrbitalSceneCanvas.tsx`, `OrbitalCanvas3D.tsx` keep their own key listeners with no `blur` release; `useKeyMapEvents` is the owner). Reproduction: nextlist.md N1 (B20), by reading: keydown, then window blur; no keyUpMap event. Coordinate with the canvas session. Prevention rung: (3) a renderer test.
   Pillar: none. Severity: medium.
