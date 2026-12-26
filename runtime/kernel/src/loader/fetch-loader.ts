@@ -7,7 +7,7 @@
  */
 
 import type { OrbitalSchema } from "@almadar/core";
-import type { LoadResult, LoadedOrbital, LoadedSchema, SchemaLoader } from "./schema-loader.js";
+import type { LoadResult, LoadedSchema, SchemaLoader } from "./schema-loader.js";
 import { readDefsJson } from "../kernel/blobs.js";
 
 export class FetchSchemaLoader implements SchemaLoader {
@@ -35,17 +35,6 @@ export class FetchSchemaLoader implements SchemaLoader {
     loading.then((result) => { if (!result.success) this.cache.delete(url); }, () => this.cache.delete(url));
     this.cache.set(url, loading);
     return loading;
-  }
-
-  async loadOrbital(importPath: string, orbitalName?: string, fromPath?: string): Promise<LoadResult<LoadedOrbital>> {
-    const loaded = await this.load(importPath, fromPath);
-    if (!loaded.success) return loaded;
-    const { schema, sourcePath } = loaded.data;
-    const orbital = orbitalName === undefined ? schema.orbitals[0] : schema.orbitals.find((o) => o.name === orbitalName);
-    if (orbital === undefined) {
-      return { success: false, error: `${sourcePath} has no orbital ${orbitalName ?? "(none)"}; found: ${schema.orbitals.map((o) => o.name).join(", ")}` };
-    }
-    return { success: true, data: { orbital, orbitals: schema.orbitals, sourcePath, importPath } };
   }
 
   clearCache(): void {

@@ -68,9 +68,6 @@ function serving(program: OrbitalSchema): SchemaLoader {
     async load(importPath): Promise<LoadResult<LoadedSchema>> {
       return { success: true, data: { schema: program, sourcePath: importPath, importPath } };
     },
-    async loadOrbital() {
-      throw new Error('lazy pages load whole schemas');
-    },
     resolvePath: (importPath) => ({ success: true, data: importPath }),
     clearCache: () => undefined,
     getCacheStats: () => ({ size: 0 }),

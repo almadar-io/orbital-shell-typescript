@@ -2,7 +2,7 @@
  * CircuitStore — subscribe/notify; the state book it holds.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { createMemoryCircuitStore, StateBook } from '../src/index.js';
+import { createInitialTraitState, createMemoryCircuitStore, StateBook } from '../src/index.js';
 import type { TraitDefinition } from '@almadar/core';
 
 function trait(name: string): TraitDefinition {
@@ -46,30 +46,30 @@ describe('StateBook — reads the kernel', () => {
     expect(book.getAllStates().get('T')?.currentState).toBe('busy');
   });
 
-  it('control: a trait the kernel has no state for reads its initial state; one not on the page has none', () => {
+  it('a trait the kernel answers no state for has none: the book picks no initial state', () => {
     const book = new StateBook([trait('T')]);
     book.readFrom(() => '');
-    expect(book.getState('T')?.currentState).toBe('idle');
-    expect(book.getState('Other')).toBeUndefined();
+    expect(book.getState('T')).toBeUndefined();
+    expect(book.getAllStates().size).toBe(0);
   });
 });
 
-describe('StateBook — the initial state is declared', () => {
+describe('createInitialTraitState — the initial state is declared', () => {
   it('c84_a_trait_with_no_initial_state_is_an_error', () => {
-    const book = new StateBook([{ name: 'T', states: [{ name: 'idle' }, { name: 'busy' }], transitions: [] }]);
-    expect(() => book.getState('T')).toThrow('T: the trait marks no initial state');
+    expect(() => createInitialTraitState({ name: 'T', states: [{ name: 'idle' }, { name: 'busy' }], transitions: [] }))
+      .toThrow('T: the trait marks no initial state');
   });
 
-  it('control_c84_the_initial_state_is_painted', () => {
-    const book = new StateBook([{ name: 'T', states: [{ name: 'idle' }, { name: 'busy', isInitial: true }], transitions: [] }]);
-    expect(book.getState('T')?.currentState).toBe('busy');
+  it('control_c84_the_initial_state_is_the_marked_one', () => {
+    const state = createInitialTraitState({ name: 'T', states: [{ name: 'idle' }, { name: 'busy', isInitial: true }], transitions: [] });
+    expect(state.currentState).toBe('busy');
   });
 });
 
 describe('StateBook — the states the kernel reports', () => {
-  it('reads the initial state while the kernel holds none, then the kernel\'s', () => {
+  it('has no state before a kernel is read, then the kernel\'s', () => {
     const book = new StateBook([trait('T')]);
-    expect(book.getState('T')?.currentState).toBe('idle');
+    expect(book.getState('T')).toBeUndefined();
     book.readFrom(() => 'busy');
     expect(book.getState('T')?.currentState).toBe('busy');
   });
@@ -85,6 +85,6 @@ describe('StateBook — the states the kernel reports', () => {
     const book = new StateBook([trait('T')]);
     book.readFrom((_trait, entity) => (entity === 'row-1' ? 'busy' : ''));
     expect(book.getState('T', 'row-1')?.currentState).toBe('busy');
-    expect(book.getState('T')?.currentState).toBe('idle');
+    expect(book.getState('T')).toBeUndefined();
   });
 });

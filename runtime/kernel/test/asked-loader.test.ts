@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrbitalSchema } from '@almadar/core';
-import { AskedLoader } from '../src/index.js';
+import { AskedLoader, FetchSchemaLoader, type SchemaLoader } from '../src/index.js';
 
 const program = (orbital: string): OrbitalSchema => ({
   name: orbital,
@@ -43,13 +43,19 @@ describe('AskedLoader', () => {
     expect(asked).toEqual(['lazy/Gone.orb', 'lazy/Gone.orb']);
   });
 
-  it("edge: a nested lazy child is asked for by its path joined to its importer's folder, as the kernel flattens it", async () => {
+  it('asks for exactly the file it is given: the kernel already joined a nested lazy child', async () => {
     const { loader, asked } = asking();
-    const loading = loader.load('lazy/Deep.orb', 'lazy/Late.orb');
+    const given: SchemaLoader = loader;
+    const loading = given.load('lazy/lazy/Deep.orb', 'lazy/Late.orb');
     expect(asked).toEqual(['lazy/lazy/Deep.orb']);
     loader.answer({ file: 'lazy/lazy/Deep.orb', program: program('Deep') });
     const loaded = await loading;
     expect(loaded.success && loaded.data.sourcePath).toBe('lazy/lazy/Deep.orb');
+  });
+
+  it('no loader picks one orbital out of a program', () => {
+    expect('loadOrbital' in asking().loader).toBe(false);
+    expect('loadOrbital' in new FetchSchemaLoader('https://app.test/program.client.orb')).toBe(false);
   });
 
   it('edge: an answer no load asked for is not taken', () => {

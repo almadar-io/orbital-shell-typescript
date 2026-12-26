@@ -37,13 +37,11 @@ export class StateBook {
     this.read = read;
   }
 
-  /** The kernel's state for the trait, its initial state while the kernel holds none; `undefined` for a trait not on the page. */
+  /** The kernel's state for the trait; `undefined` for a trait not on the page, or one no loaded kernel declares. */
   getState(traitName: string, entityId?: string): TraitState | undefined {
-    const trait = this.traits.get(traitName);
-    if (trait === undefined) return undefined;
-    const initial = createInitialTraitState(trait);
+    if (!this.traits.has(traitName)) return undefined;
     const held = this.read(traitName, entityId);
-    return held === '' ? initial : { ...initial, currentState: held };
+    return held === '' ? undefined : { traitName, currentState: held, previousState: null, lastEvent: null, context: {} };
   }
 
   /** Each trait's singleton-scope state. */

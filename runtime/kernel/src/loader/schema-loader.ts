@@ -120,21 +120,6 @@ export interface SchemaLoader {
   ): Promise<LoadResult<LoadedSchema>>;
 
   /**
-   * Load a specific orbital from a schema by name.
-   *
-   * @param importPath - The import path
-   * @param orbitalName - The orbital name (optional, defaults to first orbital)
-   * @param fromPath - The path of the file doing the import
-   * @param chain - Import chain for circular detection (optional)
-   */
-  loadOrbital(
-    importPath: string,
-    orbitalName?: string,
-    fromPath?: string,
-    chain?: ImportChainLike
-  ): Promise<LoadResult<LoadedOrbital>>;
-
-  /**
    * Resolve an import path to an absolute path/URL.
    *
    * @param importPath - The import path

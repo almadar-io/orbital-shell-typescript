@@ -75,9 +75,6 @@ function gatedLoader(): { loader: SchemaLoader; release: () => void } {
       await gate;
       return { success: true, data: { schema: docs, sourcePath: importPath, importPath } };
     },
-    async loadOrbital() {
-      throw new Error('lazy pages load whole schemas');
-    },
     resolvePath: (importPath) => ({ success: true, data: importPath }),
     clearCache: () => undefined,
     getCacheStats: () => ({ size: 0 }),
