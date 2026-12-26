@@ -17,6 +17,11 @@ export function scenesReady() {
     && [...document.querySelectorAll('.orbital-scene-canvas')].every((scene) => scene.getAttribute('data-orb-ready') === 'true');
 }
 
+/** What each error card of a trait that failed to start says; `testId` is core's `TRAIT_MOUNT_ERROR_TESTID`. Runs inside the page, so it closes over nothing. */
+export function startFailures(testId) {
+  return [...document.querySelectorAll(`[data-testid="${testId}"]`)].map((card) => card.textContent);
+}
+
 /**
  * The page as the written document: a detached copy with every ready and mounted mark removed, so the document is the
  * page before it boots (its laid-out text, never the marks) and the live canvas cannot put the mark back before it is serialized.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { routeFile, sitemap, robots, scenesReady, leaksLocalOrigin, shellFile } from './prerender-lib.mjs';
+import { routeFile, sitemap, robots, scenesReady, startFailures, leaksLocalOrigin, shellFile } from './prerender-lib.mjs';
 
 const manifest = {
   site: { origin: 'https://orb.almadar.io/' },
@@ -87,5 +87,25 @@ describe('shellFile', () => {
 
   it('control: a path that climbs out of the shell folder is refused', () => {
     expect(shellFile('https://shell.almadar.io/%2e%2e/secret', 'https://shell.almadar.io', '/w/web-shell')).toBeNull();
+  });
+});
+
+describe('a page that painted a start failure is refused', () => {
+  const page = (cards) => {
+    globalThis.document = {
+      querySelectorAll: (selector) => (selector === '[data-testid="start-failure"]' ? cards.map((textContent) => ({ textContent })) : []),
+    };
+  };
+
+  it('says what each failed trait painted', () => {
+    page(['VideoPage failed to start Server error: unknown trait: TasksLayout', 'Footer failed to start']);
+    expect(startFailures('start-failure')).toEqual(['VideoPage failed to start Server error: unknown trait: TasksLayout', 'Footer failed to start']);
+    delete globalThis.document;
+  });
+
+  it('control: a page whose traits all started has none', () => {
+    page([]);
+    expect(startFailures('start-failure')).toEqual([]);
+    delete globalThis.document;
   });
 });

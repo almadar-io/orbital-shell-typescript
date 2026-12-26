@@ -16,7 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
-import { documentFiles, sitemap, robots, scenesReady, readySnapshot, leaksLocalOrigin, shellFile } from './prerender-lib.mjs';
+import { TRAIT_MOUNT_ERROR_TESTID } from '@almadar/core';
+import { documentFiles, sitemap, robots, scenesReady, startFailures, readySnapshot, leaksLocalOrigin, shellFile } from './prerender-lib.mjs';
 import { APP_SHELL } from './route-documents.mjs';
 
 const { values } = parseArgs({
@@ -69,6 +70,7 @@ for (const route of routes) {
   const laidOut = await page.waitForFunction(scenesReady, null, { timeout: 30000 }).then(() => true, () => false);
   if (!laidOut) failures.push(`${route.path}: a scene canvas never said its program laid it out (data-orb-ready)`);
   if (errors.length > 0) failures.push(`${route.path}: ${errors.join(' | ')}`);
+  for (const said of await page.evaluate(startFailures, TRAIT_MOUNT_ERROR_TESTID)) failures.push(`${route.path}: ${said}`);
   const html = await page.evaluate(readySnapshot);
   if (leaksLocalOrigin(html, local)) failures.push(`${route.path}: the written page names the prerender server ${local}`);
   for (const file of files) rendered.set(file, html);
@@ -78,7 +80,7 @@ await browser.close();
 server.close();
 
 if (failures.length > 0) {
-  console.error(`prerender: ${failures.length} route(s) threw while rendering:\n${failures.join('\n')}`);
+  console.error(`prerender: ${failures.length} problem(s) on the rendered pages:\n${failures.join('\n')}`);
   process.exit(1);
 }
 for (const [out, html] of rendered) {
