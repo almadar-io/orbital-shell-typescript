@@ -135,15 +135,15 @@ const serverTicks = `app server-ticks [
 ]
 
 orbital Pulse {
+  entity Beat [runtime] {
+    id : string!
+    n : number = 0
+  }
+
   entity Note [persistent: notes, browser] {
     @create anyone
     @read true
     id : string!
-  }
-
-  entity Beat [runtime] {
-    id : string!
-    n : number = 0
   }
 
   trait Beater -> Beat {

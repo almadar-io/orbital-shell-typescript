@@ -9,9 +9,7 @@
  * kernel's `bestPathMatch` and `routeParams`, so these cases pin the shared behaviour.
  */
 import { describe, it, expect } from 'vitest';
-import type { OrbitalSchema } from '@almadar/core';
 import { resolveRoute } from '@almadar/core';
-import { getAllPages } from '../../src/core';
 
 const pageEntry = (path: string, name: string) => ({ page: { name, path } });
 
@@ -69,24 +67,5 @@ describe('resolveRoute — a static sibling wins whatever else the page list hol
   it('edge: the order of the list never changes the winner', () => {
     const reversed = [...pages].reverse();
     expect(resolveRoute(reversed, '/appointments/checkin', (e) => e.page.path)?.candidate.page.path).toBe('/appointments/checkin');
-  });
-});
-
-describe('navigation never opens a protocol page', () => {
-  const schema: OrbitalSchema = {
-    name: 'app',
-    orbitals: [{
-      name: 'O',
-      entity: { name: 'Item', fields: [] },
-      traits: [],
-      pages: [
-        { name: 'Api', path: '', protocol: 'http', traits: [{ ref: 'Http1' }] },
-        { name: 'Home', path: '/', traits: [{ ref: 'HomeView' }] },
-      ],
-    }],
-  };
-
-  it('getAllPages lists the route pages only', () => {
-    expect(getAllPages(schema).map((e) => e.page.name)).toEqual(['Home']);
   });
 });

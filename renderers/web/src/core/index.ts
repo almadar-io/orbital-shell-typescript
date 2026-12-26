@@ -94,5 +94,4 @@ export * from './providers/SurfaceContext.js';
 export * from './providers/ThemeContext.js';
 export * from './providers/TraitScopeProvider.js';
 export * from './providers/builtInThemes.js';
-export * from './providers/navigation.js';
 export * from './locales/index.js';

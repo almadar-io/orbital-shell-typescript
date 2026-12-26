@@ -42,7 +42,7 @@ import { createClockedLocalTransport, createResidenceTransport, localStorePersis
 import { ClientTicksPausedContext } from './useClientTicks';
 import type { SchemaMetadata } from '@almadar/core';
 import { KEPT_SCENES } from '../../lib/drawable/orbital/kept-scenes';
-import type { PageCircuit } from '@almadar/core/kernel-wire';
+import type { PageCircuit, PageSurface } from '@almadar/core/kernel-wire';
 import { memoryTraitDefinitions, NO_CIRCUIT, programFacts, resolveCircuit, type CircuitSurface, type ProgramFacts, type ResolvedCircuit } from '../../lib/circuit-surface';
 import type { OrbitalSchema, PersistenceAdapter } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
@@ -50,7 +50,7 @@ import { recordingTransport, verifierAttached } from '../../lib/verificationRegi
 import { createLazyKernelClient } from '../../lib/kernel-client-lazy';
 import type { KernelClient } from '../../lib/kernel-client';
 import type { KernelInstance, KernelModule, KernelProgram } from '../../lib/kernel-wire';
-import { kernelOrbitals, linkedProgram } from '../../lib/kernel-schema';
+import { kernelOrbitals } from '../../lib/kernel-schema';
 import { KernelLoaderMissingError, type KernelEngineValue } from '../../providers/KernelEngineContext';
 import { KernelEngine } from '../../kernel/engine.js';
 import { useTranslate, useRenderI18n } from '../../core';
@@ -133,8 +133,8 @@ export interface CircuitKernelHandle {
   engine: KernelClient;
   /** False while a declared browser store's entities are unread: the client has no transport yet and opens no page. */
   engineSettled: boolean;
-  /** The program as the kernel linked it at registration; null until the kernel is open. */
-  linked: OrbitalSchema | null;
+  /** The app's route pages; undefined until the kernel is open. */
+  pages: readonly PageSurface[] | undefined;
 }
 
 /**
@@ -244,13 +244,6 @@ export function useCircuitKernel(
     facts.then((program) => { if (live) setHeldFacts({ instance: kernelInstance, facts: program }); }, () => undefined);
     return () => { live = false; };
   }, [kernelInstance, facts]);
-  const [heldLinked, setHeldLinked] = useState<{ instance: Promise<KernelInstance>; schema: OrbitalSchema } | undefined>(undefined);
-  useEffect(() => {
-    let live = true;
-    kernelInstance.then((k) => { if (live) setHeldLinked({ instance: kernelInstance, schema: linkedProgram(k, orbitalName) }); }).catch((err) => log.error('linked-schema-failed', { error: String(err) }));
-    return () => { live = false; };
-  }, [kernelInstance, orbitalName]);
-  const linked = heldLinked !== undefined && heldLinked.instance === kernelInstance ? heldLinked.schema : null;
   const program = heldFacts !== undefined && heldFacts.instance === kernelInstance ? heldFacts.facts : undefined;
   const newestFacts = useRef<{ instance: Promise<KernelInstance>; facts: ProgramFacts } | undefined>(undefined);
   useEffect(() => {
@@ -402,5 +395,5 @@ export function useCircuitKernel(
   }, [rawKernel, locale]);
 
   const engineSettled = options.browserStore === undefined || browserEntities !== undefined;
-  return { kernel, store, traitIndex, circuit, appTraitNames, transport: effectiveTransport, engine: kernelClient, engineSettled, linked };
+  return { kernel, store, traitIndex, circuit, appTraitNames, transport: effectiveTransport, engine: kernelClient, engineSettled, pages: program?.pages };
 }

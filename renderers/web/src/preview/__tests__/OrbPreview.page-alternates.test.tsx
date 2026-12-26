@@ -3,13 +3,14 @@
  * The document head is the head the compiler stamped on the active page (`head`, the one `routes.json` carries): its
  * title, description and hreflang alternates are applied as written, never recomputed from the pages the client holds.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { OrbitalSchema, PageHead } from '@almadar/core';
 import { OrbPreview } from '../OrbPreview';
-import { TEST_TYPE_CONTRACT_VERSION } from '../../test-support/kernel-engine';
+import type { KernelInstance } from '../../lib/kernel-wire';
+import { loadTestKernel, TEST_TYPE_CONTRACT_VERSION } from '../../test-support/kernel-engine';
 
 class ResizeObserverStub {
   observe(): void {}
@@ -73,6 +74,19 @@ describe('the stamped page head', () => {
     await screen.findByText('HomeAR');
     expect(document.title).toBe('الرئيسية');
     expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).toBe('وصف');
+  });
+
+  it('opening a preview asks the kernel for its pages and never for the linked program', async () => {
+    const kernel: KernelInstance = (await loadTestKernel()).Kernel.prototype;
+    const linked = vi.spyOn(kernel, 'registeredSchema');
+    const asked = vi.spyOn(kernel, 'contractQuery');
+    render(<MemoryRouter><OrbPreview schema={stamped} initialPagePath="/ar" /></MemoryRouter>);
+    await screen.findByText('HomeAR');
+    expect(hreflang('ar')).toBe('https://example.org/ar');
+    expect(asked).toHaveBeenCalled();
+    expect(linked).not.toHaveBeenCalled();
+    linked.mockRestore();
+    asked.mockRestore();
   });
 
   it('control: a page whose head has no translations lists none', async () => {

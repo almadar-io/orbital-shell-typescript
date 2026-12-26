@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { PageCircuit, TraitSurface } from '@almadar/core/kernel-wire';
+import type { PageCircuit, PageSurface, TraitSurface } from '@almadar/core/kernel-wire';
 import { decodePageCircuit, decodeProgramSurface } from '@almadar/core/kernel-wire';
 import type { TraitDefinition } from '@almadar/core';
 import type { KernelInstance } from './kernel-wire';
@@ -33,6 +33,8 @@ export interface ProgramFacts {
   appTraitNames: ReadonlySet<string>;
   /** The entities whose rows live in the browser store. */
   browserEntities: ReadonlySet<string>;
+  /** The route pages of the registered programs. */
+  pages: readonly PageSurface[];
 }
 
 export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): ProgramFacts {
@@ -41,6 +43,7 @@ export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): Pro
     traits: new Map(program.traits.map((trait) => [trait.name, trait])),
     appTraitNames: new Set(program.traits.map((trait) => trait.name)),
     browserEntities: new Set(program.browserEntities),
+    pages: program.pages,
   };
 }
 

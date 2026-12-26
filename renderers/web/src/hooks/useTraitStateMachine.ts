@@ -34,11 +34,10 @@ import type {
 } from '@almadar/core';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
 import { TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
-import type { HopBatch, LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
+import type { HopBatch, LazyAnswer, LegAnswer, PageSurface } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '../index';
 import type { ClientKernelOutcome, TraitState } from '../index';
 import { createLogger } from '@almadar/logger';
-import type { OrbitalSchema } from '@almadar/core';
 import { useEventBus } from '../core';
 import { useTranslate } from '../core';
 import { useKernelEngine } from '../providers/KernelEngineContext';
@@ -84,8 +83,8 @@ export interface TraitStateMachineResult {
   sessionLocale: string | undefined;
   /** The signed-in viewer the kernel mirrors, `@user` for every expression the page evaluates in the browser. */
   sessionViewer: SessionViewer | undefined;
-  /** The program as the kernel linked it; null until the kernel is open. */
-  linked: OrbitalSchema | null;
+  /** The app's route pages; undefined until the kernel is open. */
+  pages: readonly PageSurface[] | undefined;
   /** Counts the mounts whose traits started over: a navigation the kernel answers with no seeds continues the same one. */
   pageMount: number;
 }
@@ -157,7 +156,7 @@ export function useTraitStateMachine(
   const onTraced = useCallback((batch: HopBatch) => tracedRef.current?.(batch), []);
 
   const engine = useKernelEngine();
-  const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, engineSettled, circuit, linked } = useCircuitKernel({
+  const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, engineSettled, circuit, pages } = useCircuitKernel({
     orbitals: options.orbitals,
     ...(options.programName !== undefined ? { programName: options.programName } : {}),
     ...(options.page !== undefined ? { page: options.page } : {}),
@@ -522,5 +521,5 @@ export function useTraitStateMachine(
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
   const sessionViewer = useSyncExternalStore(store.subscribe, () => kernelClient.sessionViewer(), () => undefined);
 
-  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, linked, pageMount };
+  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, pages, pageMount };
 }

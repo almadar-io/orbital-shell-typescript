@@ -154,7 +154,7 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
 });
 
 describe('the page circuit is decoded', () => {
-  const held = { traits: new Map(), appTraitNames: new Set<string>(), browserEntities: new Set<string>() };
+  const held = { traits: new Map(), appTraitNames: new Set<string>(), browserEntities: new Set<string>(), pages: [] };
   const resolve = (answer: string) => resolveCircuit({ pageCircuit: () => answer, contractQuery: () => '{}' }, held);
 
   it('refuses a drifted shape', () => {

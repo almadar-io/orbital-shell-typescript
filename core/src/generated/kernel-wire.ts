@@ -701,6 +701,8 @@ ranAsRef?: string, };
 
 export type LiveTarget = "peers" | "origin";
 
+export type LocaleAlternate = { locale: string, path: string, };
+
 export type LoloToken = { kind: LoloTokenKind, 
 /**
  * Byte offset into the source.
@@ -816,6 +818,8 @@ export type OsGrantsReport = { findings: Array<OsGrantFinding>, };
 
 export type OsOp = "os/read-file" | "os/write-file" | "os/append-file" | "os/open" | "os/close" | "os/read" | "os/write" | "os/seek" | "os/truncate" | "os/fsync" | "os/copy" | "os/rename" | "os/remove" | "os/link" | "os/symlink" | "os/readlink" | "os/watch-files" | "os/mkdir" | "os/rmdir" | "os/list-dir" | "os/glob" | "os/mktemp" | "os/realpath" | "os/cwd" | "os/chdir" | "os/stat" | "os/lstat" | "os/access" | "os/exists" | "os/chmod" | "os/chown" | "os/utimes" | "os/spawn" | "os/wait" | "os/kill" | "os/pid" | "os/ppid" | "os/current-exe" | "os/watch-process" | "os/watch-signal" | "os/getenv" | "os/setenv" | "os/unsetenv" | "os/environ" | "os/watch-env" | "os/stdin-read" | "os/stdout-write" | "os/stderr-write" | "os/isatty" | "os/tty-size" | "os/tcp-connect" | "os/tcp-listen" | "os/tls-upgrade" | "os/send" | "os/recv" | "os/udp-bind" | "os/sendto" | "os/recvfrom" | "os/dns-resolve" | "os/shutdown" | "os/watch-port" | "os/fetch" | "os/clock-monotonic" | "os/uid" | "os/gid" | "os/username" | "os/group-of" | "os/watch-cron" | "os/cpu-usage" | "os/memory-info" | "os/process-list" | "os/uptime" | "os/load-avg" | "os/hostname" | "os/uname" | "os/disk-usage" | "os/mounts" | "os/disk-io" | "os/network-interfaces" | "os/network-stats" | "os/network-connected" | "os/default-gateway" | "os/battery-status" | "os/ac-power" | "os/thermal-zones" | "os/notify" | "os/speak" | "os/brightness-get" | "os/brightness-set" | "os/volume-get" | "os/volume-set" | "os/volume-mute" | "os/suspend" | "os/hibernate" | "os/mmio-read" | "os/mmio-write" | "os/irq-wait" | "os/irq-ack" | "kv/get" | "kv/put" | "kv/delete" | "kv/scan" | "kv/batch" | "mem/submit" | "audio/decode" | "kernel/submit" | "proc/submit" | "sched/submit" | "clock/submit" | "ffi/call" | "gpu/device-open" | "gpu/device-close" | "gpu/buffer-create" | "gpu/texture-create" | "gpu/sampler-create" | "gpu/query-create" | "gpu/shader-create" | "gpu/pipeline-create" | "gpu/bind-group-create" | "gpu/submit" | "gpu/release";
 
+export type PageAccess = "public" | "authenticated";
+
 export type PageAccessVerdict = { "verdict": "admitted", viewer?: string, } | { "verdict": "denied", signIn?: string, returnTo: string, } | { "verdict": "pending" };
 
 export type PageAncestor = { path: string, page: string, 
@@ -858,6 +862,18 @@ access: PageAccessVerdict, };
 export type PageFactFieldWire = "hostname" | "referrer" | "screenWidth" | "href";
 
 export type PageFactsWire = { available: boolean, hostname: string, referrer: string, screenWidth: number | null, href: string, };
+
+export type PageHead = { title?: string, description?: string, alternates: Array<LocaleAlternate>, 
+/**
+ * The share image as an absolute URL: the page's own `image:`, else the app's.
+ */
+image?: string, };
+
+export type PageIndexing = "index" | "noindex";
+
+export type PageMeta = string | ["i18n/t", string]
+
+export type PageSurface = { name: string, path: string, title?: PageMeta, description?: PageMeta, access?: PageAccess, indexing?: PageIndexing, head?: PageHead, };
 
 export type ParamsIn = "body" | "query";
 
@@ -990,7 +1006,11 @@ export type ProcGrant = { target: string, kinds: Array<ProcKind>, };
 
 export type ProcKind = "read" | "create" | "drop" | "post" | "take" | "hold" | "release" | "monitor";
 
-export type ProgramSurface = { traits: Array<TraitSurface>, browserEntities: Array<string>, orbitals: Array<OrbitalSurface>, };
+export type ProgramSurface = { traits: Array<TraitSurface>, browserEntities: Array<string>, orbitals: Array<OrbitalSurface>, 
+/**
+ * Route pages, in program-name then declared order.
+ */
+pages: Array<PageSurface>, };
 
 export type PropositionBindings = { entity: JsonValue, fromEntity: JsonValue, payload: JsonValue, };
 
@@ -2088,6 +2108,10 @@ function checkLiveTarget(v: JsonValue | undefined): boolean {
   return (v === "peers" || v === "origin");
 }
 
+function checkLocaleAlternate(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["locale"] === 'string' && typeof v["path"] === 'string');
+}
+
 function checkLoloToken(v: JsonValue | undefined): boolean {
   return (isRecord(v) && checkLoloTokenKind(v["kind"]) && typeof v["start"] === 'number' && typeof v["end"] === 'number' && typeof v["text"] === 'string' && typeof v["textStart"] === 'number');
 }
@@ -2188,6 +2212,10 @@ function checkOsOp(v: JsonValue | undefined): boolean {
   return (v === "os/read-file" || v === "os/write-file" || v === "os/append-file" || v === "os/open" || v === "os/close" || v === "os/read" || v === "os/write" || v === "os/seek" || v === "os/truncate" || v === "os/fsync" || v === "os/copy" || v === "os/rename" || v === "os/remove" || v === "os/link" || v === "os/symlink" || v === "os/readlink" || v === "os/watch-files" || v === "os/mkdir" || v === "os/rmdir" || v === "os/list-dir" || v === "os/glob" || v === "os/mktemp" || v === "os/realpath" || v === "os/cwd" || v === "os/chdir" || v === "os/stat" || v === "os/lstat" || v === "os/access" || v === "os/exists" || v === "os/chmod" || v === "os/chown" || v === "os/utimes" || v === "os/spawn" || v === "os/wait" || v === "os/kill" || v === "os/pid" || v === "os/ppid" || v === "os/current-exe" || v === "os/watch-process" || v === "os/watch-signal" || v === "os/getenv" || v === "os/setenv" || v === "os/unsetenv" || v === "os/environ" || v === "os/watch-env" || v === "os/stdin-read" || v === "os/stdout-write" || v === "os/stderr-write" || v === "os/isatty" || v === "os/tty-size" || v === "os/tcp-connect" || v === "os/tcp-listen" || v === "os/tls-upgrade" || v === "os/send" || v === "os/recv" || v === "os/udp-bind" || v === "os/sendto" || v === "os/recvfrom" || v === "os/dns-resolve" || v === "os/shutdown" || v === "os/watch-port" || v === "os/fetch" || v === "os/clock-monotonic" || v === "os/uid" || v === "os/gid" || v === "os/username" || v === "os/group-of" || v === "os/watch-cron" || v === "os/cpu-usage" || v === "os/memory-info" || v === "os/process-list" || v === "os/uptime" || v === "os/load-avg" || v === "os/hostname" || v === "os/uname" || v === "os/disk-usage" || v === "os/mounts" || v === "os/disk-io" || v === "os/network-interfaces" || v === "os/network-stats" || v === "os/network-connected" || v === "os/default-gateway" || v === "os/battery-status" || v === "os/ac-power" || v === "os/thermal-zones" || v === "os/notify" || v === "os/speak" || v === "os/brightness-get" || v === "os/brightness-set" || v === "os/volume-get" || v === "os/volume-set" || v === "os/volume-mute" || v === "os/suspend" || v === "os/hibernate" || v === "os/mmio-read" || v === "os/mmio-write" || v === "os/irq-wait" || v === "os/irq-ack" || v === "kv/get" || v === "kv/put" || v === "kv/delete" || v === "kv/scan" || v === "kv/batch" || v === "mem/submit" || v === "audio/decode" || v === "kernel/submit" || v === "proc/submit" || v === "sched/submit" || v === "clock/submit" || v === "ffi/call" || v === "gpu/device-open" || v === "gpu/device-close" || v === "gpu/buffer-create" || v === "gpu/texture-create" || v === "gpu/sampler-create" || v === "gpu/query-create" || v === "gpu/shader-create" || v === "gpu/pipeline-create" || v === "gpu/bind-group-create" || v === "gpu/submit" || v === "gpu/release");
 }
 
+function checkPageAccess(v: JsonValue | undefined): boolean {
+  return (v === "public" || v === "authenticated");
+}
+
 function checkPageAccessVerdict(v: JsonValue | undefined): boolean {
   return ((isRecord(v) && v["verdict"] === "admitted" && (v["viewer"] === undefined || typeof v["viewer"] === 'string')) || (isRecord(v) && v["verdict"] === "denied" && (v["signIn"] === undefined || typeof v["signIn"] === 'string') && typeof v["returnTo"] === 'string') || (isRecord(v) && v["verdict"] === "pending"));
 }
@@ -2206,6 +2234,22 @@ function checkPageFactFieldWire(v: JsonValue | undefined): boolean {
 
 function checkPageFactsWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["available"] === 'boolean' && typeof v["hostname"] === 'string' && typeof v["referrer"] === 'string' && (typeof v["screenWidth"] === 'number' || v["screenWidth"] === null) && typeof v["href"] === 'string');
+}
+
+function checkPageHead(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && (v["title"] === undefined || typeof v["title"] === 'string') && (v["description"] === undefined || typeof v["description"] === 'string') && (Array.isArray(v["alternates"]) && v["alternates"].every((e) => checkLocaleAlternate(e))) && (v["image"] === undefined || typeof v["image"] === 'string'));
+}
+
+function checkPageIndexing(v: JsonValue | undefined): boolean {
+  return (v === "index" || v === "noindex");
+}
+
+function checkPageMeta(v: JsonValue | undefined): boolean {
+  return (typeof v === 'string' || (Array.isArray(v) && v.length === 2 && v[0] === "i18n/t" && typeof v[1] === 'string'));
+}
+
+function checkPageSurface(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["name"] === 'string' && typeof v["path"] === 'string' && (v["title"] === undefined || checkPageMeta(v["title"])) && (v["description"] === undefined || checkPageMeta(v["description"])) && (v["access"] === undefined || checkPageAccess(v["access"])) && (v["indexing"] === undefined || checkPageIndexing(v["indexing"])) && (v["head"] === undefined || checkPageHead(v["head"])));
 }
 
 function checkParamsIn(v: JsonValue | undefined): boolean {
@@ -2277,7 +2321,7 @@ function checkProcKind(v: JsonValue | undefined): boolean {
 }
 
 function checkProgramSurface(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitSurface(e))) && (Array.isArray(v["browserEntities"]) && v["browserEntities"].every((e) => typeof e === 'string')) && (Array.isArray(v["orbitals"]) && v["orbitals"].every((e) => checkOrbitalSurface(e))));
+  return (isRecord(v) && (Array.isArray(v["traits"]) && v["traits"].every((e) => checkTraitSurface(e))) && (Array.isArray(v["browserEntities"]) && v["browserEntities"].every((e) => typeof e === 'string')) && (Array.isArray(v["orbitals"]) && v["orbitals"].every((e) => checkOrbitalSurface(e))) && (Array.isArray(v["pages"]) && v["pages"].every((e) => checkPageSurface(e))));
 }
 
 function checkPropositionBindings(v: JsonValue | undefined): boolean {
@@ -3136,6 +3180,10 @@ function buildLiveTarget(v: JsonValue | undefined, p: string): LiveTarget {
   return oneOf(v, p, ["peers", "origin"]);
 }
 
+function buildLocaleAlternate(v: JsonValue | undefined, p: string): LocaleAlternate {
+  return obj(v, p, ["locale", "path"], (r0) => ({ "locale": str(r0["locale"], p + '.locale'), "path": str(r0["path"], p + '.path') }));
+}
+
 function buildLoloToken(v: JsonValue | undefined, p: string): LoloToken {
   return obj(v, p, null, (r0) => ({ "kind": buildLoloTokenKind(r0["kind"], p + '.kind'), "start": int(r0["start"], p + '.start', 0, Number.MAX_SAFE_INTEGER, "usize"), "end": int(r0["end"], p + '.end', 0, Number.MAX_SAFE_INTEGER, "usize"), "text": str(r0["text"], p + '.text'), "textStart": int(r0["textStart"], p + '.textStart', 0, Number.MAX_SAFE_INTEGER, "usize") }));
 }
@@ -3236,6 +3284,10 @@ function buildOsOp(v: JsonValue | undefined, p: string): OsOp {
   return oneOf(v, p, ["os/read-file", "os/write-file", "os/append-file", "os/open", "os/close", "os/read", "os/write", "os/seek", "os/truncate", "os/fsync", "os/copy", "os/rename", "os/remove", "os/link", "os/symlink", "os/readlink", "os/watch-files", "os/mkdir", "os/rmdir", "os/list-dir", "os/glob", "os/mktemp", "os/realpath", "os/cwd", "os/chdir", "os/stat", "os/lstat", "os/access", "os/exists", "os/chmod", "os/chown", "os/utimes", "os/spawn", "os/wait", "os/kill", "os/pid", "os/ppid", "os/current-exe", "os/watch-process", "os/watch-signal", "os/getenv", "os/setenv", "os/unsetenv", "os/environ", "os/watch-env", "os/stdin-read", "os/stdout-write", "os/stderr-write", "os/isatty", "os/tty-size", "os/tcp-connect", "os/tcp-listen", "os/tls-upgrade", "os/send", "os/recv", "os/udp-bind", "os/sendto", "os/recvfrom", "os/dns-resolve", "os/shutdown", "os/watch-port", "os/fetch", "os/clock-monotonic", "os/uid", "os/gid", "os/username", "os/group-of", "os/watch-cron", "os/cpu-usage", "os/memory-info", "os/process-list", "os/uptime", "os/load-avg", "os/hostname", "os/uname", "os/disk-usage", "os/mounts", "os/disk-io", "os/network-interfaces", "os/network-stats", "os/network-connected", "os/default-gateway", "os/battery-status", "os/ac-power", "os/thermal-zones", "os/notify", "os/speak", "os/brightness-get", "os/brightness-set", "os/volume-get", "os/volume-set", "os/volume-mute", "os/suspend", "os/hibernate", "os/mmio-read", "os/mmio-write", "os/irq-wait", "os/irq-ack", "kv/get", "kv/put", "kv/delete", "kv/scan", "kv/batch", "mem/submit", "audio/decode", "kernel/submit", "proc/submit", "sched/submit", "clock/submit", "ffi/call", "gpu/device-open", "gpu/device-close", "gpu/buffer-create", "gpu/texture-create", "gpu/sampler-create", "gpu/query-create", "gpu/shader-create", "gpu/pipeline-create", "gpu/bind-group-create", "gpu/submit", "gpu/release"]);
 }
 
+function buildPageAccess(v: JsonValue | undefined, p: string): PageAccess {
+  return oneOf(v, p, ["public", "authenticated"]);
+}
+
 function buildPageAccessVerdict(v: JsonValue | undefined, p: string): PageAccessVerdict {
   return (rec(v, p)["verdict"] === "admitted" ? obj(v, p, null, (r0) => ({ "verdict": lit(r0["verdict"], p + '.verdict', "admitted"), ...(r0["viewer"] === undefined || r0["viewer"] === null ? {} : { "viewer": str(r0["viewer"], p + '.viewer') }) })) : rec(v, p)["verdict"] === "denied" ? obj(v, p, null, (r0) => ({ "verdict": lit(r0["verdict"], p + '.verdict', "denied"), ...(r0["signIn"] === undefined || r0["signIn"] === null ? {} : { "signIn": str(r0["signIn"], p + '.signIn') }), "returnTo": str(r0["returnTo"], p + '.returnTo') })) : rec(v, p)["verdict"] === "pending" ? obj(v, p, null, (r0) => ({ "verdict": lit(r0["verdict"], p + '.verdict', "pending") })) : fail(unknownTag(p, "verdict", rec(v, p)["verdict"])));
 }
@@ -3254,6 +3306,22 @@ function buildPageFactFieldWire(v: JsonValue | undefined, p: string): PageFactFi
 
 function buildPageFactsWire(v: JsonValue | undefined, p: string): PageFactsWire {
   return obj(v, p, null, (r0) => ({ "available": bool(r0["available"], p + '.available'), "hostname": str(r0["hostname"], p + '.hostname'), "referrer": str(r0["referrer"], p + '.referrer'), "screenWidth": r0["screenWidth"] === undefined ? null : (r0["screenWidth"] === null ? null : num(r0["screenWidth"], p + '.screenWidth')), "href": str(r0["href"], p + '.href') }));
+}
+
+function buildPageHead(v: JsonValue | undefined, p: string): PageHead {
+  return obj(v, p, ["title", "description", "alternates", "image"], (r0) => ({ ...(r0["title"] === undefined || r0["title"] === null ? {} : { "title": str(r0["title"], p + '.title') }), ...(r0["description"] === undefined || r0["description"] === null ? {} : { "description": str(r0["description"], p + '.description') }), "alternates": r0["alternates"] === undefined ? [] : list(r0["alternates"], p + '.alternates', (e1, q1) => buildLocaleAlternate(e1, q1)), ...(r0["image"] === undefined || r0["image"] === null ? {} : { "image": str(r0["image"], p + '.image') }) }));
+}
+
+function buildPageIndexing(v: JsonValue | undefined, p: string): PageIndexing {
+  return oneOf(v, p, ["index", "noindex"]);
+}
+
+function buildPageMeta(v: JsonValue | undefined, p: string): PageMeta {
+  return (typeof v === 'string' ? str(v, p) : (Array.isArray(v) && v.length === 2 && v[0] === "i18n/t" && typeof v[1] === 'string') ? tuple(v, p, 2, (t0) => [lit(t0[0], p + '[0]', "i18n/t"), str(t0[1], p + '[1]')]) : fail(miss(p, "a string | a list of 2")));
+}
+
+function buildPageSurface(v: JsonValue | undefined, p: string): PageSurface {
+  return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "path": str(r0["path"], p + '.path'), ...(r0["title"] === undefined || r0["title"] === null ? {} : { "title": buildPageMeta(r0["title"], p + '.title') }), ...(r0["description"] === undefined || r0["description"] === null ? {} : { "description": buildPageMeta(r0["description"], p + '.description') }), ...(r0["access"] === undefined || r0["access"] === null ? {} : { "access": buildPageAccess(r0["access"], p + '.access') }), ...(r0["indexing"] === undefined || r0["indexing"] === null ? {} : { "indexing": buildPageIndexing(r0["indexing"], p + '.indexing') }), ...(r0["head"] === undefined || r0["head"] === null ? {} : { "head": buildPageHead(r0["head"], p + '.head') }) }));
 }
 
 function buildParamsIn(v: JsonValue | undefined, p: string): ParamsIn {
@@ -3325,7 +3393,7 @@ function buildProcKind(v: JsonValue | undefined, p: string): ProcKind {
 }
 
 function buildProgramSurface(v: JsonValue | undefined, p: string): ProgramSurface {
-  return obj(v, p, null, (r0) => ({ "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitSurface(e1, q1)), "browserEntities": list(r0["browserEntities"], p + '.browserEntities', (e1, q1) => str(e1, q1)), "orbitals": list(r0["orbitals"], p + '.orbitals', (e1, q1) => buildOrbitalSurface(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "traits": list(r0["traits"], p + '.traits', (e1, q1) => buildTraitSurface(e1, q1)), "browserEntities": list(r0["browserEntities"], p + '.browserEntities', (e1, q1) => str(e1, q1)), "orbitals": list(r0["orbitals"], p + '.orbitals', (e1, q1) => buildOrbitalSurface(e1, q1)), "pages": list(r0["pages"], p + '.pages', (e1, q1) => buildPageSurface(e1, q1)) }));
 }
 
 function buildPropositionBindings(v: JsonValue | undefined, p: string): PropositionBindings {

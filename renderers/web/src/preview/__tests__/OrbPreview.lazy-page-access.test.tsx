@@ -5,7 +5,8 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { LazyPage, OrbitalSchema } from '@almadar/core';
 import type { LoadResult, LoadedSchema, SchemaLoader } from '@almadar/shell-runtime/loader/schema-loader';
 import { OrbPreview } from '../OrbPreview';
@@ -33,7 +34,7 @@ function screenOrbital(name: string, path: string, access: 'authenticated' | 'pu
         transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [['render-ui', 'main', { type: 'typography', content: `${name} page` }]] }],
       },
     }],
-    pages: [{ name: `${name}Page`, path, access, traits: [{ ref: `${name}Screen` }] }],
+    pages: [{ name: `${name}Page`, path, access, title: `${name} title`, traits: [{ ref: `${name}Screen` }] }],
   } as OrbitalSchema['orbitals'][number];
 }
 
@@ -71,6 +72,12 @@ describe('OrbPreview lazy page access', () => {
     const onSignIn = vi.fn();
     render(<OrbPreview schema={site} lazyLoader={loader} initialPagePath="/week" authority="anonymous" onSignIn={onSignIn} isolated />);
     await waitFor(() => expect(onSignIn).toHaveBeenCalledWith('/week', expect.stringMatching(/^\/login\?returnTo=.*week$/)));
+  });
+
+  it('a lazy page writes its own title once it is loaded', async () => {
+    render(<MemoryRouter><OrbPreview schema={site} lazyLoader={loader} initialPagePath="/week" authority="authenticated" viewerId="u1" onSignIn={() => undefined} /></MemoryRouter>);
+    await screen.findByText('Week page');
+    await waitFor(() => expect(document.title).toBe('Week title'));
   });
 
   it('control: an anonymous viewer opening an authenticated eager page is handed to the host sign-in', async () => {

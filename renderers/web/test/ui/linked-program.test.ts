@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import type { OrbitalSchema } from '@almadar/core';
 import { linkedProgram } from '../../src/lib/kernel-schema';
 import type { KernelInstance } from '../../src/lib/kernel-wire';
-import { getAllPages } from '../../src/core/providers/navigation';
 import { buildOrbitalsByTrait } from '../../src/runtime/ui/orbitalsByTrait';
 
 const linkedJson = JSON.stringify({
@@ -28,7 +27,6 @@ describe('linkedProgram', () => {
     const linked: OrbitalSchema = linkedProgram(kernel, 'App');
     expect(linkedProgram(kernel, 'App')).toBe(linked);
     expect(registeredSchema).toHaveBeenCalledTimes(1);
-    expect(getAllPages(linked).map((p) => `${p.orbitalName}:${p.page.name}`)).toEqual(['TaskOrbital:Tasks']);
     expect(buildOrbitalsByTrait(linked)).toEqual({ TaskList: 'TaskOrbital' });
   });
 
