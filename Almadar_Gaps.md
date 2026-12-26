@@ -169,8 +169,9 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Root cause: one-off.
   Evidence: observed.
   Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-277** [architectural] — In a browser an `os/fetch` answer reaches the asking trait without its `value`: the success event carries `{ status, headers, body, key }` where the kernel's own contract (`orbital-core/crates/runtime/tests/host_effects.rs`, a_fetch_of_a_declared_origin...) and `std-http-fetch` have `{ value: { status, headers, body }, key }`. Observed 2026-12-26: `Payload validation failed for event 'HF_REPLIED': value (missing, expected object)`. Path: `renderers/web/src/lib/host-actions.ts` fetchHostAction returns the bare record, `host_ask_route` spreads it. Every program with `std-http-fetch` in a browser is affected. Owner: the kernel's host-ask return (one shape for both hosts). Reproduction: a [client] `HttpFetch` and any GET. Prevention rung: (3) one test that plays the same answer through the native and the browser route. Pillar: 1.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-277`
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-278`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-262** [mechanical] — A browser that keeps a session for a person the app has no row for shows "The server refused this page / Unauthorized" on every page, settings included, with no way to sign out. Owner: orbital-shell-typescript web client (to check: whether it should drop the refused session). Seen 2026-12-23: signed in to Inventory on 127.0.0.1:4790, then Time Tracking served on the same address. Workaround: clear the site's storage. Prevention rung: (3) a renderer test with a kept session the server refuses.
   Pillar: none. Severity: medium.
