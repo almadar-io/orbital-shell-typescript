@@ -507,7 +507,7 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
     const stream = runtime['kernelPorts']().substrateStream?.('program/live', [{ clientId: 'tab-1' }]);
     const failures: string[] = [];
     stream?.subscribe((frame) => {
-      const delta = (frame as { response?: { frames?: FrameDelta } }).response?.frames;
+      const delta = (JSON.parse((frame as { text: string }).text) as { response?: { frames?: FrameDelta } }).response?.frames;
       if (delta !== undefined) heard.push({ from: delta.from, to: delta.to });
     }, () => undefined, (error) => { failures.push(error.message); });
     const direct = (from: number, to: number): void => runtime['noteDirectAnswer']({ success: true, emittedEvents: [], frames: delta(from, to) });
