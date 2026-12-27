@@ -83,8 +83,8 @@ describe('a program/live trace host ask (EXEC-DIST-14)', () => {
     expect(ended).toBe(1);
     expect(emit).toBeUndefined();
     expect(dispatched).toEqual([
-      ['Watcher', 'MOVED', { type: 'trace', dispatch: { seq: 0 }, key: 'watch' }],
-      ['Watcher', 'MOVED', { type: 'trace', dispatch: { seq: 1 }, key: 'watch' }],
+      ['Watcher', 'MOVED', { value: { type: 'trace', dispatch: { seq: 0 } }, key: 'watch' }],
+      ['Watcher', 'MOVED', { value: { type: 'trace', dispatch: { seq: 1 } }, key: 'watch' }],
     ]);
   });
 

@@ -171,7 +171,7 @@ function streamTrace(args: readonly JsonValue[], completion: HostAskCompletion, 
   if (source === undefined || dispatch === undefined) return refuse('program/live trace: this host has no kernel trace to stream');
   if (streams.trace.has(key)) return refuse(`key ${key} already has a stream open`);
   streams.trace.set(key, source(traits, (item) => {
-    void dispatch(trait, onMessage, { ...item, key }, completion.entityId).catch((error: Error) => log.error('trace item return failed', { trait, key, error: error.message }));
+    void dispatch(trait, onMessage, { value: item, key }, completion.entityId).catch((error: Error) => log.error('trace item return failed', { trait, key, error: error.message }));
   }, { cost: cost === true, steps: steps === true }));
 }
 
