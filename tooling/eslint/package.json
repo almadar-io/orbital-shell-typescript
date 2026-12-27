@@ -1,11 +1,13 @@
 {
   "name": "@almadar/eslint-plugin",
   "version": "3.4.0",
+  "license": "Apache-2.0",
   "orbRelease": { "severity": "normal" },
   "private": false,
   "description": "Custom ESLint rules for Almadar component architecture",
   "main": "index.js",
   "files": [
+    "NOTICE",
     "index.js",
     "rules/",
     "utils/"

@@ -81,6 +81,7 @@
     }
   },
   "files": [
+    "NOTICE",
     "dist",
     "src/types/verification-ids.json",
     "themes",
@@ -157,7 +158,7 @@
     "url": "https://github.com/almadar-io/orbital-shell-typescript.git",
     "directory": "core"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": [
     "almadar",
     "orbital",

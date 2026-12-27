@@ -20,6 +20,7 @@
     }
   },
   "files": [
+    "NOTICE",
     "dist"
   ],
   "publishConfig": {
@@ -56,7 +57,7 @@
     "url": "https://github.com/almadar-io/orbital-shell-typescript.git",
     "directory": "runtime/logger"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": [
     "almadar",
     "logger",

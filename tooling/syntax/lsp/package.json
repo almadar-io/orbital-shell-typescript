@@ -31,6 +31,7 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "files": [
+    "NOTICE",
     "dist",
     "bin"
   ],
@@ -40,5 +41,5 @@
     "directory": "tooling/syntax/lsp"
   },
   "homepage": "https://github.com/almadar-io/almadar#readme",
-  "license": "MIT"
+  "license": "Apache-2.0"
 }

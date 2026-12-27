@@ -3,6 +3,7 @@
   "displayName": "Orb",
   "description": "Language support for .orb files \u2014 syntax highlighting, validation, and S-expression support for the Orb programming language",
   "version": "1.1.0",
+  "license": "Apache-2.0",
   "publisher": "almadar",
   "icon": "icon.png",
   "repository": {

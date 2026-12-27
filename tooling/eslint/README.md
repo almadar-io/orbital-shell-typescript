@@ -22,4 +22,4 @@ import { /* ... */ } from '@almadar/eslint';
 
 ## License
 
-[MIT](LICENSE).
+[Apache 2.0](LICENSE).

@@ -3,7 +3,7 @@
   "version": "1.8.0",
   "orbRelease": { "severity": "normal" },
   "description": "Almadar TS shell web renderer pack: the browser host ports of the kernel (transports, stores, client kernel, http/oauth/os ports) and the React render substrate (components, hooks, providers, preview runtime, themes, Tailwind preset) the generated web app and the TS host program import.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -113,6 +113,7 @@
     }
   },
   "files": [
+    "NOTICE",
     "dist",
     "src/core/locales",
     "src/core/tokens/native-tokens.json",

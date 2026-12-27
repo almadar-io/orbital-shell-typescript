@@ -20,6 +20,7 @@
     "./tokens.json": "./dist/tokens.json"
   },
   "files": [
+    "NOTICE",
     "dist"
   ],
   "publishConfig": {
@@ -68,7 +69,7 @@
     "url": "https://github.com/almadar-io/orbital-shell-typescript.git",
     "directory": "tooling/syntax"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "homepage": "https://github.com/almadar-io/almadar#readme",
   "packageManager": "pnpm@10.30.3"
 }

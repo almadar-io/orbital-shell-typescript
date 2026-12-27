@@ -4,7 +4,7 @@
 
 **The TypeScript shell: generates the React + Express web app for a compiled Orbital program, and hosts the `@almadar/core` npm package and the web, node and Chrome host packages.**
 
-[![CI](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci.yml) [![CI almadar-shell](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci-almadar-shell.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci-almadar-shell.yml) [![npm @almadar/core](https://img.shields.io/npm/v/@almadar/core)](https://www.npmjs.com/package/@almadar/core) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![CI](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci.yml) [![CI almadar-shell](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci-almadar-shell.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-typescript/actions/workflows/ci-almadar-shell.yml) [![npm @almadar/core](https://img.shields.io/npm/v/@almadar/core)](https://www.npmjs.com/package/@almadar/core) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 </div>
 
@@ -88,4 +88,4 @@ Open gaps are tracked in [Almadar_Gaps.md](Almadar_Gaps.md). Work on `main`; nev
 
 ## License
 
-[MIT](LICENSE).
+[Apache 2.0](LICENSE).
