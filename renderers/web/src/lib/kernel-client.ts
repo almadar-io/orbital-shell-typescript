@@ -525,6 +525,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       }),
     };
     opts.store.states.readFrom((trait, entity) => k.getState(trait, entity));
+    opts.store.followNewKernel();
     presence?.onChange(() => shared.driver.send({ kind: 'presence', away: presence.away() }));
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly', 'wake');
     shared.driver.feedSink = () => feedSink(shared);
