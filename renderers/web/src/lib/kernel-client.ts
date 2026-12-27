@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { isJsonObject, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
+import { isJsonObject, type ClientEffectByTrait, type JsonObject, type JsonValue, type MountSeed, type EventResponse, type TraitConfig, type TransitionRejection } from '@almadar/core';
 import type { AwaitingTrait, ClientIn, ClientOut, DispatchMode, EmittedEvent, FeedFolded, HopBatch, LazyAnswer,LegAnswer, MountedSeed, PageCircuit, TrailEntry, TraitSurface, Crumb, NavItem } from '@almadar/core/kernel-wire';
 import { decodeClientOut, decodeDispatchMode, decodeFrameDelta, decodeMountSeed, decodePageCircuit, decodeTraitConfigWire, decodeTraitSurface } from '@almadar/core/kernel-wire';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
@@ -90,8 +90,11 @@ export interface KernelClient extends ClientKernel {
   emit(emitted: EmittedEvent, onResponse: (response: EventResponse) => void): Promise<void>;
   /** The viewer's locale for every leg queued from now on; absent, the program's default. */
   viewerLocale(locale: string | undefined): Promise<void>;
-  /** Hear the live stream while held: the kernel opens it, folds each frame, and hands each fold's paint here. Returns the stop. */
-  feed(onFolded: (outcome: FeedOutcome) => void): () => void;
+  /**
+   * Hear the live stream while held: the kernel opens it and folds each frame. `onServer` hears each fold's paint as it
+   * lands, `onFolded` the frame's whole outcome once it ended. Returns the stop.
+   */
+  feed(onFolded: (outcome: FeedOutcome) => void, onServer: (effects: ClientEffectByTrait[]) => void): () => void;
   /** The kernel's mounts for a client opening `routePath`: the traits to mount and the lifecycle event each runs. */
   routeMounts(routePath: string): Promise<MountSeed[]>;
   /** The kernel's circuit for `page` or `route` (neither: the initial page): the page it resolved, its mounts, and the owner of each trait. */
@@ -148,25 +151,30 @@ export interface Opened {
   failure(): string | undefined;
   /** Hand the rest of the navigation to `sink`: what came already at once, then each out as it lands. */
   attach(sink: InputSink): void;
-  /** No page will paint this navigation: frames stop waiting behind it. */
+  /** No page will paint this navigation: what waits behind it goes on. */
   release(): void;
+  /** No page took it and nobody let it go. */
+  waiting(): boolean;
 }
 
 /** Hold a navigation's outs until a page attaches to paint them. */
 interface OpenedRecorder {
   sink: InputSink;
   opened: Opened;
-  /** Held outs wait for a sink: later frame work queues behind them to keep the kernel's order. */
+  /** Its outs wait for a sink: later work queues behind them to keep the kernel's order. */
   pending(): boolean;
   attached(): boolean;
   defer(run: () => void): void;
   /** Runs first when this navigation attaches: older ones no page attached stop holding frames. */
   onAttach: (() => void) | undefined;
+  /** Takes the work that waited behind this navigation when it is let go: an older one may still wait for its page. */
+  handOn: (run: () => void) => void;
 }
 
 function openedRecorder(): OpenedRecorder {
-  const held: InputOut[] = [];
-  const deferred: Array<() => void> = [];
+  // One queue in the order the kernel made them: this navigation's outs, and other inputs' work that came between them.
+  const queue: Array<{ out: InputOut } | { run: () => void }> = [];
+  let flushing = false;
   let live: InputSink | undefined;
   let released = false;
   let shown: PageOut | undefined;
@@ -182,43 +190,57 @@ function openedRecorder(): OpenedRecorder {
       log.debug('opened:page', { input: out.input, path: out.path });
       return;
     }
-    log.debug('opened:out', { kind: out.kind, input: out.input, attached: live !== undefined, held: held.length });
+    log.debug('opened:out', { kind: out.kind, input: out.input, attached: live !== undefined, held: queue.length });
     if (out.kind === 'done') settleExternal(out.external);
     if (!settled && (out.kind === 'mounted' || out.kind === 'done' || out.kind === 'failed')) {
       settled = true;
       if (out.kind === 'failed' && shown === undefined) failure = out.message;
       settle(shown);
     }
-    if (live !== undefined) live(out);
-    else held.push(out);
+    if (live !== undefined && !flushing) live(out);
+    else if (!released) queue.push({ out });
+  };
+  const flush = (hear: InputSink, go: (run: () => void) => void): void => {
+    flushing = true;
+    const own: Error[] = [];
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+      try {
+        if ('run' in next) go(next.run);
+        else hear(next.out);
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        log.error('opened-replay-failed', { error: error.message });
+        if ('out' in next) own.push(error);
+      }
+    }
+    flushing = false;
+    // The page that took this navigation hears that its own drawing failed.
+    if (own[0] !== undefined) throw own[0];
   };
   const release = (): void => {
     if (released || live !== undefined) return;
     released = true;
-    held.length = 0;
-    for (const run of deferred.splice(0)) run();
+    flush(() => undefined, (run) => recorder.handOn(run));
   };
   const recorder: OpenedRecorder = {
     sink,
-    pending: () => !released && live === undefined && held.length > 0,
-    attached: () => live !== undefined || released,
-    defer: (run) => {
-      if (live === undefined && !released) deferred.push(run);
-      else run();
-    },
+    pending: () => queue.length > 0 || flushing,
+    attached: () => !flushing && (live !== undefined || released),
+    defer: (run) => { queue.push({ run }); },
     onAttach: undefined,
+    handOn: (run) => run(),
     opened: {
       page,
       external,
       failure: () => failure,
       attach: (next) => {
-        log.debug('opened:attach', { held: held.length });
+        log.debug('opened:attach', { held: queue.length });
         recorder.onAttach?.();
         live = next;
-        for (const out of held.splice(0)) next(out);
-        for (const run of deferred.splice(0)) run();
+        flush(next, (run) => run());
       },
       release,
+      waiting: () => live === undefined && !released,
     },
   };
   return recorder;
@@ -328,6 +350,8 @@ interface KernelShared {
   framePainters: Set<(outcomes: ClientKernelOutcome[]) => void>;
   recorders: OpenedRecorder[];
   feedListeners: Set<(outcome: FeedOutcome) => void>;
+  /** Each view's painter of what a live frame drew, as it lands. */
+  feedPainters: Set<(effects: ClientEffectByTrait[]) => void>;
   /** Who hears a page the kernel opens on its own, and each trail a label changes. */
   openedListeners: Set<(opened: Opened) => void>;
   trailListeners: Set<(trail: Crumb[]) => void>;
@@ -469,6 +493,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const presence: PushPresence | undefined = typeof document === 'undefined' ? undefined : pagePresence(document);
     const framePainters = new Set<(outcomes: ClientKernelOutcome[]) => void>();
     const feedListeners = new Set<(outcome: FeedOutcome) => void>();
+    const feedPainters = new Set<(effects: ClientEffectByTrait[]) => void>();
     const framesSince = (since: number): FrameDelta => readAnswer(k, k.framesSince(since), decodeFrameDelta);
     const outputs = reportOutputs(getTraitPresence(), (trait, output) => { shared.driver.send({ kind: 'shown', trait, output }); });
     const holding = () => ({ frames: framePainters.size > 0, feed: feedListeners.size > 0 && shared.driver.host.feeds });
@@ -482,6 +507,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       framePainters,
       recorders: [],
       feedListeners,
+      feedPainters,
       openedListeners: new Set(),
       trailListeners: new Set(),
       viewerListeners: new Set(),
@@ -558,16 +584,25 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     recorder.onAttach = () => {
       for (const older of shared.recorders.slice(0, shared.recorders.indexOf(recorder))) older.opened.release();
     };
+    recorder.handOn = (run) => {
+      const older = shared.recorders.slice(0, shared.recorders.indexOf(recorder)).reverse().find((earlier) => earlier.pending());
+      if (older === undefined) run();
+      else older.defer(run);
+    };
     shared.recorders.push(recorder);
   };
 
-  /** The sink of unasked work a view paints as frames: a tick, a GPU completion. */
-  const frameSink = (shared: KernelShared, mode: DispatchMode, openedBy: ClientIn['kind']): InputSink => (out) => {
+  /** `sink`, hearing its outs in the order the kernel made them: behind an opened page's mount until a page took it. */
+  const inKernelOrder = (shared: KernelShared, sink: InputSink): InputSink => (out) => {
     shared.recorders = shared.recorders.filter((recorder) => !recorder.attached());
     const behind = [...shared.recorders].reverse().find((recorder) => recorder.pending());
-    if (out.kind === 'failed' || behind === undefined) paintFrame(shared, mode, openedBy, out);
-    else behind.defer(() => paintFrame(shared, mode, openedBy, out));
+    if (behind === undefined) sink(out);
+    else behind.defer(() => sink(out));
   };
+
+  /** The sink of unasked work a view paints as frames: a tick, a GPU completion. */
+  const frameSink = (shared: KernelShared, mode: DispatchMode, openedBy: ClientIn['kind']): InputSink =>
+    inKernelOrder(shared, (out) => paintFrame(shared, mode, openedBy, out));
 
   const paintFrame = (shared: KernelShared, mode: DispatchMode, openedBy: ClientIn['kind'], out: InputOut): void => {
     const responses = out.kind === 'local' ? out.responses : out.kind === 'folded' ? [out.response] : out.kind === 'done' ? out.responses : [];
@@ -584,7 +619,12 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
 
   const feedSink = (shared: KernelShared): InputSink => {
     const painted: EventResponse[] = [];
-    return (out) => {
+    const paint = (response: EventResponse): void => {
+      shared.paint(response, 'feedFrame');
+      painted.push(response);
+      for (const onServer of shared.feedPainters) onServer(response.clientEffectsByTrait ?? []);
+    };
+    return inKernelOrder(shared, (out) => {
       if (out.kind === 'failed') {
         log.warn('feed-frame-failed', { ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), error: out.message });
         if (out.item === undefined) return;
@@ -594,19 +634,17 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       }
       if (out.kind === 'folded') {
         log.debug('feed:folded', { paints: paintsOf(out.response), states: statesOf(out.response) });
-        shared.paint(out.response, 'feedFrame');
-        painted.push(out.response);
+        paint(out.response);
         return;
       }
       if (out.kind !== 'done') return;
       for (const response of out.responses) log.debug('feed:done', { paints: paintsOf(response), states: statesOf(response) });
-      for (const response of out.responses) shared.paint(response, 'feedFrame');
-      painted.push(...out.responses);
+      for (const response of out.responses) paint(response);
       reportRejections(out.rejections);
       if (painted.length === 0 && out.rejections.length === 0 && out.item === undefined) return;
       const outcome: FeedOutcome = { response: merged(painted), rejections: out.rejections, ...(out.item !== undefined ? { item: out.item } : {}) };
       for (const listener of shared.feedListeners) listener(outcome);
-    };
+    });
   };
 
   let gpuCompletion: ((json: string) => void) | undefined;
@@ -660,14 +698,14 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     finish: (done: Extract<ClientOut, { kind: 'done' }>) => T,
     failure: (failed: Extract<ClientOut, { kind: 'failed' }>) => Error = failedError,
   ): Promise<T> => new Promise<T>((resolve, reject) => {
-    shared.driver.send(message, (out) => {
+    shared.driver.send(message, inKernelOrder(shared, (out) => {
       if (out.kind === 'failed') {
         reject(failure(out));
         return;
       }
       hear(out);
       if (out.kind === 'done') resolve(finish(out));
-    });
+    }));
   });
 
   /** Run `join` on the kernel's shared state: at once when a client over the same kernel already made it, else once it loads. */
@@ -806,7 +844,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         ...(baseRequest.route !== undefined ? { route: baseRequest.route } : {}),
         ...(baseRequest.crumb !== undefined ? { crumb: baseRequest.crumb } : {}),
         ...(baseRequest.payload !== undefined ? { payload: baseRequest.payload } : {}),
-      }, sink));
+      }, inKernelOrder(shared, sink)));
     },
     open: (message) => {
       const recorder = openedRecorder();
@@ -933,19 +971,21 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         joined.reconcile();
       };
     },
-    feed: (onFolded) => {
+    feed: (onFolded, onServer) => {
       let stopped = false;
       let joined: KernelShared | undefined;
       whenShared((shared) => {
         if (stopped) return;
         joined = shared;
         shared.feedListeners.add(onFolded);
+        shared.feedPainters.add(onServer);
         shared.reconcile();
       }, 'feed-start-failed');
       return () => {
         stopped = true;
         if (joined === undefined) return;
         joined.feedListeners.delete(onFolded);
+        joined.feedPainters.delete(onServer);
         joined.reconcile();
       };
     },
