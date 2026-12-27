@@ -26,6 +26,10 @@ export type CanvasPointLightConfig = {
     position: [number, number, number];
     distance?: number;
     decay?: number;
+    /** Things between the light and a surface keep its light away; needs `shadowSize` and a `distance` above 0. Default false. */
+    castShadow?: boolean;
+    /** Side of each of the light's six shadow pictures in texels, 64 to 4096. */
+    shadowSize?: number;
 };
 
 /** Canvas-level 3D light rig, authored as data. Every field is optional; an omitted field takes the standard rig's value. */

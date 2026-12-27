@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-27T02:37:42.695Z",
+  "exportedAt": "2026-12-27T21:01:42.831Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -100873,6 +100873,16 @@
                     "types": [
                       "number"
                     ]
+                  },
+                  "castShadow": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "shadowSize": {
+                    "types": [
+                      "number"
+                    ]
                   }
                 },
                 "required": [
@@ -102655,6 +102665,16 @@
                     ]
                   },
                   "decay": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "castShadow": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "shadowSize": {
                     "types": [
                       "number"
                     ]
@@ -105936,6 +105956,16 @@
                     ]
                   },
                   "decay": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "castShadow": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "shadowSize": {
                     "types": [
                       "number"
                     ]
@@ -114731,6 +114761,16 @@
                     ]
                   },
                   "decay": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "castShadow": {
+                    "types": [
+                      "boolean"
+                    ]
+                  },
+                  "shadowSize": {
                     "types": [
                       "number"
                     ]
