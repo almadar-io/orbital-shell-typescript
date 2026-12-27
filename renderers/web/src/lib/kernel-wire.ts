@@ -29,7 +29,7 @@ export interface KernelInstance {
   dispatchStages(): string | undefined;
   /** Answer post `ask` with a framed answer's head (UTF-8) whose blob markers name the ids `handedJson` lists (EXEC-DIST-16b); answers the input number. */
   answerFramed(ask: number, status: number, bytes: Uint8Array, handedJson?: string): number;
-  /** Install the GPU answerer: every `gpu/` ask is held in the kernel and answered in ask order, and each outcome's route event reaches `completed` as `HeldGpuCompletion` JSON (`null` when it takes no route), which the host posts as `ClientIn.dispatchHeld`. */
+  /** Install the GPU answerer: every `gpu/` ask is held in the kernel, which starts and answers them in ask order (submitted jobs may overlap, EXEC-GPU-1), and each outcome's route event reaches `completed` as `HeldGpuCompletion` JSON (`null` when it takes no route), which the host posts as `ClientIn.dispatchHeld`. */
   installGpu(gpu: KernelGpuHost, completed: (completionJson: string) => void): void;
   /** Load a lazy page's resolved program (UTF-8 JSON) into this kernel, so the page runs in its program's one kernel (EXEC-LOAD-2). */
   registerLazy(resolvedSchemaJson: Uint8Array): void;
