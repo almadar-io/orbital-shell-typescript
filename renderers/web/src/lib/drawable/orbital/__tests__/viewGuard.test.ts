@@ -1,8 +1,8 @@
 /**
  * A wasm view whose call traps keeps its borrow held, so no later call may reach it; a returned error leaves it alive.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { createViewGuard } from '../viewGuard';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { createFrameLoop, createViewGuard } from '../viewGuard';
 
 describe('createViewGuard', () => {
     it('a call that traps kills the view: later calls never run', () => {
@@ -40,5 +40,53 @@ describe('createViewGuard', () => {
         expect(guard.call(() => 'ok', onError)).toBe('ok');
         expect(onError).not.toHaveBeenCalled();
         expect(guard.dead).toBe(false);
+    });
+});
+
+describe('createFrameLoop now', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    function clock(): { pending: Map<number, FrameRequestCallback>; next(at: number): void } {
+        const pending = new Map<number, FrameRequestCallback>();
+        let id = 0;
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback): number => {
+            pending.set(++id, cb);
+            return id;
+        });
+        vi.stubGlobal('cancelAnimationFrame', (at: number): void => void pending.delete(at));
+        return {
+            pending,
+            next: (at) => {
+                const due = [...pending.values()];
+                pending.clear();
+                for (const cb of due) cb(at);
+            },
+        };
+    }
+
+    it('runs the pending frame at once, and that frame does not come again', () => {
+        const frames = clock();
+        const tick = vi.fn<(now: number, written: boolean) => number | undefined>(() => 0);
+        const loop = createFrameLoop(tick);
+        frames.next(1);
+        expect(tick).toHaveBeenCalledTimes(1);
+        loop.now();
+        expect(tick).toHaveBeenCalledTimes(2);
+        expect(frames.pending.size).toBe(1);
+        frames.next(2);
+        expect(tick).toHaveBeenCalledTimes(3);
+    });
+
+    it('does nothing while asleep or stopped', () => {
+        const frames = clock();
+        const tick = vi.fn<(now: number, written: boolean) => number | undefined>(() => undefined);
+        const loop = createFrameLoop(tick);
+        frames.next(1);
+        loop.now();
+        expect(tick).toHaveBeenCalledTimes(1);
+        loop.wake();
+        loop.stop();
+        loop.now();
+        expect(tick).toHaveBeenCalledTimes(1);
     });
 });

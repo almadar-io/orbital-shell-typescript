@@ -530,6 +530,8 @@ function MountedSceneCanvas<P extends PatternType>({ pattern, config, kept, clas
                 }
                 flushRef.current();
                 wait = guard.call(() => view.again(), setError);
+                // a picture the card had no room for is drawn once it has, not at the next animation frame
+                void guard.call(() => view.cardFree(), setError)?.then(() => loopRef.current?.now());
             }
             if (guard.dead) return undefined;
             if (wait !== 0) lastTick = -1;

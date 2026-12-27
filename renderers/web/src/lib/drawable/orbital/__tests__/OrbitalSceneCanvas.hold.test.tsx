@@ -30,6 +30,7 @@ interface FakeView extends KernelSceneCanvas {
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
     frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
     again: ReturnType<typeof vi.fn<() => number | undefined>>;
+    cardFree: ReturnType<typeof vi.fn<() => Promise<unknown> | undefined>>;
     render: ReturnType<typeof vi.fn<() => void>>;
     input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
     inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
@@ -65,6 +66,7 @@ function fakeView(): FakeView {
         setMotion: vi.fn<(enabled: boolean) => void>(),
         frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
         again: vi.fn<() => number | undefined>(() => undefined),
+        cardFree: vi.fn<() => Promise<unknown> | undefined>(() => undefined),
         render: vi.fn<() => void>(),
         input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
         inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),

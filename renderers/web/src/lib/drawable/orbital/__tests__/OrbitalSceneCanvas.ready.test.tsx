@@ -28,6 +28,7 @@ interface FakeView extends KernelSceneCanvas {
     setMotion: ReturnType<typeof vi.fn<(enabled: boolean) => void>>;
     frame: ReturnType<typeof vi.fn<(nowMs: number, epochMs: number) => boolean>>;
     again: ReturnType<typeof vi.fn<() => number | undefined>>;
+    cardFree: ReturnType<typeof vi.fn<() => Promise<unknown> | undefined>>;
     render: ReturnType<typeof vi.fn<() => void>>;
     input: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number) => void>>;
     inputPointer: ReturnType<typeof vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>>;
@@ -63,6 +64,7 @@ function fakeView(): FakeView {
         setMotion: vi.fn<(enabled: boolean) => void>(),
         frame: vi.fn<(nowMs: number, epochMs: number) => boolean>(() => false),
         again: vi.fn<() => number | undefined>(() => undefined),
+        cardFree: vi.fn<() => Promise<unknown> | undefined>(() => undefined),
         render: vi.fn<() => void>(),
         input: vi.fn<(kind: string, x: number, y: number, button: number) => void>(),
         inputPointer: vi.fn<(kind: string, x: number, y: number, button: number, pointerId: number) => void>(),
@@ -199,6 +201,22 @@ describe('the scene canvas ticks only while a frame is due', () => {
         const before = counts();
         await runFrames(5);
         expect(counts().paints).toBe(before.paints + 5);
+    });
+
+    it('a picture the card had no room for is painted once it has, before the next animation frame', async () => {
+        let free = (): void => undefined;
+        const { view, counts } = await idle((made) => {
+            made.frame.mockReturnValue(true);
+            made.again.mockReturnValue(0);
+        });
+        view.cardFree.mockReturnValueOnce(new Promise<void>((resolve) => { free = resolve; }));
+        await runFrames(1);
+        const before = counts();
+        await act(async () => {
+            free();
+            await Promise.resolve();
+        });
+        expect(counts().paints).toBe(before.paints + 1);
     });
 
     it('a paced material asks for no frame until the instant the crate named, then paints', async () => {

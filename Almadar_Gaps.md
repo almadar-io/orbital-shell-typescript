@@ -172,7 +172,12 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-292`
+- **G-ORBITAL-SHELL-TYPESCRIPT-292** [mechanical] — The `draw-sprite` pattern does not declare `play`, which the 3D renderer reads to start, hold and blend a model's clip (`orbital-canvas` `canvas_scene3d/models.rs`), so `orb validate` refuses it written plainly (ORB_RUI_INVALID_PROP). `std-rasm-board-3d` and `video/organisms/ghoul-game.lolo` pass it through `object/merge` into a `[node]` list, where its fields are not checked. Owner: orbital-shell-typescript (`DrawSprite.tsx` props and the pattern registry). Reproduce: add `play: { anchor: 0, loop: true, speed: 0 }` to a `draw-sprite`. Prevention: a check that every key the renderer reads is a declared prop.
+  Pillar: none. Severity: medium. Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-293`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-290** [mechanical] — The web hook names the linked program after its first orbital (`orbitals[0]?.name ?? ''`), a name derived by the shell and empty when there is none. Owner: orbital-shell-typescript (`renderers/web/src/hooks/circuit/useCircuitKernel.ts:204`, beside `options.programName ?? ''`). Seen while reading for another gap; its consumers and any symptom were not analyzed.
   Pillar: 3. Severity: low.

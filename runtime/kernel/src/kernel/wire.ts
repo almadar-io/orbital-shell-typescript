@@ -77,6 +77,8 @@ export interface KernelSceneCanvas {
   frame(nowMs: number, epochMs: number): boolean;
   /** When the page must call `frame` again with nothing written: 0 the next animation frame, more after that many ms, `undefined` not until a write; asked after drawing. */
   again(): number | undefined;
+  /** Resolves when a picture `render` held back may be drawn; `undefined` while none is, or once it was asked for. */
+  cardFree(): Promise<unknown> | undefined;
   render(): void;
   /** Material pipelines built so far: each is a shader compile on the GPU. */
   materialsMade(): number;

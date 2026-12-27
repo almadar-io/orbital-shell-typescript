@@ -6,6 +6,8 @@ export interface FrameLoop {
     asleep(): boolean;
     /** A write is pending: the next animation frame paints it. */
     wake(): void;
+    /** The pending animation frame runs now; nothing happens while none is pending. */
+    now(): void;
     stop(): void;
 }
 
@@ -42,6 +44,11 @@ export function createFrameLoop(tick: (now: number, written: boolean) => number 
     return {
         asleep: () => frame === 0,
         wake,
+        now: () => {
+            if (frame === 0) return;
+            cancelAnimationFrame(frame);
+            run(performance.now());
+        },
         stop: () => {
             stopped = true;
             clearTimeout(timer);
@@ -105,6 +112,7 @@ export function wakingSceneCanvas(view: KernelSceneCanvas, loop: Sleeper): Kerne
         setFrameProbe: (on) => view.setFrameProbe(on),
         frame: (now, epoch) => view.frame(now, epoch),
         again: () => view.again(),
+        cardFree: () => view.cardFree(),
         render: () => view.render(),
         materialsMade: () => view.materialsMade(),
         frameTimings: () => view.frameTimings(),
