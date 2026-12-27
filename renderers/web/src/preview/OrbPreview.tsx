@@ -85,6 +85,14 @@ function PageOpening(): React.ReactElement {
 }
 
 
+type Catalogs = NonNullable<OrbitalSchema['messages']>;
+
+function joinCatalogs(held: Catalogs, added: Catalogs): Catalogs {
+  const joined: Catalogs = { ...held };
+  for (const [locale, texts] of Object.entries(added)) joined[locale] = { ...joined[locale], ...texts };
+  return joined;
+}
+
 /**
  * Mounts the client-role trait state machine for the active page's trait
  * bindings and provides the render-time `EntityBindingContext`.
@@ -339,7 +347,7 @@ function FitToBox({ children, mode = 'box' }: { children: React.ReactNode; mode?
  * When `serverUrl` is provided, wraps with ServerBridgeProvider and
  * forwards events to the server after local processing.
  */
-function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, pageName, pageLocale, routePath, routeParams, opened, onClient, onPages, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame, onTraced }: {
+function SchemaRunner({ schema, messages, isolated, serverUrl, transport, getAccessToken, pageName, pageLocale, routePath, routeParams, opened, onClient, onPages, readLazy, onNavigate, onNavigateBack, onLocalFallback, localFallbackTimeoutMs, themeOverride, frame, onTraced }: {
   schema: OrbitalSchema;
   /** See OrbPreviewProps.frame. */
   frame: 'contained' | 'page';
@@ -360,6 +368,8 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
   onClient?: (client: KernelClient) => void;
   onTraced?: (batch: HopBatch) => void;
   onPages?: (pages: readonly PageSurface[]) => void;
+  /** The program's texts with those of every page file read so far. */
+  messages?: Catalogs;
   readLazy?: (file: string) => Promise<LazyAnswer>;
   onNavigate?: (path: string, params?: Record<string, string>, crumb?: string, replace?: boolean) => void;
   /** navigate-back effect handler: pop the orbital's navigation stack. */
@@ -416,7 +426,7 @@ function SchemaRunner({ schema, isolated, serverUrl, transport, getAccessToken, 
           orbitals={schema.orbitals}
           {...(schema.name !== undefined ? { programName: schema.name } : {})}
           {...(schema._metadata !== undefined ? { metadata: schema._metadata } : {})}
-          {...(schema.messages !== undefined ? { messages: schema.messages } : {})}
+          {...(messages !== undefined ? { messages } : {})}
           stamp={stamp}
           hasBridge={Boolean(serverUrl || transport)}
           onNavigate={onNavigate}
@@ -793,11 +803,20 @@ function OrbPreviewRouted({
   }, [navigate]);
   const handleLink = useCallback((path: string) => handleNavigate(path), [handleNavigate]);
 
+  // A page's file carries its own texts; its rows are painted here, so they are kept beside the program's.
+  const [partTexts, setPartTexts] = useState<{ schema: OrbitalSchema; messages: Catalogs } | null>(null);
+  const holdPartTexts = useCallback((texts: OrbitalSchema['messages']) => {
+    if (texts === undefined || parsedSchema === null) return;
+    setPartTexts((held) => ({ schema: parsedSchema, messages: joinCatalogs(held?.schema === parsedSchema ? held.messages : parsedSchema.messages ?? {}, texts) }));
+  }, [parsedSchema]);
+  const messages = partTexts !== null && partTexts.schema === parsedSchema ? partTexts.messages : parsedSchema?.messages;
+
   // A lazy page's program is read when the kernel asks for it, by the file the kernel names (EXEC-LOAD-2).
   const readLazy = useMemo(() => (lazyLoader === undefined ? undefined : async (file: string): Promise<LazyAnswer> => {
     const loaded = await lazyLoader.load(file, schemaPath);
+    if (loaded.success) holdPartTexts(loaded.data.schema.messages);
     return loaded.success ? { kind: 'read', text: JSON.stringify(loaded.data.schema), ...(loaded.data.islands === undefined ? {} : { islands: loaded.data.islands }) } : { kind: 'unreadable', message: loaded.error };
-  }), [lazyLoader, schemaPath]);
+  }), [lazyLoader, schemaPath, holdPartTexts]);
 
   const currentPage = shown?.page.page;
   const routeParams = shown?.page.params;
@@ -863,6 +882,7 @@ function OrbPreviewRouted({
       onClient={onClient}
       {...(onTraced !== undefined ? { onTraced } : {})}
       onPages={holdPages}
+      {...(messages !== undefined ? { messages } : {})}
       {...(readLazy !== undefined ? { readLazy } : {})}
       onNavigate={handleNavigate}
       onNavigateBack={handleNavigateBack}
