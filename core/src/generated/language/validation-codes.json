@@ -2520,11 +2520,6 @@
     "description": "A trait emits an event that no trait listens for"
   },
   {
-    "code": "SESSION_ENDED",
-    "category": "session",
-    "description": "A request from a client with no pin that is not mounting: the client is pinned and must send its mounts again"
-  },
-  {
     "code": "SEXPR_INVALID_BINDING",
     "category": "sexpr",
     "description": "An s-expression contains an invalid binding"
