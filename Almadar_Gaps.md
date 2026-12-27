@@ -172,7 +172,7 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-291`
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-292`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-290** [mechanical] — The web hook names the linked program after its first orbital (`orbitals[0]?.name ?? ''`), a name derived by the shell and empty when there is none. Owner: orbital-shell-typescript (`renderers/web/src/hooks/circuit/useCircuitKernel.ts:204`, beside `options.programName ?? ''`). Seen while reading for another gap; its consumers and any symptom were not analyzed.
   Pillar: 3. Severity: low.
@@ -469,4 +469,9 @@ Next code: `G-ORBITAL-SHELL-TYPESCRIPT-291`
   Pillar: none. Severity: low.
   Root cause: one-off.
   Evidence: observed.
+  Validate-preventable: no.
+- **G-ORBITAL-SHELL-TYPESCRIPT-291** [mechanical] — The shipped web client never asks its server for the topology: `bootedServerTransport` (`runtime/kernel/src/client/EventTransport.ts`, core commit 4e9b83ea) answers `register` itself with `stateful`, and its comment says the booted server serves no `/register`. EXEC-DIST-11 says the host declares it and a client never assumes it, and `std-http-dispatch` does answer `POST /api/orbitals/register` with its `topology` knob (golden `routes-register`). Symptom (latent): a server composed with `topology: "stateless"` is treated as holding the state, so its requests carry none. Checked 2026-12-27: a served app (std-orb-serve) answers POST /api/orbitals/register with 200 {topology: stateful}. Owner: orbital-shell-typescript (template `App.tsx`, `EventTransport.ts`). Prevention rung: (3) a web-shell test against a served program that declares `stateless`.
+  Pillar: 3. Severity: medium.
+  Root cause: one-off.
+  Evidence: latent.
   Validate-preventable: no.
