@@ -99,6 +99,14 @@ export function registeredInProcess(carriesCircuitState: boolean): LegAnswer {
   return { kind: 'answered', status: 200, body: JSON.stringify({ success: true, topology: carriesCircuitState ? 'stateless' : 'stateful' }) };
 }
 
+/**
+ * `http` to a server that booted with this program: it serves no `/register` (a route that replaced the app's program
+ * would be a hole), and it holds each session's circuit state, so no request carries the page's own copy (EXEC-DIST-11).
+ */
+export function bootedServerTransport(http: EventTransport): EventTransport {
+  return { ...http, register: async () => ({ success: true, answer: registeredInProcess(false) }), unregister: async () => undefined };
+}
+
 // ============================================================================
 // HTTP transport
 // ============================================================================
