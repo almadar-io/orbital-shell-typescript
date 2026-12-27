@@ -29,6 +29,7 @@ import {
   type UserContext,
   toPayloadValue,
 } from '@almadar/core';
+import { createLogger } from '@almadar/logger';
 import { untilAborted, type InFlightCalls } from '../effects/in-flight-calls.js';
 import type { ServiceCallContext } from '../service/service-provider.js';
 import { isProgramEffect, type ProgramEffectName, type ProgramEffectOutcome } from './program-effects.js';
@@ -40,6 +41,8 @@ import type { EventRequest, FailureKind, OsError } from '@almadar/core/kernel-wi
 import type { CallSiteWire, IoAnswerWire, IoRequestWire, KernelGpuHost, KernelGpuServerClass, KernelModule, Settled, SubstrateFailureWire } from './wire.js';
 import type { OsCompletionPort, OsHostPort, OsTlsPort } from './os-port.js';
 import { TabHostFailure, type BrowserTabPort, type ExternalInputRequest } from '@almadar/core';
+
+const log = createLogger('almadar:runtime:kernel-host');
 
 /** The service caller the kernel carried on its ask, as the viewer a service host reads rows for. */
 function callerViewer(caller: { principal: string; role?: string } | undefined): UserContext | undefined {
@@ -285,6 +288,8 @@ export interface KernelHostPorts {
   hostActions?: KernelHostActions;
   pageFacts?: (fields: readonly PageFactField[]) => BrowserPageFacts;
   persistence: PersistenceAdapter;
+  /** Set by `KernelEngine` from its own module. */
+  credentials?: KernelCredentialSegments;
   callService: KernelCallService;
   /** The program host, read per call: a host wires it lazily. */
   programEffect: () => ((op: ProgramEffectName, args: readonly JsonValue[], context?: Pick<ServiceCallContext, 'principal' | 'role'>) => Promise<ProgramEffectOutcome>) | undefined;
@@ -406,7 +411,7 @@ async function callService(
   };
   const call = async (signal?: AbortSignal, outsideRequest?: true): Promise<JsonValue> => {
     const lent = site !== undefined ? ports.servicePorts({ orbital, trait: site.trait }, callerViewer(caller), message) : undefined;
-    const flight = scope.flight;
+    const flight = outsideRequest ? undefined : scope.flight;
     const asker = scope.originClientId;
     const host = lent !== undefined && (flight !== undefined || asker !== undefined)
       ? {
@@ -1067,7 +1072,11 @@ async function tab(ports: KernelHostPorts, request: Extract<IoRequestWire, { kin
     const target = ask.deliver;
     const lent = ports.servicePorts({ orbital: target.orbital, trait: target.trait }, undefined, () => {});
     const clientId = scope.originClientId;
-    void lent.dispatchInput(target.orbital, { targetTrait: target.trait, event: target.event, payload, ...(clientId !== undefined ? { clientId } : {}) });
+    const where = { orbital: target.orbital, trait: target.trait, event: target.event };
+    void lent.dispatchInput(target.orbital, { targetTrait: target.trait, event: target.event, payload, ...(clientId !== undefined ? { clientId } : {}) }).then(
+      (response) => { if (!response.success) log.error('tab:watch-refused', { ...where, error: response.error ?? '' }); },
+      (error) => log.error('tab:watch-failed', { ...where, error: failureMessage(error) }),
+    );
   };
   const perform = async (signal?: AbortSignal): Promise<IoAnswerWire> => {
     try {
@@ -1120,55 +1129,43 @@ export function completeTls(ports: KernelHostPorts, os: OsHostPort, key: string,
  * completion-deferring op under a declared route is started and answered `serviceDeferred` when the host can run its
  * outcome as a dispatch of its own (EXEC-QUEUE-10); its completion event is the kernel's.
  */
-const CANONICAL_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+/** The kernel's reading of an `os/send`'s credential segments (`resolve_credential_segments`), not copied. */
+export interface KernelCredentialSegments {
+  reads(op: string, args: JsonValue[], principal: string | undefined): Settled<{ name: string; owner?: string }[], OsError>;
+  resolve(op: string, args: JsonValue[], principal: string | undefined, held: { name: string; owner?: string; value?: string }[]): Settled<JsonValue[], OsError>;
+}
 
-const SEGMENT_ENCODERS: Readonly<Record<string, (value: string) => string>> = {
-  base64: (value) => base64Standard(new TextEncoder().encode(value)),
-  uri: (value) => encodeURIComponent(value),
-  form: (value) => encodeURIComponent(value).replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, '+'),
-};
+export function kernelCredentialSegments(kernel: Pick<KernelModule, 'credentialReads' | 'resolveCredentialSegments'>): KernelCredentialSegments {
+  return {
+    reads: (op, args, principal) => JSON.parse(kernel.credentialReads(op, JSON.stringify(args), principal)),
+    resolve: (op, args, principal, held) => JSON.parse(kernel.resolveCredentialSegments(op, JSON.stringify(args), principal, JSON.stringify(held))),
+  };
+}
 
 /**
- * An `os/send` whose data operand is a list of `{ bytes, credential, encode?, scope? }` segments becomes one bytes operand here, at
- * the boundary: each segment is its standard base64 `bytes` followed by the value of the credential it names (passed through
- * its `encode`; an empty name is bytes alone). A segment's `scope` is `app` (default) or `user`: a user segment reads the
- * credential of `principal`, the viewer the kernel carried on the ask, and is denied with none. The credential's value is read from the host's secret store and exists only in
- * this call, never in program data, the journal or the answer. Mirrors `resolve_credential_segments` in orbital-core.
+ * An `os/send` whose data operand is a list of credential segments becomes one bytes operand here, at the boundary. The
+ * kernel says which credentials are read and builds the operand; this host only reads its secret store. The values exist
+ * only in this call, never in program data, the journal or the answer.
  */
 async function withCredentialSegments(ports: KernelHostPorts, op: string, args: JsonValue[], principal: string | undefined): Promise<{ args: JsonValue[] } | { error: OsError }> {
-  const segments = args[1];
-  if (op !== 'os/send' || !Array.isArray(segments)) return { args };
-  const parts: Uint8Array[] = [];
-  for (const [at, segment] of segments.entries()) {
-    const invalid = (what: string): { error: OsError } => ({ error: { kind: 'invalid', message: `${op}: segment ${at + 1} ${what}` } });
-    if (!isJsonObject(segment)) return invalid('is not a { bytes, credential } object');
-    const text = segment['bytes'];
-    const name = segment['credential'];
-    if (typeof text !== 'string' || typeof name !== 'string') return invalid('needs a bytes text and a credential name');
-    if (!CANONICAL_BASE64.test(text)) return invalid('bytes are not standard base64');
-    parts.push(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)));
-    const requested = segment['encode'];
-    const encoder = requested === undefined ? undefined : typeof requested === 'string' && Object.hasOwn(SEGMENT_ENCODERS, requested) ? SEGMENT_ENCODERS[requested] : null;
-    if (encoder === null) return invalid(`encode must be one of ${Object.keys(SEGMENT_ENCODERS).join(', ')}`);
-    const requestedScope = segment['scope'];
-    if (requestedScope !== undefined && requestedScope !== 'app' && requestedScope !== 'user') return invalid('scope must be one of app, user');
-    if (name === '') continue;
-    if (requestedScope === 'user' && principal === undefined) return { error: { kind: 'denied', message: `${op}: segment ${at + 1} needs a signed-in viewer` } };
+  if (op !== 'os/send' || !Array.isArray(args[1])) return { args };
+  const kernel = ports.credentials;
+  if (kernel === undefined) return { error: { kind: 'denied', message: `${op}: no credential source is configured` } };
+  const reads = kernel.reads(op, args, principal);
+  if ('error' in reads) return { error: reads.error };
+  const held: { name: string; owner?: string; value?: string }[] = [];
+  for (const read of reads.ok) {
     const store = ports.secretPorts?.secrets;
     if (store === undefined) return { error: { kind: 'denied', message: `${op}: no credential source is configured` } };
-    let held: string | undefined | null;
     try {
-      held = await store.get(name, requestedScope === 'user' ? principal : undefined);
+      const value = await store.get(read.name, read.owner);
+      held.push({ ...read, ...(value !== undefined && value !== null ? { value } : {}) });
     } catch (error) {
-      return { error: { kind: 'io', message: `${op}: credential ${name}: ${error instanceof Error ? error.message : String(error)}` } };
+      return { error: { kind: 'io', message: `${op}: credential ${read.name}: ${error instanceof Error ? error.message : String(error)}` } };
     }
-    if (held === undefined || held === null) return { error: { kind: 'denied', message: `${op}: credential ${name} is not held` } };
-    parts.push(new TextEncoder().encode(encoder === undefined ? held : encoder(held)));
   }
-  const bytes = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
-  let offset = 0;
-  for (const part of parts) { bytes.set(part, offset); offset += part.length; }
-  return { args: [args[0] ?? null, base64Standard(bytes), ...args.slice(2)] };
+  const resolved = kernel.resolve(op, args, principal, held);
+  return 'error' in resolved ? { error: resolved.error } : { args: resolved.ok };
 }
 
 async function osAnswer(ports: KernelHostPorts, request: Extract<IoRequestWire, { kind: 'os' }>): Promise<IoAnswerWire> {

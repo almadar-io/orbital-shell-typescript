@@ -1,14 +1,14 @@
 /**
  * Opens the browser store for a program's `[persistent: x, browser]`
- * entities, one database per app and viewer locale. `none` when the program declares none; the database holds the rows, the kernel reads, queries and decides every write; a failure to open is a state
+ * entities, one database per app and viewer locale. `none` when the kernel names no store; the database holds the rows, the kernel reads, queries and decides every write; a failure to open is a state
  * the host shows, never a silent fallback to another store.
  */
-import { useEffect, useMemo, useState } from 'react';
-import type { OrbitalEntity, OrbitalSchema } from '@almadar/core';
-import { orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
+import { useEffect, useState } from 'react';
+import type { OrbitalSchema } from '@almadar/core';
+import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { browserStoreName, openBrowserStore } from '../../runtime';
-import { seedBrowserStore } from '../../runtime/evaluation/persisted-memory';
-import { KernelLoaderMissingError, useKernelEngine } from '../../providers/KernelEngineContext';
+import { seedBrowserStore, storedEntities } from '../../runtime/evaluation/persisted-memory';
+import { KernelLoaderMissingError, useKernelEngine, type KernelEngineValue } from '../../providers/KernelEngineContext';
 import type { BrowserStore } from '../../runtime/evaluation/browser-store-transport';
 import type { PersistenceAdapter } from '@almadar/core';
 
@@ -20,36 +20,48 @@ export type BrowserStoreState =
   /** `needed`: the program runs entities of the store from its start; otherwise only a page that brings them needs it. */
   | { status: 'failed'; error: Error; needed: boolean };
 
-function browserEntities(schema: OrbitalSchema): OrbitalEntity[] {
-  return schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser);
+/** `none` from the first paint when the installed kernel names no store; otherwise the store has still to open. */
+function startState(engine: KernelEngineValue | null, schema: OrbitalSchema): BrowserStoreState {
+  // With no loader there is no kernel to open a store with: the circuit's own ask names what is missing.
+  if (engine === null) return { status: 'none' };
+  const kernel = engine.installedModule?.();
+  if (kernel === undefined) return { status: 'opening' };
+  try {
+    return Object.keys(KernelEngine.browserStores(kernel, schema)).length === 0 ? { status: 'none' } : { status: 'opening' };
+  } catch {
+    // The open below asks again and reports the failure.
+    return { status: 'opening' };
+  }
 }
 
 export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?: string): BrowserStoreState {
-  const entities = useMemo(() => browserEntities(schema), [schema]);
-  const declares = entities.length > 0 || (schema.lazyPages ?? []).some((page) => page.browserStores !== undefined);
   const engine = useKernelEngine();
-  const [state, setState] = useState<BrowserStoreState>(() => (declares ? { status: 'opening' } : { status: 'none' }));
+  const [state, setState] = useState<BrowserStoreState>(() => startState(engine, schema));
 
   useEffect(() => {
-    if (!declares) {
-      setState({ status: 'none' });
-      return;
-    }
     let cancelled = false;
     let opened: BrowserStore | undefined;
-    setState({ status: 'opening' });
+    const start = startState(engine, schema);
+    setState(start);
+    if (start.status === 'none') return;
     const open = async (): Promise<void> => {
+      // With no kernel to say otherwise, a failure is one the program cannot run past.
+      let needed = true;
       try {
         if (engine === null) throw new KernelLoaderMissingError();
         const kernel = await engine.loadModule();
+        needed = Object.keys(KernelEngine.browserStores(kernel, { ...schema, lazyPages: [] })).length > 0;
         const database = await openBrowserStore(browserStoreName(appName, locale), schema, kernel);
-        if (database === null) return;
+        if (database === null) {
+          if (!cancelled) setState({ status: 'none' });
+          return;
+        }
         opened = database;
-        await seedBrowserStore(kernel, database, entities, database.stores, locale);
-        const seed = (program: OrbitalSchema): Promise<void> => seedBrowserStore(kernel, database, browserEntities(program), database.stores, locale);
+        const seed = (program: OrbitalSchema): Promise<void> => seedBrowserStore(kernel, database, storedEntities(program.orbitals, database.stores), database.stores, locale);
+        await seed(schema);
         if (!cancelled) setState({ status: 'ready', store: database, entityTypes: new Set(Object.keys(database.stores)), seed });
       } catch (err: unknown) {
-        if (!cancelled) setState({ status: 'failed', error: err instanceof Error ? err : new Error(String(err)), needed: entities.length > 0 });
+        if (!cancelled) setState({ status: 'failed', error: err instanceof Error ? err : new Error(String(err)), needed });
       }
     };
     void open();
@@ -57,7 +69,7 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
       cancelled = true;
       opened?.close();
     };
-  }, [appName, locale, entities, declares, schema, engine]);
+  }, [appName, locale, schema, engine]);
 
   return state;
 }

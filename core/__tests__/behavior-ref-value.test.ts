@@ -39,6 +39,7 @@ describe('behavior values (a whole behavior as data)', () => {
   describe('a catalog entry carries its behavior as a value', () => {
     const entry = {
       behavior: 'almadar-behaviors/std-crm',
+      importPath: 'almadar-behaviors/std-crm',
       package: '@almadar-io/behaviors',
       topic: 'app',
       level: 'organism',

@@ -5,6 +5,9 @@ import { InFlightCalls } from '../src/effects/in-flight-calls.js';
 import { answerRequest, type KernelHostPorts } from '../src/kernel/host.js';
 import { decodeRequest } from '../src/kernel/decode.js';
 
+const logged = vi.hoisted(() => vi.fn());
+vi.mock('@almadar/logger', () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: logged }) }));
+
 const untouched = (): never => { throw new Error('the host store was not expected to be asked'); };
 const persistence: PersistenceAdapter = { getById: untouched, list: untouched, create: untouched, update: untouched, delete: untouched };
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -72,5 +75,43 @@ describe('a dispatch a trait asks for names the asking tab and dispatch', () => 
     const watch = decodeRequest({ kind: 'tab', ask: { kind: 'watch', watchId: 'w', match: '*://*/*', selector: 'a', fields: [], deliver: { orbital: 'Main', trait: 'Panel', event: 'SEEN' } } });
     await answerRequest(ports, watch, scope);
     expect(inputs).toMatchObject([{ targetTrait: 'Panel', event: 'SEEN', clientId: 'tab-1' }]);
+  });
+
+  it('a keyed call-service handler, started past its dispatch, names the tab but no waiting dispatch', async () => {
+    const { ports, inputs } = host();
+    ports.callService = async (_service, _method, _params, context) => {
+      await context?.host?.dispatchInput('Main', { targetTrait: 'Worker', event: 'GO' });
+      return null;
+    };
+    const call = decodeRequest({ kind: 'callService', service: 'svc', method: 'work', args: {}, key: 'job', site: { orbital: 'Main', trait: 'Asker', followOn: false, emit: { success: 'OK', failure: 'BAD' } } });
+    await answerRequest(ports, call, scope);
+    await flush();
+    expect(inputs).toMatchObject([{ clientId: 'tab-1' }]);
+    expect(inputs[0]).not.toHaveProperty('askedUnder');
+  });
+
+  it('control: an unkeyed call-service handler, awaited in place, names the waiting dispatch', async () => {
+    const { ports, inputs } = host();
+    ports.callService = async (_service, _method, _params, context) => {
+      await context?.host?.dispatchInput('Main', { targetTrait: 'Worker', event: 'GO' });
+      return null;
+    };
+    const call = decodeRequest({ kind: 'callService', service: 'svc', method: 'work', args: {}, site: { orbital: 'Main', trait: 'Asker', followOn: false, emit: { success: 'OK', failure: 'BAD' } } });
+    await answerRequest(ports, call, scope);
+    expect(inputs).toMatchObject([{ askedUnder: 7, clientId: 'tab-1' }]);
+  });
+
+  it('a watched element the program refuses is logged, not dropped in silence', async () => {
+    logged.mockClear();
+    const port: BrowserTabPort = { perform: async (_ask, context) => { context.deliver({ n: 1 }); return null; } };
+    const { ports } = host(port);
+    ports.servicePorts = (caller): ServiceHostPorts => ({
+      caller, inputs: () => [], readableEntities: () => [], read: async () => [], message: () => undefined,
+      dispatchInput: async () => ({ ...done, success: false, error: 'refused' }),
+    });
+    const watch = decodeRequest({ kind: 'tab', ask: { kind: 'watch', watchId: 'w', match: '*://*/*', selector: 'a', fields: [], deliver: { orbital: 'Main', trait: 'Panel', event: 'SEEN' } } });
+    await answerRequest(ports, watch, scope);
+    await flush();
+    expect(logged).toHaveBeenCalledWith('tab:watch-refused', { orbital: 'Main', trait: 'Panel', event: 'SEEN', error: 'refused' });
   });
 });

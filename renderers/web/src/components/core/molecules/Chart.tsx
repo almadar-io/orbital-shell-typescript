@@ -250,10 +250,11 @@ export const formatTimeLabel = (
 const ReferenceMark: React.FC<{
     reference: ChartReferenceLine;
     maxValue: number;
+    minValue?: number;
     horizontal: boolean;
     showLabel: boolean;
-}> = ({ reference, maxValue, horizontal, showLabel }) => {
-    const pct = Math.min(100, Math.max(0, (reference.value / maxValue) * 100));
+}> = ({ reference, maxValue, minValue = 0, horizontal, showLabel }) => {
+    const pct = Math.min(100, Math.max(0, ((reference.value - minValue) / (maxValue - minValue)) * 100));
     const text = `${reference.label}: ${reference.value}`;
     return (
         <Box
@@ -336,6 +337,13 @@ const BarChart: React.FC<{
         return m;
     }, [series, stack, columnTotals, referenceLine]);
     const reference = stack === "normalize" ? undefined : referenceLine;
+    // Side-by-side vertical bars hang below a zero line; stacked and horizontal bars start at zero.
+    const minValue = useMemo(
+        () => (stack === "none" && !horizontal ? Math.min(0, ...series.flatMap((s) => s.data.map((p) => p.value))) : 0),
+        [series, stack, horizontal],
+    );
+    const span = maxValue - minValue;
+    const zeroAt = (-minValue / span) * 100;
 
     // A category that joins or leaves slides the others along with a glide.
     const moves = useItemMoves(true);
@@ -450,20 +458,29 @@ const BarChart: React.FC<{
                             data-item-move={moves.row}
                         >
                             <HStack gap={histogram ? "none" : "xs"} align="end" justify={histogram ? undefined : "center"} className="w-full flex-1 min-h-0 relative">
-                                {reference && <ReferenceMark reference={reference} maxValue={maxValue} horizontal={false} showLabel={catIdx === categories.length - 1} />}
+                                {reference && <ReferenceMark reference={reference} maxValue={maxValue} minValue={minValue} horizontal={false} showLabel={catIdx === categories.length - 1} />}
+                                {minValue < 0 && (
+                                    <Box
+                                        data-chart-zero-line=""
+                                        className="absolute left-0 right-0 pointer-events-none"
+                                        style={{ bottom: `${zeroAt}%`, borderTop: "1px solid var(--color-border)" }}
+                                    />
+                                )}
                                 {series.map((s, sIdx) => {
                                     const value = valueAt(s, label);
-                                    const barHeight = (value / maxValue) * 100;
+                                    const barHeight = (Math.abs(value) / span) * 100;
                                     const color = barColor(s, sIdx, label);
                                     return (
                                         <Box
                                             key={s.name}
                                             className={cn(
-                                                "rounded-t-sm transition-all duration-slow ease-standard min-h-[4px] cursor-pointer hover:opacity-80",
+                                                "transition-all duration-slow ease-standard min-h-[4px] cursor-pointer hover:opacity-80",
+                                                value < 0 ? "rounded-b-sm" : "rounded-t-sm",
                                                 histogram ? "flex-1 mx-0" : "flex-1",
                                             )}
                                             style={{
                                                 height: `${barHeight}%`,
+                                                ...(minValue < 0 && { position: "relative", bottom: `${((Math.min(value, 0) - minValue) / span) * 100}%` }),
                                                 // Cap width so a lone category doesn't paint the whole plot as one solid block; narrow columns are unaffected (flex-1 binds first).
                                                 ...(!histogram && { maxWidth: 72 }),
                                                 backgroundColor: color,

@@ -4,9 +4,10 @@ import { isJsonObject, type JsonValue } from '@almadar/core';
 import { SESSION_ENDED } from '@almadar/core/kernel-wire';
 import { SessionEndedError, TransportStatusError, createHttpTransport, registeredInProcess, type EventTransport, type RefusalReader } from '../src/client/EventTransport.js';
 
-const refusalOf: RefusalReader = (_status, body) => {
+const refusalOf: RefusalReader = (status, body) => {
   try {
     const parsed: JsonValue = JSON.parse(body);
+    if (status === 403 && isJsonObject(parsed) && 'success' in parsed) return { answered: true };
     if (!isJsonObject(parsed) || parsed['code'] !== SESSION_ENDED.code) return {};
     const ended = parsed['error'];
     return typeof ended === 'string' ? { ended } : {};

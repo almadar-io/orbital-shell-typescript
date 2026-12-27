@@ -12,6 +12,8 @@ import type { KernelCanvas3DFactory, KernelGpuHost, KernelSceneCanvasFactory } f
 export interface KernelEngineValue {
   /** Resolves the initialised `@almadar/kernel` module, its language installed (`@almadar/shell-browser/kernel-loader`); shared by every circuit under the provider. */
   loadModule: () => Promise<KernelModule>;
+  /** The module `loadModule` has already resolved, for an answer needed before the first paint. */
+  installedModule?: () => KernelModule | undefined;
   /** The clock every circuit kernel's port runs on (its ticks and live-stream deadlines); absent, the page's. */
   clock?: KernelClock;
   /** The host's `os` port (`createFetchOsHost(fetch)`) every local-store kernel under the provider is opened with; absent, a program's `os` asks are denied. */
@@ -63,6 +65,7 @@ export function kernelEngine(loadModule: () => Promise<KernelModule>, host: Kern
   };
   return {
     loadModule: ready,
+    installedModule: () => loaded,
     ...(clock !== undefined ? { clock } : {}),
     ...(os !== undefined ? { os } : {}),
     ...(gpu !== undefined ? { gpu: () => (gpuHost ??= gpu(loadedModule())) } : {}),

@@ -2,7 +2,8 @@
  * Routes each leg where the kernel says it runs (EXEC-DIST-6): a `browser` leg runs in-process against the browser
  * store, a `server` leg goes to the server. The kernel sets `residence` on every leg and mount request it builds and
  * refuses a dispatch that needs both; this transport derives nothing from a trait's effects. A leg with no
- * `residence` (a stateful leg) carries no row work and goes to the server when there is one, else runs in-process.
+ * `residence` (a stateful leg, or a leg with no row work in a page with no server) goes to the server when there is
+ * one, else runs in-process.
  */
 import type { EventRequest } from '@almadar/core';
 import type { EventTransport } from '../../client/EventTransport.js';

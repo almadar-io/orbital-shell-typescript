@@ -1,6 +1,11 @@
+// @vitest-environment jsdom
 import { IDBFactory } from 'fake-indexeddb';
+import { createElement, type ReactNode } from 'react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { OrbitalDefinition, OrbitalEntity, OrbitalSchema } from '@almadar/core';
+import { useBrowserStore } from '../../src/hooks/circuit/useBrowserStore';
+import { KernelEngineContext, kernelEngine } from '../../src/providers/KernelEngineContext';
 import { openBrowserStore as openStore } from '../../src/runtime/evaluation/browser-store-transport';
 import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { CHANGE_LOG } from '@almadar/shell-browser/storage';
@@ -72,5 +77,50 @@ describe.skipIf(!KERNEL_AVAILABLE)("the object stores are the kernel's own list"
       req.onerror = () => reject(req.error);
     });
     expect(names.sort()).toEqual([...Object.values(stores), CHANGE_LOG].sort());
+  });
+});
+
+/** The real kernel, answering `browserStores` with a store the program's declarations do not show. */
+async function kernelNamingAStore() {
+  const real = await loadTestKernel();
+  class Server extends real.Server {
+    override contractQuery(query: string): string {
+      return query.includes('browserStores') ? '{"Ghost":"ghost"}' : super.contractQuery(query);
+    }
+  }
+  return { ...real, Server };
+}
+
+const unflagged = [orbital('Plain', { name: 'Plain', persistence: 'runtime', fields: [{ name: 'id', type: 'string', required: true }] })];
+
+describe.skipIf(!KERNEL_AVAILABLE)('the kernel alone says which entities are browser-stored', () => {
+  it('a store the kernel names is answered for a program that declares none', async () => {
+    const stores = KernelEngine.browserStores(await kernelNamingAStore(), { name: 'site', ...TEST_STAMP, orbitals: unflagged });
+    expect(stores).toEqual({ Ghost: 'ghost' });
+  });
+
+  it('the hook opens what the kernel names', async () => {
+    globalThis.indexedDB = factory;
+    const kernel = await kernelNamingAStore();
+    const engine = kernelEngine(async () => kernel, {});
+    const schema: OrbitalSchema = { name: 'site', ...TEST_STAMP, orbitals: unflagged };
+    const { result, unmount } = renderHook(() => useBrowserStore('site', schema), {
+      wrapper: ({ children }: { children: ReactNode }) => createElement(KernelEngineContext.Provider, { value: engine }, children),
+    });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    unmount();
+  });
+
+  it('a program with no store never shows the opening state once the kernel is installed', async () => {
+    const real = await loadTestKernel();
+    const engine = kernelEngine(async () => real, {});
+    await engine.loadModule();
+    const schema: OrbitalSchema = { name: 'site', ...TEST_STAMP, orbitals: unflagged };
+    const seen: string[] = [];
+    const { unmount } = renderHook(() => seen.push(useBrowserStore('site', schema).status), {
+      wrapper: ({ children }: { children: ReactNode }) => createElement(KernelEngineContext.Provider, { value: engine }, children),
+    });
+    expect(seen).not.toContain('opening');
+    unmount();
   });
 });

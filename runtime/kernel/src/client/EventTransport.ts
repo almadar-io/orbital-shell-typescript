@@ -331,8 +331,7 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
       const text = await res.text();
       const refusal = options.refusalOf(res.status, text);
       if (refusal.ended !== undefined) throw new SessionEndedError(refusal.ended);
-      // std-http-dispatch.lolo:203 answers 403 with the EventResponse as its body (an input the host refuses); every other non-2xx is an `{ error, code }` body.
-      if (!res.ok && res.status !== 403) throw new TransportStatusError(res.status, text);
+      if (!res.ok && refusal.answered !== true) throw new TransportStatusError(res.status, text);
       let body: EventResponse;
       try {
         body = JSON.parse(text);

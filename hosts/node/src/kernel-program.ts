@@ -109,7 +109,6 @@ export class KernelProgram {
 
   private constructor(
     private readonly engine: KernelEngine,
-    private readonly schema: OrbitalSchema,
     private readonly secretPorts: SecretPorts,
     private readonly persistence: NativeMemoryPersistenceAdapter,
     private readonly os: OsHostPort | undefined,
@@ -121,11 +120,10 @@ export class KernelProgram {
 
   /** Opens on program document text as written; the kernel reads the text itself. */
   static async openDocument(programText: string, options: KernelProgramOptions): Promise<KernelProgram> {
-    return KernelProgram.start({ text: programText, schema: readDefsJson<OrbitalSchema>(programText) }, options);
+    return KernelProgram.start({ text: programText }, options);
   }
 
-  private static async start(program: { schema: OrbitalSchema; text?: string }, options: KernelProgramOptions): Promise<KernelProgram> {
-    const { schema, text } = program;
+  private static async start(program: { schema: OrbitalSchema } | { text: string }, options: KernelProgramOptions): Promise<KernelProgram> {
     const languageFrom = { languageFrom: options.languageFrom };
     const native = options.engine === 'native';
     const addon: LoadedKernel | undefined = native ? await loadNativeKernelModule(options.nativeAddon ?? resolveNativeAddon(options.languageFrom), languageFrom) : undefined;
@@ -164,8 +162,8 @@ export class KernelProgram {
     };
     const os = nativeOsHost(kernel, () => requireEngine().serverHandle());
     if (os !== undefined) ports.os = os;
-    engine = text === undefined ? KernelEngine.open(kernel, schema, ports, options.halves) : KernelEngine.openDocument(kernel, text, ports, options.halves);
-    opened = new KernelProgram(engine, schema, secretPorts, persistence, os);
+    engine = 'schema' in program ? KernelEngine.open(kernel, program.schema, ports, options.halves) : KernelEngine.openDocument(kernel, program.text, ports, options.halves);
+    opened = new KernelProgram(engine, secretPorts, persistence, os);
     return opened;
   }
 

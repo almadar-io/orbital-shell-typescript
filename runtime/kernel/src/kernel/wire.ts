@@ -192,6 +192,8 @@ export interface KernelServerHandle {
   endKeyedAsk(siteJson: string, key: string): void;
   /** The kernel's mounts for a client opening `routePath`: `MountSeed[]` as JSON. */
   routeMounts(routePath: string): string;
+  /** The mount requests a client opening `routePath` sends, `[{ orbital, request }]` as JSON. */
+  routeRequests(routePath: string): string;
   /** Whether a browser runs `traitName`: no browser runs a store driver's trait (EXEC-STORE-4) or a boot-only one (EXEC-DIST-9). */
   browserRuns(traitName: string): boolean;
   /** The payload a deferred completion's push carries to the browser (EXEC-QUEUE-10): JSON. */
@@ -296,6 +298,10 @@ export interface KernelModule extends KernelEvaluatorExports {
   osDeferringOps(): string;
   /** The `os/` operations whose keyed call is a stream (`OsOp::is_stream`), as a JSON array of names. */
   osStreamOps(): string;
+  /** The credentials an `os/send`'s segments name: `{ ok: [{ name, owner? }] }` or `{ error }` as JSON. */
+  credentialReads(op: string, argsJson: string, principal?: string): string;
+  /** The args with the segments filled from `heldJson` (`[{ name, owner?, value? }]`): `{ ok }` or `{ error }` as JSON. */
+  resolveCredentialSegments(op: string, argsJson: string, principal: string | undefined, heldJson: string): string;
   /** Whether the Chrome match pattern matches the URL: the one rule a browser-tab host filters tabs with. */
   tabUrlMatches(pattern: string, url: string): boolean;
   /** The typed event request a `program/dispatch` call names (`EventRequest::from_dispatch`); a record that is no event request throws the reason. */

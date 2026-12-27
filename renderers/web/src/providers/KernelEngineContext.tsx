@@ -44,7 +44,7 @@ type KernelInstall = { state: 'loading' } | { state: 'installed' } | { state: 'f
 
 /** Loads the kernel on mount and renders its children only once the evaluator is installed, since render reads it. */
 export function KernelEngineProvider({ loader, clock, os, gpu, canvas3d, sceneCanvas, opening = null, failed, children }: KernelEngineProviderProps): React.ReactElement {
-  const { value, ensure } = useMemo(() => {
+  const value = useMemo(() => {
     let module: Promise<KernelModule> | undefined;
     const ensure = (): Promise<KernelModule> =>
       (module ??= loader().then((loaded) => {
@@ -52,18 +52,18 @@ export function KernelEngineProvider({ loader, clock, os, gpu, canvas3d, sceneCa
         installNativeLanguages();
         return loaded;
       }));
-    return { value: kernelEngine(ensure, { clock, os, gpu, canvas3d, sceneCanvas }), ensure };
+    return kernelEngine(ensure, { clock, os, gpu, canvas3d, sceneCanvas });
   }, [loader, clock, os, gpu, canvas3d, sceneCanvas]);
   const [install, setInstall] = useState<KernelInstall>({ state: 'loading' });
   useEffect(() => {
     let live = true;
     setInstall({ state: 'loading' });
-    ensure().then(
+    value.loadModule().then(
       () => { if (live) setInstall({ state: 'installed' }); },
       (cause: Error) => { if (live) setInstall({ state: 'failed', error: cause }); },
     );
     return () => { live = false; };
-  }, [ensure]);
+  }, [value]);
   if (install.state === 'failed') {
     if (failed === undefined) throw install.error;
     return <>{failed(install.error)}</>;

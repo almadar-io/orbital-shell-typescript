@@ -10,25 +10,16 @@
  */
 import { useMemo } from 'react';
 import { AwaitRenderSchema, type AwaitRender } from '@almadar/core';
-import type { CircuitSurface } from '../../lib/circuit-surface';
 import type { CircuitStore } from '../../index';
 import type { AwaitingSkeletonSource } from '../../providers/AwaitingSkeletonContext';
 
 export function useAwaitingSkeletonSource(
   store: CircuitStore,
-  traitIndex: CircuitSurface,
   embeddedTraits: ReadonlySet<string> | undefined,
 ): AwaitingSkeletonSource {
   return useMemo<AwaitingSkeletonSource>(() => {
-    const activeRenders = (): AwaitRender[] => {
-      const renders: AwaitRender[] = [];
-      for (const awaiting of store.awaiting.list()) {
-        const transitions = traitIndex.byName.get(awaiting.trait)?.transitions ?? [];
-        const taken = transitions.find((t) => t.event === awaiting.event && t.from === awaiting.from);
-        if (taken?.awaitRender !== undefined) renders.push(...AwaitRenderSchema.array().parse(taken.awaitRender));
-      }
-      return renders;
-    };
+    const activeRenders = (): AwaitRender[] =>
+      store.awaiting.list().flatMap((awaiting) => AwaitRenderSchema.array().parse(awaiting.renders));
     return {
       forSlot: (slot) =>
         activeRenders().find((r) => r.slot === slot && !(embeddedTraits?.has(r.trait) ?? false))?.skeleton,
@@ -36,5 +27,5 @@ export function useAwaitingSkeletonSource(
       subscribe: (callback) => store.awaiting.subscribeAll(callback),
       getVersion: () => store.awaiting.getVersion(),
     };
-  }, [store, traitIndex, embeddedTraits]);
+  }, [store, embeddedTraits]);
 }

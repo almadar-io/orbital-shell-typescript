@@ -7,7 +7,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { LazyPage, OrbitalSchema } from '@almadar/core';
+import { TRAIT_MOUNT_ERROR_TESTID, type LazyPage, type OrbitalSchema } from '@almadar/core';
 import type { LoadResult, LoadedSchema, SchemaLoader } from '@almadar/shell-runtime/loader/schema-loader';
 import { OrbPreview } from '../OrbPreview';
 import { I18nProvider, createTranslate } from '../../core';
@@ -274,4 +274,70 @@ describe('OrbPreview — browser-stored entity brought by a lazy page, no server
     const opened = (await indexedDB.databases()).map((database) => database.name);
     expect(opened.filter((name) => name === `almadar:${app}` || name === `almadar:${app}:en`)).toEqual([]);
   });
+});
+
+const started = (entity: string, onInit: string, settles = '', emits = ''): string => `
+app started [
+  version: "1.0.0"
+]
+
+orbital Home {
+  entity ${entity}
+
+  trait HomeScreen -> Item {
+    initial: idle
+
+    state idle {
+      INIT -> idle
+${onInit}
+        (render-ui main { type: "typography", variant: "body", content: "Home page" })
+${settles}
+    }
+${emits}
+  }
+
+  page "/home" as HomePage -> HomeScreen
+}
+`;
+
+const setsAField = clientProgram(started(`Item [runtime] {
+    id : string!
+    seen : string = ""
+  }`, '        (set @entity.seen "yes")'));
+
+const savesARow = clientProgram(started(`Item [persistent: items] {
+    @create anyone
+    @read true
+    id : string!
+    title : string = ""
+  }`, '        (persist create Item { title: "first" } { emit: { success: SAVED, failure: SAVE_FAILED } })', `      SAVED -> idle
+      SAVE_FAILED -> idle
+        (render-ui main { type: "typography", variant: "body", content: "Not saved" })`, `
+    emits {
+      SAVED -> internal {
+        id : string
+      }
+      SAVE_FAILED -> internal {
+        error : string
+      }
+    }`));
+
+/** A static program whose lazy page brings a browser-stored entity, so every page of it opens the store. */
+function withStoredLazyPage(booted: OrbitalSchema): OrbitalSchema {
+  return { ...structuredClone(booted), name: `started-${Math.random()}`, lazyPages: [lazyPage('/books', 'Books', 'InvoiceList', { Invoice: 'invoices' })] };
+}
+
+describe('OrbPreview — a server-run trait in a page with no server, a browser store open', () => {
+  it('starts a trait whose INIT needs no data', async () => {
+    render(<OrbPreview schema={withStoredLazyPage(setsAField)} initialPagePath="/home" isolated />);
+    expect(await screen.findByText('Home page')).toBeTruthy();
+    expect(screen.queryByTestId(TRAIT_MOUNT_ERROR_TESTID)).toBeNull();
+  }, 20_000);
+
+  it('control: an INIT that saves a server-stored row says the trait failed to start', async () => {
+    render(<OrbPreview schema={withStoredLazyPage(savesARow)} initialPagePath="/home" isolated />);
+    const error = await screen.findByTestId(TRAIT_MOUNT_ERROR_TESTID);
+    expect(error.textContent).toContain('HomeScreen failed to start');
+    expect(error.textContent).toContain('this host has no server');
+  }, 20_000);
 });

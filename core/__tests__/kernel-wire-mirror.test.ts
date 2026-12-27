@@ -116,7 +116,6 @@ const guards: Record<string, (value: JsonValue) => boolean> = {
   dispatch: Wire.isDispatchWire,
   apply: Wire.isAppliedWire,
   snapshot: Wire.isSnapshotWire,
-  tick: Wire.isEventResponse,
   frame: Wire.isFrameWire,
 };
 
@@ -135,7 +134,7 @@ function recorded(): Array<{ name: string; op: string; output: JsonValue }> {
 }
 
 describe('kernel wire guards, over the outputs the kernel recorded', () => {
-  it('accepts every recorded dispatch, apply, snapshot, tick and frame output', () => {
+  it('accepts every recorded dispatch, apply, snapshot and frame output', () => {
     const outputs = recorded();
     expect(new Set(outputs.map((entry) => entry.op))).toEqual(new Set(Object.keys(guards)));
     for (const { name, op, output } of outputs) {

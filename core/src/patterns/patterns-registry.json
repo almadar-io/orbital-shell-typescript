@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-26T08:54:27.780Z",
+  "exportedAt": "2026-12-27T02:37:42.695Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -4829,7 +4829,7 @@
           "types": [
             "string"
           ],
-          "description": "Declarative search event — emits UI:{event} via eventBus on query submit (alongside canonical UI:SEARCH)",
+          "description": "Declarative search event — emits UI:{event} on query submit; without one, a box with `entity` or `query` emits UI:SEARCH",
           "kind": "event-ref",
           "emitPayloadSchema": [
             {
@@ -4854,7 +4854,7 @@
           "types": [
             "string"
           ],
-          "description": "Query singleton binding for state management. When provided, syncs search state with the query singleton. Example: \"@TaskQuery\""
+          "description": "Query name carried in the search events' payload."
         },
         "suggestions": {
           "types": [
@@ -5425,7 +5425,7 @@
           "types": [
             "string"
           ],
-          "description": "Query singleton binding for state management. When provided, syncs filter state with the query singleton. Example: \"@TaskQuery\""
+          "description": "Query name carried in the filter events' payload."
         },
         "isLoading": {
           "types": [
@@ -22537,15 +22537,7 @@
           "types": [
             "number"
           ],
-          "description": "Exact number of columns (disables auto-fit)",
-          "numericEnumValues": [
-            1,
-            2,
-            3,
-            4,
-            5,
-            6
-          ]
+          "description": "Exact number of columns (disables auto-fit). Up to six step down on narrow screens; more are drawn as asked."
         },
         "gap": {
           "types": [
@@ -50580,15 +50572,7 @@
           "types": [
             "number"
           ],
-          "description": "Number of columns (uses auto-fit if omitted)",
-          "numericEnumValues": [
-            1,
-            2,
-            3,
-            4,
-            5,
-            6
-          ]
+          "description": "Number of columns (uses auto-fit if omitted)"
         },
         "gap": {
           "types": [
@@ -143660,7 +143644,8 @@
         },
         "program": {
           "types": [
-            "string"
+            "string",
+            "object"
           ],
           "description": "The guest's client program as the JSON text `program/open` answered, when it was opened split: the view runs its `[client]` traits itself and paints them."
         },

@@ -66,7 +66,7 @@ export interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
    */
   className?: ClassString;
 
-  /** Declarative search event — emits UI:{event} via eventBus on query submit (alongside canonical UI:SEARCH) */
+  /** Declarative search event — emits UI:{event} on query submit; without one, a box with `entity` or `query` emits UI:SEARCH */
   event?: EventEmit<{ searchTerm: string; entity?: string }>;
 
   /**
@@ -143,13 +143,11 @@ export const SearchInput: React.FC<SearchInputProps> = ({
     const sent = sentRef.current;
     if (term !== (sent.length > 0 ? sent[sent.length - 1] : value)) sent.push(term);
     onSearch?.(term);
-    // A knob left at the canonical default emits once via the generic UI:SEARCH below, not twice.
+    const named = { searchTerm: term, ...(entity !== undefined ? { entity } : {}) };
     if (event && event !== 'SEARCH') {
-      eventBus.emit(`UI:${event}`, { searchTerm: term, ...(entity !== undefined ? { entity } : {}) });
-    }
-    // The generic UI:SEARCH for entity lists, tables and grids when entity, event or query is configured.
-    if (event || entity || query) {
-      eventBus.emit('UI:SEARCH', { searchTerm: term, ...(entity !== undefined ? { entity } : {}), ...(query !== undefined ? { query } : {}) });
+      eventBus.emit(`UI:${event}`, named);
+    } else if (event || entity || query) {
+      eventBus.emit('UI:SEARCH', { ...named, ...(query !== undefined ? { query } : {}) });
     }
   }, [value, onSearch, event, entity, query, eventBus]);
 

@@ -25,9 +25,9 @@ describe('resolveRoute', () => {
     expect(pick(healthcare, '/appointments/a-17')).toEqual({ candidate: '/appointments/:id', params: { id: 'a-17' } });
   });
 
-  it('takes a parameter raw: a bare % does not throw and %20 is not decoded (the kernel\'s route_params)', () => {
+  it('decodes a parameter once: %20 is a space, a bare % does not throw (the kernel\'s route_params)', () => {
     expect(pick(healthcare, '/appointments/50%')?.params).toEqual({ id: '50%' });
-    expect(pick(healthcare, '/appointments/a%2017')?.params).toEqual({ id: 'a%2017' });
+    expect(pick(healthcare, '/appointments/a%2017')?.params).toEqual({ id: 'a 17' });
   });
 
   it('strips a query and a fragment before matching', () => {

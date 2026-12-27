@@ -87,6 +87,34 @@ describe('SearchInput', () => {
     );
   });
 
+  it('emits only the declared event, never a second UI:SEARCH', () => {
+    const search = vi.fn();
+    const typed = vi.fn();
+
+    const EventListener: React.FC = () => {
+      const eventBus = useEventBus();
+      React.useEffect(() => {
+        const offSearch = eventBus.on('UI:SEARCH', search);
+        const offTyped = eventBus.on('UI:TYPED', typed);
+        return () => { offSearch(); offTyped(); };
+      }, [eventBus]);
+      return null;
+    };
+
+    render(
+      <TestWrapper>
+        <EventListener />
+        <SearchInput event="TYPED" debounceMs={100} />
+      </TestWrapper>
+    );
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'laptop' } });
+    vi.advanceTimersByTime(100);
+
+    expect(typed).toHaveBeenCalledTimes(1);
+    expect(search).not.toHaveBeenCalled();
+  });
+
   it('emits UI:CLEAR_SEARCH event when cleared', async () => {
     const eventListener = vi.fn();
 

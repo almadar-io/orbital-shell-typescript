@@ -42,6 +42,9 @@ function scripted(log: string[], service = false): KernelModule {
     private held = false;
     private readonly queued: Array<{ ticket: number; request: string }> = [];
     private tickets = 100;
+    routeRequests(): string {
+      throw new Error('routeRequests was not expected');
+    }
     resolveRows(_ref: string, _clientId?: string): string {
       log.push('resolveRows');
       return JSON.stringify({ status: 'await', flight: 7, requests: [{ id: 0, request: { kind: 'listRows', entityType: 'Ticket', collection: 'Ticket' } }] });

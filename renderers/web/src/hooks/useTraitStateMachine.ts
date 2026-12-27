@@ -196,7 +196,7 @@ export function useTraitStateMachine(
 
   const sessionLocale = useSyncExternalStore(store.subscribe, () => kernelClient.sessionLocale(), () => undefined);
   const entityBindingSource = useEntityBindingSource(store, traitIndex, kernelClient);
-  const awaitingSkeletonSource = useAwaitingSkeletonSource(store, traitIndex, embeddedTraits);
+  const awaitingSkeletonSource = useAwaitingSkeletonSource(store, embeddedTraits);
 
   // Register/unregister the per-trait debug registry + verification
   // snapshot getters on every bindings change (page nav) — unchanged in

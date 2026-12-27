@@ -56,6 +56,18 @@ fn millis(ms: f64) -> u64 {
     ms as u64
 }
 
+/// The credentials a `os/send` segment list names, for the host to read before it sends.
+#[napi]
+pub fn credential_reads(op: String, args_json: String, principal: Option<String>) -> napi::Result<String> {
+    api::credential_reads(&op, &args_json, principal.as_deref()).map_err(js)
+}
+
+/// `args_json` with each credential segment replaced by the bytes the host read for it.
+#[napi]
+pub fn resolve_credential_segments(op: String, args_json: String, principal: Option<String>, held_json: String) -> napi::Result<String> {
+    api::resolve_credential_segments(&op, &args_json, principal.as_deref(), &held_json).map_err(js)
+}
+
 /// Lazy orbital files read from the folder the program was registered from: raw file reads, no decisions.
 struct DirLazySource {
     dir: std::path::PathBuf,
@@ -200,6 +212,11 @@ impl Server {
     #[napi]
     pub fn browser_completion_payload(&self, trait_name: String, payload_json: String) -> napi::Result<String> {
         self.api.get().map_err(js)?.api().browser_completion_payload(&trait_name, &payload_json).map_err(js)
+    }
+
+    #[napi]
+    pub fn route_requests(&self, route_path: String) -> napi::Result<String> {
+        self.api.get().map_err(js)?.api().route_requests(&route_path).map_err(js)
     }
 
     #[napi]

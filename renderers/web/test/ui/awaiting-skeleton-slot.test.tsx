@@ -9,7 +9,7 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
-import type { OrbitalSchema } from '@almadar/core';
+import type { AwaitingTrait, OrbitalSchema } from '@almadar/core';
 import { memoryTraitDefinitions, programCircuit, type CircuitSurface } from '../../src/lib/circuit-surface';
 import { kernelOrbitals } from '../../src/lib/kernel-schema';
 import { loadTestKernel, TEST_TYPE_CONTRACT_VERSION } from '../../src/test-support/kernel-engine';
@@ -74,8 +74,8 @@ async function setup(): Promise<{ store: CircuitStore; traitIndex: CircuitSurfac
   return { store: createMemoryCircuitStore(memoryTraitDefinitions(traitIndex)), traitIndex };
 }
 
-function Provide({ store, traitIndex, embedded, children }: { store: CircuitStore; traitIndex: CircuitSurface; embedded?: ReadonlySet<string>; children: React.ReactNode }) {
-  const source = useAwaitingSkeletonSource(store, traitIndex, embedded);
+function Provide({ store, embedded, children }: { store: CircuitStore; embedded?: ReadonlySet<string>; children: React.ReactNode }) {
+  const source = useAwaitingSkeletonSource(store, embedded);
   return <AwaitingSkeletonContext.Provider value={source}>{children}</AwaitingSkeletonContext.Provider>;
 }
 
@@ -92,12 +92,20 @@ function harness(children: React.ReactNode) {
   );
 }
 
-const AWAITING = { trait: 'ItemBrowse', event: 'INIT', from: 'idle' };
+const AWAITING: AwaitingTrait = {
+  trait: 'ItemBrowse',
+  event: 'INIT',
+  from: 'idle',
+  renders: [
+    { trait: 'ItemBrowse', slot: 'main', skeleton: { stack: [{ shape: { variant: 'header' } }, { shape: { variant: 'grid', rows: 2 } }] } },
+    { trait: 'ItemStats', slot: 'main', skeleton: { shape: { variant: 'stats' } } },
+  ],
+};
 
 describe('awaiting-server skeleton in slots', () => {
   it('an empty slot shows the predicted skeleton while its trait awaits, and clears when the leg ends', async () => {
-    const { store, traitIndex } = await setup();
-    harness(<Provide store={store} traitIndex={traitIndex}><UISlotComponent slot="main" /></Provide>);
+    const { store } = await setup();
+    harness(<Provide store={store}><UISlotComponent slot="main" /></Provide>);
     expect(screen.getByTestId('ui-slot-main')).toHaveAttribute('data-slot-mode', 'empty');
 
     act(() => store.awaiting.begin([AWAITING]));
@@ -112,10 +120,10 @@ describe('awaiting-server skeleton in slots', () => {
   });
 
   it('content already on screen stays while awaiting (keep-content)', async () => {
-    const { store, traitIndex } = await setup();
+    const { store } = await setup();
     let manager!: UISlotManager;
     harness(
-      <Provide store={store} traitIndex={traitIndex}>
+      <Provide store={store}>
         <ManagerGrabber onReady={(m) => { manager = m; }} />
         <UISlotComponent slot="main" />
       </Provide>,
@@ -127,24 +135,24 @@ describe('awaiting-server skeleton in slots', () => {
   });
 
   it('control: a slot no awaiting render predicts stays empty', async () => {
-    const { store, traitIndex } = await setup();
-    harness(<Provide store={store} traitIndex={traitIndex}><UISlotComponent slot="sidebar" /></Provide>);
+    const { store } = await setup();
+    harness(<Provide store={store}><UISlotComponent slot="sidebar" /></Provide>);
     act(() => store.awaiting.begin([AWAITING]));
     expect(screen.getByTestId('ui-slot-sidebar')).toHaveAttribute('data-slot-mode', 'empty');
   });
 
-  it('control: an awaiting transition with no prediction (different from-state) shows nothing', async () => {
-    const { store, traitIndex } = await setup();
-    harness(<Provide store={store} traitIndex={traitIndex}><UISlotComponent slot="main" /></Provide>);
-    act(() => store.awaiting.begin([{ trait: 'ItemBrowse', event: 'INIT', from: 'loaded' }]));
+  it('control: an entry the kernel predicts nothing for shows nothing', async () => {
+    const { store } = await setup();
+    harness(<Provide store={store}><UISlotComponent slot="main" /></Provide>);
+    act(() => store.awaiting.begin([{ trait: 'ItemBrowse', event: 'INIT', from: 'loaded', renders: [] }]));
     expect(screen.getByTestId('ui-slot-main')).toHaveAttribute('data-slot-mode', 'empty');
   });
 
   it('an embedded trait renders in its frame, never claiming the top-level slot', async () => {
-    const { store, traitIndex } = await setup();
+    const { store } = await setup();
     const embedded = new Set(['ItemBrowse']);
     harness(
-      <Provide store={store} traitIndex={traitIndex} embedded={embedded}>
+      <Provide store={store} embedded={embedded}>
         <UISlotComponent slot="main" />
         <TraitFrame traitName="ItemStats" />
       </Provide>,
@@ -157,8 +165,8 @@ describe('awaiting-server skeleton in slots', () => {
   });
 
   it('a trait frame with no content shows its predicted skeleton; control: no provider shows the fallback', async () => {
-    const { store, traitIndex } = await setup();
-    harness(<Provide store={store} traitIndex={traitIndex}><TraitFrame traitName="ItemStats" fallback={<span>fb</span>} /></Provide>);
+    const { store } = await setup();
+    harness(<Provide store={store}><TraitFrame traitName="ItemStats" fallback={<span>fb</span>} /></Provide>);
     act(() => store.awaiting.begin([AWAITING]));
     expect(document.querySelector('[data-skeleton="tree"]')).not.toBeNull();
     expect(screen.queryByText('fb')).toBeNull();

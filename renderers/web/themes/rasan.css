@@ -8,7 +8,7 @@
     --color-primary: #F08A00;
     --color-primary-hover: #FF9D1F;
     --color-primary-foreground: #1A1100;
-    --color-primary-text: #B86400;
+    --color-primary-text: #A65F00;
     --color-secondary: #EEF1F8;
     --color-secondary-hover: #E4E8F3;
     --color-secondary-foreground: #0B1030;
@@ -245,7 +245,7 @@
     --color-primary: #FFA51F;
     --color-primary-hover: #FFB84D;
     --color-primary-foreground: #140C00;
-    --color-primary-text: #FFB84D;
+    --color-primary-text: #FFA51F;
     --color-secondary: rgba(255,255,255,0.05);
     --color-secondary-hover: rgba(255,255,255,0.09);
     --color-secondary-foreground: #EEF1FA;

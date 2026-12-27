@@ -2,8 +2,7 @@
  * The browser store of a program's `[persistent: x, browser]` entities, opened once, and the in-process transport its legs run through. The runtime
  * host (`useBrowserStore`) and compiled static clients both open it here.
  */
-import type { BrowserTabPort, OnDeviceModelPorts, OrbitalEntity, OrbitalDefinition, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
-import { getTraitName, orbitalInlineEntities, storesRowsInBrowser } from '@almadar/core';
+import type { BrowserTabPort, OnDeviceModelPorts, EventRequest, EventResponse, OrbitalSchema } from '@almadar/core';
 import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
 import type { SecretPorts } from '@almadar/shell-runtime/kernel/secret-ports';
@@ -13,7 +12,7 @@ import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { EffectHandlers } from '@almadar/shell-runtime/runtime/types';
 import { nativeMemoryPersistence } from './native-memory.js';
-import { seedBrowserStore, type BrowserDatabase } from './persisted-memory.js';
+import { seedBrowserStore, storedEntities, type BrowserDatabase } from './persisted-memory.js';
 import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import { createClockedLocalTransport, createLocalStoreTransport, localStorePersistence, openLocalKernel } from './local-store-transport.js';
 
@@ -70,10 +69,6 @@ export async function openBrowserStore(
   };
 }
 
-function browserEntities(orbitals: readonly OrbitalDefinition[]): OrbitalEntity[] {
-  return orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser);
-}
-
 export interface BrowserStoreTransportOptions {
   databaseName: string;
   schema: OrbitalSchema;
@@ -99,7 +94,7 @@ export async function openBrowserStoreTransport(options: BrowserStoreTransportOp
   }
   // Legs that only call browser-only services keep no rows of their own.
   const memory = nativeMemoryPersistence(options.kernel);
-  if (stored !== null) await seedBrowserStore(options.kernel, stored, browserEntities(options.schema.orbitals), stored.stores, options.locale);
+  if (stored !== null) await seedBrowserStore(options.kernel, stored, storedEntities(options.schema.orbitals, stored.stores), stored.stores, options.locale);
   const persistence = stored === null ? memory : localStorePersistence(stored.stores, stored, memory);
   return createLocalStoreTransport({
     kernelEngine: openLocalKernel({
@@ -178,7 +173,7 @@ export interface BrowserHost extends EventTransport {
 export async function openBrowserHost(options: BrowserHostOptions): Promise<BrowserHost> {
   const browserStore = await openBrowserStore(options.databaseName, options.schema, options.kernel, options.factory);
   const memory = nativeMemoryPersistence(options.kernel);
-  if (browserStore !== null) await seedBrowserStore(options.kernel, browserStore, browserEntities(options.schema.orbitals), browserStore.stores, options.locale);
+  if (browserStore !== null) await seedBrowserStore(options.kernel, browserStore, storedEntities(options.schema.orbitals, browserStore.stores), browserStore.stores, options.locale);
   const persistence = browserStore === null ? memory : localStorePersistence(browserStore.stores, browserStore, memory);
   const { schema } = options;
   let kernelEngine: KernelEngine;
@@ -219,15 +214,7 @@ export async function openBrowserHost(options: BrowserHostOptions): Promise<Brow
   return {
     ...local,
     onInputDispatched: (listener) => local.onDispatched(listener),
-    mountRoute: (routePath) => {
-      const seeds = kernelEngine.routeMounts(routePath);
-      return Promise.all(schema.orbitals.flatMap((orbital) => {
-        const owned = new Set((orbital.traits ?? []).map(getTraitName));
-        const mount = seeds.filter((seed) => owned.has(seed.trait));
-        const first = mount[0];
-        return first === undefined ? [] : [local.send(orbital.name, { event: first.event, mount, payload: {} })];
-      }));
-    },
+    mountRoute: (routePath) => Promise.all(kernelEngine.routeRequests(routePath).map(({ orbital, request }) => local.send(orbital, request))),
     close: stopClock,
   };
 }

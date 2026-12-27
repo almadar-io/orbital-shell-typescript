@@ -15,7 +15,7 @@ const unparsable: OrbitalSchema = JSON.parse('{"name":5,"orbitals":[]}');
 describe.skipIf(!KERNEL_AVAILABLE)('openBundledBrowserStore', () => {
   it('opens the program as given, without a parse of its own', async () => {
     const kernel = await loadTestKernel();
-    await expect(openBundledBrowserStore(unparsable, kernel)).rejects.toThrow('declares no browser-stored entity');
+    await expect(openBundledBrowserStore(unparsable, kernel)).rejects.toThrow('parse resolved schema');
   });
 });
 

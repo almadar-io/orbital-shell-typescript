@@ -55,6 +55,11 @@ export class LiveFeeds {
     this.sendReleased(engine, engine.liveDirectAnswered(frames));
   }
 
+  /** Read every open stream: a frame the kernel finished after the call that published it is waiting there. */
+  drainAll(engine: KernelEngine): void {
+    for (const stream of this.streams.keys()) this.drain(engine, stream);
+  }
+
   private sendReleased(engine: KernelEngine, released: KernelReleased): void {
     this.send(released.items);
     for (const stream of released.streams) this.drain(engine, stream);

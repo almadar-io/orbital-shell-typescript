@@ -82,6 +82,8 @@ describe('getOrbAllowedPatterns — free-mode vocabulary', () => {
   //   display   +1  machine-panel                          (2026-10-31)
   //   component +2  guest-view (2026-11-03), annotated-media (2026-11-10)
   //   game      +1  draw-emitter                           (2026-11-13)
+  // Re-pinned 2026-12-26 from 35/246:
+  //   display   +1  stat-card                              (lost its entity prop, cc1eceb7)
   it('admits the agent-feed components (the 2026-10-02 component additions) by name', () => {
     for (const name of ['agent-activity-feed', 'agent-activity-row', 'agent-chat-feed']) {
       expect(grouped.component.map((p) => p.name)).toContain(name);
@@ -94,13 +96,13 @@ describe('getOrbAllowedPatterns — free-mode vocabulary', () => {
     );
     expect(counts).toMatchObject({
       component: 112,
-      display: 35,
+      display: 36,
       filter: 4,
       form: 10,
       game: 37,
       media: 1,
     });
-    expect(names.length).toBe(246);
+    expect(names.length).toBe(247);
   });
 
   it('admits the drifted patterns by name, not just by count', () => {

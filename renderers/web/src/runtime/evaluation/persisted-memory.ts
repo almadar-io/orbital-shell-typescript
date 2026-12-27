@@ -1,4 +1,4 @@
-import { instancesForLocale, type OrbitalEntity, type PersistenceAdapter, type RowCommit } from '@almadar/core';
+import { instancesForLocale, orbitalInlineEntities, type OrbitalDefinition, type OrbitalEntity, type PersistenceAdapter, type RowCommit } from '@almadar/core';
 import type { KernelModule } from '../../lib/kernel-wire.js';
 import { nativeMemoryPersistence } from './native-memory.js';
 
@@ -6,6 +6,11 @@ import { nativeMemoryPersistence } from './native-memory.js';
 export interface BrowserDatabase extends Omit<PersistenceAdapter, 'commitRows' | 'writeCapabilities'>, Required<Pick<PersistenceAdapter, 'commitRows' | 'writeCapabilities'>> {
   /** Whether any visit wrote a row of this store: an entity's declared `instances` are written only on its first visit. */
   written(store: string): Promise<boolean>;
+}
+
+/** The entities of `orbitals` the kernel names a browser store for. */
+export function storedEntities(orbitals: readonly OrbitalDefinition[], stores: Readonly<Record<string, string>>): OrbitalEntity[] {
+  return orbitals.flatMap(orbitalInlineEntities).filter((entity) => stores[entity.name] !== undefined);
 }
 
 /** A first visit writes each store's declared `instances`, minted and typed by the kernel's memory store, in one commit. */

@@ -118,7 +118,9 @@ describe('createHttpTransport', () => {
 
     it('403 carries the EventResponse (an input the host refuses) and is parsed, not thrown', async () => {
       const rejected: EventResponse = { success: false, transitioned: false, states: {}, emittedEvents: [], error: 'not-an-external-input' };
-      expect(await send(jsonResponse(rejected, 403))).toEqual(rejected);
+      fetchMock.mockResolvedValueOnce(jsonResponse(rejected, 403));
+      const transport = createHttpTransport({ refusalOf: () => ({ answered: true }), serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+      expect(await transport.send('Cart', { event: 'PING' })).toEqual(rejected);
     });
 
     it('404 { error, code } throws with the code', async () => {

@@ -28,6 +28,8 @@ export function stubKernelModule(Server: KernelServerClass, overrides: Partial<O
     formOutcomes: unexpected('formOutcomes'),
     embeddedTraitRefs: unexpected('embeddedTraitRefs'),
     refusalOfAnswer: unexpected('refusalOfAnswer'),
+    credentialReads: unexpected('credentialReads'),
+    resolveCredentialSegments: unexpected('resolveCredentialSegments'),
     bestPathMatch: unexpected('bestPathMatch'),
     routeParams: unexpected('routeParams'),
     localeOfPath: unexpected('localeOfPath'),

@@ -3,13 +3,17 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EventPayload, JsonValue } from '@almadar/core';
 import type { IoAnswerWire, OsError, OsOp, Settled } from '@almadar/core/kernel-wire';
 import { InFlightCalls } from '../src/effects/in-flight-calls.js';
-import { answerRequest, finishTls, type DeferredCallOutcome, type KernelHostPorts } from '../src/kernel/host.js';
+import { answerRequest, finishTls, kernelCredentialSegments, type DeferredCallOutcome, type KernelHostPorts } from '../src/kernel/host.js';
+import { loadRealKernel } from './real-kernel.js';
 import { decodeRequest } from '../src/kernel/decode.js';
 import { kernelOsTls, type OsHostPort, type OsTlsPort, type OsTlsStep } from '../src/kernel/os-port.js';
 import type { PersistenceAdapter } from '@almadar/core';
 import type { SecretStore } from '../src/kernel/secret-ports.js';
 
 type Outcome = Settled<JsonValue, OsError>;
+
+const KERNEL = process.env.ORBITAL_KERNEL_MEMORY_WASM ?? process.env.ALMADAR_KERNEL_NODE;
+const credentials = () => (KERNEL === undefined ? undefined : kernelCredentialSegments(loadRealKernel(KERNEL)));
 
 const raw: Outcome = { ok: { data: 'AAA=', eof: false } };
 const decrypted: Outcome = { ok: { data: 'cG9uZw==', eof: false } };
@@ -102,7 +106,7 @@ describe('a keyed routed os/recv the host defers', () => {
       close: () => undefined,
     };
     const host: KernelHostPorts = {
-      persistence, inFlightCalls: new InFlightCalls(),
+      persistence, inFlightCalls: new InFlightCalls(), credentials: credentials(),
       callService: async () => null,
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
@@ -137,7 +141,7 @@ describe('a keyed routed os/recv the host defers', () => {
       close: () => undefined,
     };
     const host: KernelHostPorts = {
-      persistence, inFlightCalls: new InFlightCalls(),
+      persistence, inFlightCalls: new InFlightCalls(), credentials: credentials(),
       callService: async () => null,
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
@@ -221,10 +225,10 @@ describe('a keyed routed os/recv the host defers', () => {
   });
 });
 
-describe('a keyed os/send with a credential segment', () => {
+describe.skipIf(!KERNEL)('a keyed os/send with a credential segment', () => {
   function sendHost(calls: InFlightCalls, started: string[], secrets: SecretStore): KernelHostPorts {
     return {
-      persistence, inFlightCalls: calls,
+      persistence, inFlightCalls: calls, credentials: credentials(),
       callService: async () => null,
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
@@ -289,7 +293,7 @@ describe('a keyed os/send with a credential segment', () => {
   });
 });
 
-describe('an os/send credential segment encode', () => {
+describe.skipIf(!KERNEL)('an os/send credential segment encode', () => {
   interface EncodeVector { encode: string; input: string; expect: string }
   const vectors: EncodeVector[] = JSON.parse(readFileSync(new URL('./fixtures/credential-encode-vectors.json', import.meta.url), 'utf8'));
   const storeOf = (value: string): SecretStore => ({ get: async () => value, set: async () => undefined, forget: async () => undefined });
@@ -297,7 +301,7 @@ describe('an os/send credential segment encode', () => {
   async function sent(segment: JsonValue, value: string): Promise<{ args: JsonValue[] } | { error: OsError }> {
     const asked: Array<{ op: OsOp; args: JsonValue[] }> = [];
     const host: KernelHostPorts = {
-      persistence, inFlightCalls: new InFlightCalls(),
+      persistence, inFlightCalls: new InFlightCalls(), credentials: credentials(),
       callService: async () => null,
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
@@ -337,7 +341,7 @@ describe('an os/send credential segment encode', () => {
   });
 });
 
-describe('an os/send segment list, as the Rust resolver reads it', () => {
+describe.skipIf(!KERNEL)('an os/send segment list, as the Rust resolver reads it', () => {
   const b64 = (text: string): string => btoa(text);
   const text = (args: JsonValue[]): string => atob(String(args[1]));
 
@@ -346,7 +350,7 @@ describe('an os/send segment list, as the Rust resolver reads it', () => {
     const reads: string[] = [];
     const store: SecretStore | undefined = secrets === undefined ? undefined : { ...secrets, get: async (name, scope) => { reads.push(name); return secrets.get(name, scope); } };
     const host: KernelHostPorts = {
-      persistence, inFlightCalls: new InFlightCalls(),
+      persistence, inFlightCalls: new InFlightCalls(), credentials: credentials(),
       callService: async () => null,
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),
@@ -377,7 +381,7 @@ describe('an os/send segment list, as the Rust resolver reads it', () => {
       [{ credential: 'tok' }, 'os/send: segment 1 needs a bytes text and a credential name'],
       [{ bytes: b64('x') }, 'os/send: segment 1 needs a bytes text and a credential name'],
       [{ bytes: 1, credential: '' }, 'os/send: segment 1 needs a bytes text and a credential name'],
-      [{ bytes: '!!', credential: '' }, 'os/send: segment 1 bytes are not standard base64'],
+      [{ bytes: '!!', credential: '' }, 'os/send: segment 1 bytes are not standard base64: Invalid argument: bytes: not standard padded base64: Invalid symbol 33, offset 0.'],
     ] as Array<[JsonValue, string]>) {
       expect(await sentAll([segment], held('x'))).toEqual({ error: { kind: 'invalid', message } });
     }
@@ -389,7 +393,7 @@ describe('an os/send segment list, as the Rust resolver reads it', () => {
   });
 });
 
-describe('an os/send segment scope, as the Rust resolver reads it', () => {
+describe.skipIf(!KERNEL)('an os/send segment scope, as the Rust resolver reads it', () => {
   const sendAs = async (segment: JsonValue, principal: string | undefined): Promise<{ sent: string[]; reads: Array<[string, string | undefined]>; answer: IoAnswerWire }> => {
     const sent: string[] = [];
     const reads: Array<[string, string | undefined]> = [];
@@ -399,7 +403,7 @@ describe('an os/send segment scope, as the Rust resolver reads it', () => {
       forget: async () => undefined,
     };
     const host: KernelHostPorts = {
-      persistence, inFlightCalls: new InFlightCalls(),
+      persistence, inFlightCalls: new InFlightCalls(), credentials: credentials(),
       callService: async () => null,
       programEffect: () => undefined,
       servicePorts: (caller) => ({ caller, inputs: () => [], readableEntities: () => [], dispatchInput: async () => { throw new Error('unused'); }, read: async () => [] }),

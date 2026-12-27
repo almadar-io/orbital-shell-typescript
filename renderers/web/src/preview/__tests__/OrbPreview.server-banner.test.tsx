@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-/** The "server unreachable" banner stands only while the bridge is not connected. */
+/** The "server unreachable" banner is the register's answer; the shell times nothing. */
 import { describe, it, expect } from 'vitest';
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { OrbitalSchema } from '@almadar/core';
 import type { EventTransport } from '../../index';
@@ -34,39 +34,31 @@ function schema(): OrbitalSchema {
   } as OrbitalSchema;
 }
 
-function registering(s: OrbitalSchema, gate: Promise<void>): EventTransport {
-  const base = statelessKernelTransport(s);
-  return {
-    ...base,
-    async register(arg) {
-      await gate;
-      return base.register(arg);
-    },
-  };
-}
-
-function preview(gate: Promise<void>) {
+function preview(register: EventTransport['register'] | undefined) {
   const s = schema();
+  const base = statelessKernelTransport(s);
   return render(
     <MemoryRouter>
-      <OrbPreview schema={s} transport={registering(s, gate)} initialPagePath="/notes" localFallbackTimeoutMs={20} isolated />
+      <OrbPreview schema={s} transport={register === undefined ? base : { ...base, register }} initialPagePath="/notes" isolated />
     </MemoryRouter>,
   );
 }
 
 describe('OrbPreview server banner', () => {
-  it('goes away once a slow registration lands', async () => {
-    let land: () => void = () => undefined;
-    preview(new Promise<void>((resolve) => { land = resolve; }));
-    await screen.findByText(BANNER, {}, { timeout: 10_000 });
-    land();
-    await waitFor(() => expect(screen.queryByText(BANNER)).toBeNull(), { timeout: 10_000 });
+  it('a registration still in flight is not called unreachable', async () => {
+    preview(() => new Promise<never>(() => undefined));
+    await new Promise((r) => setTimeout(r, 5_500));
+    expect(screen.queryByText(BANNER)).toBeNull();
   }, 30_000);
 
-  it('control: stays while the registration has not landed', async () => {
-    preview(new Promise<void>(() => undefined));
+  it('control: a register that answers unreachable shows the banner', async () => {
+    preview(async () => ({ success: false, answer: { kind: 'unreachable', message: 'down' } }));
     await screen.findByText(BANNER, {}, { timeout: 10_000 });
-    await new Promise((r) => setTimeout(r, 60));
-    expect(screen.queryByText(BANNER)).not.toBeNull();
+  }, 30_000);
+
+  it('control: a register that succeeds shows the page and no banner', async () => {
+    preview(undefined);
+    await screen.findByText('shown', {}, { timeout: 10_000 });
+    expect(screen.queryByText(BANNER)).toBeNull();
   }, 30_000);
 });

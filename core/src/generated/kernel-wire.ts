@@ -62,7 +62,7 @@ export type AskerWire = { clientId?: string, locale?: string, };
 
 export type AssertionSpec = { signingKey: string, subject?: string | null, audience: string, ttlSeconds: number, };
 
-export type AwaitingTrait = { trait: string, event: string, from: string }
+export type AwaitingTrait = { trait: string, event: string, from: string, renders: Array<{ trait: string, slot: string, skeleton: JsonObject }> }
 
 export type BusEventSource = { orbital?: string, orbitalId?: OrbitalId, trait?: string, traitId?: TraitId, eventId?: EventId, transition?: string, tick?: string, fromBridge?: boolean, dispatched?: boolean, originClientId?: string, 
 /**
@@ -218,7 +218,7 @@ export type Crumb = { href: string, label: string, };
 
 export type DeclaredBy = { kind: DeclaredKind, trait: string | null, entity: string | null, page: string | null, event: string | null, };
 
-export type DeclaredKind = "none" | "page-access" | "page-placement" | "per-key" | "step-owner" | "guard" | "transition" | "effect" | "policy-read" | "policy-create" | "policy-update" | "policy-delete" | "grant" | "listens" | "emit" | "tick" | "call-key" | "mount" | "mechanics";
+export type DeclaredKind = "none" | "page-access" | "page-placement" | "per-key" | "step-owner" | "guard" | "transition" | "effect" | "policy-read" | "policy-create" | "policy-update" | "policy-delete" | "grant" | "listens" | "emit" | "tick" | "call-key" | "mount" | "store-driver" | "mechanics";
 
 export type DeliverRefusal = { kind: DeliverRefusalKind, id: string, };
 
@@ -1080,7 +1080,11 @@ export type RefusalWire = {
 /**
  * The host's text for the session end; absent when the answer ends no session.
  */
-ended?: string, };
+ended?: string, 
+/**
+ * The body of this refused answer is an event response the client reads.
+ */
+answered?: boolean, };
 
 export type RenderedNode = { 
 /**
@@ -1699,7 +1703,7 @@ function checkAssertionSpec(v: JsonValue | undefined): boolean {
 }
 
 function checkAwaitingTrait(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["from"] === 'string');
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["from"] === 'string' && (Array.isArray(v["renders"]) && v["renders"].every((e) => (isRecord(e) && typeof e["trait"] === 'string' && typeof e["slot"] === 'string' && accepts((x, q) => rec(x, q), e["skeleton"])))));
 }
 
 function checkBusEventSource(v: JsonValue | undefined): boolean {
@@ -1779,7 +1783,7 @@ function checkDeclaredBy(v: JsonValue | undefined): boolean {
 }
 
 function checkDeclaredKind(v: JsonValue | undefined): boolean {
-  return (v === "none" || v === "page-access" || v === "page-placement" || v === "per-key" || v === "step-owner" || v === "guard" || v === "transition" || v === "effect" || v === "policy-read" || v === "policy-create" || v === "policy-update" || v === "policy-delete" || v === "grant" || v === "listens" || v === "emit" || v === "tick" || v === "call-key" || v === "mount" || v === "mechanics");
+  return (v === "none" || v === "page-access" || v === "page-placement" || v === "per-key" || v === "step-owner" || v === "guard" || v === "transition" || v === "effect" || v === "policy-read" || v === "policy-create" || v === "policy-update" || v === "policy-delete" || v === "grant" || v === "listens" || v === "emit" || v === "tick" || v === "call-key" || v === "mount" || v === "store-driver" || v === "mechanics");
 }
 
 function checkDeliverRefusal(v: JsonValue | undefined): boolean {
@@ -2371,7 +2375,7 @@ function checkQueuedEvents(v: JsonValue | undefined): boolean {
 }
 
 function checkRefusalWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (v["ended"] === undefined || typeof v["ended"] === 'string'));
+  return (isRecord(v) && (v["ended"] === undefined || typeof v["ended"] === 'string') && (v["answered"] === undefined || typeof v["answered"] === 'boolean'));
 }
 
 function checkRenderedNode(v: JsonValue | undefined): boolean {
@@ -2775,7 +2779,7 @@ function buildAssertionSpec(v: JsonValue | undefined, p: string): AssertionSpec 
 }
 
 function buildAwaitingTrait(v: JsonValue | undefined, p: string): AwaitingTrait {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "from": str(r0["from"], p + '.from') }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "from": str(r0["from"], p + '.from'), "renders": list(r0["renders"], p + '.renders', (e1, q1) => obj(e1, q1, null, (r2) => ({ "trait": str(r2["trait"], q1 + '.trait'), "slot": str(r2["slot"], q1 + '.slot'), "skeleton": rec(r2["skeleton"], q1 + '.skeleton') }))) }));
 }
 
 function buildBusEventSource(v: JsonValue | undefined, p: string): BusEventSource {
@@ -2855,7 +2859,7 @@ function buildDeclaredBy(v: JsonValue | undefined, p: string): DeclaredBy {
 }
 
 function buildDeclaredKind(v: JsonValue | undefined, p: string): DeclaredKind {
-  return oneOf(v, p, ["none", "page-access", "page-placement", "per-key", "step-owner", "guard", "transition", "effect", "policy-read", "policy-create", "policy-update", "policy-delete", "grant", "listens", "emit", "tick", "call-key", "mount", "mechanics"]);
+  return oneOf(v, p, ["none", "page-access", "page-placement", "per-key", "step-owner", "guard", "transition", "effect", "policy-read", "policy-create", "policy-update", "policy-delete", "grant", "listens", "emit", "tick", "call-key", "mount", "store-driver", "mechanics"]);
 }
 
 function buildDeliverRefusal(v: JsonValue | undefined, p: string): DeliverRefusal {
@@ -3447,7 +3451,7 @@ function buildQueuedEvents(v: JsonValue | undefined, p: string): QueuedEvents {
 }
 
 function buildRefusalWire(v: JsonValue | undefined, p: string): RefusalWire {
-  return obj(v, p, null, (r0) => ({ ...(r0["ended"] === undefined || r0["ended"] === null ? {} : { "ended": str(r0["ended"], p + '.ended') }) }));
+  return obj(v, p, null, (r0) => ({ ...(r0["ended"] === undefined || r0["ended"] === null ? {} : { "ended": str(r0["ended"], p + '.ended') }), ...(r0["answered"] === undefined || r0["answered"] === null ? {} : { "answered": bool(r0["answered"], p + '.answered') }) }));
 }
 
 function buildRenderedNode(v: JsonValue | undefined, p: string): RenderedNode {

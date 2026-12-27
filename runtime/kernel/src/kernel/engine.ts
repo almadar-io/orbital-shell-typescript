@@ -3,11 +3,11 @@
  * (`@almadar/kernel`, WebAssembly) decides every execution step; this host answers the I/O it asks for
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
-import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundBegunSchema, InboundHeldSchema, InboundSettledSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, orbitalInlineEntities, storesRowsInBrowser, isJsonObject, MountSeedSchema, EntityRowSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
+import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundBegunSchema, InboundHeldSchema, InboundSettledSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
 import { decodeEventRequest, decodeEventResponse, decodeProgramSurface, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
 
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
-import { answerRequest, declareCapabilities, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
+import { answerRequest, declareCapabilities, kernelCredentialSegments, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
 import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, KernelModule, KernelServerHandle, NextWire, PendingRequestWire, ServerHalves, ResolveProgressWire, ServerProgressWire } from './wire.js';
 import { createLogger } from '@almadar/logger';
 import { readDefsJson } from './blobs.js';
@@ -188,6 +188,7 @@ export class KernelEngine {
     installKernelEvaluator(kernel);
     this.ports = {
       ...ports,
+      credentials: kernelCredentialSegments(kernel),
       completionRequest: (completion) => {
         const made = decodeCompletionRequest(this.handle.completionRequest(JSON.stringify(completion)));
         if (made === null) ports.clockMoved();
@@ -282,13 +283,9 @@ export class KernelEngine {
 
   /** Every browser-stored entity of `schema` and the store its rows live in, as the kernel names them: the object stores a browser host opens. */
   static browserStores(kernel: KernelModule, schema: OrbitalSchema): Record<string, string> {
-    const entities = schema.orbitals.flatMap(orbitalInlineEntities).filter(storesRowsInBrowser);
-    // A page not loaded yet names its stores on its own entry; the kernel reads them there.
-    const lazyPages = (schema.lazyPages ?? []).filter((page) => page.browserStores !== undefined)
-      .map(({ path, name, orbital, orbRef, browserStores }) => ({ path, name, orbital, orbRef, browserStores }));
-    if (entities.length === 0 && lazyPages.length === 0) return {};
-    // The store map reads entity declarations only: the kernel asked holds those, never the whole program again.
-    const declared = entities.map((entity) => ({ name: entity.name, entity, traits: [], pages: [] }));
+    // The store map reads entity declarations and lazy entries only: the kernel asked holds those, never the whole program again.
+    const declared = schema.orbitals.map(({ name, entity, auxiliaryEntities }) => ({ name, entity, auxiliaryEntities, traits: [], pages: [] }));
+    const lazyPages = (schema.lazyPages ?? []).map(({ path, name, orbital, orbRef, browserStores }) => ({ path, name, orbital, orbRef, browserStores }));
     const handle = new kernel.Server(JSON.stringify({ name: schema.name, typeContractVersion: schema.typeContractVersion, orbitals: declared.length > 0 ? declared : [NO_ENTITY_ORBITAL], ...(lazyPages.length > 0 ? { lazyPages } : {}) }), 'whole');
     try {
       const answer: JsonValue = JSON.parse(handle.contractQuery(JSON.stringify({ kind: 'browserStores' })));
@@ -497,6 +494,10 @@ export class KernelEngine {
   }
 
   /** What mounts when a client opens `routePath` (EXEC-ENDPOINT-3). */
+  routeRequests(routePath: string): BootRequest[] {
+    return decodeBootRequests(this.handle.routeRequests(routePath));
+  }
+
   routeMounts(routePath: string): MountSeed[] {
     return MountSeedSchema.array().parse(JSON.parse(this.handle.routeMounts(routePath)));
   }
