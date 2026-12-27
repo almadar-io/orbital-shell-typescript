@@ -138,10 +138,16 @@ function deriveEventsUrl(serverUrl: string): string {
   return `${apiRoot}/events`;
 }
 
-/** Whether the page is away (hidden), and a way to hear it change; a host with no page (no `document`) is never away. */
+/** Whether the page is away (hidden), and a way to hear it change, or go for good (`leaving`); a host with no page (no `document`) is never away. */
 export interface PushPresence {
   away(): boolean;
-  onChange(listener: () => void): () => void;
+  onChange(listener: (leaving: boolean) => void): () => void;
+}
+
+/** The part of a window presence reads: a page closed, reloaded or left says here whether it may come back (`persisted`). */
+export interface PageExit {
+  addEventListener(type: 'pagehide', listener: (event: PageTransitionEvent) => void): void;
+  removeEventListener(type: 'pagehide', listener: (event: PageTransitionEvent) => void): void;
 }
 
 /** The part of a document presence reads: its visibility and the events that change it. */
@@ -152,19 +158,28 @@ export interface PresenceTarget {
 }
 
 /** A page is away while hidden and present while visible, whatever its input (owner 2026-11-24: a page that plays, or that someone only reads, is never touched). */
-export function pagePresence(target: PresenceTarget): PushPresence {
-  const listeners = new Set<() => void>();
+export function pagePresence(target: PresenceTarget, page: PageExit): PushPresence {
+  const listeners = new Set<(leaving: boolean) => void>();
   const onVisibility = (): void => {
-    for (const listener of listeners) listener();
+    for (const listener of listeners) listener(false);
+  };
+  const onPageHide = (event: PageTransitionEvent): void => {
+    if (event.persisted) return;
+    for (const listener of listeners) listener(true);
   };
   return {
     away: () => target.visibilityState === 'hidden',
     onChange: (listener) => {
       listeners.add(listener);
-      if (listeners.size === 1) target.addEventListener('visibilitychange', onVisibility);
+      if (listeners.size === 1) {
+        target.addEventListener('visibilitychange', onVisibility);
+        page.addEventListener('pagehide', onPageHide);
+      }
       return () => {
         listeners.delete(listener);
-        if (listeners.size === 0) target.removeEventListener('visibilitychange', onVisibility);
+        if (listeners.size > 0) return;
+        target.removeEventListener('visibilitychange', onVisibility);
+        page.removeEventListener('pagehide', onPageHide);
       };
     },
   };
@@ -249,12 +264,13 @@ async function jsonPost(
   getAccessToken: AccessTokenProvider | undefined,
   compress: boolean,
   accept?: string,
+  outlivesPage?: boolean,
 ): Promise<Response> {
   const headers = await authHeaders(getAccessToken);
   if (accept !== undefined) headers.Accept = accept;
   const { body, encoding } = await encodeJsonBody(value, compress);
   if (encoding) headers['Content-Encoding'] = encoding;
-  return fetchFn(url, { method: 'POST', headers, body });
+  return fetchFn(url, { method: 'POST', headers, body, ...(outlivesPage === true ? { keepalive: true } : {}) });
 }
 
 /** HTTP transport — POSTs to a server speaking the canonical playground-runtime contract. */
@@ -273,6 +289,8 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
     getAccessToken,
     compress,
     `${FRAMED_MEDIA_TYPE}, application/json`,
+    // A page says that it is hidden, or closing, as it goes: the browser sends it on after the page stopped.
+    request.sight !== undefined,
   );
   const framed = (res: Response): boolean => res.ok && (res.headers.get('content-type') ?? '').startsWith(FRAMED_MEDIA_TYPE);
 

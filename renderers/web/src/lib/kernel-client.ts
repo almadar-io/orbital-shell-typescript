@@ -491,7 +491,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       known.adopt(opts.store);
       return known;
     }
-    const presence: PushPresence | undefined = typeof document === 'undefined' ? undefined : pagePresence(document);
+    const presence: PushPresence | undefined = typeof document === 'undefined' ? undefined : pagePresence(document, window);
     const framePainters = new Set<(outcomes: ClientKernelOutcome[]) => void>();
     const feedListeners = new Set<(outcome: FeedOutcome) => void>();
     const feedPainters = new Set<(effects: ClientEffectByTrait[]) => void>();
@@ -553,7 +553,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     };
     opts.store.states.readFrom((trait, entity) => k.getState(trait, entity));
     opts.store.followNewKernel();
-    presence?.onChange(() => shared.driver.send({ kind: 'presence', away: presence.away() }));
+    presence?.onChange((leaving) => shared.driver.send({ kind: 'presence', away: leaving || presence.away(), leaving }));
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly', 'wake');
     shared.driver.feedSink = () => feedSink(shared);
     shared.driver.watchSink = outputs.watch;
@@ -565,7 +565,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       return recorder.sink;
     };
     sharedByKernel.set(k, shared);
-    if (presence?.away()) shared.driver.send({ kind: 'presence', away: true });
+    if (presence?.away()) shared.driver.send({ kind: 'presence', away: true, leaving: false });
     shared.reconcile();
     return shared;
   };

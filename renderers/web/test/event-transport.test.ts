@@ -15,6 +15,7 @@ import {
   pagePresence,
   TransportStatusError,
   type FeedSink,
+  type PageExit,
   type PresenceTarget,
 } from '@almadar/shell-runtime/client/EventTransport';
 
@@ -217,11 +218,25 @@ describe('createHttpTransport openFeed', () => {
     }
   }
 
+  /** A window stand-in: hears `pagehide`, persisted or not. */
+  class FakeWindow implements PageExit {
+    private readonly heard = new Set<(event: PageTransitionEvent) => void>();
+    addEventListener(_type: 'pagehide', listener: (event: PageTransitionEvent) => void): void {
+      this.heard.add(listener);
+    }
+    removeEventListener(_type: 'pagehide', listener: (event: PageTransitionEvent) => void): void {
+      this.heard.delete(listener);
+    }
+    hide(persisted: boolean): void {
+      for (const listener of this.heard) listener(Object.assign(new Event('pagehide'), { persisted }));
+    }
+  }
+
   it('presence: hidden is away at once, visible is present whatever the input, and only a change is announced', () => {
     vi.useFakeTimers();
     try {
       const doc = new FakeDocument();
-      const presence = pagePresence(doc);
+      const presence = pagePresence(doc, new FakeWindow());
       const heard = vi.fn();
       const stop = presence.onChange(heard);
       expect(presence.away()).toBe(false);
@@ -240,6 +255,41 @@ describe('createHttpTransport openFeed', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('presence: a pagehide the page cannot come back from says leaving; the kernel decides what a later word means', () => {
+    const doc = new FakeDocument();
+    const page = new FakeWindow();
+    const presence = pagePresence(doc, page);
+    const heard = vi.fn();
+    const stop = presence.onChange(heard);
+    page.hide(false);
+    doc.show('hidden');
+    expect(heard.mock.calls).toEqual([[true], [false]]);
+    stop();
+    page.hide(false);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it('control: a pagehide the page may come back from says nothing, and visibility is still announced', () => {
+    const doc = new FakeDocument();
+    const page = new FakeWindow();
+    const heard = vi.fn();
+    pagePresence(doc, page).onChange(heard);
+    page.hide(true);
+    expect(heard).toHaveBeenCalledTimes(0);
+    doc.show('hidden');
+    doc.show('visible');
+    expect(heard.mock.calls).toEqual([[false], [false]]);
+  });
+
+  it('a request that says what the page is outlives the page; any other does not', async () => {
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => jsonResponse({ success: true }));
+    const transport = createHttpTransport({ refusalOf: noSessionEnd, serverUrl: 'https://api.test/api/orbitals', fetch: fetchMock });
+    await transport.post('Main', { event: '', clientId: 'c', sight: 'hidden' });
+    await transport.post('Main', { event: '', clientId: 'c', sight: 'closing' });
+    await transport.post('Main', { event: 'OPEN', clientId: 'c' });
+    expect(fetchMock.mock.calls.map((call) => call[1]?.keepalive)).toEqual([true, true, undefined]);
   });
 
   it('mints a ticket with the bearer for the client and opens the stream with it, never putting the access token in the URL', async () => {
