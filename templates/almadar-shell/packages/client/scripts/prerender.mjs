@@ -32,7 +32,7 @@ const loaded = JSON.parse(fs.readFileSync(values.routes, 'utf8'));
 const manifest = { ...loaded, site: { origin: values.origin, ...(loaded.site ?? {}) } };
 const routes = manifest.routes;
 const shell = fs.readFileSync(path.join(dist, fs.existsSync(path.join(dist, APP_SHELL)) ? APP_SHELL : 'index.html'));
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
