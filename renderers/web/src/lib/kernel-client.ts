@@ -435,6 +435,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   const host = (): PortHost => ({
     now: () => clock.now(),
     wakeAfter: (inMs, fire) => clock.wakeAfter(inMs, fire),
+    wakeAtPicture: (fire) => clock.wakeAtPicture(fire),
     registered: () => opts.registered,
     post: (orbital, leg) => {
       if (transport === undefined) return Promise.resolve({ kind: 'unreachable', message: `no transport reaches ${orbital}` });

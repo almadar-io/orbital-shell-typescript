@@ -34,15 +34,22 @@ class ScriptedKernel implements PortKernel {
   }
 }
 
-function host(over: Partial<PortHost> = {}): PortHost & { wakes: Array<{ inMs: number; fire: () => void; cancelled: boolean }> } {
+function host(over: Partial<PortHost> = {}): PortHost & { wakes: Array<{ inMs: number; fire: () => void; cancelled: boolean }>; pictures: Array<{ fire: () => void; cancelled: boolean }> } {
+  const pictures: Array<{ fire: () => void; cancelled: boolean }> = [];
   const wakes: Array<{ inMs: number; fire: () => void; cancelled: boolean }> = [];
   return {
     wakes,
+    pictures,
     now: () => 42,
     wakeAfter: (inMs, fire) => {
       const wake = { inMs, fire, cancelled: false };
       wakes.push(wake);
       return () => { wake.cancelled = true; };
+    },
+    wakeAtPicture: (fire) => {
+      const picture = { fire, cancelled: false };
+      pictures.push(picture);
+      return () => { picture.cancelled = true; };
     },
     registered: () => Promise.resolve<LegAnswer>({ kind: 'answered', status: 200, body: '{"success":true}' }),
     post: () => Promise.resolve<LegReply>({ kind: 'answered', status: 200, body: '{}' }),
@@ -83,18 +90,18 @@ describe('the port driver', () => {
     const heard: string[] = [];
     const driver = new PortDriver(new ScriptedKernel(script), host(), read, quiet);
     driver.pageSink = () => (out) => heard.push(out.kind);
-    driver.send({ kind: 'wake' });
+    driver.send({ kind: 'wake', picture: false });
     expect(heard).toEqual(['page', 'done']);
     const unclaimed: string[] = [];
     const bare = new PortDriver(new ScriptedKernel(script), host(), read, { unclaimed: (out) => unclaimed.push(out.kind), drained: () => undefined });
-    bare.send({ kind: 'wake' });
+    bare.send({ kind: 'wake', picture: false });
     expect(unclaimed).toEqual(['page', 'done']);
   });
 
   it('keeps the trails the kernel hands it', () => {
     const kept: unknown[] = [];
     const kernel = new ScriptedKernel((message) => message.kind === 'wake' ? [{ kind: 'keepTrails', trails: { Notes: [{ href: '/notes', page: 'ListPage' }] } }] : []);
-    new PortDriver(kernel, host({ keepTrails: (trails) => kept.push(trails) }), read, quiet).send({ kind: 'wake' });
+    new PortDriver(kernel, host({ keepTrails: (trails) => kept.push(trails) }), read, quiet).send({ kind: 'wake', picture: false });
     expect(kept).toEqual([{ Notes: [{ href: '/notes', page: 'ListPage' }] }]);
   });
 
@@ -122,7 +129,7 @@ describe('the port driver', () => {
     const driver = new PortDriver(kernel, host(), read, { unclaimed: (out) => unclaimed.push(out), drained: () => undefined });
     const heard: string[] = [];
     driver.send({ kind: 'enter', mountKey: 'k', traits: [] }, (out) => heard.push(out.kind));
-    driver.send({ kind: 'wake' });
+    driver.send({ kind: 'wake', picture: false });
     expect(heard).toEqual(['entered']);
     expect(unclaimed.map((out) => out.kind)).toEqual(['done']);
   });
@@ -131,7 +138,7 @@ describe('the port driver', () => {
     const kernel = new ScriptedKernel((_message, input) => [{ kind: 'failed', input: input + 7, message: 'boom' }]);
     const unclaimed: InputOut[] = [];
     const driver = new PortDriver(kernel, host(), read, { unclaimed: (out) => unclaimed.push(out), drained: () => undefined });
-    driver.send({ kind: 'wake' });
+    driver.send({ kind: 'wake', picture: false });
     expect(unclaimed).toEqual([{ kind: 'failed', input: 7, message: 'boom' }]);
   });
 
@@ -149,7 +156,7 @@ describe('the port driver', () => {
         return next !== undefined ? Promise.resolve(next) : Promise.reject(new Error('down'));
       },
     }), read, quiet);
-    driver.send({ kind: 'wake' });
+    driver.send({ kind: 'wake', picture: false });
     await flush();
     expect(kernel.posted.filter((m) => m.kind === 'answer')).toEqual([
       { kind: 'answer', ask: 1, answer: { kind: 'answered', status: 410, body: '{"code":"SESSION_ENDED"}' } },
@@ -160,7 +167,7 @@ describe('the port driver', () => {
 
   it('keeps one wake: a new nextWake cancels the earlier one, null cancels it, and the wake posts wake', () => {
     const kernel = new ScriptedKernel((message) => {
-      if (message.kind === 'views') return message.frames ? [{ kind: 'nextWake', inMs: null }] : [{ kind: 'nextWake', inMs: 1000 }, { kind: 'nextWake', inMs: 250 }];
+      if (message.kind === 'views') return message.frames ? [{ kind: 'nextWake', inMs: null, picture: false }] : [{ kind: 'nextWake', inMs: 1000, picture: false }, { kind: 'nextWake', inMs: 250, picture: false }];
       return [];
     });
     const page = host();
@@ -168,9 +175,34 @@ describe('the port driver', () => {
     driver.send({ kind: 'views', frames: false, feed: false });
     expect(page.wakes.map((w) => [w.inMs, w.cancelled])).toEqual([[1000, true], [250, false]]);
     page.wakes[1]!.fire();
-    expect(kernel.posted.at(-1)).toEqual({ kind: 'wake' });
+    expect(kernel.posted.at(-1)).toEqual({ kind: 'wake', picture: false });
     driver.send({ kind: 'views', frames: true, feed: false });
     expect(page.wakes.every((w) => w.inMs === 1000 || !w.cancelled || w.inMs === 250)).toBe(true);
+  });
+
+  it('posts one wake at the first of the picture and the timed instant the kernel named, and says which it was', () => {
+    const waiting = (): { page: ReturnType<typeof host>; kernel: ScriptedKernel } => {
+      const kernel = new ScriptedKernel((message) => (message.kind === 'views' ? [{ kind: 'nextWake', inMs: 100, picture: true }] : []));
+      const page = host();
+      new PortDriver(kernel, page, read, quiet).send({ kind: 'views', frames: false, feed: false });
+      return { page, kernel };
+    };
+    const drawn = waiting();
+    drawn.page.pictures[0]!.fire();
+    expect(drawn.kernel.posted.filter((m) => m.kind === 'wake')).toEqual([{ kind: 'wake', picture: true }]);
+    expect(drawn.page.wakes[0]!.cancelled).toBe(true);
+    const timed = waiting();
+    timed.page.wakes[0]!.fire();
+    expect(timed.kernel.posted.filter((m) => m.kind === 'wake')).toEqual([{ kind: 'wake', picture: false }]);
+    expect(timed.page.pictures[0]!.cancelled).toBe(true);
+  });
+
+  it('control: a wake that names no picture asks the host for none', () => {
+    const kernel = new ScriptedKernel((message) => (message.kind === 'views' ? [{ kind: 'nextWake', inMs: 100, picture: false }] : []));
+    const page = host();
+    new PortDriver(kernel, page, read, quiet).send({ kind: 'views', frames: false, feed: false });
+    expect(page.pictures).toEqual([]);
+    expect(page.wakes.map((w) => w.inMs)).toEqual([100]);
   });
 
   it('opens the stream the kernel asks for, posts what it reports, and closes it on closeFeed', () => {
@@ -205,7 +237,7 @@ describe('the port driver', () => {
   it('a register ask is answered with the host register reply, and a failed register as unreachable', async () => {
     const kernel = new ScriptedKernel((message) => (message.kind === 'wake' ? [{ kind: 'register' }] : []));
     const driver = new PortDriver(kernel, host({ registered: () => Promise.reject(new Error('offline')) }), read, quiet);
-    driver.send({ kind: 'wake' });
+    driver.send({ kind: 'wake', picture: false });
     await flush();
     expect(kernel.posted.at(-1)).toEqual({ kind: 'registered', answer: { kind: 'unreachable', message: 'offline' } });
   });

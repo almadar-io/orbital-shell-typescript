@@ -62,6 +62,8 @@ export interface PortHost {
   now(): number;
   /** Call `fire` once, `inMs` from now; answers the cancel. */
   wakeAfter(inMs: number, fire: () => void): () => void;
+  /** Call `fire` once, as the host draws its next picture; answers the cancel. */
+  wakeAtPicture(fire: () => void): () => void;
   /** The program's register answer. */
   registered(): Promise<LegAnswer>;
   /** Post `leg` to `orbital` and answer the reply raw. */
@@ -153,6 +155,20 @@ export class PortDriver {
     this.send({ kind: 'answer', ask, answer: reply });
   }
 
+  /** Post one wake at the first the kernel named: the instant `inMs` from now, or the next picture. */
+  private armWake(inMs: number | null, picture: boolean): () => void {
+    const cancels: Array<() => void> = [];
+    const cancel = (): void => cancels.forEach((stop) => stop());
+    const fire = (atPicture: boolean) => (): void => {
+      cancel();
+      this.cancelWake = undefined;
+      this.send({ kind: 'wake', picture: atPicture }, this.wakeSink?.());
+    };
+    if (inMs !== null) cancels.push(this.host.wakeAfter(inMs, fire(false)));
+    if (picture) cancels.push(this.host.wakeAtPicture(fire(true)));
+    return cancel;
+  }
+
   private handle(out: ClientOut): void {
     switch (out.kind) {
       case 'register':
@@ -169,10 +185,7 @@ export class PortDriver {
         return;
       case 'nextWake':
         this.cancelWake?.();
-        this.cancelWake = out.inMs === null ? undefined : this.host.wakeAfter(out.inMs, () => {
-          this.cancelWake = undefined;
-          this.send({ kind: 'wake' }, this.wakeSink?.());
-        });
+        this.cancelWake = this.armWake(out.inMs, out.picture);
         return;
       case 'openFeed':
         this.closeStream?.();

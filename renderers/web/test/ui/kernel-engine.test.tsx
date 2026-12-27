@@ -361,6 +361,7 @@ describeKernel('useTraitStateMachine on the kernel engine', () => {
           wake = held;
           return () => { if (wake === held) wake = undefined; };
         },
+        wakeAtPicture: () => () => undefined,
       },
       step: async (nowMs) => {
         now = nowMs;
