@@ -39,6 +39,7 @@ const unpainted = (): Opened => ({
   failure: () => undefined,
   attach: vi.fn(),
   release: vi.fn(),
+  waiting: () => true,
 });
 
 (KERNEL_AVAILABLE ? describe : describe.skip)('a navigation and the circuit that would paint it', () => {

@@ -87,7 +87,21 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   const hooks = useRef(options);
   hooks.current = options;
   const shownPath = useRef<string | undefined>(undefined);
+  // A navigation no view took before this host went away holds back nobody's work on a kernel others keep using.
+  const untaken = useRef<Opened[]>([]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // React's development double effects mount again in the same task.
+      queueMicrotask(() => {
+        if (!mounted.current) for (const opened of untaken.current.splice(0)) opened.release();
+      });
+    };
+  }, []);
   const follow = useCallback((opened: Opened) => {
+    untaken.current = [...untaken.current.filter((earlier) => earlier.waiting()), opened];
     void opened.external.then((address) => { if (address !== undefined) hooks.current.onExternal?.(address); });
     void opened.page.then((page) => {
       log.debug('follow:page', { path: page?.path ?? null, page: page?.page ?? null });

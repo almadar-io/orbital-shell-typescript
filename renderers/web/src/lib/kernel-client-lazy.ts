@@ -45,7 +45,7 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     emit: (emitted, onResponse) => client.then((c) => c.emit(emitted, onResponse)),
     viewerLocale: (locale) => client.then((c) => c.viewerLocale(locale)),
     startFrames: (onFrame) => hold((c) => c.startFrames(onFrame)),
-    feed: (onFolded) => hold((c) => c.feed(onFolded)),
+    feed: (onFolded, onServer) => hold((c) => c.feed(onFolded, onServer)),
     traitState: (traitName) => loaded?.traitState(traitName),
     sessionTheme: () => loaded?.sessionTheme(),
     sessionLocale: () => loaded?.sessionLocale(),
@@ -56,7 +56,7 @@ export function createLazyKernelClient(opts: KernelClientOptions): KernelClient 
     open: (message) => {
       let made: Opened | undefined;
       const inner = client.then((c) => (made = c.open(message)));
-      return { page: inner.then((opened) => opened.page), external: inner.then((opened) => opened.external), failure: () => made?.failure(), attach: (sink) => { void inner.then((opened) => opened.attach(sink)); }, release: () => { void inner.then((opened) => opened.release()); } };
+      return { page: inner.then((opened) => opened.page), external: inner.then((opened) => opened.external), failure: () => made?.failure(), attach: (sink) => { void inner.then((opened) => opened.attach(sink)); }, release: () => { void inner.then((opened) => opened.release()); }, waiting: () => made?.waiting() ?? true };
     },
     mountOpened: (opened, hooks) => client.then((c) => c.mountOpened(opened, hooks)),
     onOpened: (listener) => hold((c) => c.onOpened(listener)),

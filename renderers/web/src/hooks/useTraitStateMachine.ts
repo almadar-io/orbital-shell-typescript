@@ -23,6 +23,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { TransitionTapContext } from './circuit/transitionTap';
 import type {
+  ClientEffectByTrait,
   EmittedEvent,
   EntityRow,
   EventPayload,
@@ -347,22 +348,27 @@ export function useTraitStateMachine(
   });
 
   // The live stream is the session's lifetime (EXEC-DIST-9): the kernel opens it, folds each frame and decides who hears
-  // it; this view paints each fold's effects and republishes its emits for bus subscribers outside the kernel.
-  const paintFeed = useCallback((outcome: FeedOutcome): void => {
+  // it; this view paints each fold's effects as they land (two frames may end in another order than they drew) and
+  // republishes a frame's emits for bus subscribers outside the kernel once it ended.
+  const settleFeed = useCallback((outcome: FeedOutcome): void => {
     const item = outcome.item;
     if (item?.kind === 'dispatch') {
       recordDispatchVerdict(item.orbital, item.event, outcome.error !== undefined ? { error: outcome.error } : { response: outcome.response });
     }
     if (outcome.error !== undefined) return;
-    slotFlush.applyClientEffects(outcome.response.clientEffectsByTrait, options.navigate, options.navigateBack);
     for (const emitted of outcome.response.emittedEvents) {
       eventBus.emit(`UI:${emitted.event}`, emitted.payload, { ...(emitted.source ?? {}), dispatched: true });
     }
     if (item !== undefined) void afterSettle(item.event, item.kind === 'dispatch' ? item.payload : undefined);
-  }, [slotFlush, eventBus, options.navigate, options.navigateBack, afterSettle]);
+  }, [eventBus, afterSettle]);
+  const paintFeed = useCallback((effects: ClientEffectByTrait[]): void => {
+    slotFlush.applyClientEffects(effects, options.navigate, options.navigateBack);
+  }, [slotFlush, options.navigate, options.navigateBack]);
+  const settleFeedRef = useRef(settleFeed);
+  settleFeedRef.current = settleFeed;
   const paintFeedRef = useRef(paintFeed);
   paintFeedRef.current = paintFeed;
-  useEffect(() => kernelClient.feed((outcome) => paintFeedRef.current(outcome)), [kernelClient]);
+  useEffect(() => kernelClient.feed((outcome) => settleFeedRef.current(outcome), (effects) => paintFeedRef.current(effects)), [kernelClient]);
 
   // Mount in one round trip: every entering trait's lifecycle arm runs and
   // paints at once, then one mount leg is posted and folded.
