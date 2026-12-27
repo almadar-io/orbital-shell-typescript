@@ -1,5 +1,5 @@
 // Runtime Spec Clause 8.3: the kernel names the traits that left the page and the leg that releases each, and the client posts them so the server pauses their mount-scoped ticks.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { OrbitalSchema } from '@almadar/core';
 import type { EventTransport, EventTransportRegisterResult } from '../../src';
@@ -62,9 +62,39 @@ async function mount(engine: KernelEngineValue, transport: RecordingTransport, a
 
 type Hook = Awaited<ReturnType<typeof mount>>;
 const enter = (hook: Hook, list: string[]) => act(async () => { await hook.result.current.engine!.enter(undefined, 'page', list); });
+/** [`enter`] while the host does not answer: the page is entered or not, no matter which. */
+const enterUnheard = (hook: Hook, list: string[]) => act(async () => { await hook.result.current.engine!.enter(undefined, 'page', list).catch(() => undefined); });
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
 describe.each(ENGINES)('the kernel client posts $UNMOUNT for traits leaving the page [%s engine]', (_name, engine) => {
+  it('with no register reply handed in, the host is asked for one', async () => {
+    const transport = new RecordingTransport();
+    const register = vi.spyOn(transport, 'register');
+    await mount(engine, transport);
+    await flush();
+    expect(register).toHaveBeenCalled();
+  });
+
+  it('control: while the reply is awaited from the caller, the host is not asked', async () => {
+    const transport = new RecordingTransport();
+    const register = vi.spyOn(transport, 'register');
+    await mount(engine, transport, true);
+    await flush();
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it('a register that got no reply is sent again when the kernel next needs it', async () => {
+    const transport = new RecordingTransport();
+    const register = vi.spyOn(transport, 'register').mockResolvedValueOnce({ success: false, answer: { kind: 'unreachable', message: 'offline' } });
+    const hook = await mount(engine, transport);
+    await enterUnheard(hook, ['Ticker', 'Notes']);
+    await enterUnheard(hook, ['Notes']);
+    await flush();
+    await enterUnheard(hook, ['Ticker']);
+    await flush();
+    expect(register).toHaveBeenCalledTimes(2);
+  });
+
   it('entering posts no unmount', async () => {
     const transport = new RecordingTransport();
     const hook = await mount(engine, transport);

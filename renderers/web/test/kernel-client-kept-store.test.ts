@@ -11,7 +11,7 @@ function clientOver(kernel: KernelInstance) {
   return createKernelClient({
     instance: Promise.resolve(kernel),
     store: createMemoryCircuitStore([]),
-    registered: new Promise(() => undefined),
+    registered: () => new Promise(() => undefined),
     clientId: 'test',
     kvStore: { app: 'shop' },
   });

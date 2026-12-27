@@ -1,13 +1,13 @@
 /**
  * Opens the browser store for a program's `[persistent: x, browser]`
- * entities, one database per app and viewer locale. `none` when the kernel names no store; the database holds the rows, the kernel reads, queries and decides every write; a failure to open is a state
+ * entities, one database per app. `none` when the kernel names no store; the database holds the rows, the kernel reads, queries and decides every write; a failure to open is a state
  * the host shows, never a silent fallback to another store.
  */
 import { useEffect, useState } from 'react';
 import type { OrbitalSchema } from '@almadar/core';
 import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { browserStoreName, openBrowserStore } from '../../runtime';
-import { seedBrowserStore, storedEntities } from '../../runtime/evaluation/persisted-memory';
+import { prepareBrowserStore, storedEntities } from '../../runtime/evaluation/persisted-memory';
 import { KernelLoaderMissingError, useKernelEngine, type KernelEngineValue } from '../../providers/KernelEngineContext';
 import type { BrowserStore } from '../../runtime/evaluation/browser-store-transport';
 import type { PersistenceAdapter } from '@almadar/core';
@@ -51,13 +51,13 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
         if (engine === null) throw new KernelLoaderMissingError();
         const kernel = await engine.loadModule();
         needed = Object.keys(KernelEngine.browserStores(kernel, { ...schema, lazyPages: [] })).length > 0;
-        const database = await openBrowserStore(browserStoreName(appName, locale), schema, kernel);
+        const database = await openBrowserStore(browserStoreName(appName), schema, kernel);
         if (database === null) {
           if (!cancelled) setState({ status: 'none' });
           return;
         }
         opened = database;
-        const seed = (program: OrbitalSchema): Promise<void> => seedBrowserStore(kernel, database, storedEntities(program.orbitals, database.stores), database.stores, locale);
+        const seed = (program: OrbitalSchema): Promise<void> => prepareBrowserStore(kernel, database, storedEntities(program.orbitals, database.stores), database.stores, locale);
         await seed(schema);
         if (!cancelled) setState({ status: 'ready', store: database, entityTypes: new Set(Object.keys(database.stores)), seed });
       } catch (err: unknown) {

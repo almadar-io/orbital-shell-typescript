@@ -6,6 +6,24 @@ import { nativeMemoryPersistence } from './native-memory.js';
 export interface BrowserDatabase extends Omit<PersistenceAdapter, 'commitRows' | 'writeCapabilities'>, Required<Pick<PersistenceAdapter, 'commitRows' | 'writeCapabilities'>> {
   /** Whether any visit wrote a row of this store: an entity's declared `instances` are written only on its first visit. */
   written(store: string): Promise<boolean>;
+  /** Moves a store's rows out of the per-language databases of the earlier layout, once (`IndexedDbPersistence.moveLanguageRows`). */
+  moveLanguageRows(store: string, sampleIds: ReadonlySet<string>, language: string | undefined): Promise<void>;
+}
+
+/** Brings each store up to date before a program reads it: earlier rows are moved in, then a first visit is seeded. */
+export async function prepareBrowserStore(kernel: KernelModule, database: Pick<BrowserDatabase, 'written' | 'commitRows' | 'moveLanguageRows'>, entities: readonly OrbitalEntity[], stores: Readonly<Record<string, string>>, locale?: string): Promise<void> {
+  const samples = new Map<string, Set<string>>();
+  for (const entity of entities) {
+    const store = stores[entity.name];
+    if (store === undefined) throw new Error(`prepareBrowserStore: the kernel names no browser store for ${entity.name}`);
+    const ids = samples.get(store) ?? new Set<string>();
+    for (const row of [entity.instances ?? [], ...Object.values(entity.localeInstances ?? {})].flat()) {
+      if (typeof row.id === 'string') ids.add(row.id);
+    }
+    samples.set(store, ids);
+  }
+  for (const [store, ids] of samples) await database.moveLanguageRows(store, ids, locale);
+  await seedBrowserStore(kernel, database, entities, stores, locale);
 }
 
 /** The entities of `orbitals` the kernel names a browser store for. */

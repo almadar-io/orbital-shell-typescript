@@ -3,7 +3,7 @@
  * (`@almadar/kernel`, WebAssembly) decides every execution step; this host answers the I/O it asks for
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
-import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundBegunSchema, InboundHeldSchema, InboundSettledSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
+import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundBegunSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
 import { decodeEventRequest, decodeEventResponse, decodeProgramSurface, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
 
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
@@ -384,14 +384,24 @@ export class KernelEngine {
     return drive;
   }
 
-  /** An inbound delivery whose handler event the host evaluated: the kernel's answer, or the id it keeps the delivery open under until a wake settles it. */
-  inboundHold(route: InboundRoute, emitted: readonly { event: string; payload?: EventPayload }[], error: string | undefined, nowMs: number): { answer: InboundAnswer } | { pending: number } {
-    return InboundHeldSchema.parse(JSON.parse(this.handle.inboundHold(JSON.stringify({ route, emitted, ...(error !== undefined ? { error } : {}) }), nowMs)));
+  /** An inbound delivery whose handler event the host evaluated: its answer, once the kernel has it (now, or after a later wake). */
+  inboundHold(route: InboundRoute, emitted: readonly { event: string; payload?: EventPayload }[], error: string | undefined, nowMs: number): Promise<InboundAnswer> {
+    return new Promise<InboundAnswer>((resolve, reject) => {
+      this.handle.inboundHold(JSON.stringify({ route, emitted, ...(error !== undefined ? { error } : {}) }), nowMs, (answer, failure) => {
+        // A throw here would reach no caller: the callback is the kernel's.
+        try {
+          if (answer === undefined) reject(new Error(failure));
+          else resolve(InboundAnswerSchema.parse(JSON.parse(answer)));
+        } catch (error) {
+          reject(error);
+        }
+      });
+    });
   }
 
-  /** The events a wake evaluated, added to every open inbound delivery: the deliveries the kernel closed, each with its answer. `failure` is why one of the wake's requests failed. */
-  inboundSettle(emitted: readonly { event: string; payload?: EventPayload }[], nowMs: number, failure?: string): { id: number; answer: InboundAnswer }[] {
-    return InboundSettledSchema.array().parse(JSON.parse(this.handle.inboundSettle(JSON.stringify({ emitted, ...(failure !== undefined ? { failure } : {}) }), nowMs)));
+  /** The events a wake evaluated, added to every open inbound delivery; the kernel answers those now due. `failure` is why one of the wake's requests failed. */
+  inboundSettle(emitted: readonly { event: string; payload?: EventPayload }[], nowMs: number, failure?: string): void {
+    this.handle.inboundSettle(JSON.stringify({ emitted, ...(failure !== undefined ? { failure } : {}) }), nowMs);
   }
 
   /** How long after monotonic `nowMs` the host wakes the clock next; `undefined` while nothing is ever due. */

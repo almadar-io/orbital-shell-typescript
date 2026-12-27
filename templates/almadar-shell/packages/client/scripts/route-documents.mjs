@@ -49,7 +49,7 @@ const OWNED = ' data-orb-head';
 export function headTags(route, site = {}) {
   // A noindex document carries only the directive — the same tags the
   // client's usePageHead keeps for it (no canonical/social signals).
-  if (route.indexing === 'noindex') return ['<meta name="robots" content="noindex"' + OWNED + ' />'];
+  if (route.noindex === true) return ['<meta name="robots" content="noindex"' + OWNED + ' />'];
   const tags = [];
   if (route.description !== undefined) tags.push(`<meta name="description" content="${escapeHtml(route.description)}"${OWNED} />`);
   if (site.origin !== undefined) tags.push(`<link rel="canonical" href="${escapeHtml(canonicalUrl(site.origin, route.path))}"${OWNED} />`);

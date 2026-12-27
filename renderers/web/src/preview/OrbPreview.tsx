@@ -183,7 +183,7 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     ...(onNavigate !== undefined ? { navigate: onNavigate } : {}),
     ...(onNavigateBack !== undefined ? { navigateBack: onNavigateBack } : {}),
     ...(routeParams !== undefined ? { initPayload: routeParams } : {}),
-    ...(hasBridge ? { transport: bridge.transport, ...(bridge.registered !== undefined ? { registered: bridge.registered } : {}), awaitTopology: !bridge.topologyKnown } : {}),
+    ...(hasBridge ? { transport: bridge.transport, register: bridge.register, ...(bridge.registered !== undefined ? { registered: bridge.registered } : {}), awaitTopology: !bridge.topologyKnown } : {}),
     ...(browserStore !== undefined ? { browserStore } : {}),
     ...(onMountSettled !== undefined ? { onMountSettled } : {}),
     ...(onTraced !== undefined ? { onTraced } : {}),
@@ -819,8 +819,7 @@ function OrbPreviewRouted({
       ? {
           title: stampedHead?.title ?? activePage.title,
           description: stampedHead?.description ?? activePage.description,
-          access: activePage.access,
-          indexing: activePage.indexing,
+          noindex: activePage.noindex,
           origin: site?.origin,
           siteName: site?.name,
           path: concreteCurrentPath,

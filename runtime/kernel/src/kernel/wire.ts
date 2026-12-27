@@ -219,10 +219,10 @@ export interface KernelServerHandle {
   wake(nowMs: number): string;
   /** One drive of the kernel's clock at monotonic `nowMs`, as `DriveDue` JSON: the `runTick` requests due by orbital, the relayed items, the released completions and the next wake. */
   driveDue(nowMs: number): string;
-  /** An inbound delivery the host evaluated: `{ route, emitted, error? }` in, `{ answer }` or `{ pending }` out; the kernel keeps a pending one open. */
-  inboundHold(holdJson: string, nowMs: number): string;
-  /** What a wake evaluated, added to the open inbound deliveries: `{ emitted }` in, the `[{ id, answer }]` it closed out. */
-  inboundSettle(settleJson: string, nowMs: number): string;
+  /** An inbound delivery the host evaluated: `{ route, emitted, error? }` in; `answered` hears its answer as JSON, or why there is none. */
+  inboundHold(holdJson: string, nowMs: number, answered: (answer: string | undefined, failure: string | undefined) => void): void;
+  /** What a wake evaluated, added to the open inbound deliveries: `{ emitted, failure? }` in. */
+  inboundSettle(settleJson: string, nowMs: number): void;
   /** How long after monotonic `nowMs` the host wakes the clock next; absent while nothing is ever due. */
   nextWakeInMs(nowMs: number): number | null | undefined;
   tickPause(): void;

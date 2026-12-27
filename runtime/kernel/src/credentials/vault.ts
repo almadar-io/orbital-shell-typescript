@@ -310,8 +310,18 @@ export class CredentialVault {
     return this.exclusive(false, () => this.kernel.remove(envVar, principal), principal);
   }
 
-  private readonly flights = new Map<string, Promise<string | undefined>>();
-  private readonly turns = new Map<string, Promise<CredentialStanding>>();
+  private readonly turns = new Map<string, Promise<void>>();
+
+  /** The kernel store's single flight (`EncryptedCredentialStore::flight`): one refresh-token exchange of a credential at a time. */
+  private inTurn<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const mine = (this.turns.get(key) ?? Promise.resolve()).then(run);
+    const settled = mine.then(() => undefined, () => undefined);
+    this.turns.set(key, settled);
+    void settled.then(() => {
+      if (this.turns.get(key) === settled) this.turns.delete(key);
+    });
+    return mine;
+  }
 
   private async post(post: TokenEndpointPost, begun: { request: TokenRequest; ticket: number }): Promise<TokenReply> {
     try {
@@ -345,55 +355,44 @@ export class CredentialVault {
       };
       if (grant.grant !== 'refresh_token') return { ok: await run() };
       const key = credentialStorageKey({ name: grant.name, ...(grant.principal !== undefined ? { principal: grant.principal } : {}) });
-      const previous = this.turns.get(key);
-      const mine = (async (): Promise<CredentialStanding> => {
-        await previous?.catch(() => undefined);
-        return run();
-      })();
-      this.turns.set(key, mine);
-      try {
-        return { ok: await mine };
-      } finally {
-        if (this.turns.get(key) === mine) this.turns.delete(key);
-      }
+      return { ok: await this.inTurn(key, run) };
     } catch (error) {
       if (error instanceof CredentialExchangeError) return { error: { kind: error.kind, message: error.message } };
       throw error;
     }
   }
 
-  /** The credential `envVar` for `principal`, refreshed first through `post` when it is past its expiry; concurrent resolves share one refresh. Undefined when nothing is held, nothing can renew it, or the provider refused (which drops the row). */
-  async resolveFresh(envVar: string, principal: string | undefined, post: TokenEndpointPost): Promise<string | undefined> {
+  private beginRefresh(envVar: string, principal: string | undefined): { resolved: string | undefined } | { request: TokenRequest; ticket: number } {
     const begun = objectOf(this.current().refreshBegin(envVar, principal), 'refresh outcome');
     if (begun.error !== undefined) {
       const failure = failureOf(begun.error);
       throw new CredentialExchangeError(failure.kind, failure.message);
     }
     const ok = begun.ok;
-    if (!isJsonObject(ok)) throw new Error('the kernel refresh outcome is malformed');
-    if (ok.exchange === undefined) return typeof ok.resolved === 'string' ? ok.resolved : undefined;
+    if (ok === undefined || !isJsonObject(ok)) throw new Error('the kernel refresh outcome is malformed');
+    if (ok.exchange === undefined) return { resolved: typeof ok.resolved === 'string' ? ok.resolved : undefined };
+    return requestOf(ok.exchange);
+  }
+
+  /** The credential `envVar` for `principal`, refreshed first through `post` when it is past its expiry; a resolve that waited its turn reads the kernel's answer again. Undefined when nothing is held, nothing can renew it, or the provider refused (which drops the row). */
+  async resolveFresh(envVar: string, principal: string | undefined, post: TokenEndpointPost): Promise<string | undefined> {
     const key = credentialStorageKey({ name: envVar, ...(principal !== undefined ? { principal } : {}) });
-    const running = this.flights.get(key);
-    if (running !== undefined) {
-      this.current().connectAbandon(requestOf(ok.exchange).ticket);
-      return running;
+    if (this.turns.has(key)) {
+      const peeked = this.beginRefresh(envVar, principal);
+      if ('resolved' in peeked) return peeked.resolved;
+      this.current().connectAbandon(peeked.ticket);
     }
-    const request = requestOf(ok.exchange);
-    const flight = (async (): Promise<string | undefined> => {
+    return this.inTurn(key, async (): Promise<string | undefined> => {
+      const begun = this.beginRefresh(envVar, principal);
+      if ('resolved' in begun) return begun.resolved;
       try {
-        await this.finish(request.ticket, await this.post(post, request));
+        await this.finish(begun.ticket, await this.post(post, begun));
       } catch (error) {
         if (error instanceof CredentialExchangeError && error.kind === 'invalid_grant') return undefined;
         throw error;
       }
       return this.resolve(envVar, principal);
-    })();
-    this.flights.set(key, flight);
-    try {
-      return await flight;
-    } finally {
-      this.flights.delete(key);
-    }
+    });
   }
 
   /** Re-encrypt every row under the current master key; a row the kernel cannot read fails it before any row changes. */

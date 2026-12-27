@@ -36,6 +36,7 @@ function heldKernel() {
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
     framesSince: () => JSON.stringify({ session: '$program', from: 0, to: 1, ops: [['clear'], ['put', 'Catalog', { n: 2 }]] }),
+    frameAdmits: () => 'applied',
     sessionTheme: () => undefined,
     sessionLocale: () => undefined,
     sessionIdentity: () => undefined,
@@ -71,7 +72,7 @@ describe('two clients over one kernel with an answer in flight across the swap',
     const options = (store: ReturnType<typeof createMemoryCircuitStore>) => ({
       instance: Promise.resolve(kernel),
       store,
-      registered: Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
+      registered: () => Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
       clientId: 'test',
     });
     const oldStore = createMemoryCircuitStore([trait]);
@@ -96,7 +97,7 @@ describe('a successor client over the same kernel', () => {
     const options = (store: ReturnType<typeof createMemoryCircuitStore>) => ({
       instance: Promise.resolve(kernel),
       store,
-      registered: Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
+      registered: () => Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
       clientId: 'test',
     });
     await createKernelClient(options(createMemoryCircuitStore([trait]))).routeMounts('/');

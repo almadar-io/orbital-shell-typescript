@@ -39,8 +39,7 @@ export interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
   onSearch?: (value: string) => void;
 
   /**
-   * Debounce delay in milliseconds
-   * @default 300
+   * Debounce delay in milliseconds; a box that states none sends each change at once
    */
   debounceMs?: number;
 
@@ -66,7 +65,7 @@ export interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
    */
   className?: ClassString;
 
-  /** Declarative search event — emits UI:{event} on query submit; without one, a box with `entity` or `query` emits UI:SEARCH */
+  /** Declarative search event — emits UI:{event} on query submit; a box without one emits none */
   event?: EventEmit<{ searchTerm: string; entity?: string }>;
 
   /**
@@ -104,7 +103,7 @@ export interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
 export const SearchInput: React.FC<SearchInputProps> = ({
   value,
   onSearch,
-  debounceMs = 300,
+  debounceMs,
   isLoading = false,
   placeholder,
   clearable = true,
@@ -146,7 +145,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
     const named = { searchTerm: term, ...(entity !== undefined ? { entity } : {}) };
     if (event && event !== 'SEARCH') {
       eventBus.emit(`UI:${event}`, named);
-    } else if (event || entity || query) {
+    } else if (event) {
       eventBus.emit('UI:SEARCH', { ...named, ...(query !== undefined ? { query } : {}) });
     }
   }, [value, onSearch, event, entity, query, eventBus]);
@@ -166,6 +165,10 @@ export const SearchInput: React.FC<SearchInputProps> = ({
 
     setListOpen(true);
     setActive(-1);
+    if (debounceMs === undefined) {
+      submit(newValue);
+      return;
+    }
     const timer = setTimeout(() => {
       pendingRef.current = null;
       submit(newValue);

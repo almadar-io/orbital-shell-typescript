@@ -21,10 +21,10 @@ const manifest = {
   routes: [
     { path: '/', page: 'Home', locale: 'en', dir: 'ltr', access: 'public', indexing: 'index', title: 'Home', description: 'Welcome' },
     { path: '/ar', page: 'HomeAr', locale: 'ar', dir: 'rtl', access: 'public', indexing: 'index', title: 'الرئيسية', description: 'أهلا' },
-    { path: '/terms', page: 'Terms', locale: 'en', dir: 'ltr', access: 'public', indexing: 'noindex', title: 'Terms' },
-    { path: '/account', page: 'Account', locale: 'en', dir: 'ltr', access: 'authenticated', indexing: 'noindex', title: 'Account' },
+    { path: '/terms', page: 'Terms', locale: 'en', dir: 'ltr', access: 'public', indexing: 'noindex', noindex: true, title: 'Terms' },
+    { path: '/account', page: 'Account', locale: 'en', dir: 'ltr', access: 'authenticated', indexing: 'noindex', noindex: true, title: 'Account' },
     { path: '/docs', page: 'Docs', locale: 'en', dir: 'ltr' },
-    { path: '/posts/:id', page: 'Post', locale: 'en', dir: 'ltr', access: 'public', indexing: 'noindex' },
+    { path: '/posts/:id', page: 'Post', locale: 'en', dir: 'ltr', access: 'public', indexing: 'noindex', noindex: true },
   ],
 };
 
@@ -171,7 +171,7 @@ describe('a route share image', () => {
   });
 
   it('control: a noindex route carries only the directive, image or not', () => {
-    expect(headTags({ path: '/x', access: 'public', indexing: 'noindex', image: 'https://example.org/a.jpg' }, site)).toEqual(['<meta name="robots" content="noindex" data-orb-head />']);
+    expect(headTags({ path: '/x', access: 'public', indexing: 'noindex', noindex: true, image: 'https://example.org/a.jpg' }, site)).toEqual(['<meta name="robots" content="noindex" data-orb-head />']);
   });
 });
 
@@ -224,7 +224,7 @@ describe('documentFiles', () => {
   it('writeRouteDocuments writes the public notFound route to both files', () => {
     const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'route-docs-404-'));
     fs.writeFileSync(path.join(dist, 'index.html'), INDEX);
-    const written = writeRouteDocuments({ site, routes: [{ path: '/not-found', page: 'NotFound', access: 'public', indexing: 'noindex', notFound: true }] }, dist);
+    const written = writeRouteDocuments({ site, routes: [{ path: '/not-found', page: 'NotFound', access: 'public', indexing: 'noindex', noindex: true, notFound: true }] }, dist);
     expect(written).toContain('404.html');
     expect(fs.readFileSync(path.join(dist, '404.html'), 'utf8')).toBe(fs.readFileSync(path.join(dist, 'not-found/index.html'), 'utf8'));
   });

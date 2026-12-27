@@ -32,7 +32,7 @@
  */
 
 import type React from 'react';
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useState, useCallback, useRef, useMemo } from 'react';
 import { isNotificationSlot } from '../lib/slot-definitions';
 import { RENDERED_SLOTS } from '@almadar/core';
 import type { EventPayloadValue, RenderItemLambda, RowSetMarker, UISlot } from '@almadar/core';
@@ -112,8 +112,6 @@ export interface SlotContent {
   props: SlotProps | string;
   /** Priority for conflict resolution (higher wins) */
   priority: number;
-  /** Auto-dismiss timestamp (for toasts) */
-  autoDismissAt?: number;
   /** Callback when dismissed */
   onDismiss?: () => void;
   /** Source trait that rendered this content */
@@ -142,8 +140,6 @@ export interface SlotRenderConfig {
   props?: SlotProps | string;
   /** Priority (default: 0) */
   priority?: number;
-  /** Auto-dismiss after ms (for toasts) */
-  autoDismissMs?: number;
   /** Callback on dismiss */
   onDismiss?: () => void;
   /** Source trait name */
@@ -362,7 +358,6 @@ export function useUISlotManager(): UISlotManager {
   // derived from this.
   const [sources, setSources] = useState<Partial<Record<UISlot, SlotSources>>>(DEFAULT_SOURCES);
   const subscribersRef = useRef<Set<SlotChangeCallback>>(new Set());
-  const timersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
 
   // Reverse index: traitName → most-recent SlotContent. Built
   // opportunistically from `SlotContent.sourceTrait` as each `render()`
@@ -395,14 +390,6 @@ export function useUISlotManager(): UISlotManager {
     }
     return out;
   }, [sources, declaredOrder]);
-
-  // Clean up timers on unmount
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach((timer) => clearTimeout(timer));
-      timersRef.current.clear();
-    };
-  }, []);
 
   // Notify subscribers of slot changes
   const notifySubscribers = useCallback((slot: UISlot, content: SlotContent | null) => {
@@ -480,8 +467,6 @@ export function useUISlotManager(): UISlotManager {
       const last = lastWriteRef.current.get(writeKey);
       if (
         last &&
-        !(config.autoDismissMs && config.autoDismissMs > 0) &&
-        last.autoDismissAt === undefined &&
         last.priority === content.priority &&
         last.pattern === content.pattern &&
         last.transitionEvent === content.transitionEvent &&
@@ -503,35 +488,6 @@ export function useUISlotManager(): UISlotManager {
         notifyTraitSubscribers(content.sourceTrait, content);
       }
 
-      // Set auto-dismiss timer if specified
-      if (config.autoDismissMs && config.autoDismissMs > 0) {
-        content.autoDismissAt = Date.now() + config.autoDismissMs;
-        // The id is now stable per slot+source, so a re-emission reuses this timer key —
-        // clear any prior timer first so re-rendering RESETS the dismiss window instead of
-        // leaking a stale timer.
-        const prevTimer = timersRef.current.get(id);
-        if (prevTimer) clearTimeout(prevTimer);
-        const timer = setTimeout(() => {
-          setSources((prev) => {
-            const slotSources = prev[config.target];
-            // Match by content-object IDENTITY, not id: with a stable id, only the EXACT
-            // content this timer was created for should auto-dismiss — a newer re-emission
-            // replaces the object (same id) and must NOT be dismissed by this old timer.
-            if (slotSources && slotSources[sourceKey] === content) {
-              content.onDismiss?.();
-              const next = { ...slotSources };
-              delete next[sourceKey];
-              const updated = { ...prev, [config.target]: next };
-              notifySubscribers(config.target, aggregateSlot(next, declaredOrderRef.current));
-              return updated;
-            }
-            return prev;
-          });
-          timersRef.current.delete(id);
-        }, config.autoDismissMs);
-        timersRef.current.set(id, timer);
-      }
-
       setSources((prev) => {
         const slotSources = prev[config.target] ?? {};
         const existing = slotSources[sourceKey];
@@ -542,8 +498,7 @@ export function useUISlotManager(): UISlotManager {
         // expression is the same parsed-AST node every flush. Reconcile and
         // reuse the existing identities; when NOTHING changed, bail the
         // write entirely so no subscriber notifies and no React reconcile
-        // runs. Auto-dismiss content is excluded: bailing would strand the
-        // freshly-reset timer on a content object that was never stored.
+        // runs.
         if (
           existing &&
           existing.priority === content.priority &&
@@ -552,7 +507,6 @@ export function useUISlotManager(): UISlotManager {
           existing.fromState === content.fromState &&
           existing.entity === content.entity &&
           existing.nodeId === content.nodeId &&
-          existing.autoDismissAt === undefined && content.autoDismissAt === undefined &&
           (existing.onDismiss === undefined) === (content.onDismiss === undefined)
         ) {
           const reconciled = reconcileSlotProps(existing.props, content.props);
@@ -608,11 +562,6 @@ export function useUISlotManager(): UISlotManager {
         }
         // Fire onDismiss + trait cleanups for every source in the slot.
         for (const content of Object.values(slotSources)) {
-          const timer = timersRef.current.get(content.id);
-          if (timer) {
-            clearTimeout(timer);
-            timersRef.current.delete(content.id);
-          }
           content.onDismiss?.();
           if (content.sourceTrait && !isNotificationSlot(slot)) {
             unindexTrait(content.sourceTrait);
@@ -658,11 +607,6 @@ export function useUISlotManager(): UISlotManager {
           return prev;
         }
         const content = slotSources[sourceKey];
-        const timer = timersRef.current.get(content.id);
-        if (timer) {
-          clearTimeout(timer);
-          timersRef.current.delete(content.id);
-        }
         content.onDismiss?.();
         if (content.sourceTrait && !isNotificationSlot(slot) && unchanged()) {
           unindexTrait(content.sourceTrait);
@@ -691,11 +635,6 @@ export function useUISlotManager(): UISlotManager {
           );
           if (!matchKey) continue;
           const content = slotSources[matchKey];
-          const timer = timersRef.current.get(id);
-          if (timer) {
-            clearTimeout(timer);
-            timersRef.current.delete(id);
-          }
           content.onDismiss?.();
           if (content.sourceTrait && !isNotificationSlot(slot)) {
             unindexTrait(content.sourceTrait);
@@ -715,10 +654,6 @@ export function useUISlotManager(): UISlotManager {
   // Clear all slots
   const clearAll = useCallback(() => {
     lastWriteRef.current.clear();
-    // Clear all timers
-    timersRef.current.forEach((timer) => clearTimeout(timer));
-    timersRef.current.clear();
-
     setSources((prev) => {
       // Call onDismiss for every source entry and notify subscribers.
       for (const slot of ALL_SLOTS) {

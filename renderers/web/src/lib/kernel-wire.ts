@@ -39,6 +39,8 @@ export interface KernelInstance {
   blobsReleased(): string;
   /** The frame delta a painter at version `since` of this kernel's frames needs (`FrameDelta` JSON): empty when current, else a snapshot. */
   framesSince(since: number): string;
+  /** What a painter holding `paintedJson` does with `deltaJson` (its first op is enough): `applied`, `stale` or `gap`. */
+  frameAdmits(paintedJson: string, deltaJson: string): string;
   /** The theme key the server bound to this client's session with `theme/set` (mirrored from its frames); `undefined` when none is. */
   sessionTheme(): string | undefined;
   /** The locale the server bound to this client's session with `locale/set` (mirrored from its frames); `undefined` when none is. */

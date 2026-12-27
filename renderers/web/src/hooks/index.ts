@@ -2,51 +2,6 @@
  * Hooks barrel export
  */
 
-// File System hook for WebContainer operations
-export {
-  useFileSystem,
-  type FileSystemStatus,
-  type FileSystemFile,
-  type SelectedFile,
-  type UseFileSystemResult,
-} from './useFileSystem';
-
-// Extensions hook for editor language support
-export {
-  useExtensions,
-  type Extension,
-  type ExtensionManifest,
-  type UseExtensionsOptions,
-  type UseExtensionsResult,
-} from './useExtensions';
-
-// File Editor hook for managing open files
-export {
-  useFileEditor,
-  type OpenFile,
-  type UseFileEditorOptions,
-  type UseFileEditorResult,
-} from './useFileEditor';
-
-// Compile hook for schema compilation
-export {
-  useCompile,
-  type CompileStage,
-  type CompileResult,
-  type UseCompileResult,
-} from './useCompile';
-
-// Preview hook for runtime preview
-export { usePreview } from './usePreview';
-
-// Agent Chat hook for AI agent interactions
-export { useAgentChat } from './useAgentChat';
-
-// Validation hook for schema validation
-export { useValidation } from './useValidation';
-
-// DeepAgent generation hook
-export { useDeepAgentGeneration } from './useDeepAgentGeneration';
 
 // EventBus hooks for trait communication
 

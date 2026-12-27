@@ -70,7 +70,7 @@ function pageOpening() {
     instance: Promise.resolve(kernel),
     store: createMemoryCircuitStore([]),
     transport,
-    registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+    registered: () => Promise.resolve({ kind: 'unreachable', message: 'none' }),
     clientId: 'test',
   });
   const painted: string[] = [];

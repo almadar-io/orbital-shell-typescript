@@ -55,6 +55,7 @@ function fakeKernel(seen: Seen, heldFails = false): KernelInstance {
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
     framesSince: () => JSON.stringify({ session: '$program', from: 0, to: 0, ops: [] }),
+    frameAdmits: () => 'applied',
     sessionTheme: () => undefined,
     sessionLocale: () => undefined,
     sessionIdentity: () => undefined,
@@ -88,7 +89,7 @@ const heldPosts = (seen: Seen): Posted[] => seen.posted.filter((p) => p.kind ===
 const clientOver = (k: KernelInstance, withGpu = true) => createKernelClient({
   instance: Promise.resolve(k),
   store: createMemoryCircuitStore(),
-  registered: Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
+  registered: () => Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
   clientId: 'test',
   ...(withGpu ? { gpu: Promise.resolve(gpuHost) } : {}),
 });

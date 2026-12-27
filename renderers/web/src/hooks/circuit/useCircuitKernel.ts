@@ -33,7 +33,7 @@ import type {
 import { mintUlid } from '@almadar/core';
 import { createMemoryCircuitStore, type CircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 import type { ClientKernel, ClientKernelOutcome } from '@almadar/shell-runtime/client/client-kernel';
-import { registeredInProcess, type EventTransport } from '@almadar/shell-runtime/client/EventTransport';
+import { type EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import type { HopBatch, LazyAnswer, LegAnswer } from '@almadar/core/kernel-wire';
 import type { ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 import { writeDefsJson } from '@almadar/shell-runtime/kernel/blobs';
@@ -43,7 +43,8 @@ import { ClientTicksPausedContext } from './useClientTicks';
 import type { SchemaMetadata } from '@almadar/core';
 import { KEPT_SCENES } from '../../lib/drawable/orbital/kept-scenes';
 import type { PageCircuit, PageSurface } from '@almadar/core/kernel-wire';
-import { memoryTraitDefinitions, NO_CIRCUIT, programFacts, resolveCircuit, type CircuitSurface, type ProgramFacts, type ResolvedCircuit } from '../../lib/circuit-surface';
+import { memoryTraitDefinitions, NO_BUS_ROUTE, NO_CIRCUIT, programFacts, resolveCircuit, type CircuitSurface, type ProgramFacts, type ResolvedCircuit } from '../../lib/circuit-surface';
+import type { BusRouter } from './useBusIngress';
 import type { OrbitalSchema, PersistenceAdapter, ThemeRef } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 import { recordingTransport, verifierAttached } from '../../lib/verificationRegistry';
@@ -93,8 +94,10 @@ export interface UseCircuitKernelOptions {
   stamp?: ProgramStamp;
   /** Caller-owned transport (server bridge, or a custom in-process one). */
   transport?: EventTransport;
-  /** The host's register reply (`EventTransportRegisterResult.answer`); absent: the in-process stateful answer. */
+  /** The host's register reply (`EventTransportRegisterResult.answer`); absent, the transport is asked. */
   registered?: LegAnswer;
+  /** Registers with the host again, for a caller that owns the registration; absent, the transport registers this program. */
+  register?: () => Promise<LegAnswer>;
   /** `true` while the transport's `register()` is pending: the kernel's register ask is answered once it resolves. */
   awaitTopology?: boolean;
   /** Offline-preview persistence layer (plan G7). */
@@ -125,9 +128,9 @@ export interface CircuitKernelHandle {
   store: CircuitStore;
   /** The page's traits as the kernel answers them: empty until `circuit` is ready. */
   traitIndex: CircuitSurface;
+  /** Where a bus key goes on this page, as the kernel answers it. */
+  busRoute: BusRouter;
   circuit: CircuitState;
-  /** Every trait of the app (all pages); `traitIndex` is the current page's. */
-  appTraitNames: ReadonlySet<string>;
   /** The server the kernel posts to; its pushes are settled by the caller. */
   transport: EventTransport | undefined;
   /** The WebAssembly-backed client the circuit runs on. */
@@ -178,7 +181,6 @@ export function openKernel(mod: KernelOpening, text: string, clientId: string, h
   return kernel;
 }
 
-const NO_TRAIT_NAMES: ReadonlySet<string> = new Set();
 
 /** The previous orbital set while a new array carries the same content: a host that rebuilds the array each render must not rebuild the circuit. */
 function useContentStable(orbitals: readonly OrbitalDefinition[]): readonly OrbitalDefinition[] {
@@ -278,7 +280,7 @@ export function useCircuitKernel(
   const current = answered !== undefined && answered.instance === kernelInstance && answered.page === page && answered.route === route ? answered.state : undefined;
   const resolved = current?.status === 'ready' ? current.resolved : undefined;
   const traitIndex = resolved?.surface ?? NO_CIRCUIT;
-  const appTraitNames = program?.appTraitNames ?? NO_TRAIT_NAMES;
+  const busRoute = resolved?.busRoute ?? NO_BUS_ROUTE;
   const browserEntities = program?.browserEntities;
   const circuit = useMemo<CircuitState>(() => {
     if (trapError !== undefined) return { status: 'failed', error: trapError };
@@ -304,9 +306,13 @@ export function useCircuitKernel(
   );
 
   // A local leg runs on a kernel of its own over its store; the program carries the messages `i18n/t` reads.
+  const programSchema = useCallback(
+    (): OrbitalSchema => ({ name: orbitalName, orbitals: [...orbitals], ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) }),
+    [orbitalName, orbitals, metadata, stamp],
+  );
   const localTransport = useCallback(
     (store: PersistenceAdapter): ClockedLocalTransport => {
-      const schema: OrbitalSchema = { name: orbitalName, orbitals: [...orbitals], ...stamp, ...(metadata !== undefined ? { _metadata: metadata } : {}) };
+      const schema = programSchema();
       return createClockedLocalTransport({
         open: (ports) => {
           const kernelEngine = loadModule().then((kernel) => openLocalKernel({
@@ -329,7 +335,7 @@ export function useCircuitKernel(
         locale: () => pageLocale.current,
       });
     },
-    [loadModule, orbitalName, orbitals, metadata, stamp, options.callService, options.engine?.os, lazyFiles],
+    [loadModule, programSchema, options.callService, options.engine?.os, lazyFiles],
   );
   const offlineTransport = useMemo(
     () => (options.transport !== undefined || options.persistence === undefined ? undefined : localTransport(options.persistence)),
@@ -355,19 +361,37 @@ export function useCircuitKernel(
     [baseTransport],
   );
 
-  // The host's register reply, answered to the kernel's register ask once register() settles; with no transport there is no host.
+  // The host's register reply. The kernel's first ask takes the answer resolved below; it asks again only after one that
+  // declared no topology, and each later ask registers with the host again. With no transport there is no host. The reply
+  // belongs to the kernel that asked: it may ask before a browser store's transport is built.
+  const registerWithHost = useRef<() => Promise<LegAnswer>>(async () => ({ kind: 'noHost' }));
+  registerWithHost.current = options.register ?? (async () => (effectiveTransport === undefined ? { kind: 'noHost' } : (await effectiveTransport.register(programSchema())).answer));
   const registered = useMemo(() => {
     let resolve: (answer: LegAnswer) => void = () => undefined;
-    const promise = new Promise<LegAnswer>((r) => { resolve = r; });
-    return { promise, resolve };
-  }, [effectiveTransport]);
+    const first = new Promise<LegAnswer>((r) => { resolve = r; });
+    let asked = false;
+    const ask = (): Promise<LegAnswer> => {
+      if (asked) return registerWithHost.current();
+      asked = true;
+      return first;
+    };
+    return { ask, resolve };
+  }, [kernelInstance]);
   const awaitTopology = options.awaitTopology === true;
   const confirmed = options.registered;
   // A browser store's transport is built once its entities are read: a declared store is a host from the first render.
   const hosted = options.transport !== undefined || options.persistence !== undefined || options.browserStore !== undefined;
   useEffect(() => {
-    if (!awaitTopology) registered.resolve(confirmed ?? (hosted ? registeredInProcess(false) : { kind: 'noHost' }));
-  }, [awaitTopology, confirmed, registered, hosted]);
+    if (awaitTopology) return;
+    if (confirmed !== undefined) return registered.resolve(confirmed);
+    if (!hosted) return registered.resolve({ kind: 'noHost' });
+    // A store's transport is still being built: its own register answers.
+    if (effectiveTransport === undefined) return;
+    void effectiveTransport.register(programSchema()).then(
+      (result) => registered.resolve(result.answer),
+      (err: Error) => registered.resolve({ kind: 'unreachable', message: err.message }),
+    );
+  }, [awaitTopology, confirmed, registered, hosted, effectiveTransport, programSchema]);
 
   // A transition the client paints locally resolves `i18n/t` in the page's locale, as the server leg does.
   const viewerLocale = i18n?.locale;
@@ -387,7 +411,7 @@ export function useCircuitKernel(
   const kernelClient = useMemo<KernelClient>(() => createLazyKernelClient({
     instance: kernelInstance,
     store,
-    registered: registered.promise,
+    registered: registered.ask,
     clientId: getTabClientId(),
     onTrap: trapped,
     ...(clock !== undefined ? { clock } : {}),
@@ -423,5 +447,5 @@ export function useCircuitKernel(
   }, [rawKernel, locale]);
 
   const engineSettled = options.browserStore === undefined || browserEntities !== undefined;
-  return { kernel, store, traitIndex, circuit, appTraitNames, transport: effectiveTransport, engine: kernelClient, engineSettled, pages: program?.pages };
+  return { kernel, store, traitIndex, busRoute, circuit, transport: effectiveTransport, engine: kernelClient, engineSettled, pages: program?.pages };
 }

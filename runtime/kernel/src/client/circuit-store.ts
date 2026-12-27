@@ -19,9 +19,19 @@ import type { TransitionObserver } from './trait-types.js';
 /**
  * What a frame delta did to the store: `applied`; `stale` (its version is behind the one painted: dropped, so an
  * old repaint never overwrites a newer value); `gap` (it starts past the painted version: nothing applied, the
- * caller asks the kernel for `framesSince(frameVersion)` and applies the snapshot).
+ * caller asks the kernel for `framesSince(0)` and applies the snapshot).
  */
 export type FrameOutcome = 'applied' | 'stale' | 'gap';
+
+/** The version of one session's record the store has painted. */
+export interface PaintedVersion {
+  session?: string;
+  version: number;
+  epoch?: FrameDelta['epoch'];
+}
+
+/** The painting kernel's answer for a versioned delta (`frameAdmits`). */
+export type FrameAdmits = (painted: PaintedVersion, delta: FrameDelta) => FrameOutcome;
 
 export interface CircuitStore {
   /** Each trait's state as the kernel last reported it. */
@@ -32,13 +42,12 @@ export interface CircuitStore {
   /** The version of the kernel's frame record this store has painted. */
   readonly frameVersion: number;
   /**
-   * Paint the kernel's frame delta (EXEC-DIST-7): ops land only at the version they start from, and a snapshot
-   * (`from` 0 with a leading `clear`) lands unless it is older than what is painted. The store merges nothing by its
-   * own rules.
+   * Paint the kernel's frame delta (EXEC-DIST-7): the painting kernel answers whether a versioned delta lands. The
+   * store orders nothing by its own rules.
    */
   applyFrames(delta: FrameDelta): FrameOutcome;
-  /** Another kernel paints from now on: its versions count from the start, and its first snapshot lands. */
-  followNewKernel(): void;
+  /** Another kernel paints from now on: it answers for its deltas, and its versions count from the start. */
+  followNewKernel(admits: FrameAdmits): void;
   /** Traits awaiting a server round trip (per-trait subscriptions; see `AwaitingRegistry`). */
   readonly awaiting: AwaitingRegistry;
   /**
@@ -69,6 +78,8 @@ export function createMemoryCircuitStore(
   let version = 0;
   let frameVersion = 0;
   let frameSession: string | undefined;
+  let frameEpoch: FrameDelta['epoch'];
+  let admits: FrameAdmits | undefined;
 
   return {
     states,
@@ -78,16 +89,12 @@ export function createMemoryCircuitStore(
     },
     applyFrames(delta) {
       if (delta.session !== undefined) {
-        const snapshot = delta.from === 0 && delta.ops[0]?.[0] === 'clear';
-        if (snapshot) {
-          if (delta.session === frameSession && delta.to < frameVersion) return 'stale';
-        } else {
-          const current = (frameSession === undefined || delta.session === frameSession) && delta.from === frameVersion;
-          if (delta.session === frameSession && delta.to <= frameVersion && !current) return 'stale';
-          if (!current) return 'gap';
-        }
+        if (admits === undefined) throw new Error('circuit-store: a versioned frame delta arrived before any kernel was followed');
+        const outcome = admits({ session: frameSession, version: frameVersion, epoch: frameEpoch }, delta);
+        if (outcome !== 'applied') return outcome;
         frameSession = delta.session;
         frameVersion = delta.to;
+        frameEpoch = delta.epoch;
       }
       for (const op of delta.ops) {
         switch (op[0]) {
@@ -107,8 +114,10 @@ export function createMemoryCircuitStore(
       }
       return 'applied';
     },
-    followNewKernel() {
+    followNewKernel(next) {
+      admits = next;
       frameSession = undefined;
+      frameEpoch = undefined;
       frameVersion = 0;
     },
     awaiting: new AwaitingRegistry(),

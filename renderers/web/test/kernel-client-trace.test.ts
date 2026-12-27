@@ -34,6 +34,7 @@ function tracedKernel() {
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
     framesSince: () => JSON.stringify({ session: '$program', from: 0, to: 1, ops: [['clear']] }),
+    frameAdmits: () => 'applied',
     sessionTheme: () => undefined,
     sessionLocale: () => undefined,
     sessionIdentity: () => undefined,
@@ -67,7 +68,7 @@ const item = (cost: boolean): JsonObject => ({ type: 'trace', dispatch: { seq: 1
 const clientOver = (kernel: KernelInstance) => createKernelClient({
   instance: Promise.resolve(kernel),
   store: createMemoryCircuitStore([trait]),
-  registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+  registered: () => Promise.resolve({ kind: 'unreachable', message: 'none' }),
   clientId: 'test',
 });
 const open = (client: ReturnType<typeof clientOver>) => client.dispatch({ event: 'OPEN', targetTrait: 'Catalog' }, { onLocal: () => undefined, onServer: () => undefined });

@@ -28,7 +28,7 @@ async function openedPage() {
   createKernelClient({
     instance: Promise.resolve(kernel),
     store: createMemoryCircuitStore([]),
-    registered: new Promise(() => undefined),
+    registered: () => new Promise(() => undefined),
     clientId: 'test',
   }).open({ kind: 'location', path: '/notes' });
   await vi.waitFor(() => expect(posted.some((message) => message.includes('"location"'))).toBe(true));

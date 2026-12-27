@@ -14,7 +14,6 @@ export * from './credentials/vault.js';
 export * from './effects/in-flight-calls.js';
 export * from './effects/on-device-model.js';
 export * from './events/EventBus.js';
-export * from './events/emit-stamp.js';
 export * from './kernel/decode.js';
 export * from './kernel/engine.js';
 export * from './kernel/host.js';

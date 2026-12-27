@@ -116,3 +116,25 @@ describe('DashboardLayout notificationPopover={false}', () => {
     expect(screen.getByText('Order shipped')).toBeTruthy();
   });
 });
+
+describe('DashboardLayout bell badge', () => {
+  const layout = (count?: number) => render(
+    <EventBusProvider isolated>
+      <MemoryRouter>
+        <DashboardLayout appName="Studio" notifications={items} notificationUnreadCount={count}>
+          <span>content</span>
+        </DashboardLayout>
+      </MemoryRouter>
+    </EventBusProvider>,
+  );
+
+  it('the shell counts nothing: unread rows alone draw no number', () => {
+    layout();
+    expect(screen.queryAllByText('1')).toHaveLength(0);
+  });
+
+  it('control: the stated count is drawn', () => {
+    layout(7);
+    expect(screen.queryAllByText('7').length).toBeGreaterThan(0);
+  });
+});

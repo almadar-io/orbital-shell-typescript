@@ -66,3 +66,19 @@ describe('Carousel autoplay', () => {
     expect(selected()).toEqual(['false', 'true', 'false']);
   });
 });
+
+describe('Carousel autoplay interval', () => {
+  it('does not advance when no interval is stated', () => {
+    vi.useFakeTimers();
+    render(tree({ autoPlay: true }));
+    act(() => { vi.advanceTimersByTime(20000); });
+    expect(selected()).toEqual(['true', 'false', 'false']);
+  });
+
+  it('control: a stated interval advances', () => {
+    vi.useFakeTimers();
+    render(tree({ autoPlay: true, autoPlayInterval: 5000 }));
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(selected()).toEqual(['false', 'true', 'false']);
+  });
+});

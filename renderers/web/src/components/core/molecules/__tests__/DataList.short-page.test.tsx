@@ -54,3 +54,26 @@ describe.each([['DataList', DataList], ['DataGrid', DataGrid]] as const)('%s inf
     expect(asked).not.toHaveBeenCalled();
   });
 });
+
+describe.each([['DataList', DataList], ['DataGrid', DataGrid]] as const)('%s without hasMore', (_name, List) => {
+  const tree = (hasMore?: boolean) => (
+    <EventBusProvider>
+      <Listen />
+      <List entity={rows(2)} fields={fields} infiniteScroll loadMoreEvent="MORE" itemClickEvent="OPEN" hasMore={hasMore} />
+    </EventBusProvider>
+  );
+
+  it('asks for no page', () => {
+    stubObserver();
+    render(tree());
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('control: with hasMore it asks', () => {
+    stubObserver();
+    // The listener is on the bus before the list is painted, as a mounted page's is.
+    const view = render(<EventBusProvider><Listen /></EventBusProvider>);
+    view.rerender(tree(true));
+    expect(asked).toHaveBeenCalled();
+  });
+});

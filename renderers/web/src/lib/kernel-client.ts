@@ -26,6 +26,7 @@ import { pageClock, type KernelClock } from './kernel-frames';
 import { perfTime } from '../runtime/ui/perf';
 import { getTraitPresence, reportOutputs } from '../core';
 import type { FrameDelta } from '@almadar/core/kernel-wire';
+import type { FrameAdmits } from '@almadar/shell-runtime/client/circuit-store';
 import type { KernelInstance } from './kernel-wire';
 import type { KernelGpuHost } from '@almadar/shell-runtime/kernel/wire';
 import { decodeHeldCompletion } from '@almadar/shell-runtime/kernel/decode';
@@ -258,8 +259,8 @@ export interface KernelClientOptions {
   instance: Promise<KernelInstance>;
   store: CircuitStore;
   transport?: EventTransport;
-  /** The transport's register reply, which the kernel reads for the host's topology. */
-  registered: Promise<LegAnswer>;
+  /** Answers the kernel's register ask with the host's reply, which the kernel reads for the host's topology. */
+  registered: () => Promise<LegAnswer>;
   /** Hears every executed hop of every response the kernel produces (the verification timeline). */
   observer?: TransitionObserver;
   /** Hears each batch of hops the kernel traced. */
@@ -481,7 +482,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     now: () => clock.now(),
     wakeAfter: (inMs, fire) => clock.wakeAfter(inMs, fire),
     wakeAtPicture: (fire) => clock.wakeAtPicture(fire),
-    registered: () => opts.registered,
+    registered: opts.registered,
     post: (orbital, leg) => {
       if (transport === undefined) return Promise.resolve({ kind: 'unreachable', message: `no transport reaches ${orbital}` });
       return transport.post(orbital, leg);
@@ -517,6 +518,11 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     const feedListeners = new Set<(outcome: FeedOutcome) => void>();
     const feedPainters = new Set<(effects: ClientEffectByTrait[]) => void>();
     const framesSince = (since: number): FrameDelta => readAnswer(k, k.framesSince(since), decodeFrameDelta);
+    const frameAdmits: FrameAdmits = (painted, delta) => {
+      const answer = k.frameAdmits(JSON.stringify(painted), JSON.stringify({ ...delta, ops: delta.ops.slice(0, 1) }));
+      if (answer === 'applied' || answer === 'stale' || answer === 'gap') return answer;
+      throw new Error(`kernel: frameAdmits answered ${answer}`);
+    };
     const outputs = reportOutputs(getTraitPresence(), (trait, output) => { shared.driver.send({ kind: 'shown', trait, output }); });
     const holding = () => ({ frames: framePainters.size > 0, feed: feedListeners.size > 0 && shared.driver.host.feeds });
     const report = (next: { frames: boolean; feed: boolean }): void => {
@@ -540,6 +546,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
         if (shared.store === store) return;
         shared.store = store;
         store.states.readFrom((trait, entity) => k.getState(trait, entity));
+        store.followNewKernel(frameAdmits);
         store.applyFrames(framesSince(0));
         store.notify();
       },
@@ -575,7 +582,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       }),
     };
     opts.store.states.readFrom((trait, entity) => k.getState(trait, entity));
-    opts.store.followNewKernel();
+    opts.store.followNewKernel(frameAdmits);
     presence?.onChange((leaving) => shared.driver.send({ kind: 'presence', away: leaving || presence.away(), leaving }));
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly', 'wake');
     shared.driver.feedSink = () => feedSink(shared);

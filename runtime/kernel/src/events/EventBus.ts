@@ -8,9 +8,18 @@
  */
 
 import { createLogger } from '@almadar/logger';
+import { CROSS_TRAIT_CASCADE_CAP } from '@almadar/core/kernel-wire';
 import type { IEventBus, RuntimeEvent, EventListener, Unsubscribe, EventPayload } from '../runtime/types.js';
 
 const log = createLogger('almadar:runtime:eventbus');
+
+/** Nested emits reached the kernel's cascade cap; it reaches the outermost emitter. */
+export class CascadeCapError extends Error {
+    constructor(type: string) {
+        super(`cascade-cap: nested emits reached the ${CROSS_TRAIT_CASCADE_CAP}-step cap before ${type} was delivered, so the work behind it never ran`);
+        this.name = 'CascadeCapError';
+    }
+}
 
 /**
  * EventBus - Simple pub/sub event bus
@@ -33,25 +42,22 @@ const log = createLogger('almadar:runtime:eventbus');
  */
 export class EventBus implements IEventBus {
     private listeners: Map<string, Set<EventListener>> = new Map();
-    /** Maximum recursion depth before circuit breaker activates (RCG-05) */
-    private maxDepth: number;
     /** Current emission depth for circular loop detection */
     private depth: number = 0;
 
-    constructor(options: { debug?: boolean; maxDepth?: number } = {}) {
+    constructor(options: { debug?: boolean } = {}) {
         // `debug` is accepted for backwards-compatibility but is now a no-op;
         // diagnostic output is gated by @almadar/logger (env ALMADAR_DEBUG or
         // globalThis.__ALMADAR_DEBUG__='almadar:runtime:eventbus').
         void options.debug;
-        this.maxDepth = options.maxDepth ?? 10;
     }
 
     /**
      * Emit an event to all registered listeners.
      *
-     * Includes circuit breaker (RCG-05): if emit is called recursively
-     * beyond `maxDepth`, the event is dropped and an error is logged.
-     * This prevents infinite loops from circular emit/listen chains.
+     * Circuit breaker (RCG-05): emits nested as deep as the kernel's
+     * `CROSS_TRAIT_CASCADE_CAP` throw `CascadeCapError`, which no listener
+     * boundary swallows.
      */
     emit(
         type: string,
@@ -60,9 +66,10 @@ export class EventBus implements IEventBus {
         routingKey?: string
     ): void {
         // RCG-05: Circuit breaker for circular event loops
-        if (this.depth >= this.maxDepth) {
-            log.error('circular event loop dropped', { type, depth: this.depth, maxDepth: this.maxDepth });
-            return;
+        if (this.depth >= CROSS_TRAIT_CASCADE_CAP) {
+            const cut = new CascadeCapError(type);
+            log.error('cascade-cap', { type, cap: CROSS_TRAIT_CASCADE_CAP });
+            throw cut;
         }
 
         const event: RuntimeEvent = {
@@ -111,6 +118,7 @@ export class EventBus implements IEventBus {
                     try {
                         listener(event);
                     } catch (error) {
+                        if (error instanceof CascadeCapError) throw error;
                         log.error('listener threw', { type, error: error instanceof Error ? error : String(error) });
                     }
                 }
@@ -126,6 +134,7 @@ export class EventBus implements IEventBus {
                         try {
                             listener(event);
                         } catch (error) {
+                            if (error instanceof CascadeCapError) throw error;
                             log.error('wildcard listener threw', { error: error instanceof Error ? error : String(error) });
                         }
                     }

@@ -39,6 +39,7 @@ function fakeKernel(outs: unknown[]): KernelInstance {
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
     framesSince: () => JSON.stringify({ session: '$program', from: 0, to: 0, ops: [] }),
+    frameAdmits: () => 'applied',
     sessionTheme: () => undefined,
     sessionLocale: () => undefined,
     sessionIdentity: () => undefined,
@@ -80,7 +81,7 @@ describe('a dispatch whose server leg settles past its folds', () => {
     const client = createKernelClient({
       instance: Promise.resolve(kernel),
       store: createMemoryCircuitStore([]),
-      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      registered: () => Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
     });
     const onServer = vi.fn();
@@ -98,7 +99,7 @@ describe('a traced out', () => {
     const client = createKernelClient({
       instance: Promise.resolve(fakeKernel([...outs, { kind: 'done', input: 1, responses: [render('T')], rejections: [] }])),
       store: createMemoryCircuitStore([]),
-      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      registered: () => Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
       onTraced,
     });
@@ -120,7 +121,7 @@ describe('the client door decodes what the kernel answers', () => {
     createKernelClient({
       instance: Promise.resolve({ ...fakeKernel([]), routeMounts: () => answer }),
       store: createMemoryCircuitStore([]),
-      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      registered: () => Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
     }).routeMounts('/');
 
@@ -142,7 +143,7 @@ describe('declaring transition observation at boot', () => {
     const client = createKernelClient({
       instance: Promise.resolve(kernel),
       store: createMemoryCircuitStore([]),
-      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      registered: () => Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
       ...(observer !== undefined ? { observer } : {}),
     });
@@ -163,7 +164,7 @@ describe('declaring transition observation at boot', () => {
       createKernelClient({
         instance,
         store: createMemoryCircuitStore([]),
-        registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+        registered: () => Promise.resolve({ kind: 'unreachable', message: 'none' }),
         clientId: 'test',
         ...(observer !== undefined ? { observer } : {}),
       });
@@ -189,7 +190,7 @@ describe('the one outcome of several answered legs', () => {
         { kind: 'done', input: 1, responses: rest, rejections: [] },
       ])),
       store: createMemoryCircuitStore([]),
-      registered: Promise.resolve({ kind: 'unreachable', message: 'none' }),
+      registered: () => Promise.resolve({ kind: 'unreachable', message: 'none' }),
       clientId: 'test',
     });
     return (await client.dispatch({ event: 'SAVE', targetTrait: 'Cart' }, { onLocal: () => undefined, onServer: () => undefined })).response;
@@ -213,7 +214,7 @@ describe('the one outcome of several answered legs', () => {
 const quietOptions = (instance: KernelInstance) => ({
   instance: Promise.resolve(instance),
   store: createMemoryCircuitStore([]),
-  registered: Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
+  registered: () => Promise.resolve({ kind: 'unreachable' as const, message: 'none' }),
   clientId: 'test',
 });
 

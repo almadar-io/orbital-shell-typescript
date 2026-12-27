@@ -26,7 +26,7 @@ export function useInfiniteScroll(
   onLoadMore: () => void,
   options: InfiniteScrollOptions = {},
 ): InfiniteScrollResult {
-  const { rootMargin = '200px', hasMore = true, isLoading = false } = options;
+  const { rootMargin = '200px', hasMore, isLoading = false } = options;
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const callbackRef = useRef(onLoadMore);
@@ -54,7 +54,7 @@ export function useInfiniteScroll(
     observerRef.current = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (entry.isIntersecting && hasMoreRef.current && !isLoadingRef.current) {
+        if (entry.isIntersecting && hasMoreRef.current === true && !isLoadingRef.current) {
           callbackRef.current();
         }
       },

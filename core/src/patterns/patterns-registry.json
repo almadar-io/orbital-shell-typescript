@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-27T21:01:42.831Z",
+  "exportedAt": "2026-12-27T22:27:49.058Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -4795,8 +4795,7 @@
           "types": [
             "number"
           ],
-          "description": "Debounce delay in milliseconds",
-          "default": 300
+          "description": "Debounce delay in milliseconds; a box that states none sends each change at once"
         },
         "isLoading": {
           "types": [
@@ -4829,7 +4828,7 @@
           "types": [
             "string"
           ],
-          "description": "Declarative search event — emits UI:{event} on query submit; without one, a box with `entity` or `query` emits UI:SEARCH",
+          "description": "Declarative search event — emits UI:{event} on query submit; a box without one emits none",
           "kind": "event-ref",
           "emitPayloadSchema": [
             {
@@ -34568,6 +34567,12 @@
             ]
           }
         },
+        "notificationUnreadCount": {
+          "types": [
+            "number"
+          ],
+          "description": "The number on the bell; no badge when 0 or omitted."
+        },
         "notificationClickEvent": {
           "types": [
             "string"
@@ -56351,8 +56356,7 @@
           "types": [
             "boolean"
           ],
-          "description": "Whether there are more items to load",
-          "default": true
+          "description": "Whether there are more items to load"
         },
         "threshold": {
           "types": [
@@ -57120,8 +57124,7 @@
           "types": [
             "number"
           ],
-          "description": "Auto-play interval in milliseconds (default: 5000)",
-          "default": 5000
+          "description": "Auto-play interval in milliseconds (default: 5000)"
         },
         "showDots": {
           "types": [
@@ -100879,6 +100882,11 @@
                       "boolean"
                     ]
                   },
+                  "lightSize": {
+                    "types": [
+                      "number"
+                    ]
+                  },
                   "shadowSize": {
                     "types": [
                       "number"
@@ -102672,6 +102680,11 @@
                   "castShadow": {
                     "types": [
                       "boolean"
+                    ]
+                  },
+                  "lightSize": {
+                    "types": [
+                      "number"
                     ]
                   },
                   "shadowSize": {
@@ -105963,6 +105976,11 @@
                   "castShadow": {
                     "types": [
                       "boolean"
+                    ]
+                  },
+                  "lightSize": {
+                    "types": [
+                      "number"
                     ]
                   },
                   "shadowSize": {
@@ -114768,6 +114786,11 @@
                   "castShadow": {
                     "types": [
                       "boolean"
+                    ]
+                  },
+                  "lightSize": {
+                    "types": [
+                      "number"
                     ]
                   },
                   "shadowSize": {

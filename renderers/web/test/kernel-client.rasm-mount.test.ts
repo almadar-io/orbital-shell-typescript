@@ -64,7 +64,7 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     const client = createKernelClient({
       instance: Promise.resolve(kernel),
       store,
-      registered: Promise.resolve({ kind: 'noHost' }),
+      registered: () => Promise.resolve({ kind: 'noHost' }),
       clientId: 'rasm-mount-test',
     });
     await client.mountOpened(client.open({ kind: 'start' }));
@@ -92,7 +92,7 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     const client = createKernelClient({
       instance: Promise.resolve(own),
       store: createMemoryCircuitStore(memoryTraitDefinitions(surface)),
-      registered: Promise.resolve({ kind: 'noHost' }),
+      registered: () => Promise.resolve({ kind: 'noHost' }),
       clientId: 'rasm-mount-order-test',
     });
     const order: string[] = [];
@@ -122,7 +122,7 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
     const client = createKernelClient({
       instance: Promise.resolve(own),
       store: createMemoryCircuitStore(memoryTraitDefinitions(surface)),
-      registered: Promise.resolve({ kind: 'noHost' }),
+      registered: () => Promise.resolve({ kind: 'noHost' }),
       clientId,
     });
     let count = 0;
@@ -154,7 +154,7 @@ describe.skipIf(PROGRAM === '' || !existsSync(PROGRAM) || !kernelAvailable())('a
 });
 
 describe('the page circuit is decoded', () => {
-  const held = { programs: ['App'], traits: new Map(), appTraitNames: new Set<string>(), browserEntities: new Set<string>(), pages: [] };
+  const held = { programs: ['App'], traits: new Map(), browserEntities: new Set<string>(), pages: [] };
   const resolve = (answer: string) => resolveCircuit({ pageCircuit: () => answer, contractQuery: () => '["App"]' }, held);
 
   it('refuses a drifted shape', () => {

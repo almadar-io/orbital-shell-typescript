@@ -275,3 +275,45 @@ describe('SearchInput and the program value', () => {
     expect(shown()).toBe('');
   });
 });
+
+describe('SearchInput states nothing on its own', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function Listen({ heard }: { heard: () => void }) {
+    const bus = useEventBus();
+    React.useEffect(() => bus.on('UI:SEARCH', heard), [bus, heard]);
+    return null;
+  }
+  const typed = (props: Partial<React.ComponentProps<typeof SearchInput>>) => {
+    const onSearch = vi.fn();
+    const heard = vi.fn();
+    render(
+      <TestWrapper>
+        <Listen heard={heard} />
+        <SearchInput entity="Task" query="TaskQuery" onSearch={onSearch} {...props} />
+      </TestWrapper>
+    );
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'inv' } });
+    return { onSearch, heard };
+  };
+
+  it('no delay and no event unless stated', () => {
+    const { onSearch, heard } = typed({});
+    expect(onSearch).toHaveBeenCalledWith('inv');
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('control: a stated delay and event are honoured', () => {
+    const { onSearch, heard } = typed({ debounceMs: 100, event: 'SEARCH' });
+    expect(onSearch).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+});

@@ -9,13 +9,13 @@ import type { ClientIn, FrameDelta } from '@almadar/core/kernel-wire';
 import type { CircuitStore } from './circuit-store.js';
 import type { TransitionObserver } from './trait-types.js';
 
-/** A snapshot of the kernel's frames for a painter at `since` (the kernel's `framesSince`). */
+/** What a painter at `since` is missing of the kernel's frames (the kernel's `framesSince`); at 0, the snapshot. */
 export type FramesSince = (since: number) => FrameDelta;
 
 /** Paint the kernel's frame delta; on a version gap, ask the kernel for the snapshot and paint that. */
 export function paintFrames(store: CircuitStore, delta: FrameDelta | undefined, framesSince: FramesSince): void {
   if (delta === undefined) return;
-  if (store.applyFrames(delta) === 'gap') store.applyFrames(framesSince(store.frameVersion));
+  if (store.applyFrames(delta) === 'gap') store.applyFrames(framesSince(0));
 }
 
 /** Paint a response the in-process kernel produced: its frames (the states stay in the kernel). */

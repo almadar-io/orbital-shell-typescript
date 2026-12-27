@@ -99,14 +99,6 @@ export function registeredInProcess(carriesCircuitState: boolean): LegAnswer {
   return { kind: 'answered', status: 200, body: JSON.stringify({ success: true, topology: carriesCircuitState ? 'stateless' : 'stateful' }) };
 }
 
-/**
- * `http` to a server that booted with this program: it serves no `/register` (a route that replaced the app's program
- * would be a hole), and it holds each session's circuit state, so no request carries the page's own copy (EXEC-DIST-11).
- */
-export function bootedServerTransport(http: EventTransport): EventTransport {
-  return { ...http, register: async () => ({ success: true, answer: registeredInProcess(false) }), unregister: async () => undefined };
-}
-
 // ============================================================================
 // HTTP transport
 // ============================================================================
@@ -242,6 +234,11 @@ export interface HttpTransportOptions {
    * for servers that inflate request bodies (Express's JSON parser does).
    */
   compressRequests?: boolean;
+  /**
+   * The server booted with this program: `register` asks it for its topology (EXEC-DIST-11) and sends no program, and
+   * `unregister` asks nothing.
+   */
+  hostHoldsProgram?: boolean;
 }
 
 /** Bodies below this stay plain: compressing them costs more than it saves. */
@@ -296,11 +293,11 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
 
   const transport: EventTransport = {
     async register(schema) {
-      behavior = schema.name;
+      if (options.hostHoldsProgram !== true) behavior = schema.name;
       let res: Response;
       let text: string;
       try {
-        res = await jsonPost(fetchFn, `${serverUrl}/register`, { schema }, getAccessToken, compress);
+        res = await jsonPost(fetchFn, `${serverUrl}/register`, options.hostHoldsProgram === true ? {} : { schema }, getAccessToken, compress);
         text = await res.text();
       } catch (err) {
         // Network-level failure (TypeError from fetch) is expected in
@@ -332,6 +329,7 @@ export function createHttpTransport(options: HttpTransportOptions): EventTranspo
     },
 
     async unregister() {
+      if (options.hostHoldsProgram === true) return;
       try {
         await fetchFn(`${serverUrl}/unregister`, { method: 'DELETE', headers: await authHeaders(getAccessToken) });
       } catch (error) {

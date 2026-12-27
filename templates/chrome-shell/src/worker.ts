@@ -31,7 +31,7 @@ const tabs = chromeTabPort(chrome.tabs, chrome.runtime, (pattern, url) => {
 const hostReady: Promise<BrowserHost> = kernelReady.then((kernel) => {
   loadedKernel = kernel;
   return openBrowserHost({
-    databaseName: browserStoreName(schema.name, undefined),
+    databaseName: browserStoreName(schema.name),
     schema,
     kernel,
     halves: 'split',

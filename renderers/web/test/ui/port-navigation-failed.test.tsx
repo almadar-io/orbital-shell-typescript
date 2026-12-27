@@ -18,7 +18,7 @@ function navigationOver(refused: ReadonlySet<string>) {
   const client = createKernelClient({
     instance: Promise.resolve(kernel),
     store: createMemoryCircuitStore([]),
-    registered: new Promise(() => undefined),
+    registered: () => new Promise(() => undefined),
     clientId: 'test',
   });
   const view = renderHook(() => usePortNavigation({ program: null, path: '/notes', credential: 'held', onViewerChanged: () => undefined }));

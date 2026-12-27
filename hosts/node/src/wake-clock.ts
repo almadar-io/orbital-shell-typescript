@@ -6,7 +6,7 @@
  */
 import type { EmittedEvent, EventRequest } from '@almadar/core';
 import type { LiveBroadcastItem } from '@almadar/core/kernel-wire';
-import type { InboundWaits, KernelEngine } from '@almadar/shell-runtime';
+import type { KernelEngine } from '@almadar/shell-runtime';
 
 type WakeKernel = Pick<KernelEngine, 'nextWakeInMs' | 'driveDue' | 'inboundSettle'>;
 
@@ -18,7 +18,6 @@ export class WakeClock {
     private readonly engine: () => WakeKernel | null,
     private readonly run: (orbital: string, request: EventRequest) => Promise<EmittedEvent[]>,
     private readonly relayed: (items: LiveBroadcastItem[]) => void,
-    private readonly waits: InboundWaits,
   ) {}
 
   /** Sleep until the next instant the kernel names; asked again after every request, which may arm a deadline, open a relay window or hold a delivery. */
@@ -56,7 +55,7 @@ export class WakeClock {
       if (this.closed || this.engine() !== engine) return;
       const failed = outcomes.find((outcome) => outcome.status === 'rejected');
       const failure = failed === undefined ? undefined : failed.reason instanceof Error ? failed.reason.message : String(failed.reason);
-      this.waits.settle(engine, outcomes.flatMap((outcome) => (outcome.status === 'fulfilled' ? outcome.value : [])), performance.now(), failure);
+      engine.inboundSettle(outcomes.flatMap((outcome) => (outcome.status === 'fulfilled' ? outcome.value : [])), performance.now(), failure);
       this.arm();
     });
   }

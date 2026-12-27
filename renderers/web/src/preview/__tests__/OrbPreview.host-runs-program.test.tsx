@@ -236,7 +236,7 @@ orbital Pulse {
     render(<OrbPreview schema={schema} transport={createChannelTransport(viewEnd, { refusalOf: noSessionEnd })} initialPagePath="/" />);
     await waitFor(async () => {
       const names = (await indexedDB.databases()).map((d) => d.name ?? '');
-      expect(names.some((n) => n.startsWith('almadar:view-keeps-store:') && n !== 'almadar:view-keeps-store:host')).toBe(true);
+      expect(names).toContain('almadar:view-keeps-store');
     });
   }, 20_000);
 });

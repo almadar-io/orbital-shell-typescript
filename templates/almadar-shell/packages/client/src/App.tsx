@@ -12,7 +12,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { isHostSignInRoute, type OrbitalSchema } from '@almadar/core';
-import { bootedServerTransport, createHttpTransport, FetchSchemaLoader } from '@almadar/shell-runtime';
+import { createHttpTransport, FetchSchemaLoader } from '@almadar/shell-runtime';
 import { KernelEngineProvider, type KernelEngineHost } from '@almadar/shell-web/providers';
 import { kernelRefusalOf } from '@almadar/shell-web';
 import { OrbPreview } from '@almadar/shell-web/runtime';
@@ -54,8 +54,7 @@ function KernelApp({ programPath, server, signUp }: { programPath: string; serve
   const [epoch, setEpoch] = useState(0);
   const apiBase = program === undefined ? undefined : serverBase(program);
   useEffect(() => (apiBase === undefined ? undefined : registerHostPushSubscribe(webPushSubscribe(apiBase))), [apiBase]);
-  const http = useMemo(() => createHttpTransport({ serverUrl: `${apiBase ?? ''}/api/orbitals`, refusalOf: kernelRefusalOf, getAccessToken: accessToken }), [apiBase, accessToken]);
-  const transport = useMemo(() => bootedServerTransport(http), [http]);
+  const transport = useMemo(() => createHttpTransport({ serverUrl: `${apiBase ?? ''}/api/orbitals`, refusalOf: kernelRefusalOf, getAccessToken: accessToken, hostHoldsProgram: true }), [apiBase, accessToken]);
   if (failure) throw failure;
   const signingIn = isHostSignInRoute(location.pathname);
   // The program mounts while the saved session is restored: the kernel holds every page that is not public until the credential is told (EXEC-ENDPOINT-3).

@@ -73,5 +73,5 @@ export interface EventBusContextType {
    * @param listener - Callback function invoked for every emitted event
    * @returns Unsubscribe function
    */
-  onAny?: (listener: BusEventListener) => Unsubscribe;
+  onAny: (listener: BusEventListener) => Unsubscribe;
 }

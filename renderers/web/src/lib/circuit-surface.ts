@@ -6,9 +6,10 @@
  * @packageDocumentation
  */
 import type { PageCircuit, PageSurface, TraitSurface } from '@almadar/core/kernel-wire';
-import { decodePageCircuit, decodeProgramSurface } from '@almadar/core/kernel-wire';
+import { decodeBusRoute, decodePageCircuit, decodeProgramSurface } from '@almadar/core/kernel-wire';
 import { NameListSchema, ThemeRefSchema, type JsonValue, type ThemeRef, type TraitDefinition } from '@almadar/core';
 import type { KernelInstance } from './kernel-wire';
+import type { BusRouter } from '../hooks/circuit/useBusIngress';
 
 /** The page's traits (its mounts and the traits they embed), by name. */
 export interface CircuitSurface {
@@ -17,6 +18,9 @@ export interface CircuitSurface {
 
 export const NO_CIRCUIT: CircuitSurface = { byName: new Map() };
 
+/** The router of a page with no resolved circuit: it holds no trait a key could reach. */
+export const NO_BUS_ROUTE: BusRouter = () => ({ kind: 'unheard' });
+
 export interface ResolvedCircuit {
   /** The kernel's answer for the page. */
   page: PageCircuit;
@@ -24,6 +28,8 @@ export interface ResolvedCircuit {
   theme?: ThemeRef;
   /** The page's traits with their surfaces. */
   surface: CircuitSurface;
+  /** Routes a bus key (EXEC-ENDPOINT-3b): asked of the kernel that named these traits, so no emit waits on a client. */
+  busRoute: BusRouter;
   /** The program's facts the surface was read from: asked again once the kernel holds other programs. */
   program: ProgramFacts;
 }
@@ -33,8 +39,6 @@ export interface ProgramFacts {
   /** The programs the kernel held when these facts were read, by name. */
   programs: readonly string[];
   traits: ReadonlyMap<string, TraitSurface>;
-  /** Every trait of the app, on any page. */
-  appTraitNames: ReadonlySet<string>;
   /** The entities whose rows live in the browser store. */
   browserEntities: ReadonlySet<string>;
   /** The route pages of the registered programs. */
@@ -56,7 +60,6 @@ export function programFacts(kernel: Pick<KernelInstance, 'contractQuery'>): Pro
   return {
     programs: registeredPrograms(kernel),
     traits: new Map(program.traits.map((trait) => [trait.name, trait])),
-    appTraitNames: new Set(program.traits.map((trait) => trait.name)),
     browserEntities: new Set(program.browserEntities),
     pages: program.pages,
   };
@@ -83,6 +86,7 @@ export function resolveCircuit(kernel: Pick<KernelInstance, 'pageCircuit' | 'con
     page: circuit,
     ...(theme !== undefined ? { theme } : {}),
     surface: { byName },
+    busRoute: (key, source, painter, traits) => decodeBusRoute(JSON.parse(kernel.contractQuery(JSON.stringify({ kind: 'busRoute', key, source, painter, traits })))),
     program,
   };
 }

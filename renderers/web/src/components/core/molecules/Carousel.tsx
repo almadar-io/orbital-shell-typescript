@@ -91,7 +91,7 @@ export const Carousel = <T = CarouselItem,>({
   renderItem,
   children,
   autoPlay = false,
-  autoPlayInterval = 5000,
+  autoPlayInterval,
   showDots = true,
   showArrows = true,
   loop = false,
@@ -188,7 +188,7 @@ export const Carousel = <T = CarouselItem,>({
 
   // Auto-play
   useEffect(() => {
-    if (!autoPlay || totalSlides <= 1) return;
+    if (!autoPlay || autoPlayInterval === undefined || totalSlides <= 1) return;
 
     autoPlayRef.current = setInterval(() => {
       setActiveIndex((prev) => {

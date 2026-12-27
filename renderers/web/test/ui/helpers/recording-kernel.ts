@@ -23,6 +23,7 @@ export function recordingKernel(outs: (message: string, input: number) => object
     heldReleased: () => '[]',
     blobsReleased: () => '[]',
     framesSince: () => JSON.stringify({ session: '$program', from: 0, to: 0, ops: [] }),
+    frameAdmits: () => 'applied',
     sessionTheme: () => undefined,
     sessionLocale: () => undefined,
     sessionIdentity: () => undefined,

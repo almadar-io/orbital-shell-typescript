@@ -134,8 +134,8 @@ function scripted(log: string[], service = false): KernelModule {
     declaresTicks(): boolean { return false; }
     wake(): string { return '{"ticks":{},"relayed":[],"nextWakeInMs":null}'; }
     driveDue(): string { return '{"requests":{},"relayed":[],"completions":[],"nextWakeInMs":null}'; }
-    inboundHold(): string { throw new Error('not used by this test'); }
-    inboundSettle(): string { throw new Error('not used by this test'); }
+    inboundHold(): void { throw new Error('not used by this test'); }
+    inboundSettle(): void { throw new Error('not used by this test'); }
     nextWakeInMs(): undefined { return undefined; }
     tickPause(): void {}
     tickResume(): void {}

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import type { KernelMemoryStoreExports, EmittedEvent, EventRequest, EntityRow, EventPayload, InboundAnswer, InboundDelivery, OrbitalSchema, TransitionRejection, UserContext } from '@almadar/core';
-import { KernelEngine, NativeMemoryPersistenceAdapter, InboundWaits, dispatchInbound, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort, type ProgramHalves } from '@almadar/shell-runtime';
+import { KernelEngine, NativeMemoryPersistenceAdapter, dispatchInbound, createSecretPorts, InFlightCalls, type KernelHostPorts, type SecretPorts, type SecretPortsOptions, type KernelModule, type OsHostPort, type ProgramHalves } from '@almadar/shell-runtime';
 import { resolveOrbBinary } from '@almadar/core/behavior-package';
 import { readDefsJson } from '@almadar/shell-runtime/kernel/blobs';
 import { installNodeHostPorts } from './host-ports.js';
@@ -98,13 +98,11 @@ function noPort(channel: string): never {
 }
 
 export class KernelProgram {
-  private readonly inboundWaits = new InboundWaits(() => this.clock.arm());
   /** The one wake timer: it settles the inbound deliveries the kernel keeps open. */
   private readonly clock = new WakeClock(
     () => this.engine,
     async (orbital, request) => (await this.runDue(orbital, request)).emits,
     () => undefined,
-    this.inboundWaits,
   );
 
   private constructor(
@@ -201,7 +199,7 @@ export class KernelProgram {
   async deliverInbound(name: string, delivery: InboundDelivery): Promise<InboundAnswer> {
     return dispatchInbound(
       this.engine,
-      this.inboundWaits,
+      () => this.clock.arm(),
       name,
       delivery,
       async (orbital, request) => this.engine.evaluate(orbital, request, { orbital }),

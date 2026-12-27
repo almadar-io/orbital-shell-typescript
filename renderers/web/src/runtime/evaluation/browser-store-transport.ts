@@ -12,13 +12,13 @@ import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { IndexedDbPersistence } from '@almadar/shell-browser/storage';
 import type { EffectHandlers } from '@almadar/shell-runtime/runtime/types';
 import { nativeMemoryPersistence } from './native-memory.js';
-import { seedBrowserStore, storedEntities, type BrowserDatabase } from './persisted-memory.js';
+import { prepareBrowserStore, storedEntities, type BrowserDatabase } from './persisted-memory.js';
 import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import { createClockedLocalTransport, createLocalStoreTransport, localStorePersistence, openLocalKernel } from './local-store-transport.js';
 
-/** One browser database per app and viewer locale, so a visitor's records stay in one language. */
-export function browserStoreName(appName: string, locale: string | undefined): string {
-  return locale !== undefined ? `almadar:${appName}:${locale}` : `almadar:${appName}`;
+/** One browser database per app: a visitor's records are the same in every language. */
+export function browserStoreName(appName: string): string {
+  return `almadar:${appName}`;
 }
 
 /** The rows of a browser-stored program, filed by collection, over the app's IndexedDB: the only copy, shared by every tab. */
@@ -63,6 +63,7 @@ export async function openBrowserStore(
     list: async (entityType, limit) => database.list(table(entityType), limit),
     writeCapabilities: (entityType) => database.writeCapabilities(table(entityType)),
     written: async (entityType) => database.written(table(entityType)),
+    moveLanguageRows: async (entityType, sampleIds, language) => database.moveLanguageRows(table(entityType), sampleIds, language),
     commitRows: async (rows) => database.commitRows(rows.map((row) => ({ ...row, entityType: table(row.entityType) }))),
     stores,
     close: () => database.close(),
@@ -94,7 +95,7 @@ export async function openBrowserStoreTransport(options: BrowserStoreTransportOp
   }
   // Legs that only call browser-only services keep no rows of their own.
   const memory = nativeMemoryPersistence(options.kernel);
-  if (stored !== null) await seedBrowserStore(options.kernel, stored, storedEntities(options.schema.orbitals, stored.stores), stored.stores, options.locale);
+  if (stored !== null) await prepareBrowserStore(options.kernel, stored, storedEntities(options.schema.orbitals, stored.stores), stored.stores, options.locale);
   const persistence = stored === null ? memory : localStorePersistence(stored.stores, stored, memory);
   return createLocalStoreTransport({
     kernelEngine: openLocalKernel({
@@ -119,7 +120,7 @@ export async function openBrowserStoreTransport(options: BrowserStoreTransportOp
  */
 export function openBundledBrowserStore(schema: OrbitalSchema, kernel: KernelModule, locale?: string, callService?: EffectHandlers['callService'], secretPorts?: SecretPorts, os?: OsHostPort): Promise<EventTransport> {
   return openBrowserStoreTransport({
-    databaseName: browserStoreName(schema.name, locale),
+    databaseName: browserStoreName(schema.name),
     schema,
     ...(locale !== undefined ? { locale } : {}),
     kernel,
@@ -173,7 +174,7 @@ export interface BrowserHost extends EventTransport {
 export async function openBrowserHost(options: BrowserHostOptions): Promise<BrowserHost> {
   const browserStore = await openBrowserStore(options.databaseName, options.schema, options.kernel, options.factory);
   const memory = nativeMemoryPersistence(options.kernel);
-  if (browserStore !== null) await seedBrowserStore(options.kernel, browserStore, storedEntities(options.schema.orbitals, browserStore.stores), browserStore.stores, options.locale);
+  if (browserStore !== null) await prepareBrowserStore(options.kernel, browserStore, storedEntities(options.schema.orbitals, browserStore.stores), browserStore.stores, options.locale);
   const persistence = browserStore === null ? memory : localStorePersistence(browserStore.stores, browserStore, memory);
   const { schema } = options;
   let kernelEngine: KernelEngine;

@@ -121,6 +121,8 @@ export interface UseTraitStateMachineOptions {
   transport?: EventTransport;
   /** The host's register reply (`EventTransportRegisterResult.answer`). */
   registered?: LegAnswer;
+  /** Registers with the host again (see `useCircuitKernel`). */
+  register?: () => Promise<LegAnswer>;
   /** Hold every post until the host's register reply is known. */
   awaitTopology?: boolean;
   persistence?: PersistenceAdapter;
@@ -157,7 +159,7 @@ export function useTraitStateMachine(
   const onTraced = useCallback((batch: HopBatch) => tracedRef.current?.(batch), []);
 
   const engine = useKernelEngine();
-  const { kernel, store, traitIndex, appTraitNames, transport, engine: kernelClient, engineSettled, circuit, pages } = useCircuitKernel({
+  const { kernel, store, traitIndex, busRoute, transport, engine: kernelClient, engineSettled, circuit, pages } = useCircuitKernel({
     orbitals: options.orbitals,
     ...(options.programName !== undefined ? { programName: options.programName } : {}),
     ...(options.page !== undefined ? { page: options.page } : {}),
@@ -167,6 +169,7 @@ export function useTraitStateMachine(
     engine,
     ...(options.transport !== undefined ? { transport: options.transport } : {}),
     ...(options.registered !== undefined ? { registered: options.registered } : {}),
+    ...(options.register !== undefined ? { register: options.register } : {}),
     ...(options.awaitTopology !== undefined ? { awaitTopology: options.awaitTopology } : {}),
     ...(options.persistence !== undefined ? { persistence: options.persistence } : {}),
     ...(options.browserStore !== undefined ? { browserStore: options.browserStore } : {}),
@@ -424,7 +427,7 @@ export function useTraitStateMachine(
     [dispatchAndSettle],
   );
 
-  useBusIngress(traitIndex.byName, traitIndex, settleFromBus, deliverAndSettle, eventBus, appTraitNames);
+  useBusIngress(traitIndex.byName, busRoute, settleFromBus, deliverAndSettle, eventBus);
 
   // In the page's measuring mode (`?perf=1`) each host timing window is raised as PERF_HOST; who hears it is declared.
   useEffect(() => {

@@ -209,6 +209,9 @@ function RichSelect({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const baseId = useId();
   const passthrough = domPassthrough(rest);
+  // The browser judges `required` on a control that holds the pick; the trigger button holds none.
+  const { 'data-field-name': fieldName, ...unnamed } = passthrough;
+  const triggerPassthrough = required ? unnamed : passthrough;
   const triggerId = typeof passthrough.id === "string" ? passthrough.id : `${baseId}-trigger`;
   const listId = `${baseId}-list`;
   const errorId = error ? `${baseId}-error` : undefined;
@@ -433,8 +436,23 @@ function RichSelect({
         </div>
       )}
       <div className="relative w-full">
+        {required && (
+          <input
+            type="text"
+            name={rest.name}
+            data-field-name={fieldName}
+            value={selected.join(",")}
+            required
+            disabled={disabled}
+            onChange={() => undefined}
+            onFocus={() => triggerRef.current?.focus()}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
+          />
+        )}
         <button
-          {...passthrough}
+          {...triggerPassthrough}
           ref={triggerRef}
           id={triggerId}
           type="button"

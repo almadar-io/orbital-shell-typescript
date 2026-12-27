@@ -18,10 +18,10 @@ export * from '@almadar/shell-runtime/service/service-provider';
 export * from '@almadar/shell-runtime/service/default-call-service';
 export { AwaitingRegistry } from '@almadar/shell-runtime/client/awaiting';
 export { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
-export { dispatchInbound, InboundWaits } from '@almadar/shell-runtime/client/inbound-dispatch';
+export { dispatchInbound } from '@almadar/shell-runtime/client/inbound-dispatch';
 export { type TraitState, type TransitionObserver } from '@almadar/shell-runtime/client/trait-types';
 export { findInitialState, createInitialTraitState, StateBook } from '@almadar/shell-runtime/client/state-book';
-export { type CircuitStore, type FrameOutcome, createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
+export { type CircuitStore, type FrameOutcome, type FrameAdmits, type PaintedVersion, createMemoryCircuitStore } from '@almadar/shell-runtime/client/circuit-store';
 export { type ClientKernelOutcome, type ClientDispatchHooks, type ClientMountHooks, type ClientMountOutcome, type ClientKernel } from '@almadar/shell-runtime/client/client-kernel';
 export { paintFrames, paintResponse, traceResponse, type FramesSince } from '@almadar/shell-runtime/client/local-fold';
 export { kernelRefusalOf } from './lib/kernel-refusal';
@@ -30,5 +30,4 @@ export { type ChannelMessage, type TransportChannel, type ChannelTransportOption
 export * from './runtime/index.js';
 
 export * from '@almadar/shell-runtime/events/EventBus';
-export * from '@almadar/shell-runtime/events/emit-stamp';
 export * from './effects/on-device-handlers.js';

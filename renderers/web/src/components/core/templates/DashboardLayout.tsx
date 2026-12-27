@@ -164,6 +164,8 @@ export interface DashboardLayoutProps {
   /** Notification list. Pass an empty array to show the bell with no
    *  badge; omit / pass null to hide the bell entirely. */
   notifications?: NotificationItem[] | null;
+  /** The number on the bell; no badge when 0 or omitted. */
+  notificationUnreadCount?: number;
   /** Declarative bell click event — fires `UI:{notificationClickEvent}`
    *  on the bus with an empty payload when the user clicks the bell. */
   notificationClickEvent?: EventEmit<Record<string, never>>;
@@ -246,6 +248,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   fullBleed = false,
   stickyHeader = true,
   notifications,
+  notificationUnreadCount,
   notificationClickEvent,
   notificationItemEvent,
   notificationPopover = true,
@@ -269,9 +272,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   // Bell is shown when notifications array is provided (even empty []).
   // null / undefined hides the bell entirely.
   const notificationsEnabled = Array.isArray(notifications);
-  const unreadCount = notificationsEnabled
-    ? notifications!.filter((n) => n.read !== true).length
-    : 0;
+  const unreadCount = notificationUnreadCount ?? 0;
   const handleSearchSubmit = (value: string) => {
     if (searchEvent) eventBus.emit(`UI:${searchEvent}`, { value });
     if (onSearchSubmit) onSearchSubmit(value);

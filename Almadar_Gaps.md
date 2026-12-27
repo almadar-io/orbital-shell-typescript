@@ -135,15 +135,9 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: finding.
   Validate-preventable: no.
   2026-12-24 state (by reading): the kernel lane that split the ancestors' legs (lab `k-w7b`, not on main) cannot land. A client ancestor's server listener would run twice when the browser posts both the seed leg and the ancestor's own leg; any `source.trait` in a caller-written delivery would switch off bubbling to ancestors (`kernel/dispatch_run/units.rs`); and the `.lolo` planner (`std-kernel-client`, `std-kernel-dispatch`) posts different legs from the Rust one. Closing the first two needs a fact the server itself issued or a seed leg that carries the owed work; neither exists. Parity compares no split legs.
-  2026-12-26 (audit TN26, by reading): the runtime EventBus routes in the host with a silent drop at depth 10 (runtime/kernel/src/events/EventBus.ts:65, 96); emit-stamp.ts has no caller.
+  2026-12-26 (audit TN26, by reading): the runtime EventBus routes in the host with a silent drop at depth 10 (runtime/kernel/src/events/EventBus.ts:65, 96).
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-266** [owner-decision] — The web shell paints its own error box when a mount fails or the server refuses the page; no `.lolo` line states it. Owner: orbital-shell-typescript renderers/web (`src/hooks/useTraitStateMachine.ts` ~478-508). Symptom: the host, not the program, decides what a failed page shows. Removing it would change what a user sees: a failed or refused page would be blank unless the program declares a failure render, and none does today. Reproduction: by reading, not run. Prevention rung: none in validate; a renderer guard test.
-  Pillar: 3. Severity: medium.
-  Root cause: H1.
-  Evidence: finding.
-  Validate-preventable: no.
-
-- **G-ORBITAL-SHELL-TYPESCRIPT-267** [owner-decision] — A host timer removes slot content after `autoDismissMs`. Owner: orbital-shell-typescript renderers/web (`src/hooks/useUISlots.ts` ~507-532). Symptom: the shell schedules and removes what the kernel rendered. Removing it would change what a user sees: notices that now vanish would stay until something in the program clears them. Reproduction: by reading, not run. Prevention rung: none in validate; a renderer guard test.
   Pillar: 3. Severity: medium.
   Root cause: H1.
   Evidence: finding.
@@ -240,12 +234,6 @@ Next code: `G-ORBITAL-SHELL-TYPESCRIPT-293`
   Root cause: one-off.
   Evidence: finding.
   Validate-preventable: no.
-- **G-ORBITAL-SHELL-TYPESCRIPT-288** [mechanical] — Exported stub hooks report success (useValidation, useAgentChat, useDeepAgentGeneration, useFileSystem); no caller is established. Owner: orbital-shell-typescript renderers/web/src. Reproduction: audit WK, by reading. Prevention rung: none.
-  Pillar: none. Severity: low.
-  Root cause: one-off.
-  Evidence: finding.
-  Validate-preventable: no.
-
 - **G-ORBITAL-SHELL-TYPESCRIPT-262** [mechanical] — A browser that keeps a session for a person the app has no row for shows "The server refused this page / Unauthorized" on every page, settings included, with no way to sign out. Owner: orbital-shell-typescript web client (to check: whether it should drop the refused session). Seen 2026-12-23: signed in to Inventory on 127.0.0.1:4790, then Time Tracking served on the same address. Workaround: clear the site's storage. Prevention rung: (3) a renderer test with a kept session the server refuses.
   Pillar: none. Severity: medium.
   Root cause: one-off.
@@ -474,9 +462,4 @@ Next code: `G-ORBITAL-SHELL-TYPESCRIPT-293`
   Pillar: none. Severity: low.
   Root cause: one-off.
   Evidence: observed.
-  Validate-preventable: no.
-- **G-ORBITAL-SHELL-TYPESCRIPT-291** [mechanical] — The shipped web client never asks its server for the topology: `bootedServerTransport` (`runtime/kernel/src/client/EventTransport.ts`, core commit 4e9b83ea) answers `register` itself with `stateful`, and its comment says the booted server serves no `/register`. EXEC-DIST-11 says the host declares it and a client never assumes it, and `std-http-dispatch` does answer `POST /api/orbitals/register` with its `topology` knob (golden `routes-register`). Symptom (latent): a server composed with `topology: "stateless"` is treated as holding the state, so its requests carry none. Checked 2026-12-27: a served app (std-orb-serve) answers POST /api/orbitals/register with 200 {topology: stateful}. Owner: orbital-shell-typescript (template `App.tsx`, `EventTransport.ts`). Prevention rung: (3) a web-shell test against a served program that declares `stateless`.
-  Pillar: 3. Severity: medium.
-  Root cause: one-off.
-  Evidence: latent.
   Validate-preventable: no.

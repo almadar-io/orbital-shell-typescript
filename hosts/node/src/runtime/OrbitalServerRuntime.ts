@@ -81,7 +81,7 @@ import type {
 } from "@almadar/core";
 import type { LiveBroadcastItem, OrbitalSurface, ProgramSurface, TraitSurface } from "@almadar/core/kernel-wire";
 import { decodeEventRequest, decodeEventResponse } from "@almadar/core/kernel-wire";
-import { dispatchInbound, InboundWaits } from "@almadar/shell-runtime";
+import { dispatchInbound } from "@almadar/shell-runtime";
 import { defaultCallService } from "@almadar/shell-runtime";
 import { KernelEngine, type KernelHostPorts, type KernelHostRan, type KernelLiveDispatch, type KernelLiveItem, type KernelRequestCaller } from "@almadar/shell-runtime";
 import { LiveFeeds } from "@almadar/shell-runtime";
@@ -294,14 +294,11 @@ export class OrbitalServerRuntime {
   private programSurface: ProgramSurface | undefined;
   /** The `os` handles of the program the kernel runs; closed when that program is replaced, reset or dropped. */
   private kernelOs: OsHostPort | undefined;
-  /** The inbound deliveries the kernel keeps open; the one wake timer settles them. */
-  private readonly inboundWaits = new InboundWaits(() => this.armWake());
   /** Wakes the kernel's clock at the instant it last named (`KernelEngine.nextWakeInMs`); the host keeps no tick or relay cadence of its own. */
   private readonly wakeClock = new WakeClock(
     () => this.kernelEngine,
     (orbital, request) => this.executeTick(orbital, request),
     (items) => { for (const item of items) this.publishLiveItem(item); },
-    this.inboundWaits,
   );
   private programHandlersPromise: Promise<void> | null = null;
   private resolvedSchema: OrbitalSchema | null = null;
@@ -804,13 +801,13 @@ export class OrbitalServerRuntime {
     const engine = this.kernelEngine;
     void this.hostEvent(orbitalName, request).then((response) => {
       if (engine === null || this.kernelEngine !== engine) return;
-      this.inboundWaits.settle(engine, response.emittedEvents, performance.now());
+      engine.inboundSettle(response.emittedEvents, performance.now());
       this.armWake();
     }).catch(
       (error: Error) => {
         effectLog.error('deferred-outcome:failed', { orbitalName, event: request.event, trait: request.targetTrait, error: error.message });
         if (engine === null || this.kernelEngine !== engine) return;
-        this.inboundWaits.settle(engine, [], performance.now(), error.message);
+        engine.inboundSettle([], performance.now(), error.message);
         this.armWake();
       },
     );
@@ -961,7 +958,7 @@ export class OrbitalServerRuntime {
       return found.answer;
     }
     const send = (orbital: string, req: EventRequest): Promise<EventResponse> => this.hostEvent(orbital, req, onPush);
-    return dispatchInbound(this.kernelEngine, this.inboundWaits, name, delivery, send, (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined), () => performance.now());
+    return dispatchInbound(this.kernelEngine, () => this.armWake(), name, delivery, send, (credential) => (this.secretPorts()?.secrets ?? createSecretStore()).get(credential, undefined), () => performance.now());
   }
 
   async processOrbitalEvent(

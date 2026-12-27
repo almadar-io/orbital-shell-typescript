@@ -89,6 +89,8 @@ rows?: RowTag,
  */
 instanceKey?: string, };
 
+export type BusRoute = { "kind": "dispatch", trait: string, event: string, } | { "kind": "deliver", event: string, } | { "kind": "unheard" };
+
 export type CallRoutesWire = { success?: string, failure?: string, cancelled?: string, onMessage?: string, };
 
 export type CallSiteWire = { orbital?: string, trait: string, followOn: boolean, 
@@ -482,6 +484,12 @@ export type FormCalculationOutcomeWire = { variableName: string, value: JsonValu
 
 export type FormCalculationWire = { variableName: string, expression: JsonValue, triggerFields: Array<string>, };
 
+export type FormFieldRuleWire = { name: string, 
+/**
+ * A declared `null` is a default; only an absent key is none.
+ */
+defaultValue?: JsonValue, };
+
 export type FormOptionWire = { value: string, label: string, scope?: string, };
 
 export type FormOutcomesWire = { hiddenFields: Array<string>, hiddenSections: Array<string>, options: { [key in string]: Array<FormOptionWire> }, 
@@ -492,13 +500,21 @@ cleared: Array<string>, calculations: Array<FormCalculationOutcomeWire>, violati
 /**
  * Keys of `conditions` that are not met, sorted.
  */
-unmet: Array<string>, };
+unmet: Array<string>, 
+/**
+ * What a submit of these values carries.
+ */
+data: JsonObject, };
 
 export type FormRulesWire = { conditionalFields?: { [key in string]: JsonValue }, sections?: Array<FormSectionRuleWire>, hiddenCalculations?: Array<FormCalculationWire>, violationTriggers?: Array<FormViolationTriggerWire>, relationOptions?: { [key in string]: JsonValue }, 
 /**
  * Plain conditions: each is met exactly when it is truthy, a literal `false` included.
  */
-conditions?: { [key in string]: JsonValue }, };
+conditions?: { [key in string]: JsonValue }, 
+/**
+ * The declared fields, a section's included: what a submit carries beside the values held.
+ */
+fields?: Array<FormFieldRuleWire>, };
 
 export type FormSectionRuleWire = { id: string, condition?: JsonValue, };
 
@@ -514,7 +530,11 @@ relationsData?: { [key in string]: Array<JsonObject> }, relationsLoading?: { [ke
 /**
  * The field this change wrote; absent for a paint.
  */
-changed?: string, };
+changed?: string, 
+/**
+ * The row the form was bound to, keys it shows no field for included.
+ */
+initialValues?: JsonObject, };
 
 export type FormViolationOutcomeWire = { fieldId: string, violation: JsonValue, };
 
@@ -887,7 +907,11 @@ export type PageMeta = string | ["i18n/t", string]
 
 export type PageSight = "hidden" | "visible" | "closing";
 
-export type PageSurface = { name: string, path: string, title?: PageMeta, description?: PageMeta, access?: PageAccess, indexing?: PageIndexing, head?: PageHead, };
+export type PageSurface = { name: string, path: string, title?: PageMeta, description?: PageMeta, access?: PageAccess, indexing?: PageIndexing, 
+/**
+ * [`PageIndexing::excludes`]: what a host writes as the robots directive.
+ */
+noindex: boolean, head?: PageHead, };
 
 export type ParamsIn = "body" | "query";
 
@@ -1536,6 +1560,8 @@ export const EVENT_PROCESSING_ERROR: Refusal = { code: "EVENT_PROCESSING_ERROR",
 
 export const SESSION_ENDED: Refusal = { code: "SESSION_ENDED", status: 409 };
 
+export const CROSS_TRAIT_CASCADE_CAP = 2000;
+
 const isRecord = (v: JsonValue | undefined): v is JsonObject => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const miss = (path: string, want: string): string => `${path}: expected ${want}`;
@@ -1714,6 +1740,10 @@ function checkAwaitingTrait(v: JsonValue | undefined): boolean {
 
 function checkBusEventSource(v: JsonValue | undefined): boolean {
   return (isRecord(v) && (v["orbital"] === undefined || typeof v["orbital"] === 'string') && (v["orbitalId"] === undefined || accepts((x, q) => asOrbitalId(str(x, q)), v["orbitalId"])) && (v["trait"] === undefined || typeof v["trait"] === 'string') && (v["traitId"] === undefined || accepts((x, q) => asTraitId(str(x, q)), v["traitId"])) && (v["eventId"] === undefined || accepts((x, q) => asEventId(str(x, q)), v["eventId"])) && (v["transition"] === undefined || typeof v["transition"] === 'string') && (v["tick"] === undefined || typeof v["tick"] === 'string') && (v["fromBridge"] === undefined || typeof v["fromBridge"] === 'boolean') && (v["dispatched"] === undefined || typeof v["dispatched"] === 'boolean') && (v["originClientId"] === undefined || typeof v["originClientId"] === 'string') && (v["pendingKey"] === undefined || typeof v["pendingKey"] === 'string') && (v["persistSuccess"] === undefined || typeof v["persistSuccess"] === 'boolean') && (v["persistBefore"] === undefined || typeof v["persistBefore"] === 'boolean') && (v["rows"] === undefined || checkRowTag(v["rows"])) && (v["instanceKey"] === undefined || typeof v["instanceKey"] === 'string'));
+}
+
+function checkBusRoute(v: JsonValue | undefined): boolean {
+  return ((isRecord(v) && v["kind"] === "dispatch" && typeof v["trait"] === 'string' && typeof v["event"] === 'string') || (isRecord(v) && v["kind"] === "deliver" && typeof v["event"] === 'string') || (isRecord(v) && v["kind"] === "unheard"));
 }
 
 function checkCallRoutesWire(v: JsonValue | undefined): boolean {
@@ -1929,7 +1959,7 @@ function checkFormOptionWire(v: JsonValue | undefined): boolean {
 }
 
 function checkFormOutcomesWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (Array.isArray(v["hiddenFields"]) && v["hiddenFields"].every((e) => typeof e === 'string')) && (Array.isArray(v["hiddenSections"]) && v["hiddenSections"].every((e) => typeof e === 'string')) && (isRecord(v["options"]) && Object.values(v["options"]).every((e) => (Array.isArray(e) && e.every((e) => checkFormOptionWire(e))))) && (Array.isArray(v["cleared"]) && v["cleared"].every((e) => typeof e === 'string')) && (Array.isArray(v["calculations"]) && v["calculations"].every((e) => checkFormCalculationOutcomeWire(e))) && (Array.isArray(v["violations"]) && v["violations"].every((e) => checkFormViolationOutcomeWire(e))) && (Array.isArray(v["unmet"]) && v["unmet"].every((e) => typeof e === 'string')));
+  return (isRecord(v) && (Array.isArray(v["hiddenFields"]) && v["hiddenFields"].every((e) => typeof e === 'string')) && (Array.isArray(v["hiddenSections"]) && v["hiddenSections"].every((e) => typeof e === 'string')) && (isRecord(v["options"]) && Object.values(v["options"]).every((e) => (Array.isArray(e) && e.every((e) => checkFormOptionWire(e))))) && (Array.isArray(v["cleared"]) && v["cleared"].every((e) => typeof e === 'string')) && (Array.isArray(v["calculations"]) && v["calculations"].every((e) => checkFormCalculationOutcomeWire(e))) && (Array.isArray(v["violations"]) && v["violations"].every((e) => checkFormViolationOutcomeWire(e))) && (Array.isArray(v["unmet"]) && v["unmet"].every((e) => typeof e === 'string')) && accepts((x, q) => rec(x, q), v["data"]));
 }
 
 function checkFormViolationOutcomeWire(v: JsonValue | undefined): boolean {
@@ -2281,7 +2311,7 @@ function checkPageSight(v: JsonValue | undefined): boolean {
 }
 
 function checkPageSurface(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["name"] === 'string' && typeof v["path"] === 'string' && (v["title"] === undefined || checkPageMeta(v["title"])) && (v["description"] === undefined || checkPageMeta(v["description"])) && (v["access"] === undefined || checkPageAccess(v["access"])) && (v["indexing"] === undefined || checkPageIndexing(v["indexing"])) && (v["head"] === undefined || checkPageHead(v["head"])));
+  return (isRecord(v) && typeof v["name"] === 'string' && typeof v["path"] === 'string' && (v["title"] === undefined || checkPageMeta(v["title"])) && (v["description"] === undefined || checkPageMeta(v["description"])) && (v["access"] === undefined || checkPageAccess(v["access"])) && (v["indexing"] === undefined || checkPageIndexing(v["indexing"])) && typeof v["noindex"] === 'boolean' && (v["head"] === undefined || checkPageHead(v["head"])));
 }
 
 function checkParamsIn(v: JsonValue | undefined): boolean {
@@ -2796,6 +2826,10 @@ function buildBusEventSource(v: JsonValue | undefined, p: string): BusEventSourc
   return obj(v, p, null, (r0) => ({ ...(r0["orbital"] === undefined || r0["orbital"] === null ? {} : { "orbital": str(r0["orbital"], p + '.orbital') }), ...(r0["orbitalId"] === undefined || r0["orbitalId"] === null ? {} : { "orbitalId": asOrbitalId(str(r0["orbitalId"], p + '.orbitalId')) }), ...(r0["trait"] === undefined || r0["trait"] === null ? {} : { "trait": str(r0["trait"], p + '.trait') }), ...(r0["traitId"] === undefined || r0["traitId"] === null ? {} : { "traitId": asTraitId(str(r0["traitId"], p + '.traitId')) }), ...(r0["eventId"] === undefined || r0["eventId"] === null ? {} : { "eventId": asEventId(str(r0["eventId"], p + '.eventId')) }), ...(r0["transition"] === undefined || r0["transition"] === null ? {} : { "transition": str(r0["transition"], p + '.transition') }), ...(r0["tick"] === undefined || r0["tick"] === null ? {} : { "tick": str(r0["tick"], p + '.tick') }), ...(r0["fromBridge"] === undefined || r0["fromBridge"] === null ? {} : { "fromBridge": bool(r0["fromBridge"], p + '.fromBridge') }), ...(r0["dispatched"] === undefined || r0["dispatched"] === null ? {} : { "dispatched": bool(r0["dispatched"], p + '.dispatched') }), ...(r0["originClientId"] === undefined || r0["originClientId"] === null ? {} : { "originClientId": str(r0["originClientId"], p + '.originClientId') }), ...(r0["pendingKey"] === undefined || r0["pendingKey"] === null ? {} : { "pendingKey": str(r0["pendingKey"], p + '.pendingKey') }), ...(r0["persistSuccess"] === undefined || r0["persistSuccess"] === null ? {} : { "persistSuccess": bool(r0["persistSuccess"], p + '.persistSuccess') }), ...(r0["persistBefore"] === undefined || r0["persistBefore"] === null ? {} : { "persistBefore": bool(r0["persistBefore"], p + '.persistBefore') }), ...(r0["rows"] === undefined || r0["rows"] === null ? {} : { "rows": buildRowTag(r0["rows"], p + '.rows') }), ...(r0["instanceKey"] === undefined || r0["instanceKey"] === null ? {} : { "instanceKey": str(r0["instanceKey"], p + '.instanceKey') }) }));
 }
 
+function buildBusRoute(v: JsonValue | undefined, p: string): BusRoute {
+  return (rec(v, p)["kind"] === "dispatch" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "dispatch"), "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event') })) : rec(v, p)["kind"] === "deliver" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "deliver"), "event": str(r0["event"], p + '.event') })) : rec(v, p)["kind"] === "unheard" ? obj(v, p, null, (r0) => ({ "kind": lit(r0["kind"], p + '.kind', "unheard") })) : fail(unknownTag(p, "kind", rec(v, p)["kind"])));
+}
+
 function buildCallRoutesWire(v: JsonValue | undefined, p: string): CallRoutesWire {
   return obj(v, p, null, (r0) => ({ ...(r0["success"] === undefined || r0["success"] === null ? {} : { "success": str(r0["success"], p + '.success') }), ...(r0["failure"] === undefined || r0["failure"] === null ? {} : { "failure": str(r0["failure"], p + '.failure') }), ...(r0["cancelled"] === undefined || r0["cancelled"] === null ? {} : { "cancelled": str(r0["cancelled"], p + '.cancelled') }), ...(r0["onMessage"] === undefined || r0["onMessage"] === null ? {} : { "onMessage": str(r0["onMessage"], p + '.onMessage') }) }));
 }
@@ -3009,7 +3043,7 @@ function buildFormOptionWire(v: JsonValue | undefined, p: string): FormOptionWir
 }
 
 function buildFormOutcomesWire(v: JsonValue | undefined, p: string): FormOutcomesWire {
-  return obj(v, p, null, (r0) => ({ "hiddenFields": list(r0["hiddenFields"], p + '.hiddenFields', (e1, q1) => str(e1, q1)), "hiddenSections": list(r0["hiddenSections"], p + '.hiddenSections', (e1, q1) => str(e1, q1)), "options": dict(r0["options"], p + '.options', (e1, q1) => list(e1, q1, (e2, q2) => buildFormOptionWire(e2, q2))), "cleared": list(r0["cleared"], p + '.cleared', (e1, q1) => str(e1, q1)), "calculations": list(r0["calculations"], p + '.calculations', (e1, q1) => buildFormCalculationOutcomeWire(e1, q1)), "violations": list(r0["violations"], p + '.violations', (e1, q1) => buildFormViolationOutcomeWire(e1, q1)), "unmet": list(r0["unmet"], p + '.unmet', (e1, q1) => str(e1, q1)) }));
+  return obj(v, p, null, (r0) => ({ "hiddenFields": list(r0["hiddenFields"], p + '.hiddenFields', (e1, q1) => str(e1, q1)), "hiddenSections": list(r0["hiddenSections"], p + '.hiddenSections', (e1, q1) => str(e1, q1)), "options": dict(r0["options"], p + '.options', (e1, q1) => list(e1, q1, (e2, q2) => buildFormOptionWire(e2, q2))), "cleared": list(r0["cleared"], p + '.cleared', (e1, q1) => str(e1, q1)), "calculations": list(r0["calculations"], p + '.calculations', (e1, q1) => buildFormCalculationOutcomeWire(e1, q1)), "violations": list(r0["violations"], p + '.violations', (e1, q1) => buildFormViolationOutcomeWire(e1, q1)), "unmet": list(r0["unmet"], p + '.unmet', (e1, q1) => str(e1, q1)), "data": rec(r0["data"], p + '.data') }));
 }
 
 function buildFormViolationOutcomeWire(v: JsonValue | undefined, p: string): FormViolationOutcomeWire {
@@ -3361,7 +3395,7 @@ function buildPageSight(v: JsonValue | undefined, p: string): PageSight {
 }
 
 function buildPageSurface(v: JsonValue | undefined, p: string): PageSurface {
-  return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "path": str(r0["path"], p + '.path'), ...(r0["title"] === undefined || r0["title"] === null ? {} : { "title": buildPageMeta(r0["title"], p + '.title') }), ...(r0["description"] === undefined || r0["description"] === null ? {} : { "description": buildPageMeta(r0["description"], p + '.description') }), ...(r0["access"] === undefined || r0["access"] === null ? {} : { "access": buildPageAccess(r0["access"], p + '.access') }), ...(r0["indexing"] === undefined || r0["indexing"] === null ? {} : { "indexing": buildPageIndexing(r0["indexing"], p + '.indexing') }), ...(r0["head"] === undefined || r0["head"] === null ? {} : { "head": buildPageHead(r0["head"], p + '.head') }) }));
+  return obj(v, p, null, (r0) => ({ "name": str(r0["name"], p + '.name'), "path": str(r0["path"], p + '.path'), ...(r0["title"] === undefined || r0["title"] === null ? {} : { "title": buildPageMeta(r0["title"], p + '.title') }), ...(r0["description"] === undefined || r0["description"] === null ? {} : { "description": buildPageMeta(r0["description"], p + '.description') }), ...(r0["access"] === undefined || r0["access"] === null ? {} : { "access": buildPageAccess(r0["access"], p + '.access') }), ...(r0["indexing"] === undefined || r0["indexing"] === null ? {} : { "indexing": buildPageIndexing(r0["indexing"], p + '.indexing') }), "noindex": bool(r0["noindex"], p + '.noindex'), ...(r0["head"] === undefined || r0["head"] === null ? {} : { "head": buildPageHead(r0["head"], p + '.head') }) }));
 }
 
 function buildParamsIn(v: JsonValue | undefined, p: string): ParamsIn {
@@ -3846,6 +3880,16 @@ export function isAppliedWire(value: JsonValue): value is JsonValue & AppliedWir
 /** The `AppliedWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeAppliedWire(value: JsonValue): AppliedWire {
   return buildAppliedWire(value, 'AppliedWire');
+}
+
+/** The check of a kernel `BusRoute` at the host boundary: every field, and every wire type nested in it. */
+export function isBusRoute(value: JsonValue): value is JsonValue & BusRoute {
+  return checkBusRoute(value);
+}
+
+/** The `BusRoute` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeBusRoute(value: JsonValue): BusRoute {
+  return buildBusRoute(value, 'BusRoute');
 }
 
 /** The check of a kernel `ClientOut` at the host boundary: every field, and every wire type nested in it. */

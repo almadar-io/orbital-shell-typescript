@@ -3,21 +3,21 @@
  * contract the build writes into each route document: title, description,
  * canonical, social tags and the robots directive, with `i18n/t` metadata
  * resolved from the active locale's catalog. The tags it writes are marked
- * and replaced on every page change; entering an `authenticated` or
- * `noindex` page drops the public tags and declares `noindex`.
+ * and replaced on every page change; entering a page the kernel answers as
+ * `noindex` drops the public tags and declares it.
  *
  * @packageDocumentation
  */
 
 import { useEffect } from 'react';
-import { resolvePageMeta, type LocaleAlternate, type PageAccess, type PageIndexing, type PageMeta } from '@almadar/core';
+import { resolvePageMeta, type LocaleAlternate, type PageMeta } from '@almadar/core';
 import { useTranslate } from '../core';
 
 export interface PageHeadInput {
   title?: PageMeta;
   description?: PageMeta;
-  access?: PageAccess;
-  indexing?: PageIndexing;
+  /** The kernel's answer for the page (`PageSurface.noindex`). */
+  noindex: boolean;
   /** The app's `origin:`, for the canonical URL. */
   origin?: string;
   /** The app's `siteName:` — the document title of a page that declares none. */
@@ -47,7 +47,7 @@ export function usePageHead(input: PageHeadInput | null): void {
   const { messages, locale } = useTranslate();
   const title = input ? resolvePageMeta(input.title, (k) => messages?.[k]) : undefined;
   const description = input ? resolvePageMeta(input.description, (k) => messages?.[k]) : undefined;
-  const isPublic = input?.access !== 'authenticated' && input?.indexing !== 'noindex';
+  const isPublic = input?.noindex !== true;
   const canonical = input?.origin !== undefined ? `${input.origin.replace(/\/+$/, '')}${input.path}` : undefined;
   const siteName = input?.siteName;
   const image = input?.image;

@@ -49,6 +49,8 @@ export interface ServerBridgeContextValue {
   connected: boolean;
   /** The host's register reply as it came (`EventTransportRegisterResult.answer`), which the client kernel reads; absent until `register()` resolves. */
   registered: LegAnswer | undefined;
+  /** Registers the program with the host again and answers its reply: the kernel asks after one that declared nothing. */
+  register: () => Promise<LegAnswer>;
   /** `register()` has resolved, so `registered` is the host's answer. */
   topologyKnown: boolean;
   /** The ONE transport this bridge manages the register/unregister
@@ -77,6 +79,7 @@ const ServerBridgeContext = createContext<ServerBridgeContextValue | null>(null)
 const NO_BRIDGE: ServerBridgeContextValue = {
   connected: false,
   registered: undefined,
+  register: async () => ({ kind: 'unreachable', message: 'useServerBridge: no ServerBridgeProvider in the component tree' }),
   topologyKnown: false,
   transport: {
     async register() { return { success: false, answer: { kind: 'unreachable', message: 'useServerBridge: no ServerBridgeProvider in the component tree' } }; },
@@ -153,6 +156,11 @@ export function ServerBridgeProvider({
     [schema, transport],
   );
 
+  const registerAgain = useCallback(
+    async () => (await registerSchema()).answer,
+    [registerSchema],
+  );
+
   const unregisterSchema = useCallback(
     async () => transport.unregister(),
     [transport],
@@ -193,7 +201,7 @@ export function ServerBridgeProvider({
   }, [schema, registerSchema, unregisterSchema, customTransport, serverUrl]);
 
   return (
-    <ServerBridgeContext.Provider value={{ connected, registered, topologyKnown, transport }}>
+    <ServerBridgeContext.Provider value={{ connected, registered, register: registerAgain, topologyKnown, transport }}>
       {children}
     </ServerBridgeContext.Provider>
   );

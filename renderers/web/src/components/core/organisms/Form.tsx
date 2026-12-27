@@ -117,6 +117,7 @@ const NO_OUTCOMES: FormOutcomesWire = {
   calculations: [],
   violations: [],
   unmet: [],
+  data: {},
 };
 
 // Stable absent props: the kernel is asked once per change, not once per render.
@@ -553,7 +554,7 @@ function usesClock24(locale: string): boolean {
   return cycle === 'h23' || cycle === 'h24';
 }
 
-/** A date box and a 24-hour `HH:MM` box that together set one zoned instant; nothing is set until both are whole. */
+/** A date box and a 24-hour `HH:MM` box that together set one zoned instant; nothing is set until both are whole, and removing either empties a set one. */
 function DateTime24Field({ id, name, label, value, required, disabled, onChange }: {
   id: string;
   name: string;
@@ -569,6 +570,7 @@ function DateTime24Field({ id, name, label, value, required, disabled, onChange 
   const [time, setTime] = React.useState(parts?.[2] ?? '');
   const commit = (d: string, clock: string) => {
     if (d !== '' && CLOCK_24.test(clock)) onChange(fromDateTimeInputValue(`${d}T${clock}`));
+    else if ((d === '' || clock === '') && value !== undefined && value !== null && value !== '') onChange('');
   };
   return (
     <HStack gap="sm" align="center">
@@ -886,7 +888,6 @@ export const Form: React.FC<FormProps> = ({
       for (const name of typed) {
         // The row holds what the viewer entered: the field follows the row again.
         if (JSON.stringify(prev[name]) === JSON.stringify(next[name])) typed.delete(name);
-        else if (prev[name] === undefined) delete next[name];
         else next[name] = prev[name];
       }
       // Nothing typed to keep: the row itself, so React skips an unchanged value.
@@ -928,8 +929,8 @@ export const Form: React.FC<FormProps> = ({
 
   const handleChange = (name: string, value: ControlValue | undefined) => {
     const newFormData: EntityRow = { ...formData };
-    if (value === undefined) delete newFormData[name];
-    else newFormData[name] = value;
+    // An emptied field is held as null, so the row and the default beneath it do not come back.
+    newFormData[name] = value ?? null;
     typedRef.current.add(name);
     debug('forms', 'field-change', { mode: formMode, name, value, prevFormData: formData, newFormData });
     setFormData(newFormData);
@@ -996,29 +997,17 @@ export const Form: React.FC<FormProps> = ({
       formData,
       normalizedInitialData,
     });
-    // Merge initialData into the submitted payload. The form renders
-    // only the user-editable fields, but downstream traits (persist
-    // update / delete) need the row's primary keys (especially `id`)
-    // to resolve the target row. Without this merge, an edit form
-    // submits `{ name, description, status }` and the persistor's
-    // `updateId = data?.id ?? entity?.id ?? ...` chain resolves to
-    // undefined, the `if (updateId) { ... }` branch is skipped, and
-    // `emit.success` never fires. Spreading `normalizedInitialData`
-    // first lets `formData` (post-edit) win on overlap, so changed
-    // fields are preserved while non-rendered keys (like `id`) carry
-    // through. This is the hidden-id pattern, applied at the form's
-    // call site per the "emit call site is the source of truth" rule.
-    // A declared default is what the field shows, so an untouched field submits it.
-    const shownDefaults: EntityRow = {};
-    for (const field of normalizedFields) {
-      if (field.name !== undefined && field.defaultValue !== undefined) shownDefaults[field.name] = field.defaultValue;
+    // The kernel builds the payload: declared defaults, the bound row (its `id` has no field), the values held.
+    const declared: NonNullable<FormRulesWire['fields']> = [];
+    for (const field of [...normalizedFields, ...resolvedSections.flatMap((section) => section.fields)]) {
+      const name = field.name || field.field;
+      if (name) declared.push({ name, defaultValue: field.defaultValue });
     }
-    const mergedData: EntityRow = {
-      ...shownDefaults,
-      ...normalizedInitialData,
-      ...formData,
-    };
-    const payload: FormSubmitPayload = { data: mergedData };
+    const { data } = kernelEvaluator().formOutcomes(
+      { fields: declared },
+      { formValues: toWireRecord(formData), initialValues: toWireRecord(normalizedInitialData) },
+    );
+    const payload: FormSubmitPayload = { data };
     debug('forms', 'submit-emit', { mode: formMode, submitEvent: `UI:${submitEvent}`, payloadData: payload.data });
     // The submit stays busy (form kept, fields locked) until the dispatches it
     // started settle — then the result view takes over.
@@ -1113,7 +1102,8 @@ export const Form: React.FC<FormProps> = ({
 
       const inputType = determineInputType(field);
       const label = field.label || fieldName;
-      const currentValue = formData[fieldName] ?? field.defaultValue ?? "";
+      const held = formData[fieldName];
+      const currentValue = held === undefined ? field.defaultValue ?? "" : held ?? "";
 
       const error = fieldErrors[fieldName];
       const domId = fieldDomId(fieldName);

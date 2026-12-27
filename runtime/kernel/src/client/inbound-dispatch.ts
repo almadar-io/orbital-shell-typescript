@@ -5,37 +5,15 @@
  * of its `answers` event is, and keeps a delivery open while a `[background]` tick of its state is pending. The host
  * delivers the event through its own dispatch and settles the open deliveries from its one wake timer.
  */
-import type { InboundAnswer, InboundDelivery, EventPayload, EventRequest, EventResponse } from '@almadar/core';
+import type { InboundAnswer, InboundDelivery, EventRequest, EventResponse } from '@almadar/core';
 import type { KernelEngine } from '../kernel/engine.js';
 
-export type InboundContract = Pick<KernelEngine, 'findInbound' | 'inboundBegin' | 'inboundHold' | 'inboundSettle' | 'dispatchFailed'>;
+export type InboundContract = Pick<KernelEngine, 'findInbound' | 'inboundBegin' | 'inboundHold' | 'dispatchFailed'>;
 
-/** The deliveries the kernel keeps open, by the id it named, until the host's wake settles them. */
-export class InboundWaits {
-  private readonly waiting = new Map<number, (answer: InboundAnswer) => void>();
-
-  /** `opened` runs when a delivery is kept open: the host re-asks the kernel when to wake. */
-  constructor(private readonly opened: () => void) {}
-
-  wait(id: number): Promise<InboundAnswer> {
-    return new Promise<InboundAnswer>((resolve) => {
-      this.waiting.set(id, resolve);
-      this.opened();
-    });
-  }
-
-  /** The events a wake evaluated, and why one of its requests failed: the kernel closes the deliveries that settles, and each is answered here. */
-  settle(contract: Pick<InboundContract, 'inboundSettle'>, emitted: readonly { event: string; payload?: EventPayload }[], nowMs: number, failure?: string): void {
-    for (const { id, answer } of contract.inboundSettle(emitted, nowMs, failure)) {
-      this.waiting.get(id)?.(answer);
-      this.waiting.delete(id);
-    }
-  }
-}
-
+/** `held` runs once the kernel has the delivery: the host re-asks it when to wake. */
 export async function dispatchInbound(
-  contract: Pick<InboundContract, 'findInbound' | 'inboundBegin' | 'inboundHold' | 'dispatchFailed'>,
-  waits: InboundWaits,
+  contract: InboundContract,
+  held: () => void,
   name: string,
   delivery: InboundDelivery,
   send: (orbitalName: string, request: EventRequest) => Promise<EventResponse>,
@@ -46,12 +24,13 @@ export async function dispatchInbound(
   if (!('route' in found)) return found.answer;
   const { route } = found;
   try {
-    const held = route.verifies !== undefined ? await credential(route.verifies.credential) : undefined;
-    const begun = contract.inboundBegin(route, delivery, held);
+    const secret = route.verifies !== undefined ? await credential(route.verifies.credential) : undefined;
+    const begun = contract.inboundBegin(route, delivery, secret);
     if ('answer' in begun) return begun.answer;
     const response = await send(route.orbital, { event: route.event, payload: begun.payload, targetTrait: route.trait });
-    const step = contract.inboundHold(route, response.emittedEvents, response.error, nowMs());
-    return 'answer' in step ? step.answer : await waits.wait(step.pending);
+    const answer = contract.inboundHold(route, response.emittedEvents, response.error, nowMs());
+    held();
+    return await answer;
   } catch (error) {
     return contract.dispatchFailed(error instanceof Error ? error.message : String(error));
   }

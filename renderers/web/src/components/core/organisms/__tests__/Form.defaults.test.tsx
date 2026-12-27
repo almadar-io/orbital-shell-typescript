@@ -41,6 +41,19 @@ describe('Form defaults', () => {
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'done' }) }));
   });
 
+  it('a section field with a declared default is submitted with that default', () => {
+    const spy = vi.fn();
+    function Listen(): null {
+      const bus = useEventBus();
+      React.useEffect(() => bus.on('UI:SAVE', (e) => spy(e.payload)), [bus]);
+      return null;
+    }
+    const sections = [{ id: 'more', title: 'More', fields: [{ name: 'priority', label: 'Priority', type: 'string', defaultValue: 'low' }] }];
+    render(<EventBusProvider debug={false}><Listen /><Form fields={FIELDS} sections={sections} submitEvent="SAVE" /></EventBusProvider>);
+    act(() => { fireEvent.submit(document.querySelector('form') as HTMLFormElement); });
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'todo', priority: 'low' } }));
+  });
+
   it('control: a field with no default is not invented', () => {
     const spy = submitWith();
     const data = (spy.mock.calls[0][0] as { data: Record<string, unknown> }).data;

@@ -53,6 +53,12 @@ describe('Form date-time field under a 24-hour format locale', () => {
     expect((screen.getByLabelText('Start date') as HTMLInputElement).value).toBe('2026-12-02');
   });
 
+  it('a stored instant whose time the viewer removed is submitted empty', () => {
+    const form = mount('sl-SI', { startDate: new Date(2026, 11, 2, 17, 0).toISOString() });
+    act(() => { fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '' } }); });
+    expect(form.submit().startDate).toBe('');
+  });
+
   it('edge: a time that is not on the 24-hour clock sets nothing', () => {
     const form = mount('sl-SI');
     act(() => { fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-02' } }); });

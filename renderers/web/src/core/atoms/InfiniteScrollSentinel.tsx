@@ -36,7 +36,7 @@ export const InfiniteScrollSentinel: React.FC<InfiniteScrollSentinelProps> = ({
   loadMoreEvent,
   loadMorePayload,
   isLoading = false,
-  hasMore = true,
+  hasMore,
   threshold = "200px",
   className,
   ...rest

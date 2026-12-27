@@ -5,7 +5,6 @@
  */
 
 import 'dotenv/config';
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadNativeKernelModule, OrbitalServerRuntime } from '@almadar/shell-node';
@@ -19,7 +18,7 @@ const runtime = new OrbitalServerRuntime({
   kernel,
   secretPorts: {},
 });
-await runtime.register(JSON.parse(readFileSync(join(server, 'generated', 'program.orb'), 'utf8')));
+await runtime.registerFromFile(join(server, 'generated', 'program.orb'));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

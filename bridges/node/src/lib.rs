@@ -594,13 +594,25 @@ impl Server {
         self.api.get().map_err(js)?.api().drive_due(millis(now_ms)).map_err(js)
     }
 
+    /// `answered(answer, failure)` on the event loop once the kernel has the delivery's answer. This thread answers the
+    /// kernel's asks, so it never waits for one.
     #[napi]
-    pub fn inbound_hold(&self, hold_json: String, now_ms: f64) -> napi::Result<String> {
-        self.api.get().map_err(js)?.api().inbound_hold(&hold_json, millis(now_ms)).map_err(js)
+    pub fn inbound_hold(&self, hold_json: String, now_ms: f64, answered: JsFunction) -> napi::Result<()> {
+        let tsfn: ThreadsafeFunction<Result<String, String>, ErrorStrategy::Fatal> = answered.create_threadsafe_function(0, |ctx: ThreadSafeCallContext<Result<String, String>>| {
+            let env = ctx.env;
+            Ok(match ctx.value {
+                Ok(answer) => vec![env.create_string(&answer)?.into_unknown(), env.get_undefined()?.into_unknown()],
+                Err(failure) => vec![env.get_undefined()?.into_unknown(), env.create_string(&failure)?.into_unknown()],
+            })
+        })?;
+        let heard = Box::new(move |answer: Result<String, String>| {
+            let _ = tsfn.call(answer, ThreadsafeFunctionCallMode::NonBlocking);
+        });
+        self.api.get().map_err(js)?.api().inbound_hold(&hold_json, millis(now_ms), heard).map_err(js)
     }
 
     #[napi]
-    pub fn inbound_settle(&self, settle_json: String, now_ms: f64) -> napi::Result<String> {
+    pub fn inbound_settle(&self, settle_json: String, now_ms: f64) -> napi::Result<()> {
         self.api.get().map_err(js)?.api().inbound_settle(&settle_json, millis(now_ms)).map_err(js)
     }
 
@@ -1141,7 +1153,7 @@ impl MemoryStore {
         self.api.bind_collection(&entity_type, &collection);
     }
     #[napi]
-    pub fn clear(&self) {
-        self.api.clear();
+    pub fn clear(&self) -> napi::Result<()> {
+        self.api.clear().map_err(js)
     }
 }

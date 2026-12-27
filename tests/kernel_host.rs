@@ -119,7 +119,8 @@ fn the_server_is_the_templates_node_host_and_the_compile_ships_only_its_served_p
     let index = template("packages/server/src/index.ts");
     assert!(
         index.contains("new OrbitalServerRuntime(")
-            && index.contains("await runtime.register(JSON.parse(readFileSync(join(server, 'generated', 'program.orb'), 'utf8')));"),
+            && index.contains("await runtime.registerFromFile(join(server, 'generated', 'program.orb'));")
+            && !index.contains("JSON.parse"),
         "{index}"
     );
 }
@@ -345,12 +346,8 @@ fn the_shared_package_carries_the_dispatch_frame_type_the_client_reads() {
 #[test]
 fn the_client_never_registers_the_program_the_server_booted_with() {
     let app = &template("packages/client/src/App.tsx");
-    assert!(app.contains("register: async () =>"), "{app}");
-    assert!(app.contains("unregister: async () =>"), "{app}");
-    assert!(
-        app.contains("answer: registeredInProcess(true)"),
-        "{app}"
-    );
+    assert!(app.contains("hostHoldsProgram: true"), "{app}");
+    assert!(!app.contains("registeredInProcess"), "the server declares its topology: {app}");
 }
 
 #[test]
@@ -360,7 +357,6 @@ fn control_the_client_still_sends_events_over_the_http_transport() {
         app.contains("createHttpTransport({ serverUrl: `${apiBase ?? ''}/api/orbitals`"),
         "{app}"
     );
-    assert!(app.contains("...http"), "{app}");
 }
 
 #[test]

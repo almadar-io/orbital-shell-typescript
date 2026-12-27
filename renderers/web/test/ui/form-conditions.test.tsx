@@ -121,7 +121,16 @@ describe('Form conditional fields on the kernel evaluator', () => {
     expect(values.relationsData).toEqual({ kind: [{ value: '1', label: 'One' }] });
   });
 
-  it('control: a form with no rule never crosses into the kernel', async () => {
+  it('a submit asks the kernel for its payload, once', async () => {
+    const crossings = await countFormCrossings();
+    wrap(<Form fields={fields} initialData={{ id: '7', kind: 'private' }} />);
+    act(() => { fireEvent.submit(document.querySelector('form') as HTMLFormElement); });
+    expect(crossings).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(crossings.mock.calls[0][0]).fields.map((f: { name: string }) => f.name)).toEqual(['kind', 'license', 'notes']);
+    expect(JSON.parse(crossings.mock.calls[0][1]).initialValues).toEqual({ id: '7', kind: 'private' });
+  });
+
+  it('control: painting and typing in a form with no rule never crosses into the kernel', async () => {
     const crossings = await countFormCrossings();
     wrap(<Form fields={fields} />);
     fireEvent.change(screen.getByRole('textbox', { name: /Kind/ }), { target: { value: 'commercial' } });
