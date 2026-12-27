@@ -33,9 +33,12 @@ export interface CircuitStore {
   readonly frameVersion: number;
   /**
    * Paint the kernel's frame delta (EXEC-DIST-7): ops land only at the version they start from, and a snapshot
-   * (`from` 0 with a leading `clear`) always lands. The store merges nothing by its own rules.
+   * (`from` 0 with a leading `clear`) lands unless it is older than what is painted. The store merges nothing by its
+   * own rules.
    */
   applyFrames(delta: FrameDelta): FrameOutcome;
+  /** Another kernel paints from now on: its versions count from the start, and its first snapshot lands. */
+  followNewKernel(): void;
   /** Traits awaiting a server round trip (per-trait subscriptions; see `AwaitingRegistry`). */
   readonly awaiting: AwaitingRegistry;
   /**
@@ -76,7 +79,9 @@ export function createMemoryCircuitStore(
     applyFrames(delta) {
       if (delta.session !== undefined) {
         const snapshot = delta.from === 0 && delta.ops[0]?.[0] === 'clear';
-        if (!snapshot) {
+        if (snapshot) {
+          if (delta.session === frameSession && delta.to < frameVersion) return 'stale';
+        } else {
           const current = (frameSession === undefined || delta.session === frameSession) && delta.from === frameVersion;
           if (delta.session === frameSession && delta.to <= frameVersion && !current) return 'stale';
           if (!current) return 'gap';
@@ -101,6 +106,10 @@ export function createMemoryCircuitStore(
         }
       }
       return 'applied';
+    },
+    followNewKernel() {
+      frameSession = undefined;
+      frameVersion = 0;
     },
     awaiting: new AwaitingRegistry(),
     notify() {

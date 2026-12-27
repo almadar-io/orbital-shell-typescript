@@ -57,10 +57,18 @@ describe('the store paints frame deltas by version', () => {
     const store = createMemoryCircuitStore();
     store.applyFrames(delta(0, 1, [['put', 'F', { n: 1 }]]));
     store.applyFrames(delta(1, 2, [['set', { 'F': { n: 2 } }]]));
-    expect(store.applyFrames(delta(0, 1, [['clear'], ['put', 'F', { n: 1 }]]))).toBe('applied');
-    store.applyFrames(delta(1, 2, [['set', { 'F': { n: 2 } }]]));
+    expect(store.applyFrames(delta(0, 1, [['clear'], ['put', 'F', { n: 1 }]]))).toBe('stale');
+    expect(store.frames.get('F')).toEqual({ n: 2 });
     expect(store.applyFrames(delta(0, 1, [['set', { 'F': { n: 1 } }]]))).toBe('stale');
     expect(store.frames.get('F')).toEqual({ n: 2 });
+  });
+
+  it('control: a new kernel counts from the start, so its first snapshot lands', () => {
+    const store = createMemoryCircuitStore();
+    store.applyFrames(delta(0, 3, [['clear'], ['put', 'F', { n: 3 }]]));
+    store.followNewKernel();
+    expect(store.applyFrames(delta(0, 1, [['clear'], ['put', 'F', { n: 1 }]]))).toBe('applied');
+    expect(store.frames.get('F')).toEqual({ n: 1 });
   });
 
   it('a gap applies nothing and the snapshot heals it', () => {
