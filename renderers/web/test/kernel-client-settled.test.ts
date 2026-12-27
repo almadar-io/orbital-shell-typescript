@@ -6,6 +6,7 @@ describe('sinklessInput', () => {
   const host: PortHost = {
     now: () => 0,
     wakeAfter: () => () => undefined,
+    wakeAtPicture: () => () => undefined,
     registered: () => Promise.resolve({ kind: 'answered', status: 200, body: '{}' }),
     post: () => Promise.resolve({ kind: 'answered', status: 200, body: '{}' }),
     feeds: false,

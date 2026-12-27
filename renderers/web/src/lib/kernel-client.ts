@@ -345,8 +345,17 @@ function merged(responses: readonly EventResponse[]): EventResponse {
 }
 
 /** What every client over one kernel shares: the port, and the painters of its unasked work. */
+/** One open `program/live { kind: "trace" }` stream (EXEC-DIST-14). */
+interface TraceStream {
+  readonly traits: ReadonlySet<string>;
+  readonly onItem: (item: JsonObject) => void;
+  readonly options: TraceStreamOptions;
+}
+
 interface KernelShared {
   driver: PortDriver;
+  /** The kernel's trace has one reader list whichever client opened a stream: a page change replaces the client, not the kernel. */
+  traceStreams: Set<TraceStream>;
   framePainters: Set<(outcomes: ClientKernelOutcome[]) => void>;
   recorders: OpenedRecorder[];
   feedListeners: Set<(outcome: FeedOutcome) => void>;
@@ -367,6 +376,50 @@ interface KernelShared {
   stopCheck: boolean;
   /** Report what the views now hold. */
   reconcile(): void;
+}
+
+function movedTraits(item: JsonObject): string[] {
+  const dispatch = item['dispatch'];
+  const outcomes: JsonValue = dispatch !== undefined && dispatch !== null && isJsonObject(dispatch) ? (dispatch['outcomes'] ?? null) : null;
+  if (!Array.isArray(outcomes)) return [];
+  return outcomes.flatMap((o) => (o !== null && isJsonObject(o) && typeof o['trait'] === 'string' ? [o['trait']] : []));
+}
+
+/** Hand what the kernel recorded to its open streams: a dispatch to those that name a trait it moved, what the graphics card took to those that asked for cost. */
+function publishTrace(k: KernelInstance, traceStreams: ReadonlySet<TraceStream>): void {
+  if (traceStreams.size === 0) return;
+  const views = parse(k.takeTraceViews(), anyJson);
+  if (!Array.isArray(views)) return;
+  for (const view of views) {
+    if (view === null || !isJsonObject(view)) continue;
+    const graphics = view['graphics'];
+    if (graphics !== undefined && graphics !== null && isJsonObject(graphics)) {
+      for (const stream of traceStreams) if (stream.options.cost) queueMicrotask(() => stream.onItem(graphics));
+      continue;
+    }
+    const plain = view['plain'];
+    if (plain === undefined || plain === null || !isJsonObject(plain)) continue;
+    const measured = view['costed'];
+    const costedItem = measured !== undefined && measured !== null && isJsonObject(measured) ? measured : plain;
+    const steps = view['steps'];
+    const moved = movedTraits(plain);
+    for (const stream of traceStreams) {
+      const chosen = stream.options.cost ? costedItem : plain;
+      const dispatched = chosen['dispatch'];
+      const item = stream.options.steps && Array.isArray(steps) && dispatched !== undefined && dispatched !== null && isJsonObject(dispatched)
+        ? { ...chosen, dispatch: { ...dispatched, steps } }
+        : chosen;
+      if (moved.some((t) => stream.traits.has(t))) queueMicrotask(() => stream.onItem(item));
+    }
+  }
+}
+
+/** Tell the kernel what its open streams ask it to record; with none it records nothing. */
+function switchTrace(k: KernelInstance, traceStreams: ReadonlySet<TraceStream>): void {
+  const open = [...traceStreams];
+  k.setTraceCost(open.some((stream) => stream.options.cost));
+  k.setTraceSteps(open.some((stream) => stream.options.steps));
+  k.setTraceOn(open.length > 0);
 }
 
 const sharedByKernel = new WeakMap<KernelInstance, KernelShared>();
@@ -420,38 +473,6 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   // No identity yet is pending; past that the kernel's `@user` is the viewer, and a failure to read it throws.
   const sessionViewer = viewerReader(() => (loaded?.sessionIdentity() === undefined ? undefined : loaded.sessionViewer()));
   const configs = new Map<string, TraitConfig>();
-  const traceStreams = new Set<{ traits: ReadonlySet<string>; onItem: (item: JsonObject) => void; options: TraceStreamOptions }>();
-  const costed = (): boolean => [...traceStreams].some((stream) => stream.options.cost);
-  const stepped = (): boolean => [...traceStreams].some((stream) => stream.options.steps);
-  const movedTraits = (item: JsonObject): string[] => {
-    const dispatch = item['dispatch'];
-    const outcomes: JsonValue = dispatch !== undefined && dispatch !== null && isJsonObject(dispatch) ? (dispatch['outcomes'] ?? null) : null;
-    if (!Array.isArray(outcomes)) return [];
-    return outcomes.flatMap((o) => (o !== null && isJsonObject(o) && typeof o['trait'] === 'string' ? [o['trait']] : []));
-  };
-  const publishTrace = (k: KernelInstance): void => {
-    if (traceStreams.size === 0) return;
-    const views = parse(k.takeTraceViews(), anyJson);
-    if (!Array.isArray(views)) return;
-    for (const view of views) {
-      if (view === null || !isJsonObject(view)) continue;
-      const plain = view['plain'];
-      if (plain === undefined || plain === null || !isJsonObject(plain)) continue;
-      const measured = view['costed'];
-      const costedItem = measured !== undefined && measured !== null && isJsonObject(measured) ? measured : plain;
-      const steps = view['steps'];
-      const moved = movedTraits(plain);
-      for (const stream of traceStreams) {
-        const chosen = stream.options.cost ? costedItem : plain;
-        const dispatched = chosen['dispatch'];
-        const item = stream.options.steps && Array.isArray(steps) && dispatched !== undefined && dispatched !== null && isJsonObject(dispatched)
-          ? { ...chosen, dispatch: { ...dispatched, steps } }
-          : chosen;
-        if (moved.some((t) => stream.traits.has(t))) queueMicrotask(() => stream.onItem(item));
-      }
-    }
-  };
-
   const kvPorts = opts.kvStore === undefined ? undefined : kvPortsOf(opts.instance, opts.kvStore.app);
   const streams = streamsOf(opts.instance);
   const { onTrap } = opts;
@@ -504,7 +525,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       shared.sent = next;
       shared.driver.send({ kind: 'views', ...next });
     };
+    const traceStreams = new Set<TraceStream>();
     const shared: KernelShared = {
+      traceStreams,
       framePainters,
       recorders: [],
       feedListeners,
@@ -548,7 +571,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
           if (out.kind === 'viewerChanged') publishViewer(shared, out.path);
         },
-        drained: () => publishTrace(k),
+        drained: () => publishTrace(k, traceStreams),
       }),
     };
     opts.store.states.readFrom((trait, entity) => k.getState(trait, entity));
@@ -991,15 +1014,19 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       };
     },
     traceStream: (traits, onItem, options) => {
-      const stream = { traits: new Set(traits), onItem, options };
-      traceStreams.add(stream);
-      void ready.then(({ k }) => { k.setTraceOn(true); k.setTraceCost(costed()); k.setTraceSteps(stepped()); }).catch((error: Error) => log.error('trace-stream-failed', { error: error.message }));
+      const stream: TraceStream = { traits: new Set(traits), onItem, options };
+      let stopped = false;
+      let joined: { k: KernelInstance; shared: KernelShared } | undefined;
+      void ready.then(({ k, shared }) => {
+        if (stopped) return;
+        joined = { k, shared };
+        shared.traceStreams.add(stream);
+        switchTrace(k, shared.traceStreams);
+      }).catch((error: Error) => log.error('trace-stream-failed', { error: error.message }));
       return () => {
-        traceStreams.delete(stream);
-        if (trappedInstances.has(opts.instance)) return;
-        loaded?.setTraceCost(costed());
-        loaded?.setTraceSteps(stepped());
-        if (traceStreams.size === 0) loaded?.setTraceOn(false);
+        stopped = true;
+        if (joined === undefined || !joined.shared.traceStreams.delete(stream)) return;
+        if (!trappedInstances.has(opts.instance)) switchTrace(joined.k, joined.shared.traceStreams);
       };
     },
     traitState: (traitName) => loaded?.getState(traitName),
