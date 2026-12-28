@@ -68,6 +68,10 @@ export interface CanvasProps extends Omit<React.AriaAttributes, keyof A11yProps>
     minHeight?: number;
     /** Orbital 2D: the most device pixels per CSS pixel the surface draws at (the device's own ratio when absent or larger); a lower cap shades fewer pixels on dense phone screens. */
     maxPixelRatio?: number;
+    /** Which way a phone turns while this canvas is on screen; `any` follows how it is held. The phone apps apply it; a browser tab cannot turn the phone and ignores it. */
+    orientation?: 'any' | 'portrait' | 'landscape';
+    /** The phone's own bars while this canvas is on screen: `shown` keeps the page clear of them, `hidden` gives the page the whole display (a swipe from the edge shows them for a moment). The phone apps apply it; a browser ignores it. */
+    systemBars?: 'shown' | 'hidden';
     /** Unit draw-size multiplier (both painters). */
     unitScale?: number;
     /** Minimap overlay (2D). */

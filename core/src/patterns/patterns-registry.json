@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-28T09:48:58.636Z",
+  "exportedAt": "2026-12-28T10:07:44.863Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -114737,6 +114737,27 @@
             "number"
           ],
           "description": "Orbital 2D: the most device pixels per CSS pixel the surface draws at (the device's own ratio when absent or larger); a lower cap shades fewer pixels on dense phone screens."
+        },
+        "orientation": {
+          "types": [
+            "string"
+          ],
+          "description": "Which way a phone turns while this canvas is on screen; `any` follows how it is held. The phone apps apply it; a browser tab cannot turn the phone and ignores it.",
+          "enumValues": [
+            "any",
+            "portrait",
+            "landscape"
+          ]
+        },
+        "systemBars": {
+          "types": [
+            "string"
+          ],
+          "description": "The phone's own bars while this canvas is on screen: `shown` keeps the page clear of them, `hidden` gives the page the whole display (a swipe from the edge shows them for a moment). The phone apps apply it; a browser ignores it.",
+          "enumValues": [
+            "shown",
+            "hidden"
+          ]
         },
         "unitScale": {
           "types": [
