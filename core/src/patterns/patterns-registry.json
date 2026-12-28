@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-28T00:07:37.123Z",
+  "exportedAt": "2026-12-28T02:19:30.500Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -100918,6 +100918,99 @@
                 ]
               }
             },
+            "bounce": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "from": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                },
+                "to": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                },
+                "points": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "points"
+              ]
+            },
             "environment": {
               "types": [
                 "string"
@@ -102722,6 +102815,99 @@
                   "position"
                 ]
               }
+            },
+            "bounce": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "from": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                },
+                "to": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                },
+                "points": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "points"
+              ]
             },
             "environment": {
               "types": [
@@ -106023,6 +106209,99 @@
                   "position"
                 ]
               }
+            },
+            "bounce": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "from": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                },
+                "to": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                },
+                "points": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "points"
+              ]
             },
             "environment": {
               "types": [
@@ -114838,6 +115117,99 @@
                   "position"
                 ]
               }
+            },
+            "bounce": {
+              "types": [
+                "object"
+              ],
+              "properties": {
+                "from": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                },
+                "to": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                },
+                "points": {
+                  "types": [
+                    "array"
+                  ],
+                  "items": {
+                    "types": [
+                      "number"
+                    ]
+                  },
+                  "tupleItems": [
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "number"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "points"
+              ]
             },
             "environment": {
               "types": [
@@ -143934,7 +144306,7 @@
           "types": [
             "string"
           ],
-          "description": "The opener trait's declared event a split guest's view reports the transitions its kernel took as, with { guest, moves: [{ trait, event, from, to, fired }] }, one per settled batch.",
+          "description": "The opener trait's declared event a split guest's view reports the transitions its kernel took as, with { guest, moves: [{ trait, event, from, to, fired, arm }] }, one per settled batch.",
           "kind": "event"
         },
         "traced": {
