@@ -495,6 +495,11 @@
     "description": "A render-ui control has no accessible name, so screen readers announce it as unlabeled"
   },
   {
+    "code": "ORB_AGENT_TOOL_PAYLOAD_MISSING_FIELD",
+    "category": "lint",
+    "description": "An assistant tool's payload list leaves out a field its input needs, so every call of the tool is refused"
+  },
+  {
     "code": "ORB_ASSET_INLINE_URL",
     "category": "asset",
     "description": "A literal http(s) url sits in the config defaults or seed rows of an orbital that composes std-asset-pack."
