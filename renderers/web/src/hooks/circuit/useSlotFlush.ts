@@ -19,7 +19,7 @@
  */
 import { useRowSetResolverHandle } from '../../providers/RowSetResolverContext';
 import { notifyRowsChanged } from '../../lib/rows-changed';
-import { answerHostAsk, closeHostStreams, hostStreams, type HostAskDispatch, type HostAsker, type HostAskReport, type HostTraceSource } from '../../lib/host-actions';
+import { answerHostAsk, closeHostStreams, hostStreams, type EmbeddedPreview, type HostAskDispatch, type HostAsker, type HostAskReport, type HostTraceSource } from '../../lib/host-actions';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import type { ClientEffectByTrait, EventPayload, PatternNode } from '@almadar/core';
 import { paintsInTraitFrame } from '../../lib/slot-definitions';
@@ -31,8 +31,8 @@ import type { useUISlots, SlotProps } from '../../providers/UISlotContext';
 
 const flushLog = createLogger('almadar:ui:circuit:slot-flush');
 
-/** Set by a preview embedded in a host app (EXEC-DIST-13d). */
-export const EmbeddedPreviewContext = createContext(false);
+/** Set by a preview embedded in a host app (EXEC-DIST-13d); null outside one. */
+export const EmbeddedPreviewContext = createContext<EmbeddedPreview | null>(null);
 
 export interface FlushSlotSource {
   event?: string;
@@ -70,7 +70,7 @@ export function useSlotFlush(
   useEffect(() => () => { if (ownAsker.current !== undefined) closeHostStreams(ownAsker.current.streams); }, []);
   const askerRef = useRef(asker);
   askerRef.current = asker;
-  const embeddedPreviewRef = useRef(false);
+  const embeddedPreviewRef = useRef<EmbeddedPreview | null>(null);
   embeddedPreviewRef.current = useContext(EmbeddedPreviewContext);
   const reportRef = useRef(report);
   reportRef.current = report;

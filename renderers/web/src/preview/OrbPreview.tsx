@@ -752,6 +752,7 @@ function OrbPreviewRouted({
     () => (announcing.current ? undefined : new URL(window.location.href).searchParams.get('page') ?? undefined),
     [],
   );
+  const embedded = useMemo(() => (isolated ? { signOut: onSignOut } : null), [isolated, onSignOut]);
   const ownsAddress = onPageChange === undefined && !isolated && typeof window !== 'undefined';
 
   // The page the kernel opened (EXEC-ENDPOINT-3), with the navigation whose mount the page paints.
@@ -898,9 +899,9 @@ function OrbPreviewRouted({
       {inHostRouter ? <HostHrefBaseProbe onBase={setHostHrefBase} /> : null}
       <CurrentPagePathProvider value={currentPagePath}>
         <NavStackProvider trail={trail} navigate={handleLink} back={handleNavigateBack} navLabel={postNavLabel} navItems={postNavItems}>
-          <EmbeddedPreviewContext.Provider value={isolated}>
+          <EmbeddedPreviewContext.Provider value={embedded}>
           <OrbitalProvider initialData={effectiveMockData} skipTheme isolated={isolated}>
-            {onSignOut !== undefined && <SignOutHost onSignOut={onSignOut} />}
+            {onSignOut !== undefined && !isolated && <SignOutHost onSignOut={onSignOut} />}
             {onSignInAsk !== undefined && <SignInHost onSignInAsk={onSignInAsk} />}
             {onConsentAsk !== undefined && <ConsentHost onConsentAsk={onConsentAsk} />}
             <UISlotProvider>

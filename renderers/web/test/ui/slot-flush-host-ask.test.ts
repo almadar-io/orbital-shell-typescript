@@ -51,12 +51,24 @@ describe('useSlotFlush.applyClientEffects — host-ask', () => {
     expect(slots.render).toHaveBeenCalledTimes(1);
   });
 
+  it('an embedded preview answers sign-out with the handler it was handed, never its opener\'s', async () => {
+    const heard: string[] = [];
+    const offSignOut = registerHostSignOut(() => { heard.push('opener'); });
+    const preview = { signOut: () => { heard.push('preview'); } };
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(EmbeddedPreviewContext.Provider, { value: preview }, children);
+    const { result } = renderHook(() => useSlotFlush(stubSlots(), undefined, async () => undefined), { wrapper });
+    result.current.applyClientEffects([{ traitName: 'Chrome', effect: ['host-ask', 'auth/sign-out', []] }]);
+    await tick();
+    offSignOut();
+    expect(heard).toEqual(['preview']);
+  });
+
   it('an embedded preview does not reach its opener sign-out or sign-in', async () => {
     const heard: string[] = [];
     const dispatched: string[] = [];
     const offSignOut = registerHostSignOut(() => { heard.push('sign-out'); });
     const offSignIn = registerHostSignIn(async () => { heard.push('sign-in'); return { uid: 'u1', email: 'a@b.c' }; });
-    const wrapper = ({ children }: { children: ReactNode }) => createElement(EmbeddedPreviewContext.Provider, { value: true }, children);
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(EmbeddedPreviewContext.Provider, { value: {} }, children);
     const { result } = renderHook(() => useSlotFlush(stubSlots(), undefined, async (_trait, event) => { dispatched.push(event); }), { wrapper });
     result.current.applyClientEffects([
       { traitName: 'Chrome', effect: ['host-ask', 'auth/sign-out', []] },

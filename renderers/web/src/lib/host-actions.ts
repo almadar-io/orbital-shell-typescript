@@ -125,10 +125,15 @@ function popupConsent(): KernelHostActions['consent'] {
   return typeof window === 'undefined' ? undefined : consentByPopup(browserConsentEnv(window));
 }
 
-/** An embedded preview holds none of what its opener installed (EXEC-DIST-13d). */
+/** What a host app hands a preview it embeds (EXEC-DIST-13d). */
+export interface EmbeddedPreview {
+  signOut?: () => void | Promise<void>;
+}
+
+/** An embedded preview holds only what it was handed, none of what its opener installed (EXEC-DIST-13d). */
 function askerActions(asker: HostAsker): KernelHostActions {
-  if (asker.embedded !== true) return { ...webHostActions, kv: asker.kv };
-  return { ...webHostActions, kv: asker.kv, signOut: undefined, signIn: undefined, pushSubscribe: undefined, consent: popupConsent() };
+  if (asker.embedded === null || asker.embedded === undefined) return { ...webHostActions, kv: asker.kv };
+  return { ...webHostActions, kv: asker.kv, signOut: asker.embedded.signOut, signIn: undefined, pushSubscribe: undefined, consent: popupConsent() };
 }
 
 /** Dispatches one event to a trait: the return of a host ask. */
@@ -161,8 +166,8 @@ export function hostStreams(): HostStreams {
 export interface HostAsker {
   kv: KernelHostActions['kv'];
   streams: HostStreams;
-  /** The asking kernel paints inside a host app (`OrbPreviewProps.isolated`). */
-  embedded?: boolean;
+  /** The preview the asking kernel paints in, when a host app embeds it (`OrbPreviewProps.isolated`). */
+  embedded?: EmbeddedPreview | null;
 }
 
 function streamTrace(args: readonly JsonValue[], completion: HostAskCompletion, dispatch: HostAskDispatch | undefined, source: HostTraceSource | undefined, streams: HostStreams): void {
