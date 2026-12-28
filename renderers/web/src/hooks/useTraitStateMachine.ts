@@ -89,6 +89,8 @@ export interface TraitStateMachineResult {
   pages: readonly PageSurface[] | undefined;
   /** Counts the mounts whose traits started over: a navigation the kernel answers with no seeds continues the same one. */
   pageMount: number;
+  /** The kernel opened a page whose mount has not settled. */
+  pageOpening: boolean;
 }
 
 export interface UseTraitStateMachineOptions {
@@ -470,6 +472,8 @@ export function useTraitStateMachine(
   }, []);
   // The page paints the mount of the navigation that opened it, once: the kernel decided what enters and what left.
   const opened = options.opened;
+  const [mountedFor, setMountedFor] = useState<Opened | undefined>(undefined);
+  const pageOpening = opened !== undefined && mountedFor !== opened;
   const paintedOpened = useRef<Opened | undefined>(undefined);
   useEffect(() => {
     // No page will paint a failed circuit's navigation: frames stop waiting behind it.
@@ -486,10 +490,16 @@ export function useTraitStateMachine(
     stateLog.debug('mount:start', { route: circuit.page.route ?? null, seeds: circuit.page.mounts.length });
     const route = circuit.page.route;
     const seeds = circuit.page.mounts;
+    // A page the kernel holds as `pending` mounts nothing yet: it is still opening.
+    let held = false;
     const settled = (): void => {
-      if (aliveRef.current) onMountSettledRef.current?.(route ?? '');
+      if (!aliveRef.current) return;
+      // A navigation left behind may settle after the newer one did.
+      if (!held && paintedOpened.current === opened) setMountedFor(opened);
+      onMountSettledRef.current?.(route ?? '');
     };
     void opened.page.then((page) => {
+      held = page?.access.verdict === 'pending';
       for (const traitName of page?.left ?? []) {
         for (const slot of ALL_SLOTS) uiSlots.clearBySource(slot, traitName);
       }
@@ -544,5 +554,5 @@ export function useTraitStateMachine(
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
   const sessionViewer = useSyncExternalStore(store.subscribe, () => kernelClient.sessionViewer(), () => undefined);
 
-  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, pages, pageMount };
+  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, pages, pageMount, pageOpening };
 }

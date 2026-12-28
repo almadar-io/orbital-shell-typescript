@@ -16,7 +16,7 @@
 
 import { registerHostSignOut, registerHostSignIn, registerHostConsent } from '../lib/host-actions';
 import type { HostConsentAnswer, HostConsentRequest, HostSignInAnswer, HostSignInRequest } from '@almadar/shell-runtime/kernel/host';
-import React, { createContext, useContext, useEffect, useMemo, useCallback, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { useInRouterContext } from 'react-router-dom';
 import { HostHrefBaseProbe, useInAppLinkInterceptor } from '../lib/inAppLinks';
 import { useArbitraryClassStyles } from '../providers/ArbitraryClassCompiler';
@@ -172,7 +172,7 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     if (hasBridge) onLocalFallback?.(bridge.topologyKnown && !bridge.connected);
   }, [hasBridge, bridge.topologyKnown, bridge.connected, onLocalFallback]);
 
-  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, pages, pageMount } = useTraitStateMachine(uiSlots, {
+  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, pages, pageMount, pageOpening } = useTraitStateMachine(uiSlots, {
     orbitals,
     ...(programName !== undefined ? { programName } : {}),
     ...(pageName !== undefined ? { page: pageName } : {}),
@@ -223,6 +223,10 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     return { locale, direction: localeDirection(locale), messages: catalog, t: createTranslate(catalog, locale), formatLocale: inherited.formatLocale, currency: inherited.currency };
   }, [sessionLocale, inherited, messages, locales, pageLocale]);
 
+  useSyncExternalStore(awaitingSkeletonSource.subscribe, awaitingSkeletonSource.getVersion, awaitingSkeletonSource.getVersion);
+  // Paint only: an opening page with nothing drawn and no predicted skeleton of its own.
+  const undrawn = pageOpening && awaitingSkeletonSource.forSlot('main') === undefined && Object.values(uiSlots.slots).every((content) => !content);
+
   if (circuit.status === 'failed') return <ErrorState data-testid="page-circuit-error" message={circuit.error.message} />;
   if (circuit.status === 'pending' || pages === undefined) return <PageOpening />;
 
@@ -231,7 +235,7 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
       <AwaitingSkeletonContext.Provider value={awaitingSkeletonSource}>
         <PageMountContext.Provider value={pageMount}>
           <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait}>
-            <OrbitalThemeProvider theme={circuit.theme} override={themeOverride}>{children}</OrbitalThemeProvider>
+            <OrbitalThemeProvider theme={circuit.theme} override={themeOverride}>{undrawn ? <PageOpening /> : null}{children}</OrbitalThemeProvider>
           </EntitySchemaProvider>
         </PageMountContext.Provider>
       </AwaitingSkeletonContext.Provider>
