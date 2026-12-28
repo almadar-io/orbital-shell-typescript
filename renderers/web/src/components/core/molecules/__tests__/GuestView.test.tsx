@@ -6,6 +6,7 @@ import type { EmittedEvent, EventPayload, EventRequest, EventResponse, OrbitalSc
 import type { HopBatch } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '@almadar/shell-runtime/client/EventTransport';
 import type { SchemaLoader } from '@almadar/shell-runtime';
+import type { TransitionTap } from '../../../../hooks/circuit/transitionTap';
 import { GuestView, type GuestHostDispatch, type GuestLazyAnswer, type GuestPaintEntry } from '../GuestView';
 import { EventBusProvider, TraitScopeProvider, useEventBus } from '../../../../core';
 import { guestPainterOf } from '../../../../core/lib/guestEmit';
@@ -24,12 +25,15 @@ const schemaShown = (): OrbitalSchema | string | undefined => previewSchema;
 let previewLoader: SchemaLoader | undefined;
 const loaderGiven = (): SchemaLoader | undefined => previewLoader;
 let previewTraced: ((batch: HopBatch) => void) | undefined;
+let previewTransition: TransitionTap | undefined;
+const tapGiven = (): TransitionTap | undefined => previewTransition;
 
 vi.mock('../../../../preview/OrbPreview', async () => {
   const react = await import('react');
   return {
-    OrbPreview: ({ schema, transport, lazyLoader, onTraced }: { schema?: OrbitalSchema | string; transport?: EventTransport; lazyLoader?: SchemaLoader; onTraced?: (batch: HopBatch) => void }) => {
+    OrbPreview: ({ schema, transport, lazyLoader, onTraced, onTransition }: { schema?: OrbitalSchema | string; transport?: EventTransport; lazyLoader?: SchemaLoader; onTraced?: (batch: HopBatch) => void; onTransition?: TransitionTap }) => {
       previewTraced = onTraced;
+      previewTransition = onTransition;
       previewLoader = lazyLoader;
       previewSchema = schema;
       react.useEffect(() => {
@@ -594,6 +598,43 @@ describe('GuestView forwards a split guest\'s traced hops', () => {
     await mounted();
     previewTraced?.(batch);
     expect(emitted).toEqual([]);
+  });
+});
+
+describe('GuestView reports a split guest\'s moves with the arm that ran', () => {
+  const program = JSON.stringify({ name: 'Guest', orbitals: [] });
+  const emitted: Array<{ type: string; payload?: EventPayload }> = [];
+  const Listen = () => {
+    const bus = useEventBus();
+    React.useEffect(() => bus.onAny?.((e) => { emitted.push({ type: e.type, payload: e.payload }); }), [bus]);
+    return null;
+  };
+  const moved = async (firedArm?: number) => {
+    previewTransition = undefined;
+    emitted.length = 0;
+    wrap(
+      <>
+        <Listen />
+        <GuestView guest="guest-1" source="Root" deliver="GUEST_CLICK" program={program} leg="GUEST_LEG_SENT" moved="GUEST_VIEW_MOVED"><span>x</span></GuestView>
+      </>,
+    );
+    await waitFor(() => expect(tapGiven()).toBeDefined());
+    tapGiven()?.({ traitName: 'Ghoul', from: 'coming', to: 'coming', event: 'TIMEOUT', openedBy: 'wake', effects: [], ...(firedArm !== undefined ? { firedArm } : {}) });
+    await waitFor(() => expect(emitted).toHaveLength(1));
+    return emitted[0];
+  };
+  const move = { trait: 'Ghoul', event: 'TIMEOUT', from: 'coming', to: 'coming' };
+
+  it('two rules on the same event and states are told apart by their arm', async () => {
+    expect(await moved(1)).toEqual({ type: 'UI:GUEST_VIEW_MOVED', payload: { guest: 'guest-1', moves: [{ ...move, fired: true, arm: 1 }], input: false } });
+  });
+
+  it('edge: the first arm is reported as 0', async () => {
+    expect(await moved(0)).toEqual({ type: 'UI:GUEST_VIEW_MOVED', payload: { guest: 'guest-1', moves: [{ ...move, fired: true, arm: 0 }], input: false } });
+  });
+
+  it('control: a step no rule took names no arm', async () => {
+    expect(await moved()).toEqual({ type: 'UI:GUEST_VIEW_MOVED', payload: { guest: 'guest-1', moves: [{ ...move, fired: false }], input: false } });
   });
 });
 

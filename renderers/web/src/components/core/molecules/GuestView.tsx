@@ -134,7 +134,7 @@ export interface GuestViewProps {
   hostDispatches?: ReadonlyArray<GuestHostDispatch>;
   /** The opener trait's declared event emitted with { guest, seq } once the view has handed the dispatches up to that seq to its kernel. */
   dispatchesTaken?: EventKey;
-  /** The opener trait's declared event a split guest's view reports the transitions its kernel took as, with { guest, moves: [{ trait, event, from, to, fired }] }, one per settled batch. */
+  /** The opener trait's declared event a split guest's view reports the transitions its kernel took as, with { guest, moves: [{ trait, event, from, to, fired, arm }] }, one per settled batch. */
   moved?: EventKey;
   /** Event sent with each batch of hops the guest's browser kernel traced: { guest, hops, dropped? }. */
   traced?: EventKey;
@@ -205,7 +205,7 @@ function programTextOf(program: string | BlobMarker): string {
 }
 
 /** A split guest: its client program runs here, its server legs travel to the opener as `leg` events. */
-type GuestMove = { trait: string; event?: string; from: string; to: string; fired: boolean };
+type GuestMove = { trait: string; event?: string; from: string; to: string; fired: boolean; arm?: number };
 
 function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, lazyTaken, lazyAnswers, hostDispatches, dispatchesTaken, moved, traced, signIn, signedIn, route, themeOverride }: {
   guest: string;
@@ -316,7 +316,7 @@ function SplitGuest({ guest, epoch, program, leg, legTaken, legAnswers, lazy, la
     if (moved === undefined) return;
     pendingMoves.current.push({
       input: trace.openedBy === 'dispatch' || trace.openedBy === 'emit',
-      move: { trait: trace.traitName, ...(trace.event !== undefined ? { event: trace.event } : {}), from: trace.from, to: trace.to, fired: trace.firedArm !== undefined },
+      move: { trait: trace.traitName, ...(trace.event !== undefined ? { event: trace.event } : {}), from: trace.from, to: trace.to, fired: trace.firedArm !== undefined, ...(trace.firedArm !== undefined ? { arm: trace.firedArm } : {}) },
     });
     if (pendingMoves.current.length > 1) return;
     queueMicrotask(() => {

@@ -7,31 +7,28 @@ pub fn count(hay: &str, needle: &str) -> usize {
     hay.matches(needle).count()
 }
 
-/// Strip `#[cfg(test)]` blocks from a Rust source string.
+/// Strip test-only items (`#[cfg(test)]` and `#[cfg(all(test, ..))]`) from a Rust source string.
 ///
-/// Finds each `#[cfg(test)]` annotation, then erases everything from that point
-/// until the matching closing brace (tracked by a depth counter), replacing the
-/// block with a blank placeholder so line offsets are roughly preserved.
+/// An attribute counts only when it starts its line, so one named in a comment or a string strips nothing. The item it
+/// gates ends at its closing brace, at a `;` or a line-ending `,` outside every bracket (`mod x;`, a field, a
+/// statement), or before the `}` that closes the block around it. The erased text is blanked, newlines kept.
 pub fn strip_test_blocks(src: &str) -> String {
-    // Brace counting must ignore braces inside string literals, char
-    // literals and comments — a test fixture such as `"z.object({\n"` would
-    // otherwise leave the counter unbalanced and erase the rest of the input.
+    // Brackets inside string literals, char literals and comments are not counted: a test fixture such as
+    // `"z.object({\n"` would otherwise leave the counter unbalanced and erase the rest of the input.
     let b = src.as_bytes();
-    let marker = b"#[cfg(test)]";
-    let mut out = String::with_capacity(src.len());
+    let gates = |at: usize| {
+        (b[at..].starts_with(b"#[cfg(test)]") || b[at..].starts_with(b"#[cfg(all(test,"))
+            && b[..at].iter().rev().take_while(|&&c| c != b'\n').all(u8::is_ascii_whitespace)
+    };
+    let mut out = b.to_vec();
     let mut i = 0;
     while i < b.len() {
-        if !b[i..].starts_with(marker) {
-            out.push(b[i] as char);
+        if !gates(i) {
             i += 1;
             continue;
         }
         let start = i;
-        i += marker.len();
-        while i < b.len() && b[i] != b'{' {
-            i += 1;
-        }
-        let mut depth = 0usize;
+        let (mut braces, mut nest) = (0usize, 0usize);
         while i < b.len() {
             let c = b[i];
             if c == b'/' && i + 1 < b.len() && b[i + 1] == b'/' {
@@ -92,23 +89,41 @@ pub fn strip_test_blocks(src: &str) -> String {
                     }
                     i += 1;
                 }
+            } else if c == b'(' || c == b'[' {
+                nest += 1;
+                i += 1;
+            } else if c == b')' || c == b']' {
+                nest = nest.saturating_sub(1);
+                i += 1;
             } else if c == b'{' {
-                depth += 1;
+                braces += 1;
                 i += 1;
             } else if c == b'}' {
-                depth -= 1;
+                if braces == 0 {
+                    break;
+                }
+                braces -= 1;
                 i += 1;
-                if depth == 0 {
+                if braces == 0 && nest == 0 {
                     break;
                 }
             } else {
                 i += 1;
+                let ends_item = c == b';' || (c == b',' && matches!(b.get(i), Some(b'\n' | b'\r')));
+                if ends_item && braces == 0 && nest == 0 {
+                    break;
+                }
             }
         }
-        // Emit blanks for the erased region so character offsets stay sane.
-        out.push_str(&" ".repeat(i - start));
+        let end = i.min(b.len());
+        i = end;
+        for byte in &mut out[start..end] {
+            if *byte != b'\n' {
+                *byte = b' ';
+            }
+        }
     }
-    out
+    String::from_utf8(out).expect("whole items are blanked, so the rest stays UTF-8")
 }
 
 /// Positions where `unknown` / `any` is used as a TypeScript TYPE inside
