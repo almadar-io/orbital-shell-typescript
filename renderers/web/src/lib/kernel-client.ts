@@ -170,6 +170,8 @@ interface OpenedRecorder {
   pending(): boolean;
   attached(): boolean;
   defer(run: () => void): void;
+  /** Runs when this navigation holds its first out: that, not when it was asked for, is its place in the kernel's order. */
+  onHeld: (() => void) | undefined;
   /** Runs first when this navigation attaches: older ones no page attached stop holding frames. */
   onAttach: (() => void) | undefined;
   /** Takes the work that waited behind this navigation when it is let go: an older one may still wait for its page. */
@@ -203,7 +205,11 @@ function openedRecorder(): OpenedRecorder {
       settle(shown);
     }
     if (live !== undefined && !flushing) live(out);
-    else if (!released) queue.push({ out });
+    else if (!released) {
+      const first = queue.length === 0;
+      queue.push({ out });
+      if (first) recorder.onHeld?.();
+    }
   };
   const flush = (hear: InputSink, go: (run: () => void) => void): void => {
     flushing = true;
@@ -232,6 +238,7 @@ function openedRecorder(): OpenedRecorder {
     pending: () => queue.length > 0 || flushing,
     attached: () => !flushing && (live !== undefined || released),
     defer: (run) => { queue.push({ run }); },
+    onHeld: undefined,
     onAttach: undefined,
     handOn: (run) => run(),
     opened: {
@@ -240,7 +247,7 @@ function openedRecorder(): OpenedRecorder {
       failure: () => failure,
       attach: (next) => {
         log.debug('opened:attach', { held: queue.length });
-        recorder.onAttach?.();
+        if (!released) recorder.onAttach?.();
         live = next;
         flush(next, (run) => run());
       },
@@ -627,15 +634,21 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
 
   /** Frames wait behind `recorder` until a page attaches it; attaching it ends the wait behind every older one. */
   const track = (shared: KernelShared, recorder: OpenedRecorder): void => {
+    const older = (): OpenedRecorder[] => {
+      const place = shared.recorders.indexOf(recorder);
+      return place === -1 ? [...shared.recorders] : shared.recorders.slice(0, place);
+    };
+    recorder.onHeld = () => {
+      if (!shared.recorders.includes(recorder)) shared.recorders.push(recorder);
+    };
     recorder.onAttach = () => {
-      for (const older of shared.recorders.slice(0, shared.recorders.indexOf(recorder))) older.opened.release();
+      for (const earlier of older()) earlier.opened.release();
     };
     recorder.handOn = (run) => {
-      const older = shared.recorders.slice(0, shared.recorders.indexOf(recorder)).reverse().find((earlier) => earlier.pending());
-      if (older === undefined) run();
-      else older.defer(run);
+      const behind = older().reverse().find((earlier) => earlier.pending());
+      if (behind === undefined) run();
+      else behind.defer(run);
     };
-    shared.recorders.push(recorder);
   };
 
   /** `sink`, hearing its outs in the order the kernel made them: behind an opened page's mount until a page took it. */

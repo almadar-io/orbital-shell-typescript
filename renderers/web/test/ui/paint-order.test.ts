@@ -20,25 +20,36 @@ const draws = (event: string): EventResponse => ({
 const WITH_ANSWER = 'PUSHED_BEFORE_THE_ANSWER';
 /** The event of a pushed message whose last answer comes with the message after it. */
 const UNFINISHED = 'STILL_RUNNING';
+/** A navigation the kernel answers only once ARRIVES reaches it: later navigations open their pages first. */
+const SLOW = '/slow';
+const ARRIVES = 'SLOW_PAGE_ARRIVES';
 
 /** Opens page A, whose mount draws OPEN, and answers every later input with one drawing of its own. */
 function pageOpening() {
   let push: ((data: string) => void) | undefined;
   let navigation = 0;
   let unfinished: number | undefined;
+  let slow: number | undefined;
+  const opens = (input: number, path: string, event: string): ClientOut[] => [
+    {
+      kind: 'page', input, path, page: 'A', params: {}, notFound: false, hostSignIn: false,
+      access: { verdict: 'admitted' }, ancestors: [], history: 'push', left: [], trail: [], rewritten: false,
+    },
+    { kind: 'mounted', input, seeds: [], awaiting: [], embedded: [] },
+    { kind: 'folded', input, response: draws(event) },
+  ];
   const { kernel } = recordingKernel((text, input): ClientOut[] => {
     const message: ClientIn = JSON.parse(text);
+    if (message.kind === 'navigate' && message.path === SLOW) {
+      slow = input;
+      return [];
+    }
     if (message.kind === 'navigate') {
       navigation = input;
-      return [
-        {
-          kind: 'page', input, path: '/a', page: 'A', params: {}, notFound: false, hostSignIn: false,
-          access: { verdict: 'admitted' }, ancestors: [], history: 'push', left: [], trail: [], rewritten: false,
-        },
-        { kind: 'mounted', input, seeds: [], awaiting: [], embedded: [] },
-        { kind: 'folded', input, response: draws('OPEN') },
-        { kind: 'openFeed' },
-      ];
+      return [...opens(input, '/a', 'OPEN'), { kind: 'openFeed' }];
+    }
+    if (message.kind === 'feedFrame' && message.data === ARRIVES && slow !== undefined) {
+      return [...opens(slow, SLOW, 'SLOW_OPEN'), { kind: 'done', input, responses: [], rejections: [] }];
     }
     if (message.kind === 'feedFrame' && message.data === UNFINISHED) {
       unfinished = input;
@@ -136,6 +147,33 @@ describe('drawings reach the page in the order the kernel made them', () => {
     expect(painted).toEqual([]);
     mount(older);
     await vi.waitFor(() => expect(painted).toEqual(['OPEN', 'STAGE_SHOWN']));
+  });
+
+  it('a page asked for first that opens last keeps its mount when the page before it was taken', { timeout: 2000 }, async () => {
+    const { client, painted, mount, push } = pageOpening();
+    const slow = client.open({ kind: 'navigate', path: SLOW });
+    const quick = client.open({ kind: 'navigate', path: '/a' });
+    await quick.page;
+    mount(quick);
+    await vi.waitFor(() => expect(painted).toEqual(['OPEN']));
+    push(ARRIVES);
+    expect((await slow.page)?.path).toBe(SLOW);
+    mount(slow);
+    await vi.waitFor(() => expect(painted).toEqual(['OPEN', 'SLOW_OPEN']));
+  });
+
+  it('taking the page that opened last lets go of the one opened before it, whichever was asked for first', { timeout: 2000 }, async () => {
+    const { client, painted, mount, push } = pageOpening();
+    const slow = client.open({ kind: 'navigate', path: SLOW });
+    const quick = client.open({ kind: 'navigate', path: '/a' });
+    await quick.page;
+    push(ARRIVES);
+    await slow.page;
+    mount(slow);
+    await vi.waitFor(() => expect(painted).toContain('SLOW_OPEN'));
+    push('STAGE_SHOWN');
+    expect(painted).toEqual(['SLOW_OPEN', 'STAGE_SHOWN']);
+    expect(quick.waiting()).toBe(false);
   });
 
   it('a listener that fails leaves the messages after it their turn', { timeout: 2000 }, async () => {
