@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-28T10:07:44.863Z",
+  "exportedAt": "2026-12-28T10:43:46.269Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -115710,6 +115710,16 @@
           "enumValues": [
             "all",
             "captured"
+          ]
+        },
+        "fingers": {
+          "types": [
+            "string"
+          ],
+          "description": "Whose a second finger is: `together` (default) joins the first finger's gesture wherever it lands, `each` presses the hit drawable it lands on. Two fingers on one drawable are one gesture either way. Orbital painter.",
+          "enumValues": [
+            "together",
+            "each"
           ]
         },
         "ready": {
