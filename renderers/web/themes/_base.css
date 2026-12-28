@@ -206,7 +206,7 @@
     --motion-fade-exit-to-opacity: 0;
 
     /* Page / route transition — the routed subtree animates on navigation. */
-    --motion-page-enter-from-opacity: 0;
+    --motion-page-enter-from-opacity: 0.5;
     --motion-page-enter-from-transform: translateY(8px);
     --motion-page-enter-to-opacity: 1;
     --motion-page-enter-to-transform: translateZ(0);
@@ -238,7 +238,8 @@
     /* ----------------------------------------------------------------
      * Skeleton shimmer — the loading-placeholder sweep. A theme may set
      * --skeleton-base / --skeleton-highlight to restyle the tone; unset, the
-     * shimmer paints the active theme's --color-muted / --color-surface
+     * shimmer mixes the active theme's --color-foreground into its --color-background
+     * (muted and surface are one color in many themes: the bars were invisible)
      * (resolved at `.almadar-shimmer`, not here — a :root alias would freeze
      * the root theme's colors for every [data-theme] subtree).
      * ---------------------------------------------------------------- */
@@ -353,9 +354,9 @@
 .almadar-shimmer {
     background-image: linear-gradient(
         90deg,
-        var(--skeleton-base, var(--color-muted)) 0%,
-        var(--skeleton-highlight, var(--color-surface)) 50%,
-        var(--skeleton-base, var(--color-muted)) 100%
+        var(--skeleton-base, color-mix(in srgb, var(--color-foreground) 16%, var(--color-background))) 0%,
+        var(--skeleton-highlight, color-mix(in srgb, var(--color-foreground) 6%, var(--color-background))) 50%,
+        var(--skeleton-base, color-mix(in srgb, var(--color-foreground) 16%, var(--color-background))) 100%
     );
     background-size: 200% 100%;
     background-repeat: no-repeat;

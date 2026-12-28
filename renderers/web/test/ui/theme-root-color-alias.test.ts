@@ -25,7 +25,37 @@ describe('theme colors are never aliased on :root', () => {
 
   it('control: the shimmer resolves the theme colors where it paints', () => {
     const shimmer = /\.almadar-shimmer\s*\{([\s\S]*?)\}/.exec(base)?.[1] ?? '';
-    expect(shimmer).toMatch(/var\(--skeleton-base,\s*var\(--color-muted\)\)/);
-    expect(shimmer).toMatch(/var\(--skeleton-highlight,\s*var\(--color-surface\)\)/);
+    expect(shimmer).toMatch(/var\(--skeleton-base,\s*color-mix\(in srgb, var\(--color-foreground\) 16%, var\(--color-background\)\)\)/);
+    expect(shimmer).toMatch(/var\(--skeleton-highlight,\s*color-mix\(in srgb, var\(--color-foreground\) 6%, var\(--color-background\)\)\)/);
+  });
+});
+
+/** Friday's theme has one gray for muted and surface: its placeholder was on screen and nobody could see it. */
+describe('a loading placeholder can be seen in every theme', () => {
+  const share = (name: string): number => Number(new RegExp(`--skeleton-${name}, color-mix\\(in srgb, var\\(--color-foreground\\) (\\d+)%`).exec(base)?.[1] ?? 0) / 100;
+  const rgb = (hex: string): number[] => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const light = (color: number[]): number => {
+    const [r, g, b] = color.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: number[], b: number[]): number => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  const themes = fs.readdirSync(path.resolve(__dirname, '../../themes')).filter((file) => file.endsWith('.css') && file !== '_base.css');
+  const palettes = [
+    { name: 'mighty-krulz-light', foreground: '#1c1d22', background: '#ffffff' },
+    ...themes.flatMap((file) => [...fs.readFileSync(path.resolve(__dirname, '../../themes', file), 'utf-8').matchAll(/\[data-theme="([\w-]+)"\][^{]*\{([^}]*)\}/g)].flatMap(([, name, body]) => {
+      const of = (token: string): string | undefined => new RegExp(`--color-${token}:\\s*(#[0-9a-fA-F]{6})\\b`).exec(body)?.[1];
+      const foreground = of('foreground'), background = of('background');
+      return foreground !== undefined && background !== undefined ? [{ name, foreground, background }] : [];
+    })),
+  ];
+
+  it('its bars stand out from the page and from their own highlight', () => {
+    expect(palettes.length).toBeGreaterThan(20);
+    const faint = palettes.filter(({ foreground, background }) => {
+      const [ink, page] = [rgb(foreground), rgb(background)];
+      const mix = (part: number): number[] => ink.map((v, i) => v * part + page[i] * (1 - part));
+      return contrast(mix(share('base')), page) < 1.25 || contrast(mix(share('base')), mix(share('highlight'))) < 1.1;
+    });
+    expect(faint.map((palette) => palette.name)).toEqual([]);
   });
 });

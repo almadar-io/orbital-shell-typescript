@@ -770,7 +770,7 @@ module.exports = {
         },
         'page-in': {
           '0%': {
-            opacity: 'var(--motion-page-enter-from-opacity, 0)',
+            opacity: 'var(--motion-page-enter-from-opacity, 0.5)',
             transform: 'var(--motion-page-enter-from-transform, translateY(8px))',
           },
           '100%': {
