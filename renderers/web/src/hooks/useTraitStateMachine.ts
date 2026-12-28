@@ -110,8 +110,8 @@ export interface UseTraitStateMachineOptions {
   opened?: Opened;
   /** Hears the kernel client of each page, through which its host posts navigation to the program's one port. */
   onClient?: (client: KernelClient) => void;
-  /** Reads a lazy page's program file as text when the kernel asks for it (EXEC-LOAD-2). */
-  readLazy?: (file: string) => Promise<LazyAnswer>;
+  /** Reads a lazy page's program files as text when the kernel asks for them (EXEC-LOAD-2). */
+  readLazy?: (files: readonly string[]) => Promise<LazyAnswer[]>;
   /** The program's `_metadata` (a compiled client program's operator sites and dispatch facts), handed to the kernel. */
   metadata?: SchemaMetadata;
   /** The program's type-contract stamp, carried into the browser kernel's registration. */

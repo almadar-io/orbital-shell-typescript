@@ -12,6 +12,12 @@ import type { IoAnswerWire, IoReplyWire, IoRequestWire, KernelGpuServerHandle, K
 import { createLogger } from '@almadar/logger';
 import { readDefsJson } from './blobs.js';
 
+/** A lazy file as the host read it: its name and its resolved program's text. */
+export interface LazyFile {
+  file: string;
+  programText: string;
+}
+
 /** A server the engine runs on; `gpu` is the same server when it holds `gpu/` asks for an installed answerer. */
 export interface OpenedServer {
   handle: KernelServerHandle;
@@ -247,17 +253,20 @@ export class KernelEngine {
 
   private readonly lazyFiles = new Map<string, string>();
 
-  /** Load the lazy `file` the host read, `programText` its resolved program, so requests for its traits run here (EXEC-LOAD-2). */
-  loadLazyFile(file: string, programText: string): void {
-    if (this.lazyFiles.has(file)) return;
-    this.takeLazyFile(file, programText);
-    this.lazyFiles.set(file, programText);
+  /** Load the lazy files the host read, together, so requests for their traits run here (EXEC-LOAD-2). */
+  loadLazyFiles(files: readonly LazyFile[]): void {
+    const fresh = files.filter(({ file }) => !this.lazyFiles.has(file));
+    this.takeLazyFiles(fresh);
+    for (const { file, programText } of fresh) this.lazyFiles.set(file, programText);
   }
 
-  private takeLazyFile(file: string, programText: string): void {
+  private takeLazyFiles(files: readonly LazyFile[]): void {
+    if (files.length === 0) return;
     const handle = this.handle;
-    handle.loadLazyFile(file, programText);
-    declareCapabilities(this.ports.persistence, (entityType, queryJson, writeJson) => handle.setCapabilities(entityType, queryJson, writeJson), declaredEntityTypes(readDefsJson<OrbitalSchema>(programText)));
+    handle.loadLazyFiles(files.map(({ file }) => file), files.map(({ programText }) => programText));
+    for (const { programText } of files) {
+      declareCapabilities(this.ports.persistence, (entityType, queryJson, writeJson) => handle.setCapabilities(entityType, queryJson, writeJson), declaredEntityTypes(readDefsJson<OrbitalSchema>(programText)));
+    }
   }
 
   private declare(): void {
@@ -319,7 +328,7 @@ export class KernelEngine {
     this.handle.free();
     ({ handle: this.handle, gpu: this.gpu } = contextual ?? this.openServer());
     this.declare();
-    for (const [file, programText] of this.lazyFiles) this.takeLazyFile(file, programText);
+    this.takeLazyFiles([...this.lazyFiles].map(([file, programText]) => ({ file, programText })));
     if (this.stateful) this.handle.setStateful(true);
     if (this.managedProgram !== undefined) this.handle.setManagedProgram(this.managedProgram);
   }

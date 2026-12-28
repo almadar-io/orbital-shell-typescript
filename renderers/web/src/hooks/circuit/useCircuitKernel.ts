@@ -111,8 +111,8 @@ export interface UseCircuitKernelOptions {
   observer?: TransitionObserver;
   /** Hears each batch of hops the kernel traced. */
   onTraced?: (batch: HopBatch) => void;
-  /** Reads a lazy page's program file as text when the kernel asks for it (EXEC-LOAD-2). */
-  readLazy?: (file: string) => Promise<LazyAnswer>;
+  /** Reads a lazy page's program files as text when the kernel asks for them (EXEC-LOAD-2). */
+  readLazy?: (files: readonly string[]) => Promise<LazyAnswer[]>;
   /** The kernel the circuit runs on: `useKernelEngine()` under a `KernelEngineProvider`; `null` throws `KernelLoaderMissingError`. */
   engine: KernelEngineValue | null;
 }
@@ -324,7 +324,7 @@ export function useCircuitKernel(
             ...(options.callService !== undefined ? { callService: options.callService } : {}),
             ...(options.engine?.os !== undefined ? { os: options.engine.os } : {}),
           })).then((engine) => {
-            for (const [file, text] of lazyFiles) engine.loadLazyFile(file, text);
+            engine.loadLazyFiles([...lazyFiles].map(([file, programText]) => ({ file, programText })));
             return engine;
           });
           // The failure reaches the first request through the transport; a store nothing dispatches to stays quiet.
@@ -397,13 +397,12 @@ export function useCircuitKernel(
   const viewerLocale = i18n?.locale;
   const readPart = options.readLazy;
   // A page's program is in every local kernel before the page's first request is answered.
-  const readLazy = useMemo(() => (readPart === undefined ? undefined : async (file: string): Promise<LazyAnswer> => {
-    const answer = await readPart(file);
-    if (answer.kind === 'read') {
-      await Promise.all([offlineTransport, storeTransport].map((local) => local?.loadLazyFile(file, answer.text)));
-      lazyFiles.set(file, answer.text);
-    }
-    return answer;
+  const readLazy = useMemo(() => (readPart === undefined ? undefined : async (files: readonly string[]): Promise<LazyAnswer[]> => {
+    const answers = await readPart(files);
+    const read = answers.flatMap((answer, at) => (answer.kind === 'read' ? [{ file: files[at], programText: answer.text }] : []));
+    await Promise.all([offlineTransport, storeTransport].map((local) => local?.loadLazyFiles(read)));
+    for (const { file, programText } of read) lazyFiles.set(file, programText);
+    return answers;
   }), [readPart, lazyFiles, offlineTransport, storeTransport]);
   const makeGpu = options.engine.gpu;
   const clock = options.engine.clock;

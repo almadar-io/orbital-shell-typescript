@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientIn, ClientOut, LegAnswer } from '@almadar/core/kernel-wire';
 import type { LegReply } from '@almadar/shell-runtime/client/EventTransport';
-import { PortDriver, type FeedSink, type InputOut, type PortHost, type PortKernel } from '../src/lib/kernel-port';
+import { PortDriver, readEach, type FeedSink, type InputOut, type PortHost, type PortKernel } from '../src/lib/kernel-port';
 
 /** A kernel that answers each posted input with the outs `script` names for it, and records what it was told. */
 class ScriptedKernel implements PortKernel {
@@ -58,7 +58,7 @@ function host(over: Partial<PortHost> = {}): PortHost & { wakes: Array<{ inMs: n
     keepIdentity: () => undefined,
     keepLocale: () => undefined,
     keepTrails: () => undefined,
-    readLazy: (file) => Promise.resolve({ kind: 'unreadable', message: `no lazy program ${file}` }),
+    readLazy: (files) => Promise.resolve(files.map((file) => ({ kind: 'unreadable', message: `no lazy program ${file}` }))),
     ...over,
   };
 }
@@ -68,18 +68,17 @@ const quiet = { unclaimed: () => undefined, drained: () => undefined };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the port driver', () => {
-  it('reads a lazy program the kernel asks for and posts the text back; a failed read posts it unreadable', async () => {
+  it('reads the lazy programs the kernel asks for and posts them back together; a failed read is unreadable alone', async () => {
     const kernel = new ScriptedKernel((message) => message.kind === 'navigate'
-      ? [{ kind: 'readLazy', ask: 1, file: 'lazy/Blog.orb' }, { kind: 'readLazy', ask: 2, file: 'lazy/Gone.orb' }]
+      ? [{ kind: 'readLazy', ask: 1, files: ['lazy/Blog.orb', 'lazy/Gone.orb'] }]
       : []);
     const driver = new PortDriver(kernel, host({
-      readLazy: (file) => file === 'lazy/Blog.orb' ? Promise.resolve({ kind: 'read', text: '{}' }) : Promise.reject(new Error('404')),
+      readLazy: (files) => readEach(files, (file) => file === 'lazy/Blog.orb' ? Promise.resolve({ kind: 'read', text: '{}' }) : Promise.reject(new Error('404'))),
     }), read, quiet);
     driver.send({ kind: 'navigate', path: '/blog' });
     await flush();
     expect(kernel.posted.filter((m) => m.kind === 'lazyRead')).toEqual([
-      { kind: 'lazyRead', ask: 1, answer: { kind: 'read', text: '{}' } },
-      { kind: 'lazyRead', ask: 2, answer: { kind: 'unreadable', message: '404' } },
+      { kind: 'lazyRead', ask: 1, answers: [{ kind: 'read', text: '{}' }, { kind: 'unreadable', message: '404' }] },
     ]);
   });
 

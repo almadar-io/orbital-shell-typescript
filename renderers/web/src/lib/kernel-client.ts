@@ -277,8 +277,8 @@ export interface KernelClientOptions {
   clock?: KernelClock;
   /** This tab's client id, which addresses its live stream. */
   clientId: string;
-  /** Reads a lazy program the kernel asks for, as text; absent, the ask answers unreadable. */
-  readLazy?: (file: string) => Promise<LazyAnswer>;
+  /** Reads the lazy programs the kernel asks for, as text, one answer per file; absent, the ask answers unreadable. */
+  readLazy?: (files: readonly string[]) => Promise<LazyAnswer[]>;
   /** Keeps the kernel's trails where the next start reads them; absent, they last as long as the kernel. */
   keepTrails?: (trails: Record<string, TrailEntry[]>) => void;
   /** The kernel trapped (a panic aborted it): the owner fails the page and uses its module no more. */
@@ -504,7 +504,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       if (kvPorts !== undefined) keepIdentity(kvPorts.page, identity).catch((err: Error) => log.warn('keep-identity-failed', { error: err.message }));
     },
     keepTrails: (trails) => opts.keepTrails?.(trails),
-    readLazy: (file) => opts.readLazy?.(file) ?? Promise.resolve({ kind: 'unreadable', message: `no reader for the lazy program ${file}` }),
+    readLazy: (files) => opts.readLazy?.(files) ?? Promise.resolve(files.map((file): LazyAnswer => ({ kind: 'unreadable', message: `no reader for the lazy program ${file}` }))),
     keepLocale: (locale) => {
       if (kvPorts !== undefined) keepLocale(kvPorts.session, locale).catch((err: Error) => log.warn('keep-locale-failed', { error: err.message }));
     },

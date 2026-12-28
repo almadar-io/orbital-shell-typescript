@@ -75,8 +75,13 @@ export interface PortHost {
   keepIdentity(identity: FrameIdentity | undefined): void;
   keepLocale(locale: string | undefined): void;
   keepTrails(trails: Record<string, TrailEntry[]>): void;
-  /** Read the lazy program `file` names, as text. */
-  readLazy(file: string): Promise<LazyAnswer>;
+  /** Read the lazy programs `files` name, as text: one answer per file, in their order. */
+  readLazy(files: readonly string[]): Promise<LazyAnswer[]>;
+}
+
+/** Read every one of `files` with `read` at once: one that cannot be read answers unreadable and keeps no other out. */
+export function readEach(files: readonly string[], read: (file: string) => Promise<LazyAnswer>): Promise<LazyAnswer[]> {
+  return Promise.all(files.map((file) => read(file).catch((error: Error): LazyAnswer => ({ kind: 'unreadable', message: error.message }))));
 }
 
 /** An out that belongs to one input. */
@@ -220,9 +225,9 @@ export class PortDriver {
         this.tracedSink?.(out.batch);
         return;
       case 'readLazy':
-        this.host.readLazy(out.file).then(
-          (answer) => this.send({ kind: 'lazyRead', ask: out.ask, answer }),
-          (error: Error) => this.send({ kind: 'lazyRead', ask: out.ask, answer: { kind: 'unreadable', message: error.message } }),
+        this.host.readLazy(out.files).then(
+          (answers) => this.send({ kind: 'lazyRead', ask: out.ask, answers }),
+          (error: Error) => this.send({ kind: 'lazyRead', ask: out.ask, answers: out.files.map((): LazyAnswer => ({ kind: 'unreadable', message: error.message })) }),
         );
         return;
     }

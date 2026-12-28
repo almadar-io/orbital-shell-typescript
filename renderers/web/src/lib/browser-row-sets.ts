@@ -6,13 +6,13 @@
  */
 import type { OrbitalSchema, PersistenceAdapter, RowQueryPage, RowSetRef } from '@almadar/core';
 import { localStorePersistence, nativeMemoryPersistence, openLocalKernel, resolveLocalRows } from '../runtime';
-import { KernelEngine } from '../kernel/engine.js';
+import { KernelEngine, type LazyFile } from '../kernel/engine.js';
 import { type KernelEngineValue } from '../providers/KernelEngineContext';
 
 export interface BrowserRowSets {
   resolve(reference: RowSetRef): Promise<RowQueryPage>;
-  /** Load the lazy `file` the page read, so its row sets resolve here. */
-  loadLazyFile(file: string, programText: string): Promise<void>;
+  /** Load the lazy files the page read, so their row sets resolve here. */
+  loadLazyFiles(files: readonly LazyFile[]): Promise<void>;
   dispose(): void;
 }
 
@@ -28,7 +28,7 @@ export function browserRowSets(
     opened ??= engine.loadModule().then((kernel) => {
       // A row-set kernel only reads: it keeps no wake timer.
       const kernelEngine = openLocalKernel({ kernel, schema, halves: 'whole', persistence: localStorePersistence(KernelEngine.browserStores(kernel, schema), store, nativeMemoryPersistence(kernel)), clockMoved: () => undefined });
-      for (const [file, text] of lazyFiles) kernelEngine.loadLazyFile(file, text);
+      kernelEngine.loadLazyFiles([...lazyFiles].map(([file, programText]) => ({ file, programText })));
       if (disposed) kernelEngine.dispose();
       return kernelEngine;
     });
@@ -36,9 +36,9 @@ export function browserRowSets(
   };
   return {
     resolve: (reference) => open().then((kernelEngine) => resolveLocalRows(kernelEngine, reference)),
-    async loadLazyFile(file, programText) {
-      (await opened)?.loadLazyFile(file, programText);
-      lazyFiles.set(file, programText);
+    async loadLazyFiles(files) {
+      (await opened)?.loadLazyFiles(files);
+      for (const { file, programText } of files) lazyFiles.set(file, programText);
     },
     dispose() {
       disposed = true;

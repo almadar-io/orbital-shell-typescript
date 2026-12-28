@@ -14,7 +14,7 @@ describe('sinklessInput', () => {
     keepIdentity: () => undefined,
     keepLocale: () => undefined,
     keepTrails: () => undefined,
-    readLazy: () => Promise.resolve({ kind: 'unreadable', message: 'none' }),
+    readLazy: () => Promise.resolve([{ kind: 'unreadable', message: 'none' }]),
   };
   const kernel = { post: () => 0, run: () => undefined, take: () => JSON.stringify([{ kind: 'done', input: 0 }]), dispatchStages: () => undefined, answerFramed: () => 0 };
 

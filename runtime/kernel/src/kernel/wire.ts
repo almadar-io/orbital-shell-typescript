@@ -129,8 +129,8 @@ export type KernelCanvas3DFactory = (canvas: HTMLCanvasElement) => Promise<Kerne
 export interface KernelServerHandle {
   /** Drop a held completion payload no request will start. */
   dropHeldPayload(ticket: number): boolean;
-  /** Load the lazy `file` this host read, its program resolved, so requests for its traits run here (EXEC-LOAD-2); one loaded already is nothing to do. */
-  loadLazyFile(file: string, resolvedSchemaJson: string): void;
+  /** Load the lazy `files` this host read together, their resolved programs in the same order, so requests for their traits run here (EXEC-LOAD-2); one loaded already is nothing to do. */
+  loadLazyFiles(files: string[], resolvedSchemaJsons: string[]): void;
   start(orbital: string, requestJson: string): string;
   /** `start` for a caller the request does not describe: a `KernelRequestCaller` as JSON; the kernel refuses what it refuses. */
   startAs(orbital: string, requestJson: string, callerJson: string): string;

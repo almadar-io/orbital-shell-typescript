@@ -62,6 +62,7 @@ import type { KernelCanvas3DFactory, KernelSceneCanvasFactory } from '@almadar/s
 import { RowSetResolverProvider } from '../providers/RowSetResolverContext';
 import { createCircuitRowSetResolver } from '../lib/store-row-set-resolver';
 import { browserRowSets } from '../lib/browser-row-sets';
+import { readEach } from '../lib/kernel-port';
 import { createLogger } from '@almadar/logger';
 import { fitContentTransform, slotContentRect, type FitTransform } from './fitContent';
 
@@ -125,8 +126,8 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
   onTraced?: (batch: HopBatch) => void;
   /** Hears the app's route pages once the kernel is open. */
   onPages?: (pages: readonly PageSurface[]) => void;
-  /** Reads a lazy page's program file when the kernel asks for it. */
-  readLazy?: (file: string) => Promise<LazyAnswer>;
+  /** Reads a lazy page's program files when the kernel asks for them. */
+  readLazy?: (files: readonly string[]) => Promise<LazyAnswer[]>;
   /** The resolved schema's full orbital set — `useCircuitKernel`'s one input. */
   orbitals: readonly OrbitalDefinition[];
   /** The program's declared name: the device store is keyed by it. */
@@ -385,17 +386,28 @@ function SchemaRunner({ schema, messages, isolated, serverUrl, transport, getAcc
   );
   useEffect(() => () => browserRows?.dispose(), [browserRows]);
   // The rows a page's program starts with are in its stores before the page asks for them.
-  const readPart = useMemo(() => (readLazy === undefined || browserStore.status === 'none' || browserStore.status === 'opening' ? readLazy : async (file: string): Promise<LazyAnswer> => {
+  const readPart = useMemo(() => (readLazy === undefined ? undefined : async (files: readonly string[]): Promise<LazyAnswer[]> => {
+    if (browserStore.status === 'none' || browserStore.status === 'opening') return readEach(files, readLazy);
     if (browserStore.status === 'failed') {
-      const storesRows = schema.lazyPages?.some((page) => page.orbRef === file && page.browserStores !== undefined) === true;
-      return storesRows ? { kind: 'unreadable', message: browserStore.error.message } : readLazy(file);
+      return readEach(files, async (file) => {
+        const storesRows = schema.lazyPages?.some((page) => page.orbRef === file && page.browserStores !== undefined) === true;
+        return storesRows ? { kind: 'unreadable', message: browserStore.error.message } : readLazy(file);
+      });
     }
-    const answer = await readLazy(file);
-    if (answer.kind === 'read') {
-      await browserStore.seed(readDefsJson<OrbitalSchema>(answer.text));
-      await browserRows?.loadLazyFile(file, answer.text);
+    const answers = await readEach(files, readLazy);
+    const read: Array<{ file: string; programText: string }> = [];
+    // One store at a time: two programs can seed the same entity.
+    for (const [at, answer] of answers.entries()) {
+      if (answer.kind !== 'read') continue;
+      try {
+        await browserStore.seed(readDefsJson<OrbitalSchema>(answer.text));
+        read.push({ file: files[at], programText: answer.text });
+      } catch (error) {
+        answers[at] = { kind: 'unreadable', message: error instanceof Error ? error.message : String(error) };
+      }
     }
-    return answer;
+    await browserRows?.loadLazyFiles(read);
+    return answers;
   }), [readLazy, browserStore, browserRows, schema.lazyPages]);
   const rowSets = useMemo(() => {
     const remote = bridge.transport.resolveRows?.bind(bridge.transport);
