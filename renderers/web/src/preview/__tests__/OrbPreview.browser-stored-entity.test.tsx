@@ -339,5 +339,6 @@ describe('OrbPreview — a server-run trait in a page with no server, a browser 
     const error = await screen.findByTestId(TRAIT_MOUNT_ERROR_TESTID);
     expect(error.textContent).toContain('HomeScreen failed to start');
     expect(error.textContent).toContain('this host has no server');
+    expect(screen.queryByTestId('request-unanswered')).toBeNull();
   }, 20_000);
 });

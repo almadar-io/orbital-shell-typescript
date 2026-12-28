@@ -107,6 +107,8 @@ export class PortDriver {
   pageSink: (() => InputSink) | undefined;
   /** Hears the traits whose output the page reports (`shown`). */
   watchSink: ((traits: readonly string[]) => void) | undefined;
+  /** Hears the kernel take its notice away. */
+  noticeClearedSink: (() => void) | undefined;
   /** Hears each batch of hops the kernel traced. */
   tracedSink: ((batch: HopBatch) => void) | undefined;
 
@@ -207,6 +209,9 @@ export class PortDriver {
         return;
       case 'keepTrails':
         this.host.keepTrails(out.trails);
+        return;
+      case 'noticeCleared':
+        this.noticeClearedSink?.();
         return;
       case 'watch':
         this.watchSink?.(out.traits);

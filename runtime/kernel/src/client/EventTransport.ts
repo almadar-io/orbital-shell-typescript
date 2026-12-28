@@ -48,8 +48,8 @@ export interface EventTransportRegisterResult {
  */
 export type PushTarget = 'peers' | 'origin';
 
-/** A posted leg's reply as it came: its text, a framed body's head with the blob ids kept for it (EXEC-DIST-16b), or no reply. */
-export type LegReply = Exclude<LegAnswer, { kind: 'noHost' }> | { kind: 'framed'; status: number; head: Uint8Array; handed: number[] };
+/** A posted leg's reply as it came: its text, a framed body's head with the blob ids kept for it (EXEC-DIST-16b), no reply, or no server to post to. */
+export type LegReply = LegAnswer | { kind: 'framed'; status: number; head: Uint8Array; handed: number[] };
 
 /** What one live stream reports: it opened, it closed (`refused` when it could not open), and each frame's id and data as sent. */
 export interface FeedSink {

@@ -13,6 +13,67 @@ import { MEMORY_KERNEL_PATH, memoryKernel, nativeMemory } from './helpers/native
 const render = (text: string): TypedEffect => ['render-ui', 'main', { type: 'typography', content: text }];
 const slowCall: TypedEffect = ['call-service', 'svc', 'work', {}, { emit: { success: 'ANSWERED', failure: 'ANSWER_FAILED' } }];
 
+// G-CROSS-1344: every boot mount is in its mailbox before any request made while one of them is slow.
+describe('boot mounts of two orbitals', () => {
+  const twoBoots = (): OrbitalSchema => ({
+    name: 'twoBoots', typeContractVersion: 1, version: '1.0.0',
+    orbitals: [
+      {
+        name: 'Slow',
+        entity: { name: 'Job', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+        traits: [{
+          name: 'Warm', linkedEntity: 'Job',
+          emits: [{ event: 'ANSWERED', scope: 'internal' }, { event: 'ANSWER_FAILED', scope: 'internal' }],
+          stateMachine: {
+            states: [{ name: 'idle', isInitial: true }],
+            events: [{ key: 'INIT', name: 'INIT' }, { key: 'ANSWERED', name: 'ANSWERED' }, { key: 'ANSWER_FAILED', name: 'ANSWER_FAILED' }],
+            transitions: [{ from: 'idle', to: 'idle', event: 'INIT', effects: [slowCall] }],
+          },
+        }],
+        pages: [{ name: 'SlowBack', path: '', protocol: 'boot', traits: [{ ref: 'Warm' }] }],
+      },
+      {
+        name: 'Fast',
+        entity: { name: 'Door', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+        traits: [{
+          name: 'Gate', linkedEntity: 'Door',
+          stateMachine: {
+            states: [{ name: 'fresh', isInitial: true }, { name: 'ready' }, { name: 'poked' }],
+            events: [{ key: 'INIT', name: 'INIT' }, { key: 'POKE', name: 'POKE' }],
+            transitions: [{ from: 'fresh', to: 'ready', event: 'INIT' }, { from: 'ready', to: 'poked', event: 'POKE' }],
+          },
+        }],
+        pages: [{ name: 'FastBack', path: '', protocol: 'boot', traits: [{ ref: 'Gate' }] }],
+      },
+    ],
+  });
+
+  // The request names no client: a session no mount set up is refused (EXEC-DIST-19).
+  const poke = async (slow: boolean) => {
+    let release: () => void = () => {};
+    let entered: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const called = new Promise<void>((r) => { entered = r; });
+    const runtime = new OrbitalServerRuntime({ kernel: await memoryKernel(), persistence: await nativeMemory(), debug: false, effectHandlers: { callService: async () => { entered(); if (slow) await gate; return { answer: 1 }; } } });
+    const registered = runtime.register(twoBoots());
+    await called;
+    if (!slow) await registered;
+    const poked = runtime.processOrbitalEvent('Fast', { event: 'POKE', targetTrait: 'Gate' });
+    await new Promise((r) => setTimeout(r, 20));
+    release();
+    await registered;
+    return poked;
+  };
+
+  it.skipIf(MEMORY_KERNEL_PATH === undefined)('a request made while one orbital\'s mount is slow does not overtake another\'s mount', async () => {
+    expect(await poke(true)).toMatchObject({ success: true, states: { Gate: 'poked' } });
+  }, 5000);
+
+  it.skipIf(MEMORY_KERNEL_PATH === undefined)('control: the same request after both mounts answers the same', async () => {
+    expect(await poke(false)).toMatchObject({ success: true, states: { Gate: 'poked' } });
+  }, 5000);
+});
+
 const starter: Trait = {
   name: 'Starter', linkedEntity: 'Job',
   emits: [{ event: 'PING', scope: 'internal' }],

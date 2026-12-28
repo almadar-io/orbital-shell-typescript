@@ -36,6 +36,7 @@ import { createKvWebPort, type KvHostPort } from '@almadar/shell-browser/kv';
 import { keepIdentity, keepLocale, readKept, viewerReader, type SessionViewer } from './identity-cache';
 import { closeHostStreams, hostStreams, kvHostAction, type HostAsker, type HostStreams, type TraceStreamOptions } from './host-actions';
 import { PortDriver, trapGuarded, type InputOut, type InputSink, type PortHost } from './kernel-port';
+import { unansweredErrors } from './unanswered';
 
 const log = createLogger('almadar:ui:kernel-client');
 
@@ -136,10 +137,13 @@ export interface KernelClient extends ClientKernel {
   onTrail(listener: (trail: Crumb[]) => void): () => void;
   /** Hear the kernel say the settled viewer changed, with the path to start the program at (none: its first page). */
   onViewerChanged(listener: (path: string | undefined) => void): () => void;
+  /** Hear each notice the kernel states for a post that got no usable answer, and `undefined` once it clears it. */
+  onUnanswered(listener: (notice: UnansweredNotice | undefined) => void): () => void;
 }
 
 /** The inputs that open a page. */
-export type NavigationIn = Extract<ClientIn, { kind: 'start' | 'navigate' | 'location' | 'back' | 'navigateBack' | 'viewerChanged' | 'credential' }>;
+export type NavigationIn = Extract<ClientIn, { kind: 'start' | 'navigate' | 'location' | 'back' | 'navigateBack' | 'viewerChanged' | 'credential' | 'reopen' }>;
+export type UnansweredNotice = NonNullable<Extract<ClientOut, { kind: 'failed' }>['notice']>;
 export type PageOut = Extract<ClientOut, { kind: 'page' }>;
 
 /** One navigation's answer: the page it showed, and its mount for the page that renders it to paint. */
@@ -366,6 +370,7 @@ interface KernelShared {
   openedListeners: Set<(opened: Opened) => void>;
   trailListeners: Set<(trail: Crumb[]) => void>;
   viewerListeners: Set<(path: string | undefined) => void>;
+  noticeListeners: Set<(notice: UnansweredNotice | undefined) => void>;
   /** The newest client's store: a route change gives the page a new store over the same kernel. */
   store: CircuitStore;
   /** Move to a successor client's store, seeded with what the kernel holds now, so a trait that stays mounted keeps its state and rows. */
@@ -541,6 +546,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       openedListeners: new Set(),
       trailListeners: new Set(),
       viewerListeners: new Set(),
+      noticeListeners: new Set(),
       store: opts.store,
       adopt: (store) => {
         if (shared.store === store) return;
@@ -577,6 +583,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
           if (out.kind === 'folded' || out.kind === 'done') log.error('port-output-unclaimed', { kind: out.kind, input: out.input });
           if (out.kind === 'failed') log.error('port-input-failed', { input: out.input, ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), message: out.message });
           if (out.kind === 'viewerChanged') publishViewer(shared, out.path);
+          publishNotice(shared, out);
         },
         drained: () => publishTrace(k, traceStreams),
       }),
@@ -587,6 +594,9 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     shared.driver.wakeSink = () => frameSink(shared, 'hybridClientOnly', 'wake');
     shared.driver.feedSink = () => feedSink(shared);
     shared.driver.watchSink = outputs.watch;
+    shared.driver.noticeClearedSink = () => {
+      for (const listener of shared.noticeListeners) listener(undefined);
+    };
     shared.driver.tracedSink = opts.onTraced;
     shared.driver.pageSink = () => {
       const recorder = openedRecorder();
@@ -602,6 +612,11 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
 
   const publishViewer = (shared: KernelShared, path: string | undefined): void => {
     for (const listener of shared.viewerListeners) listener(path);
+  };
+
+  const publishNotice = (shared: KernelShared, out: InputOut): void => {
+    if (out.kind !== 'failed' || out.notice === undefined) return;
+    for (const listener of shared.noticeListeners) listener(out.notice);
   };
 
   /** A navigation's sink, its viewer changes told to whoever hears them, never held for a page. */
@@ -638,6 +653,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   const paintFrame = (shared: KernelShared, mode: DispatchMode, openedBy: ClientIn['kind'], out: InputOut): void => {
     const responses = out.kind === 'local' ? out.responses : out.kind === 'folded' ? [out.response] : out.kind === 'done' ? out.responses : [];
     if (out.kind === 'failed') {
+      publishNotice(shared, out);
       log.error('kernel-frame-failed', { ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), error: out.message });
       return;
     }
@@ -657,6 +673,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
     };
     return inKernelOrder(shared, (out) => {
       if (out.kind === 'failed') {
+        publishNotice(shared, out);
         log.warn('feed-frame-failed', { ...(out.orbital !== undefined ? { orbital: out.orbital } : {}), error: out.message });
         if (out.item === undefined) return;
         const failure: FeedOutcome = { response: merged(painted), rejections: [], item: out.item, error: out.message };
@@ -718,8 +735,11 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   ready.catch(() => undefined);
 
   /** What a failed input rejects with: a refused leg is the host's status and body, anything else its message. */
-  const failedError = (failed: Extract<ClientOut, { kind: 'failed' }>): Error =>
-    failed.cause?.kind === 'refused' ? new TransportStatusError(failed.cause.status, failed.cause.body) : new Error(failed.message);
+  const failedError = (failed: Extract<ClientOut, { kind: 'failed' }>): Error => {
+    const error = failed.cause?.kind === 'refused' ? new TransportStatusError(failed.cause.status, failed.cause.body) : new Error(failed.message);
+    if (failed.notice !== undefined) unansweredErrors.add(error);
+    return error;
+  };
 
   /** Post `message` and settle once its input is `done`; `failed` rejects with what `failure` makes of it. */
   const settle = <T>(
@@ -731,6 +751,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
   ): Promise<T> => new Promise<T>((resolve, reject) => {
     shared.driver.send(message, inKernelOrder(shared, (out) => {
       if (out.kind === 'failed') {
+        publishNotice(shared, out);
         reject(failure(out));
         return;
       }
@@ -763,6 +784,7 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       attach((out) => {
         if (out.kind === 'failed') {
           release();
+          publishNotice(shared, out);
           const original = failedError(out);
           reject(out.trait !== undefined && out.event !== undefined ? new TraitMountError(out.trait, out.event, original) : original);
           return;
@@ -928,6 +950,19 @@ export function createKernelClient(opts: KernelClientOptions): KernelClient {
       return () => {
         stopped = true;
         joined?.trailListeners.delete(listener);
+      };
+    },
+    onUnanswered: (listener) => {
+      let stopped = false;
+      let joined: KernelShared | undefined;
+      whenShared((shared) => {
+        if (stopped) return;
+        joined = shared;
+        shared.noticeListeners.add(listener);
+      }, 'notice-listen-failed');
+      return () => {
+        stopped = true;
+        joined?.noticeListeners.delete(listener);
       };
     },
     onViewerChanged: (listener) => {

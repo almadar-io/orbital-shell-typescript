@@ -768,7 +768,7 @@ function OrbPreviewRouted({
     ...(onSignIn !== undefined ? { onSignIn } : {}),
     ...(onUnmatchedNavigate !== undefined ? { onUnmatched: onUnmatchedNavigate } : {}),
   });
-  const { shown, failure, trail, onClient, navigate, navigateBack: handleNavigateBack, navLabel: postNavLabel, navItems: postNavItems, prefetch } = nav;
+  const { shown, failure, notice, retry, trail, onClient, navigate, navigateBack: handleNavigateBack, navLabel: postNavLabel, navItems: postNavItems, prefetch } = nav;
   // The pointer reaching or pressing a link names its path to the kernel, which reads a lazy page's program ahead of the click (owner 2026-11-16).
   const prefetchLinked = useCallback((event: React.PointerEvent) => {
     if (lazyLoader === undefined || !(event.target instanceof Element)) return;
@@ -893,6 +893,7 @@ function OrbPreviewRouted({
         </Box>
       )}
       {shown === null && failure !== undefined ? <ErrorState data-testid="page-open-error" message={failure} /> : null}
+      {notice !== undefined ? <UnansweredAlert locale={shown?.page.locale ?? locale} messages={messages} messageKey={notice.messageKey} onRetry={retry} /> : null}
       {inHostRouter ? <HostHrefBaseProbe onBase={setHostHrefBase} /> : null}
       <CurrentPagePathProvider value={currentPagePath}>
         <NavStackProvider trail={trail} navigate={handleLink} back={handleNavigateBack} navLabel={postNavLabel} navItems={postNavItems}>
@@ -909,6 +910,21 @@ function OrbPreviewRouted({
         </NavStackProvider>
       </CurrentPagePathProvider>
     </Box>
+  );
+}
+
+/** The kernel's notice in the open page's language and direction: it is painted outside the page's own provider. */
+function UnansweredAlert({ locale, messages, messageKey, onRetry }: { locale: string; messages: Catalogs | undefined; messageKey: string; onRetry: () => void }): React.ReactElement {
+  const inherited = useTranslate();
+  const direction = localeDirection(locale);
+  const catalog = messages?.[locale] ?? {};
+  const t = createTranslate(catalog, locale);
+  return (
+    <I18nProvider value={{ locale, direction, messages: catalog, t, formatLocale: inherited.formatLocale, currency: inherited.currency }}>
+      <Box dir={direction} lang={locale}>
+        <ErrorState data-testid="request-unanswered" message={t(messageKey)} onRetry={onRetry} />
+      </Box>
+    </I18nProvider>
   );
 }
 

@@ -601,12 +601,13 @@ export class OrbitalServerRuntime {
 
   /** Run the kernel's boot mounts for the server side (EXEC-ENDPOINT-3): the host sends what the kernel lists and chooses nothing. */
   private async mountBootEndpoints(): Promise<void> {
-    for (const { orbital, request } of this.requireKernelEngine().bootRequests('server')) {
+    // Posted all before any is awaited: the kernel orders them (EXEC-CONC-8).
+    await Promise.all(this.requireKernelEngine().bootRequests('server').map(async ({ orbital, request }) => {
       const response = await this.evaluateForOrbital(orbital, request);
       if (!response.success) {
         throw new Error(`OrbitalServerRuntime: the boot mount of orbital "${orbital}" failed: ${response.error ?? 'the kernel refused it'}`);
       }
-    }
+    }));
   }
 
   /** What answers the declared contract: the registered program's kernel, else the kernel's own program-less answers, which refuse every input and hook. */

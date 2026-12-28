@@ -86,10 +86,32 @@ describe('OrbPreview — a server that refuses the page', () => {
   });
 
   it('a refusal with no body still names the status', async () => {
-    render(<OrbPreview schema={schemaWithServerRows()} transport={refusing(503, '')} />);
+    render(<OrbPreview schema={schemaWithServerRows()} transport={refusing(404, '')} />);
     const error = await screen.findByTestId(TRAIT_MOUNT_ERROR_TESTID);
     expect(error.textContent).toContain('The server refused this page');
-    expect(error.textContent).toContain('503');
+    expect(error.textContent).toContain('404');
+    expect(screen.queryByTestId('request-unanswered')).toBeNull();
+  });
+
+  it('a server fault that states nothing offers Try again instead of a refused card', async () => {
+    render(<OrbPreview schema={schemaWithServerRows()} transport={refusing(503, '')} />);
+    const notice = await screen.findByTestId('request-unanswered');
+    expect(notice.textContent).toContain('We did not get an answer');
+    expect(screen.queryByTestId(TRAIT_MOUNT_ERROR_TESTID)).toBeNull();
+  });
+
+  it('an Arabic app states it in Arabic, right to left', async () => {
+    render(<OrbPreview schema={{ ...schemaWithServerRows(), locales: ['ar'] }} transport={refusing(503, '')} />);
+    const notice = await screen.findByTestId('request-unanswered');
+    expect(notice.textContent).toContain('لم يصلنا رد');
+    expect(notice.closest('[dir]')?.getAttribute('dir')).toBe('rtl');
+  });
+
+  it('control: a 503 the kernel states by its code keeps the server\'s words', async () => {
+    render(<OrbPreview schema={schemaWithServerRows()} transport={refusing(503, '{"error":"Program replaced","code":"PROGRAM_REREGISTERED"}')} />);
+    const error = await screen.findByTestId(TRAIT_MOUNT_ERROR_TESTID);
+    expect(error.textContent).toContain('Program replaced');
+    expect(screen.queryByTestId('request-unanswered')).toBeNull();
   });
 });
 

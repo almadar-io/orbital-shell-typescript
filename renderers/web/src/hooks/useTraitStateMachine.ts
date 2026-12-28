@@ -34,6 +34,7 @@ import type {
   ServiceParams,
 } from '@almadar/core';
 import { TraitMountError } from '@almadar/shell-runtime/client/trait-mount-error';
+import { unansweredErrors } from '../lib/unanswered';
 import { TransportStatusError } from '@almadar/shell-runtime/client/EventTransport';
 import type { HopBatch, LazyAnswer, LegAnswer, PageSurface } from '@almadar/core/kernel-wire';
 import type { EventTransport } from '../index';
@@ -514,6 +515,12 @@ export function useTraitStateMachine(
       stateLog.warn('mount:failed', { traits, failed, error: message, stack: cause instanceof Error ? cause.stack : undefined });
       settled();
       if (!aliveRef.current) return;
+      if (cause instanceof Error && unansweredErrors.has(cause)) {
+        for (const trait of traits) {
+          for (const slot of ALL_SLOTS) uiSlots.clearBySource(slot, trait);
+        }
+        return;
+      }
       const refused = cause instanceof TransportStatusError ? cause : undefined;
       uiSlots.render({
         target: 'main',

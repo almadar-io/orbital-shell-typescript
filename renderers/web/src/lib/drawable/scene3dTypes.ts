@@ -28,6 +28,8 @@ export type CanvasPointLightConfig = {
     decay?: number;
     /** Things between the light and a surface keep its light away; needs `shadowSize` and a `distance` above 0. Default false. */
     castShadow?: boolean;
+    /** How wide the light itself is: the wider, the softer a shadow gets away from what throws it. Default a point. */
+    lightSize?: number;
     /** Side of each of the light's six shadow pictures in texels, 64 to 4096. */
     shadowSize?: number;
 };
@@ -42,6 +44,8 @@ export type CanvasLighting = {
     hemisphere?: CanvasHemisphereConfig;
     /** Additional point lights. Default none. */
     points?: CanvasPointLightConfig[];
+    /** Surfaces light each other inside this box, measured at `points` places along each edge (2 up, 256 in all). Default they do not. */
+    bounce?: { from: [number, number, number]; to: [number, number, number]; points: [number, number, number] };
     /** Procedural environment for PBR reflection (metals/glass). Default 'none'. */
     environment?: 'room' | 'none';
     /** Output tone mapping. Default 'aces' (filmic); 'none' renders material colors faithfully. */
@@ -52,4 +56,6 @@ export type CanvasLighting = {
 export type CanvasPost = {
     bloom?: { intensity?: number; threshold?: number; smoothing?: number };
     vignette?: { offset?: number; darkness?: number };
+    /** How much of a picture comes from the ones before it, above 0 and under 1: more calms finer flicker. */
+    steady?: number;
 };

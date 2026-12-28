@@ -46,8 +46,9 @@ export function createResidenceTransport(options: ResidenceTransportOptions): Ev
       let to: EventTransport;
       try {
         to = route(orbitalName, request);
-      } catch (err) {
-        return { kind: 'unreachable', message: err instanceof Error ? err.message : String(err) };
+      } catch {
+        // The only refusal `route` makes: a server leg in a page with no server, which is not a missing answer.
+        return { kind: 'noHost' };
       }
       return to.post(orbitalName, request);
     },

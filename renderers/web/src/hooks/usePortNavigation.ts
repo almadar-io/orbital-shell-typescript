@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OrbitalDefinition, OrbitalSchema } from '@almadar/core';
 import type { Crumb, HostCredential } from '@almadar/core/kernel-wire';
 import { createLogger } from '@almadar/logger';
-import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
+import type { KernelClient, Opened, PageOut, UnansweredNotice } from '../lib/kernel-client';
 
 const log = createLogger('almadar:ui:port-navigation');
 
@@ -47,6 +47,10 @@ export interface PortNavigation {
   shown: ShownPage | null;
   /** Why the last page asked for did not open, as the kernel said it; absent once a page opens. */
   failure: string | undefined;
+  /** The kernel's notice for a post that got no usable answer; absent once a page opens or a later request succeeds. */
+  notice: UnansweredNotice | undefined;
+  /** The notice's Try again. */
+  retry: () => void;
   /** The open page's trail, root first. */
   trail: readonly Crumb[];
   /** Hand each page's kernel client here (`useTraitStateMachine`'s `onClient`). */
@@ -64,6 +68,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   const [shown, setShown] = useState<ShownPage | null>(null);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const [trail, setTrail] = useState<readonly Crumb[]>([]);
+  const [notice, setNotice] = useState<UnansweredNotice | undefined>(undefined);
   const [client, setClient] = useState<KernelClient | null>(null);
   const clientRef = useRef<KernelClient | null>(null);
   // Every page's client posts to the program's one port: the first one starts it, later ones only replace the door.
@@ -81,6 +86,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
     setShown(null);
     setFailure(undefined);
     setTrail([]);
+    setNotice(undefined);
     startedOn.current = null;
   }
 
@@ -115,6 +121,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
         return;
       }
       setFailure(undefined);
+      if (!page.rewritten) setNotice(undefined);
       if (page.hostSignIn) {
         const returnTo = page.params.returnTo;
         // The host's address follows to here: it is told once, not posted back as a new location.
@@ -139,6 +146,7 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
   }, []);
 
   useEffect(() => client?.onOpened(follow), [client, follow]);
+  useEffect(() => client?.onUnanswered(setNotice), [client]);
   useEffect(() => client?.onTrail(setTrail), [client]);
   // Heard before the credential is posted, so the change it causes has a listener.
   useEffect(() => client?.onViewerChanged((to) => hooks.current.onViewerChanged(to)), [client]);
@@ -183,9 +191,15 @@ export function usePortNavigation(options: PortNavigationOptions): PortNavigatio
     const current = clientRef.current;
     if (current !== null) follow(current.open({ kind: 'navigateBack' }));
   }, [follow]);
+  const retry = useCallback(() => {
+    const current = clientRef.current;
+    if (current === null) return;
+    setNotice(undefined);
+    follow(current.open({ kind: 'reopen' }));
+  }, [follow]);
   const navLabel = useCallback((label: string) => clientRef.current?.navLabel(label), []);
   const navItems = useCallback((items: readonly Crumb[]) => clientRef.current?.navItems(items), []);
   const prefetch = useCallback((to: string) => clientRef.current?.prefetch(to), []);
 
-  return { shown, failure, trail, onClient, navigate, navigateBack, navLabel, navItems, prefetch };
+  return { shown, failure, notice, retry, trail, onClient, navigate, navigateBack, navLabel, navItems, prefetch };
 }

@@ -362,7 +362,7 @@ export function recordOrbitalResponse(orbitalName: string, request: EventRequest
 
 /** The response a leg's reply carries, read for the timeline only; the kernel reads the reply itself. */
 function replyResponse(reply: LegReply): EventResponse | undefined {
-  if (reply.kind === 'unreachable') return undefined;
+  if (reply.kind === 'unreachable' || reply.kind === 'noHost') return undefined;
   const text = reply.kind === 'framed' ? new TextDecoder().decode(reply.head) : reply.body;
   let parsed: JsonValue;
   try {
