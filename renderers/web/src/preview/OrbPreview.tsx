@@ -62,7 +62,7 @@ import type { KernelCanvas3DFactory, KernelSceneCanvasFactory } from '@almadar/s
 import { RowSetResolverProvider } from '../providers/RowSetResolverContext';
 import { createCircuitRowSetResolver } from '../lib/store-row-set-resolver';
 import { browserRowSets } from '../lib/browser-row-sets';
-import { readEach } from '../lib/kernel-port';
+import { readEach, refusedUnread } from '../lib/kernel-port';
 import { createLogger } from '@almadar/logger';
 import { fitContentTransform, slotContentRect, type FitTransform } from './fitContent';
 
@@ -406,8 +406,7 @@ function SchemaRunner({ schema, messages, isolated, serverUrl, transport, getAcc
         answers[at] = { kind: 'unreadable', message: error instanceof Error ? error.message : String(error) };
       }
     }
-    await browserRows?.loadLazyFiles(read);
-    return answers;
+    return refusedUnread(files, answers, (await browserRows?.loadLazyFiles(read)) ?? []);
   }), [readLazy, browserStore, browserRows, schema.lazyPages]);
   const rowSets = useMemo(() => {
     const remote = bridge.transport.resolveRows?.bind(bridge.transport);

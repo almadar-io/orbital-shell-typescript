@@ -48,6 +48,7 @@ import type { BusRouter } from './useBusIngress';
 import type { OrbitalSchema, PersistenceAdapter, ThemeRef } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 import { recordingTransport, verifierAttached } from '../../lib/verificationRegistry';
+import { refusedUnread } from '../../lib/kernel-port';
 import { closeKernelStreams, createLazyKernelClient } from '../../lib/kernel-client-lazy';
 import type { KernelClient } from '../../lib/kernel-client';
 import type { KernelInstance, KernelModule, KernelProgram } from '../../lib/kernel-wire';
@@ -324,7 +325,9 @@ export function useCircuitKernel(
             ...(options.callService !== undefined ? { callService: options.callService } : {}),
             ...(options.engine?.os !== undefined ? { os: options.engine.os } : {}),
           })).then((engine) => {
-            engine.loadLazyFiles([...lazyFiles].map(([file, programText]) => ({ file, programText })));
+            for (const { file, reason } of engine.loadLazyFiles([...lazyFiles].map(([file, programText]) => ({ file, programText })))) {
+              log.error('a lazy file read before this kernel opened was refused by it', { file, reason });
+            }
             return engine;
           });
           // The failure reaches the first request through the transport; a store nothing dispatches to stays quiet.
@@ -400,9 +403,9 @@ export function useCircuitKernel(
   const readLazy = useMemo(() => (readPart === undefined ? undefined : async (files: readonly string[]): Promise<LazyAnswer[]> => {
     const answers = await readPart(files);
     const read = answers.flatMap((answer, at) => (answer.kind === 'read' ? [{ file: files[at], programText: answer.text }] : []));
-    await Promise.all([offlineTransport, storeTransport].map((local) => local?.loadLazyFiles(read)));
-    for (const { file, programText } of read) lazyFiles.set(file, programText);
-    return answers;
+    const refused = (await Promise.all([offlineTransport, storeTransport].map(async (local) => (await local?.loadLazyFiles(read)) ?? []))).flat();
+    for (const { file, programText } of read) if (!refused.some((left) => left.file === file)) lazyFiles.set(file, programText);
+    return refusedUnread(files, answers, refused);
   }), [readPart, lazyFiles, offlineTransport, storeTransport]);
   const makeGpu = options.engine.gpu;
   const clock = options.engine.clock;

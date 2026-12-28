@@ -519,7 +519,7 @@ impl Server {
     }
 
     #[napi]
-    pub fn load_lazy_files(&self, files: Vec<String>, resolved_schema_jsons: Vec<String>) -> napi::Result<()> {
+    pub fn load_lazy_files(&self, files: Vec<String>, resolved_schema_jsons: Vec<String>) -> napi::Result<String> {
         self.api.get().map_err(js)?.api().load_lazy_files(&files, &resolved_schema_jsons).map_err(js)
     }
 

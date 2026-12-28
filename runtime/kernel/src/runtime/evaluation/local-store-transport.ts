@@ -8,6 +8,7 @@ import { inlineTraitRefs } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 import type { EffectHandlers } from '../types.js';
 import { KernelEngine, evaluateOnKernel, type LazyFile } from '../../kernel/engine.js';
+import type { RefusedLazyFile } from '@almadar/core/kernel-wire';
 import type { KernelHostPorts } from '../../kernel/host.js';
 import type { OsHostPort } from '../../kernel/os-port.js';
 import type { SecretPorts } from '../../kernel/secret-ports.js';
@@ -143,8 +144,8 @@ export interface ClockedLocalTransport extends EventTransport {
   onDispatched(listener: DispatchListener): () => void;
   /** Keep the one wake timer at the instant the kernel names; answers its stop. */
   runClock(): () => void;
-  /** Load the lazy files the page read into this transport's kernel, before a request for their traits is sent. */
-  loadLazyFiles(files: readonly LazyFile[]): Promise<void>;
+  /** Load the lazy files the page read into this transport's kernel, before a request for their traits is sent; answers the files it did not take. */
+  loadLazyFiles(files: readonly LazyFile[]): Promise<RefusedLazyFile[]>;
 }
 
 const clockLog = createLogger('almadar:runtime:local-host:clock');
@@ -297,8 +298,9 @@ export function createClockedLocalTransport(options: ClockedLocalTransportOption
       return shut;
     },
     async loadLazyFiles(files) {
-      (await opened).loadLazyFiles(files);
+      const refused = (await opened).loadLazyFiles(files);
       arm();
+      return refused;
     },
     runClock() {
       running = true;

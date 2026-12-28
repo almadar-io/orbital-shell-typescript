@@ -4,7 +4,7 @@
  * and nothing else. The continuation of a stopped dispatch never leaves the wasm instance.
  */
 import { ExternalInputSchema, InboundAnswerSchema, InboundFoundSchema, InboundBegunSchema, InboundOnlySchema, NameListSchema, OptionalNameSchema, PayloadIssueSchema, PayloadJsonSchemaSchema, installKernelEvaluator, isEntityReferenceAny, isJsonObject, MountSeedSchema, EntityRowSchema, type ExternalInput, type ExternalInputRequest, type InboundAnswer, type InboundDelivery, type InboundRoute, type JsonSchema, type PayloadField, type PayloadIssue, type MountSeed, type EntityRow, type EventPayload, type EventStreamItem, type EventRequest, type EventResponse, type OrbitalSchema, type RowQueryPage, type RowSetRef, type UserContext, type LiveBroadcastItem, type JsonValue, type JsonObject } from '@almadar/core';
-import { decodeEventRequest, decodeEventResponse, decodeProgramSurface, type FrameDelta, type ProgramSurface } from '@almadar/core/kernel-wire';
+import { decodeEventRequest, decodeEventResponse, decodeProgramSurface, decodeRefusedLazyFile, type FrameDelta, type ProgramSurface, type RefusedLazyFile } from '@almadar/core/kernel-wire';
 
 import { decodeAnswer, decodeWake, decodeDriveDue, decodeNext, decodeProgress, decodeResolveProgress, decodeResponse, decodePendingBackgroundTicks, decodeOrbitalRequest, type KernelWake, type KernelDrive, type PendingBackgroundTick } from './decode.js';
 import { answerRequest, declareCapabilities, kernelCredentialSegments, type DeferredCallOutcome, type KernelAnswerScope, type KernelHostPorts } from './host.js';
@@ -253,20 +253,25 @@ export class KernelEngine {
 
   private readonly lazyFiles = new Map<string, string>();
 
-  /** Load the lazy files the host read, together, so requests for their traits run here (EXEC-LOAD-2). */
-  loadLazyFiles(files: readonly LazyFile[]): void {
+  /** Load the lazy files the host read, together, so requests for their traits run here (EXEC-LOAD-2); answers the files the kernel did not take. */
+  loadLazyFiles(files: readonly LazyFile[]): RefusedLazyFile[] {
     const fresh = files.filter(({ file }) => !this.lazyFiles.has(file));
-    this.takeLazyFiles(fresh);
-    for (const { file, programText } of fresh) this.lazyFiles.set(file, programText);
+    const refused = this.takeLazyFiles(fresh);
+    for (const { file, programText } of fresh) if (!refused.some((left) => left.file === file)) this.lazyFiles.set(file, programText);
+    return refused;
   }
 
-  private takeLazyFiles(files: readonly LazyFile[]): void {
-    if (files.length === 0) return;
+  private takeLazyFiles(files: readonly LazyFile[]): RefusedLazyFile[] {
+    if (files.length === 0) return [];
     const handle = this.handle;
-    handle.loadLazyFiles(files.map(({ file }) => file), files.map(({ programText }) => programText));
-    for (const { programText } of files) {
+    const answer: JsonValue = JSON.parse(handle.loadLazyFiles(files.map(({ file }) => file), files.map(({ programText }) => programText)));
+    if (!Array.isArray(answer)) throw new Error(`kernel wire: loadLazyFiles answered no list: ${JSON.stringify(answer)}`);
+    const refused = answer.map((left) => decodeRefusedLazyFile(left));
+    for (const { file, programText } of files) {
+      if (refused.some((left) => left.file === file)) continue;
       declareCapabilities(this.ports.persistence, (entityType, queryJson, writeJson) => handle.setCapabilities(entityType, queryJson, writeJson), declaredEntityTypes(readDefsJson<OrbitalSchema>(programText)));
     }
+    return refused;
   }
 
   private declare(): void {
@@ -328,7 +333,10 @@ export class KernelEngine {
     this.handle.free();
     ({ handle: this.handle, gpu: this.gpu } = contextual ?? this.openServer());
     this.declare();
-    this.takeLazyFiles([...this.lazyFiles].map(([file, programText]) => ({ file, programText })));
+    for (const { file, reason } of this.takeLazyFiles([...this.lazyFiles].map(([file, programText]) => ({ file, programText })))) {
+      this.lazyFiles.delete(file);
+      log.error('a lazy file taken before the reset was refused after it', { file, reason });
+    }
     if (this.stateful) this.handle.setStateful(true);
     if (this.managedProgram !== undefined) this.handle.setManagedProgram(this.managedProgram);
   }

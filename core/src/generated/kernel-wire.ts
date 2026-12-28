@@ -1130,6 +1130,8 @@ ended?: string,
  */
 answered?: boolean, };
 
+export type RefusedLazyFile = { file: string, reason: string, };
+
 export type RenderedNode = { 
 /**
  * The node's `type`; empty for a node without one.
@@ -2436,6 +2438,10 @@ function checkRefusalWire(v: JsonValue | undefined): boolean {
   return (isRecord(v) && (v["ended"] === undefined || typeof v["ended"] === 'string') && (v["answered"] === undefined || typeof v["answered"] === 'boolean'));
 }
 
+function checkRefusedLazyFile(v: JsonValue | undefined): boolean {
+  return (isRecord(v) && typeof v["file"] === 'string' && typeof v["reason"] === 'string');
+}
+
 function checkRenderedNode(v: JsonValue | undefined): boolean {
   return (isRecord(v) && typeof v["pattern"] === 'string' && typeof v["dynamic"] === 'boolean' && typeof v["supported"] === 'boolean' && typeof v["stub"] === 'boolean' && checkEntityBinding(v["binding"]) && (Array.isArray(v["traitRefs"]) && v["traitRefs"].every((e) => checkTraitRef(e))));
 }
@@ -3524,6 +3530,10 @@ function buildRefusalWire(v: JsonValue | undefined, p: string): RefusalWire {
   return obj(v, p, null, (r0) => ({ ...(r0["ended"] === undefined || r0["ended"] === null ? {} : { "ended": str(r0["ended"], p + '.ended') }), ...(r0["answered"] === undefined || r0["answered"] === null ? {} : { "answered": bool(r0["answered"], p + '.answered') }) }));
 }
 
+function buildRefusedLazyFile(v: JsonValue | undefined, p: string): RefusedLazyFile {
+  return obj(v, p, null, (r0) => ({ "file": str(r0["file"], p + '.file'), "reason": str(r0["reason"], p + '.reason') }));
+}
+
 function buildRenderedNode(v: JsonValue | undefined, p: string): RenderedNode {
   return obj(v, p, null, (r0) => ({ "pattern": str(r0["pattern"], p + '.pattern'), "dynamic": bool(r0["dynamic"], p + '.dynamic'), "supported": bool(r0["supported"], p + '.supported'), "stub": bool(r0["stub"], p + '.stub'), "binding": buildEntityBinding(r0["binding"], p + '.binding'), "traitRefs": list(r0["traitRefs"], p + '.traitRefs', (e1, q1) => buildTraitRef(e1, q1)) }));
 }
@@ -4272,6 +4282,16 @@ export function isRefusalWire(value: JsonValue): value is JsonValue & RefusalWir
 /** The `RefusalWire` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
 export function decodeRefusalWire(value: JsonValue): RefusalWire {
   return buildRefusalWire(value, 'RefusalWire');
+}
+
+/** The check of a kernel `RefusedLazyFile` at the host boundary: every field, and every wire type nested in it. */
+export function isRefusedLazyFile(value: JsonValue): value is JsonValue & RefusedLazyFile {
+  return checkRefusedLazyFile(value);
+}
+
+/** The `RefusedLazyFile` the host received, as serde reads it: integers in range, defaults filled in, unknown fields dropped (or refused where the type denies them); a throw names the first path that is not one. */
+export function decodeRefusedLazyFile(value: JsonValue): RefusedLazyFile {
+  return buildRefusedLazyFile(value, 'RefusedLazyFile');
 }
 
 /** The check of a kernel `ResolveProgressWire` at the host boundary: every field, and every wire type nested in it. */

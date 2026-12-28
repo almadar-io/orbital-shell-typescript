@@ -4,13 +4,13 @@
  * for the by-id window and the re-count; the host answers them from its persistence and the engine returns the page.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { type EventStreamItem, type EntityRow, type PersistenceAdapter, type RowSetRef } from '@almadar/core';
+import { FULL_WRITE_CAPABILITIES, type EventStreamItem, type EntityRow, type PersistenceAdapter, type RowSetRef } from '@almadar/core';
 import { InFlightCalls } from '@almadar/shell-runtime/effects/in-flight-calls';
 import { KernelEngine } from '../src/kernel/engine.js';
 import type { KernelHostPorts } from '../src/kernel/host.js';
 import type { KernelGpuHost, KernelGpuServerHandle, KernelModule, KernelServerHandle, ServerHalves } from '@almadar/shell-runtime/kernel/wire';
 import { stubKernelModule } from '../src/test-support/stub-kernel-module.js';
-import { fixtureRows, untouchedPersistence } from './helpers/persistence.js';
+import { fixtureRows, untouchedPersistence, writableRows } from './helpers/persistence.js';
 
 const reference: RowSetRef = {
   entityType: 'Ticket',
@@ -68,7 +68,10 @@ function scripted(log: string[], service = false): KernelModule {
     livePublish(): string { throw new Error('not used by this test'); }
     liveRelease(): string { throw new Error('not used by this test'); }
     liveDirectAnswered(): string { throw new Error('not used by this test'); }
-    loadLazyFiles(): void { throw new Error('not used by this test'); }
+    loadLazyFiles(files: string[]): string {
+      log.push(`loadLazyFiles ${files.join(' ')}`);
+      return JSON.stringify(files.filter((file) => file === 'lazy/Refused.orb').map((file) => ({ file, reason: 'refused' })));
+    }
     dropHeldPayload(): boolean { throw new Error('not used by this test'); }
     browserRuns(_traitName: string): boolean { throw new Error('not used by this test'); }
     browserCompletionPayload(_traitName: string, _payloadJson: string): string { throw new Error('not used by this test'); }
@@ -140,7 +143,7 @@ function scripted(log: string[], service = false): KernelModule {
     tickPause(): void {}
     tickResume(): void {}
     tickPaused(): boolean { return false; }
-    setCapabilities(): void {}
+    setCapabilities(entityType: string): void { log.push(`setCapabilities ${entityType}`); }
     setViewerLocale(): void {}
     setManagedProgram(): void {}
     lastError(): string { return ''; }
@@ -245,6 +248,27 @@ it('an error taking ready work on the kernel\'s wake does not escape the microta
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(engine.serverHandle()).toBeInstanceOf(Failing);
 }, 5000);
+
+describe('KernelEngine.loadLazyFiles', () => {
+  const lazy = (file: string, entity: string) => ({ file, programText: JSON.stringify({ name: entity, orbitals: [{ name: entity, entity: { name: entity, fields: [] }, traits: [] }] }) });
+  const writing = (): PersistenceAdapter => ({ ...untouchedPersistence(), writeWhere: writableRows().writeWhere, writeCapabilities: () => FULL_WRITE_CAPABILITIES });
+
+  it('a refused lazy part leaves the taken one loaded', () => {
+    const log: string[] = [];
+    const engine = new KernelEngine(scripted(log), '{}', ports(writing()), 'whole');
+    const files = [lazy('lazy/Refused.orb', 'Refused'), lazy('lazy/Taken.orb', 'Taken')];
+    expect(engine.loadLazyFiles(files)).toEqual([{ file: 'lazy/Refused.orb', reason: 'refused' }]);
+    engine.loadLazyFiles(files);
+    expect(log).toEqual(['loadLazyFiles lazy/Refused.orb lazy/Taken.orb', 'setCapabilities Taken', 'loadLazyFiles lazy/Refused.orb']);
+  });
+
+  it('control: every part taken is declared and none answered', () => {
+    const log: string[] = [];
+    const engine = new KernelEngine(scripted(log), '{}', ports(writing()), 'whole');
+    expect(engine.loadLazyFiles([lazy('lazy/Taken.orb', 'Taken'), lazy('lazy/Other.orb', 'Other')])).toEqual([]);
+    expect(log).toEqual(['loadLazyFiles lazy/Taken.orb lazy/Other.orb', 'setCapabilities Taken', 'setCapabilities Other']);
+  });
+});
 
 describe('KernelEngine on a GPU port', () => {
   /** The module's GPU-holding server: the scripted handle with the answerer's install, answer and forks logged. */

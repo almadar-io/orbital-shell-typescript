@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import type { EventRequest } from '@almadar/core';
-import type { ClientIn, ClientOut, FrameIdentity, HopBatch, LazyAnswer, LegAnswer, TrailEntry } from '@almadar/core/kernel-wire';
+import type { ClientIn, ClientOut, FrameIdentity, HopBatch, LazyAnswer, LegAnswer, RefusedLazyFile, TrailEntry } from '@almadar/core/kernel-wire';
 import type { LegReply } from '@almadar/shell-runtime/client/EventTransport';
 import { createLogger } from '@almadar/logger';
 import { perfEnabled, perfDispatchStages } from '../runtime/ui/perf';
@@ -77,6 +77,14 @@ export interface PortHost {
   keepTrails(trails: Record<string, TrailEntry[]>): void;
   /** Read the lazy programs `files` name, as text: one answer per file, in their order. */
   readLazy(files: readonly string[]): Promise<LazyAnswer[]>;
+}
+
+/** `answers` with each file a kernel did not take answered unreadable, for that file alone. */
+export function refusedUnread(files: readonly string[], answers: readonly LazyAnswer[], refused: readonly RefusedLazyFile[]): LazyAnswer[] {
+  return answers.map((answer, at): LazyAnswer => {
+    const left = refused.find(({ file }) => file === files[at]);
+    return left === undefined ? answer : { kind: 'unreadable', message: left.reason };
+  });
 }
 
 /** Read every one of `files` with `read` at once: one that cannot be read answers unreadable and keeps no other out. */
