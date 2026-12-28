@@ -46,7 +46,6 @@ import { useTranslate, useRenderI18n, useFormatLocale } from '../../../core';
 import { slotLog, refId } from "../../../types/slot-types";
 import { cn } from '../../../core';
 import type { EnterAnimation, SkeletonNode } from "@almadar/core";
-import { PendingScopeContext, usePendingScopeValue, useScopeHasPending } from '../../../core';
 import { asEnterAnimation, enterClassName, slotPlaysDefaultEnter, useSlotEnterRestart, ENTER_SLOT_CLASS } from "../../../lib/enter";
 import { getOrCreatePortalRoot } from "../../../lib/portalRoot";
 import { SlotContainedContext } from "../../../lib/slotContained";
@@ -330,7 +329,7 @@ function isAnimatedPortalSlot(slot: UISlot): boolean {
  * the Modal/Drawer can play its exit animation: `open` flips false while
  * `shown` still holds the last value, and `onExited` releases it.
  */
-function useSlotPresence<T>(value: T | null, hold = false): { shown: T | null; open: boolean; onExited: () => void } {
+function useSlotPresence<T>(value: T | null): { shown: T | null; open: boolean; onExited: () => void } {
   const last = useRef<T | null>(null);
   const current = useRef<T | null>(value);
   current.current = value;
@@ -341,9 +340,7 @@ function useSlotPresence<T>(value: T | null, hold = false): { shown: T | null; o
     last.current = null;
     rerender();
   }, []);
-  // `hold`: an action started inside the slot is still in flight — a cleared
-  // dialog stays open (its confirm busy) until that action settles.
-  const open = value !== null || (hold && last.current !== null);
+  const open = value !== null;
   return { shown: value ?? last.current, open, onExited };
 }
 
@@ -538,16 +535,11 @@ function MaybeTraitScope({
  * Handles different slot types with appropriate wrappers.
  */
 function UISlotComponent(props: UISlotComponentProps): React.ReactElement | null {
-  // Actions started inside this slot (a dialog's confirm) register here, so a
-  // cleared dialog holds open until they settle.
-  const pendingScope = usePendingScopeValue();
   // Every subtree knows which slot hosts it (RenderSlotContext default is
   // 'main'; slot-sensitive components like DetailPanel gate on it).
   const inner = (
     <RenderSlotProvider slot={props.slot}>
-      <PendingScopeContext.Provider value={pendingScope}>
-        <UISlotComponentInner {...props} />
-      </PendingScopeContext.Provider>
+      <UISlotComponentInner {...props} />
     </RenderSlotProvider>
   );
   // The system slot holds invisible components: mounted, never seen (as on the runtime path).
@@ -615,11 +607,9 @@ function ResolvedSlotContent({
   // Modal/drawer slots stay mounted through their exit animation (runtime
   // content and compiled children alike) — see useSlotPresence.
   const animatedPortal = isAnimatedPortalSlot(slot);
-  const holdForPending = useScopeHasPending(useContext(PendingScopeContext));
-  const runtimePresence = useSlotPresence(portal && animatedPortal ? (content ?? null) : null, holdForPending);
+  const runtimePresence = useSlotPresence(portal && animatedPortal ? (content ?? null) : null);
   const compiledPresence = useSlotPresence(
     children !== undefined && pattern !== "clear" && animatedPortal ? { children, pattern, sourceTrait } : null,
-    holdForPending,
   );
 
   // Theme-default entry on inline slot content: replays when another trait or

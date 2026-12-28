@@ -9,7 +9,7 @@
  * returns, every dispatch the event started has already begun, so a key with
  * no dispatches is known to be idle immediately.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const counts = new Map<string, number>();
 const keyListeners = new Map<string, Set<() => void>>();
@@ -60,59 +60,11 @@ export function subscribePending(key: string, cb: () => void): () => void {
 }
 
 /**
- * A region (a modal) that holds still while an action started inside it is in
- * flight: its confirm button stays busy and the dialog does not leave before
- * the action settles.
- */
-export interface PendingScopeValue {
-  track: (key: string) => void;
-  hasPending: () => boolean;
-  subscribe: (cb: () => void) => () => void;
-}
-
-export const PendingScopeContext = createContext<PendingScopeValue | null>(null);
-
-/** Builds the value a `PendingScopeContext.Provider` carries. */
-export function usePendingScopeValue(): PendingScopeValue {
-  const keys = useRef(new Set<string>());
-  const listeners = useRef(new Set<() => void>());
-  const emitChange = useCallback(() => listeners.current.forEach((cb) => cb()), []);
-  return useState<PendingScopeValue>(() => ({
-    track: (key: string) => {
-      if (!isPending(key)) return;
-      keys.current.add(key);
-      emitChange();
-      const unsub = subscribePending(key, () => {
-        if (isPending(key)) return;
-        keys.current.delete(key);
-        unsub();
-        emitChange();
-      });
-    },
-    hasPending: () => keys.current.size > 0,
-    subscribe: (cb: () => void) => {
-      listeners.current.add(cb);
-      return () => listeners.current.delete(cb);
-    },
-  }))[0];
-}
-
-/** Whether the nearest pending scope (or the given one) has an action in flight. */
-export function useScopeHasPending(scope: PendingScopeValue | null): boolean {
-  return useSyncExternalStore(
-    useCallback((cb: () => void) => (scope ? scope.subscribe(cb) : () => {}), [scope]),
-    () => (scope ? scope.hasPending() : false),
-    () => false,
-  );
-}
-
-/**
  * One control's busy state. `activate(emit)` hands `emit` a fresh key to stamp
  * on the event it sends; `pending` is true until every dispatch that event
  * started has settled.
  */
 export function usePendingAction(): { pending: boolean; activate: (emit: (pendingKey: string) => void) => void } {
-  const scope = useContext(PendingScopeContext);
   const [key, setKey] = useState<string | null>(null);
   const pending = useSyncExternalStore(
     useCallback((cb: () => void) => (key ? subscribePending(key, cb) : () => {}), [key]),
@@ -126,9 +78,8 @@ export function usePendingAction(): { pending: boolean; activate: (emit: (pendin
     const k = newPendingKey();
     emit(k);
     if (!isPending(k)) return;
-    scope?.track(k);
     setKey(k);
-  }, [scope]);
+  }, []);
   return { pending, activate };
 }
 

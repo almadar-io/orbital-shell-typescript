@@ -101,14 +101,13 @@ describe('busy action controls', () => {
     expect(rows[0].getAttribute('data-row-pending')).toBeNull();
   });
 
-  it('a cleared dialog holds open while its confirm is in flight, then leaves', () => {
+  it('a dialog the program cleared leaves at once while its confirm is still in flight', () => {
     const h = wrap(<UISlotComponent slot="modal" portal />, ['CONFIRM']);
     act(() => { h.manager().render({ target: 'modal', pattern: 'button', props: { label: 'Confirm', action: 'CONFIRM' } }); });
     fireEvent.click(screen.getByTestId('action-CONFIRM'));
     act(() => h.manager().clear('modal'));
-    expect(screen.getByRole('dialog').className).not.toContain('animate-modal-out');
-    settleAll();
     expect(screen.getByRole('dialog').className).toContain('animate-modal-out');
+    settleAll();
   });
 
   it('control: a dialog cleared with nothing in flight leaves at once', () => {
