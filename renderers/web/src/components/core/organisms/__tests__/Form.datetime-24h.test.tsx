@@ -56,7 +56,7 @@ describe('Form date-time field under a 24-hour format locale', () => {
   it('a stored instant whose time the viewer removed is submitted empty', () => {
     const form = mount('sl-SI', { startDate: new Date(2026, 11, 2, 17, 0).toISOString() });
     act(() => { fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '' } }); });
-    expect(form.submit().startDate).toBe('');
+    expect(form.submit().startDate).toBeNull();
   });
 
   it('edge: a time that is not on the 24-hour clock sets nothing', () => {

@@ -80,6 +80,57 @@ describe.skipIf(!KERNEL_AVAILABLE)("the object stores are the kernel's own list"
   });
 });
 
+describe.skipIf(!KERNEL_AVAILABLE)('a language switch keeps the open store', () => {
+  const late: OrbitalEntity = { ...pick('LatePick'), collection: 'late', instances: [{ id: 'en-1', face: 'serif' }], localeInstances: { ar: [{ id: 'ar-1', face: 'naskh' }] } };
+  const site: OrbitalSchema = {
+    name: 'site',
+    ...TEST_STAMP,
+    orbitals: blog,
+    lazyPages: [{ path: '/late', name: 'LatePage', orbital: 'Late', orbRef: 'lazy/Late.orb', traits: [], browserStores: { LatePick: 'late' } }],
+  };
+
+  async function opened() {
+    globalThis.indexedDB = factory;
+    const kernel = await loadTestKernel();
+    const engine = kernelEngine(async () => kernel, {});
+    const seen: string[] = [];
+    const hook = renderHook(({ app, locale }: { app: string; locale: string }) => {
+      const state = useBrowserStore(app, site, locale);
+      seen.push(state.status);
+      return state;
+    }, {
+      initialProps: { app: 'site', locale: 'en' },
+      wrapper: ({ children }: { children: ReactNode }) => createElement(KernelEngineContext.Provider, { value: engine }, children),
+    });
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    return { ...hook, seen };
+  }
+
+  it('a_language_switch_reopens_nothing_and_later_rows_are_written_in_the_new_language', async () => {
+    const { result, rerender, unmount, seen } = await opened();
+    const before = result.current;
+    const from = seen.length;
+    rerender({ app: 'site', locale: 'ar' });
+    expect(seen.slice(from)).not.toContain('opening');
+    expect(result.current).toBe(before);
+    if (result.current.status !== 'ready') throw new Error(result.current.status);
+    await result.current.seed({ name: 'site', ...TEST_STAMP, orbitals: [orbital('Late', late)] });
+    expect((await result.current.store.list('LatePick')).map((row) => row.id)).toEqual(['ar-1']);
+    unmount();
+  });
+
+  it('control: another app opens its own store', async () => {
+    const { result, rerender, unmount, seen } = await opened();
+    const before = result.current;
+    const from = seen.length;
+    rerender({ app: 'other', locale: 'en' });
+    expect(seen.slice(from)).toContain('opening');
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current).not.toBe(before);
+    unmount();
+  });
+});
+
 /** The real kernel, answering `browserStores` with a store the program's declarations do not show. */
 async function kernelNamingAStore() {
   const real = await loadTestKernel();

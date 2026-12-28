@@ -78,6 +78,13 @@ describe('Form cleared fields', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it.each(['date', 'datetime'])('a cleared %s is submitted as null, which an optional instant admits', (type) => {
+    const { spy, form } = mount([{ name: 'due', label: 'Due', type }], { id: '1', due: '2026-12-02T10:00:00.000Z' });
+    act(() => { fireEvent.change(form.querySelector('input[name=due]') as HTMLInputElement, { target: { value: '' } }); });
+    press(form);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ data: { id: '1', due: null } }));
+  });
+
   it('a cleared linked record is submitted empty', () => {
     const { spy, form } = mount([owner], { id: '1', ownerId: 'u1' });
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Clear' })); });
@@ -97,6 +104,47 @@ describe('Form cleared fields', () => {
     const { spy, form } = mount([members(true)], { id: '1', memberIds: ['u1'] });
     press(form);
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ data: { id: '1', memberIds: ['u1'] } }));
+  });
+
+  it('a cleared number whose type cannot be empty stops the submit and keeps the other edits', () => {
+    const { spy, form } = mount(
+      [{ name: 'qty', label: 'Qty', type: 'number', nullable: false }, { name: 'title', label: 'Title', type: 'string' }],
+      { id: '1', qty: 5, title: 'Old' },
+    );
+    const title = form.querySelector('input[name=title]') as HTMLInputElement;
+    act(() => { fireEvent.change(title, { target: { value: 'New' } }); });
+    empty(form);
+    expect(qtyInput(form).validity.valueMissing).toBe(true);
+    press(form);
+    expect(spy).not.toHaveBeenCalled();
+    expect(title.value).toBe('New');
+  });
+
+  it('a cleared linked record whose type cannot be empty stops the submit', () => {
+    const { spy, form } = mount([{ ...owner, nullable: false }], { id: '1', ownerId: 'u1' });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Clear' })); });
+    press(form);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('control: a cleared optional number is submitted as null', () => {
+    const { spy, form } = mount([{ name: 'qty', label: 'Qty', type: 'number', nullable: true }], { id: '1', qty: 5 });
+    empty(form);
+    press(form);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ data: { id: '1', qty: null } }));
+  });
+
+  it('control: cleared text is submitted as empty text', () => {
+    const { spy, form } = mount([{ name: 'title', label: 'Title', type: 'string', nullable: false }], { id: '1', title: 'Old' });
+    act(() => { fireEvent.change(form.querySelector('input[name=title]') as HTMLInputElement, { target: { value: '' } }); });
+    press(form);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ data: { id: '1', title: '' } }));
+  });
+
+  it('control: an untouched default on a new record is submitted', () => {
+    const { spy, form } = mount([{ name: 'qty', label: 'Qty', type: 'number', defaultValue: 3, nullable: false }], {});
+    press(form);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ data: { qty: 3 } }));
   });
 
   it('control: a list that is not required is submitted empty', () => {

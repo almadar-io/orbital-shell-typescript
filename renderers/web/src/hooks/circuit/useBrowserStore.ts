@@ -3,7 +3,7 @@
  * entities, one database per app. `none` when the kernel names no store; the database holds the rows, the kernel reads, queries and decides every write; a failure to open is a state
  * the host shows, never a silent fallback to another store.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { OrbitalSchema } from '@almadar/core';
 import { KernelEngine } from '@almadar/shell-runtime/kernel/engine';
 import { browserStoreName, openBrowserStore } from '../../runtime';
@@ -37,6 +37,9 @@ function startState(engine: KernelEngineValue | null, schema: OrbitalSchema): Br
 export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?: string): BrowserStoreState {
   const engine = useKernelEngine();
   const [state, setState] = useState<BrowserStoreState>(() => startState(engine, schema));
+  // Read when rows are written: a language switch reopens nothing, so the page keeps its state.
+  const language = useRef(locale);
+  language.current = locale;
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +60,7 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
           return;
         }
         opened = database;
-        const seed = (program: OrbitalSchema): Promise<void> => prepareBrowserStore(kernel, database, storedEntities(program.orbitals, database.stores), database.stores, locale);
+        const seed = (program: OrbitalSchema): Promise<void> => prepareBrowserStore(kernel, database, storedEntities(program.orbitals, database.stores), database.stores, language.current);
         await seed(schema);
         if (!cancelled) setState({ status: 'ready', store: database, entityTypes: new Set(Object.keys(database.stores)), seed });
       } catch (err: unknown) {
@@ -69,7 +72,7 @@ export function useBrowserStore(appName: string, schema: OrbitalSchema, locale?:
       cancelled = true;
       opened?.close();
     };
-  }, [appName, locale, schema, engine]);
+  }, [appName, schema, engine]);
 
   return state;
 }

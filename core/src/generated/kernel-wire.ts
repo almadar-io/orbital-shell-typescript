@@ -488,7 +488,11 @@ export type FormFieldRuleWire = { name: string,
 /**
  * A declared `null` is a default; only an absent key is none.
  */
-defaultValue?: JsonValue, };
+defaultValue?: JsonValue, 
+/**
+ * The declared type admits empty (`T?`); absent for a field with no declaration.
+ */
+nullable?: boolean, };
 
 export type FormOptionWire = { value: string, label: string, scope?: string, };
 
@@ -501,6 +505,10 @@ cleared: Array<string>, calculations: Array<FormCalculationOutcomeWire>, violati
  * Keys of `conditions` that are not met, sorted.
  */
 unmet: Array<string>, 
+/**
+ * Declared fields the viewer emptied whose type cannot be empty: a submit of them is refused as a required field's.
+ */
+emptied: Array<string>, 
 /**
  * What a submit of these values carries.
  */
@@ -1959,7 +1967,7 @@ function checkFormOptionWire(v: JsonValue | undefined): boolean {
 }
 
 function checkFormOutcomesWire(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && (Array.isArray(v["hiddenFields"]) && v["hiddenFields"].every((e) => typeof e === 'string')) && (Array.isArray(v["hiddenSections"]) && v["hiddenSections"].every((e) => typeof e === 'string')) && (isRecord(v["options"]) && Object.values(v["options"]).every((e) => (Array.isArray(e) && e.every((e) => checkFormOptionWire(e))))) && (Array.isArray(v["cleared"]) && v["cleared"].every((e) => typeof e === 'string')) && (Array.isArray(v["calculations"]) && v["calculations"].every((e) => checkFormCalculationOutcomeWire(e))) && (Array.isArray(v["violations"]) && v["violations"].every((e) => checkFormViolationOutcomeWire(e))) && (Array.isArray(v["unmet"]) && v["unmet"].every((e) => typeof e === 'string')) && accepts((x, q) => rec(x, q), v["data"]));
+  return (isRecord(v) && (Array.isArray(v["hiddenFields"]) && v["hiddenFields"].every((e) => typeof e === 'string')) && (Array.isArray(v["hiddenSections"]) && v["hiddenSections"].every((e) => typeof e === 'string')) && (isRecord(v["options"]) && Object.values(v["options"]).every((e) => (Array.isArray(e) && e.every((e) => checkFormOptionWire(e))))) && (Array.isArray(v["cleared"]) && v["cleared"].every((e) => typeof e === 'string')) && (Array.isArray(v["calculations"]) && v["calculations"].every((e) => checkFormCalculationOutcomeWire(e))) && (Array.isArray(v["violations"]) && v["violations"].every((e) => checkFormViolationOutcomeWire(e))) && (Array.isArray(v["unmet"]) && v["unmet"].every((e) => typeof e === 'string')) && (Array.isArray(v["emptied"]) && v["emptied"].every((e) => typeof e === 'string')) && accepts((x, q) => rec(x, q), v["data"]));
 }
 
 function checkFormViolationOutcomeWire(v: JsonValue | undefined): boolean {
@@ -3043,7 +3051,7 @@ function buildFormOptionWire(v: JsonValue | undefined, p: string): FormOptionWir
 }
 
 function buildFormOutcomesWire(v: JsonValue | undefined, p: string): FormOutcomesWire {
-  return obj(v, p, null, (r0) => ({ "hiddenFields": list(r0["hiddenFields"], p + '.hiddenFields', (e1, q1) => str(e1, q1)), "hiddenSections": list(r0["hiddenSections"], p + '.hiddenSections', (e1, q1) => str(e1, q1)), "options": dict(r0["options"], p + '.options', (e1, q1) => list(e1, q1, (e2, q2) => buildFormOptionWire(e2, q2))), "cleared": list(r0["cleared"], p + '.cleared', (e1, q1) => str(e1, q1)), "calculations": list(r0["calculations"], p + '.calculations', (e1, q1) => buildFormCalculationOutcomeWire(e1, q1)), "violations": list(r0["violations"], p + '.violations', (e1, q1) => buildFormViolationOutcomeWire(e1, q1)), "unmet": list(r0["unmet"], p + '.unmet', (e1, q1) => str(e1, q1)), "data": rec(r0["data"], p + '.data') }));
+  return obj(v, p, null, (r0) => ({ "hiddenFields": list(r0["hiddenFields"], p + '.hiddenFields', (e1, q1) => str(e1, q1)), "hiddenSections": list(r0["hiddenSections"], p + '.hiddenSections', (e1, q1) => str(e1, q1)), "options": dict(r0["options"], p + '.options', (e1, q1) => list(e1, q1, (e2, q2) => buildFormOptionWire(e2, q2))), "cleared": list(r0["cleared"], p + '.cleared', (e1, q1) => str(e1, q1)), "calculations": list(r0["calculations"], p + '.calculations', (e1, q1) => buildFormCalculationOutcomeWire(e1, q1)), "violations": list(r0["violations"], p + '.violations', (e1, q1) => buildFormViolationOutcomeWire(e1, q1)), "unmet": list(r0["unmet"], p + '.unmet', (e1, q1) => str(e1, q1)), "emptied": list(r0["emptied"], p + '.emptied', (e1, q1) => str(e1, q1)), "data": rec(r0["data"], p + '.data') }));
 }
 
 function buildFormViolationOutcomeWire(v: JsonValue | undefined, p: string): FormViolationOutcomeWire {

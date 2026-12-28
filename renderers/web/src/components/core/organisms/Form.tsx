@@ -117,6 +117,7 @@ const NO_OUTCOMES: FormOutcomesWire = {
   calculations: [],
   violations: [],
   unmet: [],
+  emptied: [],
   data: {},
 };
 
@@ -232,6 +233,8 @@ export interface SchemaField {
   placeholder?: string;
   /** Whether field is required */
   required?: boolean;
+  /** Whether the declared type admits empty; absent when the field has no declaration */
+  nullable?: boolean;
   /** Default value */
   defaultValue?: FieldValue;
   /** Options for select/enum fields - accepts readonly for generated const arrays */
@@ -1207,6 +1210,20 @@ export const Form: React.FC<FormProps> = ({
     [resolvedSections],
   );
 
+  // The kernel names the emptied fields whose type cannot be empty; they are judged as required ones.
+  const emptied = React.useMemo((): readonly string[] => {
+    const declared: NonNullable<FormRulesWire['fields']> = [];
+    for (const field of [...normalizedFields, ...resolvedSections.flatMap((section) => section.fields)]) {
+      const name = field.name || field.field;
+      if (name && field.nullable !== undefined) declared.push({ name, nullable: field.nullable });
+    }
+    if (declared.length === 0) return NO_OUTCOMES.emptied;
+    return kernelEvaluator().formOutcomes(
+      { fields: declared },
+      { formValues: toWireRecord(formData), initialValues: toWireRecord(normalizedInitialData) },
+    ).emptied;
+  }, [normalizedFields, resolvedSections, formData, normalizedInitialData]);
+
   // Generate form fields from schema
   const schemaFields = React.useMemo(() => {
     if (normalizedFields.length === 0) return null;
@@ -1300,7 +1317,7 @@ export const Form: React.FC<FormProps> = ({
         : undefined),
       name: fieldName,
       'data-field-name': fieldName,
-      required: field.required,
+      required: field.required || emptied.includes(fieldName),
       disabled: isLoading || field.readonly === true,
       placeholder: field.placeholder,
       pattern: field.pattern,
@@ -1528,15 +1545,15 @@ export const Form: React.FC<FormProps> = ({
             {...commonProps}
             type="date"
             value={toDateInputValue(currentValue)}
-            onChange={(e) => handleChange(fieldName, e.target.value)}
+            onChange={(e) => handleChange(fieldName, e.target.value || undefined)}
           />
         );
 
       case "datetime-local":
         if (clock24) {
           return (
-            <DateTime24Field id={commonProps.id} name={fieldName} label={label} value={currentValue} required={field.required}
-              disabled={commonProps.disabled} onChange={(iso) => handleChange(fieldName, iso)} />
+            <DateTime24Field id={commonProps.id} name={fieldName} label={label} value={currentValue} required={commonProps.required}
+              disabled={commonProps.disabled} onChange={(iso) => handleChange(fieldName, iso || undefined)} />
           );
         }
         return (
@@ -1544,7 +1561,7 @@ export const Form: React.FC<FormProps> = ({
             {...commonProps}
             type="datetime-local"
             value={toDateTimeInputValue(currentValue)}
-            onChange={(e) => handleChange(fieldName, fromDateTimeInputValue(e.target.value))}
+            onChange={(e) => handleChange(fieldName, fromDateTimeInputValue(e.target.value) || undefined)}
           />
         );
 

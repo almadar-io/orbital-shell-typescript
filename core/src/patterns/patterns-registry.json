@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-27T22:27:49.058Z",
+  "exportedAt": "2026-12-28T00:07:37.123Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -2387,6 +2387,11 @@
                   "boolean"
                 ]
               },
+              "nullable": {
+                "types": [
+                  "boolean"
+                ]
+              },
               "defaultValue": {
                 "types": [
                   "object"
@@ -2997,6 +3002,11 @@
                       ]
                     },
                     "required": {
+                      "types": [
+                        "boolean"
+                      ]
+                    },
+                    "nullable": {
                       "types": [
                         "boolean"
                       ]
@@ -3669,6 +3679,11 @@
                   "boolean"
                 ]
               },
+              "nullable": {
+                "types": [
+                  "boolean"
+                ]
+              },
               "defaultValue": {
                 "types": [
                   "object"
@@ -4279,6 +4294,11 @@
                       ]
                     },
                     "required": {
+                      "types": [
+                        "boolean"
+                      ]
+                    },
+                    "nullable": {
                       "types": [
                         "boolean"
                       ]
