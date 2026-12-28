@@ -20,7 +20,7 @@
 import { useRowSetResolverHandle } from '../../providers/RowSetResolverContext';
 import { notifyRowsChanged } from '../../lib/rows-changed';
 import { answerHostAsk, closeHostStreams, hostStreams, type HostAskDispatch, type HostAsker, type HostAskReport, type HostTraceSource } from '../../lib/host-actions';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import type { ClientEffectByTrait, EventPayload, PatternNode } from '@almadar/core';
 import { paintsInTraitFrame } from '../../lib/slot-definitions';
 import { createLogger } from '@almadar/logger';
@@ -30,6 +30,9 @@ import type { SlotPatternEntry, SlotSource } from '../../types/slot-types';
 import type { useUISlots, SlotProps } from '../../providers/UISlotContext';
 
 const flushLog = createLogger('almadar:ui:circuit:slot-flush');
+
+/** Set by a preview embedded in a host app (EXEC-DIST-13d). */
+export const EmbeddedPreviewContext = createContext(false);
 
 export interface FlushSlotSource {
   event?: string;
@@ -67,6 +70,8 @@ export function useSlotFlush(
   useEffect(() => () => { if (ownAsker.current !== undefined) closeHostStreams(ownAsker.current.streams); }, []);
   const askerRef = useRef(asker);
   askerRef.current = asker;
+  const embeddedPreviewRef = useRef(false);
+  embeddedPreviewRef.current = useContext(EmbeddedPreviewContext);
   const reportRef = useRef(report);
   reportRef.current = report;
   const returnHostAskRef = useRef(returnHostAsk);
@@ -169,7 +174,7 @@ export function useSlotFlush(
       } else if (kind === 'host-ask') {
         const [, op, args, completion] = effect;
         const asking = askerRef.current?.() ?? (ownAsker.current ??= { kv: undefined, streams: hostStreams() });
-        void answerHostAsk(op, args, completion, returnHostAskRef.current, asking, traceSourceRef.current, reportRef.current).catch((error: Error) => flushLog.error('host-ask return failed', { op, error: error.message }));
+        void answerHostAsk(op, args, completion, returnHostAskRef.current, { ...asking, embedded: embeddedPreviewRef.current }, traceSourceRef.current, reportRef.current).catch((error: Error) => flushLog.error('host-ask return failed', { op, error: error.message }));
       }
     }
     perfEnd('react.applyEffects', applyStart, { effects: clientEffectsByTrait?.length ?? 0 });

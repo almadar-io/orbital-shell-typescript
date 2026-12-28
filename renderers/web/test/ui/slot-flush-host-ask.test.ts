@@ -4,7 +4,8 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useSlotFlush } from '../../src/hooks/circuit/useSlotFlush';
+import { createElement, type ReactNode } from 'react';
+import { EmbeddedPreviewContext, useSlotFlush } from '../../src/hooks/circuit/useSlotFlush';
 import { registerHostSignIn, registerHostSignOut } from '../../src/lib/host-actions';
 import { shellAudio } from '../../src/lib/audio-out';
 import type { UISlotManager } from '../../src/hooks/useUISlots';
@@ -48,6 +49,24 @@ describe('useSlotFlush.applyClientEffects — host-ask', () => {
     play.mockRestore();
     expect(heard).toEqual(['sign-out', 'audio/play-sound click']);
     expect(slots.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('an embedded preview does not reach its opener sign-out or sign-in', async () => {
+    const heard: string[] = [];
+    const dispatched: string[] = [];
+    const offSignOut = registerHostSignOut(() => { heard.push('sign-out'); });
+    const offSignIn = registerHostSignIn(async () => { heard.push('sign-in'); return { uid: 'u1', email: 'a@b.c' }; });
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(EmbeddedPreviewContext.Provider, { value: true }, children);
+    const { result } = renderHook(() => useSlotFlush(stubSlots(), undefined, async (_trait, event) => { dispatched.push(event); }), { wrapper });
+    result.current.applyClientEffects([
+      { traitName: 'Chrome', effect: ['host-ask', 'auth/sign-out', []] },
+      { traitName: 'SignIn', effect: ['host-ask', 'auth/sign-in', [{ method: 'google' }], { trait: 'SignIn', key: 'k1', success: 'SIGNED_IN', failure: 'SIGN_IN_FAILED' }] },
+    ]);
+    await tick();
+    offSignOut();
+    offSignIn();
+    expect(heard).toEqual([]);
+    expect(dispatched).toEqual(['SIGN_IN_FAILED']);
   });
 
   it('control: a host with no sign-out refuses the ask by name and the other effects still apply', async () => {

@@ -117,9 +117,19 @@ export const webHostActions: KernelHostActions = {
     return pushHost;
   },
   get consent() {
-    return consentHost ?? (typeof window === 'undefined' ? undefined : consentByPopup(browserConsentEnv(window)));
+    return consentHost ?? popupConsent();
   },
 };
+
+function popupConsent(): KernelHostActions['consent'] {
+  return typeof window === 'undefined' ? undefined : consentByPopup(browserConsentEnv(window));
+}
+
+/** An embedded preview holds none of what its opener installed (EXEC-DIST-13d). */
+function askerActions(asker: HostAsker): KernelHostActions {
+  if (asker.embedded !== true) return { ...webHostActions, kv: asker.kv };
+  return { ...webHostActions, kv: asker.kv, signOut: undefined, signIn: undefined, pushSubscribe: undefined, consent: popupConsent() };
+}
 
 /** Dispatches one event to a trait: the return of a host ask. */
 export type HostAskDispatch = (trait: string, event: string, payload: EventPayload, entityId?: string) => Promise<void>;
@@ -151,6 +161,8 @@ export function hostStreams(): HostStreams {
 export interface HostAsker {
   kv: KernelHostActions['kv'];
   streams: HostStreams;
+  /** The asking kernel paints inside a host app (`OrbPreviewProps.isolated`). */
+  embedded?: boolean;
 }
 
 function streamTrace(args: readonly JsonValue[], completion: HostAskCompletion, dispatch: HostAskDispatch | undefined, source: HostTraceSource | undefined, streams: HostStreams): void {
@@ -305,7 +317,7 @@ export async function answerHostAsk(op: string, args: readonly JsonValue[], comp
   if (op === 'os/audio-in' && completion !== undefined) return streamAudioIn(args, completion, dispatch, streams);
   if (op === 'os/video-decode' && completion !== undefined) return streamVideoDecode(args, completion, dispatch, streams);
   if (op === 'os/video-feed') return feedVideo(args, completion, dispatch, streams);
-  const outcome = await performHostAnswer({ ...webHostActions, kv: asker.kv }, op, args);
+  const outcome = await performHostAnswer(askerActions(asker), op, args);
   if ('error' in outcome) log.error('host-ask refused', { op, error: outcome.error, kind: outcome.kind });
   report?.(op, 'ok' in outcome);
   if (completion === undefined) return;

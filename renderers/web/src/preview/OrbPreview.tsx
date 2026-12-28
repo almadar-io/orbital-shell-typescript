@@ -37,6 +37,7 @@ import type { KernelClient, Opened, PageOut } from '../lib/kernel-client';
 import { usePortNavigation } from '../hooks/usePortNavigation';
 import { localeDirection } from '@almadar/core';
 import { useTraitStateMachine } from '../hooks/useTraitStateMachine';
+import { EmbeddedPreviewContext } from '../hooks/circuit/useSlotFlush';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
 import { UserProvider } from '../providers/UserContext';
 import { EntityBindingContext } from '../providers/EntityBindingContext';
@@ -897,6 +898,7 @@ function OrbPreviewRouted({
       {inHostRouter ? <HostHrefBaseProbe onBase={setHostHrefBase} /> : null}
       <CurrentPagePathProvider value={currentPagePath}>
         <NavStackProvider trail={trail} navigate={handleLink} back={handleNavigateBack} navLabel={postNavLabel} navItems={postNavItems}>
+          <EmbeddedPreviewContext.Provider value={isolated}>
           <OrbitalProvider initialData={effectiveMockData} skipTheme isolated={isolated}>
             {onSignOut !== undefined && <SignOutHost onSignOut={onSignOut} />}
             {onSignInAsk !== undefined && <SignInHost onSignInAsk={onSignInAsk} />}
@@ -907,6 +909,7 @@ function OrbPreviewRouted({
               </FormatLocale>
             </UISlotProvider>
           </OrbitalProvider>
+          </EmbeddedPreviewContext.Provider>
         </NavStackProvider>
       </CurrentPagePathProvider>
     </Box>
