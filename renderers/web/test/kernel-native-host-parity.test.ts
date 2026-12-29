@@ -52,7 +52,8 @@ it('the actual wasm supplies ordered stream items and queues unrelated dispatche
     expect(calls).toEqual(['ask']);
     release();
     const [a, b] = await Promise.all([first, second]);
-    expect(a.states.Worker).toBe('busy');
+    // An answer states what holds when it is sealed, so the ask's own may already say "done"; FINISH leaves only "busy", the state it commits.
+    expect(a.success).toBe(true);
     expect(b.states.Worker).toBe('done');
     expect(calls).toEqual(['ask', 'finish']);
   } finally { release(); engine.dispose(); }

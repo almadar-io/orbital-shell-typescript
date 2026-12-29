@@ -158,9 +158,12 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
         entity: { name: 'Job', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
         traits: [
           { name: 'Asker', linkedEntity: 'Job', stateMachine: {
-            states: [{ name: 'idle', isInitial: true }, { name: 'asked' }],
-            events: [{ key: 'ASK', name: 'ASK' }],
-            transitions: [{ from: 'idle', to: 'asked', event: 'ASK', effects: [['call-service', 'svc', 'work', {}]] }],
+            states: [{ name: 'idle', isInitial: true }, { name: 'asked' }, { name: 'nudged' }],
+            events: [{ key: 'ASK', name: 'ASK' }, { key: 'NUDGE', name: 'NUDGE' }],
+            transitions: [
+              { from: 'idle', to: 'asked', event: 'ASK', effects: [['call-service', 'svc', 'work', {}]] },
+              { from: 'asked', to: 'nudged', event: 'NUDGE' },
+            ],
           } },
           { name: 'Counter', linkedEntity: 'Job', stateMachine: {
             states: [{ name: 'zero', isInitial: true }, { name: 'one' }],
@@ -171,21 +174,40 @@ describe.skipIf(KERNEL_DIR === undefined || MEMORY_KERNEL_PATH === undefined)('k
       }],
     });
 
-    it('a request arriving while an unkeyed service call holds the lane runs after that dispatch commits', async () => {
-      let answer: (value: EventPayload) => void = () => undefined;
+    const parked = async (): Promise<{ runtime: OrbitalServerRuntime; order: string[]; send: (event: string, targetTrait: string) => ReturnType<OrbitalServerRuntime['processOrbitalEvent']>; answer: () => void }> => {
+      let release: (value: EventPayload) => void = () => undefined;
       const order: string[] = [];
-      const runtime = await open(laned(), { effectHandlers: { callService: () => new Promise<EventPayload>((resolve) => { answer = resolve; }) } });
+      const runtime = await open(laned(), { effectHandlers: { callService: () => new Promise<EventPayload>((resolve) => { release = resolve; }) } });
       await mount(runtime, 'Main', 'tab-1');
-      const asking = runtime.processOrbitalEvent('Main', { event: 'ASK', targetTrait: 'Asker', clientId: 'tab-1' }).then((r) => { order.push('ASK'); return r; });
+      const send = (event: string, targetTrait: string): ReturnType<OrbitalServerRuntime['processOrbitalEvent']> =>
+        runtime.processOrbitalEvent('Main', { event, targetTrait, clientId: 'tab-1' }).then((r) => { order.push(event); return r; });
+      return { runtime, order, send, answer: () => release({ ok: true }) };
+    };
+
+    it('a request for a trait whose unkeyed service call is open runs after that dispatch commits', async () => {
+      const { order, send, answer } = await parked();
+      const asking = send('ASK', 'Asker');
       await new Promise((r) => setTimeout(r, 5));
-      const touching = runtime.processOrbitalEvent('Main', { event: 'TOUCH', targetTrait: 'Counter', clientId: 'tab-1' }).then((r) => { order.push('TOUCH'); return r; });
-      await new Promise((r) => setTimeout(r, 5));
+      const nudging = send('NUDGE', 'Asker');
+      await new Promise((r) => setTimeout(r, 50));
       expect(order).toEqual([]);
-      answer({ ok: true });
-      const [asked, touched] = await Promise.all([asking, touching]);
-      expect(asked.states).toMatchObject({ Asker: 'asked' });
-      expect(touched.states).toMatchObject({ Counter: 'one' });
-      expect(order).toEqual(['ASK', 'TOUCH']);
+      answer();
+      const [asked, nudged] = await Promise.all([asking, nudging]);
+      expect(asked.success).toBe(true);
+      // NUDGE has a transition only out of "asked", the state the answered dispatch commits.
+      expect(nudged.states).toMatchObject({ Asker: 'nudged' });
+      expect(order).toEqual(['ASK', 'NUDGE']);
+    });
+
+    // Twin of orbital-core `a_trait_waiting_on_its_store_lets_the_same_viewers_other_trait_run` (EXEC-CONC-15).
+    it('a request for another trait of the same session does not wait for it', async () => {
+      const { order, send, answer } = await parked();
+      const asking = send('ASK', 'Asker');
+      await new Promise((r) => setTimeout(r, 5));
+      expect((await send('TOUCH', 'Counter')).states).toMatchObject({ Counter: 'one' });
+      expect(order).toEqual(['TOUCH']);
+      answer();
+      expect((await asking).states).toMatchObject({ Asker: 'asked' });
     });
 
     it('control: with the lane free a request runs at once', async () => {
