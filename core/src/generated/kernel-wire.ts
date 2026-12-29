@@ -62,7 +62,7 @@ export type AskerWire = { clientId?: string, locale?: string, };
 
 export type AssertionSpec = { signingKey: string, subject?: string | null, audience: string, ttlSeconds: number, };
 
-export type AwaitingTrait = { trait: string, event: string, from: string, renders: Array<{ trait: string, slot: string, drawing: JsonObject }> }
+export type AwaitingTrait = { trait: string, event: string, from: string, renders: Array<{ trait: string, slot: string, drawing: JsonObject | string }> }
 
 export type BusEventSource = { orbital?: string, orbitalId?: OrbitalId, trait?: string, traitId?: TraitId, eventId?: EventId, transition?: string, tick?: string, fromBridge?: boolean, dispatched?: boolean, originClientId?: string, 
 /**
@@ -1751,7 +1751,7 @@ function checkAssertionSpec(v: JsonValue | undefined): boolean {
 }
 
 function checkAwaitingTrait(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["from"] === 'string' && (Array.isArray(v["renders"]) && v["renders"].every((e) => (isRecord(e) && typeof e["trait"] === 'string' && typeof e["slot"] === 'string' && accepts((x, q) => rec(x, q), e["drawing"])))));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["from"] === 'string' && (Array.isArray(v["renders"]) && v["renders"].every((e) => (isRecord(e) && typeof e["trait"] === 'string' && typeof e["slot"] === 'string' && (accepts((x, q) => rec(x, q), e["drawing"]) || typeof e["drawing"] === 'string')))));
 }
 
 function checkBusEventSource(v: JsonValue | undefined): boolean {
@@ -2843,7 +2843,7 @@ function buildAssertionSpec(v: JsonValue | undefined, p: string): AssertionSpec 
 }
 
 function buildAwaitingTrait(v: JsonValue | undefined, p: string): AwaitingTrait {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "from": str(r0["from"], p + '.from'), "renders": list(r0["renders"], p + '.renders', (e1, q1) => obj(e1, q1, null, (r2) => ({ "trait": str(r2["trait"], q1 + '.trait'), "slot": str(r2["slot"], q1 + '.slot'), "drawing": rec(r2["drawing"], q1 + '.drawing') }))) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "from": str(r0["from"], p + '.from'), "renders": list(r0["renders"], p + '.renders', (e1, q1) => obj(e1, q1, null, (r2) => ({ "trait": str(r2["trait"], q1 + '.trait'), "slot": str(r2["slot"], q1 + '.slot'), "drawing": (accepts((x, q) => rec(x, q), r2["drawing"]) ? rec(r2["drawing"], q1 + '.drawing') : typeof r2["drawing"] === 'string' ? str(r2["drawing"], q1 + '.drawing') : fail(miss(q1 + '.drawing', "JsonObject | a string"))) }))) }));
 }
 
 function buildBusEventSource(v: JsonValue | undefined, p: string): BusEventSource {

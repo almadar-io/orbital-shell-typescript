@@ -76,6 +76,49 @@ orbital Clients {
 }
 `);
 
+const framed = (): OrbitalSchema => clientProgram(`app page-of-one-part [
+  version: "1.0.0"
+]
+
+orbital Main {
+  entity HomeView [runtime] {
+    id : string!
+  }
+  trait Home -> HomeView [client] {
+    initial: idle
+    state idle {
+      INIT -> idle
+        (render-ui main { type: page-header, title: "Home", actions: [{ label: "Open framed", navigatesTo: "/framed" }] })
+    }
+  }
+  trait Frame -> HomeView {
+    initial: idle
+    state idle {
+      INIT -> idle
+        (render-ui main { type: stack, children: [@trait.Inside] })
+    }
+  }
+  trait Inside -> HomeView [client] {
+    initial: idle
+    state idle {
+      INIT -> idle
+        (render-ui main { type: page-header, title: "Inside the frame" })
+    }
+  }
+  page "/" as HomePage -> Home [access: public]
+  page "/framed" as FramedPage -> Frame, Inside [access: public]
+}
+`);
+
+/** An imported list's whole drawing is its kept view, which lowers to the bare reference. */
+function drawingOnlyAPart(s: OrbitalSchema): OrbitalSchema {
+  const frame = s.orbitals.flatMap((o) => o.traits ?? []).find((t) => typeof t === 'object' && t.name === 'Frame');
+  const effects = frame !== undefined && typeof frame === 'object' && 'stateMachine' in frame ? frame.stateMachine?.transitions?.[0]?.effects : undefined;
+  expect(effects).toEqual([['render-ui', 'main', expect.objectContaining({ children: ['@trait.Inside'] })]]);
+  effects?.splice(0, 1, ['render-ui', 'main', '@trait.Inside']);
+  return s;
+}
+
 function serverOf(s: OrbitalSchema): { transport: EventTransport; silence: () => void; release: () => void } {
   const engine = loadTestKernel().then(async (kernel) => {
     const persistence = nativeMemoryPersistence(kernel);
@@ -111,5 +154,17 @@ describe('a page whose server has not answered', { timeout: 60_000 }, () => {
     release();
     await screen.findByText('Noor Logistics', {}, { timeout: 8000 });
     await waitFor(() => expect(screen.getAllByText('All clients')).toHaveLength(1));
+  });
+
+  it('opens when all its server part draws is another part', async () => {
+    const s = drawingOnlyAPart(framed());
+    const { transport, silence, release } = serverOf(s);
+    render(<MemoryRouter><OrbPreview schema={s} transport={transport} isolated /></MemoryRouter>);
+    const open = await screen.findByText('Open framed', {}, { timeout: 8000 });
+    silence();
+    fireEvent.click(open);
+    await screen.findByText('Inside the frame', {}, { timeout: 4000 });
+    release();
+    await waitFor(() => expect(screen.getAllByText('Inside the frame')).toHaveLength(1));
   });
 });

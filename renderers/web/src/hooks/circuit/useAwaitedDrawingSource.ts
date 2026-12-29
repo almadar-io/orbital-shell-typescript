@@ -18,12 +18,12 @@ import { isPortalSlot, paintsInTraitFrame } from '../../lib/slot-definitions';
 type AwaitedRender = AwaitingTrait['renders'][number];
 
 function contentOf(render: AwaitedRender, id: string): SlotContent | null {
-  const { patternType, props } = unwrapPattern(render.drawing as PatternNode);
-  if (patternType === undefined) return null;
+  const { bareTraitRef, patternType, props } = unwrapPattern(render.drawing as PatternNode | string);
+  if (patternType === undefined && bareTraitRef === undefined) return null;
   return {
     id,
-    pattern: patternType,
-    props: convertFnFormLambdasInProps(props ?? {}, patternType),
+    pattern: patternType as string,
+    props: convertFnFormLambdasInProps(bareTraitRef ?? props ?? {}, patternType),
     priority: 0,
     sourceTrait: render.trait,
     slot: render.slot,
