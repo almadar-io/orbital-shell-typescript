@@ -41,7 +41,7 @@ import { EmbeddedPreviewContext } from '../hooks/circuit/useSlotFlush';
 import { EntitySchemaProvider } from '../providers/EntitySchemaContext';
 import { UserProvider } from '../providers/UserContext';
 import { EntityBindingContext } from '../providers/EntityBindingContext';
-import { AwaitingSkeletonContext } from '../providers/AwaitingSkeletonContext';
+import { AwaitedDrawingContext } from '../providers/AwaitedDrawingContext';
 import { PageMountContext } from '../providers/PageMountContext';
 import { ServerBridgeProvider, useServerBridge, type ServerBridgeTransport, type AccessTokenProvider } from '../providers/ServerBridge';
 import { OrbitalThemeProvider } from '../providers/OrbitalThemeProvider';
@@ -172,7 +172,7 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     if (hasBridge) onLocalFallback?.(bridge.topologyKnown && !bridge.connected);
   }, [hasBridge, bridge.topologyKnown, bridge.connected, onLocalFallback]);
 
-  const { entityBindingSource, awaitingSkeletonSource, circuit: answered, sessionTheme, sessionLocale, sessionViewer, pages, pageMount, pageOpening } = useTraitStateMachine(uiSlots, {
+  const { entityBindingSource, awaitedDrawingSource, circuit: answered, sessionTheme, sessionLocale, sessionViewer, pages, pageMount, pageOpening } = useTraitStateMachine(uiSlots, {
     orbitals,
     ...(programName !== undefined ? { programName } : {}),
     ...(pageName !== undefined ? { page: pageName } : {}),
@@ -229,23 +229,23 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     return { locale, direction: localeDirection(locale), messages: catalog, t: createTranslate(catalog, locale), formatLocale: inherited.formatLocale, currency: inherited.currency };
   }, [sessionLocale, inherited, messages, locales, pageLocale]);
 
-  useSyncExternalStore(awaitingSkeletonSource.subscribe, awaitingSkeletonSource.getVersion, awaitingSkeletonSource.getVersion);
-  // Paint only: an opening page whose content is still empty and has no predicted skeleton of its own. What lies over
+  useSyncExternalStore(awaitedDrawingSource.subscribe, awaitedDrawingSource.getVersion, awaitedDrawingSource.getVersion);
+  // Paint only: an opening page whose content is still empty and has no awaited drawing. What lies over
   // the page (a floating button, a notice) or beside it is not its content.
-  const undrawn = pageOpening && awaitingSkeletonSource.forSlot('main') === undefined && !uiSlots.slots.main;
+  const undrawn = pageOpening && awaitedDrawingSource.forSlot('main') === null && !uiSlots.slots.main;
 
   if (circuit.status === 'failed') return <ErrorState data-testid="page-circuit-error" message={circuit.error.message} />;
   if (circuit.status === 'pending' || pages === undefined) return <PageOpening />;
 
   const page = (
     <EntityBindingContext.Provider value={entityBindingSource}>
-      <AwaitingSkeletonContext.Provider value={awaitingSkeletonSource}>
+      <AwaitedDrawingContext.Provider value={awaitedDrawingSource}>
         <PageMountContext.Provider value={pageMount}>
           <EntitySchemaProvider orbitalsByTrait={orbitalsByTrait}>
             <OrbitalThemeProvider theme={circuit.theme} override={themeOverride}>{undrawn ? <PageOpening /> : null}{children}</OrbitalThemeProvider>
           </EntitySchemaProvider>
         </PageMountContext.Provider>
-      </AwaitingSkeletonContext.Provider>
+      </AwaitedDrawingContext.Provider>
     </EntityBindingContext.Provider>
   );
   // The signed-in viewer the kernel mirrors is `@user` for what the page evaluates in the browser (row-action `when`,

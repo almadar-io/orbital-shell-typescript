@@ -44,7 +44,7 @@ import { useEventBus } from '../core';
 import { useTranslate } from '../core';
 import { useKernelEngine } from '../providers/KernelEngineContext';
 import type { EntityBindingSource } from '../providers/EntityBindingContext';
-import type { AwaitingSkeletonSource } from '../providers/AwaitingSkeletonContext';
+import type { AwaitedDrawingSource } from '../providers/AwaitedDrawingContext';
 import { ALL_SLOTS } from './useUISlots';
 import { registerTraitSource, type TraitDebugInfo } from '../lib/traitRegistry';
 import { bindTraitStateGetter, registerTraitSnapshot } from '../lib/verificationRegistry';
@@ -62,7 +62,7 @@ import { useClientTicks } from './circuit/useClientTicks';
 import type { FeedOutcome, KernelClient, Opened } from '../lib/kernel-client';
 import type { ClientMountHooks as MountHooks, ClientMountOutcome as MountOutcome } from '@almadar/shell-runtime';
 import { useEntityBindingSource } from './circuit/useEntityBindingSource';
-import { useAwaitingSkeletonSource } from './circuit/useAwaitingSkeletonSource';
+import { useAwaitedDrawingSource } from './circuit/useAwaitedDrawingSource';
 
 /** The slot source a failed lifecycle step's error renders under, cleared on the next mount. */
 const MOUNT_ERROR_SOURCE = '$mount';
@@ -75,8 +75,8 @@ export interface TraitStateMachineResult {
   getTraitState: (traitName: string) => TraitState | undefined;
   /** Live per-trait binding surface for `EntityBindingContext`. */
   entityBindingSource: EntityBindingSource;
-  /** Awaiting-server skeletons for `AwaitingSkeletonContext`. */
-  awaitingSkeletonSource: AwaitingSkeletonSource;
+  /** The drawings of traits awaiting the server, for `AwaitedDrawingContext`. */
+  awaitedDrawingSource: AwaitedDrawingSource;
   /** The kernel's answer for the page: pending until it answers, failed when it cannot. Nothing mounts before it is ready. */
   circuit: CircuitState;
   /** The theme key the server bound to this session with `theme/set`; `undefined` when none is and the declared themes apply. */
@@ -203,7 +203,7 @@ export function useTraitStateMachine(
 
   const sessionLocale = useSyncExternalStore(store.subscribe, () => kernelClient.sessionLocale(), () => undefined);
   const entityBindingSource = useEntityBindingSource(store, traitIndex, kernelClient);
-  const awaitingSkeletonSource = useAwaitingSkeletonSource(store, embeddedTraits);
+  const awaitedDrawingSource = useAwaitedDrawingSource(store, embeddedTraits, circuit.status === 'ready' ? circuit.page.traits : undefined);
 
   // Register/unregister the per-trait debug registry + verification
   // snapshot getters on every bindings change (page nav) — unchanged in
@@ -554,5 +554,5 @@ export function useTraitStateMachine(
   const sessionTheme = useSyncExternalStore(store.subscribe, () => kernelClient.sessionTheme(), () => undefined);
   const sessionViewer = useSyncExternalStore(store.subscribe, () => kernelClient.sessionViewer(), () => undefined);
 
-  return { traitStates, getTraitState, entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, pages, pageMount, pageOpening };
+  return { traitStates, getTraitState, entityBindingSource, awaitedDrawingSource, circuit, sessionTheme, sessionLocale, sessionViewer, pages, pageMount, pageOpening };
 }

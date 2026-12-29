@@ -1261,15 +1261,11 @@ export {
   SkeletonVariantSchema,
   SkeletonShapeSchema,
   SkeletonSpecSchema,
-  SkeletonNodeSchema,
-  AwaitRenderSchema,
   type SkeletonVariant,
   type SkeletonShape,
   type SkeletonSpec,
-  type SkeletonNode,
-  type AwaitRender,
-  type AwaitingTrait,
 } from "./skeleton.js";
+export type { AwaitingTrait } from "../generated/kernel-wire.js";
 export { SURFACE_MODES, type SurfaceMode } from "./surface.js";
 export * from "./canvas-theme.js";
 

@@ -655,7 +655,7 @@ export const Form: React.FC<FormProps> = ({
   evaluationContext: externalContext,
   sections = NO_SECTIONS,
   onFieldChange,
-  // Feeds the awaiting-skeleton prediction only; never forwarded to the <form>.
+  // A declared loading shape, not a DOM attribute.
   skeleton: _skeleton,
   ...props
 }) => {

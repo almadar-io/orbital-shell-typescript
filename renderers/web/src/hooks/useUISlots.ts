@@ -294,7 +294,7 @@ const DEFAULT_SOURCES: Partial<Record<UISlot, SlotSources>> = ALL_SLOTS.reduce(
  * - 2+ sources → synthetic `stack` wrapper whose children are the
  *   pattern configs of each source in order.
  */
-function aggregateSlot(sources: SlotSources | undefined, declaredOrder: ReadonlyMap<string, number>): SlotContent | null {
+export function stackSlotContents(sources: SlotSources | undefined, declaredOrder: ReadonlyMap<string, number>): SlotContent | null {
   if (!sources) return null;
   const entries = Object.entries(sources).sort(
     ([a], [b]) => (declaredOrder.get(a) ?? Infinity) - (declaredOrder.get(b) ?? Infinity) || 0,
@@ -324,7 +324,7 @@ function aggregateSlot(sources: SlotSources | undefined, declaredOrder: Readonly
           ...(sourceKey !== DEFAULT_SOURCE_KEY && { _sourceTrait: sourceKey }),
         },
   );
-  log.info('aggregateSlot:multi-source', {
+  log.info('stackSlotContents:multi-source', {
     writers: entries.map(([k]) => k).join(','),
     patterns: entries.map(([, e]) => e.pattern).join(','),
   });
@@ -386,7 +386,7 @@ export function useUISlotManager(): UISlotManager {
   const slots = useMemo<Partial<Record<UISlot, SlotContent | null>>>(() => {
     const out: Partial<Record<UISlot, SlotContent | null>> = { ...DEFAULT_SLOTS };
     for (const slot of ALL_SLOTS) {
-      out[slot] = aggregateSlot(sources[slot], declaredOrder);
+      out[slot] = stackSlotContents(sources[slot], declaredOrder);
     }
     return out;
   }, [sources, declaredOrder]);
@@ -542,7 +542,7 @@ export function useUISlotManager(): UISlotManager {
           priority: content.priority,
         });
 
-        notifySubscribers(config.target, aggregateSlot(nextSources, declaredOrderRef.current));
+        notifySubscribers(config.target, stackSlotContents(nextSources, declaredOrderRef.current));
         return nextAll;
       });
 
@@ -615,7 +615,7 @@ export function useUISlotManager(): UISlotManager {
         const nextSources: SlotSources = { ...slotSources };
         delete nextSources[sourceKey];
         log.info('slot:cleared', { slot, sourceTrait, lastPatternType: content.pattern });
-        notifySubscribers(slot, aggregateSlot(nextSources, declaredOrderRef.current));
+        notifySubscribers(slot, stackSlotContents(nextSources, declaredOrderRef.current));
         return { ...prev, [slot]: nextSources };
       });
     },
@@ -642,7 +642,7 @@ export function useUISlotManager(): UISlotManager {
           }
           const nextSources: SlotSources = { ...slotSources };
           delete nextSources[matchKey];
-          notifySubscribers(slot, aggregateSlot(nextSources, declaredOrderRef.current));
+          notifySubscribers(slot, stackSlotContents(nextSources, declaredOrderRef.current));
           return { ...prev, [slot]: nextSources };
         }
         return prev;

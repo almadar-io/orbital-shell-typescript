@@ -44,8 +44,8 @@ import type { EventPayloadValue } from '../types/expression.js';
  * - `"entry"`      — universal element-entry prop (`enter`/`enterDelay`):
  *                     folded into the element's class, never passed on.
  * - `"skeleton"`   — injected universal `skeleton` prop on a component that
- *                     declares none: feeds the awaiting-skeleton prediction,
- *                     never passed on (a declaring component carries no kind).
+ *                     declares none: never passed on (a declaring
+ *                     component carries no kind).
  *
  * - `"class-string"` — the prop value is a CSS class string (or an `if` form
  *                     of class strings) the renderer applies to an element.

@@ -45,7 +45,7 @@ import type { BusEventSource } from '../../../core/types/event-bus-types';
 import { useTranslate, useRenderI18n, useFormatLocale } from '../../../core';
 import { slotLog, refId } from "../../../types/slot-types";
 import { cn } from '../../../core';
-import type { EnterAnimation, SkeletonNode } from "@almadar/core";
+import type { EnterAnimation } from "@almadar/core";
 import { asEnterAnimation, enterClassName, slotPlaysDefaultEnter, useSlotEnterRestart, ENTER_SLOT_CLASS } from "../../../lib/enter";
 import { getOrCreatePortalRoot } from "../../../lib/portalRoot";
 import { SlotContainedContext } from "../../../lib/slotContained";
@@ -54,8 +54,8 @@ import { createLogger } from '@almadar/logger';
 import { propTypeMismatches } from '../../../lib/propTypeMismatch';
 
 const scopeWrapLog = createLogger("almadar:ui:scope-wrap");
-import { Skeleton, SkeletonTree, type SkeletonVariant } from "../molecules/Skeleton";
-import { useAwaitingSkeleton } from "../../../providers/AwaitingSkeletonContext";
+import { Skeleton, type SkeletonVariant } from "../molecules/Skeleton";
+import { AwaitedPaint, awaitedAttributes, useAwaitedDrawing } from "../../../providers/AwaitedDrawingContext";
 
 // Shared renderer imports (synced from @almadar/core/patterns renderer)
 import { isPortalSlot, SLOT_DEFINITIONS } from "../../../renderer";
@@ -286,13 +286,6 @@ export interface UISlotComponentProps {
    * with `none`). Runtime mode reads it off the slot content.
    */
   enter?: EnterAnimation;
-  /**
-   * Compiled mode: the predicted skeleton while this trait's server round
-   * trip is in flight (the View selects it by the pending transition). Shown
-   * only while the slot is empty. Runtime mode reads it from
-   * `AwaitingSkeletonContext`.
-   */
-  awaitingSkeleton?: SkeletonNode;
   /**
    * Host-supplied stock content for a slot-host region (Studio V4 §14 Part
    * I2). Ignored whenever `children` is passed — `children` (compiled mode)
@@ -564,7 +557,6 @@ function ResolvedSlotContent({
   pattern,
   sourceTrait,
   enter,
-  awaitingSkeleton,
   fallback,
   mode = "replace",
 }: UISlotComponentProps): React.ReactElement | null {
@@ -575,8 +567,7 @@ function ResolvedSlotContent({
   const contained = useContext(SlotContainedContext);
   const schemaCtx = useEntitySchemaOptional();
   const rawContent = slots[slot];
-  const runtimeAwaiting = useAwaitingSkeleton({ slot });
-  const awaiting = isPortalSlot(slot) ? undefined : (awaitingSkeleton ?? runtimeAwaiting);
+  const awaitedDrawing = useAwaitedDrawing({ slot });
   // A region mount (one carrying `fallback`) is not a layout box: `display:
   // contents` lets the fill (stock or plugin) occupy exactly the box the
   // host's layout gives the region, as if mounted directly.
@@ -612,6 +603,9 @@ function ResolvedSlotContent({
     children !== undefined && pattern !== "clear" && animatedPortal ? { children, pattern, sourceTrait } : null,
   );
 
+  // An empty inline slot paints the drawing of the trait it awaits, through the same path as real content.
+  const awaited = !rawContent && !portal && !isPortalSlot(slot) && fallback === undefined && children === undefined ? awaitedDrawing : null;
+
   // Theme-default entry on inline slot content: replays when another trait or
   // root pattern takes the slot (a skeleton giving way to the record), not on
   // a data refresh. A region mount (`display: contents`) has no box to animate.
@@ -621,11 +615,17 @@ function ResolvedSlotContent({
   const slotEnterActive =
     fallback === undefined &&
     !isPortalSlot(slot) &&
-    (compiledMode ? pattern !== "clear" : Boolean(content)) &&
+    (compiledMode ? pattern !== "clear" : Boolean(content ?? awaited)) &&
     slotPlaysDefaultEnter(compiledMode ? enter : runtimeRootEnter);
-  const slotContentKey = compiledMode ? `${sourceTrait ?? ""}:${pattern ?? ""}` : `${content?.sourceTrait ?? ""}:${content?.pattern ?? ""}`;
+  const painted = content ?? awaited;
+  const slotContentKey = compiledMode ? `${sourceTrait ?? ""}:${pattern ?? ""}` : `${painted?.sourceTrait ?? ""}:${painted?.pattern ?? ""}`;
+  // No entry on an awaited drawing, nor on the real one that takes its place.
+  const [awaitedKey, setAwaitedKey] = useState<string | null>(null);
+  if (awaited !== null && awaitedKey !== slotContentKey) setAwaitedKey(slotContentKey);
+  if (awaited === null && content && awaitedKey !== null && awaitedKey !== slotContentKey) setAwaitedKey(null);
+  const enterPlays = slotEnterActive && awaited === null && awaitedKey !== slotContentKey;
   const slotBoxRef = useRef<HTMLDivElement>(null);
-  useSlotEnterRestart(slotBoxRef, slotContentKey, slotEnterActive);
+  useSlotEnterRestart(slotBoxRef, slotContentKey, enterPlays);
 
   // Compiled mode: children provided directly, skip context resolution
   if (children !== undefined) {
@@ -633,13 +633,6 @@ function ResolvedSlotContent({
     // first plays its exit with the last children.
     if (pattern === "clear") {
       const last = compiledPresence.shown;
-      if (last === null && awaiting !== undefined) {
-        return (
-          <Box id={`slot-${slot}`} className={cn("ui-slot", `ui-slot-${slot}`, className)} data-slot-mode="awaiting">
-            <SkeletonTree node={awaiting} />
-          </Box>
-        );
-      }
       // Self-overlaying content plays its own exit only when the codegen
       // handed it the presence (render-function children); finished JSX can't
       // take it, so it unmounts at once.
@@ -728,7 +721,7 @@ function ResolvedSlotContent({
       <Box
         ref={slotBoxRef}
         id={`slot-${slot}`}
-        className={cn("ui-slot", `ui-slot-${slot}`, slotEnterActive && ENTER_SLOT_CLASS, className)}
+        className={cn("ui-slot", `ui-slot-${slot}`, enterPlays && ENTER_SLOT_CLASS, className)}
         data-pattern={pattern}
         data-source-trait={sourceTrait}
       >
@@ -739,7 +732,7 @@ function ResolvedSlotContent({
 
   // A cleared modal/drawer slot keeps rendering its last content (closed)
   // until the exit animation ends.
-  const shownContent = content ?? runtimePresence.shown;
+  const shownContent = content ?? runtimePresence.shown ?? awaited;
   const slotOpen = (content !== null && content !== undefined) || runtimePresence.open;
 
   // Handle empty slot. When a `fallback` is supplied it renders INLINE at
@@ -759,18 +752,15 @@ function ResolvedSlotContent({
         </Box>
       );
     }
-    // For non-portal slots, render an empty placeholder (the predicted
-    // skeleton while a server round trip will fill it)
+    // For non-portal slots, render an empty placeholder
     if (!portal) {
       return (
         <Box
           id={`slot-${slot}`}
           className={cn("ui-slot", `ui-slot-${slot}`, className)}
           data-testid={`ui-slot-${slot}`}
-          data-slot-mode={awaiting !== undefined ? "awaiting" : "empty"}
-        >
-          {awaiting !== undefined ? <SkeletonTree node={awaiting} /> : null}
-        </Box>
+          data-slot-mode="empty"
+        />
       );
     }
     return null;
@@ -832,14 +822,18 @@ function ResolvedSlotContent({
     <SlotContentRenderer content={shownContent} onDismiss={handleDismiss} />
   );
 
-  const wrappedContent = suspenseConfig.enabled ? (
-    <ErrorBoundary>
-      <Suspense fallback={getSlotFallback(slot, suspenseConfig)}>
-        {slotContent}
-      </Suspense>
-    </ErrorBoundary>
-  ) : (
-    <ErrorBoundary>{slotContent}</ErrorBoundary>
+  const wrappedContent = (
+    <AwaitedPaint awaiting={awaited !== null}>
+      {suspenseConfig.enabled ? (
+        <ErrorBoundary>
+          <Suspense fallback={getSlotFallback(slot, suspenseConfig)}>
+            {slotContent}
+          </Suspense>
+        </ErrorBoundary>
+      ) : (
+        <ErrorBoundary>{slotContent}</ErrorBoundary>
+      )}
+    </AwaitedPaint>
   );
 
   const showFallback = mode === "append" && fallback !== undefined;
@@ -848,11 +842,12 @@ function ResolvedSlotContent({
     <Box
       ref={slotBoxRef}
       id={`slot-${slot}`}
-      className={cn("ui-slot", `ui-slot-${slot}`, slotEnterActive && ENTER_SLOT_CLASS, regionClassName)}
+      className={cn("ui-slot", `ui-slot-${slot}`, enterPlays && ENTER_SLOT_CLASS, regionClassName)}
+      {...awaitedAttributes(awaited !== null)}
       data-pattern={shownContent.pattern}
       data-source-trait={shownContent.sourceTrait}
       data-testid={`ui-slot-${slot}`}
-      data-slot-mode={showFallback ? "append" : "content"}
+      data-slot-mode={awaited !== null ? "awaiting" : showFallback ? "append" : "content"}
     >
       {showFallback ? fallback : null}
       <MaybeTraitScope sourceTrait={shownContent.sourceTrait}>{wrappedContent}</MaybeTraitScope>
@@ -1301,6 +1296,8 @@ interface SlotContentRendererProps {
   entity?: string;
   /** Schema-compatible path for WYSIWYG drop targeting (e.g., "root.children.0"). */
   patternPath?: string;
+  /** An awaited drawing painted with no box of its own around it: its root is the busy, inert one. */
+  awaited?: boolean;
 }
 
 /**
@@ -1778,6 +1775,7 @@ function SlotContentRenderer({
   onDismiss,
   patternPath,
   presence,
+  awaited = false,
 }: SlotContentRendererProps): React.ReactElement {
   // Render-time binding resolution (compiled-shell parity): `@entity`-
   // dependent prop leaves arrive as `RenderBindingMarker`s and resolve
@@ -2012,7 +2010,7 @@ function SlotContentRenderer({
         const v = renderedProps[propKey];
         if (typeof v === 'string' || typeof v === 'number') {
           renderedProps[propKey] = new Date(v);
-        } else if (v == null && propDef.required) {
+        } else if (v == null && propDef.required && renderedProps.isLoading !== true) {
           // Required `Date` with no bound value → default to today so the leaf
           // component's `date: Date` contract holds (symmetric with the compiled
           // edge's null→`new Date()` fallback in pattern/registry.rs).
@@ -2083,8 +2081,7 @@ function SlotContentRenderer({
     );
     delete finalProps.enter;
     delete finalProps.enterDelay;
-    // An injected `skeleton` only feeds the awaiting-skeleton prediction; a
-    // component that declares the prop draws it in its own loading state.
+    // An injected `skeleton` (registry kind `skeleton`) is not a prop of the component.
     if (propsSchema?.skeleton?.kind === 'skeleton') delete finalProps.skeleton;
     if (nodeEnterClass) {
       finalProps.className = cn(typeof finalProps.className === 'string' ? finalProps.className : undefined, nodeEnterClass);
@@ -2098,6 +2095,7 @@ function SlotContentRenderer({
     return (
       <Box
         className="slot-content contents"
+        {...awaitedAttributes(awaited)}
         data-pattern={content.pattern}
         data-id={content.id}
         data-node-id={content.nodeId}

@@ -1,17 +1,6 @@
 /**
- * Awaiting-server skeletons — the platform-neutral contract.
- *
- * A server-backed trait renders through a server round trip (on entering the
- * screen and on events that open a new view). While it waits, an empty slot
- * (or embedded frame) shows a skeleton shaped like what the server WILL render:
- * - every data pattern declares its natural shape as the default of its
- *   universal `skeleton` prop, and a `.lolo` element may override it
- *   (`skeleton: list`, `skeleton: { variant: table, rows: 6 }`, `skeleton: none`);
- * - orbital-compiler (enrich, resolve/codegen only — never persisted) folds the
- *   render a transition's server effects lead to into a `SkeletonNode` and
- *   attaches it to the transition as `awaitRender`;
- * - each execution engine marks a trait as awaiting from server-leg send until
- *   fold or error (`AwaitingTrait`), and the shell draws the node.
+ * Loading-form shapes — what a component draws while its own data loads
+ * (`Skeleton`, the registry's universal `skeleton` prop).
  */
 import { z } from "zod";
 
@@ -43,28 +32,3 @@ export type SkeletonSpec = SkeletonVariant | "none" | SkeletonShape;
 
 export const SkeletonSpecSchema = z.union([SkeletonVariantSchema, z.literal("none"), SkeletonShapeSchema]);
 
-/** A predicted skeleton: one shape, or a vertical stack of nodes (a container's children). */
-export type SkeletonNode = { shape: SkeletonShape } | { stack: SkeletonNode[] };
-
-export const SkeletonNodeSchema: z.ZodType<SkeletonNode> = z.lazy(() =>
-  z.union([z.object({ shape: SkeletonShapeSchema }), z.object({ stack: z.array(SkeletonNodeSchema) })]),
-);
-
-/**
- * One predicted render a transition's server effects lead to: `trait` (the seed
- * itself, or a listener reached across the declared listens graph) will render
- * into `slot` something shaped like `skeleton`.
- */
-export type AwaitRender = {
-  trait: string;
-  slot: string;
-  skeleton: SkeletonNode;
-};
-
-export const AwaitRenderSchema = z.object({
-  trait: z.string(),
-  slot: z.string(),
-  skeleton: SkeletonNodeSchema,
-});
-
-export type { AwaitingTrait } from '../generated/kernel-wire.js';

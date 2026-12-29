@@ -29,8 +29,7 @@ import { useUISlots } from "../../../providers/UISlotContext";
 import type { SlotContent } from "../../../hooks/useUISlots";
 import { TraitScopeProvider } from '../../../core';
 import { useEntitySchemaOptional } from "../../../providers/EntitySchemaContext";
-import { useAwaitingSkeleton } from "../../../providers/AwaitingSkeletonContext";
-import { SkeletonTree } from "../molecules/Skeleton";
+import { AwaitedPaint, useAwaitedDrawing } from "../../../providers/AwaitedDrawingContext";
 // A live ESM binding: SlotContentRenderer is read only at render, so the UISlotRenderer ↔ TraitFrame cycle never touches it during module init.
 import { SlotContentRenderer } from "../organisms/UISlotRenderer";
 
@@ -92,7 +91,7 @@ export function TraitFrame({
   fallback = null,
 }: TraitFrameProps): React.ReactElement | null {
   const content = useTraitContent(traitName);
-  const awaiting = useAwaitingSkeleton({ trait: traitName });
+  const awaitedDrawing = useAwaitedDrawing({ trait: traitName });
   // Look up the embedded trait's owning orbital so we can wrap its
   // rendered subtree in a `<TraitScopeProvider>` scoped to that
   // (orbital, trait) pair. Without this wrap, bare `UI:CLEAR`-style
@@ -105,22 +104,27 @@ export function TraitFrame({
   const entitySchema = useEntitySchemaOptional();
   const orbital = entitySchema?.orbitalsByTrait.get(traitName);
 
-  if (!content) {
-    return awaiting !== undefined ? <SkeletonTree node={awaiting} /> : <>{fallback}</>;
+  const shown = content ?? awaitedDrawing;
+  if (!shown) {
+    return <>{fallback}</>;
   }
+  const awaiting = !content;
 
   // We lean on the existing slot-renderer machinery so children of
   // embedded patterns (including nested `@trait.*` references) go
   // through the same recursive walker.
   const rendered = (
-    <SlotContentRenderer
-      content={content}
-      onDismiss={() => {
-        // Embedded frames are read-only lenses. Dismissals surface via
-        // the host trait's own state-machine transitions (its emits on
-        // the shared event bus), not through this component.
-      }}
-    />
+    <AwaitedPaint awaiting={awaiting}>
+      <SlotContentRenderer
+        content={shown}
+        awaited={awaiting}
+        onDismiss={() => {
+          // Embedded frames are read-only lenses. Dismissals surface via
+          // the host trait's own state-machine transitions (its emits on
+          // the shared event bus), not through this component.
+        }}
+      />
+    </AwaitedPaint>
   );
 
   if (!orbital) {

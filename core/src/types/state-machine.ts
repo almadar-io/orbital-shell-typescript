@@ -7,7 +7,6 @@
  * @packageDocumentation
  */
 
-import { type AwaitRender } from "./skeleton.js";
 import { z } from "zod";
 import { FieldProjectionSchema, type FieldProjection } from "./projection.js";
 import type { Effect } from "./effect.js";
@@ -304,12 +303,6 @@ export type Transition = {
   ensures?: SExpr[];
   /** Description */
   description?: string | null;
-  /**
-   * Predicted renders this transition's server effects lead to, used to draw
-   * awaiting-server skeletons. Computed by orbital-compiler (enrich) in the
-   * resolved schema only — never authored, never persisted in a registry `.orb`.
-   */
-  awaitRender?: AwaitRender[];
 };
 
 // ============================================================================

@@ -1,6 +1,6 @@
 'use client';
 
-import { LOADING_STATE_MARKER, type A11yProps, type SkeletonNode, type SkeletonShape, type SkeletonSpec, type SkeletonVariant } from '@almadar/core';
+import { LOADING_STATE_MARKER, type A11yProps, type SkeletonShape, type SkeletonSpec, type SkeletonVariant } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -287,38 +287,6 @@ export function Skeleton({
 export function shapeOfSpec(spec: SkeletonSpec): SkeletonShape | null {
   if (spec === 'none') return null;
   return typeof spec === 'string' ? { variant: spec } : spec;
-}
-
-function renderNode(node: SkeletonNode, key?: number): React.ReactElement {
-  if ('stack' in node) {
-    return (
-      <VStack key={key} gap="lg">
-        {node.stack.map((child, i) => renderNode(child, i))}
-      </VStack>
-    );
-  }
-  const { variant, rows, columns, fields } = node.shape;
-  return <React.Fragment key={key}>{renderVariant(variant, rows, columns, fields, undefined)}</React.Fragment>;
-}
-
-/**
- * A predicted skeleton (what a server-backed trait will render while it awaits
- * its round trip), drawn as one busy status region.
- */
-export function SkeletonTree({ node, className }: { node: SkeletonNode; className?: string }): React.ReactElement {
-  const { t } = useTranslate();
-  return (
-    <Box
-      role="status"
-      aria-busy="true"
-      aria-label={t('common.loading')}
-      data-skeleton="tree"
-      {...{ [LOADING_STATE_MARKER]: '' }}
-      className={cn('w-full almadar-awaiting-skeleton', className)}
-    >
-      {renderNode(node)}
-    </Box>
-  );
 }
 
 function renderVariant(
