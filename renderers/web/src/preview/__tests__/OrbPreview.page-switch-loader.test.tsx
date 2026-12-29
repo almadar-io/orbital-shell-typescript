@@ -33,9 +33,14 @@ const app = (action: string, access = 'public', helper = false): OrbitalSchema =
 ]
 
 orbital Notes {
-  entity NoteModel [runtime] {
+  entity NoteModel [persistent: notes] {
     id : string!
     title : string = ""
+    @create anyone
+    @read true
+    @read public "a test list every visitor sees"
+    @update anyone
+    @delete (= @user.program true)
   }
   entity NoteView [runtime] {
     id : string!
@@ -58,10 +63,15 @@ orbital Notes {
     initial: idle
     state idle {
       INIT -> idle
-        (set @entity.title "Notes page")
-        (emit NOTES_READ { title: @entity.title })
+        (persist create NoteModel { title: "Notes page" } { emit: { success: STORED, failure: LOST } })
+      LOST -> idle
+        (notify error ?error)
+      STORED -> idle
+        (emit NOTES_READ { title: "Notes page" })
     }
     emits {
+      STORED -> internal { id : string! }
+      LOST -> internal { error : string! }
       NOTES_READ -> external { title : string! }
     }
   }

@@ -196,7 +196,7 @@ export const Timeline: React.FC<TimelineProps> = ({
     // An event added on top pushes the others down with a glide.
     const moves = useItemMoves(true);
 
-    if (isLoading && propItems === undefined && entity === undefined) {
+    if (isLoading && items.length === 0) {
         return (
             <Box {...domPassthrough(rest)} className={className}>
                 {title && <Typography variant="h5">{title}</Typography>}

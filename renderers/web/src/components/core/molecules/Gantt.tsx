@@ -254,7 +254,7 @@ export function Gantt({
     return ((today.getTime() - axisStart.getTime()) / DAY_MS) * dayWidth;
   }, [axisStart, axisEnd, dayWidth]);
 
-  if (isLoading && tasks === undefined) {
+  if (isLoading && placed.length === 0) {
     return <LoadingBlock height={400} className={className} />;
   }
 

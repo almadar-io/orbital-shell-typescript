@@ -423,7 +423,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
     [handleNodeMouseEnter, handleNodeClickInternal],
   );
 
-  if (isLoading && (givenNodes === undefined || givenEdges === undefined)) {
+  if (isLoading && nodes.length === 0) {
     return <LoadingBlock height={propHeight ?? 400} className={className} />;
   }
 

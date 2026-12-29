@@ -62,7 +62,7 @@ export type AskerWire = { clientId?: string, locale?: string, };
 
 export type AssertionSpec = { signingKey: string, subject?: string | null, audience: string, ttlSeconds: number, };
 
-export type AwaitingTrait = { trait: string, event: string, from: string, renders: Array<{ trait: string, slot: string, skeleton: JsonObject }> }
+export type AwaitingTrait = { trait: string, event: string, from: string, renders: Array<{ trait: string, slot: string, drawing: JsonObject }> }
 
 export type BusEventSource = { orbital?: string, orbitalId?: OrbitalId, trait?: string, traitId?: TraitId, eventId?: EventId, transition?: string, tick?: string, fromBridge?: boolean, dispatched?: boolean, originClientId?: string, 
 /**
@@ -1374,7 +1374,7 @@ export type SurfaceListenSource = { orbital: string, trait: string, };
 
 export type SurfaceTick = { name: string, whileVisible: boolean, runsInBackground: boolean, };
 
-export type SurfaceTransition = { from: string, to: string, event: string, guard?: JsonValue, awaitRender?: JsonValue, };
+export type SurfaceTransition = { from: string, to: string, event: string, guard?: JsonValue, };
 
 export type SysKind = "cpu" | "memory" | "disk" | "network" | "power-state" | "identity" | "processes" | "self-signal" | "process-signal";
 
@@ -1751,7 +1751,7 @@ function checkAssertionSpec(v: JsonValue | undefined): boolean {
 }
 
 function checkAwaitingTrait(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["from"] === 'string' && (Array.isArray(v["renders"]) && v["renders"].every((e) => (isRecord(e) && typeof e["trait"] === 'string' && typeof e["slot"] === 'string' && accepts((x, q) => rec(x, q), e["skeleton"])))));
+  return (isRecord(v) && typeof v["trait"] === 'string' && typeof v["event"] === 'string' && typeof v["from"] === 'string' && (Array.isArray(v["renders"]) && v["renders"].every((e) => (isRecord(e) && typeof e["trait"] === 'string' && typeof e["slot"] === 'string' && accepts((x, q) => rec(x, q), e["drawing"])))));
 }
 
 function checkBusEventSource(v: JsonValue | undefined): boolean {
@@ -2683,7 +2683,7 @@ function checkSurfaceTick(v: JsonValue | undefined): boolean {
 }
 
 function checkSurfaceTransition(v: JsonValue | undefined): boolean {
-  return (isRecord(v) && typeof v["from"] === 'string' && typeof v["to"] === 'string' && typeof v["event"] === 'string' && (v["guard"] === undefined || accepts((x, q) => any(x, q), v["guard"])) && (v["awaitRender"] === undefined || accepts((x, q) => any(x, q), v["awaitRender"])));
+  return (isRecord(v) && typeof v["from"] === 'string' && typeof v["to"] === 'string' && typeof v["event"] === 'string' && (v["guard"] === undefined || accepts((x, q) => any(x, q), v["guard"])));
 }
 
 function checkSysKind(v: JsonValue | undefined): boolean {
@@ -2843,7 +2843,7 @@ function buildAssertionSpec(v: JsonValue | undefined, p: string): AssertionSpec 
 }
 
 function buildAwaitingTrait(v: JsonValue | undefined, p: string): AwaitingTrait {
-  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "from": str(r0["from"], p + '.from'), "renders": list(r0["renders"], p + '.renders', (e1, q1) => obj(e1, q1, null, (r2) => ({ "trait": str(r2["trait"], q1 + '.trait'), "slot": str(r2["slot"], q1 + '.slot'), "skeleton": rec(r2["skeleton"], q1 + '.skeleton') }))) }));
+  return obj(v, p, null, (r0) => ({ "trait": str(r0["trait"], p + '.trait'), "event": str(r0["event"], p + '.event'), "from": str(r0["from"], p + '.from'), "renders": list(r0["renders"], p + '.renders', (e1, q1) => obj(e1, q1, null, (r2) => ({ "trait": str(r2["trait"], q1 + '.trait'), "slot": str(r2["slot"], q1 + '.slot'), "drawing": rec(r2["drawing"], q1 + '.drawing') }))) }));
 }
 
 function buildBusEventSource(v: JsonValue | undefined, p: string): BusEventSource {
@@ -3775,7 +3775,7 @@ function buildSurfaceTick(v: JsonValue | undefined, p: string): SurfaceTick {
 }
 
 function buildSurfaceTransition(v: JsonValue | undefined, p: string): SurfaceTransition {
-  return obj(v, p, null, (r0) => ({ "from": str(r0["from"], p + '.from'), "to": str(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), ...(r0["guard"] === undefined || r0["guard"] === null ? {} : { "guard": any(r0["guard"], p + '.guard') }), ...(r0["awaitRender"] === undefined || r0["awaitRender"] === null ? {} : { "awaitRender": any(r0["awaitRender"], p + '.awaitRender') }) }));
+  return obj(v, p, null, (r0) => ({ "from": str(r0["from"], p + '.from'), "to": str(r0["to"], p + '.to'), "event": str(r0["event"], p + '.event'), ...(r0["guard"] === undefined || r0["guard"] === null ? {} : { "guard": any(r0["guard"], p + '.guard') }) }));
 }
 
 function buildSysKind(v: JsonValue | undefined, p: string): SysKind {

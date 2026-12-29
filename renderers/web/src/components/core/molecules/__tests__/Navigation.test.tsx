@@ -8,8 +8,14 @@ const items = [{ id: 'home', label: 'Home', href: '/' }];
 const wrap = (ui: React.ReactElement) => render(<EventBusProvider debug={false}>{ui}</EventBusProvider>);
 
 describe('Navigation', () => {
-  it('shows the shared loading state while items are loading', () => {
+  it('keeps the items it has while they load again', () => {
     wrap(<Navigation items={items} isLoading />);
+    expect(screen.getByRole('navigation').getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
+  });
+
+  it('shows the shared loading state while it has no items yet', () => {
+    wrap(<Navigation items={[]} isLoading />);
     expect(screen.getByRole('navigation').getAttribute('aria-busy')).toBe('true');
     expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
     expect(screen.getByText('Loading...')).toBeInTheDocument();

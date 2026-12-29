@@ -625,6 +625,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   // entity is now the data itself (single record or first element of array)
   const entityRecord = Array.isArray(entity) ? entity[0] : entity;
   const data = entityRecord ?? initialData;
+  const awaited = isLoading && !data;
 
   let title = propTitle;
   // Use a mutable array for building sections, but accept readonly from props
@@ -658,6 +659,10 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
   let keyFigures: ResolvedField[] = [];
   let proseFields: DetailField[] = [];
+
+  if (awaited && resolvedFields?.length && !hasDeclaredSections) {
+    sections = [{ title: "", fields: resolvedFields.map((field) => field.name) }];
+  }
 
   // Build sections from schema if provided
   if (normalizedData && resolvedFields) {
@@ -725,25 +730,14 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     }
   }, [renderSlot, slideOver, resolvedTitle, setCurrentLabel]);
 
-  if (isLoading && !data) {
-    const known = resolvedFields ?? [];
-    if (shapeOfSpec(skeleton) === null || (!title && known.length === 0)) {
-      return <Skeleton spec={skeleton} className={className} />;
-    }
-    return (
-      <VStack gap="md" className={cn('p-6', className)}>
-        <Typography variant="h3" isLoading>{title}</Typography>
-        {known.map((field) => (
-          <VStack key={field.name} gap="xs">
-            <Typography variant="caption" color="secondary">{labelFor(field.name)}</Typography>
-            <Skeleton variant="text" rows={1} />
-          </VStack>
-        ))}
-      </VStack>
-    );
+  if (
+    awaited &&
+    (shapeOfSpec(skeleton) === null || (!title && !resolvedFields?.length && !propSections?.length && !actions?.length))
+  ) {
+    return <Skeleton spec={skeleton} className={className} />;
   }
 
-  if (error) {
+  if (error && !awaited) {
     return (
       <ErrorState
         title={t("error.loadingData")}
@@ -776,7 +770,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       fields: section.fields.map((field): DetailField => {
         if (typeof field !== "string") return field;
         const value = (normalizedData ? getNestedValue(normalizedData, field) : undefined) as FieldValue | undefined;
-        return { label: labelFor(field), value: richValue(fieldFor(field), value) };
+        return { label: labelFor(field), value: awaited ? undefined : richValue(fieldFor(field), value) };
       }),
     }))
     .filter((section) => section.fields.length > 0);
@@ -847,7 +841,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         }}
         data-testid="detail-title-input"
       />
-    ) : onTitleCommit ? (
+    ) : onTitleCommit && !awaited ? (
       <Box
         role="button"
         tabIndex={0}
@@ -866,8 +860,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         </Typography>
       </Box>
     ) : (
-      <Typography variant="h2">
-        {title || t("display.details")}
+      <Typography variant="h2" isLoading={awaited}>
+        {title || (awaited ? undefined : t("display.details"))}
       </Typography>
     );
 
@@ -1050,9 +1044,13 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                         <Typography variant="caption" color="muted" weight="medium">
                           {field.label}
                         </Typography>
-                        <Typography variant="body" className="break-words">
-                          {field.value || "—"}
-                        </Typography>
+                        {awaited && field.value === undefined ? (
+                          <Skeleton variant="text" rows={1} />
+                        ) : (
+                          <Typography variant="body" className="break-words">
+                            {field.value || "—"}
+                          </Typography>
+                        )}
                       </VStack>
                     </HStack>
                   ))}

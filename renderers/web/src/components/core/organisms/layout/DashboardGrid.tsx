@@ -74,6 +74,7 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
   cells,
   className,
   surface = 'auto',
+  isLoading = false,
   ...rest
 }) => {
   const contentSurface = useContentSurface(surface);
@@ -87,7 +88,7 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
         className,
       )}
     >
-      {cells === undefined ? <LoadingLines /> : cells.map((cell, idx) => (
+      {cells === undefined || (isLoading && cells.length === 0) ? <LoadingLines /> : cells.map((cell, idx) => (
         <Box
           key={cell.id != null ? String(cell.id) : idx}
           className={cn(

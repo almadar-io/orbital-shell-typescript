@@ -1078,17 +1078,45 @@ export const Chart: React.FC<ChartProps> = ({
             ? (scatterData?.length ?? 0) > 0
             : normalizedSeries.some((s) => s.data.length > 0);
 
-    if (isLoading && simpleData === undefined && series === undefined) {
-        if (!(title || subtitle) || shapeOfSpec(skeleton) === null) {
+    const headerNode = (title || subtitle || (actions && actions.length > 0)) ? (
+        <HStack justify="between" align="start">
+            <VStack gap="xs">
+                {title && (
+                    <Typography variant="h5">
+                        {title}
+                    </Typography>
+                )}
+                {subtitle && (
+                    <Typography variant="small" color="secondary">
+                        {subtitle}
+                    </Typography>
+                )}
+            </VStack>
+            {actions && actions.length > 0 && (
+                <HStack gap="xs">
+                    {actions.map((action, idx) => (
+                        <Badge
+                            key={idx}
+                            variant="default"
+                            className="cursor-pointer hover:opacity-80 transition-opacity"
+                            onClick={() => handleAction(action)}
+                        >
+                            {action.label}
+                        </Badge>
+                    ))}
+                </HStack>
+            )}
+        </HStack>
+    ) : null;
+
+    if (isLoading && !hasContent) {
+        if (headerNode === null || shapeOfSpec(skeleton) === null) {
             return <Skeleton spec={skeleton} className={className} />;
         }
         return contentSurface.provide(
             <Box {...domPassthrough(rest)} className={cn(contentSurface.className, "p-6 rounded-container", className)}>
                 <VStack gap="md">
-                    <VStack gap="xs">
-                        {title && <Typography variant="h5">{title}</Typography>}
-                        {subtitle && <Typography variant="small" color="secondary">{subtitle}</Typography>}
-                    </VStack>
+                    {headerNode}
                     <Skeleton spec={skeleton} />
                 </VStack>
             </Box>,
@@ -1121,36 +1149,7 @@ export const Chart: React.FC<ChartProps> = ({
     return contentSurface.provide(
         <Box role="group" aria-label={rest['aria-label'] ?? t('aria.chart')} className={cn(contentSurface.className, "p-6 rounded-container", className)} {...domPassthrough(rest)}>
             <VStack gap="md">
-                {(title || subtitle || (actions && actions.length > 0)) && (
-                    <HStack justify="between" align="start">
-                        <VStack gap="xs">
-                            {title && (
-                                <Typography variant="h5">
-                                    {title}
-                                </Typography>
-                            )}
-                            {subtitle && (
-                                <Typography variant="small" color="secondary">
-                                    {subtitle}
-                                </Typography>
-                            )}
-                        </VStack>
-                        {actions && actions.length > 0 && (
-                            <HStack gap="xs">
-                                {actions.map((action, idx) => (
-                                    <Badge
-                                        key={idx}
-                                        variant="default"
-                                        className="cursor-pointer hover:opacity-80 transition-opacity"
-                                        onClick={() => handleAction(action)}
-                                    >
-                                        {action.label}
-                                    </Badge>
-                                ))}
-                            </HStack>
-                        )}
-                    </HStack>
-                )}
+                {headerNode}
 
                 <HStack gap="xs" align="stretch" className="w-full">
                 {cartesian && yAxisLabel && (

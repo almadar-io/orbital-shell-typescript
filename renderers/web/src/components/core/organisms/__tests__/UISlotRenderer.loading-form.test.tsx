@@ -76,7 +76,6 @@ describe('control: data present draws the data', () => {
     ['badge', { label: 'Ready' }, 'Ready'],
     ['progress-bar', { value: 40, label: 'Budget used' }, 'Budget used'],
     ['tabs', { items: [{ id: 'a', label: 'Alpha' }] }, 'Alpha'],
-    ['stat-display', { label: 'Invoiced', value: 12 }, '12'],
     ['table-view', { columns, itemClickEvent: 'OPENED', entity: [{ id: '1', name: 'Noor' }] }, 'Noor'],
     ['page-header', { title: 'All clients' }, 'All clients'],
     ['chart', { chartType: 'bar', title: 'Margin by client', data: [{ label: 'a', value: 1 }] }, 'Margin by client'],
@@ -96,5 +95,68 @@ describe('control: data present draws the data', () => {
   it('a missing list on a component that is not loading is still reported', async () => {
     paint('table-view', { columns, itemClickEvent: 'OPENED' });
     expect(await screen.findByTestId(PATTERN_PROP_TYPE_ERROR_TESTID)).toBeTruthy();
+  });
+});
+
+const emptyTable = { columns, itemClickEvent: 'OPENED', entity: [], emptyTitle: 'No clients yet' };
+
+describe('loading over a value or an empty list', () => {
+  it('a stat of 0 shows the loading form in the value place and keeps its label', async () => {
+    const container = paint('stat-display', { label: 'Invoiced', value: 0, isLoading: true });
+    await draws(container);
+    expect(screen.getByText('Invoiced')).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
+  it('a table of [] shows loading rows, not the empty state', async () => {
+    const container = paint('table-view', Object.assign({}, emptyTable, { isLoading: true }));
+    await draws(container);
+    expect(screen.getByText('Client name')).toBeTruthy();
+    expect(screen.queryByText('No clients yet')).toBeNull();
+  });
+
+  it('a table with rows keeps them while loading', async () => {
+    const container = paint('table-view', Object.assign({}, emptyTable, { entity: [{ id: '1', name: 'Noor' }], isLoading: true }));
+    expect((await screen.findAllByText('Noor')).length).toBeGreaterThan(0);
+    expect(loading(container)).toHaveLength(0);
+  });
+
+  it('control: a table of [] that is not loading shows its empty state', async () => {
+    const container = paint('table-view', emptyTable);
+    expect(await screen.findByText('No clients yet')).toBeTruthy();
+    expect(loading(container)).toHaveLength(0);
+  });
+
+  it.each<[string, SlotContent['props'], string[]]>([
+    ['meter', { label: 'Budget used', value: 42 }, ['Budget used']],
+    ['stat-card', { label: 'Clients', value: 0 }, ['Clients']],
+    ['chart', { chartType: 'bar', title: 'Margin by client', data: [] }, ['Margin by client']],
+    ['data-grid', { itemClickEvent: 'OPENED', entity: [] }, []],
+    ['data-list', { itemClickEvent: 'OPENED', entity: [] }, []],
+    ['agent-chat-feed', { activities: [], emptyTitle: 'Nothing yet', rawLlmPreferenceKey: 'k', idPrefix: 'p' }, []],
+    ['calendar-grid', { events: [] }, []],
+    ['map-view', { markers: [] }, []],
+    ['graph-view', { nodes: [], edges: [] }, []],
+    ['graph-canvas', { title: 'Links', nodes: [] }, ['Links']],
+    ['gantt', { tasks: [] }, []],
+    ['signature-pad', { label: 'Sign here' }, ['Sign here']],
+    ['document-viewer', { title: 'Contract' }, ['Contract']],
+    ['code-block', { title: 'main.ts', code: '' }, ['main.ts']],
+    ['jazari-state-machine', {}, []],
+    ['state-machine-view', {}, []],
+    ['wizard-container', { steps: [] }, []],
+    ['navigation', { items: [] }, []],
+    ['filter-group', { entity: 'Client', filters: [] }, []],
+    ['relation-select', { name: 'client', options: [] }, []],
+    ['sidebar', { items: [] }, []],
+    ['dashboard-grid', { cells: [] }, []],
+    ['subagent-trace-panel', { subagents: [], mode: 'tab', disclosureLevel: 3 }, []],
+    ['media-gallery', { title: 'Photos', items: [] }, ['Photos']],
+    ['timeline', { title: 'History', items: [] }, ['History']],
+    ['detail-panel', { title: 'Client', fields, actions: [{ label: 'Archive', event: 'ARCHIVE' }] }, ['Client', 'Client name', 'Archive']],
+  ])('%s', async (pattern, props, real) => {
+    const container = paint(pattern, Object.assign({}, props, { isLoading: true }));
+    await draws(container);
+    for (const text of real) expect(screen.getByText(text)).toBeTruthy();
   });
 });

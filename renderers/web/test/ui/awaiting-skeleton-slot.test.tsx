@@ -20,6 +20,8 @@ import { AwaitedDrawingContext } from '../../src/providers/AwaitedDrawingContext
 import { useAwaitedDrawingSource } from '../../src/hooks/circuit/useAwaitedDrawingSource';
 import { UISlotComponent } from '../../src/components/core/organisms/UISlotRenderer';
 import { TraitFrame } from '../../src/components/core/atoms/TraitFrame';
+import { PATTERN_PROP_TYPE_ERROR_TESTID } from '@almadar/core';
+import { ENTER_SLOT_CLASS } from '../../src/lib/enter';
 
 function schema(): OrbitalSchema {
   return {
@@ -50,8 +52,10 @@ async function setup(): Promise<CircuitStore> {
   return createMemoryCircuitStore(memoryTraitDefinitions(traitIndex));
 }
 
-function Provide({ store, embedded, children }: { store: CircuitStore; embedded?: ReadonlySet<string>; children: React.ReactNode }) {
-  const source = useAwaitedDrawingSource(store, embedded, undefined);
+const PAGE_TRAITS = ["ItemBrowse", "ItemStats"];
+
+function Provide({ store, embedded, traits = PAGE_TRAITS, children }: { store: CircuitStore; embedded?: ReadonlySet<string>; traits?: readonly string[]; children: React.ReactNode }) {
+  const source = useAwaitedDrawingSource(store, embedded, traits);
   return <AwaitedDrawingContext.Provider value={source}>{children}</AwaitedDrawingContext.Provider>;
 }
 
@@ -101,7 +105,7 @@ describe('an awaited drawing', () => {
     expect(screen.queryByText('Approve')).toBeNull();
   });
 
-  it('sends nothing from its controls; the real drawing takes the same place and does', async () => {
+  it('sends nothing from its controls; the real drawing mounts fresh and does', async () => {
     const store = await setup();
     let manager!: UISlotManager;
     harness(
@@ -120,7 +124,7 @@ describe('an awaited drawing', () => {
       store.awaiting.end(['ItemBrowse']);
     });
     const real = screen.getByRole('button', { name: 'Approve' });
-    expect(real).toBe(drawn);
+    expect(real).not.toBe(drawn);
     expect(screen.getByTestId('ui-slot-main')).not.toHaveAttribute('inert');
     fireEvent.click(real);
     expect(sent.filter((type) => type.includes('APPROVE')).length).toBeGreaterThan(0);
@@ -174,5 +178,135 @@ describe('an awaited drawing', () => {
     act(() => store.awaiting.begin([MAIN]));
     expect(screen.getByTestId('ui-slot-main')).toHaveAttribute('data-slot-mode', 'empty');
     expect(screen.getByText('fb')).toBeInTheDocument();
+  });
+});
+
+const main = (drawing: AwaitingTrait['renders'][number]['drawing']) => awaiting([{ trait: 'ItemBrowse', slot: 'main', drawing }]);
+
+async function mounted(extra: { embedded?: ReadonlySet<string>; traits?: readonly string[] } = {}) {
+  const store = await setup();
+  const held: { manager?: UISlotManager } = {};
+  const view = harness(
+    <Provide store={store} {...extra}>
+      <ManagerGrabber onReady={(m) => { held.manager = m; }} />
+      <UISlotComponent slot="main" />
+    </Provide>,
+  );
+  const real = (pattern: string, props: Parameters<UISlotManager['render']>[0]['props']) =>
+    act(() => { held.manager?.render({ target: 'main', pattern, props, sourceTrait: 'ItemBrowse' }); });
+  return { store, view, held, real };
+}
+
+const approvals = () => sent.filter((type) => type.includes('APPROVE')).length;
+
+describe('the awaited drawing is its own instance', () => {
+  it('does not replay the slot entry when the real drawing replaces it, whatever its pattern', async () => {
+    const { store, real } = await mounted();
+    act(() => store.awaiting.begin([MAIN]));
+    real('typography', { content: 'Answered' });
+    act(() => store.awaiting.end(['ItemBrowse']));
+    expect(screen.getByTestId('ui-slot-main')).not.toHaveClass(ENTER_SLOT_CLASS);
+  });
+
+  it('control: a later pattern change plays the entry; a data refresh keeps its element', async () => {
+    const { real } = await mounted();
+    real('button', { label: 'One', action: 'APPROVE' });
+    const first = screen.getByRole('button', { name: 'One' });
+    real('button', { label: 'Two', action: 'APPROVE' });
+    expect(screen.getByRole('button', { name: 'Two' })).toBe(first);
+    real('typography', { content: 'Other' });
+    expect(screen.getByTestId('ui-slot-main')).toHaveClass(ENTER_SLOT_CLASS);
+  });
+});
+
+describe('a prop the answer brings', () => {
+  it('paints loading lines in an awaited drawing, not the error box', async () => {
+    const { store, view } = await mounted();
+    act(() => store.awaiting.begin([main({ type: 'accordion', isLoading: true })]));
+    expect(screen.queryByTestId(PATTERN_PROP_TYPE_ERROR_TESTID)).toBeNull();
+    expect(view.container.querySelector('[data-skeleton]')).not.toBeNull();
+  });
+
+  it('control: a real drawing that lacks it still reports the error', async () => {
+    const { real } = await mounted();
+    real('accordion', { isLoading: true });
+    expect(screen.getByTestId(PATTERN_PROP_TYPE_ERROR_TESTID)).toBeInTheDocument();
+  });
+});
+
+describe('a childless stack', () => {
+  it('that is loading paints', async () => {
+    const { store, view } = await mounted();
+    act(() => store.awaiting.begin([main({ type: 'stack', children: [{ type: 'stack', isLoading: true }] })]));
+    expect(view.container.querySelector('[data-skeleton]')).not.toBeNull();
+  });
+
+  it('control: that is not loading paints nothing', async () => {
+    const { store, view } = await mounted();
+    act(() => store.awaiting.begin([main({ type: 'stack', children: [{ type: 'stack' }] })]));
+    expect(view.container.querySelectorAll('[data-pattern-type="stack"]')).toHaveLength(1);
+  });
+});
+
+describe('a live trait frame inside an awaited drawing', () => {
+  it('stays usable on the page bus; the drawing around it does not', async () => {
+    const { store, held } = await mounted({ embedded: new Set(['ItemStats']) });
+    act(() => { held.manager?.updateTraitContent('ItemStats', { pattern: 'button', props: { label: 'Live', action: 'APPROVE' }, slot: 'main', priority: 0 }); });
+    act(() => store.awaiting.begin([main({ type: 'stack', children: ['@trait.ItemStats', button('Drawn')] })]));
+    const live = screen.getByRole('button', { name: 'Live' });
+    expect(live.closest('[inert]')).toBeNull();
+    fireEvent.click(live);
+    expect(approvals()).toBe(1);
+    const drawn = screen.getByRole('button', { name: 'Drawn' });
+    expect(drawn.closest('[inert]')).not.toBeNull();
+    fireEvent.click(drawn);
+    expect(approvals()).toBe(1);
+  });
+});
+
+describe('a key map', () => {
+  const keys = { type: 'stack', keyMap: { ArrowUp: 'APPROVE' }, children: [button('Drawn')] };
+
+  it('does not listen in an awaited drawing', async () => {
+    const { store } = await mounted();
+    act(() => store.awaiting.begin([main(keys)]));
+    expect(fireEvent.keyDown(window, { code: 'ArrowUp' })).toBe(true);
+  });
+
+  it('control: listens in the real one', async () => {
+    const { real } = await mounted();
+    real('stack', { keyMap: keys.keyMap, children: keys.children });
+    expect(fireEvent.keyDown(window, { code: 'ArrowUp' })).toBe(false);
+    expect(approvals()).toBe(1);
+  });
+});
+
+describe('a modal node inside an inline drawing', () => {
+  const modal = { isOpen: true, title: 'Drawn dialog' };
+
+  it('is not painted while awaited', async () => {
+    const { store } = await mounted();
+    act(() => store.awaiting.begin([main({ type: 'modal', ...modal })]));
+    expect(screen.queryByText('Drawn dialog')).toBeNull();
+  });
+
+  it('control: is painted when real', async () => {
+    const { real } = await mounted();
+    real('modal', modal);
+    expect(screen.getByText('Drawn dialog')).toBeInTheDocument();
+  });
+});
+
+describe('the page on screen', () => {
+  it('paints nothing for a trait it does not have', async () => {
+    const { store } = await mounted({ traits: ['ItemStats'] });
+    act(() => store.awaiting.begin([MAIN]));
+    expect(screen.queryByText('Approve')).toBeNull();
+  });
+
+  it('control: paints for a trait it has', async () => {
+    const { store } = await mounted({ traits: ['ItemBrowse'] });
+    act(() => store.awaiting.begin([MAIN]));
+    expect(screen.getByText('Approve')).toBeInTheDocument();
   });
 });

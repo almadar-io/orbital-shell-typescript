@@ -25,7 +25,7 @@ import { useSwipeGesture } from "../../../hooks/useSwipeGesture";
 import { useTranslate } from '../../../core';
 
 import { domPassthrough } from '../../../core';
-import { LoadingBlock } from './Skeleton';
+import { LoadingLines } from './Skeleton';
 /**
  * Number of day columns rendered at once. Matches the responsiveness-
  * audit tiers exactly: 1 day on mobile (≤640), 3 on tablet (641–1024),
@@ -480,9 +480,7 @@ export function CalendarGrid({
     );
   };
 
-  if (isLoading && events === undefined) {
-    return <LoadingBlock height={400} className={className} />;
-  }
+  const loadingRows = isLoading && evs.length === 0 ? <LoadingLines /> : null;
 
   if (span !== 'week') {
     const anchor = weekStart ?? new Date();
@@ -518,6 +516,7 @@ export function CalendarGrid({
             </Box>
           </VStack>
         ))}
+        {loadingRows}
       </VStack>,
     );
   }
@@ -667,6 +666,7 @@ export function CalendarGrid({
           ))}
         </Box>
       </Box>
+      {loadingRows}
     </Box>
   );
 }

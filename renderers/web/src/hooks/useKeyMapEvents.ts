@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import type { EventKey } from '@almadar/core';
 import { useEventBus } from '../core/hooks/useEventBus';
 import { resolveKeyMapEvent } from '../lib/keyMapEvent';
+import { useInAwaitedDrawing } from '../providers/AwaitedDrawingContext';
 
 export interface KeyMapOptions {
   /** A held key emits once: the browser's auto-repeat keydowns are dropped. */
@@ -19,6 +20,7 @@ export interface KeyMapOptions {
  */
 export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, keyUpMap: Record<string, EventKey> | undefined, options: KeyMapOptions = {}): void {
   const eventBus = useEventBus();
+  const awaited = useInAwaitedDrawing();
   const { ignoreRepeat = false, ignoreHandled = false } = options;
   // Keyed by content: a parent passing a fresh literal each render must not re-attach the
   // listeners every frame and drop the keys that land in the gap.
@@ -28,7 +30,7 @@ export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, ke
   const stableKeyUpMap = useMemo(() => keyUpMap, [keyUpMapKey]);
 
   useEffect(() => {
-    if (!stableKeyMap && !stableKeyUpMap) return;
+    if (awaited || (!stableKeyMap && !stableKeyUpMap)) return;
     const held = new Map<string, EventKey>();
     const onDown = (e: KeyboardEvent) => {
       if (ignoreHandled && e.defaultPrevented) return;
@@ -57,5 +59,5 @@ export function useKeyMapEvents(keyMap: Record<string, EventKey> | undefined, ke
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
-  }, [stableKeyMap, stableKeyUpMap, ignoreRepeat, ignoreHandled, eventBus]);
+  }, [stableKeyMap, stableKeyUpMap, ignoreRepeat, ignoreHandled, eventBus, awaited]);
 }

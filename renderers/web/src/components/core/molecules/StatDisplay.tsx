@@ -183,31 +183,12 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
     );
   }
 
-  if (isLoading && value === undefined) {
-    if (shapeOfSpec(skeleton) === null) return null;
-    const loadingBody = (
-      <>
-        <Typography variant={compact ? 'caption' : 'overline'} color="secondary" isLoading>{label}</Typography>
-        <Box className="w-24">
-          <Skeleton variant="text" rows={1} className="[&>*]:h-7 [&>*]:w-full" />
-        </Box>
-      </>
-    );
-    if (compact) {
-      return (
-        <HStack {...domPassthrough(rest)} gap="sm" className={cn('items-center', className)}>
-          {loadingBody}
-        </HStack>
-      );
-    }
-    return contentSurface.provide(
-      <Box {...domPassthrough(rest)} className={cn(contentSurface.className, 'rounded-container h-full', padSizes[size], lookStyles[look], className)}>
-        <VStack gap="none" className="space-y-1">
-          {loadingBody}
-        </VStack>
-      </Box>,
-    );
-  }
+  if (isLoading && shapeOfSpec(skeleton) === null) return null;
+  const loadingValue = (
+    <Box className="w-24">
+      <Skeleton variant="text" rows={1} className="[&>*]:h-7 [&>*]:w-full" />
+    </Box>
+  );
 
   // Compact mode: inline badge style
   if (compact) {
@@ -220,9 +201,11 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
       >
         {ResolvedIcon && <ResolvedIcon className={cn(iconSizes[size], iconColor)} />}
         <Typography variant="caption" color="secondary" isLoading={isLoading}>{label}</Typography>
-        <Typography variant="h4" as="p" className={cn('', valueSizes[size], variantColor[variant])}>
-          {displayValue}
-        </Typography>
+        {isLoading ? loadingValue : (
+          <Typography variant="h4" as="p" className={cn('', valueSizes[size], variantColor[variant])}>
+            {displayValue}
+          </Typography>
+        )}
         {showTrend && (
           <Typography variant="caption" className={cn('font-semibold', trendIsGood ? 'text-success' : 'text-error')}>
             {trendLabel}
@@ -247,9 +230,11 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
         <VStack gap="none" className="space-y-1 flex-1">
           <Typography variant="overline" color="secondary" isLoading={isLoading}>{label}</Typography>
           <HStack gap="sm" align="end">
-            <Typography variant="h4" as="p" className={cn('', valueSizes[size], variantColor[variant])}>
-              {displayValue}
-            </Typography>
+            {isLoading ? loadingValue : (
+              <Typography variant="h4" as="p" className={cn('', valueSizes[size], variantColor[variant])}>
+                {displayValue}
+              </Typography>
+            )}
             {showTrend && (
               <Typography
                 variant="caption"
@@ -260,7 +245,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
             )}
           </HStack>
           {captionNode}
-          {showTarget && (
+          {showTarget && !isLoading && (
             <Box className="mt-2 h-1.5 w-full bg-muted rounded-full overflow-hidden">
               <Box
                 className={cn('h-full rounded-full transition-all', `bg-${variant === 'default' ? 'primary' : variant}`)}

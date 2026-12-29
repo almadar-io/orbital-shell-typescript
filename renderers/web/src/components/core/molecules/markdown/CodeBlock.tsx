@@ -1950,13 +1950,14 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     }, [code]);
 
     // ── Loading / error / empty guards ───────────────────────────────────────
-    if (isLoading) {
+    const awaited = isLoading && !activeCode && !diffLines;
+    if (awaited && !isViewerMode) {
       return <LoadingState message={t('common.loading')} className={className} />;
     }
-    if (error) {
+    if (error && !awaited) {
       return <ErrorState title={t('display.codeViewerError')} message={error.message} className={className} />;
     }
-    if (isViewerMode && !activeCode && !diffLines) {
+    if (isViewerMode && !activeCode && !diffLines && !awaited) {
       return <EmptyState icon={CodeIcon} title={t('display.noCode')} description={t('codeBlock.noCode')} className={className} />;
     }
 
@@ -2037,7 +2038,9 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
               </HStack>
             </HStack>
             <Box ref={viewerScrollRef} className="overflow-auto min-h-0 bg-muted/20" style={{ maxHeight }} dir={codeDir} role="group" tabIndex={viewerScrollStop} aria-label={title ?? t('codeBlock.region')}>
-              {diffLines ? (
+              {awaited ? (
+                <LoadingState message={t('common.loading')} />
+              ) : diffLines ? (
                 <div style={{ display: 'flex', flexDirection: 'column' }} className="font-mono text-xs">
                   {diffRowElements}
                 </div>

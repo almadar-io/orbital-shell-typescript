@@ -38,6 +38,6 @@ describe('StatCard paints what the program computed', () => {
 
   it('a loading card paints a skeleton', () => {
     const { container } = wrap(<StatCard label="Loading" isLoading />);
-    expect(container.querySelector('.animate-pulse')).not.toBeNull();
+    expect(container.querySelector('[data-skeleton]')).not.toBeNull();
   });
 });

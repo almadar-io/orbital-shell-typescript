@@ -1093,8 +1093,44 @@ const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
         };
     })();
 
-    if (isLoading && givenNodes === undefined) {
-        return <LoadingBlock height={height} className={className} />;
+    const headerNode = (title || (actions && actions.length > 0)) ? (
+        <HStack
+            gap="sm"
+            align="center"
+            justify="between"
+            className="px-4 py-2 border-b border-border"
+            data-graph-header
+        >
+            {title && (
+                <Typography variant="h6">
+                    {title}
+                </Typography>
+            )}
+            <HStack gap="xs" align="center">
+                {actions?.map((action, idx) => (
+                    <Badge
+                        key={idx}
+                        variant="default"
+                        className="cursor-pointer hover:opacity-80 transition-opacity"
+                        onClick={() => handleAction(action)}
+                    >
+                        {action.label}
+                    </Badge>
+                ))}
+            </HStack>
+        </HStack>
+    ) : null;
+
+    if (isLoading && propNodes.length === 0) {
+        if (headerNode === null) return <LoadingBlock height={height} className={className} />;
+        return (
+            <Card padding="none" className={cn("overflow-hidden", className)}>
+                <VStack gap="none">
+                    {headerNode}
+                    <LoadingBlock height={height} />
+                </VStack>
+            </Card>
+        );
     }
 
     if (error) {
@@ -1120,33 +1156,7 @@ const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
     return (
         <Card padding="none" className={cn("overflow-hidden", className)}>
             <VStack gap="none">
-                {(title || (actions && actions.length > 0)) && (
-                    <HStack
-                        gap="sm"
-                        align="center"
-                        justify="between"
-                        className="px-4 py-2 border-b border-border"
-                        data-graph-header
-                    >
-                        {title && (
-                            <Typography variant="h6">
-                                {title}
-                            </Typography>
-                        )}
-                        <HStack gap="xs" align="center">
-                            {actions?.map((action, idx) => (
-                                <Badge
-                                    key={idx}
-                                    variant="default"
-                                    className="cursor-pointer hover:opacity-80 transition-opacity"
-                                    onClick={() => handleAction(action)}
-                                >
-                                    {action.label}
-                                </Badge>
-                            ))}
-                        </HStack>
-                    </HStack>
-                )}
+                {headerNode}
 
                 {/* Canvas — necessary for performant graph rendering */}
                 <Box className="relative w-full bg-background" data-graph-stage>

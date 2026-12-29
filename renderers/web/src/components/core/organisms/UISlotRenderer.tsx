@@ -54,8 +54,8 @@ import { createLogger } from '@almadar/logger';
 import { propTypeMismatches } from '../../../lib/propTypeMismatch';
 
 const scopeWrapLog = createLogger("almadar:ui:scope-wrap");
-import { Skeleton, type SkeletonVariant } from "../molecules/Skeleton";
-import { AwaitedPaint, awaitedAttributes, useAwaitedDrawing } from "../../../providers/AwaitedDrawingContext";
+import { LoadingLines, Skeleton, type SkeletonVariant } from "../molecules/Skeleton";
+import { AwaitedPaint, awaitedAttributes, useAwaitedDrawing, useInAwaitedDrawing } from "../../../providers/AwaitedDrawingContext";
 
 // Shared renderer imports (synced from @almadar/core/patterns renderer)
 import { isPortalSlot, SLOT_DEFINITIONS } from "../../../renderer";
@@ -620,10 +620,13 @@ function ResolvedSlotContent({
   const painted = content ?? awaited;
   const slotContentKey = compiledMode ? `${sourceTrait ?? ""}:${pattern ?? ""}` : `${painted?.sourceTrait ?? ""}:${painted?.pattern ?? ""}`;
   // No entry on an awaited drawing, nor on the real one that takes its place.
-  const [awaitedKey, setAwaitedKey] = useState<string | null>(null);
-  if (awaited !== null && awaitedKey !== slotContentKey) setAwaitedKey(slotContentKey);
-  if (awaited === null && content && awaitedKey !== null && awaitedKey !== slotContentKey) setAwaitedKey(null);
-  const enterPlays = slotEnterActive && awaited === null && awaitedKey !== slotContentKey;
+  // `quietKey`: '' while an awaited drawing is up, then the key of what replaced it.
+  const [quietKey, setQuietKey] = useState<string | null>(null);
+  if (awaited !== null && quietKey !== "") setQuietKey("");
+  if (awaited === null && content && quietKey !== null && quietKey !== slotContentKey) {
+    setQuietKey(quietKey === "" ? slotContentKey : null);
+  }
+  const enterPlays = slotEnterActive && awaited === null && quietKey !== "" && quietKey !== slotContentKey;
   const slotBoxRef = useRef<HTMLDivElement>(null);
   useSlotEnterRestart(slotBoxRef, slotContentKey, enterPlays);
 
@@ -823,7 +826,7 @@ function ResolvedSlotContent({
   );
 
   const wrappedContent = (
-    <AwaitedPaint awaiting={awaited !== null}>
+    <AwaitedPaint key={awaited !== null ? "awaited" : "live"} awaiting={awaited !== null}>
       {suspenseConfig.enabled ? (
         <ErrorBoundary>
           <Suspense fallback={getSlotFallback(slot, suspenseConfig)}>
@@ -843,7 +846,8 @@ function ResolvedSlotContent({
       ref={slotBoxRef}
       id={`slot-${slot}`}
       className={cn("ui-slot", `ui-slot-${slot}`, enterPlays && ENTER_SLOT_CLASS, regionClassName)}
-      {...awaitedAttributes(awaited !== null)}
+      // `inert` is inherited: a drawing that embeds a trait frame marks its own nodes instead.
+      {...awaitedAttributes(awaited !== null, awaited !== null && !holdsTraitFrame(awaited.props))}
       data-pattern={shownContent.pattern}
       data-source-trait={shownContent.sourceTrait}
       data-testid={`ui-slot-${slot}`}
@@ -1404,6 +1408,7 @@ function renderPatternChildren(
       (_childType === 'stack' || _childType === 'vstack' || _childType === 'hstack') &&
       resolvedProps.className === undefined &&
       resolvedProps.style === undefined &&
+      resolvedProps.isLoading !== true &&
       (childKids === undefined ||
         childKids === null ||
         (Array.isArray(childKids) && !(childKids as ReadonlyArray<SlotPropValue>).length));
@@ -1610,6 +1615,10 @@ function subtreeHasTraitRef(value: object): boolean {
   }
   traitRefPresenceCache.set(value, found);
   return found;
+}
+
+function holdsTraitFrame(props: SlotProps | string): boolean {
+  return typeof props === "string" ? TRAIT_BINDING_RE.test(props) : subtreeHasTraitRef(props);
 }
 
 function substituteTraitRefsDeep(
@@ -1841,6 +1850,7 @@ function SlotContentRenderer({
   // so the trait state machine receives the dispatch.
   const eventBus = useEventBus();
   const { t } = useTranslate();
+  const inAwaited = useInAwaitedDrawing();
 
   // Entity schema context (optional — only available in runtime mode)
   const schemaCtx = useEntitySchemaOptional();
@@ -1849,6 +1859,9 @@ function SlotContentRenderer({
   const orbitalName = schemaCtx && content.sourceTrait !== undefined
     ? schemaCtx.orbitalsByTrait.get(content.sourceTrait)
     : undefined;
+
+  // A pattern that paints its own backdrop portals out of the busy, inert drawing: not painted in one.
+  if (inAwaited && SELF_OVERLAY_PATTERN_TYPES.has(content.pattern)) return <></>;
 
   const PatternComponent = getComponentForPattern(content.pattern);
 
@@ -2049,6 +2062,10 @@ function SlotContentRenderer({
     // string reaching an array prop) is reported on this element, not thrown.
     // Children rendered here arrive through the JSX channel, so they count as present.
     const typeMismatches = propTypeMismatches(propsSchema, finalProps, renderedChildren !== undefined ? ['children'] : []);
+    // Awaited data left this prop out: loading lines, not an error.
+    if (inAwaited && finalProps.isLoading === true && typeMismatches.length > 0 && typeMismatches.every((m) => m.got === 'missing')) {
+      return <LoadingLines />;
+    }
     if (typeMismatches.length > 0) {
       slotLog.error('SlotContentRenderer:prop-type-mismatch', {
         pattern: content.pattern,
@@ -2095,7 +2112,7 @@ function SlotContentRenderer({
     return (
       <Box
         className="slot-content contents"
-        {...awaitedAttributes(awaited)}
+        {...awaitedAttributes(awaited, inAwaited && !holdsTraitFrame(content.props))}
         data-pattern={content.pattern}
         data-id={content.id}
         data-node-id={content.nodeId}

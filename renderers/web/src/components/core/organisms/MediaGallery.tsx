@@ -170,16 +170,9 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({
         });
     }, [propItems, entityData, srcField, captionField]);
 
-    if (isLoading && propItems === undefined && entity === undefined) {
-        return (
-            <Box {...domPassthrough(rest)} className={className}>
-                {title && <Typography variant="h5">{title}</Typography>}
-                <Skeleton variant="grid" />
-            </Box>
-        );
-    }
+    const awaited = isLoading && items.length === 0;
 
-    if (error) {
+    if (error && !awaited) {
         return (
             <Box {...domPassthrough(rest)}>
                 <ErrorState
@@ -191,7 +184,7 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({
         );
     }
 
-    if (items.length === 0 && !showUpload) {
+    if (items.length === 0 && !showUpload && !awaited) {
         return (
             <Box {...domPassthrough(rest)}>
                 <EmptyState
@@ -248,6 +241,8 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({
                             <Badge variant="info">{t('table.bulk.selected', { count: selectedItems.length })}</Badge>
                         </HStack>
                     )}
+
+                    {awaited && <Skeleton variant="grid" />}
 
                     {/* Grid — using CSS grid here since almadar SimpleGrid doesn't support all column configs */}
                     <Box

@@ -17,7 +17,7 @@ import type { A11yProps, EventEmit, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Card, Typography, Button, Box, Input } from '../../../core';
 import { VStack, HStack } from '../../../core';
-import { LoadingState } from "./LoadingState";
+import { Skeleton } from "./Skeleton";
 import { ErrorState } from "./ErrorState";
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -207,11 +207,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
         }
     }, [signEvent, eventBus]);
 
-    if (isLoading) {
-        return <LoadingState message={t('common.loading')} className={className} />;
-    }
-
-    if (error) {
+    if (error && !isLoading) {
         return (
             <ErrorState
                 title={t('display.signaturePadError')}
@@ -239,11 +235,12 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
                         !readOnly && "cursor-crosshair",
                     )}
                 >
+                    {isLoading && <Skeleton variant="text" rows={1} className="[&>*]:w-full" />}
                     <canvas
                         ref={canvasRef}
                         width={600}
                         height={height}
-                        className="w-full touch-none"
+                        className={cn("w-full touch-none", isLoading && "hidden")}
                         style={{ height }}
                         role="img"
                         aria-label={resolvedLabel || t('signaturePad.label')}

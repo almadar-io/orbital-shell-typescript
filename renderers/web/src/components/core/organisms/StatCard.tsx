@@ -19,6 +19,7 @@ import type { DisplayStateProps } from "./types";
 import type { A11yProps } from "@almadar/core";
 import { domPassthrough } from '../../../core';
 import { formatValue } from '../../../core';
+import { Skeleton } from '../molecules/Skeleton';
 
 /** A metric the program already computed: the host paints its value. */
 export interface MetricDefinition {
@@ -128,23 +129,14 @@ export const StatCard: React.FC<StatCardProps> = ({
     ? metrics.map((metric) => ({ label: metric.label, value: metric.value ?? 0, format: metric.format }))
     : null;
 
+  const loadingValue = (
+    <Box className="w-24">
+      <Skeleton variant="text" rows={1} className="[&>*]:h-7 [&>*]:w-full" />
+    </Box>
+  );
+
   // If multiple metrics, render them as a row of stats
   if (schemaStats && schemaStats.length > 1) {
-    if (isLoading) {
-      return contentSurface.provide(
-        <Box {...domPassthrough(rest)} className={cn("grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))]", className)}>
-          {schemaStats.map((_, idx) => (
-            <Box key={idx} className={tileClass}>
-              <VStack gap="xs" className="animate-pulse">
-                <Box className="h-3 bg-muted rounded w-16" />
-                <Box className="h-6 bg-muted rounded w-12" />
-              </VStack>
-            </Box>
-          ))}
-        </Box>,
-      );
-    }
-
     return contentSurface.provide(
       <Box {...domPassthrough(rest)} className={cn("grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))]", className)}>
         {schemaStats.map((stat, idx) => (
@@ -152,9 +144,11 @@ export const StatCard: React.FC<StatCardProps> = ({
             <Typography variant="overline" color="secondary">
               {stat.label}
             </Typography>
-            <Typography variant="h4" className="text-xl tabular-nums">
-              {formatValue(stat.value, stat.format ?? "number", fmt)}
-            </Typography>
+            {isLoading ? loadingValue : (
+              <Typography variant="h4" className="text-xl tabular-nums">
+                {formatValue(stat.value, stat.format ?? "number", fmt)}
+              </Typography>
+            )}
           </Box>
         ))}
       </Box>,
@@ -194,18 +188,6 @@ export const StatCard: React.FC<StatCardProps> = ({
     );
   }
 
-  if (isLoading) {
-    return contentSurface.provide(
-      <Box {...domPassthrough(rest)} className={cn(contentSurface.className, "p-6 rounded-container", className)}>
-        <VStack gap="sm" className="animate-pulse">
-          <Box className="h-4 bg-muted rounded w-24" />
-          <Box className="h-8 bg-muted rounded w-32" />
-          <Box className="h-4 bg-muted rounded w-20" />
-        </VStack>
-      </Box>,
-    );
-  }
-
   return contentSurface.provide(
     <Box
       {...domPassthrough(rest)}
@@ -217,9 +199,11 @@ export const StatCard: React.FC<StatCardProps> = ({
           <Typography variant="overline" color="secondary">
             {label}
           </Typography>
-          <Typography variant="h4" className="text-2xl tabular-nums">
-            {typeof value === "number" ? formatValue(value, schemaStats?.[0]?.format ?? "number", fmt) : value}
-          </Typography>
+          {isLoading ? loadingValue : (
+            <Typography variant="h4" className="text-2xl tabular-nums">
+              {typeof value === "number" ? formatValue(value, schemaStats?.[0]?.format ?? "number", fmt) : value}
+            </Typography>
+          )}
 
           {/* Trend indicator */}
           {calculatedTrend !== undefined && (

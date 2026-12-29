@@ -915,6 +915,7 @@ export const SubagentTracePanel: React.FC<SubagentTracePanelProps> = ({
   mode = 'overlay',
   coordinatorActivities,
   coordinatorMessages,
+  isLoading = false,
   ...rest
 }) => {
   const { t } = useTranslate();
@@ -926,7 +927,7 @@ export const SubagentTracePanel: React.FC<SubagentTracePanelProps> = ({
   // In tab mode, the panel is always visible — the `open` flag is ignored
   // because the tab IS the visibility state.
   if (mode === 'overlay' && !open) return null;
-  if (givenSubagents === undefined) return <LoadingLines />;
+  if (givenSubagents === undefined || (isLoading && givenSubagents.length === 0)) return <LoadingLines />;
 
   const isTabMode = mode === 'tab';
   const isRichMode = isTabMode || disclosureLevel >= 3;

@@ -152,6 +152,8 @@ export const RelationSelect: React.FC<RelationSelectProps> = ({
     return found;
   }, [options, value, name]);
 
+  const awaited = isLoading && options.length === 0;
+
   // Filter options by search query
   const filteredOptions = useMemo(() => {
     if (!searchQuery.trim()) return options;
@@ -294,7 +296,7 @@ export const RelationSelect: React.FC<RelationSelectProps> = ({
             !selectedOption && "text-muted-foreground",
           )}
         >
-          {isLoading ? (
+          {awaited ? (
             <HStack gap="xs" align="center">
               <Spinner size="sm" />
               <Typography as="span">{t('common.loading')}</Typography>
@@ -358,7 +360,7 @@ export const RelationSelect: React.FC<RelationSelectProps> = ({
 
           {/* Options list */}
           <Box overflow="auto" className="max-h-60" id={listboxId} role="listbox">
-            {isLoading ? (
+            {awaited ? (
               <Box padding="md" display="flex" className="justify-center">
                 <Spinner size="md" color="primary" />
               </Box>

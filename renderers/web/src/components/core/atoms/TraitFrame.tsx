@@ -114,7 +114,7 @@ export function TraitFrame({
   // embedded patterns (including nested `@trait.*` references) go
   // through the same recursive walker.
   const rendered = (
-    <AwaitedPaint awaiting={awaiting}>
+    <AwaitedPaint key={awaiting ? "awaited" : "live"} awaiting={awaiting}>
       <SlotContentRenderer
         content={shown}
         awaited={awaiting}

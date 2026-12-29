@@ -529,7 +529,7 @@ export function TableView({
   // "columns appear momentarily then disappear" flicker. DataTable.tsx already
   // avoids this by keeping <thead> and putting the empty check inside the table;
   // the three states now collapse to one status row rendered UNDER the header.
-  const awaited = isLoading && entity === undefined;
+  const awaited = isLoading && data.length === 0;
   const statusNode = awaited ? (
     <Skeleton spec={skeleton} />
   ) : error ? (

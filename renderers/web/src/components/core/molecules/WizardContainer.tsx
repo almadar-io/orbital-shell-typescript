@@ -257,7 +257,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
     }
   };
 
-  if (isLoading) return <LoadingState {...domPassthrough(rest)} className={className} />;
+  if (isLoading && totalSteps === 0) return <LoadingState {...domPassthrough(rest)} className={className} />;
   if (error) return <ErrorState {...domPassthrough(rest)} message={error.message} className={className} role="alert" />;
 
   return (

@@ -168,6 +168,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   closeEvent,
   logoClickEvent,
   className,
+  isLoading = false,
   ...rest
 }) => {
   const { emit } = useEventBus();
@@ -275,7 +276,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Navigation */}
       <Box as="nav" className="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
-        {items === undefined ? <LoadingLines /> : items.map((item) => (
+        {items === undefined || (isLoading && items.length === 0) ? <LoadingLines /> : items.map((item) => (
           <SidebarNavItem
             key={item.id}
             item={item}

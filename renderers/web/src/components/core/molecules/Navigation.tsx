@@ -156,18 +156,21 @@ export const Navigation: React.FC<NavigationProps> = ({
     );
   };
 
+  const awaited = isLoading && !items?.length;
+  const failed = !isLoading && error;
+
   return (
     <Box
       as="nav"
       {...domPassthrough(rest)}
       aria-busy={isLoading || undefined}
       className={cn(
-        !isLoading && !error && 'flex',
-        !isLoading && !error && (orientation === 'horizontal' ? 'flex-row items-center gap-1' : 'flex-col gap-1'),
+        !awaited && !failed && 'flex',
+        !awaited && !failed && (orientation === 'horizontal' ? 'flex-row items-center gap-1' : 'flex-col gap-1'),
         className
       )}
     >
-      {isLoading ? <LoadingState /> : error ? <ErrorState role="alert" message={error.message} /> : items.map((item) => {
+      {awaited ? <LoadingState /> : failed ? <ErrorState role="alert" message={failed.message} /> : items.map((item) => {
         const hasSubMenu = !!(item.subMenu && item.subMenu.length > 0);
         return renderNavigationItem(item, hasSubMenu);
       })}

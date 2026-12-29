@@ -11,7 +11,7 @@ import React, { useMemo, useCallback } from "react";
 import { cn } from '../../../core';
 import { Card, Typography, Badge, Box } from '../../../core';
 import { VStack, HStack } from '../../../core';
-import { LoadingState } from "./LoadingState";
+import { Skeleton } from "./Skeleton";
 import { ErrorState } from "./ErrorState";
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -142,19 +142,22 @@ export const Meter: React.FC<MeterProps> = ({
     }, [safeVal, unit]);
 
     const meterProps = {
-        role: "meter" as const,
+        role: isLoading ? undefined : "meter" as const,
         "aria-label": ariaLabel ?? label,
-        "aria-valuemin": min,
-        "aria-valuemax": max,
-        "aria-valuenow": Math.min(Math.max(safeVal, min), max),
-        "aria-valuetext": displayValue,
+        "aria-valuemin": isLoading ? undefined : min,
+        "aria-valuemax": isLoading ? undefined : max,
+        "aria-valuenow": isLoading ? undefined : Math.min(Math.max(safeVal, min), max),
+        "aria-valuetext": isLoading ? undefined : displayValue,
+        "aria-busy": isLoading || undefined,
     };
 
-    if (isLoading) {
-        return <LoadingState message={t('common.loading')} className={className} />;
-    }
+    const loadingValue = (
+        <Box className="w-12">
+            <Skeleton variant="text" rows={1} className="[&>*]:w-full" />
+        </Box>
+    );
 
-    if (error) {
+    if (error && !isLoading) {
         return (
             <ErrorState
                 title={t('display.meterError')}
@@ -194,28 +197,32 @@ export const Meter: React.FC<MeterProps> = ({
                                 stroke="var(--color-muted)"
                                 strokeWidth={dims.stroke}
                             />
-                            <circle
-                                cx={center}
-                                cy={center}
-                                r={radius}
-                                fill="none"
-                                stroke={activeColor}
-                                strokeWidth={dims.stroke}
-                                strokeDasharray={circumference}
-                                strokeDashoffset={offset}
-                                strokeLinecap="round"
-                                className="transition-all duration-slow ease-emphasized"
-                            />
+                            {!isLoading && (
+                                <circle
+                                    cx={center}
+                                    cy={center}
+                                    r={radius}
+                                    fill="none"
+                                    stroke={activeColor}
+                                    strokeWidth={dims.stroke}
+                                    strokeDasharray={circumference}
+                                    strokeDashoffset={offset}
+                                    strokeLinecap="round"
+                                    className="transition-all duration-slow ease-emphasized"
+                                />
+                            )}
                         </svg>
-                        {showValue && (
+                        {(showValue || isLoading) && (
                             <Box className="absolute inset-0 flex items-center justify-center">
-                                <Typography
-                                    variant="h5"
-                                    className="tabular-nums"
-                                    style={{ fontSize: dims.fontSize }}
-                                >
-                                    {displayValue}
-                                </Typography>
+                                {isLoading ? loadingValue : (
+                                    <Typography
+                                        variant="h5"
+                                        className="tabular-nums"
+                                        style={{ fontSize: dims.fontSize }}
+                                    >
+                                        {displayValue}
+                                    </Typography>
+                                )}
                             </Box>
                         )}
                     </Box>
@@ -252,15 +259,15 @@ export const Meter: React.FC<MeterProps> = ({
                                     {label}
                                 </Typography>
                             )}
-                            {showValue && (
+                            {showValue && (isLoading ? loadingValue : (
                                 <Typography variant="small" weight="bold" className="tabular-nums">
                                     {displayValue}
                                 </Typography>
-                            )}
+                            ))}
                         </HStack>
                     )}
                     <HStack gap="xs" className="w-full" {...meterProps}>
-                        {Array.from({ length: segments }).map((_, idx) => {
+                        {isLoading ? <Skeleton variant="text" rows={1} className="w-full [&>*]:h-2 [&>*]:w-full" /> : Array.from({ length: segments }).map((_, idx) => {
                             const isActive = idx < activeSegments;
                             const segColor = isActive
                                 ? getColorForValue(((idx + 1) / segments) * max, max, thresholds)
@@ -303,21 +310,23 @@ export const Meter: React.FC<MeterProps> = ({
                                 {label}
                             </Typography>
                         )}
-                        {showValue && (
+                        {showValue && (isLoading ? loadingValue : (
                             <Typography variant="small" weight="bold" className="tabular-nums">
                                 {displayValue}
                             </Typography>
-                        )}
+                        ))}
                     </HStack>
                 )}
                 <Box className="w-full h-3 bg-muted rounded-full overflow-hidden" {...meterProps}>
-                    <Box
-                        className="h-full rounded-full transition-all duration-slow ease-emphasized"
-                        style={{
-                            width: `${percentage}%`,
-                            backgroundColor: activeColor,
-                        }}
-                    />
+                    {isLoading ? <Skeleton variant="text" rows={1} className="[&>*]:h-3 [&>*]:w-full" /> : (
+                        <Box
+                            className="h-full rounded-full transition-all duration-slow ease-emphasized"
+                            style={{
+                                width: `${percentage}%`,
+                                backgroundColor: activeColor,
+                            }}
+                        />
+                    )}
                 </Box>
                 {/* Min/Max labels */}
                 <HStack justify="between" className="w-full">

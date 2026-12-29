@@ -79,7 +79,7 @@ const JazariView: React.FC<JazariStateMachineProps> = ({
     return trait ? traitLevelFromTrait(trait, entity?.name ?? '') : null;
   }, [schema, traitProp, traitIndex, entity]);
 
-  if (isLoading) {
+  if (isLoading && (!traitData || traitData.states.length === 0)) {
     return <LoadingState {...domPassthrough(rest)} message={t('stateMachine.loading')} />;
   }
 

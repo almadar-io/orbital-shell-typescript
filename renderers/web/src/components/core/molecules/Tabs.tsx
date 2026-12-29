@@ -269,6 +269,14 @@ export const Tabs: React.FC<TabsProps> = ({
   const activeTabContent = safeItems.find(item => item.id === activeTab)?.content;
   const rendersPanel = activeTabContent !== undefined && activeTabContent !== null;
 
+  if (isLoading && safeItems.length === 0) {
+    return (
+      <Box {...domPassthrough(rest)} className={cn('w-full', className)}>
+        <Skeleton variant="text" rows={1} />
+      </Box>
+    );
+  }
+
   // Graceful handling for empty tabs
   if (safeItems.length === 0) {
     return (
@@ -373,14 +381,6 @@ export const Tabs: React.FC<TabsProps> = ({
       })}
     </Box>
   );
-
-  if (isLoading && safeItems.length === 0) {
-    return (
-      <Box {...domPassthrough(rest)} className={cn('w-full', className)}>
-        <Skeleton variant="text" rows={1} />
-      </Box>
-    );
-  }
 
   return (
     <Box {...domPassthrough(rest)} className={cn('w-full', orientation === 'vertical' && 'flex flex-row', className)}>

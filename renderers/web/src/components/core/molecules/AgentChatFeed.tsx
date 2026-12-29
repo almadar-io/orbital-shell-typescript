@@ -244,7 +244,7 @@ export function AgentChatFeed({ activities: givenActivities, isLoading = false, 
 
   const turns = useMemo(() => groupTurns(activities), [activities]);
 
-  if (isLoading && givenActivities === undefined) {
+  if (isLoading && activities.length === 0) {
     return <LoadingLines className={className} />;
   }
 

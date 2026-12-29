@@ -42,10 +42,13 @@ describe('WizardContainer', () => {
     expect(screen.getByRole('button', { name: 'Step 1 of 2: Account' }).getAttribute('aria-current')).toBe('step');
   });
 
-  it('shows the shared loading state instead of steps while loading', () => {
-    wrap(<WizardContainer steps={[{ id: 'a', title: 'Account' }]} isLoading />);
+  it('shows the shared loading state while it has no steps yet, and keeps the steps it has', () => {
+    const { unmount } = wrap(<WizardContainer steps={[]} isLoading />);
     expect(screen.getByText('Loading...')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Step 1 of 1: Account' })).toBeNull();
+    unmount();
+    wrap(<WizardContainer steps={[{ id: 'a', title: 'Account' }]} isLoading />);
+    expect(screen.queryByText('Loading...')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Step 1 of 1: Account' })).toBeInTheDocument();
   });
 
   it('shows the shared error state instead of steps on failure', () => {

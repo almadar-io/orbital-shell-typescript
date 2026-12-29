@@ -36,9 +36,13 @@ export function useAwaitedDrawingSource(
   declaredTraits: readonly string[] | undefined,
 ): AwaitedDrawingSource {
   return useMemo<AwaitedDrawingSource>(() => {
-    const awaited = (): AwaitedRender[] =>
-      store.awaiting.list().flatMap((awaiting) => awaiting.renders).filter((r) => !isPortalSlot(r.slot));
     const order = new Map((declaredTraits ?? []).map((trait, index) => [trait, index]));
+    // Only the traits of the page on screen: a leg begun on another page paints nothing here.
+    const awaited = (): AwaitedRender[] =>
+      store.awaiting.list().flatMap((awaiting) => awaiting.renders).filter((r) => !isPortalSlot(r.slot) && order.has(r.trait));
+    // Its own id, so the real drawing that takes its place mounts fresh.
+    const asAwaited = (content: SlotContent | null): SlotContent | null =>
+      content === null ? null : { ...content, id: `awaited:${content.id}` };
     return {
       forSlot: (slot) => {
         const bySource = new Map<string, SlotContent>();
@@ -48,11 +52,11 @@ export function useAwaitedDrawingSource(
           const content = contentOf(render, `slot-content-${slot}-${render.trait}`);
           if (content !== null) bySource.set(render.trait, content);
         }
-        return stackSlotContents(Object.fromEntries(bySource), order);
+        return asAwaited(stackSlotContents(Object.fromEntries(bySource), order));
       },
       forTrait: (traitName) => {
         const render = awaited().find((r) => r.trait === traitName && paintsInTraitFrame(true, r.slot));
-        return render === undefined ? null : contentOf(render, `slot-content-trait-${traitName}`);
+        return render === undefined ? null : asAwaited(contentOf(render, `slot-content-trait-${traitName}`));
       },
       subscribe: (callback) => store.awaiting.subscribeAll(callback),
       getVersion: () => store.awaiting.getVersion(),

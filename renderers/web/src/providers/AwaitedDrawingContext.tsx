@@ -8,7 +8,7 @@
  */
 
 import React, { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
-import { EventBusContext } from '../core/providers/EventBusProvider';
+import { EventBusContext, type EventBusContextTypeExtended } from '../core/providers/EventBusProvider';
 import { useRootEventBus } from '../core/hooks/useEventBus';
 import type { SlotContent } from '../hooks/useUISlots';
 
@@ -22,6 +22,13 @@ export interface AwaitedDrawingSource {
 }
 
 export const AwaitedDrawingContext = createContext<AwaitedDrawingSource | null>(null);
+
+/** Set inside an awaited drawing: the bus the page itself has, for a live frame within it. */
+const AwaitedPaintContext = createContext<{ page: EventBusContextTypeExtended | null } | null>(null);
+
+export function useInAwaitedDrawing(): boolean {
+  return useContext(AwaitedPaintContext) !== null;
+}
 
 const NOOP_SUBSCRIBE = (): (() => void) => () => undefined;
 const ZERO = (): number => 0;
@@ -38,23 +45,30 @@ export function useAwaitedDrawing(target: { slot: string } | { trait: string }):
   }, [source, version, slot, trait]);
 }
 
-/** The attributes of the box that holds an awaited drawing: busy, and nothing in it can be focused or clicked. */
-export function awaitedAttributes(awaiting: boolean): { inert?: boolean; 'aria-busy'?: boolean } {
-  return awaiting ? { inert: true, 'aria-busy': true } : {};
+/** The attributes of an awaited drawing's box: busy, and (when `inert`) nothing in it can be focused or clicked. */
+export function awaitedAttributes(busy: boolean, inert: boolean): { inert?: boolean; 'aria-busy'?: boolean } {
+  return { ...(busy && { 'aria-busy': true }), ...(inert && { inert: true }) };
 }
 
 const noEmit = (): void => undefined;
 
 /**
  * No event leaves an awaited drawing: its components get a bus that sends
- * nothing. Always mounted, so the real drawing takes the same place in the tree.
+ * nothing; a live drawing within it gets the page's bus back.
  */
 export function AwaitedPaint({ awaiting, children }: { awaiting: boolean; children: React.ReactNode }): React.ReactElement {
   const held = useContext(EventBusContext);
+  const outer = useContext(AwaitedPaintContext);
+  const page = outer === null ? held : outer.page;
   const root = useRootEventBus();
   const muted = useMemo(
     () => ({ ...root, emit: noEmit, getSelectedEntity: () => null, clearSelectedEntity: noEmit }),
     [root],
   );
-  return <EventBusContext.Provider value={awaiting ? muted : held}>{children}</EventBusContext.Provider>;
+  const drawing = useMemo(() => ({ page }), [page]);
+  return (
+    <AwaitedPaintContext.Provider value={awaiting ? drawing : null}>
+      <EventBusContext.Provider value={awaiting ? muted : page}>{children}</EventBusContext.Provider>
+    </AwaitedPaintContext.Provider>
+  );
 }

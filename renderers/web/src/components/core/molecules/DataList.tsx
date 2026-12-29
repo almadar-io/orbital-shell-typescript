@@ -496,8 +496,9 @@ export function DataList({
   };
 
   // Loading state
-  if (isLoading && entity === undefined) {
-    return <Skeleton spec={skeleton} className={className} />;
+  if (isLoading && data.length === 0) {
+    const loadingNode = <Skeleton spec={skeleton} className={className} />;
+    return dnd.enabled ? <>{dnd.wrapContainer(loadingNode)}</> : loadingNode;
   }
 
   // Error state

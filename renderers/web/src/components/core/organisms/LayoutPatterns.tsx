@@ -51,8 +51,6 @@ export interface BoxPatternProps extends BoxProps {
   m?: BoxPadding;
   /** Border radius shorthand (alias of rounded) */
   radius?: BoxRounded;
-  /** Loading state (framework-injected; not a DOM prop) */
-  isLoading?: boolean;
   /** Error state (framework-injected; not a DOM prop) */
   error?: UiError | null;
   /** Entity name (framework-injected; not a DOM prop) */
@@ -72,7 +70,6 @@ export function BoxPattern({
   p,
   m,
   radius,
-  isLoading: _isLoading,
   error: _error,
   entity: _entity,
   ...boxProps

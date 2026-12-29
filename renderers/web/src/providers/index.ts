@@ -88,7 +88,7 @@ export type { KernelEngineHost, KernelEngineValue, KernelEngineProviderProps } f
 export { kernelModuleTrapped } from './kernel-engine';
 export type { KernelLoader, KernelModule, KernelInstance } from '../lib/kernel-wire';
 export { PageMountContext, usePageMount } from './PageMountContext';
-export { AwaitedDrawingContext, useAwaitedDrawing } from './AwaitedDrawingContext';
+export { AwaitedDrawingContext, AwaitedPaint, awaitedAttributes, useAwaitedDrawing, useInAwaitedDrawing } from './AwaitedDrawingContext';
 export type { AwaitedDrawingSource } from './AwaitedDrawingContext';
 
 // G13 Phase 3 (2026-04-24): the FetchedDataProvider family has been

@@ -115,8 +115,8 @@ describe('the app layout on a page switch', { timeout: 60_000 }, () => {
     await waitFor(() => expect(screen.queryAllByText('Staff Tasks')).not.toHaveLength(0), { timeout: 4000 });
     expect(screen.queryByText('Boss Tasks')).toBeNull();
     expect(screen.queryByText('Notes body')).toBeNull();
-    expect(screen.queryByText('Tasks body')).toBeNull();
-    expect(screen.queryByText('Not for you')).toBeNull();
+    await screen.findByText(shown, {}, { timeout: 4000 });
+    expect(screen.queryByText(absent)).toBeNull();
 
     release();
     await screen.findByText(shown, {}, { timeout: 8000 });

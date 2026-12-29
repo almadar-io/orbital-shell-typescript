@@ -61,8 +61,10 @@ export const StateMachineView: React.FC<StateMachineViewProps> = ({ trait, descr
   const { t } = useTranslate();
   const drawn = trait ?? (description ? traitLevelFromDescription(description) : null);
 
-  if (isLoading) return <LoadingState message={t('stateMachine.loading')} />;
-  if (error) return <ErrorState message={error instanceof Error ? error.message : String(error)} />;
+  const awaited = isLoading && !drawn && !orbital?.traits.length;
+
+  if (awaited) return <LoadingState message={t('stateMachine.loading')} />;
+  if (error)return <ErrorState message={error instanceof Error ? error.message : String(error)} />;
   if (orbital !== null && orbital.traits.length > 0) {
     return <AvlOrbitalMachine orbital={orbital} activeStates={activeStates} firedTransition={firedTransition} route={route} expandDepth={expandDepth} selectedTrait={selectedTrait} selectEvent={selectEvent} pickEvent={pickEvent} focusTarget={focusTarget} maxHeight={maxHeight} direction={rest.direction} className={className} />;
   }

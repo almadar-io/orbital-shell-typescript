@@ -152,11 +152,14 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
         }
     }, [totalPages, eventBus, currentPage]);
 
-    if (isLoading) {
-        return <LoadingState message={t('common.loading')} className={className} />;
-    }
+    // Determine active document source
+    const activeDoc = documents?.[activeDocIndex];
+    const activeSrc = activeDoc?.src ?? src;
+    const activeContent = activeDoc?.content ?? content;
+    const activeDocType = activeDoc?.documentType ?? documentType;
+    const awaited = isLoading && !activeSrc && !activeContent;
 
-    if (error) {
+    if (error && !awaited) {
         return (
             <ErrorState
                 title={t('display.documentError')}
@@ -166,13 +169,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
         );
     }
 
-    // Determine active document source
-    const activeDoc = documents?.[activeDocIndex];
-    const activeSrc = activeDoc?.src ?? src;
-    const activeContent = activeDoc?.content ?? content;
-    const activeDocType = activeDoc?.documentType ?? documentType;
-
-    if (!activeSrc && !activeContent) {
+    if (!activeSrc && !activeContent && !awaited) {
         return (
             <EmptyState
                 icon={FileText}
@@ -191,6 +188,10 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
     }));
 
     const renderContent = () => {
+        if (awaited) {
+            return <LoadingState message={t('common.loading')} />;
+        }
+
         if (activeDocType === "pdf" && activeSrc) {
             // iframe is necessary for PDF rendering
             return (

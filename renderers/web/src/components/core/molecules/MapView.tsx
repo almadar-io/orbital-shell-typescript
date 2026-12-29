@@ -289,7 +289,7 @@ const MapViewImpl = lazy(async () => {
  */
 export function MapView(props: MapViewProps) {
   const contentSurface = useContentSurface(props.surface);
-  if (props.isLoading && props.markers === undefined && props.routes === undefined) {
+  if (props.isLoading && !props.markers?.length && !props.routes?.length) {
     return <LoadingBlock height={props.height ?? '400px'} className={props.className} />;
   }
   return (

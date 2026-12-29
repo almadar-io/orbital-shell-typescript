@@ -944,7 +944,7 @@ FilterField.displayName = "FilterField";
 
 /** `popover-trigger` puts every filter behind the Filters button, at any width. */
 export const FilterGroup: React.FC<FilterGroupProps> = (props) =>
-  props.isLoading && props.filters === undefined
+  props.isLoading && !props.filters?.length
     ? <LoadingLines />
     : props.look === "popover-trigger"
     ? <FilterGroupControls {...props} look="toolbar" variant="default" filters={props.filters.map((f) => ({ ...f, primary: false }))} />
