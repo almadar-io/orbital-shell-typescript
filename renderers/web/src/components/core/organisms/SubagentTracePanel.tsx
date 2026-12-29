@@ -26,6 +26,9 @@ import { useTranslate, useFormatLocale, type TranslateFunction } from '../../../
 import { pressableProps } from '../../../core';
 import type { A11yProps } from '@almadar/core';
 import { domPassthrough } from '../../../core';
+import { LoadingLines } from '../molecules/Skeleton';
+
+const NO_SUBAGENTS: TraceSubagent[] = [];
 import type { DisplayStateProps } from './types';
 import type {
   TraceActivity,
@@ -903,7 +906,7 @@ function TraceDetailContent({ item }: { item: TimelineItem }): React.ReactElemen
 // ─── Main panel ───────────────────────────────────────────────────────
 
 export const SubagentTracePanel: React.FC<SubagentTracePanelProps> = ({
-  subagents,
+  subagents: givenSubagents,
   focusedOrbital,
   disclosureLevel,
   open,
@@ -916,12 +919,14 @@ export const SubagentTracePanel: React.FC<SubagentTracePanelProps> = ({
 }) => {
   const { t } = useTranslate();
   const formatLocale = useFormatLocale();
+  const subagents = givenSubagents ?? NO_SUBAGENTS;
   const [selectedItem, setSelectedItem] = useState<TimelineItem | null>(null);
   const densityLabel = (rich: boolean): string => rich ? t('subagentTrace.densityRich') : t('subagentTrace.densityCompact');
 
   // In tab mode, the panel is always visible — the `open` flag is ignored
   // because the tab IS the visibility state.
   if (mode === 'overlay' && !open) return null;
+  if (givenSubagents === undefined) return <LoadingLines />;
 
   const isTabMode = mode === 'tab';
   const isRichMode = isTabMode || disclosureLevel >= 3;

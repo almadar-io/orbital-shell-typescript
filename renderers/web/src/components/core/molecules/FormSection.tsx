@@ -14,6 +14,7 @@ import { useEventBus } from '../../../core';
 import type { DisplayStateProps } from "../organisms/types";
 
 import { domPassthrough } from '../../../core';
+import { LoadingLines } from './Skeleton';
 export interface FormSectionProps extends Omit<DisplayStateProps, keyof A11yProps>, A11yProps {
   /** Section title */
   title?: string;
@@ -21,6 +22,8 @@ export interface FormSectionProps extends Omit<DisplayStateProps, keyof A11yProp
   description?: string;
   /** Form fields */
   children: React.ReactNode;
+  /** Loading state */
+  isLoading?: boolean;
   /** Collapsible */
   collapsible?: boolean;
   /** Default collapsed state */
@@ -40,6 +43,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   card = false,
   columns = 1,
   className,
+  isLoading = false,
   ...rest
 }) => {
   const [collapsed, setCollapsed] = React.useState(defaultCollapsed);
@@ -99,7 +103,10 @@ export const FormSection: React.FC<FormSectionProps> = ({
         </VStack>
       )}
       {(!collapsible || !collapsed) && (
-        <Box className={cn("grid gap-4", gridClass)}>{children}</Box>
+        <Box className={cn("grid gap-4", gridClass)}>
+          {children}
+          {isLoading && <LoadingLines />}
+        </Box>
       )}
     </>
   );

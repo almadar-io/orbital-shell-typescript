@@ -37,6 +37,7 @@ import {
 import { TagInput } from "../molecules/TagInput";
 import { UploadDropZone } from "../molecules/UploadDropZone";
 import { Alert } from "../molecules/Alert";
+import { Skeleton, LoadingLines } from "../molecules/Skeleton";
 import { usePendingAction } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTraitScope } from '../../../core';
@@ -662,6 +663,7 @@ export const Form: React.FC<FormProps> = ({
   const eventBus = useEventBus();
   const submitBusy = usePendingAction();
   const isLoading = isLoadingProp || submitBusy.pending;
+  const recordAwaited = isLoadingProp && entity === undefined && initialData === undefined;
   const { t, currency } = useTranslate();
   const formatLocale = useFormatLocale();
   const currencyAdornment = React.useMemo(() => currencySymbolAdornment(formatLocale, currency), [formatLocale, currency]);
@@ -1115,10 +1117,10 @@ export const Form: React.FC<FormProps> = ({
       if (inputType === "checkbox" || inputType === "image") {
         return (
           <VStack key={fieldName} gap="xs" data-field={fieldName}>
-            {inputType === "image" && (
+            {(inputType === "image" || recordAwaited) && (
               <Label htmlFor={domId} required={field.required}>{label}</Label>
             )}
-            {renderFieldInput(field, fieldName, inputType, currentValue, label)}
+            {recordAwaited ? <Skeleton variant="text" rows={1} /> : renderFieldInput(field, fieldName, inputType, currentValue, label)}
             {error ? (
               <Typography id={`${domId}-error`} variant="caption" color="error" data-field-error>
                 {error}
@@ -1135,12 +1137,12 @@ export const Form: React.FC<FormProps> = ({
       return (
         <Box key={fieldName} data-field={fieldName}>
           <FormField label={label} required={field.required} hint={field.hint} error={error} hideLabel={field.hideLabel}>
-            {renderFieldInput(field, fieldName, inputType, currentValue, label)}
+            {recordAwaited ? <Skeleton variant="text" rows={1} /> : renderFieldInput(field, fieldName, inputType, currentValue, label)}
           </FormField>
         </Box>
       );
     },
-    [formData, fieldErrors, isFieldVisible, relationsData, relationsLoading, isLoading, handleChange],
+    [formData, fieldErrors, isFieldVisible, relationsData, relationsLoading, isLoading, recordAwaited, handleChange],
   );
 
   // Normalize fields - handle both string[] and SchemaField[], with entity-derived fallback
@@ -1668,6 +1670,7 @@ export const Form: React.FC<FormProps> = ({
 
       {/* Render children (traditional form content) */}
       {children}
+      {isLoadingProp && !effectiveFields?.length && sections.length === 0 && <LoadingLines />}
 
       {/* Action buttons for schema-based forms */}
       {((schemaFields && schemaFields.length > 0) ||

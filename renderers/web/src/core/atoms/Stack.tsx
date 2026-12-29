@@ -11,6 +11,7 @@ import { cn } from "../lib/cn";
 import { useEventBus } from "../hooks/useEventBus";
 import { domPassthrough } from "../lib/domPassthrough";
 import { useKeyMapEvents } from "../../hooks/useKeyMapEvents";
+import { LoadingLines } from "../../components/core/molecules/Skeleton";
 
 export type StackDirection = "horizontal" | "vertical";
 export type StackGap = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
@@ -72,6 +73,8 @@ export interface StackProps extends Omit<React.AriaAttributes, keyof A11yProps>,
    * @kind event-map
    */
   keyMap?: Record<string, EventKey>;
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 const gapStyles: Record<StackGap, string> = {
@@ -124,6 +127,7 @@ export const Stack: React.FC<StackProps> = ({
   actionPayload,
   responsive = false,
   keyMap,
+  isLoading = false,
   ...rest
 }) => {
   const eventBus = useEventBus();
@@ -177,7 +181,8 @@ export const Stack: React.FC<StackProps> = ({
       role,
       tabIndex,
     },
-    children
+    children,
+    isLoading ? <LoadingLines /> : null
   );
 };
 

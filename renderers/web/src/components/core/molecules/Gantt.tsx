@@ -20,7 +20,7 @@ import type { SurfaceMode } from '@almadar/core';
 import { Box } from '../../../core';
 import { VStack, HStack } from '../../../core';
 import { Typography } from '../../../core';
-import { LoadingState } from './LoadingState';
+import { LoadingBlock } from './Skeleton';
 import { EmptyState, type EmptyStateSlotProps } from './EmptyState';
 import type { UiError } from '../../../core';
 import { badgeVariantFor } from "../../../lib/displayField";
@@ -135,7 +135,7 @@ type DisplayItem =
   | { kind: 'task'; task: PlacedTask };
 
 export function Gantt({
-  tasks = [],
+  tasks,
   links = [],
   titleField = 'title',
   startField = 'start',
@@ -254,8 +254,8 @@ export function Gantt({
     return ((today.getTime() - axisStart.getTime()) / DAY_MS) * dayWidth;
   }, [axisStart, axisEnd, dayWidth]);
 
-  if (isLoading) {
-    return <LoadingState {...domPassthrough(rest)} message={t('common.loading')} className={className} />;
+  if (isLoading && tasks === undefined) {
+    return <LoadingBlock height={400} className={className} />;
   }
 
   if (error) {

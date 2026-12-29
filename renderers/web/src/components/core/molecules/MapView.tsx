@@ -27,6 +27,7 @@ import type { SurfaceMode } from '@almadar/core';
 import type { LeafletMouseEvent } from 'leaflet';
 
 import { domPassthrough } from '../../../core';
+import { LoadingBlock } from './Skeleton';
 export type MapMarkerData = {
   /** Unique marker identifier */
   id: string | number;
@@ -67,6 +68,8 @@ export interface MapViewProps extends A11yProps {
   surface?: SurfaceMode;
   /** Array of markers to display */
   markers?: MapMarkerData[];
+  /** Loading state */
+  isLoading?: boolean;
   /** Routes (polylines with optional popups) drawn over the tile layer */
   routes?: MapRouteData[];
   /** Map center latitude */
@@ -286,6 +289,9 @@ const MapViewImpl = lazy(async () => {
  */
 export function MapView(props: MapViewProps) {
   const contentSurface = useContentSurface(props.surface);
+  if (props.isLoading && props.markers === undefined && props.routes === undefined) {
+    return <LoadingBlock height={props.height ?? '400px'} className={props.className} />;
+  }
   return (
     <Suspense
       fallback={

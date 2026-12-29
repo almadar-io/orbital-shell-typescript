@@ -25,6 +25,7 @@ import { pressableProps } from '../../../core';
 import { domPassthrough } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
+import { LoadingLines } from './Skeleton';
 import type { UiError } from '../../../core';
 // Sidebar is a pure UI navigation primitive, not a schema-entity display
 // organism. SidebarItem carries React nodes (icons) and callbacks (onClick)
@@ -274,7 +275,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Navigation */}
       <Box as="nav" className="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
-        {items.map((item) => (
+        {items === undefined ? <LoadingLines /> : items.map((item) => (
           <SidebarNavItem
             key={item.id}
             item={item}

@@ -196,10 +196,11 @@ export const Timeline: React.FC<TimelineProps> = ({
     // An event added on top pushes the others down with a glide.
     const moves = useItemMoves(true);
 
-    if (isLoading) {
+    if (isLoading && propItems === undefined && entity === undefined) {
         return (
-            <Box {...domPassthrough(rest)}>
-                <Skeleton spec={skeleton} className={className} />
+            <Box {...domPassthrough(rest)} className={className}>
+                {title && <Typography variant="h5">{title}</Typography>}
+                <Skeleton spec={skeleton} />
             </Box>
         );
     }

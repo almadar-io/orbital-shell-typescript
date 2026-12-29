@@ -11,6 +11,8 @@ import { formatValue } from "../lib/format";
 import { INLINE_TEXT_ATTR } from "../lib/inlineText";
 import { domPassthrough } from "../lib/domPassthrough";
 import { useFormatContext } from "../hooks/useTranslate";
+import { Box } from "./Box";
+import { Skeleton } from "../../components/core/molecules/Skeleton";
 
 export type TypographyVariant =
   | "h1"
@@ -75,6 +77,8 @@ export interface TypographyProps extends Omit<React.AriaAttributes, keyof A11yPr
   content?: React.ReactNode;
   /** Children elements */
   children?: React.ReactNode;
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 // Using CSS variables for theme-aware styling
@@ -176,6 +180,7 @@ export const Typography: React.FC<TypographyProps> = ({
   format,
   content,
   children,
+  isLoading = false,
   ...rest
 }) => {
   // Determine variant: explicit variant takes precedence, then level, then default
@@ -188,6 +193,14 @@ export const Typography: React.FC<TypographyProps> = ({
   let body = children ?? content;
   if (format !== undefined && format !== "none" && (typeof body === "string" || typeof body === "number")) {
     body = formatValue(body, format, fmt);
+  }
+
+  if (isLoading && (body === undefined || body === null)) {
+    return (
+      <Box {...domPassthrough(rest)} id={id} style={style} className={cn("min-w-16", variantStyles[variant], size && typographySizeStyles[size], className)}>
+        <Skeleton variant="text" rows={1} className="[&>*]:h-[1em]" />
+      </Box>
+    );
   }
 
   return React.createElement(

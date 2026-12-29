@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-28T10:43:46.269Z",
+  "exportedAt": "2026-12-29T09:11:57.612Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -6240,6 +6240,13 @@
           "description": "Additional CSS classes",
           "kind": "class-string"
         },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
+        },
         "enter": {
           "types": [
             "string"
@@ -12368,6 +12375,13 @@
           ],
           "description": "Maximum width (CSS value, e.g., \"550px\", \"80rem\")"
         },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
+        },
         "edgeTop": {
           "types": [
             "string"
@@ -12785,6 +12799,13 @@
       ],
       "typicalSize": "large",
       "propsSchema": {
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
+        },
         "cols": {
           "types": [
             "number",
@@ -15387,6 +15408,13 @@
           ],
           "description": "Accessible label for the remove button. Defaults to \"Remove\"."
         },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
+        },
         "enter": {
           "types": [
             "string"
@@ -15783,6 +15811,13 @@
           "description": "Payload to include with the action event",
           "payloadFor": "action",
           "eventPayloadBrand": true
+        },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
         },
         "enter": {
           "types": [
@@ -16550,6 +16585,12 @@
           ],
           "description": "Shows a skeleton/spinner overlay while true."
         },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state"
+        },
         "enter": {
           "types": [
             "string"
@@ -16855,6 +16896,13 @@
           ],
           "description": "Progress value (0-100)",
           "required": true
+        },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
         },
         "max": {
           "types": [
@@ -22587,6 +22635,13 @@
           "description": "Children elements",
           "required": true
         },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
+        },
         "id": {
           "types": [
             "string"
@@ -24371,6 +24426,13 @@
             "kind": "event"
           }
         },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
+        },
         "enter": {
           "types": [
             "string"
@@ -25765,6 +25827,13 @@
             "node"
           ],
           "description": "Children elements"
+        },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
         },
         "enter": {
           "types": [
@@ -31848,7 +31917,8 @@
           "types": [
             "boolean"
           ],
-          "description": "Loading state indicator"
+          "description": "Loading state indicator",
+          "default": false
         },
         "error": {
           "types": [
@@ -41295,7 +41365,7 @@
             "number"
           ],
           "description": "Rows for table/list/text, cards for grid, field pairs for detail",
-          "default": 5
+          "default": 3
         },
         "columns": {
           "types": [
@@ -47307,8 +47377,7 @@
                 "string"
               ]
             }
-          },
-          "default": []
+          }
         },
         "onSlotClick": {
           "types": [
@@ -47508,6 +47577,13 @@
             "boolean"
           ],
           "description": "Hide the per-month heading in the month grids, for a caller whose toolbar already shows the period title. Defaults to false, so other callers keep the heading.",
+          "default": false
+        },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
           "default": false
         },
         "enter": {
@@ -49086,6 +49162,13 @@
           "default": "force",
           "synonyms": "layout mode, flow layout, tree layout, radial layout, hierarchy layout",
           "tier": "domain"
+        },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
         },
         "enter": {
           "types": [
@@ -52391,6 +52474,12 @@
             ]
           },
           "default": []
+        },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state"
         },
         "routes": {
           "types": [
@@ -98273,6 +98362,13 @@
             "kind": "event"
           }
         },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
+        },
         "enter": {
           "types": [
             "string"
@@ -98738,6 +98834,13 @@
             "kind": "event"
           }
         },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
+        },
         "enter": {
           "types": [
             "string"
@@ -99048,7 +99151,8 @@
           "types": [
             "boolean"
           ],
-          "description": "Loading state indicator"
+          "description": "Loading state indicator",
+          "default": false
         },
         "error": {
           "types": [
@@ -125321,8 +125425,7 @@
           ],
           "description": "Schema entity data — the task rows to place on the axis. pattern-sync tags it `kind:\"entity\", cardinality:\"collection\"` so consumers bind the domain entity without name-matching the prop.",
           "kind": "entity",
-          "cardinality": "collection",
-          "default": []
+          "cardinality": "collection"
         },
         "links": {
           "types": [
@@ -125922,6 +126025,13 @@
             "boolean"
           ],
           "description": "The page's main image: load it first",
+          "default": false
+        },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
           "default": false
         },
         "className": {
@@ -132638,6 +132748,13 @@
           ],
           "description": "className prop",
           "kind": "class-string"
+        },
+        "isLoading": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Loading state",
+          "default": false
         },
         "enter": {
           "types": [

@@ -65,7 +65,8 @@ export function propTypeMismatches<V>(
     const types = def.types;
     const value = props[prop];
     if (value === undefined || value === null) {
-      if (def.required && types && types.length > 0 && types.every((t) => STRUCTURE.has(t))) {
+      const awaited = props.isLoading === true && propsSchema.isLoading !== undefined;
+      if (!awaited && def.required && types && types.length > 0 && types.every((t) => STRUCTURE.has(t))) {
         out.push({ prop, expected: types, got: 'missing' });
       }
       continue;

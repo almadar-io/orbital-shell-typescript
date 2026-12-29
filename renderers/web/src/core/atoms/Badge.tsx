@@ -5,6 +5,9 @@ import { cn } from "../lib/cn";
 import { Icon, type IconInput } from "./Icon";
 import { AtlasImage } from "./AtlasImage";
 import { useTranslate } from "../hooks/useTranslate";
+import { Box } from "./Box";
+import { Skeleton } from "../../components/core/molecules/Skeleton";
+import { domPassthrough } from "../lib/domPassthrough";
 import type { A11yProps, Asset, ClassString } from "@almadar/core";
 
 export type BadgeVariant =
@@ -42,6 +45,8 @@ export interface BadgeProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 
   onRemove?: () => void;
   /** Accessible label for the remove button. Defaults to "Remove". */
   removeLabel?: string;
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 // Using CSS variables for theme-aware styling
@@ -86,7 +91,7 @@ const sizeStyles: Record<BadgeSize, string> = {
 };
 
 export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
-  ({ className, variant = "default", size = "sm", amount, label, icon, iconAsset, children, onRemove, removeLabel, onClick, ...props }, ref) => {
+  ({ className, variant = "default", size = "sm", amount, label, icon, iconAsset, children, onRemove, removeLabel, onClick, isLoading = false, ...props }, ref) => {
     const { t } = useTranslate();
     const iconSizes: Record<BadgeSize, string> = {
       sm: "h-icon-default w-icon-default",
@@ -102,6 +107,13 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
     // A badge bound to an absent value must render nothing, not an empty
     // colored pill (schema-driven trees bind label to optional fields).
     const hasText = Boolean(children) || amount != null || (label !== undefined && label !== null && label !== '');
+    if (isLoading && !children && amount == null && (label === undefined || label === null)) {
+      return (
+        <Box {...domPassthrough(props)} className={cn("inline-block w-12", className)}>
+          <Skeleton variant="text" rows={1} className="[&>*]:w-full [&>*]:rounded-pill" />
+        </Box>
+      );
+    }
     if (!hasText && !resolvedIcon && !onRemove) return null;
     const text = typeof children === "string" || typeof children === "number"
       ? String(children)

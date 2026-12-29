@@ -19,7 +19,7 @@ import { resolveImageUrl } from "../../../lib/getNestedValue";
 import { cn } from '../../../core';
 import { Typography, Badge, Button, Icon, Box } from '../../../core';
 import { VStack, HStack } from '../../../core';
-import { LoadingState } from "../molecules/LoadingState";
+import { Skeleton } from "../molecules/Skeleton";
 import { ErrorState } from "../molecules/ErrorState";
 import { EmptyState } from "../molecules/EmptyState";
 import { Lightbox } from "../molecules/Lightbox";
@@ -170,10 +170,11 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({
         });
     }, [propItems, entityData, srcField, captionField]);
 
-    if (isLoading) {
+    if (isLoading && propItems === undefined && entity === undefined) {
         return (
-            <Box {...domPassthrough(rest)}>
-                <LoadingState message={t('common.loading')} className={className} />
+            <Box {...domPassthrough(rest)} className={className}>
+                {title && <Typography variant="h5">{title}</Typography>}
+                <Skeleton variant="grid" />
             </Box>
         );
     }

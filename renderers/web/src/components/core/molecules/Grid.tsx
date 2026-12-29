@@ -9,6 +9,7 @@ import React from 'react';
 import { cn } from '../../../core';
 
 import { domPassthrough } from '../../../core';
+import { LoadingLines } from './Skeleton';
 import { equalColumnTracks } from '../../../lib/gridTracks';
 export type GridCols = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 'none';
 export type GridGap = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -29,6 +30,8 @@ export interface ResponsiveGridCols {
 }
 
 export interface GridProps extends A11yProps {
+  /** Loading state */
+  isLoading?: boolean;
   /** Number of columns (can be responsive object) */
   cols?: GridCols | number | ResponsiveGridCols;
   /** Number of rows */
@@ -234,6 +237,7 @@ export const Grid: React.FC<GridProps> = ({
   style,
   children,
   as: Component = 'div',
+  isLoading = false,
   ...rest
 }) => {
   // `GridCols` stops at twelve, but a computed `.lolo` value can exceed it.
@@ -267,6 +271,7 @@ export const Grid: React.FC<GridProps> = ({
       style: mergedStyle,
     },
     children,
+    isLoading ? <LoadingLines /> : null,
   );
 };
 

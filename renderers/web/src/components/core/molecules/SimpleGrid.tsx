@@ -9,6 +9,7 @@ import React from 'react';
 import { Box } from '../../../core';
 import { cn } from '../../../core';
 import { domPassthrough } from '../../../core';
+import { LoadingLines } from './Skeleton';
 import { equalColumnTracks } from '../../../lib/gridTracks';
 
 export type SimpleGridGap = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -29,6 +30,8 @@ export interface SimpleGridProps extends A11yProps {
   className?: ClassString;
   /** Children elements */
   children: React.ReactNode;
+  /** Loading state */
+  isLoading?: boolean;
   /** Element id forwarded to the grid element. */
   id?: string;
   /** DOM attributes forwarded to the grid element (aria-*, data-*, role, id). */
@@ -85,6 +88,7 @@ export const SimpleGrid: React.FC<SimpleGridProps> = ({
   gap = 'md',
   className,
   children,
+  isLoading = false,
   ...rest
 }) => {
   const passthrough = domPassthrough(rest);
@@ -98,6 +102,7 @@ export const SimpleGrid: React.FC<SimpleGridProps> = ({
         {...passthrough}
       >
         {children}
+        {isLoading && <LoadingLines />}
       </Box>
     );
   }
@@ -122,6 +127,7 @@ export const SimpleGrid: React.FC<SimpleGridProps> = ({
       {...passthrough}
     >
       {children}
+      {isLoading && <LoadingLines />}
     </Box>
   );
 };

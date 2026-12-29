@@ -67,7 +67,7 @@ describe('GraphCanvas layout when the canvas mounts later (G-ORBITAL-SHELL-TYPES
   function tree(isLoading: boolean) {
     return (
       <EventBusProvider debug={false}>
-        <GraphCanvas nodes={nodes} edges={[{ source: 'a', target: 'b' }]} isLoading={isLoading} />
+        <GraphCanvas nodes={isLoading ? undefined : nodes} edges={[{ source: 'a', target: 'b' }]} isLoading={isLoading} />
       </EventBusProvider>
     );
   }

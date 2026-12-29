@@ -17,6 +17,9 @@ import { Typography } from '../../../core';
 import { VStack } from '../../../core';
 import { EmptyState } from './EmptyState';
 import { useTranslate } from '../../../core';
+import { LoadingLines } from './Skeleton';
+
+const NO_ACTIVITIES: readonly TraceActivity[] = [];
 import { AgentActivityRow, AgentThinkingRow, activityRowFacts } from './AgentActivityFeed';
 
 export interface AgentChatFeedProps {
@@ -32,6 +35,8 @@ export interface AgentChatFeedProps {
   /** Declared labels of the tools a step can name: a step of a listed tool shows its label, not its address. */
   toolLabels?: readonly AgentToolLabel[];
   className?: ClassString;
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 /** The label a tool's steps are shown under. */
@@ -197,7 +202,8 @@ function TurnSteps({ steps, showRawLlm, onToggleRaw, idPrefix, index, labelOf }:
   );
 }
 
-export function AgentChatFeed({ activities, emptyTitle, rawLlmPreferenceKey, idPrefix, working = false, toolLabels, className }: AgentChatFeedProps): React.ReactElement {
+export function AgentChatFeed({ activities: givenActivities, isLoading = false, emptyTitle, rawLlmPreferenceKey, idPrefix, working = false, toolLabels, className }: AgentChatFeedProps): React.ReactElement {
+  const activities = givenActivities ?? NO_ACTIVITIES;
   const { t } = useTranslate();
   const labelOf = useMemo<LabelOf>(() => {
     const labels = new Map((toolLabels ?? []).map((entry) => [entry.tool, entry.label]));
@@ -237,6 +243,10 @@ export function AgentChatFeed({ activities, emptyTitle, rawLlmPreferenceKey, idP
   }, [activities.length, working]);
 
   const turns = useMemo(() => groupTurns(activities), [activities]);
+
+  if (isLoading && givenActivities === undefined) {
+    return <LoadingLines className={className} />;
+  }
 
   if (activities.length === 0 && !working) {
     return (

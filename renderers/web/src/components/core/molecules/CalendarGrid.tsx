@@ -25,6 +25,7 @@ import { useSwipeGesture } from "../../../hooks/useSwipeGesture";
 import { useTranslate } from '../../../core';
 
 import { domPassthrough } from '../../../core';
+import { LoadingBlock } from './Skeleton';
 /**
  * Number of day columns rendered at once. Matches the responsiveness-
  * audit tiers exactly: 1 day on mobile (≤640), 3 on tablet (641–1024),
@@ -118,6 +119,8 @@ export interface CalendarGridProps extends A11yProps {
    * Defaults to false, so other callers keep the heading.
    */
   hideMonthHeading?: boolean;
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 export type CalendarSpan = 'week' | 'month' | '3months' | 'year';
@@ -309,7 +312,8 @@ function eventInSlot(
 export function CalendarGrid({
   weekStart,
   timeSlots,
-  events = [],
+  events,
+  isLoading = false,
   onSlotClick,
   onDayClick,
   onEventClick,
@@ -475,6 +479,10 @@ export function CalendarGrid({
     </Box>
     );
   };
+
+  if (isLoading && events === undefined) {
+    return <LoadingBlock height={400} className={className} />;
+  }
 
   if (span !== 'week') {
     const anchor = weekStart ?? new Date();

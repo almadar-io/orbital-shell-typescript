@@ -11,7 +11,7 @@
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React, { useCallback, useContext, useEffect, Suspense, lazy } from "react";
 import type { A11yProps, SkeletonSpec, EventPayload, EntityRow, EntityWith, FieldValue, EventKey, RowFieldName } from "@almadar/core";
-import { Skeleton } from "../molecules/Skeleton";
+import { Skeleton, shapeOfSpec } from "../molecules/Skeleton";
 import type { RelationFieldCardinality } from "../molecules/RelationSelect";
 import type { ItemActionPayload } from "@almadar/core/patterns";
 import { ArrowLeft, FileText, X } from "lucide-react";
@@ -725,9 +725,21 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     }
   }, [renderSlot, slideOver, resolvedTitle, setCurrentLabel]);
 
-  if (isLoading) {
+  if (isLoading && !data) {
+    const known = resolvedFields ?? [];
+    if (shapeOfSpec(skeleton) === null || (!title && known.length === 0)) {
+      return <Skeleton spec={skeleton} className={className} />;
+    }
     return (
-      <Skeleton spec={skeleton} className={className} />
+      <VStack gap="md" className={cn('p-6', className)}>
+        <Typography variant="h3" isLoading>{title}</Typography>
+        {known.map((field) => (
+          <VStack key={field.name} gap="xs">
+            <Typography variant="caption" color="secondary">{labelFor(field.name)}</Typography>
+            <Skeleton variant="text" rows={1} />
+          </VStack>
+        ))}
+      </VStack>
     );
   }
 

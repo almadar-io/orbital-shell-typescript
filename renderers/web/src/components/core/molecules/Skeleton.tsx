@@ -19,6 +19,22 @@ import type { ClassString } from '@almadar/core';
  */
 export type { SkeletonVariant };
 
+export const LOADING_ROWS = 5;
+
+/** The lines an awaited list of children draws after the known ones. */
+export function LoadingLines({ className }: { className?: string }) {
+  return <Skeleton variant="text" rows={LOADING_ROWS} className={className} />;
+}
+
+/** One loading block of an awaited drawing's own size. */
+export function LoadingBlock({ height, className }: { height?: number | string; className?: string }) {
+  return (
+    <Box className={cn('w-full [&_*]:!h-full [&_*]:!w-full', className)} style={{ height }}>
+      <Skeleton variant="text" rows={1} />
+    </Box>
+  );
+}
+
 /**
  * @role status
  * @tokens --color-muted --color-border
@@ -64,7 +80,7 @@ function HeaderSkeleton({ className }: { className?: string }) {
   );
 }
 
-function TableSkeleton({ rows = 5, columns = 4, className }: { rows?: number; columns?: number; className?: string }) {
+function TableSkeleton({ rows = LOADING_ROWS, columns = 4, className }: { rows?: number; columns?: number; className?: string }) {
   return (
     <VStack gap="none" className={cn('border border-border rounded-container overflow-hidden', className)}>
       {/* Table header */}
@@ -151,7 +167,7 @@ function TextSkeleton({ rows = 3, className }: { rows?: number; className?: stri
   );
 }
 
-function ListSkeleton({ rows = 5, className }: { rows?: number; className?: string }) {
+function ListSkeleton({ rows = LOADING_ROWS, className }: { rows?: number; className?: string }) {
   return (
     <VStack gap="none" className={cn('border border-border rounded-container overflow-hidden', className)}>
       {Array.from({ length: rows }).map((_, i) => (

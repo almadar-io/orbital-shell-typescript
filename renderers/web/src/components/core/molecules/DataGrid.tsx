@@ -419,7 +419,7 @@ export function DataGrid({
   }
 
   // Loading state
-  if (isLoading) {
+  if (isLoading && entity === undefined) {
     return <Skeleton spec={skeleton} className={className} />;
   }
 

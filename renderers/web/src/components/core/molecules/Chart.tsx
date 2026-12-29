@@ -22,7 +22,7 @@ import React, { useMemo, useCallback, useRef } from "react";
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
 import type { A11yProps, SkeletonSpec, ClassString } from "@almadar/core";
-import { Skeleton } from "./Skeleton";
+import { Skeleton, shapeOfSpec } from "./Skeleton";
 import { domPassthrough } from '../../../core';
 import { formatValue } from '../../../core';
 import { Typography, Badge, Box } from '../../../core';
@@ -1078,8 +1078,21 @@ export const Chart: React.FC<ChartProps> = ({
             ? (scatterData?.length ?? 0) > 0
             : normalizedSeries.some((s) => s.data.length > 0);
 
-    if (isLoading) {
-        return <Skeleton spec={skeleton} className={className} />;
+    if (isLoading && simpleData === undefined && series === undefined) {
+        if (!(title || subtitle) || shapeOfSpec(skeleton) === null) {
+            return <Skeleton spec={skeleton} className={className} />;
+        }
+        return contentSurface.provide(
+            <Box {...domPassthrough(rest)} className={cn(contentSurface.className, "p-6 rounded-container", className)}>
+                <VStack gap="md">
+                    <VStack gap="xs">
+                        {title && <Typography variant="h5">{title}</Typography>}
+                        {subtitle && <Typography variant="small" color="secondary">{subtitle}</Typography>}
+                    </VStack>
+                    <Skeleton spec={skeleton} />
+                </VStack>
+            </Box>,
+        );
     }
 
     if (error) {

@@ -17,6 +17,10 @@ import { useContentSurface } from '../../../core';
 import type { SurfaceMode, ClassString } from '@almadar/core';
 import type { A11yProps } from '@almadar/core';
 import { domPassthrough } from '../../../core';
+import { LoadingBlock } from './Skeleton';
+
+const NO_NODES: GraphViewNode[] = [];
+const NO_EDGES: GraphViewEdge[] = [];
 import { pressableProps } from '../../../core';
 import { computeStaticLayout, type GraphViewLayout } from '../../../lib/graphViewLayouts';
 import { THEME_SERIES } from '../../../lib/theme-color';
@@ -69,6 +73,8 @@ export interface GraphViewProps extends Omit<React.AriaAttributes, keyof A11yPro
    * @synonyms layout mode, flow layout, tree layout, radial layout, hierarchy layout
    */
   layout?: 'force' | 'flow' | 'tree' | 'radial';
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 /** Default group colors — the shared semantic series every chart/diagram draws from. SVG evaluates var() directly. */
@@ -150,8 +156,9 @@ function resolveNodeColor(node: GraphViewNode, groups: string[]): string {
 }
 
 export const GraphView: React.FC<GraphViewProps> = ({
-  nodes,
-  edges,
+  nodes: givenNodes,
+  edges: givenEdges,
+  isLoading = false,
   onNodeClick,
   onNodeHover,
   width: propWidth,
@@ -163,6 +170,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
   surface = 'auto',
   ...rest
 }) => {
+  const nodes = givenNodes ?? NO_NODES;
+  const edges = givenEdges ?? NO_EDGES;
   const contentSurface = useContentSurface(surface);
   const { t } = useTranslate();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -413,6 +422,10 @@ export const GraphView: React.FC<GraphViewProps> = ({
     },
     [handleNodeMouseEnter, handleNodeClickInternal],
   );
+
+  if (isLoading && (givenNodes === undefined || givenEdges === undefined)) {
+    return <LoadingBlock height={propHeight ?? 400} className={className} />;
+  }
 
   if (nodes.length === 0) {
     return (

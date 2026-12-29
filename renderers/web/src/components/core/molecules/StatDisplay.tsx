@@ -7,7 +7,7 @@
  * No entity prop, no data fetching, no hooks beyond icon resolution.
  */
 import type { A11yProps, SkeletonSpec, ClassString } from '@almadar/core';
-import { Skeleton } from "./Skeleton";
+import { Skeleton, shapeOfSpec } from "./Skeleton";
 import React, { useCallback } from 'react';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
@@ -183,8 +183,30 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
     );
   }
 
-  if (isLoading) {
-    return <Skeleton spec={skeleton} className={className} />;
+  if (isLoading && value === undefined) {
+    if (shapeOfSpec(skeleton) === null) return null;
+    const loadingBody = (
+      <>
+        <Typography variant={compact ? 'caption' : 'overline'} color="secondary" isLoading>{label}</Typography>
+        <Box className="w-24">
+          <Skeleton variant="text" rows={1} className="[&>*]:h-7 [&>*]:w-full" />
+        </Box>
+      </>
+    );
+    if (compact) {
+      return (
+        <HStack {...domPassthrough(rest)} gap="sm" className={cn('items-center', className)}>
+          {loadingBody}
+        </HStack>
+      );
+    }
+    return contentSurface.provide(
+      <Box {...domPassthrough(rest)} className={cn(contentSurface.className, 'rounded-container h-full', padSizes[size], lookStyles[look], className)}>
+        <VStack gap="none" className="space-y-1">
+          {loadingBody}
+        </VStack>
+      </Box>,
+    );
   }
 
   // Compact mode: inline badge style
@@ -197,7 +219,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
         {...pressableProps(clickEvent ? handleClick : undefined)}
       >
         {ResolvedIcon && <ResolvedIcon className={cn(iconSizes[size], iconColor)} />}
-        <Typography variant="caption" color="secondary">{label}</Typography>
+        <Typography variant="caption" color="secondary" isLoading={isLoading}>{label}</Typography>
         <Typography variant="h4" as="p" className={cn('', valueSizes[size], variantColor[variant])}>
           {displayValue}
         </Typography>
@@ -223,7 +245,7 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
     >
       <HStack align="start" justify="between">
         <VStack gap="none" className="space-y-1 flex-1">
-          <Typography variant="overline" color="secondary">{label}</Typography>
+          <Typography variant="overline" color="secondary" isLoading={isLoading}>{label}</Typography>
           <HStack gap="sm" align="end">
             <Typography variant="h4" as="p" className={cn('', valueSizes[size], variantColor[variant])}>
               {displayValue}

@@ -11,6 +11,9 @@ import { cn } from "../lib/cn";
 import type { ColorToken } from "./types";
 import { useTranslate, useFormatContext } from "../hooks/useTranslate";
 import { formatValue } from "../lib/format";
+import { Box } from "./Box";
+import { Typography } from "./Typography";
+import { Skeleton } from "../../components/core/molecules/Skeleton";
 
 export type ProgressBarType = "linear" | "circular" | "stepped";
 export type ProgressBarVariant =
@@ -31,6 +34,9 @@ export interface ProgressBarProps extends A11yProps {
    * Progress value (0-100)
    */
   value: number;
+
+  /** Loading state */
+  isLoading?: boolean;
 
   /**
    * Maximum value (for calculating percentage)
@@ -110,6 +116,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   size = "md",
   steps = 5,
   className,
+  isLoading = false,
   ...rest
 }) => {
   const { t } = useTranslate();
@@ -127,6 +134,15 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
     "aria-valuemax": max,
     "aria-label": rest["aria-label"] ?? (label || t("progressBar.ariaLabel", { percent: percentText })),
   };
+
+  if (isLoading && value === undefined) {
+    return (
+      <Box {...domPassthrough(rest)} className={cn("w-full", className)}>
+        {label && <Typography variant="label">{label}</Typography>}
+        <Skeleton variant="text" rows={1} className="[&>*]:h-2 [&>*]:w-full" />
+      </Box>
+    );
+  }
 
   if (progressType === "linear") {
     const showHeader = label || effectiveShowPercentage;

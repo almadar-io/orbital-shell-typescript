@@ -18,6 +18,7 @@ import { cn } from '../../../core';
 import { useEventBus } from '../../../core';
 import { useTranslate } from '../../../core';
 import { Menu } from './Menu';
+import { Skeleton } from './Skeleton';
 
 import { domPassthrough } from '../../../core';
 /** Kept for importers; the overflow is width-aware (`fitTabs`), not capped at this count. */
@@ -125,6 +126,8 @@ export interface TabsProps extends A11yProps {
   orientation?: 'horizontal' | 'vertical';
   /** Additional CSS classes */
   className?: ClassString;
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 export const Tabs: React.FC<TabsProps> = ({
@@ -137,6 +140,7 @@ export const Tabs: React.FC<TabsProps> = ({
   variant = 'default',
   orientation = 'horizontal',
   className,
+  isLoading = false,
   ...rest
 }) => {
   // Guard against undefined or empty items - support both 'items' and 'tabs' props.
@@ -369,6 +373,14 @@ export const Tabs: React.FC<TabsProps> = ({
       })}
     </Box>
   );
+
+  if (isLoading && safeItems.length === 0) {
+    return (
+      <Box {...domPassthrough(rest)} className={cn('w-full', className)}>
+        <Skeleton variant="text" rows={1} />
+      </Box>
+    );
+  }
 
   return (
     <Box {...domPassthrough(rest)} className={cn('w-full', orientation === 'vertical' && 'flex flex-row', className)}>

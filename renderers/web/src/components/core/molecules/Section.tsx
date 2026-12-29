@@ -13,6 +13,7 @@ import type { UiError } from '../../../core';
 import { SurfaceBoundary } from '../../../core';
 
 import { domPassthrough } from '../../../core';
+import { LoadingLines } from './Skeleton';
 export type SectionPadding = 'none' | 'sm' | 'md' | 'lg' | 'xl';
 export type SectionVariant = 'default' | 'card' | 'bordered' | 'filled';
 
@@ -80,6 +81,7 @@ export const Section: React.FC<SectionProps> = ({
   headerClassName,
   contentClassName,
   as: Component = 'section',
+  isLoading = false,
   ...rest
 }) => {
   const hasHeader = title || description || action;
@@ -134,6 +136,7 @@ export const Section: React.FC<SectionProps> = ({
     )}
     <Box className={contentClassName}>
       {children}
+      {isLoading && <LoadingLines />}
     </Box>
     </>),
   );

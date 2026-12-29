@@ -16,6 +16,7 @@ import { keyInViewerMode, useTheme, useThemeScope } from "../providers/ThemeCont
 import { pressableProps } from "../lib/pressable";
 import { useAnimateChanges } from "../lib/animate-changes";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
+import { LoadingLines } from "../../components/core/molecules/Skeleton";
 
 export type BoxPadding = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 export type BoxMargin =
@@ -120,6 +121,8 @@ export interface BoxProps extends Omit<React.HTMLAttributes<HTMLDivElement>, key
   tapReveal?: boolean;
   /** Maximum width (CSS value, e.g., "550px", "80rem") */
   maxWidth?: string;
+  /** Loading state */
+  isLoading?: boolean;
   /** Shape cut into the top edge of a full-width band; "curve" uses the theme's shape */
   edgeTop?: BandEdge;
   /** Shape cut into the bottom edge of a full-width band; "curve" uses the theme's shape */
@@ -309,6 +312,7 @@ export const Box = React.forwardRef<HTMLDivElement, BoxProps>(
       onMouseEnter,
       onMouseLeave,
       onPointerDown,
+      isLoading = false,
       ...rest
     },
     ref,
@@ -389,6 +393,7 @@ export const Box = React.forwardRef<HTMLDivElement, BoxProps>(
       </>
     ) : null;
     const isClickable = action || onClick;
+    const content = isLoading ? <>{children}<LoadingLines /></> : children;
     // A declared `action` makes the box a control: keyboard-operable, a button
     // unless the caller gives it its own role / tab stop.
     const actionControl = action && rest.role === undefined && rest.tabIndex === undefined
@@ -435,8 +440,8 @@ export const Box = React.forwardRef<HTMLDivElement, BoxProps>(
         'data-motion': animateChanges ? 'presentation' : undefined,
       },
       isBand
-        ? <>{bandLayers}{marquee ? <MarqueeTrack marquee={marquee}>{children}</MarqueeTrack> : children}</>
-        : marquee ? <MarqueeTrack marquee={marquee}>{children}</MarqueeTrack> : children,
+        ? <>{bandLayers}{marquee ? <MarqueeTrack marquee={marquee}>{content}</MarqueeTrack> : content}</>
+        : marquee ? <MarqueeTrack marquee={marquee}>{content}</MarqueeTrack> : content,
     );
   },
 );

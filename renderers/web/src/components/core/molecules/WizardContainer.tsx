@@ -218,8 +218,8 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
     normalizedControlledStep !== undefined
       ? normalizedControlledStep
       : internalStep;
-  const totalSteps = steps.length;
-  const currentStepData = steps[currentStep];
+  const totalSteps = steps?.length ?? 0;
+  const currentStepData = steps?.[currentStep];
   const isFirstStep = currentStep === 0;
   const isLastStep = currentStep === totalSteps - 1;
 

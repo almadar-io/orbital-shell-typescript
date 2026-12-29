@@ -12,6 +12,7 @@ import { cn } from '../../../../core';
 import { domPassthrough } from '../../../../core';
 import { Box } from '../../../../core';
 import { useContentSurface } from '../../../../core';
+import { LoadingLines } from '../../molecules/Skeleton';
 import type { SurfaceMode } from '@almadar/core';
 import type { DisplayStateProps } from "../types";
 
@@ -86,7 +87,7 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
         className,
       )}
     >
-      {cells.map((cell, idx) => (
+      {cells === undefined ? <LoadingLines /> : cells.map((cell, idx) => (
         <Box
           key={cell.id != null ? String(cell.id) : idx}
           className={cn(

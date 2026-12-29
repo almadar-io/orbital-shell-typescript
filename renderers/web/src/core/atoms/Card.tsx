@@ -5,6 +5,7 @@ import { SurfaceBoundary } from "../providers/SurfaceContext";
 import { useEventBus } from "../hooks/useEventBus";
 import { Spinner } from "./Spinner";
 import { pressableProps } from "../lib/pressable";
+import { LoadingLines } from "../../components/core/molecules/Skeleton";
 
 export type CardShadow = "none" | "sm" | "md" | "lg";
 
@@ -42,6 +43,8 @@ export interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, ke
   actionPayload?: EventPayload;
   /** Shows a skeleton/spinner overlay while true. */
   loading?: boolean;
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 // Using CSS variables for theme-aware styling
@@ -120,6 +123,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       action,
       actionPayload,
       loading,
+      isLoading,
       onClick,
       ...props
     },
@@ -168,6 +172,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
           </div>
         )}
         <SurfaceBoundary>{children}</SurfaceBoundary>
+        {isLoading && <LoadingLines />}
       </div>
     );
   },

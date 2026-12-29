@@ -27,6 +27,7 @@ import { useContainerWidth } from '../../../hooks/useContainerWidth';
 import nativeTokens from '../../../core/tokens/native-tokens.json';
 import { Popover } from './Popover';
 import { DateRangePicker } from './DateRangePicker';
+import { LoadingLines } from './Skeleton';
 
 /**
  * Layer 2 visual treatment for the filter-group pattern — orthogonal to the
@@ -943,7 +944,9 @@ FilterField.displayName = "FilterField";
 
 /** `popover-trigger` puts every filter behind the Filters button, at any width. */
 export const FilterGroup: React.FC<FilterGroupProps> = (props) =>
-  props.look === "popover-trigger"
+  props.isLoading && props.filters === undefined
+    ? <LoadingLines />
+    : props.look === "popover-trigger"
     ? <FilterGroupControls {...props} look="toolbar" variant="default" filters={props.filters.map((f) => ({ ...f, primary: false }))} />
     : <FilterGroupControls {...props} />;
 

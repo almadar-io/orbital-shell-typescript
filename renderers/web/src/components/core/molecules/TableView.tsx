@@ -15,7 +15,7 @@
 import { ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React from 'react';
 import type { A11yProps, SkeletonSpec, EntityRow, EntityWith, FieldValue, EventKey, EventEmit, EntityFieldName, ClassString } from '@almadar/core';
-import { Skeleton } from "./Skeleton";
+import { Skeleton, LOADING_ROWS, shapeOfSpec } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
@@ -529,7 +529,8 @@ export function TableView({
   // "columns appear momentarily then disappear" flicker. DataTable.tsx already
   // avoids this by keeping <thead> and putting the empty check inside the table;
   // the three states now collapse to one status row rendered UNDER the header.
-  const statusNode = isLoading ? (
+  const awaited = isLoading && entity === undefined;
+  const statusNode = awaited ? (
     <Skeleton spec={skeleton} />
   ) : error ? (
     <Box className="text-center py-8">
@@ -571,6 +572,22 @@ export function TableView({
     ...colDefs.map((c, i) => c.width ?? `minmax(${c.format === 'badge' ? colFloors[i] : Math.min(colFloors[i], FIT_FLOOR_CH)}ch, ${colFloors[i]}fr)`),
     actionsTrack,
   ].filter(Boolean).join(' ');
+
+  // Columns are known before the rows are: each loading row sits in the real tracks.
+  const loadingRows = awaited && !hasRenderProp && colDefs.length > 0 && shapeOfSpec(skeleton) !== null
+    ? Array.from({ length: LOADING_ROWS }, (_, rowIndex) => (
+        <Box key={rowIndex} role="row" style={{ gridTemplateColumns }} className={cn('grid items-center gap-3 border-b border-[var(--color-border)]', lk.rowPad)}>
+          {dnd.isZone && <Box aria-hidden />}
+          {selectable && <Box role="cell" className="w-4" />}
+          {colDefs.map((col) => (
+            <Box key={col.key} role="cell" className="min-w-0">
+              <Skeleton variant="text" rows={1} />
+            </Box>
+          ))}
+          {hasActions && <Box role="cell" />}
+        </Box>
+      ))
+    : null;
 
   // ── Header row ──────────────────────────────────────────────────
   const header = (
@@ -836,7 +853,7 @@ export function TableView({
       className={cn('@container/table w-full text-sm', contentSurface.className && contentSurface.className, 'overflow-x-auto overflow-y-hidden max-w-full', className)}
     >
       {showHeader && header}
-      {dnd.wrapContainer(statusNode ? (
+      {dnd.wrapContainer(loadingRows ? <Box role="rowgroup">{loadingRows}</Box> : statusNode ? (
         <Box role="rowgroup">
           <Box role="row"><Box role="cell" className="w-full">{statusNode}</Box></Box>
         </Box>

@@ -2,6 +2,7 @@ import { domPassthrough } from '../lib/domPassthrough';
 import React from 'react';
 import type { A11yProps, AssetUrl, ClassString } from '@almadar/core';
 import { cn } from '../lib/cn';
+import { LoadingBlock } from '../../components/core/molecules/Skeleton';
 
 export type ImageFit = 'cover' | 'contain' | 'fill' | 'none';
 export type ImageAspect = 'auto' | '1/1' | '4/3' | '3/2' | '16/9' | '21/9';
@@ -37,6 +38,8 @@ export interface ImageProps extends A11yProps {
   sizes?: string;
   /** The page's main image: load it first */
   priority?: boolean;
+  /** Loading state */
+  isLoading?: boolean;
   /** Additional class names */
   className?: ClassString;
 }
@@ -88,9 +91,12 @@ export const Image: React.FC<ImageProps> = ({
   sizes,
   priority = false,
   className,
+  isLoading = false,
   ...rest
 }) => {
-  if (!src) return null;
+  if (!src) {
+    return isLoading ? <LoadingBlock className={cn(aspect === 'auto' ? 'h-40' : aspectClass[aspect], roundedClass[rounded], className)} /> : null;
+  }
   return (
     <img
       src={src}

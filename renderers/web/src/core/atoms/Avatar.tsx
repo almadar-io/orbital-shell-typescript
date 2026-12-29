@@ -14,6 +14,8 @@ import { statusColors } from "./StatusDot";
 import { useEventBus } from "../hooks/useEventBus";
 import { pressableProps } from "../lib/pressable";
 import { useTranslate } from "../hooks/useTranslate";
+import { Box } from "./Box";
+import { Skeleton } from "../../components/core/molecules/Skeleton";
 
 export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
 export type AvatarStatus = "online" | "offline" | "away" | "busy";
@@ -87,6 +89,9 @@ export interface AvatarProps extends A11yProps {
    *  @payloadFor action
    */
   actionPayload?: EventPayload;
+
+  /** Loading state */
+  isLoading?: boolean;
 }
 
 const sizeClasses: Record<AvatarSize, string> = {
@@ -121,6 +126,14 @@ const badgeSizeClasses: Record<AvatarSize, string> = {
   xl: "w-7 h-7 text-base",
 };
 
+const loadingSizeClasses: Record<AvatarSize, string> = {
+  xs: "[&>*]:h-6",
+  sm: "[&>*]:h-8",
+  md: "[&>*]:h-10",
+  lg: "[&>*]:h-12",
+  xl: "[&>*]:h-16",
+};
+
 /**
  * Generate initials from a full name
  */
@@ -145,6 +158,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   onClick,
   action,
   actionPayload,
+  isLoading = false,
   ...rest
 }) => {
   const eventBus = useEventBus();
@@ -181,6 +195,14 @@ export const Avatar: React.FC<AvatarProps> = ({
     onClick?.();
   };
   const press = pressableProps(isClickable ? handleClick : undefined);
+
+  if (isLoading && !src && !name && !providedInitials && !iconProp) {
+    return (
+      <Box {...domPassthrough(rest)} className={cn("inline-block", sizeClasses[size], className)}>
+        <Skeleton variant="text" rows={1} className={cn("[&>*]:w-full [&>*]:rounded-full", loadingSizeClasses[size])} />
+      </Box>
+    );
+  }
 
   return (
     <div className="relative inline-block" {...domPassthrough(rest)}>

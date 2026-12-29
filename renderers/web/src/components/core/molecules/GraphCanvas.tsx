@@ -19,7 +19,7 @@ import { domPassthrough } from '../../../core';
 import { cn } from '../../../core';
 import { Card, Typography, Badge, Button, Box } from '../../../core';
 import { VStack, HStack } from '../../../core';
-import { LoadingState } from "./LoadingState";
+import { LoadingBlock } from "./Skeleton";
 import { ErrorState } from "./ErrorState";
 import { EmptyState } from "./EmptyState";
 import { useEventBus } from '../../../core';
@@ -334,7 +334,7 @@ const NO_SIM: readonly GraphSimilarity[] = [];
 
 const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
     title,
-    nodes: propNodes = NO_NODES,
+    nodes: givenNodes,
     edges: propEdges = NO_EDGES,
     proposedEdges = NO_EDGES,
     similarity: propSimilarity = NO_SIM,
@@ -362,12 +362,13 @@ const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
     description,
     ...rest
 }) => {
+    const propNodes = givenNodes ?? NO_NODES;
     const descId = React.useId();
     const selectedNode = selectedNodeId === undefined ? undefined : propNodes.find((n) => n.id === selectedNodeId);
     const eventBus = useEventBus();
     const { t } = useTranslate();
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const canvasMounted = !isLoading && !error && propNodes.length > 0;
+    const canvasMounted = !error && propNodes.length > 0;
     const { theme: canvasTheme } = useCanvasTheme(canvasRef, canvasMounted);
     const animRef = useRef<number>(0);
     const [zoom, setZoom] = useState(1);
@@ -1092,8 +1093,8 @@ const GraphCanvasForce: React.FC<GraphCanvasProps> = ({
         };
     })();
 
-    if (isLoading) {
-        return <LoadingState message={t('common.loading')} className={className} />;
+    if (isLoading && givenNodes === undefined) {
+        return <LoadingBlock height={height} className={className} />;
     }
 
     if (error) {
