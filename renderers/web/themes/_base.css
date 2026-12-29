@@ -251,16 +251,16 @@
 }
 
 @keyframes almadar-enter-fade {
-    from { opacity: 0; }
+    from { opacity: var(--enter-from-opacity, 0); }
 }
 @keyframes almadar-enter-rise {
-    from { opacity: 0; transform: var(--motion-enter-rise-from-transform); }
+    from { opacity: var(--enter-from-opacity, 0); transform: var(--motion-enter-rise-from-transform); }
 }
 @keyframes almadar-enter-scale {
-    from { opacity: 0; transform: var(--motion-enter-scale-from-transform); }
+    from { opacity: var(--enter-from-opacity, 0); transform: var(--motion-enter-scale-from-transform); }
 }
 @keyframes almadar-enter-slide {
-    from { opacity: 0; transform: var(--motion-enter-slide-from-transform); }
+    from { opacity: var(--enter-from-opacity, 0); transform: var(--motion-enter-slide-from-transform); }
 }
 
 /* Busy control: the label gives way to the spinner only after --motion-busy-delay. */
@@ -296,8 +296,14 @@
 }
 
 /* Slot content: plays the theme's default entry (restarted when the content changes). */
+/* It starts half visible: from nothing, a slot whose content just arrived is an empty screen until the browser has time
+ * to paint the next frame. A slot that holds the page's own transition enters with that one alone. */
 .almadar-enter-slot {
+    --enter-from-opacity: 0.5;
     animation-name: var(--motion-enter-default, none);
+}
+.almadar-enter-slot:has([data-page-transition="owner"]) {
+    animation-name: none;
 }
 .almadar-enter-slot,
 .almadar-enter-fade,
@@ -309,10 +315,10 @@
     animation-fill-mode: both;
     animation-delay: calc(var(--enter-index, 0) * var(--motion-enter-stagger, 40ms));
 }
-.almadar-enter-fade { animation-name: almadar-enter-fade; }
-.almadar-enter-rise { animation-name: almadar-enter-rise; }
-.almadar-enter-scale { animation-name: almadar-enter-scale; }
-.almadar-enter-slide { animation-name: almadar-enter-slide; }
+.almadar-enter-fade { --enter-from-opacity: 0; animation-name: almadar-enter-fade; }
+.almadar-enter-rise { --enter-from-opacity: 0; animation-name: almadar-enter-rise; }
+.almadar-enter-scale { --enter-from-opacity: 0; animation-name: almadar-enter-scale; }
+.almadar-enter-slide { --enter-from-opacity: 0; animation-name: almadar-enter-slide; }
 .almadar-enter-delay-1 { --enter-index: 1; }
 .almadar-enter-delay-2 { --enter-index: 2; }
 .almadar-enter-delay-3 { --enter-index: 3; }

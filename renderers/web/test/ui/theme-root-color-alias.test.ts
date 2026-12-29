@@ -58,4 +58,13 @@ describe('a loading placeholder can be seen in every theme', () => {
     });
     expect(faint.map((palette) => palette.name)).toEqual([]);
   });
+
+  it('a slot whose content arrives is seen from its first frame, and one that holds the page transition enters with that alone', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../../themes/_base.css'), 'utf-8');
+    const entry = /--motion-enter-default:\s*([\w-]+);/.exec(css)?.[1];
+    expect(new RegExp(`@keyframes ${entry} \\{\\s*from \\{ opacity: var\\(--enter-from-opacity, 0\\);`).test(css)).toBe(true);
+    const slot = /\.almadar-enter-slot \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(Number(/--enter-from-opacity:\s*([\d.]+)/.exec(slot)?.[1])).toBeGreaterThanOrEqual(0.5);
+    expect(css).toMatch(/\.almadar-enter-slot:has\(\[data-page-transition="owner"\]\) \{\s*animation-name: none;/);
+  });
 });
