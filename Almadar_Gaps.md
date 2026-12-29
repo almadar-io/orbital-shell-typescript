@@ -168,7 +168,31 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-295`
+- **G-ORBITAL-SHELL-TYPESCRIPT-295** [mechanical] — A live part inside a drawing shown ahead is mounted again when its parent's answer arrives (`UISlotRenderer.tsx`, `TraitFrame.tsx`: the `awaited`/`live` key covers the whole subtree), so text typed into it during the wait, focus and scroll are lost, and a canvas or video starts twice. Owner: renderers/web. Reproduction: type into an embedded browser part while its server-run parent has not answered. Prevention rung: a renderer test.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: latent.
+  Validate-preventable: no.
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-296** [mechanical] — Two parts waiting for the same slot: the first answer takes the other's drawing off the page until its own answer comes (`UISlotRenderer.tsx` paints a drawing ahead only in an empty slot). Owner: renderers/web, slot manager. Prevention rung: a renderer test.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: latent.
+  Validate-preventable: no.
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-297** [mechanical] — In a browser with neither WebGPU nor WebGL2 a 3D page shows its loading display for ever; the reason stands only in hidden text ("no WebGPU ... and no WebGL2 surface"). Owner: renderers/web canvas host. Symptom: kflow.almadar.io in a headless browser, 2026-12-29. Prevention rung: a renderer test.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
+
+- **G-ORBITAL-SHELL-TYPESCRIPT-298** [owner-decision] — The authored `skeleton:` prop (about 390 `.lolo` files carry the knob) has no effect since pages draw themselves ahead (EXEC-RENDER-12). Remove the prop and the knobs, or keep it as an override. Owner: pattern registry and std. Prevention rung: (1) a removed prop is refused by the type checker.
+  Pillar: none. Severity: low.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: yes (type system).
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-299`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-293** [mechanical] — An event loop on the page is logged and never reported to the outermost emitter. The page's `EventBus` nests emits on the JS stack and throws `CascadeCapError` only at `CROSS_TRAIT_CASCADE_CAP` (2000) levels (`runtime/kernel/src/events/EventBus.ts`, read); the stack is reported to end near 1,365 levels (not rechecked), and that overflow is not a `CascadeCapError`, so a listener boundary logs `listener threw` and swallows it (read). Owner: orbital-shell-typescript runtime/kernel. Related: G-ORBITAL-SHELL-TYPESCRIPT-265. Prevention rung: (3) an EventBus test with a real self-emitting listener: the outermost `emit` throws `CascadeCapError`.
   Pillar: 3. Severity: medium.
