@@ -1,6 +1,6 @@
 'use client';
 
-import { LOADING_STATE_MARKER, type A11yProps, type SkeletonShape, type SkeletonSpec, type SkeletonVariant } from '@almadar/core';
+import { LOADING_STATE_MARKER, type A11yProps, type SkeletonVariant } from '@almadar/core';
 import React from 'react';
 import { cn } from '../../../core';
 import { useTranslate } from '../../../core';
@@ -43,8 +43,6 @@ export function LoadingBlock({ height, className }: { height?: number | string; 
 export interface SkeletonProps extends A11yProps {
   /** The skeleton variant to render */
   variant?: SkeletonVariant;
-  /** A declared `skeleton` prop value (shape name, sized shape or `none`); overrides variant/rows/columns/fields */
-  spec?: SkeletonSpec;
   /** Rows for table/list/text, cards for grid, field pairs for detail */
   rows?: number;
   /** Columns for table, tiles for stats */
@@ -258,35 +256,26 @@ function DetailSkeleton({ rows = 6, className }: { rows?: number; className?: st
  */
 export function Skeleton({
   variant = 'text',
-  spec,
   rows,
   columns,
   fields,
   className,
   ...rest
-}: SkeletonProps): React.ReactElement | null {
+}: SkeletonProps): React.ReactElement {
   const { t } = useTranslate();
-  const shape = spec !== undefined ? shapeOfSpec(spec) : { variant, rows, columns, fields };
-  if (shape === null) return null;
   return (
     <Box
       {...domPassthrough(rest)}
       role="status"
       aria-busy="true"
       aria-label={rest['aria-label'] ?? t('common.loading')}
-      data-skeleton={shape.variant}
+      data-skeleton={variant}
       {...{ [LOADING_STATE_MARKER]: '' }}
       className="w-full"
     >
-      {renderVariant(shape.variant, shape.rows, shape.columns, shape.fields, className)}
+      {renderVariant(variant, rows, columns, fields, className)}
     </Box>
   );
-}
-
-/** A declared `skeleton` value as a sized shape; `none` draws nothing. */
-export function shapeOfSpec(spec: SkeletonSpec): SkeletonShape | null {
-  if (spec === 'none') return null;
-  return typeof spec === 'string' ? { variant: spec } : spec;
 }
 
 function renderVariant(

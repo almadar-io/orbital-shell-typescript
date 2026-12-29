@@ -44,9 +44,7 @@ export type ExtractedPropKind =
   /** The value is a CSS class string the component applies to an element (`ClassString`). */
   | 'class-string'
   /** Universal element-entry prop (`enter`/`enterDelay`): folded into the element's class, never passed to the component. */
-  | 'entry'
-  /** Injected universal `skeleton` prop on a component that declares none: feeds the awaiting-skeleton prediction, never passed to the component. */
-  | 'skeleton';
+  | 'entry';
 
 /** A single field of an emit/listen payload schema, mirroring trait
  * payloadSchema entries so consumers (lolo / validator) can compare the
@@ -318,8 +316,6 @@ export interface ExtractedProp {
   variants?: PropTypeSchema[];
   /** The field naming which `variants` arm a value is. */
   discriminator?: string;
-  /** Set when the prop's type is core `SkeletonSpec` — the type-identity signal for the universal `skeleton` prop. */
-  skeletonSpec?: boolean;
   /**
    * When the prop's type is a union of string literals (directly or via a
    * resolved type alias like `StackJustify`), this holds the set of valid

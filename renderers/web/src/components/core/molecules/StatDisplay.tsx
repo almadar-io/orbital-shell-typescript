@@ -6,8 +6,8 @@
  * Molecule-level replacement for the stats (StatCard) organism in behavior schemas.
  * No entity prop, no data fetching, no hooks beyond icon resolution.
  */
-import type { A11yProps, SkeletonSpec, ClassString } from '@almadar/core';
-import { Skeleton, shapeOfSpec } from "./Skeleton";
+import type { A11yProps, ClassString } from '@almadar/core';
+import { Skeleton } from "./Skeleton";
 import React, { useCallback } from 'react';
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
@@ -87,8 +87,6 @@ export interface StatDisplayProps extends A11yProps {
   className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
-  /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
-  skeleton?: SkeletonSpec;
   /** Error state */
   error?: UiError | null;
 }
@@ -141,7 +139,6 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
   look = 'elevated',
   className,
   isLoading = false,
-  skeleton = { variant: 'stats', columns: 1 },
   error = null,
   surface = 'auto',
   ...rest
@@ -183,7 +180,6 @@ export const StatDisplay: React.FC<StatDisplayProps> = ({
     );
   }
 
-  if (isLoading && shapeOfSpec(skeleton) === null) return null;
   const loadingValue = (
     <Box className="w-24">
       <Skeleton variant="text" rows={1} className="[&>*]:h-7 [&>*]:w-full" />

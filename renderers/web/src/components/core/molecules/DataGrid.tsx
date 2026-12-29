@@ -13,7 +13,7 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React, { useCallback, useEffect, useState } from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName, AssetUrl, ClassString } from '@almadar/core';
+import type { A11yProps, EntityRow, EventKey, EventEmit, FieldValue, EntityFieldName, AssetUrl, ClassString } from '@almadar/core';
 import { Image } from '../../../core';
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
@@ -132,8 +132,6 @@ export interface DataGridProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
-  /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
-  skeleton?: SkeletonSpec;
   /** Error state */
   error?: UiError | null;
   /** Entity field name containing an image URL for card thumbnails */
@@ -228,7 +226,6 @@ export function DataGrid({
   minCardWidth = 280,
   className,
   isLoading = false,
-  skeleton = 'grid',
   error = null,
   imageField,
   imageLook = 'media',
@@ -420,7 +417,7 @@ export function DataGrid({
 
   // Loading state
   if (isLoading && data.length === 0) {
-    const loadingNode = <Skeleton spec={skeleton} className={className} />;
+    const loadingNode = <Skeleton variant="grid" className={className} />;
     return dnd.enabled ? <>{dnd.wrapContainer(loadingNode)}</> : loadingNode;
   }
 

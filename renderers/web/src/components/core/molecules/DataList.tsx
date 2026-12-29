@@ -14,7 +14,7 @@
  */
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EventKey, EventEmit, FieldValue, AssetUrl, ClassString } from "@almadar/core";
+import type { A11yProps, EntityRow, EventKey, EventEmit, FieldValue, AssetUrl, ClassString } from "@almadar/core";
 import { Skeleton } from "./Skeleton";
 import type { ItemActionPayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
@@ -166,8 +166,6 @@ export interface DataListProps extends DataDndProps, EmptyStateSlotProps, A11yPr
   className?: ClassString;
   /** Loading state */
   isLoading?: boolean;
-  /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
-  skeleton?: SkeletonSpec;
   /** Error state */
   error?: UiError | null;
   /** Enable drag-to-reorder with grip handles */
@@ -290,7 +288,6 @@ export function DataList({
   emptyAction,
   className,
   isLoading = false,
-  skeleton = 'list',
   error = null,
   // Gesture props: reorderable, swipeLeftEvent, swipeRightEvent, longPressEvent
   // are consumed by the compiler to wrap items in SwipeableRow/SortableList.
@@ -497,7 +494,7 @@ export function DataList({
 
   // Loading state
   if (isLoading && data.length === 0) {
-    const loadingNode = <Skeleton spec={skeleton} className={className} />;
+    const loadingNode = <Skeleton variant="list" className={className} />;
     return dnd.enabled ? <>{dnd.wrapContainer(loadingNode)}</> : loadingNode;
   }
 

@@ -1,7 +1,7 @@
 'use client';
 import { actionTestId } from '@almadar/core';
 import React from "react";
-import type { EventKey, EventEmit, A11yProps, SkeletonSpec, AssetUrl, ClassString } from "@almadar/core";
+import type { EventKey, EventEmit, A11yProps, AssetUrl, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { Button } from '../../../core';
 import { Box } from '../../../core';
@@ -50,8 +50,6 @@ export interface PageHeaderStatus {
 }
 
 export interface PageHeaderProps extends A11yProps {
-  /** The shape an empty slot shows while this header's server render is in flight (`none` opts out). @default 'header' */
-  skeleton?: SkeletonSpec;
   /** Page title - accepts string or number from generated code accessing dynamic entity data */
   title?: string | number;
   /** Icon shown before the title. */

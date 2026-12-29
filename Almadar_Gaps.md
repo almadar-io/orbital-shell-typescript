@@ -186,11 +186,6 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
-- **G-ORBITAL-SHELL-TYPESCRIPT-298** [owner-decision] — The authored `skeleton:` prop (about 390 `.lolo` files carry the knob) has no effect since pages draw themselves ahead (EXEC-RENDER-12). Remove the prop and the knobs, or keep it as an override. Owner: pattern registry and std. Prevention rung: (1) a removed prop is refused by the type checker.
-  Pillar: none. Severity: low.
-  Root cause: one-off.
-  Evidence: finding.
-  Validate-preventable: yes (type system).
 
 Next code: `G-ORBITAL-SHELL-TYPESCRIPT-299`
 

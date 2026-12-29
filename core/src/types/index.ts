@@ -1259,11 +1259,7 @@ export { readProgramDocument, readValidatedProgram, readValidatedProgramValue } 
 export {
   SKELETON_VARIANTS,
   SkeletonVariantSchema,
-  SkeletonShapeSchema,
-  SkeletonSpecSchema,
   type SkeletonVariant,
-  type SkeletonShape,
-  type SkeletonSpec,
 } from "./skeleton.js";
 export type { AwaitingTrait } from "../generated/kernel-wire.js";
 export { SURFACE_MODES, type SurfaceMode } from "./surface.js";

@@ -14,7 +14,7 @@
 
 import { useItemMoves } from "../../../lib/item-move";
 import React from "react";
-import type { A11yProps, SkeletonSpec, EventKey, ClassString } from "@almadar/core";
+import type { A11yProps, EventKey, ClassString } from "@almadar/core";
 import { Skeleton } from "../molecules/Skeleton";
 import { domPassthrough } from '../../../core';
 import { entityRows } from "../../../lib/entityRows";
@@ -82,8 +82,6 @@ export interface TimelineProps extends Omit<React.AriaAttributes, keyof A11yProp
     className?: ClassString;
     /** Loading state indicator */
     isLoading?: boolean;
-    /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
-    skeleton?: SkeletonSpec;
     /** Error state */
     error?: UiError | null;
     /**
@@ -162,7 +160,6 @@ export const Timeline: React.FC<TimelineProps> = ({
     itemActions,
     entity,
     isLoading = false,
-    skeleton = 'list',
     error,
     className,
     look = "vertical-spacious",
@@ -200,7 +197,7 @@ export const Timeline: React.FC<TimelineProps> = ({
         return (
             <Box {...domPassthrough(rest)} className={className}>
                 {title && <Typography variant="h5">{title}</Typography>}
-                <Skeleton spec={skeleton} />
+                <Skeleton variant="list" />
             </Box>
         );
     }

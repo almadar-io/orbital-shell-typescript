@@ -21,8 +21,8 @@ import { useContainerWidth } from "../../../hooks/useContainerWidth";
 import React, { useMemo, useCallback, useRef } from "react";
 import { cn } from '../../../core';
 import { pressableProps } from '../../../core';
-import type { A11yProps, SkeletonSpec, ClassString } from "@almadar/core";
-import { Skeleton, shapeOfSpec } from "./Skeleton";
+import type { A11yProps, ClassString } from "@almadar/core";
+import { Skeleton } from "./Skeleton";
 import { domPassthrough } from '../../../core';
 import { formatValue } from '../../../core';
 import { Typography, Badge, Box } from '../../../core';
@@ -159,8 +159,6 @@ export interface ChartProps extends Omit<React.AriaAttributes, keyof A11yProps>,
     actions?: readonly ChartAction[];
     /** Loading state */
     isLoading?: boolean;
-    /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
-    skeleton?: SkeletonSpec;
     /** Error state */
     error?: UiError | null;
     /** Additional CSS classes */
@@ -1023,7 +1021,6 @@ export const Chart: React.FC<ChartProps> = ({
     drillEvent,
     actions,
     isLoading = false,
-    skeleton = 'card',
     error,
     className,
     surface = 'auto',
@@ -1110,14 +1107,14 @@ export const Chart: React.FC<ChartProps> = ({
     ) : null;
 
     if (isLoading && !hasContent) {
-        if (headerNode === null || shapeOfSpec(skeleton) === null) {
-            return <Skeleton spec={skeleton} className={className} />;
+        if (headerNode === null) {
+            return <Skeleton variant="card" className={className} />;
         }
         return contentSurface.provide(
             <Box {...domPassthrough(rest)} className={cn(contentSurface.className, "p-6 rounded-container", className)}>
                 <VStack gap="md">
                     {headerNode}
-                    <Skeleton spec={skeleton} />
+                    <Skeleton variant="card" />
                 </VStack>
             </Box>,
         );

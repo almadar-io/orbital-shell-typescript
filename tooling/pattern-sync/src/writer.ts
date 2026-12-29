@@ -9,7 +9,6 @@ import * as fs from "fs";
 import * as path from "path";
 import { PATTERNS_DIR, SHELL_WEB_IMPORT_BASE, REPO_ROOT, toPatternName, inferCategory, inferTypicalSize, PATTERN_ALIASES } from "./config.js";
 import { withEntryProps } from "./entry-props.js";
-import { withSkeletonProps } from "./skeleton-props.js";
 import { withA11yProps } from "./a11y-props.js";
 import type {
   ParsedComponent,
@@ -173,7 +172,6 @@ export function toPatternEntry(
   }
 
   Object.assign(propsSchema, withEntryProps(propsSchema));
-  Object.assign(propsSchema, withSkeletonProps(propsSchema, component.props.some((p) => p.name === "skeleton" && p.skeletonSpec === true)));
   Object.assign(propsSchema, withA11yProps(propsSchema, component.forwardsA11y === true));
 
   const patternName = toPatternName(component.componentName);

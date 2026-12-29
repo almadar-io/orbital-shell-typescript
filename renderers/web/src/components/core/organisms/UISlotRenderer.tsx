@@ -2098,8 +2098,6 @@ function SlotContentRenderer({
     );
     delete finalProps.enter;
     delete finalProps.enterDelay;
-    // An injected `skeleton` (registry kind `skeleton`) is not a prop of the component.
-    if (propsSchema?.skeleton?.kind === 'skeleton') delete finalProps.skeleton;
     if (nodeEnterClass) {
       finalProps.className = cn(typeof finalProps.className === 'string' ? finalProps.className : undefined, nodeEnterClass);
     }

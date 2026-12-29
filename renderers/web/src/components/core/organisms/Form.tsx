@@ -16,7 +16,7 @@
 import { actionTestId, FORM_PATTERN } from '@almadar/core';
 import { createLogger } from '@almadar/logger';
 import React from "react";
-import type { A11yProps, ControlValue, EntityRow, EventEmit, EventKey, EventPayload, FieldValue, FormSubmitPayload, SkeletonSpec, ClassString } from "@almadar/core";
+import type { A11yProps, ControlValue, EntityRow, EventEmit, EventKey, EventPayload, FieldValue, FormSubmitPayload, ClassString } from "@almadar/core";
 import { cn } from '../../../core';
 import { toDateInputValue, toDateTimeInputValue, fromDateTimeInputValue } from '../../../core';
 import { Input } from '../../../core';
@@ -295,8 +295,6 @@ export interface FormProps extends Omit<
 >, A11yProps {
   /** Content surface: `auto` paints the theme's surface (with card padding) behind this block unless it already sits on one (a card, dialog or another block); `none` opts out. */
   surface?: SurfaceMode;
-  /** The shape an empty slot shows while this form's server render is in flight (`none` opts out). @default 'form' */
-  skeleton?: SkeletonSpec;
   /** Form fields (traditional React children) */
   children?: React.ReactNode;
   /** Submit event name for trait dispatch (emitted via eventBus as UI:{onSubmit}) */
@@ -656,7 +654,6 @@ export const Form: React.FC<FormProps> = ({
   sections = NO_SECTIONS,
   onFieldChange,
   // A declared loading shape, not a DOM attribute.
-  skeleton: _skeleton,
   ...props
 }) => {
   const contentSurface = useContentSurface(surface);

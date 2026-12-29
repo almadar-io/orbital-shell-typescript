@@ -292,8 +292,6 @@ interface MappedType {
    *  itself for the bare union) — a real, named declared type transcribing
    *  the core type's own recursive shape. */
   jsonValueBrand?: boolean;
-  /** Set when the source type is core `SkeletonSpec` (the universal `skeleton` prop). */
-  skeletonSpec?: boolean;
   /** Set when the source type is a generic type parameter (`T`) with NO
    *  declared default/constraint `mapTypeNode`'s `genericDefaults` could
    *  resolve to a real shape (a BOUND one — `T = CarouselItem` or `T extends
@@ -1688,12 +1686,6 @@ function mapTypeNode(
     // type's own declared shape, not inventing one.
     if (typeName === "JsonValue" && coreImports.has(typeName)) {
       return { types: ["object"], jsonValueBrand: true };
-    }
-    // `SkeletonSpec` from `@almadar/core` — the universal awaiting-skeleton
-    // prop's value. Detected by type identity; pattern-sync's
-    // `withSkeletonProps` writes its declared registry shape.
-    if (typeName === "SkeletonSpec" && coreImports.has(typeName)) {
-      return { types: ["string"], enumValues: [...SKELETON_VARIANTS, "none"], skeletonSpec: true };
     }
     if (typeName === "SkeletonVariant" && coreImports.has(typeName)) {
       return { types: ["string"], enumValues: [...SKELETON_VARIANTS] };
@@ -3118,7 +3110,6 @@ function mapPropertySignatureToProp(
   if (mapped.controlValue) extracted.controlValue = true;
   if (mapped.eventPayloadBrand) extracted.eventPayloadBrand = true;
   if (mapped.jsonValueBrand) extracted.jsonValueBrand = true;
-  if (mapped.skeletonSpec) extracted.skeletonSpec = true;
 
   return extracted;
 }

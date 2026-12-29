@@ -10,8 +10,8 @@
 
 import { actionTestId, ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React, { useCallback, useContext, useEffect, Suspense, lazy } from "react";
-import type { A11yProps, SkeletonSpec, EventPayload, EntityRow, EntityWith, FieldValue, EventKey, RowFieldName } from "@almadar/core";
-import { Skeleton, shapeOfSpec } from "../molecules/Skeleton";
+import type { A11yProps, EventPayload, EntityRow, EntityWith, FieldValue, EventKey, RowFieldName } from "@almadar/core";
+import { Skeleton } from "../molecules/Skeleton";
 import type { RelationFieldCardinality } from "../molecules/RelationSelect";
 import type { ItemActionPayload } from "@almadar/core/patterns";
 import { ArrowLeft, FileText, X } from "lucide-react";
@@ -415,8 +415,6 @@ export interface LineItemColumn extends Omit<TableViewColumn, 'key' | 'field'> {
  * @fieldsContract display
  */
 export interface DetailPanelProps extends DisplayStateProps, A11yProps {
-  /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
-  skeleton?: SkeletonSpec;
   /** RECORD-cardinality: renders ONE record (see body collapse below). */
   entity?: EntityRow;
   title?: string;
@@ -534,7 +532,6 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   fieldNames,
   initialData,
   isLoading = false,
-  skeleton = 'detail',
   error,
   relationsData,
   look = "panel",
@@ -732,9 +729,9 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
   if (
     awaited &&
-    (shapeOfSpec(skeleton) === null || (!title && !resolvedFields?.length && !propSections?.length && !actions?.length))
+    !title && !resolvedFields?.length && !propSections?.length && !actions?.length
   ) {
-    return <Skeleton spec={skeleton} className={className} />;
+    return <Skeleton variant="detail" className={className} />;
   }
 
   if (error && !awaited) {

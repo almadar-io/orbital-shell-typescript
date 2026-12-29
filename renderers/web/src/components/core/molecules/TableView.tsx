@@ -14,8 +14,8 @@
  */
 import { ACTION_OVERFLOW_TESTID } from '@almadar/core';
 import React from 'react';
-import type { A11yProps, SkeletonSpec, EntityRow, EntityWith, FieldValue, EventKey, EventEmit, EntityFieldName, ClassString } from '@almadar/core';
-import { Skeleton, LOADING_ROWS, shapeOfSpec } from "./Skeleton";
+import type { A11yProps, EntityRow, EntityWith, FieldValue, EventKey, EventEmit, EntityFieldName, ClassString } from '@almadar/core';
+import { Skeleton, LOADING_ROWS } from "./Skeleton";
 import type { ItemActionPayload, SelectionChangePayload } from '@almadar/core/patterns';
 import { cn } from '../../../core';
 import { useContentSurface } from '../../../core';
@@ -189,8 +189,6 @@ export interface TableViewProps extends DataDndProps, EmptyStateSlotProps, A11yP
   emptyMessage?: string;
   /** Loading state. */
   isLoading?: boolean;
-  /** Skeleton drawn while loading, and the shape an empty slot shows while this element's server render is in flight (`none` opts out). */
-  skeleton?: SkeletonSpec;
   /** Error state. */
   error?: UiError | null;
   /** Sections the program built: `[{ label, items }]` in first-seen order; each label heads its rows. */
@@ -370,7 +368,6 @@ export function TableView({
   emptyDescription,
   emptyAction,
   isLoading = false,
-  skeleton = 'table',
   error = null,
   groups: groupsProp,
   children,
@@ -531,7 +528,7 @@ export function TableView({
   // the three states now collapse to one status row rendered UNDER the header.
   const awaited = isLoading && data.length === 0;
   const statusNode = awaited ? (
-    <Skeleton spec={skeleton} />
+    <Skeleton variant="table" />
   ) : error ? (
     <Box className="text-center py-8">
       <Typography variant="body" color="error">{error.message}</Typography>
@@ -574,7 +571,7 @@ export function TableView({
   ].filter(Boolean).join(' ');
 
   // Columns are known before the rows are: each loading row sits in the real tracks.
-  const loadingRows = awaited && !hasRenderProp && colDefs.length > 0 && shapeOfSpec(skeleton) !== null
+  const loadingRows = awaited && !hasRenderProp && colDefs.length > 0
     ? Array.from({ length: LOADING_ROWS }, (_, rowIndex) => (
         <Box key={rowIndex} role="row" style={{ gridTemplateColumns }} className={cn('grid items-center gap-3 border-b border-[var(--color-border)]', lk.rowPad)}>
           {dnd.isZone && <Box aria-hidden />}
