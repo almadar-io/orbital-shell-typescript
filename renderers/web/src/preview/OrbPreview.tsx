@@ -172,7 +172,7 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     if (hasBridge) onLocalFallback?.(bridge.topologyKnown && !bridge.connected);
   }, [hasBridge, bridge.topologyKnown, bridge.connected, onLocalFallback]);
 
-  const { entityBindingSource, awaitingSkeletonSource, circuit, sessionTheme, sessionLocale, sessionViewer, pages, pageMount, pageOpening } = useTraitStateMachine(uiSlots, {
+  const { entityBindingSource, awaitingSkeletonSource, circuit: answered, sessionTheme, sessionLocale, sessionViewer, pages, pageMount, pageOpening } = useTraitStateMachine(uiSlots, {
     orbitals,
     ...(programName !== undefined ? { programName } : {}),
     ...(pageName !== undefined ? { page: pageName } : {}),
@@ -190,6 +190,12 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
     ...(onMountSettled !== undefined ? { onMountSettled } : {}),
     ...(onTraced !== undefined ? { onTraced } : {}),
   });
+
+  // Between two pages the kernel's answer is pending: the page on screen stays until the next one is known, so what both
+  // show (a shared menu) is never taken down.
+  const shown = useRef<{ orbitals: readonly OrbitalDefinition[]; circuit: typeof answered } | undefined>(undefined);
+  if (answered.status === 'ready') shown.current = { orbitals, circuit: answered };
+  const circuit = answered.status === 'pending' && shown.current?.orbitals === orbitals ? shown.current.circuit : answered;
 
   useEffect(() => {
     if (pages !== undefined) onPages?.(pages);
@@ -224,8 +230,9 @@ function TraitInitializer({ pageName, locales, pageLocale, routePath, routeParam
   }, [sessionLocale, inherited, messages, locales, pageLocale]);
 
   useSyncExternalStore(awaitingSkeletonSource.subscribe, awaitingSkeletonSource.getVersion, awaitingSkeletonSource.getVersion);
-  // Paint only: an opening page with nothing drawn and no predicted skeleton of its own.
-  const undrawn = pageOpening && awaitingSkeletonSource.forSlot('main') === undefined && Object.values(uiSlots.slots).every((content) => !content);
+  // Paint only: an opening page whose content is still empty and has no predicted skeleton of its own. What lies over
+  // the page (a floating button, a notice) or beside it is not its content.
+  const undrawn = pageOpening && awaitingSkeletonSource.forSlot('main') === undefined && !uiSlots.slots.main;
 
   if (circuit.status === 'failed') return <ErrorState data-testid="page-circuit-error" message={circuit.error.message} />;
   if (circuit.status === 'pending' || pages === undefined) return <PageOpening />;

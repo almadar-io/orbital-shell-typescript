@@ -1,40 +1,62 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { threadId } from 'node:worker_threads';
 import { parseClientManifest, readValidatedProgram, type EntityRow, type OrbitalSchema } from '@almadar/core';
 
 const lowered = new Map<string, OrbitalSchema>();
-const lockDir = join(tmpdir(), 'almadar-client-program.lock');
+const lock = join(tmpdir(), 'almadar-client-program.pid');
 
-function holderAlive(): boolean {
+function failedWith<T>(error: T, code: string): boolean {
+  return error instanceof Error && 'code' in error && error.code === code;
+}
+
+/** The process the lock names, or undefined once it is let go. */
+function holder(): number | undefined {
   try {
-    process.kill(Number(readFileSync(join(lockDir, 'pid'), 'utf8')), 0);
+    return Number(readFileSync(lock, 'utf8'));
+  } catch (error) {
+    if (failedWith(error, 'ENOENT')) return undefined;
+    throw error;
+  }
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    return failedWith(error, 'EPERM');
   }
 }
 
 /** Concurrent `orb compile` runs return each other's programs (orb defect, reported), so every test process compiles one program at a time. */
 function compileExclusively<T>(compile: () => T): T {
   const wait = new Int32Array(new SharedArrayBuffer(4));
-  for (;;) {
-    try {
-      mkdirSync(lockDir);
-      writeFileSync(join(lockDir, 'pid'), String(process.pid));
-      break;
-    } catch (error) {
-      if (!(error instanceof Error) || !('code' in error) || error.code !== 'EEXIST') throw error;
-      if (!holderAlive()) rmSync(lockDir, { recursive: true, force: true });
-      Atomics.wait(wait, 0, 0, 25);
-    }
-  }
+  // Linked into place whole, so the lock always names its holder.
+  const mine = join(tmpdir(), `almadar-client-program.${process.pid}.${threadId}`);
+  writeFileSync(mine, String(process.pid));
   try {
-    return compile();
+    for (;;) {
+      try {
+        linkSync(mine, lock);
+        break;
+      } catch (error) {
+        if (!failedWith(error, 'EEXIST')) throw error;
+        const pid = holder();
+        if (pid !== undefined && !alive(pid)) rmSync(lock, { force: true });
+        Atomics.wait(wait, 0, 0, 25);
+      }
+    }
+    try {
+      return compile();
+    } finally {
+      rmSync(lock, { force: true });
+    }
   } finally {
-    rmSync(lockDir, { recursive: true, force: true });
+    rmSync(mine, { force: true });
   }
 }
 

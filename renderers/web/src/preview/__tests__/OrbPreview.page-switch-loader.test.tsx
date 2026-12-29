@@ -18,7 +18,16 @@ class ResizeObserverStub {
 }
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= ResizeObserverStub;
 
-const app = (action: string, access = 'public'): OrbitalSchema => clientProgram(`app switch-loader [
+const HELPER = `  trait Helper -> HomeView [client] {
+    initial: idle
+    state idle {
+      INIT -> idle
+        (render-ui floating { type: button, label: "Help", action: "HELP" })
+      HELP -> idle
+    }
+  }`;
+
+const app = (action: string, access = 'public', helper = false): OrbitalSchema => clientProgram(`app switch-loader [
   version: "1.0.0"
   signIn: "/login"
 ]
@@ -71,8 +80,10 @@ orbital Notes {
     }
   }
 
+${helper ? HELPER : ''}
+
   page "/" as HomePage -> Home [access: public]
-  page "/notes" as NotePage -> Model, View [access: ${access}]
+  page "/notes" as NotePage -> Model, View${helper ? ', Helper' : ''} [access: ${access}]
 }
 `);
 
@@ -102,12 +113,24 @@ async function whileTheServerIsSilent(): Promise<void> {
 }
 const open = '{ label: "Open notes", navigatesTo: "/notes" }';
 
-describe('the page switch placeholder', () => {
+describe('the page switch placeholder', { timeout: 30_000 }, () => {
   it('is on screen until the new page draws, then gone', async () => {
     const s = app(open);
     const { transport, release } = gated(s);
     render(<OrbPreview schema={s} transport={transport} isolated />);
     fireEvent.click(await screen.findByText('Open notes'));
+    await whileTheServerIsSilent();
+    release();
+    await screen.findByText('Notes page', {}, { timeout: 8000 });
+    expect(screen.queryByTestId('page-opening')).toBeNull();
+  });
+
+  it('stays while only a floating button is drawn over an empty page', async () => {
+    const s = app(open, 'public', true);
+    const { transport, release } = gated(s);
+    render(<OrbPreview schema={s} transport={transport} isolated />);
+    fireEvent.click(await screen.findByText('Open notes'));
+    await screen.findByText('Help', {}, { timeout: 8000 });
     await whileTheServerIsSilent();
     release();
     await screen.findByText('Notes page', {}, { timeout: 8000 });
