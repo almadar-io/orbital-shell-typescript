@@ -2,9 +2,10 @@
  * Generates `src/themes/index.ts` (`THEME_PRESETS`) from the files under
  * `themes/*.json` — the directory is the registry, never a hand list (ledger
  * §168). Run: `pnpm --filter @almadar/core run build:themes` (wired into
- * `build`, before the fixture step and `tsup`).
+ * `build`, before the fixture step and `tsup`). `--check <file>` writes nothing
+ * and exits 1 when the file differs from what would be written.
  */
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,5 +55,15 @@ const lines: string[] = [
   '}',
   '',
 ];
-writeFileSync(OUT, lines.join('\n'));
-console.log(`✓ Generated ${OUT} (${names.length} presets)`);
+const checked = process.argv.indexOf('--check');
+if (checked === -1) {
+  writeFileSync(OUT, lines.join('\n'));
+  console.log(`✓ Generated ${OUT} (${names.length} presets)`);
+} else {
+  const file = process.argv[checked + 1];
+  if (file === undefined) throw new Error('--check names the file to compare');
+  if (readFileSync(file, 'utf8') !== lines.join('\n')) {
+    console.error(`${file} differs from themes/*.json; run: pnpm --filter @almadar/core run build:themes`);
+    process.exit(1);
+  }
+}
