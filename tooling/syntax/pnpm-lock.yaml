@@ -9,24 +9,24 @@ importers:
   .:
     dependencies:
       '@almadar/core':
-        specifier: ^11.10.0
-        version: 11.10.0
+        specifier: ^12.0.0
+        version: 12.0.0
       '@almadar/std':
-        specifier: ^17.9.0
-        version: 17.9.0
+        specifier: ^18.0.0
+        version: 18.0.0
     devDependencies:
       '@almadar/eslint-plugin':
-        specifier: ^3.4.0
-        version: 3.4.0(eslint@10.0.0)
+        specifier: ^4.0.0
+        version: 4.0.0(@typescript/typescript6@6.0.2)(eslint@10.0.0)
       '@almadar/kernel':
-        specifier: ^19.8.0
-        version: 19.8.0
+        specifier: ^20.0.0
+        version: 20.0.0
       '@almadar/lolo-ar':
-        specifier: ^2.9.0
-        version: 2.9.0
+        specifier: ^3.0.0
+        version: 3.0.0
       '@almadar/lolo-sl':
-        specifier: ^2.9.0
-        version: 2.9.0
+        specifier: ^3.0.0
+        version: 3.0.0
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.5
@@ -57,30 +57,34 @@ importers:
 
 packages:
 
-  '@almadar/core@11.10.0':
-    resolution: {integrity: sha512-oBQGvvdqXae7fGNpBSBqs6fM00PkFTZUnt2kcveOgW/2HthozIgUKBtB7JCWPvQc8ORbjLQvVr2RIwx+XxjArA==}
+  '@almadar/core@12.0.0':
+    resolution: {integrity: sha512-zQtrSfpTiYAKaU/dHBHDTuSRi2C8EgJ9GkbBylQqfdPtdlLGbnGgGdV9a+BIJnv34zK6rWrEzBVoJRHDh6v3JA==}
     engines: {node: '>=22'}
 
-  '@almadar/eslint-plugin@3.4.0':
-    resolution: {integrity: sha512-Ckb5R22PR0gPnYKqeyHjI6UFsd2QjeslcAnEU4ABE2JMwI9prFrETgzTNbEvy9bEnXzF7ua/l4sB0lm2s6AqvA==}
+  '@almadar/eslint-plugin@4.0.0':
+    resolution: {integrity: sha512-VNKXAMxJQlM4RnVV6mJfbpSLpZww82ygWKbKIANFQab544iK9vywXgAP1ezp8ittxaLtiAg0e8Mtsl3H/Pf3/g==}
     engines: {node: '>=22'}
     peerDependencies:
       eslint: '>=8.0.0'
+      typescript: '>=5.0.0'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
-  '@almadar/kernel@19.8.0':
-    resolution: {integrity: sha512-wY/znqqj989Gg5t4gMkC/eJqC3XNC/GOsiB0E+dV23/4DzAekoyEgE4a9Qhn6nbYNRR9gNuPWWreBA9XYX9Mpw==}
+  '@almadar/kernel@20.0.0':
+    resolution: {integrity: sha512-CB1g0ywnn/RvfXtHv2tepSVtOEaP9rl1t4fe1PlzUF07PosnkTAOpE7fso3ClKCm1BU+o7yndBEokT5MIOP+ow==}
     engines: {node: '>=22'}
 
-  '@almadar/lolo-ar@2.9.0':
-    resolution: {integrity: sha512-TuAS9NrsTgRV9ZEDCuUc5juY3qVeLu7VuzR6uUAqgD4D3VVb2KTGccbWXhzC/xPErq3/WkoS7wSo/2jgdDgUQQ==}
+  '@almadar/lolo-ar@3.0.0':
+    resolution: {integrity: sha512-ZjKay2oiZrgwpy+K/m3wZpAOmvnOqANLUPPWmnWnUHVumfICWhnPE1zbgyP45la473HCdt213/Pw+8ReuiNXCg==}
     engines: {node: '>=22'}
 
-  '@almadar/lolo-sl@2.9.0':
-    resolution: {integrity: sha512-cCnq3QEH2o5iKplJ0VKU83KKWw9Oy599ucYqMf+KNRA+U5BhNfPPaJelubPue/kLD/rxo+G9L0WNezykNRD6Vw==}
+  '@almadar/lolo-sl@3.0.0':
+    resolution: {integrity: sha512-mH+AYjAA1WrYX04ORY4YOnzyvqSfn0FaOOpwltDsHjfbnl30KtaZvzxf60D5ZkAkpq3Znl76ze6krIX14jv8OQ==}
     engines: {node: '>=22'}
 
-  '@almadar/std@17.9.0':
-    resolution: {integrity: sha512-xasNG7/GxcVz4jOYgrYZCSBv+Ipatzp1Fchq1A3kfEo7g09rh5jZUaWPtl73RTEjIB7nAT29NsnLNIU9xbvFAw==}
+  '@almadar/std@18.0.0':
+    resolution: {integrity: sha512-+WmzbsBk0aE6LBSqHIL+JjMDqvg0T6oahDMlJDjMZyshrLHqgqVmrQqC+1gL9xvWFsy4AHCuJCi4kwoOhNLswA==}
     engines: {node: '>=22'}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -1457,25 +1461,27 @@ packages:
 
 snapshots:
 
-  '@almadar/core@11.10.0':
+  '@almadar/core@12.0.0':
     dependencies:
       '@noble/hashes': 1.8.0
       zod: 4.6.7
 
-  '@almadar/eslint-plugin@3.4.0(eslint@10.0.0)':
+  '@almadar/eslint-plugin@4.0.0(@typescript/typescript6@6.0.2)(eslint@10.0.0)':
     dependencies:
       eslint: 10.0.0
       jsonc-eslint-parser: 3.1.0
+    optionalDependencies:
+      typescript: '@typescript/typescript6@6.0.2'
 
-  '@almadar/kernel@19.8.0': {}
+  '@almadar/kernel@20.0.0': {}
 
-  '@almadar/lolo-ar@2.9.0': {}
+  '@almadar/lolo-ar@3.0.0': {}
 
-  '@almadar/lolo-sl@2.9.0': {}
+  '@almadar/lolo-sl@3.0.0': {}
 
-  '@almadar/std@17.9.0':
+  '@almadar/std@18.0.0':
     dependencies:
-      '@almadar/core': 11.10.0
+      '@almadar/core': 12.0.0
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
