@@ -1,6 +1,6 @@
 {
   "name": "@almadar/logger",
-  "version": "2.10.0",
+  "version": "3.0.0",
   "orbRelease": { "severity": "normal" },
   "description": "Almadar TS shell diagnostics ports: console, structured log sinks, browser configuration and Node timing.",
   "type": "module",
@@ -39,10 +39,10 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@almadar/core": "^11.10.0"
+    "@almadar/core": "^12.0.0"
   },
   "devDependencies": {
-    "@almadar/eslint-plugin": "^3.4.0",
+    "@almadar/eslint-plugin": "^4.0.0",
     "@types/node": "^22.0.0",
     "@typescript-eslint/parser": "8.65.0",
     "eslint": "10.0.0",
