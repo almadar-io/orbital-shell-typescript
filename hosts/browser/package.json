@@ -1,6 +1,6 @@
 {
   "name": "@almadar/shell-browser",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "orbRelease": { "severity": "normal" },
   "description": "Browser I/O ports for the Almadar TypeScript shell: IndexedDB, page facts and the issuer sign-in client.",
   "license": "Apache-2.0",
@@ -44,11 +44,11 @@
     "test": "vitest --run"
   },
   "dependencies": {
-    "@almadar/core": "^11.10.0",
+    "@almadar/core": "^12.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@almadar/kernel": "^19.7.1",
+    "@almadar/kernel": "^20.0.0",
     "@types/node": "^20.0.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "tsup": "^9.0.0",
