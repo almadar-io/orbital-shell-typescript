@@ -13,54 +13,62 @@ const { Server } = createRequire(import.meta.url)(process.env.ALMADAR_KERNEL_NOD
 const schema = readFileSync(join(fixtures, 'notes.schema.json'), 'utf8');
 const save = JSON.stringify({ event: 'SAVE', targetTrait: 'Draft' });
 
-// `A` emits; `B` hears it in a turn no host posted and runs `effect` there.
-function delivery(effect) {
-  const orbital = (name, trait, event, effects, listens) => ({
-    name,
-    entity: { name: `${name}Row`, persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
+// One trait of one session: ASK holds it on an open service call, and NUDGE can only run after ASK has committed.
+const lane = JSON.stringify({
+  name: 'lane',
+  typeContractVersion: 1,
+  orbitals: [{
+    name: 'Main',
+    pages: [{ name: 'Home', path: '/', traits: [{ ref: 'Asker' }] }],
+    entity: { name: 'Job', persistence: 'runtime', fields: [{ name: 'id', type: 'string' }] },
     traits: [{
-      name: trait,
-      linkedEntity: `${name}Row`,
-      ...(listens ? { listens } : {}),
+      name: 'Asker',
+      linkedEntity: 'Job',
       stateMachine: {
-        states: [{ name: 'idle', isInitial: true }, { name: 'done' }],
-        transitions: [{ from: 'idle', to: 'done', event, effects }],
+        states: [{ name: 'idle', isInitial: true }, { name: 'asked' }, { name: 'nudged' }],
+        events: [{ key: 'ASK', name: 'ASK' }, { key: 'NUDGE', name: 'NUDGE' }],
+        transitions: [
+          { from: 'idle', to: 'asked', event: 'ASK', effects: [['call-service', 'svc', 'work', {}]] },
+          { from: 'asked', to: 'nudged', event: 'NUDGE' },
+        ],
       },
     }],
-  });
-  return JSON.stringify({
-    name: 'delivery',
-    typeContractVersion: 1,
-    orbitals: [
-      orbital('A', 'Sender', 'GO', [['emit', 'PING', {}]]),
-      orbital('B', 'Hearer', 'PING', [effect], [{ event: 'PING', triggers: 'PING', source: { kind: 'orbital', orbital: 'A', trait: 'Sender' } }]),
-    ],
-  });
-}
+  }],
+});
 
-async function woken(effect, withinMs) {
-  const server = new Server(delivery(effect), 'whole');
-  let wake;
-  const heard = new Promise((resolve) => { wake = resolve; });
-  server.onReady(() => wake(true));
+/** Answers ASK's call, with NUDGE waiting behind it or not; whether the host was told within `withinMs`, and what it took. */
+async function woken(queued, withinMs) {
+  const server = new Server(lane, 'whole');
+  const start = (event, more = {}) => JSON.parse(server.start('Main', JSON.stringify({ event, targetTrait: 'Asker', clientId: 'tab-1', ...more })));
   let bound;
-  const quiet = new Promise((resolve) => { bound = setTimeout(() => resolve(false), withinMs); });
-  const started = JSON.parse(server.start('A', JSON.stringify({ event: 'GO', targetTrait: 'Sender' })));
-  assert.equal(started.status, 'done');
   try {
-    return await Promise.race([heard, quiet]);
+    start('$MOUNT', { mount: [{ trait: 'Asker', event: 'INIT' }], route: '/' });
+    const asked = start('ASK');
+    assert.equal(asked.status, 'await');
+    if (queued) assert.equal(start('NUDGE').status, 'queued');
+    let wake;
+    const heard = new Promise((resolve) => { wake = resolve; });
+    server.onReady(() => wake(true));
+    const quiet = new Promise((resolve) => { bound = setTimeout(() => resolve(false), withinMs); });
+    const answers = asked.requests.map(({ id }) => ({ id, answer: { kind: 'service', result: { ok: {} } } }));
+    assert.equal(JSON.parse(server.resume(asked.flight, JSON.stringify(answers))).status, 'done');
+    return { told: await Promise.race([heard, quiet]), taken: JSON.parse(server.next()) };
   } finally {
     clearTimeout(bound);
     server.free();
   }
 }
 
-test('an answer that lands with no host call in progress wakes the host', async () => {
-  assert.equal(await woken(['call-service', 'svc', 'work', {}], 5000), true);
+test('a request that waited behind an open call wakes the host when its answer is ready', async () => {
+  const { told, taken } = await woken(true, 5000);
+  assert.equal(told, true);
+  assert.equal(taken.progress.response.states.Asker, 'nudged');
 });
 
-test('control: a delivery that asks nothing wakes no host', async () => {
-  assert.equal(await woken(['emit', 'HEARD', {}], 200), false);
+test('control: with nothing waiting the host is not woken', async () => {
+  const { told, taken } = await woken(false, 200);
+  assert.equal(told, false);
+  assert.equal(taken, null);
 });
 
 test('the plain server leaves the row ask to the host', () => {
