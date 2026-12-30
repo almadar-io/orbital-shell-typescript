@@ -61,7 +61,7 @@ export async function loadKernelModule(kernelDir: string, options: LoadKernelOpt
   return initOnce(loaded, initialised.has(loaded) ? undefined : readFileSync(join(kernelDir, 'pkg/orbital_wasm_bg.wasm')), options.languageFrom);
 }
 
-/** The platform packages `@almadar/orb` ships its binaries in; each holds the native kernel add-on as `kernel.node`. */
+/** The platform packages the web shell (`@almadar/orb-shell-typescript`) ships in; each holds the native kernel add-on as `bin/kernel.node`. */
 const NATIVE_PLATFORMS: Record<string, string> = {
   'darwin-x64': 'darwin-x64',
   'darwin-arm64': 'darwin-arm64',
@@ -71,7 +71,7 @@ const NATIVE_PLATFORMS: Record<string, string> = {
 };
 
 /**
- * Where the native kernel add-on is: `ALMADAR_KERNEL_NODE`, else `kernel.node` in the `@almadar/orb-<platform>-<arch>`
+ * Where the native kernel add-on is: `ALMADAR_KERNEL_NODE`, else `bin/kernel.node` in the `@almadar/orb-shell-typescript-<platform>`
  * package this platform installs. Rejects when neither exists, so a host can fall back to the wasm kernel by choice.
  */
 export function resolveNativeAddon(from: string): string {
@@ -79,7 +79,7 @@ export function resolveNativeAddon(from: string): string {
   if (named !== undefined && named !== '') return named;
   const platform = NATIVE_PLATFORMS[`${process.platform}-${process.arch}`];
   if (platform === undefined) throw new Error(`no native kernel add-on is shipped for ${process.platform}-${process.arch}`);
-  return createRequire(join(from, 'resolve.js')).resolve(`@almadar/orb-${platform}/kernel.node`);
+  return createRequire(join(from, 'resolve.js')).resolve(`@almadar/orb-shell-typescript-${platform}/bin/kernel.node`);
 }
 
 /**
