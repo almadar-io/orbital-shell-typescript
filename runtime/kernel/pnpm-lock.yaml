@@ -9,17 +9,17 @@ importers:
   .:
     dependencies:
       '@almadar/core':
-        specifier: ^11.10.0
-        version: 11.10.0
+        specifier: ^12.0.0
+        version: 12.0.0
       '@almadar/kernel':
-        specifier: ^19.8.0
-        version: 19.8.0
+        specifier: ^20.0.0
+        version: 20.0.0
       '@almadar/logger':
-        specifier: ^2.10.0
-        version: 2.10.0
+        specifier: ^3.0.0
+        version: 3.0.0
       '@almadar/std':
-        specifier: ^17.9.0
-        version: 17.9.0
+        specifier: ^18.0.0
+        version: 18.0.0
     devDependencies:
       '@types/node':
         specifier: ^20.0.0
@@ -36,20 +36,20 @@ importers:
 
 packages:
 
-  '@almadar/core@11.10.0':
-    resolution: {integrity: sha512-oBQGvvdqXae7fGNpBSBqs6fM00PkFTZUnt2kcveOgW/2HthozIgUKBtB7JCWPvQc8ORbjLQvVr2RIwx+XxjArA==}
+  '@almadar/core@12.0.0':
+    resolution: {integrity: sha512-zQtrSfpTiYAKaU/dHBHDTuSRi2C8EgJ9GkbBylQqfdPtdlLGbnGgGdV9a+BIJnv34zK6rWrEzBVoJRHDh6v3JA==}
     engines: {node: '>=22'}
 
-  '@almadar/kernel@19.8.0':
-    resolution: {integrity: sha512-wY/znqqj989Gg5t4gMkC/eJqC3XNC/GOsiB0E+dV23/4DzAekoyEgE4a9Qhn6nbYNRR9gNuPWWreBA9XYX9Mpw==}
+  '@almadar/kernel@20.0.0':
+    resolution: {integrity: sha512-CB1g0ywnn/RvfXtHv2tepSVtOEaP9rl1t4fe1PlzUF07PosnkTAOpE7fso3ClKCm1BU+o7yndBEokT5MIOP+ow==}
     engines: {node: '>=22'}
 
-  '@almadar/logger@2.10.0':
-    resolution: {integrity: sha512-xSImnP3sczwlPkvu3IcH8QM85lBC0hnhAhCk5DoYQ7+fjAlTOdeBOA9X3+TzQ9vq/NV21vaojFDDwt2m5rprkA==}
+  '@almadar/logger@3.0.0':
+    resolution: {integrity: sha512-3XDwBdGt2TecxBBAv+ktWv9MzSrIb9a7Tu1Gbv4F1GTEJ26XjUVp2NaNqirXP+hAG3C14rXmgg4SsgvL+Imf8Q==}
     engines: {node: '>=22'}
 
-  '@almadar/std@17.9.0':
-    resolution: {integrity: sha512-xasNG7/GxcVz4jOYgrYZCSBv+Ipatzp1Fchq1A3kfEo7g09rh5jZUaWPtl73RTEjIB7nAT29NsnLNIU9xbvFAw==}
+  '@almadar/std@18.0.0':
+    resolution: {integrity: sha512-+WmzbsBk0aE6LBSqHIL+JjMDqvg0T6oahDMlJDjMZyshrLHqgqVmrQqC+1gL9xvWFsy4AHCuJCi4kwoOhNLswA==}
     engines: {node: '>=22'}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -948,20 +948,20 @@ packages:
 
 snapshots:
 
-  '@almadar/core@11.10.0':
+  '@almadar/core@12.0.0':
     dependencies:
       '@noble/hashes': 1.8.0
       zod: 4.6.7
 
-  '@almadar/kernel@19.8.0': {}
+  '@almadar/kernel@20.0.0': {}
 
-  '@almadar/logger@2.10.0':
+  '@almadar/logger@3.0.0':
     dependencies:
-      '@almadar/core': 11.10.0
+      '@almadar/core': 12.0.0
 
-  '@almadar/std@17.9.0':
+  '@almadar/std@18.0.0':
     dependencies:
-      '@almadar/core': 11.10.0
+      '@almadar/core': 12.0.0
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
