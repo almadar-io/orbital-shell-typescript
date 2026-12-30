@@ -14,6 +14,9 @@
  *
  *   ... --workspace <root> --styles                                    also refresh the committed style list first
  *
+ *   ... --workspace <root> --built                                     the workspace packages are built already: their dist is
+ *                                                                      bundled as it is (the release builds each package once)
+ *
  * The bundled CSS carries the classes the template's committed tailwind-content.txt lists. With --styles,
  * `orb tailwind-content` first rewrites it from every behavior resolved from <root> (slow, G-STD-802): run it when a
  * behavior uses a class no behavior used before; the release passes it (release.json). Without --workspace the committed
@@ -36,7 +39,9 @@ const out = path.resolve(flag('--out') ?? path.join(repo, 'templates', 'almadar-
 const workspace = flag('--workspace');
 const profiling = args.includes('--profiling');
 const styles = args.includes('--styles');
+const builtAlready = args.includes('--built');
 if (styles && workspace === undefined) throw new Error('--styles reads the behaviors of a workspace: name it with --workspace <root>');
+if (builtAlready && workspace === undefined) throw new Error('--built bundles the packages of a workspace: name it with --workspace <root>');
 if (profiling && flag('--out') === undefined) throw new Error('--profiling builds a client that is never shipped: name its --out');
 
 /** The monorepo folder of each @almadar package the client depends on. */
@@ -60,7 +65,7 @@ const tailwindContent = path.join(repo, 'templates', 'almadar-shell', 'packages'
 // A workspace build is a dev build, and the dev binary is orb-dev (orb is only the installed release).
 if (styles) run(process.env.ORB_BIN ?? 'orb-dev', ['tailwind-content', '--out', tailwindContent], path.resolve(workspace));
 // Linked packages are bundled from their dist/, so a workspace build rebuilds the renderer and the workspace packages it re-exports first (G-ORB-694).
-if (workspace !== undefined) run('pnpm', ['--filter', '@almadar/shell-web...', 'build'], path.resolve(workspace));
+if (workspace !== undefined && !builtAlready) run('pnpm', ['--filter', '@almadar/shell-web...', 'build'], path.resolve(workspace));
 
 const staging = `${out}.staging-${process.pid}`;
 const retired = `${out}.retired-${process.pid}`;
