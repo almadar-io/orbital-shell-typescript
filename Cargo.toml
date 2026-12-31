@@ -1,5 +1,5 @@
 [package]
-version = "19.8.0"
+version = "20.0.0"
 name = "orbital-shell-typescript"
 edition = "2021"
 license = "Apache-2.0"
