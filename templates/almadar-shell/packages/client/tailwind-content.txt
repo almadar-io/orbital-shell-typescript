@@ -32,9 +32,11 @@ almadar-std/std-behavior-playground
 almadar-std/std-db-board
 almadar-std/std-disk-board
 almadar-std/std-fleet-board
+almadar-std/std-launchpad-traces
 almadar-std/std-log-discover
 architect
 asks
+aspect-video
 auto
 avatar
 backdrop-blur
@@ -50,9 +52,9 @@ bg-[var(--color-surface)]/95
 bg-[var(--color-surface-subtle)]
 bg-background
 bg-background/50
+bg-black
 bg-card
 bg-card/40
-bg-card/60
 bg-card/70
 bg-error
 bg-info
@@ -99,6 +101,7 @@ break-words
 builder
 bullets
 chat
+contents
 cosmic
 cursor-crosshair
 cursor-grab
@@ -111,6 +114,7 @@ designer
 divide-y
 duration-500
 ease-out
+empty:hidden
 end-2
 explorer
 f
@@ -142,11 +146,9 @@ grid
 grid-cols-1
 group
 group-focus-within:opacity-100
-group-hover:bg-primary/20
 group-hover:opacity-100
 grow
 h-10
-h-11
 h-12
 h-14
 h-2
@@ -164,17 +166,12 @@ h-screen
 hidden
 highlighted
 history
-hover:-translate-y-0.5
 hover:bg-background
-hover:bg-card
 hover:bg-muted
-hover:bg-primary/10
 hover:border-primary/40
-hover:border-primary/50
 hover:outline
 hover:outline-1
 hover:outline-dashed
-hover:shadow-elevation-card
 hover:shadow-elevation-dialog
 hover:shadow-elevation-md
 hover:shadow-lg
@@ -205,7 +202,6 @@ left-4
 lg:block
 lg:flex
 lg:flex-row
-lg:grid-cols-[minmax(0,1fr)_320px]
 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]
 lg:hidden
 lg:p-10
@@ -273,6 +269,7 @@ min-h-screen
 min-w-0
 min-w-48
 min-w-56
+min-w-64
 min-w-[44rem]
 ml-2
 ml-8
@@ -453,7 +450,6 @@ tracking-tighter
 tracking-wide
 tracking-widest
 transition-[flex-grow]
-transition-all
 transition-colors
 transition-opacity
 transition-shadow
@@ -462,8 +458,8 @@ uppercase
 w-1/2
 w-1/3
 w-1/4
+w-1/5
 w-10
-w-11
 w-12
 w-14
 w-16
@@ -498,6 +494,7 @@ w-full
 w-screen
 whitespace-normal
 whitespace-nowrap
+whitespace-pre-line
 whitespace-pre-wrap
 xl:grid-cols-2
 z-10
