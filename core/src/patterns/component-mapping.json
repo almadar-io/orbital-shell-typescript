@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-29T21:31:42.902Z",
+  "exportedAt": "2027-01-01T15:02:39.395Z",
   "mappings": {
     "page-header": {
       "component": "PageHeader",
@@ -1353,6 +1353,16 @@
       "component": "MapSceneCanvas",
       "importPath": "@almadar/shell-web/components/core/molecules/MapSceneCanvas",
       "category": "game"
+    },
+    "tour-spotlight": {
+      "component": "TourSpotlight",
+      "importPath": "@almadar/shell-web/components/core/molecules/TourSpotlight",
+      "category": "component"
+    },
+    "page-hint": {
+      "component": "PageHint",
+      "importPath": "@almadar/shell-web/components/core/molecules/PageHint",
+      "category": "component"
     }
   }
 }

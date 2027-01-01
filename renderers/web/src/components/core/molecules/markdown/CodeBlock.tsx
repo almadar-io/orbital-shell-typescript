@@ -851,6 +851,8 @@ const DIFF_STYLE_FALLBACK: { bg: string; prefix: string; text: string } = { bg: 
 // Stable lineProps function (never changes, safe for memoized element)
 const LINE_PROPS_FN = (n: number): React.HTMLProps<HTMLElement> => ({ 'data-line': String(n - 1) } as React.HTMLProps<HTMLElement>);
 const HIDDEN_LINE_NUMBERS: React.CSSProperties = { display: 'none' };
+/** Unwrapped code is as wide as its longest line, so a line's background reaches past the visible width. */
+const UNWRAPPED_WIDTH: React.CSSProperties = { width: 'max-content', minWidth: '100%' };
 
 /**
  * Tokenization capacity bound (VS Code's largeFileOptimizations precedent).
@@ -979,18 +981,19 @@ function buildLineProps(
   errorLines: ReadonlyMap<number, ErrorLineSeverity> | undefined,
   extraClassName?: string,
   highlight?: { start: number; end: number },
+  wrapped = false,
 ): (lineNumber: number) => React.HTMLProps<HTMLElement> {
   return (lineNumber: number): React.HTMLProps<HTMLElement> => {
     const highlighted = highlight !== undefined && lineNumber >= highlight.start && lineNumber <= highlight.end;
+    // A wrapped line is a block: the highlighter would lay it out as a flex row, which breaks every token on its own.
+    const lineStyle: React.CSSProperties | undefined = highlighted
+      ? { display: 'block', backgroundColor: 'rgba(96, 165, 250, 0.18)', boxShadow: 'inset 3px 0 0 #60a5fa' }
+      : wrapped ? { display: 'block' } : undefined;
     const base = {
       'data-line': String(lineNumber - 1),
       ...(extraClassName ? { className: extraClassName } : {}),
-      ...(highlighted
-        ? {
-            'data-highlighted': 'true',
-            style: { display: 'block', backgroundColor: 'rgba(96, 165, 250, 0.18)', boxShadow: 'inset 3px 0 0 #60a5fa' },
-          }
-        : {}),
+      ...(highlighted ? { 'data-highlighted': 'true' } : {}),
+      ...(lineStyle ? { style: lineStyle } : {}),
     } as React.HTMLProps<HTMLElement>;
     const severity = errorLines?.get(lineNumber);
     if (!severity) return base;
@@ -1490,8 +1493,8 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
       [highlightStart, highlightEnd],
     );
     const viewerLineProps = useMemo(
-      () => buildLineProps(errorLines, 'px-4 py-0.5 hover:bg-muted/50', highlightRange),
-      [errorLines, highlightRange],
+      () => buildLineProps(errorLines, 'px-4 py-0.5 hover:bg-muted/50', highlightRange, wrap),
+      [errorLines, highlightRange, wrap],
     );
     const standardLineProps = useMemo(
       () => (highlightRange === undefined ? LINE_PROPS_FN : buildLineProps(undefined, undefined, highlightRange)),
@@ -1584,7 +1587,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             padding: '1rem',
             margin: 0,
             whiteSpace: 'pre',
-            minWidth: '100%',
+            ...UNWRAPPED_WIDTH,
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, "Cascadia Mono", "Courier New", monospace',
             fontSize: editorFontSize,
             lineHeight: '1.5',
@@ -1648,7 +1651,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             padding: 0,
             margin: 0,
             whiteSpace: 'pre',
-            minWidth: '100%',
+            ...UNWRAPPED_WIDTH,
             overflow: 'visible',
           }}
         >
@@ -1701,7 +1704,8 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             padding: '0.25rem 0',
             margin: 0,
             whiteSpace: wrap ? 'pre-wrap' : 'pre',
-            wordBreak: wrap ? 'break-all' : 'normal',
+            overflowWrap: wrap ? 'anywhere' : 'normal',
+            ...(wrap ? {} : UNWRAPPED_WIDTH),
             fontFamily: MONO_FONT_FAMILY,
             fontSize: viewerFontSize,
             lineHeight: '1.6',
@@ -1800,7 +1804,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
       // Reset all line styles
       const lineEls = container.querySelectorAll<HTMLElement>('[data-line]');
       if (!isFoldable || foldRegions.length === 0) {
-        lineEls.forEach((el) => { el.style.display = ''; el.style.position = ''; el.style.paddingLeft = ''; });
+        lineEls.forEach((el) => { el.style.display = el.dataset.highlighted ? 'block' : ''; el.style.position = ''; el.style.paddingLeft = ''; });
         return;
       }
 
@@ -1813,7 +1817,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
           return;
         }
 
-        el.style.display = '';
+        el.style.display = el.dataset.highlighted ? 'block' : '';
         el.style.position = 'relative';
         el.style.paddingLeft = '1.2em';
 
@@ -2041,7 +2045,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
               {awaited ? (
                 <LoadingState message={t('common.loading')} />
               ) : diffLines ? (
-                <div style={{ display: 'flex', flexDirection: 'column' }} className="font-mono text-xs">
+                <div style={{ display: 'flex', flexDirection: 'column', ...(wrap ? {} : UNWRAPPED_WIDTH) }} className="font-mono text-xs">
                   {diffRowElements}
                 </div>
               ) : (
@@ -2475,7 +2479,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
             // light background + border + padding; inside this dark card that
             // paints a light box behind every token. Strip it for descendants
             // — same resets CodePreviewTabs used to apply locally per call site.
-            className="[&_code]:!bg-transparent [&_code]:!p-0 [&_code]:!border-0 [&_code]:!shadow-none [&_span]:!bg-transparent"
+            className="[&_code]:!bg-transparent [&_code]:!p-0 [&_code]:!border-0 [&_code]:!shadow-none [&_span:not([data-highlighted])]:!bg-transparent"
             role="group"
             tabIndex={scrollStop}
             aria-label={title ?? t('codeBlock.region')}

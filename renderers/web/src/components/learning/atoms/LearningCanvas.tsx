@@ -25,7 +25,7 @@ import type { Projector } from '../../../lib/drawable/contract';
 import type { DiagramMarkRoles } from '@almadar/core';
 import { Typography } from '../../../core';
 import { OrbitalSceneCanvas } from '../../../lib/drawable/orbital/OrbitalSceneCanvas';
-import { gpuBufferConfig, shapeClickPayload, type ShapeClickPayload } from '../../../lib/drawable/orbital/sceneConfig';
+import { gpuBufferConfig, shapeClickPayload, shapeHoverPayload, type ShapeClickPayload, type ShapeHoverPayload } from '../../../lib/drawable/orbital/sceneConfig';
 
 export type LearningShapeType =
   | 'line'
@@ -210,10 +210,10 @@ export interface LearningCanvasProps extends A11yProps {
   /** Clicked shape payload: { id?, type?, index }. */
   onShapeClick?: (payload: { id?: string; type?: string; index: number }) => void;
   /**
-   * Hovered shape payload: { id?, type?, index }.
+   * The pointer came onto a shape ({ id?, type?, index }) or left the one it was over ({}).
    * @notification
    */
-  onShapeHover?: (payload: { id?: string; type?: string; index: number }) => void;
+  onShapeHover?: (payload: { id?: string; type?: string; index?: number }) => void;
   /** Text alternative for the canvas, rendered as visually hidden text and linked by aria-describedby. */
   description?: string;
   /** Loading state. */
@@ -227,14 +227,16 @@ export function particlesConfig(particles: LearningParticles | undefined) {
   return particles && { ...particles, palette: [...particles.palette], buffer: gpuBufferConfig(particles.buffer) };
 }
 
-/** The `callbacks` a learning scene routes for an `onShapeClick` function prop. */
-export function shapeClickCallbacks(onShapeClick: ((payload: ShapeClickPayload) => void) | undefined) {
-  if (!onShapeClick) return undefined;
+/** The `callbacks` a learning scene routes for its `onShapeClick` and `onShapeHover` function props. */
+export function shapeClickCallbacks(
+  onShapeClick: ((payload: ShapeClickPayload) => void) | undefined,
+  onShapeHover?: ((payload: ShapeHoverPayload) => void) | undefined,
+) {
+  if (!onShapeClick && !onShapeHover) return undefined;
+  type Delivered = Parameters<typeof shapeClickPayload>[0];
   return {
-    onShapeClick: (delivered: Parameters<typeof shapeClickPayload>[0]) => {
-      const payload = shapeClickPayload(delivered);
-      if (payload) onShapeClick(payload);
-    },
+    ...(onShapeClick ? { onShapeClick: (delivered: Delivered) => { const p = shapeClickPayload(delivered); if (p) onShapeClick(p); } } : {}),
+    ...(onShapeHover ? { onShapeHover: (delivered: Delivered) => { const p = shapeHoverPayload(delivered); if (p) onShapeHover(p); } } : {}),
   };
 }
 
@@ -279,6 +281,7 @@ export const LearningCanvas: React.FC<LearningCanvasProps> = ({
   interactive = false,
   animate = false,
   onShapeClick,
+  onShapeHover,
   description,
   isLoading,
   error,
@@ -306,7 +309,7 @@ export const LearningCanvas: React.FC<LearningCanvasProps> = ({
     }),
     [width, height, backgroundColor, series, fontFamily, shapes, particles, drawables, readouts, traces, keyMap, keyUpMap, interactive, animate],
   );
-  const callbacks = useMemo(() => shapeClickCallbacks(onShapeClick), [onShapeClick]);
+  const callbacks = useMemo(() => shapeClickCallbacks(onShapeClick, onShapeHover), [onShapeClick, onShapeHover]);
 
   if (isLoading || error) {
     return <LearningCanvasState className={className} width={width ?? 600} height={height ?? 400} isLoading={isLoading} error={error} />;

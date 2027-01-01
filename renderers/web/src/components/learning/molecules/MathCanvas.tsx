@@ -22,6 +22,12 @@ import { OrbitalSceneCanvas } from '../../../lib/drawable/orbital/OrbitalSceneCa
 import type { DrawableNode } from '../../../lib/drawable/paintDispatch';
 
 export interface MathCurve {
+  /** Stable id: a hovered or clicked mark reports it, and a page can light it. */
+  id?: string;
+  /** Stroke opacity, 0 to 1. */
+  opacity?: number;
+  /** Stroke width in px. */
+  lineWidth?: number;
   label?: string;
   color?: string;
   /** Sampled {x,y} points in math coordinates. */
@@ -31,6 +37,12 @@ export interface MathCurve {
 }
 
 export interface MathPoint {
+  /** Stable id: a hovered or clicked mark reports it, and a page can light it. */
+  id?: string;
+  /** Opacity, 0 to 1. */
+  opacity?: number;
+  /** Stroke width in px. */
+  lineWidth?: number;
   x: number;
   y: number;
   label?: string;
@@ -51,6 +63,8 @@ export interface MathVector {
 
 /** A filled area between a curve and a baseline, or between two curves. */
 export interface MathRegion {
+  /** Stable id: a hovered or clicked mark reports it, and a page can light it. */
+  id?: string;
   /** Upper (or only) boundary samples. */
   samples: LearningPoint[];
   /** Optional lower boundary samples; when absent the region closes at `baseline`. */
@@ -70,6 +84,8 @@ export interface MathRegion {
  * @synonyms riemann, histogram, bars
  */
 export interface MathBar {
+  /** Stable id: a hovered or clicked mark reports it, and a page can light it. */
+  id?: string;
   /** Left edge, in world x. */
   x: number;
   /** Bar width, in world x units. */
@@ -194,6 +210,11 @@ export interface MathCanvasProps extends Omit<React.AriaAttributes, keyof A11yPr
   interactive?: boolean;
   animate?: boolean;
   onShapeClick?: (payload: { id?: string; type?: string; index: number }) => void;
+  /**
+   * The pointer came onto a mark ({ id?, type?, index }) or left the one it was over ({}).
+   * @notification
+   */
+  onShapeHover?: (payload: { id?: string; type?: string; index?: number }) => void;
   /** Maps a keydown `e.code` — optionally prefixed `Mod+` (⌘/Ctrl), `Shift+`, `Alt+` in that order — to the board's SEMANTIC event (device-agnostic input), emitted as `UI:{event}` — same contract as the game canvas keyMap; keystrokes inside inputs/textareas never route. */
   keyMap?: Record<string, EventKey>;
   /** Maps a keyup `e.code` — optionally prefixed `Mod+` (⌘/Ctrl), `Shift+`, `Alt+` in that order — to the board's SEMANTIC event, emitted as `UI:{event}`; keystrokes inside inputs/textareas never route. */
@@ -242,6 +263,7 @@ export const MathCanvas: React.FC<MathCanvasProps> = ({
   keyMap,
   keyUpMap,
   onShapeClick,
+  onShapeHover,
   isLoading,
   error,
   ...rest
@@ -287,7 +309,7 @@ export const MathCanvas: React.FC<MathCanvasProps> = ({
     }),
     [width, height, xMin, xMax, yMin, yMax, showAxes, showGrid, gridStep, backgroundColor, series, gridColor, axisColor, aspect, showTickLabels, tickLabelFontSize, labelFontSize, fontFamily, showCurveLabels, curves, points, vectors, regions, bars, guides, angles, hops, shapes, drawables, readouts, traces, interactive, animate, keyMap, keyUpMap],
   );
-  const callbacks = useMemo(() => shapeClickCallbacks(onShapeClick), [onShapeClick]);
+  const callbacks = useMemo(() => shapeClickCallbacks(onShapeClick, onShapeHover), [onShapeClick, onShapeHover]);
 
   if (isLoading || error) {
     return (

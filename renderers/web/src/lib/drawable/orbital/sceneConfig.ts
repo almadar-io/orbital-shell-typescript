@@ -48,6 +48,16 @@ export function shapeClickPayload(delivered: EventPayload): ShapeClickPayload | 
     };
 }
 
+/** A hovered learning shape as `onShapeHover` takes it; empty when the pointer left the shape it was over. */
+export type ShapeHoverPayload = ShapeClickPayload | Record<string, never>;
+
+/** The `{ payload }` a scene delivers for `onShapeHover`: a shape, or `{}` when the pointer left it. */
+export function shapeHoverPayload(delivered: EventPayload): ShapeHoverPayload | null {
+    const p = payloadArg(delivered);
+    if (!p) return null;
+    return Object.keys(p).length === 0 ? {} : shapeClickPayload(delivered);
+}
+
 /** The `{ payload: { id, label?, index } }` a scene delivers for `onNodeClick`. */
 export function nodeClickPayload(delivered: EventPayload): NodeClickPayload | null {
     const p = payloadArg(delivered);

@@ -136,6 +136,7 @@ import { OptionConstraintGroup } from '../molecules/OptionConstraintGroup';
 import { OrbitalVisualization } from '../molecules/OrbitalVisualization';
 import { PageHeader } from '../molecules/PageHeader';
 import { PageTransition } from '../molecules/PageTransition';
+import { PageHint } from '../molecules/PageHint';
 import { Pagination } from '../molecules/Pagination';
 import { PhysicsCanvas } from '../../learning/molecules/PhysicsCanvas';
 import { Popover } from '../molecules/Popover';
@@ -184,6 +185,7 @@ import { Toast } from '../molecules/Toast';
 import { ToastSlot } from './ToastSlot';
 import { Tooltip } from '../molecules/Tooltip';
 import { TopNavItem } from '../molecules/TopNavItem';
+import { TourSpotlight } from '../molecules/TourSpotlight';
 import { TraitFrame } from '../atoms/TraitFrame';
 import { TraitSlot } from '../../game/molecules/TraitSlot';
 import { UISlotComponent, UISlotRenderer } from './UISlotRenderer';
@@ -414,6 +416,7 @@ export const COMPONENT_REGISTRY: Record<string, React.ComponentType<any>> = {
   get 'OrbitalVisualization'() { return OrbitalVisualization; },
   get 'Overlay'() { return Overlay; },
   get 'PageHeader'() { return PageHeader; },
+  get 'PageHint'() { return PageHint; },
   get 'PageTransition'() { return PageTransition; },
   get 'Pagination'() { return Pagination; },
   get 'PatternTile'() { return PatternTile; },
@@ -493,6 +496,7 @@ export const COMPONENT_REGISTRY: Record<string, React.ComponentType<any>> = {
   get 'ToastSlot'() { return ToastSlot; },
   get 'Tooltip'() { return Tooltip; },
   get 'TopNavItem'() { return TopNavItem; },
+  get 'TourSpotlight'() { return TourSpotlight; },
   get 'TraitFrame'() { return TraitFrame; },
   get 'TraitSlot'() { return TraitSlot; },
   get 'TrendIndicator'() { return TrendIndicator; },

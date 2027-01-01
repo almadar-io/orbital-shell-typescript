@@ -186,8 +186,14 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: no.
 
+- **G-ORBITAL-SHELL-TYPESCRIPT-299** [mechanical] — `component-registry.current.test.ts` passes while a pattern in core's component-mapping.json has no entry in the hand-maintained `component-registry.generated.ts`. Owner: renderers/web component registry. Symptom: the new `tour-spotlight` pattern (TourSpotlight) was registered by pattern-sync but drew nothing in the browser, and its code was missing from the client bundle; the is-current test passed both before and after the entry was added. Reproduction: add a molecule, run pattern-sync, leave the registry file alone, run the test. Prevention rung: the is-current test itself.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
 
-Next code: `G-ORBITAL-SHELL-TYPESCRIPT-299`
+
+Next code: `G-ORBITAL-SHELL-TYPESCRIPT-300`
 
 - **G-ORBITAL-SHELL-TYPESCRIPT-293** [mechanical] — An event loop on the page is logged and never reported to the outermost emitter. The page's `EventBus` nests emits on the JS stack and throws `CascadeCapError` only at `CROSS_TRAIT_CASCADE_CAP` (2000) levels (`runtime/kernel/src/events/EventBus.ts`, read); the stack is reported to end near 1,365 levels (not rechecked), and that overflow is not a `CascadeCapError`, so a listener boundary logs `listener threw` and swallows it (read). Owner: orbital-shell-typescript runtime/kernel. Related: G-ORBITAL-SHELL-TYPESCRIPT-265. Prevention rung: (3) an EventBus test with a real self-emitting listener: the outermost `emit` throws `CascadeCapError`.
   Pillar: 3. Severity: medium.

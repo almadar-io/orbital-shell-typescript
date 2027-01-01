@@ -41,6 +41,8 @@ export {
   type OnboardingSpotlightProps,
   type SpotlightStep,
 } from './OnboardingSpotlight';
+export { TourSpotlight, type TourSpotlightProps } from './TourSpotlight';
+export { PageHint, type PageHintProps } from './PageHint';
 export { RelationSelect, type RelationSelectProps, type RelationOption } from './RelationSelect';
 export { SearchInput, type SearchInputProps } from './SearchInput';
 export { SidePanel, type SidePanelProps } from './SidePanel';

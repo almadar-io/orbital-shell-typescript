@@ -12,16 +12,17 @@ import { Typography } from '../../../core';
 import { cn } from '../../../core';
 import { useTapReveal } from '../../../core';
 import { ThemedPortal } from "../../../lib/ThemedPortal";
+import { PageHintStrip, showPageHint, hidePageHint } from './PageHint';
 
 import { domPassthrough } from '../../../core';
-export type TooltipPosition = 'top' | 'bottom' | 'left' | 'right';
+export type TooltipPosition = 'top' | 'bottom' | 'left' | 'right' | 'page';
 
 export interface TooltipProps extends A11yProps {
   /** Tooltip content */
   content: React.ReactNode;
   /** Tooltip trigger element (ReactElement or ReactNode that will be wrapped in span) */
   children: React.ReactNode;
-  /** Tooltip position */
+  /** Tooltip position; `page` shows it in the strip across the top of the page (see PageHint) */
   position?: TooltipPosition;
   /** Show delay in milliseconds */
   delay?: number;
@@ -45,7 +46,7 @@ interface TriggerProps {
 }
 
 // Arrow colors use CSS variables
-const arrowClasses: Record<TooltipPosition, string> = {
+const arrowClasses: Record<Exclude<TooltipPosition, 'page'>, string> = {
   top: 'top-full left-1/2 -translate-x-1/2 border-t-primary border-l-transparent border-r-transparent border-b-transparent',
   bottom: 'bottom-full left-1/2 -translate-x-1/2 border-b-primary border-l-transparent border-r-transparent border-t-transparent',
   left: 'left-full top-1/2 -translate-y-1/2 border-l-primary border-t-transparent border-b-transparent border-r-transparent',
@@ -57,7 +58,7 @@ const arrowClasses: Record<TooltipPosition, string> = {
 // panel needs no positioning utility classes — those resolve against the
 // viewport on a `fixed` element and yank the tooltip off its trigger.
 function computeTooltipStyle(
-  position: TooltipPosition,
+  position: Exclude<TooltipPosition, 'page'>,
   triggerRect: DOMRect,
 ): React.CSSProperties {
   switch (position) {
@@ -157,6 +158,14 @@ export const Tooltip: React.FC<TooltipProps> = ({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isVisible]);
 
+  const onPage = position === 'page';
+  useEffect(() => {
+    if (!onPage) return;
+    if (isVisible) showPageHint({ id: tooltipId, message: content, className });
+    else hidePageHint(tooltipId);
+  }, [onPage, isVisible, content, className, tooltipId]);
+  useEffect(() => () => hidePageHint(tooltipId), [tooltipId]);
+
   useEffect(() => {
     return () => {
       if (showTimeoutRef.current) clearTimeout(showTimeoutRef.current);
@@ -190,7 +199,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
     },
   } as TriggerProps & { ref: (el: HTMLElement | null) => void });
 
-  const tooltipContent = isVisible && triggerRect ? (
+  const tooltipContent = position !== 'page' && isVisible && triggerRect ? (
     <div
       ref={tooltipRef}
       {...domPassthrough(rest)}
@@ -232,6 +241,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   return (
     <>
       {trigger}
+      {onPage ? <PageHintStrip id={tooltipId} /> : null}
       {typeof window !== 'undefined' && tooltipContent
         ? (<ThemedPortal>{tooltipContent}</ThemedPortal>)
         : tooltipContent}

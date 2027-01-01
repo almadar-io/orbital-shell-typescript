@@ -61,6 +61,13 @@ export interface PopoverProps extends A11yProps {
   open?: boolean;
 
   /**
+   * Scroll the trigger into the middle of the view each time the popover opens,
+   * as a guided tour does when it moves to a part of the page.
+   * @default false
+   */
+  scrollIntoView?: boolean;
+
+  /**
    * Fired when the popover wants to change visibility (trigger click, outside click)
    */
   onOpenChange?: (open: boolean) => void;
@@ -127,6 +134,7 @@ export const Popover: React.FC<PopoverProps> = ({
   trigger = "click",
   showArrow = true,
   open,
+  scrollIntoView = false,
   onOpenChange,
   className,
   ...rest
@@ -198,6 +206,12 @@ export const Popover: React.FC<PopoverProps> = ({
       updatePosition();
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && scrollIntoView) {
+      triggerRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, [isOpen, scrollIntoView]);
 
   // The panel is positioned from the trigger's rect at open time, but the
   // trigger can keep moving afterwards (async content settling inside a

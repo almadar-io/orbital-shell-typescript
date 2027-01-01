@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "exportedAt": "2026-12-29T21:31:42.902Z",
+  "exportedAt": "2027-01-01T15:02:39.395Z",
   "maintenance": "Hand-maintained since 2026-11-07; the pattern-sync generator is archived. Edit this file directly.",
   "patterns": {
     "detail-panel": {
@@ -18327,12 +18327,13 @@
           "types": [
             "string"
           ],
-          "description": "Tooltip position",
+          "description": "Tooltip position; `page` shows it in the strip across the top of the page (see PageHint)",
           "enumValues": [
             "top",
             "bottom",
             "left",
-            "right"
+            "right",
+            "page"
           ],
           "default": "top"
         },
@@ -18656,6 +18657,13 @@
             "boolean"
           ],
           "description": "Controlled open state. When set, the host owns visibility and the popover reports intent through onOpenChange instead of toggling itself."
+        },
+        "scrollIntoView": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Scroll the trigger into the middle of the view each time the popover opens, as a guided tour does when it moves to a part of the page.",
+          "default": false
         },
         "onOpenChange": {
           "types": [
@@ -89082,7 +89090,7 @@
           "types": [
             "function"
           ],
-          "description": "Hovered shape payload: { id?, type?, index }.",
+          "description": "The pointer came onto a shape ({ id?, type?, index }) or left the one it was over ({}).",
           "kind": "callback",
           "notification": true,
           "callbackArgs": [
@@ -89109,10 +89117,7 @@
                       "number"
                     ]
                   }
-                },
-                "required": [
-                  "index"
-                ]
+                }
               }
             }
           ]
@@ -93230,6 +93235,21 @@
               "object"
             ],
             "properties": {
+              "id": {
+                "types": [
+                  "string"
+                ]
+              },
+              "opacity": {
+                "types": [
+                  "number"
+                ]
+              },
+              "lineWidth": {
+                "types": [
+                  "number"
+                ]
+              },
               "label": {
                 "types": [
                   "string"
@@ -93293,6 +93313,21 @@
               "object"
             ],
             "properties": {
+              "id": {
+                "types": [
+                  "string"
+                ]
+              },
+              "opacity": {
+                "types": [
+                  "number"
+                ]
+              },
+              "lineWidth": {
+                "types": [
+                  "number"
+                ]
+              },
               "x": {
                 "types": [
                   "number"
@@ -93395,6 +93430,11 @@
               "object"
             ],
             "properties": {
+              "id": {
+                "types": [
+                  "string"
+                ]
+              },
               "samples": {
                 "types": [
                   "array"
@@ -93484,6 +93524,11 @@
               "object"
             ],
             "properties": {
+              "id": {
+                "types": [
+                  "string"
+                ]
+              },
               "x": {
                 "types": [
                   "number"
@@ -94214,6 +94259,42 @@
                 "required": [
                   "index"
                 ]
+              }
+            }
+          ]
+        },
+        "onShapeHover": {
+          "types": [
+            "function"
+          ],
+          "description": "The pointer came onto a mark ({ id?, type?, index }) or left the one it was over ({}).",
+          "kind": "callback",
+          "notification": true,
+          "callbackArgs": [
+            {
+              "name": "payload",
+              "type": "object",
+              "schema": {
+                "types": [
+                  "object"
+                ],
+                "properties": {
+                  "id": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "type": {
+                    "types": [
+                      "string"
+                    ]
+                  },
+                  "index": {
+                    "types": [
+                      "number"
+                    ]
+                  }
+                }
               }
             }
           ]
@@ -113905,7 +113986,8 @@
             "top",
             "bottom",
             "left",
-            "right"
+            "right",
+            "page"
           ],
           "default": "right"
         },
@@ -132590,6 +132672,541 @@
             8
           ],
           "kind": "entry"
+        }
+      }
+    },
+    "tour-spotlight": {
+      "type": "tour-spotlight",
+      "category": "component",
+      "sourceFile": "components/core/molecules/TourSpotlight.tsx",
+      "tier": "molecules",
+      "family": "core",
+      "description": "TourSpotlight component",
+      "suggestedFor": [
+        "tour",
+        "spotlight",
+        "tour spotlight"
+      ],
+      "typicalSize": "medium",
+      "propsSchema": {
+        "targetId": {
+          "types": [
+            "string"
+          ],
+          "description": "The `id` of the element this step explains.",
+          "required": true
+        },
+        "placement": {
+          "types": [
+            "string"
+          ],
+          "description": "Side of the element the card sits on. @default 'bottom'",
+          "enumValues": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "default": "bottom"
+        },
+        "title": {
+          "types": [
+            "string"
+          ],
+          "description": "The card's heading."
+        },
+        "content": {
+          "types": [
+            "node"
+          ],
+          "description": "The card's body: the step's text, progress and buttons.",
+          "required": true
+        },
+        "dismissEvent": {
+          "types": [
+            "string"
+          ],
+          "description": "Emitted as UI:{dismissEvent} when the card's close button or Escape is pressed.",
+          "kind": "event-ref",
+          "emitPayloadSchema": []
+        },
+        "dim": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Dim everything but the element. @default true",
+          "default": true
+        },
+        "cutoutPadding": {
+          "types": [
+            "number"
+          ],
+          "description": "Space between the element and its ring, in px. @default 6",
+          "default": 6
+        },
+        "docked": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Keep the card in a fixed corner above the page's bottom bar instead of beside the element, so it stays in view while the reader works on the page. @default false",
+          "default": false
+        },
+        "aria-label": {
+          "types": [
+            "string"
+          ],
+          "description": "Accessible name read by screen readers when the visible text is missing or not descriptive (e.g. an icon-only control)."
+        },
+        "aria-labelledby": {
+          "types": [
+            "string"
+          ],
+          "description": "Id of the element whose text names this one."
+        },
+        "aria-describedby": {
+          "types": [
+            "string"
+          ],
+          "description": "Id of the element whose text describes this one (help text, error)."
+        },
+        "aria-live": {
+          "types": [
+            "string"
+          ],
+          "description": "Announce changes to this region: polite waits for a pause, assertive interrupts.",
+          "enumValues": [
+            "off",
+            "polite",
+            "assertive"
+          ]
+        },
+        "aria-current": {
+          "types": [
+            "string"
+          ],
+          "description": "Marks the current item in a set: the current page, step, location, date or time.",
+          "enumValues": [
+            "page",
+            "step",
+            "location",
+            "date",
+            "time",
+            "true",
+            "false"
+          ]
+        },
+        "aria-pressed": {
+          "types": [
+            "string"
+          ],
+          "description": "Toggle-button state.",
+          "enumValues": [
+            "true",
+            "false",
+            "mixed"
+          ]
+        },
+        "aria-expanded": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Whether the element it controls is expanded."
+        },
+        "aria-selected": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Whether this item is selected (tabs, options, grid cells)."
+        },
+        "aria-hidden": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Hide from assistive technology (decorative content only)."
+        },
+        "aria-busy": {
+          "types": [
+            "boolean"
+          ],
+          "description": "This region is updating; assistive technology waits before announcing it."
+        },
+        "role": {
+          "types": [
+            "string"
+          ],
+          "description": "WAI-ARIA role when the element's native semantics don't describe it.",
+          "enumValues": [
+            "alert",
+            "alertdialog",
+            "application",
+            "article",
+            "banner",
+            "blockquote",
+            "button",
+            "caption",
+            "cell",
+            "checkbox",
+            "code",
+            "columnheader",
+            "combobox",
+            "complementary",
+            "contentinfo",
+            "definition",
+            "deletion",
+            "dialog",
+            "document",
+            "emphasis",
+            "feed",
+            "figure",
+            "form",
+            "generic",
+            "grid",
+            "gridcell",
+            "group",
+            "heading",
+            "img",
+            "insertion",
+            "link",
+            "list",
+            "listbox",
+            "listitem",
+            "log",
+            "main",
+            "marquee",
+            "math",
+            "menu",
+            "menubar",
+            "menuitem",
+            "menuitemcheckbox",
+            "menuitemradio",
+            "meter",
+            "navigation",
+            "none",
+            "note",
+            "option",
+            "paragraph",
+            "presentation",
+            "progressbar",
+            "radio",
+            "radiogroup",
+            "region",
+            "row",
+            "rowgroup",
+            "rowheader",
+            "scrollbar",
+            "search",
+            "searchbox",
+            "separator",
+            "slider",
+            "spinbutton",
+            "status",
+            "strong",
+            "subscript",
+            "superscript",
+            "switch",
+            "tab",
+            "table",
+            "tablist",
+            "tabpanel",
+            "term",
+            "textbox",
+            "time",
+            "timer",
+            "toolbar",
+            "tooltip",
+            "tree",
+            "treegrid",
+            "treeitem"
+          ]
+        },
+        "lang": {
+          "types": [
+            "string"
+          ],
+          "description": "Language of this element's content (BCP 47, e.g. ar, sl, en)."
+        },
+        "dir": {
+          "types": [
+            "string"
+          ],
+          "description": "Text direction of this element's content.",
+          "enumValues": [
+            "ltr",
+            "rtl",
+            "auto"
+          ]
+        },
+        "tabIndex": {
+          "types": [
+            "number"
+          ],
+          "description": "0 puts the element in the Tab order; -1 makes it focusable only programmatically.",
+          "numericEnumValues": [
+            -1,
+            0
+          ]
+        }
+      }
+    },
+    "page-hint": {
+      "type": "page-hint",
+      "category": "component",
+      "sourceFile": "components/core/molecules/PageHint.tsx",
+      "tier": "molecules",
+      "family": "core",
+      "description": "PageHint component",
+      "suggestedFor": [
+        "page",
+        "hint",
+        "page hint"
+      ],
+      "typicalSize": "medium",
+      "propsSchema": {
+        "title": {
+          "types": [
+            "string"
+          ],
+          "description": "The part's name."
+        },
+        "message": {
+          "types": [
+            "node"
+          ],
+          "description": "What the part is and why it matters.",
+          "required": true
+        },
+        "className": {
+          "types": [
+            "string"
+          ],
+          "description": "Additional CSS classes for the strip.",
+          "kind": "class-string"
+        },
+        "enter": {
+          "types": [
+            "string"
+          ],
+          "description": "How this element animates in when it mounts (theme-styled); overrides the theme's default slot entry. `none` opts out.",
+          "enumValues": [
+            "none",
+            "fade",
+            "rise",
+            "scale",
+            "slide"
+          ],
+          "kind": "entry"
+        },
+        "enterDelay": {
+          "types": [
+            "number"
+          ],
+          "description": "Stagger step for the entry: waits this many `--motion-enter-stagger` steps before animating.",
+          "numericEnumValues": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "kind": "entry"
+        },
+        "aria-label": {
+          "types": [
+            "string"
+          ],
+          "description": "Accessible name read by screen readers when the visible text is missing or not descriptive (e.g. an icon-only control)."
+        },
+        "aria-labelledby": {
+          "types": [
+            "string"
+          ],
+          "description": "Id of the element whose text names this one."
+        },
+        "aria-describedby": {
+          "types": [
+            "string"
+          ],
+          "description": "Id of the element whose text describes this one (help text, error)."
+        },
+        "aria-live": {
+          "types": [
+            "string"
+          ],
+          "description": "Announce changes to this region: polite waits for a pause, assertive interrupts.",
+          "enumValues": [
+            "off",
+            "polite",
+            "assertive"
+          ]
+        },
+        "aria-current": {
+          "types": [
+            "string"
+          ],
+          "description": "Marks the current item in a set: the current page, step, location, date or time.",
+          "enumValues": [
+            "page",
+            "step",
+            "location",
+            "date",
+            "time",
+            "true",
+            "false"
+          ]
+        },
+        "aria-pressed": {
+          "types": [
+            "string"
+          ],
+          "description": "Toggle-button state.",
+          "enumValues": [
+            "true",
+            "false",
+            "mixed"
+          ]
+        },
+        "aria-expanded": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Whether the element it controls is expanded."
+        },
+        "aria-selected": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Whether this item is selected (tabs, options, grid cells)."
+        },
+        "aria-hidden": {
+          "types": [
+            "boolean"
+          ],
+          "description": "Hide from assistive technology (decorative content only)."
+        },
+        "aria-busy": {
+          "types": [
+            "boolean"
+          ],
+          "description": "This region is updating; assistive technology waits before announcing it."
+        },
+        "role": {
+          "types": [
+            "string"
+          ],
+          "description": "WAI-ARIA role when the element's native semantics don't describe it.",
+          "enumValues": [
+            "alert",
+            "alertdialog",
+            "application",
+            "article",
+            "banner",
+            "blockquote",
+            "button",
+            "caption",
+            "cell",
+            "checkbox",
+            "code",
+            "columnheader",
+            "combobox",
+            "complementary",
+            "contentinfo",
+            "definition",
+            "deletion",
+            "dialog",
+            "document",
+            "emphasis",
+            "feed",
+            "figure",
+            "form",
+            "generic",
+            "grid",
+            "gridcell",
+            "group",
+            "heading",
+            "img",
+            "insertion",
+            "link",
+            "list",
+            "listbox",
+            "listitem",
+            "log",
+            "main",
+            "marquee",
+            "math",
+            "menu",
+            "menubar",
+            "menuitem",
+            "menuitemcheckbox",
+            "menuitemradio",
+            "meter",
+            "navigation",
+            "none",
+            "note",
+            "option",
+            "paragraph",
+            "presentation",
+            "progressbar",
+            "radio",
+            "radiogroup",
+            "region",
+            "row",
+            "rowgroup",
+            "rowheader",
+            "scrollbar",
+            "search",
+            "searchbox",
+            "separator",
+            "slider",
+            "spinbutton",
+            "status",
+            "strong",
+            "subscript",
+            "superscript",
+            "switch",
+            "tab",
+            "table",
+            "tablist",
+            "tabpanel",
+            "term",
+            "textbox",
+            "time",
+            "timer",
+            "toolbar",
+            "tooltip",
+            "tree",
+            "treegrid",
+            "treeitem"
+          ]
+        },
+        "lang": {
+          "types": [
+            "string"
+          ],
+          "description": "Language of this element's content (BCP 47, e.g. ar, sl, en)."
+        },
+        "dir": {
+          "types": [
+            "string"
+          ],
+          "description": "Text direction of this element's content.",
+          "enumValues": [
+            "ltr",
+            "rtl",
+            "auto"
+          ]
+        },
+        "tabIndex": {
+          "types": [
+            "number"
+          ],
+          "description": "0 puts the element in the Tab order; -1 makes it focusable only programmatically.",
+          "numericEnumValues": [
+            -1,
+            0
+          ]
         }
       }
     }
