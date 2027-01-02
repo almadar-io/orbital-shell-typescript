@@ -45,4 +45,16 @@ describe('CodeBlock line width', () => {
     expect(all.map((l) => l.style.display)).toEqual(['block', 'block', 'block']);
     expect(widthOf(all[1])).not.toContain('max-content');
   });
+
+  it('wraps when the program turns wrapping on in a block already on the page', async () => {
+    const block = (wordWrap: boolean): React.ReactElement => (
+      <EventBusProvider debug={false}>
+        <CodeBlock language="lolo" code={CODE} mode="code" showLineNumbers wordWrap={wordWrap} />
+      </EventBusProvider>
+    );
+    const { container, rerender } = render(block(false));
+    await waitFor(() => expect(container.querySelectorAll('[data-line]')).toHaveLength(3));
+    rerender(block(true));
+    await waitFor(() => expect(container.querySelector<HTMLElement>('[data-line]')?.style.display).toBe('block'));
+  });
 });

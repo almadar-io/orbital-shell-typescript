@@ -1211,6 +1211,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
 
     // ── Viewer-mode state ─────────────────────────────────────────────────────
     const [wrap, setWrap] = useState(wordWrap);
+    useEffect(() => setWrap(wordWrap), [wordWrap]);
     const [activeFileIndex, setActiveFileIndex] = useState(0);
 
     const activeFile = files?.[activeFileIndex];
@@ -2586,6 +2587,7 @@ const ClassicCodeBlock = React.memo<CodeBlockProps>(
     prev.highlightLines?.start === next.highlightLines?.start &&
     prev.highlightLines?.end === next.highlightLines?.end &&
     prev.mode === next.mode &&
+    prev.wordWrap === next.wordWrap &&
     prev.title === next.title &&
     prev.diff === next.diff &&
     prev.files === next.files &&
