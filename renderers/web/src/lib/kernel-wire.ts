@@ -7,7 +7,7 @@
 
 import type { KernelModule as RuntimeKernelModule } from '../index';
 import type { IslandLearn, IslandRun, KernelIslands } from '@almadar/shell-browser/kernel-loader';
-import type { KernelGpuHost, KernelGpuServerClass, ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelCanvas3D, KernelGpuHost, KernelGpuServerClass, KernelSceneCanvas, ProgramHalves } from '@almadar/shell-runtime/kernel/wire';
 
 /** A program a kernel module opened; `free` lets go of it. */
 export interface KernelProgram {
@@ -107,6 +107,9 @@ export interface KernelModule extends RuntimeKernelModule {
   Kernel: new (resolvedSchemaJson: Uint8Array, clientId: string, halves: ProgramHalves) => KernelInstance;
   /** The module's GPU answerer: a kernel installs only a `GpuHost` of its own instance. */
   GpuHost: new () => KernelGpuHost;
+  /** The module's canvases: each draws what programs on this same instance wrote on the graphics card. */
+  Canvas3D: { create(canvas: HTMLCanvasElement): Promise<KernelCanvas3D> };
+  SceneCanvas: { create(canvas: HTMLCanvasElement): Promise<KernelSceneCanvas> };
   /** One more instance of this module with its own memory and the language installed (`@almadar/kernel/client/instance`); each guest's kernel runs on one, freed once nothing references it (G-ORBITAL-WASM-009). */
   isolate(): Promise<KernelModule>;
 }

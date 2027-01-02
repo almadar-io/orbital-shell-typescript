@@ -23,15 +23,14 @@ import { loadProgram, serverBase } from './client-program';
 import { AuthProvider, useAuthContext } from './features/auth';
 import Login from './features/auth/components/Login';
 import { loadKernel } from './kernel-host';
-import { Canvas3D, SceneCanvas } from '@almadar/kernel/client';
 import { APP_ROOT } from './app-root';
 import { LocaleRoot } from './locale';
 import { ThemeProvider } from '@almadar/shell-web/core';
 
 /** The browser's GPU answerer, made once the kernel module has loaded: a program's `gpu/` asks run on WebGPU in the page. */
 const makeGpu: NonNullable<KernelEngineHost['gpu']> = (module) => new module.GpuHost();
-const makeCanvas3D = (canvas: HTMLCanvasElement): Promise<Canvas3D> => Canvas3D.create(canvas);
-const makeSceneCanvas = (canvas: HTMLCanvasElement): Promise<SceneCanvas> => SceneCanvas.create(canvas);
+const makeCanvas3D: NonNullable<KernelEngineHost['canvas3d']> = (canvas, module) => module.Canvas3D.create(canvas);
+const makeSceneCanvas: NonNullable<KernelEngineHost['sceneCanvas']> = (canvas, module) => module.SceneCanvas.create(canvas);
 // The lazy pages' programs sit under the app root, at each page's orbRef.
 const lazyLoader = new FetchSchemaLoader(APP_ROOT);
 

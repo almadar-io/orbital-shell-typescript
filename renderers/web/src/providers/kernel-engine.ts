@@ -7,7 +7,7 @@
 import type { KernelModule } from '../lib/kernel-wire';
 import type { KernelClock } from '../lib/kernel-frames';
 import type { OsHostPort } from '@almadar/shell-runtime/kernel/os-port';
-import type { KernelCanvas3DFactory, KernelGpuHost, KernelSceneCanvasFactory } from '@almadar/shell-runtime/kernel/wire';
+import type { KernelCanvas3D, KernelCanvas3DFactory, KernelGpuHost, KernelSceneCanvas, KernelSceneCanvasFactory } from '@almadar/shell-runtime/kernel/wire';
 
 export interface KernelEngineValue {
   /** Resolves the initialised `@almadar/kernel` module, its language installed (`@almadar/shell-browser/kernel-loader`); shared by every circuit under the provider. */
@@ -36,10 +36,10 @@ export interface KernelEngineHost {
   os?: OsHostPort;
   /** Makes the GPU answerer from the loaded module (`(module) => new module.GpuHost()`): a kernel installs only one of its own instance. */
   gpu?: (module: KernelModule) => KernelGpuHost;
-  /** Makes a 3D view on a page canvas (`(canvas) => Canvas3D.create(canvas)`). */
-  canvas3d?: KernelCanvas3DFactory;
-  /** Makes a scene canvas on a page canvas (`(canvas) => SceneCanvas.create(canvas)`). */
-  sceneCanvas?: KernelSceneCanvasFactory;
+  /** Makes a 3D view on a page canvas from the engine's module (`(canvas, module) => module.Canvas3D.create(canvas)`): buffers a program fills on the card are known to the instance its kernel runs on alone. */
+  canvas3d?: (canvas: HTMLCanvasElement, module: KernelModule) => Promise<KernelCanvas3D>;
+  /** Makes a scene canvas on a page canvas from the engine's module (`(canvas, module) => module.SceneCanvas.create(canvas)`). */
+  sceneCanvas?: (canvas: HTMLCanvasElement, module: KernelModule) => Promise<KernelSceneCanvas>;
 }
 
 /** A wasm32 trap leaves its module instance unusable for good, whichever view or engine reaches it next. */
@@ -69,8 +69,8 @@ export function kernelEngine(loadModule: () => Promise<KernelModule>, host: Kern
     ...(clock !== undefined ? { clock } : {}),
     ...(os !== undefined ? { os } : {}),
     ...(gpu !== undefined ? { gpu: () => (gpuHost ??= gpu(loadedModule())) } : {}),
-    ...(canvas3d !== undefined ? { canvas3d: (canvas: HTMLCanvasElement) => ready().then(() => canvas3d(canvas)) } : {}),
-    ...(sceneCanvas !== undefined ? { sceneCanvas: (canvas: HTMLCanvasElement) => ready().then(() => sceneCanvas(canvas)) } : {}),
+    ...(canvas3d !== undefined ? { canvas3d: (canvas: HTMLCanvasElement) => ready().then((module) => canvas3d(canvas, module)) } : {}),
+    ...(sceneCanvas !== undefined ? { sceneCanvas: (canvas: HTMLCanvasElement) => ready().then((module) => sceneCanvas(canvas, module)) } : {}),
     keepsScenes: sceneCanvas !== undefined && !isolatedModule,
     isolated: () => {
       let own: Promise<KernelModule> | undefined;
